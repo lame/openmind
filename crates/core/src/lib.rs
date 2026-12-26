@@ -33,6 +33,7 @@ pub mod media;
 pub mod membership;
 pub mod merchant;
 pub mod money;
+pub mod network;
 pub mod order;
 pub mod outside;
 pub mod pass;

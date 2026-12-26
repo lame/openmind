@@ -203,6 +203,7 @@ fn the_key_of_a_server_counts_for_its_own_website_until_it_ends() {
 
     let shown = listed(&office, ANA).remove(0).keys;
     assert_eq!(shown[0].site_key_id, made.site_key_id);
+    assert!(!shown[0].ends_soon);
     let end = EndSiteKey {
         site_key_id: made.site_key_id.clone(),
     };

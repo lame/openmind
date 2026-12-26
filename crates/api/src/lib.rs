@@ -17,6 +17,7 @@ use openmind_app::variables::FOR_TEST;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
 use openmind_core::keys::token_hash;
+use openmind_core::network::{household, household_of};
 use openmind_core::site_key::read_site_key;
 use openmind_platform::ambient::WorkerClock;
 use openmind_ports::ambient::Clock as _;
@@ -125,38 +126,69 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
     if path == "/mcp" && request.method() == Method::Post && token.is_none() {
         return routes::sign_in_first(origin, false).map(Some);
     }
-    let within = if let Some(limit) = limit_for(&request.method(), &path) {
-        if let Some((key, visitor)) = server_of(request, env)? {
-            within(env, "SERVER_LIMIT", key).await? && within(env, limit, visitor).await?
-        } else {
-            let network = request.headers().get("CF-Connecting-IP")?;
-            within(env, limit, network.unwrap_or_default()).await?
-        }
+    let refusal = if let Some(limit) = limit_for(&request.method(), &path) {
+        over(request, env, limit).await?
     } else if let Some(token) = token {
-        within(env, "PROGRAM_LIMIT", token_hash(&token)).await?
+        let is_within = within(env, "PROGRAM_LIMIT", token_hash(&token)).await?;
+        (!is_within).then_some(ProblemCode::TooManyRequests)
     } else {
-        true
+        None
     };
-    if within {
-        Ok(None)
-    } else {
-        routes::problem(ProblemCode::TooManyRequests).map(Some)
-    }
+    refusal.map(routes::problem).transpose()
 }
 
-/// The key of a website's own server, and whom to count: the visitor it names, apart from everyone
-/// who asks us directly. A key that was ended is refused later, by the one object.
-fn server_of(request: &Request, env: &Env) -> Result<Option<(String, String)>> {
-    let key = caller::site_key(request)?;
-    let known = settings::root(env)
-        .zip(key)
-        .and_then(|(root, key)| read_site_key(&root, &key, WorkerClock.now()));
-    let visitor = caller::visitor(request)?;
-    Ok(known.zip(visitor).map(|(facts, visitor)| {
-        let key = facts.id.to_string();
-        let whose = format!("{key} {visitor}");
-        (key, whose)
-    }))
+/// Counts whoever asks, and says why they have to stop.
+async fn over(request: &Request, env: &Env, limit: &str) -> Result<Option<ProblemCode>> {
+    let is_within = match server_of(request, env)? {
+        Server::Is { key, visitor } => {
+            let whole = if limit == GUESSES {
+                "SERVER_GUESS_LIMIT"
+            } else {
+                "SERVER_LIMIT"
+            };
+            // First the visitor, so that one of them can't use up what is for all.
+            within(env, limit, visitor).await? && within(env, whole, key).await?
+        }
+        Server::SaysNoVisitor => return Ok(Some(ProblemCode::UnreadableRequest)),
+        Server::IsNot => {
+            let network = request.headers().get("CF-Connecting-IP")?;
+            within(env, limit, household_of(&network.unwrap_or_default())).await?
+        }
+    };
+    Ok((!is_within).then_some(ProblemCode::TooManyRequests))
+}
+
+/// Whether the server of a website asks.
+enum Server {
+    IsNot,
+    Is {
+        key: String,
+        visitor: String,
+    },
+    /// Then all of its visitors would count as one, and nobody would know why they are slowed down.
+    SaysNoVisitor,
+}
+
+/// Where a key counts. The one object looks at it too, at each of these, so one that was ended is
+/// refused there.
+const FOR_SERVERS: [&str; 3] = ["/api/v1/sites/session/", "/api/v1/checkout/start", FLAGS];
+
+fn server_of(request: &Request, env: &Env) -> Result<Server> {
+    let path = request.path();
+    if !FOR_SERVERS.iter().any(|start| path.starts_with(start)) {
+        return Ok(Server::IsNot);
+    }
+    let key = caller::site_key(request)?.zip(settings::root(env));
+    let known = key.and_then(|(key, root)| read_site_key(&root, &key, WorkerClock.now()));
+    let Some(facts) = known else {
+        return Ok(Server::IsNot);
+    };
+    Ok(
+        caller::visitor(request)?.map_or(Server::SaysNoVisitor, |visitor| Server::Is {
+            visitor: format!("{} {}", facts.id, household(visitor)),
+            key: facts.id.to_string(),
+        }),
+    )
 }
 
 /// Each new tab on a website asks this once, and there is nothing to guess.
@@ -166,10 +198,13 @@ const LEAVES: &str = "/api/v1/sites/session/end";
 /// Each page view asks this, and reads the rules of the flags.
 const FLAGS: &str = "/api/v1/flags/evaluate";
 
+/// For whoever may be guessing.
+const GUESSES: &str = "SIGN_IN_LIMIT";
+
 /// The limit of one network, for what anyone may ask without signing in.
 fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     if guesses(path, method) {
-        Some("SIGN_IN_LIMIT")
+        Some(GUESSES)
     } else if *method == Method::Options {
         // Only browsers ask first, and each page a few times.
         Some("PUBLIC_LIMIT")

@@ -40,8 +40,9 @@ pub struct SiteKeyRow {
 }
 
 pub trait SiteRepo {
-    /// Those that still work, of websites that are still there.
-    fn site_keys(&self, now: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault>;
+    /// Those that nobody ended and whose last day is after this time, of websites that are still
+    /// there.
+    fn site_keys(&self, since: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault>;
     fn add_site_key(&self, key: &SiteKeyRow, at: Timestamp) -> Result<(), DbFault>;
     fn end_site_key(&self, key: &Id<SiteKey>, at: Timestamp) -> Result<(), DbFault>;
     /// Those that were not removed.

@@ -50,7 +50,12 @@
     // For each token of a program, or of a person's phone.
     { "name": "PROGRAM_LIMIT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } },
     // For the server of a website, which asks for many visitors. Each of them has the limits above.
-    { "name": "SERVER_LIMIT", "namespace_id": "1004", "simple": { "limit": 3000, "period": 60 } }
+    { "name": "SERVER_LIMIT", "namespace_id": "1004", "simple": { "limit": 3000, "period": 60 } },
+    {
+      "name": "SERVER_GUESS_LIMIT",
+      "namespace_id": "1005",
+      "simple": { "limit": 300, "period": 60 }
+    }
   ],
   // Deployments for tests: npx wrangler preview --name pr-12 --var DEPLOYMENT:pr-12. Each has a database of its own. They ask the live one
   // for their variables, and never get one that is live. docs/design/22-variables.md has the steps.
@@ -71,7 +76,12 @@
       { "name": "SIGN_IN_LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
       { "name": "PUBLIC_LIMIT", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
       { "name": "PROGRAM_LIMIT", "namespace_id": "2003", "simple": { "limit": 300, "period": 60 } },
-      { "name": "SERVER_LIMIT", "namespace_id": "2004", "simple": { "limit": 3000, "period": 60 } }
+      { "name": "SERVER_LIMIT", "namespace_id": "2004", "simple": { "limit": 3000, "period": 60 } },
+      {
+        "name": "SERVER_GUESS_LIMIT",
+        "namespace_id": "2005",
+        "simple": { "limit": 300, "period": 60 }
+      }
     ]
   },
   "build": {

@@ -240,12 +240,45 @@ it("counts the visitors behind a website's own server, each for themselves", asy
     many.push(await asks('192.0.2.7'));
   }
   expect([many[0], many.at(-1)]).toEqual([422, 429]);
-  // The next visitor of the same server is not slowed down by that.
+  // The next visitor of the same server is not slowed down by that, and a neighbour is the same.
   expect(await asks('2001:db8::7')).toBe(422);
-  // A key of somebody else is refused, and so is a good one at another address.
-  expect(await asks('192.0.2.8', { 'Openmind-Site-Key': 'osk.made-up' })).toBe(403);
+  expect(await asks('::ffff:192.0.2.7')).toBe(429);
+  // Who does not say it in a way we can read is told so.
+  for (const odd of ['192.0.2.8:51234', '192.0.2.8, 198.51.100.1', '']) {
+    expect(await asks(odd)).toBe(400);
+  }
   const elsewhere = await call(ELSEWHERE, '/api/v1/schedule', undefined, key);
-  expect(await elsewhere.json()).toMatchObject({ code: 'origin_not_listed' });
+  expect(await elsewhere.json()).toMatchObject({ code: 'site_key_over' });
   await owner.post('/api/v1/sites/keys/end', { site_key_id: textAt(made, 'site_key_id') });
   expect(await asks('192.0.2.9')).toBe(403);
+  // What anyone may see needs no key.
+  const here = await call(WEBSITE, '/api/v1/public/sites/here', undefined, key);
+  expect(here.status).toBe(200);
+});
+
+it('believes nobody without a good key who the visitor is, and lets no page send one', async () => {
+  const typed = { type: 'code', challenge_id: 'cha_00000000010000000000000000', code: '00000000' };
+  const guess = (number: number, key: object) =>
+    call(WEBSITE, `${session}/finish`, typed, {
+      'CF-Connecting-IP': '198.51.100.9',
+      'Openmind-Visitor': `192.0.2.${String(number)}`,
+      ...key,
+    });
+  const madeUp = { 'Openmind-Site-Key': 'osk.made-up' };
+  const seen = new Set<number>();
+  for (let number = 0; number < 40; number += 1) {
+    const { status } = await guess(number, madeUp);
+    seen.add(status);
+  }
+  expect([...seen]).toEqual([403, 429]);
+  const first = await server.fetch(`${session}/finish`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: WEBSITE,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'openmind-site-key',
+    },
+  });
+  const allowed = first.headers.get('Access-Control-Allow-Headers') ?? '';
+  expect(allowed.toLowerCase()).not.toContain('site-key');
 });

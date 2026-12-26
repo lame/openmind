@@ -32,6 +32,7 @@ const MOST_SITES: usize = 200;
 /// Of one website: enough to change one for another.
 const MOST_KEYS: usize = 5;
 const MOST_DAYS: u16 = 400;
+const MONTH: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// The same people as for the rest of the company's settings, also for the site of one studio.
 fn edits() -> Need {
@@ -134,11 +135,17 @@ impl Query for ListSites {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Sites, Stop> {
         let sites = repos.sites().list()?.into_iter();
-        let keys = repos.sites().site_keys(ask.now)?;
+        let keys = keys_to_show(repos, ask)?;
         Ok(Sites {
             items: sites.map(|site| info(site, &keys, ask)).collect(),
         })
     }
+}
+
+/// Also those that ran out not long ago, so that people see why a website stopped working.
+fn keys_to_show(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<SiteKeyRow>, DbFault> {
+    let since = ask.now.checked_sub(MONTH).unwrap_or(ask.now);
+    repos.sites().site_keys(since)
 }
 
 fn info(site: SiteRow, keys: &[SiteKeyRow], ask: &Ask<'_>) -> SiteInfo {
@@ -147,6 +154,7 @@ fn info(site: SiteRow, keys: &[SiteKeyRow], ask: &Ask<'_>) -> SiteInfo {
         site_key_id: key.facts.id.clone(),
         name: key.name.clone(),
         ends_at: key.facts.ends_at,
+        ends_soon: key.facts.ends_at <= after(ask.now, MONTH),
     });
     let keys = keys.collect();
     let origins = site.origins.iter().map(|origin| SiteOrigin {
@@ -335,7 +343,7 @@ impl Command for CreateSiteKey {
         name: "create_site_key",
         path: "/api/v1/sites/keys/create",
         title: "Make a key for a website's server",
-        description: "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor, whose network address the server passes on, and not the server as one. It is shown once, and must never stand in a page.",
+        description: "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -408,7 +416,7 @@ impl Command for EndSiteKey {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let mut keys = repos.sites().site_keys(ask.now)?.into_iter();
+        let mut keys = keys_to_show(repos, ask)?.into_iter();
         let key = keys.find(|key| key.facts.id == self.site_key_id);
         let facts = key.ok_or(ProblemCode::NotFound)?.facts;
         repos.sites().end_site_key(&facts.id, ask.now)?;

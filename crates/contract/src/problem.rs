@@ -71,6 +71,9 @@ pub enum ProblemCode {
     OnOurPagesOnly,
     /// The page has another address than the ones that the studio wrote down. For its builder.
     OriginNotListed,
+    /// The key of a website's server ended, was never ours, or is for another address than the one in
+    /// `Origin`. For its builder.
+    SiteKeyOver,
     /// The studio does not let visitors do this on that website. For its builder.
     TurnedOffHere,
     NotFound,
@@ -184,6 +187,7 @@ impl ProblemCode {
             | Self::NeedsPerson
             | Self::OnOurPagesOnly
             | Self::OriginNotListed
+            | Self::SiteKeyOver
             | Self::TurnedOffHere => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,

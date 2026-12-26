@@ -7,7 +7,7 @@
 | One company sees another's data | Separate Worker, database, bucket and keys. No shared table |
 | A client sees another client | `Need` on every command and query, checked in one place. A test calls every route as every role, for someone else's record |
 | A stolen session | Random 256-bit token, stored as a hash. Ends after 30 days without use. Listed and closable by the person. Clients confirm serious steps with a new emailed code. Staff who can refund, export, pay, connect or give roles must have a passkey or an authenticator app, and have used it in the last 10 minutes |
-| Guessing codes | 8 digits, 10 minutes, 5 tries, one use. 5 codes an hour for one address, 30 sign-in calls a minute from one network. The answer is the same whether the account exists or not |
+| Guessing codes | 8 digits, 10 minutes, 5 tries, one use. 5 codes an hour for one address, 30 sign-in calls a minute from one network. The key of a website's server lets it name its visitors, who count the same, 300 a minute for all of them. So a stolen key lets a thief ask for more codes, not guess one: tries count for each code. An owner ends it in the settings. The answer is the same whether the account exists or not |
 | Forged webhook | Signature over the raw body, time window, receipt kept. And we read the truth back before acting |
 | Cross-site requests | `__Host-` cookie for our own pages, `SameSite=Lax`, origin check on each change. Phones use a bearer token, never the cookie |
 | Injected script | Strict content security policy with no inline script. Rich text is a small typed format, not HTML |

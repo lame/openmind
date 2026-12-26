@@ -13,7 +13,9 @@ const site: Schemas['SiteInfo'] = {
   origins: [{ origin: 'https://www.example.com', keeps_sign_in: false }],
   returns: [],
   allows: { sign_in: true, payment: true },
-  keys: [{ site_key_id: 'sik_1', name: 'Old server', ends_at: '2027-06-01T12:00:00Z' }],
+  keys: [
+    { site_key_id: 'sik_1', name: 'Old server', ends_at: '2027-06-01T12:00:00Z', ends_soon: true },
+  ],
   version: 3,
 };
 const studios = [
@@ -140,6 +142,7 @@ it('makes a key for the server of a website, shows it once, and ends one', async
   });
   await press('Keys for the server of Our website');
   expect(await screen.findByText(/until June 1, 2027/)).toBeTruthy();
+  expect(screen.getByText(/^Make a new key and give it/)).toBeTruthy();
   await type('Where it is used', 'New server');
   await press('Make a key for a year');
   expect(await screen.findByText('osk.made')).toBeTruthy();

@@ -9,7 +9,7 @@ import { CopyButton } from '../../parts/copy-button.tsx';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import { Button, Code, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
 type Site = Schemas['SiteInfo'];
 
@@ -271,7 +271,7 @@ function Keys({ site: { site_id, keys } }: { site: Site }) {
       <Note>{texts.keysWhy}</Note>
       {keys.length > 0 && (
         <List>
-          {keys.map(({ site_key_id, name, ends_at }) => (
+          {keys.map(({ site_key_id, name, ends_at, ends_soon }) => (
             <Item
               key={site_key_id}
               actions={
@@ -285,10 +285,12 @@ function Keys({ site: { site_id, keys } }: { site: Site }) {
               }
             >
               {name} · {texts.keyUntil(until.format(new Date(ends_at)))}
+              {ends_soon && <Note>{texts.keyEndsSoon}</Note>}
             </Item>
           ))}
         </List>
       )}
+      <p role="status">{made === undefined ? '' : texts.keyOnce}</p>
       {made === undefined ? (
         <ActForm
           path="/api/v1/sites/keys/create"
@@ -302,9 +304,9 @@ function Keys({ site: { site_id, keys } }: { site: Site }) {
         </ActForm>
       ) : (
         <>
-          <p role="status">{texts.keyOnce}</p>
-          <code>{made}</code>
+          <Code>{made}</Code>
           <CopyButton text={made} label={texts.copyKey} />
+          <Note>{texts.keyHow}</Note>
         </>
       )}
     </>

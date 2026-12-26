@@ -6651,7 +6651,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Make a key for a website's server
-         * @description For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor, whose network address the server passes on, and not the server as one. It is shown once, and must never stand in a page.
+         * @description For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.
          */
         readonly post: operations["create_site_key"];
         readonly delete?: never;
@@ -12197,7 +12197,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -13615,7 +13615,7 @@ export interface components {
         };
         readonly SiteInfo: {
             readonly allows: components["schemas"]["SiteAllows"];
-            /** @description Of its own server. Those that still work. */
+            /** @description Of its own server, also those that ran out within the last month. */
             readonly keys: readonly components["schemas"]["SiteKeyInfo"][];
             readonly name: string;
             readonly origins: readonly components["schemas"]["SiteOrigin"][];
@@ -13627,12 +13627,17 @@ export interface components {
         };
         readonly SiteKeyInfo: {
             readonly ends_at: string;
+            /** @description Within a month, or it is over already. Then the server needs a new one. */
+            readonly ends_soon: boolean;
             readonly name: string;
             readonly site_key_id: string;
         };
         readonly SiteKeyMade: {
             readonly ends_at: string;
-            /** @description Goes in `Openmind-Site-Key`. It is shown only now. */
+            /**
+             * @description It is shown only now. The server sends it in `Openmind-Site-Key`, with the address of the
+             *     website in `Origin` and the network address of its visitor in `Openmind-Visitor`.
+             */
             readonly key: string;
             readonly site_key_id: string;
         };

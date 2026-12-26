@@ -23,12 +23,12 @@ fn site(row: &dyn Row) -> Result<SiteRow, DbFault> {
 }
 
 impl<S: Sql> SiteRepo for SqlRepos<'_, S> {
-    fn site_keys(&self, now: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault> {
+    fn site_keys(&self, since: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault> {
         self.0.rows(
             "SELECT k.* FROM site_keys AS k JOIN sites AS s USING (site_id)
              WHERE k.ended_at IS NULL AND k.expires_at > ? AND s.removed_at IS NULL
              ORDER BY k.site_key_id",
-            &[at(now)],
+            &[at(since)],
             |row| {
                 Ok(SiteKeyRow {
                     facts: KeyFacts {

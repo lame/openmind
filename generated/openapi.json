@@ -15189,6 +15189,11 @@
             "type": "string"
           },
           {
+            "const": "site_key_over",
+            "description": "The key of a website's server ended, was never ours, or is for another address than the one in\n`Origin`. For its builder.",
+            "type": "string"
+          },
+          {
             "const": "turned_off_here",
             "description": "The studio does not let visitors do this on that website. For its builder.",
             "type": "string"
@@ -19823,7 +19828,7 @@
             "$ref": "#/components/schemas/SiteAllows"
           },
           "keys": {
-            "description": "Of its own server. Those that still work.",
+            "description": "Of its own server, also those that ran out within the last month.",
             "items": {
               "$ref": "#/components/schemas/SiteKeyInfo"
             },
@@ -19877,6 +19882,10 @@
           "ends_at": {
             "type": "string"
           },
+          "ends_soon": {
+            "description": "Within a month, or it is over already. Then the server needs a new one.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -19888,7 +19897,8 @@
         "required": [
           "site_key_id",
           "name",
-          "ends_at"
+          "ends_at",
+          "ends_soon"
         ],
         "type": "object"
       },
@@ -19898,7 +19908,7 @@
             "type": "string"
           },
           "key": {
-            "description": "Goes in `Openmind-Site-Key`. It is shown only now.",
+            "description": "It is shown only now. The server sends it in `Openmind-Site-Key`, with the address of the\nwebsite in `Origin` and the network address of its visitor in `Openmind-Visitor`.",
             "type": "string"
           },
           "site_key_id": {
@@ -40659,7 +40669,7 @@
     },
     "/api/v1/sites/keys/create": {
       "post": {
-        "description": "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor, whose network address the server passes on, and not the server as one. It is shown once, and must never stand in a page.",
+        "description": "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
         "operationId": "create_site_key",
         "parameters": [
           {

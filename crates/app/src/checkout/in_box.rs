@@ -1,8 +1,6 @@
 //! The payment box on a website of the studio. Any script there can read its ticket, so there is
 //! nothing at Stripe that a browser could confirm: our own key does it, each time.
 
-use std::net::IpAddr;
-
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::checkout::BoxTicket;
 use openmind_contract::payment_box::{
@@ -16,6 +14,7 @@ use openmind_core::box_ticket::{read_ticket, ticket};
 use openmind_core::id::{Id, Order, Person};
 use openmind_core::keys::Purpose;
 use openmind_core::membership::Rhythm;
+use openmind_core::network::household_of;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentFailure, PaymentState};
 use openmind_core::product::ProductTerms;
@@ -150,17 +149,6 @@ pub fn leave(id: &Id<Order>, repos: &dyn Repos) -> Result<(), Stop> {
         return Ok(());
     }
     moves(&mut { order }, OrderEvent::GivenUp, repos)
-}
-
-/// One household has a whole range of the newer addresses, so they count as one.
-fn network_of(address: &str) -> String {
-    match address.parse() {
-        Ok(IpAddr::V6(address)) => {
-            let [one, two, three, four, ..] = address.segments();
-            format!("{one:x}:{two:x}:{three:x}:{four:x}")
-        }
-        Ok(IpAddr::V4(_)) | Err(_) => address.to_owned(),
-    }
 }
 
 pub fn before(at: Timestamp, time: SignedDuration) -> Timestamp {
@@ -430,7 +418,7 @@ impl Command for PayInBox {
             PayWith::SavedCard { card_id } => (choose(card_id, &order, repos, ask)?, false),
         };
         let root = &ask.secrets.root;
-        let network = root.mark_text(Purpose::NetworkHash, &network_of(&at_box(ask)?.network));
+        let network = root.mark_text(Purpose::NetworkHash, &household_of(&at_box(ask)?.network));
         check_declines(buyer, &network, repos, ask)?;
         let here = InBox {
             with,

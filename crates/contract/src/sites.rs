@@ -79,7 +79,8 @@ pub struct CreateSiteKey {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SiteKeyMade {
     pub site_key_id: Id<SiteKey>,
-    /// Goes in `Openmind-Site-Key`. It is shown only now.
+    /// It is shown only now. The server sends it in `Openmind-Site-Key`, with the address of the
+    /// website in `Origin` and the network address of its visitor in `Openmind-Visitor`.
     pub key: Token,
     #[schemars(with = "String")]
     pub ends_at: Timestamp,
@@ -97,6 +98,8 @@ pub struct SiteKeyInfo {
     pub name: String,
     #[schemars(with = "String")]
     pub ends_at: Timestamp,
+    /// Within a month, or it is over already. Then the server needs a new one.
+    pub ends_soon: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -115,7 +118,7 @@ pub struct SiteInfo {
     pub origins: Vec<SiteOrigin>,
     pub returns: Vec<String>,
     pub allows: SiteAllows,
-    /// Of its own server. Those that still work.
+    /// Of its own server, also those that ran out within the last month.
     pub keys: Vec<SiteKeyInfo>,
     pub version: u32,
 }

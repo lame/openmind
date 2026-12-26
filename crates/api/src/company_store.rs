@@ -424,12 +424,14 @@ fn who_asks(
     (now, origin): (Timestamp, &str),
     secrets: &Secrets,
 ) -> Result<std::result::Result<Caller, ProblemCode>> {
-    if let Some(key) = caller::site_key(request)? {
+    // What anyone may see needs no key, and a wrong one does no harm there.
+    let key = caller::site_key(request)?;
+    if let Some(key) = key.filter(|_| !request.path().starts_with(crate::PUBLIC)) {
         let page = request.headers().get("Origin")?;
         let asked = (key.as_str(), page.as_deref());
         match serves(store, asked, &secrets.root, now) {
             Ok(true) => {}
-            Ok(false) => return Ok(Err(ProblemCode::OriginNotListed)),
+            Ok(false) => return Ok(Err(ProblemCode::SiteKeyOver)),
             Err(fault) => {
                 worker::console_error!("site key: {fault}");
                 return Ok(Err(ProblemCode::Unavailable));

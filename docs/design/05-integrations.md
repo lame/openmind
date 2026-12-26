@@ -124,7 +124,10 @@ The same account may take money that was not paid here, such as on an old websit
 
 A dispute, a refund that somebody made at Stripe itself, and a kind of line that we do not know are shown to staff with the sale they belong to. A refund made at Stripe is a cost, because the client still has what they bought. A person decides whether to end it.
 
-**In person:** cash, check and "paid elsewhere" from the first release. Card readers come later, as a second implementation of `start`. Tap to Pay needs Stripe's native SDK, so it needs a small native plugin **[check]**.
+**In person:** cash, check and "paid elsewhere" from the first release. Card readers are part of the staff's own screens, as a second implementation of `start`:
+
+- **A reader on the counter** (M7). Staff build the sale and send its amount to the reader, and nobody types it twice. Our server asks Stripe, and Stripe asks the reader, so it works from the web app on any device **[check]**. The sale counts as paid only when Stripe says so, as with a card on the web. Staff can call it off, and a reader that is off or busy says so at once. Each reader belongs to one studio.
+- **Tap to Pay on the staff's phone, and pocket readers** (M9). They need Stripe's native SDK, so a small native plugin in the phone app **[check]**.
 
 ## Email → `MessageSender`
 
@@ -132,8 +135,11 @@ A dispute, a refund that somebody made at Stripe itself, and a kind of line that
 |---|---|---|
 | Cloudflare Email | yes | **no: its terms allow only transactional mail** |
 | Resend | yes | yes **[check]** |
+| Amazon SES (M7) | yes | yes, once Amazon has approved the account **[check]** |
 
 Built so far: Cloudflare Email for all that people asked for, and Resend for news and offers alone, so a complaint about an offer never stops a code to sign in with. The two settings are in `crates/api/wrangler.jsonc`.
+
+The studio picks Resend or Amazon SES for news and offers. SES costs least for each email. In return the studio needs an account at Amazon, which must approve it first, and SES takes no idempotency key **[check]**. So a lost answer there means that the email is not sent again, by the rule below.
 
 A company needs at least one. Marketing stays switched off until a sender that allows it is connected. If an answer is lost, a sender with idempotency keys is asked again with the same key. Without one, service mail is sent once more (two reminders are better than none) and marketing mail is not. Each marketing email has a one-click unsubscribe header and link, the postal address, and goes out only to people with a `granted` consent.
 
@@ -186,7 +192,11 @@ For companies that want to keep it. One way only: people with consent, their nam
 
 ## SMS → `MessageSender` (Twilio)
 
-Designed for, built after launch. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default.
+An option, built in M7: the studio connects its own Twilio account and pays for it. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default. What is sent and when: [section 24](24-everyday-needs.md).
+
+## Text models → `TextModel` (OpenRouter)
+
+An option, built after M8: the studio pastes its own key and picks a model. It serves the front desk that answers and the help with writing. What may be sent there: [section 24](24-everyday-needs.md).
 
 ## Mindbody and Arketa → `SourceReader`
 

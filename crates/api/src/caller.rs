@@ -81,7 +81,7 @@ pub fn site_key(request: &Request) -> Result<Option<String>> {
     request.headers().get("Openmind-Site-Key")
 }
 
-/// For whom the server of a website asks. Without a good key, nobody may say so.
+/// For whom the server of a website asks: one address, and nothing beside it.
 pub fn visitor(request: &Request) -> Result<Option<IpAddr>> {
     let said = request.headers().get("Openmind-Visitor")?;
     Ok(said.and_then(|said| said.trim().parse().ok()))
