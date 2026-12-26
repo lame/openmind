@@ -145,7 +145,9 @@ impl CompanyStore {
             routes::act(store, services, &ask, request).await
         };
         if changes {
-            self.wake_at(effects::due(self.outside(store, secrets)))
+            let next = effects::due(self.outside(store, secrets));
+            let own = jobs::next(store, WorkerClock.now());
+            self.wake_at(next.and_then(|next| Ok(own?.min(next))))
                 .await?;
         }
         response

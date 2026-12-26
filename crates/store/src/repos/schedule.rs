@@ -45,7 +45,7 @@ fn series(row: &dyn Row) -> Result<SeriesRow, DbFault> {
     })
 }
 
-fn session(row: &dyn Row) -> Result<SessionRow, DbFault> {
+pub(super) fn session(row: &dyn Row) -> Result<SessionRow, DbFault> {
     let series = maybe_parsed(row, "series_id")?;
     let day = maybe_parsed(row, "series_on")?;
     Ok(SessionRow {

@@ -39,6 +39,9 @@ pub struct PublicSession {
     pub instructor_id: Option<Id<Person>>,
     pub room: Option<String>,
     pub online: bool,
+    /// Places left in the room.
+    pub places_left: u32,
+    pub online_places_left: u32,
     /// Shown, so nobody comes for nothing.
     pub cancelled: bool,
 }
@@ -78,6 +81,9 @@ pub struct OfficeSession {
     pub plan: Plan,
     pub state: SessionState,
     pub cancelled_reason: Option<String>,
+    /// How many have a place, in the room and online.
+    pub booked: u32,
+    pub waiting: u32,
     pub series_id: Option<Id<Series>>,
     /// Someone changed it apart from its series.
     pub changed: bool,

@@ -4,6 +4,11 @@
 use openmind_contract::agents::{
     AddProgram, AllowAgent, CreateApiKey, EndGrant, GetAccessAsked, RemoveProgram, StopAgents,
 };
+use openmind_contract::bookings::{
+    BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
+    GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
+    ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
+};
 use openmind_contract::books::CloseMonth;
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
@@ -38,6 +43,9 @@ use openmind_contract::places::{
     CreateLocation, CreateRoom, CreateStudio, OpenStudio,
 };
 use openmind_contract::problem::Problem;
+use openmind_contract::products::{
+    AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
+};
 use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries,
     GetOfficeSchedule, GetSchedule, ListSeries, OpenSession,
@@ -71,6 +79,8 @@ use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::me::{GetMe, ListSessions};
 use crate::places::{ListPlaces, ListStudios};
+use crate::prices::ListTaxRates;
+use crate::products::{ListForSale, ListProducts};
 use crate::run::{self, Stepped};
 use crate::services::ListServices;
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
@@ -91,6 +101,7 @@ pub fn visit(visitor: &mut impl Visit) {
     people(visitor);
     visit_marketing(visitor);
     schedule(visitor);
+    bookings(visitor);
     change_sets(visitor);
     agents(visitor);
 }
@@ -105,6 +116,27 @@ fn agents(visitor: &mut impl Visit) {
     visitor.query::<ListPrograms>();
     visitor.command::<AddProgram>();
     visitor.command::<RemoveProgram>();
+}
+
+fn bookings(visitor: &mut impl Visit) {
+    visitor.query::<GetBookingOptions>();
+    visitor.command::<BookSession>();
+    visitor.command::<CancelBooking>();
+    visitor.query::<ListMyBookings>();
+    visitor.query::<ListMyPasses>();
+    visitor.query::<GetRoster>();
+    visitor.command::<BookForClient>();
+    visitor.command::<CancelForClient>();
+    visitor.command::<CheckIn>();
+    visitor.command::<UndoCheckIn>();
+    visitor.command::<MarkNoShow>();
+    visitor.command::<ForgiveBooking>();
+    visitor.command::<UsePass>();
+    visitor.query::<ListClientBookings>();
+    visitor.query::<ListClientPasses>();
+    visitor.query::<GetBookingRules>();
+    visitor.command::<SetBookingRules>();
+    visitor.command::<GoLive>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {
@@ -186,6 +218,16 @@ fn offer(visitor: &mut impl Visit) {
 }
 
 fn money(visitor: &mut impl Visit) {
+    visitor.query::<ListForSale>();
+    visitor.query::<ListProducts>();
+    visitor.command::<CreateProduct>();
+    visitor.command::<ChangeProduct>();
+    visitor.command::<ArchiveProduct>();
+    visitor.command::<SetPrice>();
+    visitor.command::<EndPrice>();
+    visitor.query::<ListTaxRates>();
+    visitor.command::<AddTaxRate>();
+    visitor.command::<EndTaxRate>();
     visitor.query::<GetMoneyStatement>();
     visitor.command::<CloseMonth>();
 }

@@ -12,8 +12,8 @@ One HTTPS API under `/api/v1` serves the website, the phone apps, the embeds, ag
 | Repeats | Every change needs an `Idempotency-Key` header. The same key and body gives the first answer again. The same key with another body is refused |
 | Two people editing | Changes to an existing thing carry the `version` that was seen. A stale one is refused with `changed_meanwhile` |
 | Times | Instants as `2027-01-05T14:30:00Z`, together with the studio's zone. Days as `2027-01-05` |
-| Money | `{ "amount": 12000, "currency": "USD" }`, whole cents |
-| Unions | Tagged with `"type"`. A new variant may appear at any time, so clients must have a fallback |
+| Money | Whole cents, such as `12000`. What holds the amounts says once in which `currency` they are, because one merchant has one currency |
+| Unions | Tagged with `"type"`. One that is no more than a kind and a value names the value: `{ "type": "months", "count": 6 }`. A new variant may appear at any time, so clients must have a fallback |
 
 **Problems.** Each failure has one shape:
 
@@ -45,17 +45,17 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 |---|---|
 | Instance | `GET /instance` P · `GET /health` P · `POST /set-up` P, once, with the installer's code |
 | Sign-in | `POST /auth/email/start` P · `POST /auth/email/finish` P · `POST /auth/passkey/start`, `/finish` P · `POST /auth/password/sign-in` P · `POST /auth/password/set` C, just signed in · `POST /auth/second-step/start` C, `/finish` P · `POST /auth/outside/start`, `/finish` P · `POST /auth/outside/return` P, a form that Apple posts and we send on to our own page · `GET /sign-in-providers`, `POST /sign-in-providers/set`, `/remove` S connections · `GET /auth/passkeys` C · `POST /auth/passkeys/start`, `/finish` C, just signed in · `POST /auth/passkeys/remove` C! · `POST /auth/sign-out` C · `POST /auth/authenticator/start`, `/confirm` C, just signed in · `POST /auth/authenticator/remove`, `/auth/recovery-codes/renew` C! · `GET /auth/sessions` C · `POST /auth/sessions/{id}/end` C |
-| Me | `GET /me` C · `POST /me/update` C · `GET /me/schedule`, `/me/passes`, `/me/orders`, `/me/messages` C · `POST /me/consents` C · `POST /me/devices` C · `POST /me/export` C! · `POST /me/erase` C! |
-| Schedule | `GET /schedule?studio_id&from&to&service_id&instructor_id` P, 62 days at most · `GET /instructors` P · `GET /sessions/{id}` P · `GET /sessions/{id}/options` C (can I book, and with what) |
-| Booking | `POST /bookings` C · `POST /bookings/{id}/cancel`, `/accept-offer`, `/decline-offer` C · `POST /course-runs/{id}/enrol` C · `GET /appointments/options`, `/appointments/times` P · `POST /appointments`, `/appointments/requests`, `/bookings/{id}/move` C · `POST /appointments/requests/{id}/answer`, `/standing`, `/standing/{id}/change-from`, `/standing/{id}/end` S schedule.edit or own · `POST /rentals/request` C |
-| Shop | `GET /products` P · `POST /checkout` C · `GET /orders/{id}` C · `POST /orders/{id}/check`, `/leave` C · `GET /payments/{id}/client-secret` C · `POST /payment-methods/session` C · `POST /payment-methods/{id}/remove` C · `POST /gift-cards/look-up` C |
+| Me | `GET /me` C · `POST /me/update` C · `GET /me/bookings`, `/me/passes`, `/me/orders`, `/me/messages` C · `POST /me/consents` C · `POST /me/devices` C · `POST /me/export` C! · `POST /me/erase` C! |
+| Schedule | `GET /schedule?studio_id&from&to&service_id&instructor_id` P, 62 days at most · `GET /instructors` P · `GET /sessions/{id}` P |
+| Booking | `GET /bookings/options` C (can I book, and with what) · `POST /bookings/create` C, also to take an offered place · `POST /bookings/cancel` C, also to leave the waitlist or turn an offer down · `GET /studios/booking-rules` P · `POST /studios/booking-rules/set` S offer.edit · `POST /company/go-live` S company.edit! · `POST /course-runs/{id}/enrol` C · `GET /appointments/options`, `/appointments/times` P · `POST /appointments`, `/appointments/requests`, `/bookings/{id}/move` C · `POST /appointments/requests/{id}/answer`, `/standing`, `/standing/{id}/change-from`, `/standing/{id}/end` S schedule.edit or own · `POST /rentals/request` C |
+| Shop | `GET /products` P, what can be bought today · `POST /checkout` C · `GET /orders/{id}` C · `POST /orders/{id}/check`, `/leave` C · `GET /payments/{id}/client-secret` C · `POST /payment-methods/session` C · `POST /payment-methods/{id}/remove` C · `POST /gift-cards/look-up` C |
 | Membership | `POST /memberships/{id}/freeze`, `/unfreeze`, `/end`, `/change-method` C |
-| Desk | `GET /desk/today` S schedule.view · `POST /sessions/{id}/check-in`, `/undo-check-in` S attendance.edit · `POST /desk/sale` S sales.create · `POST /desk/walk-in` S sales.create |
+| Desk | `GET /desk/roster`, `POST /desk/check-in`, `/undo-check-in`, `/no-show` S bookings.edit, or the instructor of that session · `POST /desk/book`, `/cancel`, `/forgive`, `/use-pass` S bookings.edit · `GET /people/bookings`, `/people/passes` S people.view · `POST /desk/sale` S sales.create · `POST /desk/walk-in` S sales.create |
 | Schedule edit | `GET /schedule/office`, `/series`, `/instructors/staff` S schedule.view · `POST /series/create`, `/series/change`, `/series/end` S schedule.edit · `POST /sessions/create`, `/change`, `/open`, `/cancel` S schedule.edit · `POST /instructors/set` S offer.edit · `POST /sessions/{id}/ask-substitute` S schedule.own · `POST /substitutions/{id}/take`, `/approve` S |
 | Clients | `GET /people?search&tag_id&after&limit`, `GET /people/one?person_id` S people.view · `POST /people/create`, `/change`, `/archive`, `/restore`, `/people/contacts/add`, `/remove`, `/make-main`, `/people/guardians/set`, `/remove`, `/people/tags/add`, `/remove` S people.edit. Changing how to reach someone who works here also needs roles.edit! · `GET /tags` S people.view · `POST /tags/create`, `/change`, `/archive` S people.edit · later: merge, notes, forms S people.edit · give and adjust a pass S passes.adjust |
 | Places | `GET /studios` P · `GET /places` S schedule.view, also what is not open · `POST /studios/create`, `/change`, `/open`, `/close` S company.edit! · `POST /locations/create`, `/change`, `/archive`, `/rooms/create`, `/change`, `/archive` S offer.edit in that studio |
 | Services | `GET /services` P · `POST /services/create`, `/change`, `/archive` S offer.edit for the whole company, because a service belongs to no studio |
-| Offer | products, prices, discounts, forms: list, create, change, archive S offer.edit |
+| Offer | `GET /products/office`, `POST /products/create`, `/change`, `/archive`, `/prices/set`, `/end` S offer.edit for the whole company · `GET /tax-rates` S offer.edit or money.edit · `POST /tax-rates/add`, `/end` S money.edit · later: discounts, forms S offer.edit |
 | Money | `POST /orders/{id}/refund` S money.refund! · `GET /money/orders`, `/money/payouts`, `/money/statement` S money.view · `POST /money/expenses`, `/money/close-month` S money.edit · `GET /money/export` S money.export! |
 | Pay | `GET /pay/statements` S pay.view or own · `POST /pay/agreements` S pay.edit! · `POST /pay/statements/{id}/hold`, `/release`, `/mark-paid` S pay.release! |
 | Messages | threads and posts C, S messages.reply · templates, campaigns S messages.campaign · `POST /campaigns/{id}/approve` S messages.approve |
@@ -85,6 +85,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Company, connections, roles, import | all | all but owners | | | | | |
 | Schedule and offer | all | all | studio | view | own classes | | view |
 | Clients | all | all | studio | studio, no sensitive notes | people in own classes: name, notes for instructors | names on orders | name, email, tags |
+| Bookings and check-in | all | all | studio | studio | own classes: who comes, check-in | | |
 | Desk sales | all | all | studio | studio | | | |
 | Refunds, pass changes | all | all | studio | up to a set amount | | refunds | |
 | Money and reports | all | all | studio | | | all in scope | measures only |

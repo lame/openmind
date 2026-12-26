@@ -21,9 +21,11 @@ use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
 mod agents;
+mod booking;
 mod books;
 mod change_sets;
 mod clips;
+mod desk;
 mod experiments;
 mod levels;
 mod links;
@@ -34,12 +36,15 @@ mod outside;
 mod passkeys;
 mod people;
 mod places;
+mod products;
 mod roles;
 mod schedule;
 mod second_factor;
 mod series;
 mod services;
 mod sign_in;
+mod sold;
+mod tax_rates;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -367,6 +372,11 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_room", ProblemCode::NotFound),
     ("change_room", ProblemCode::NotFound),
     ("archive_room", ProblemCode::NotFound),
+    ("change_product", ProblemCode::NotFound),
+    ("archive_product", ProblemCode::NotFound),
+    ("set_price", ProblemCode::NotFound),
+    ("end_price", ProblemCode::NotFound),
+    ("end_tax_rate", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
     // Its month is not over yet in 1970.
@@ -415,6 +425,19 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_change_set", ProblemCode::NotFound),
     ("apply_changes", ProblemCode::NotFound),
     ("refuse_changes", ProblemCode::NotFound),
+    ("get_booking_options", ProblemCode::NotFound),
+    ("book_session", ProblemCode::NotFound),
+    ("cancel_booking", ProblemCode::NotFound),
+    ("get_roster", ProblemCode::NotFound),
+    ("book_for_client", ProblemCode::NotFound),
+    ("cancel_for_client", ProblemCode::NotFound),
+    ("check_in", ProblemCode::NotFound),
+    ("undo_check_in", ProblemCode::NotFound),
+    ("mark_no_show", ProblemCode::NotFound),
+    ("forgive_booking", ProblemCode::NotFound),
+    ("use_pass", ProblemCode::NotFound),
+    ("get_booking_rules", ProblemCode::NotFound),
+    ("set_booking_rules", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),

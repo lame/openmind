@@ -78,7 +78,23 @@ fn line(row: &ChangeSetRow, ask: &Ask<'_>) -> ChangeSetLine {
     }
 }
 
-fn info(row: &ChangeSetRow, mut tried: Tried, ask: &Ask<'_>) -> Result<ChangeSetInfo, Stop> {
+/// The one that all of its merchants use.
+fn currency(repos: &dyn Repos) -> Result<Option<String>, DbFault> {
+    let merchants = repos.books().merchants()?;
+    let mut all: Vec<_> = merchants
+        .iter()
+        .map(|one| one.currency.to_string())
+        .collect();
+    all.dedup();
+    Ok(all.pop().filter(|_| all.is_empty()))
+}
+
+fn info(
+    row: &ChangeSetRow,
+    mut tried: Tried,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<ChangeSetInfo, Stop> {
     let preview_hash = tried.hash(ask)?;
     if let Actor::Agent { scopes, .. } = ask.actor
         && !scopes.contains(&ApiScope::ReadPeople)
@@ -97,6 +113,7 @@ fn info(row: &ChangeSetRow, mut tried: Tried, ask: &Ask<'_>) -> Result<ChangeSet
         preview_hash,
         changes: tried.previews,
         names: tried.names,
+        currency: currency(repos)?,
     })
 }
 
@@ -219,7 +236,7 @@ impl Command for ProposeChanges {
         repos.change_sets().propose(&new)?;
         let set = new.id.clone();
         note(&DomainEvent::ChangesProposed { set }, repos, ask)?;
-        info(&visible(&new.id, repos, ask)?, tried, ask)
+        info(&visible(&new.id, repos, ask)?, tried, repos, ask)
     }
 }
 
@@ -286,7 +303,7 @@ impl Query for GetChangeSet {
         } else {
             proposal::kept(&row.set.previews, repos)?
         };
-        let mut info = info(&row, tried, ask)?;
+        let mut info = info(&row, tried, repos, ask)?;
         info.preview_hash = info.preview_hash.filter(|_| is_open);
         Ok(info)
     }

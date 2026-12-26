@@ -64,6 +64,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_service` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `change_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `archive_service` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `list_for_sale` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_products` | Reads | `Can(OfferEdit, Company)` | ReadStudio | OwnPages |
+| `create_product` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `change_product` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `archive_product` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `set_price` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `end_price` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `list_tax_rates` | Reads | `AnyOf([Can(OfferEdit, Company), Can(MoneyEdit, Company)])` | ReadStudio | OwnPages |
+| `add_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
+| `end_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `money_statement` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `close_month` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `list_people` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
@@ -137,6 +147,24 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `get_booking_options` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `book_session` | Change | `SignedIn` | BookForMe | StudioSites |
+| `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
+| `list_my_bookings` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `list_my_passes` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `get_roster` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
+| `book_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
+| `cancel_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
+| `check_in` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
+| `undo_check_in` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
+| `mark_no_show` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
+| `forgive_booking` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
+| `use_pass` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
+| `list_client_bookings` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `list_client_passes` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `get_booking_rules` | Reads | `Public` | ReadPublic | StudioSites |
+| `set_booking_rules` | ReachesPeople | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `go_live` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |

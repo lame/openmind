@@ -31,7 +31,7 @@ export function ProposalPage({ id }: { id: string }) {
                 key={`${String(at)} ${change.action}`}
                 number={at + 1}
                 change={change}
-                reader={{ messages, language, names: info.names }}
+                reader={{ messages, language, names: info.names, currency: info.currency ?? null }}
               />
             ))}
             {info.state === 'open' && <Decide info={info} again={reading.again} />}

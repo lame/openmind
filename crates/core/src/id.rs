@@ -45,6 +45,9 @@ kinds! {
     CourseRun = "crn",
     AppointmentOption = "opt",
     Pass = "pas",
+    Product = "prd",
+    Price = "prc",
+    TaxRate = "tax",
     Payment = "pay",
     Refund = "rfd",
     JournalEntry = "jrn",
@@ -71,6 +74,8 @@ kinds! {
     Room = "roo",
     Service = "svc",
     Series = "ser",
+    Booking = "bkg",
+    PassUse = "use",
     ChangeSet = "chg",
 }
 

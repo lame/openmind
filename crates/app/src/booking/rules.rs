@@ -1,0 +1,127 @@
+//! What a studio decides about bookings, and the day it starts to take them.
+
+use openmind_contract::bookings::{BookingRules, GetBookingRules, GoLive, SetBookingRules};
+use openmind_contract::me::Done;
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
+use openmind_core::id::Id;
+use openmind_core::merchant::MerchantState;
+use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::{DomainEvent, Repos};
+
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::books::merchant;
+use crate::places::kept;
+use crate::plan::setting;
+
+impl Query for GetBookingRules {
+    type Answer = BookingRules;
+    const FACTS: Facts = Facts {
+        name: "get_booking_rules",
+        path: "/api/v1/studios/booking-rules",
+        title: "The rules for bookings",
+        description: "When booking opens and closes, until when one can cancel for free, and how the waitlist works.",
+        from: CalledFrom::StudioSites,
+        scope: Some(ApiScope::ReadPublic),
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Public
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingRules, Stop> {
+        setting(&self.studio_id, repos, ask)?;
+        let rules = repos.places().rules(&self.studio_id)?;
+        let rules = rules.ok_or(ProblemCode::NotFound)?;
+        Ok(BookingRules {
+            rules: rules.booking.into(),
+            version: rules.version,
+        })
+    }
+}
+
+impl Command for SetBookingRules {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "set_booking_rules",
+        path: "/api/v1/studios/booking-rules/set",
+        title: "Change the rules for bookings",
+        description: "Replaces the rules of a studio. They count at once, also for what is booked already.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditOffer),
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            rules: BookingPolicy::default().into(),
+            version: 1,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Can(Permission::OfferEdit, Scope::Studio(self.studio_id.clone()))
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        setting(&self.studio_id, repos, ask)?;
+        let rules = BookingPolicy::from(self.rules);
+        let wrong = rules.wrong_field();
+        // Nobody can pay online yet, so a place would be kept in vain.
+        let wrong =
+            wrong.or((rules.without_pass == WithoutPass::PayOnline).then_some("without_pass"));
+        if let Some(field) = wrong {
+            let field = format!("rules.{field}");
+            return Err(Refusal::fields(&[(&field, FieldCode::WrongForm)]).into());
+        }
+        let places = repos.places();
+        kept(places.set_booking_policy(&self.studio_id, &rules, self.version)?)?;
+        // A line that could not move may do so now.
+        repos.jobs().wake(JobName::MoveWaitlists, ask.now)?;
+        let studio = self.studio_id.clone();
+        let event = DomainEvent::StudioChanged { studio };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for GoLive {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "go_live",
+        path: "/api/v1/company/go-live",
+        title: "Start to take bookings",
+        description: "From now on clients can book, and what they use of their passes is written in the books. It cannot be undone.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self { merchant_id: None }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Strong(Box::new(Need::Can(Permission::CompanyEdit, Scope::Company)))
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let row = merchant(repos, self.merchant_id.as_ref())?;
+        if row.state != MerchantState::Setup {
+            return Err(ProblemCode::NotOpen.into());
+        }
+        repos.books().go_live(&row.id, ask.now)?;
+        repos.jobs().wake(JobName::MoveWaitlists, ask.now)?;
+        let event = DomainEvent::WentLive { merchant: row.id };
+        repos.events().add(&event, ask.actor, ask.now)?;
+        Ok(Done {})
+    }
+}

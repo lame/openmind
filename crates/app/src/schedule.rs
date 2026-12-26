@@ -9,11 +9,13 @@ use openmind_contract::schedule::{
     Repeats, Schedule, SeriesInfo, SeriesList,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::booking::Places;
 use openmind_core::id::{Id, Room, Service};
 use openmind_core::schedule::{Changed, SessionState};
 use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
+use openmind_ports::repos::bookings::Filled;
 use openmind_ports::repos::schedule::{SeriesRow, SessionRow};
 
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
@@ -62,12 +64,17 @@ impl Public {
     }
 
     /// `None` for what is no business of the public.
-    fn tell(&self, row: SessionRow) -> Option<PublicSession> {
+    fn tell(&self, row: SessionRow, filled: Filled) -> Option<PublicSession> {
         let is_public = matches!(row.state, SessionState::Open | SessionState::Cancelled);
         if !is_public || !self.planned.contains(&row.service) {
             return None;
         }
         let instructor = row.staging.instructor;
+        let places = Places {
+            in_person: row.staging.capacity,
+            online: row.staging.online_capacity,
+        };
+        let left = places.minus(filled.taken);
         let room = row.staging.room.and_then(|room| self.rooms.get(&room));
         Some(PublicSession {
             session_id: row.id,
@@ -76,6 +83,8 @@ impl Public {
             instructor_id: instructor.filter(|person| self.instructors.contains(person)),
             room: room.cloned(),
             online: row.staging.online_capacity > 0,
+            places_left: left.in_person,
+            online_places_left: left.online,
             cancelled: row.state == SessionState::Cancelled,
         })
     }
@@ -118,7 +127,15 @@ impl Query for GetSchedule {
         }
         let public = Public::read(repos)?;
         let rows = repos.schedule().sessions(&studio.id, from, to)?.into_iter();
-        let items = rows.filter_map(|row| public.tell(row)).filter(|item| {
+        let filled = repos
+            .bookings()
+            .filled_between(&studio.id, (from, to), ask.now)?;
+        let of = |row: &SessionRow| filled.get(&row.id).copied().unwrap_or_default();
+        let items = rows.filter_map(|row| {
+            let filled = of(&row);
+            public.tell(row, filled)
+        });
+        let items = items.filter(|item| {
             is_wanted(self.service_id.as_ref(), Some(&item.service_id))
                 && is_wanted(self.instructor_id.as_ref(), item.instructor_id.as_ref())
         });
@@ -129,7 +146,7 @@ impl Query for GetSchedule {
     }
 }
 
-fn office(row: SessionRow) -> OfficeSession {
+fn office(row: SessionRow, filled: Filled) -> OfficeSession {
     let long = row.slot.ends_at.duration_since(row.slot.starts_at);
     let minutes = u32::try_from(long.as_mins()).unwrap_or(u32::MAX);
     OfficeSession {
@@ -139,6 +156,8 @@ fn office(row: SessionRow) -> OfficeSession {
         plan: told(row.slot.time, minutes, row.staging),
         state: row.state,
         cancelled_reason: row.cancelled_reason,
+        booked: filled.taken.in_person.saturating_add(filled.taken.online),
+        waiting: filled.waiting,
         series_id: row.in_series.map(|place| place.series),
         changed: row.changed != Changed::default(),
         version: row.version,
@@ -175,9 +194,17 @@ impl Query for GetOfficeSchedule {
         let (from, to) = days(&self.from, &self.to)?;
         let studio = setting(&self.studio_id, repos, ask)?.studio;
         let rows = repos.schedule().sessions(&studio.id, from, to)?.into_iter();
+        let filled = repos
+            .bookings()
+            .filled_between(&studio.id, (from, to), ask.now)?;
         Ok(OfficeSchedule {
             time_zone: studio.time_zone.name().to_owned(),
-            items: rows.map(office).collect(),
+            items: rows
+                .map(|row| {
+                    let filled = filled.get(&row.id).copied().unwrap_or_default();
+                    office(row, filled)
+                })
+                .collect(),
         })
     }
 }

@@ -1,8 +1,11 @@
 //! Our own timed work. Each job starts again from what the database holds, so one that was cut short
 //! does the rest next time.
 
+use std::collections::BTreeSet;
+
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::id::{Id, Session};
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
@@ -11,12 +14,18 @@ use openmind_ports::repos::schedule::SeriesRow;
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, Stop};
+use crate::booking::Place;
+use crate::booking::settle::settle;
+use crate::booking::waitlist::fill;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
 
 /// In one go, so a request never waits long for a job.
 const SERIES_AT_ONCE: u32 = 5;
 const SESSIONS_AT_ONCE: u32 = 200;
+const HOLDS_AT_ONCE: u32 = 50;
+const LINES_AT_ONCE: u32 = 200;
+const SETTLED_AT_ONCE: u32 = 20;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -31,34 +40,92 @@ pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
         due = repos.jobs().due(ask.now)?;
         Ok(())
     })?;
-    let mut soonest = after(ask.now, HOUR);
     for job in due {
-        soonest = soonest.min(run(job, store, ask)?);
+        run(job, store, ask)?;
     }
-    Ok(soonest)
+    // Also of those that were not due, such as an offer that is over in some minutes.
+    Ok(next(store, ask.now)?.min(after(ask.now, HOUR)))
 }
 
 /// Its work and its next time are kept together.
-fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
-    let mut next = ask.now;
+fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
     let went = store.change(&mut |repos| {
-        let more = match job.name {
-            JobName::MakeSessions => make_sessions(repos, ask)?,
-            JobName::FinishSessions => finish_sessions(repos, ask)?,
+        let next = match job.name {
+            JobName::MakeSessions => again(make_sessions(repos, ask)?, ask),
+            JobName::FinishSessions => again(finish_sessions(repos, ask)?, ask),
+            JobName::MoveWaitlists => move_waitlists(repos, ask)?,
+            JobName::SettleVisits => {
+                again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
+            }
         };
-        next = after(ask.now, if more { PAUSE } else { HOUR });
         repos.jobs().went_well(job.name, ask.now, next)?;
         Ok(Ending::Keep)
     });
     let Err(fault) = went else {
-        return Ok(next);
+        return Ok(());
     };
     let next = after(ask.now, wait(job.faults_in_a_row));
     store.change(&mut |repos| {
         repos.jobs().failed(job.name, &fault, next)?;
         Ok(Ending::Keep)
+    })
+}
+
+/// Soon if there is more to do.
+fn again(more: bool, ask: &Ask<'_>) -> Timestamp {
+    after(ask.now, if more { PAUSE } else { HOUR })
+}
+
+/// A job asks for nothing that can be refused, so a refusal means that what is stored is wrong.
+fn fault(stop: Stop) -> DbFault {
+    match stop {
+        Stop::Db(fault) => fault,
+        Stop::Refused(_) | Stop::RefusedAndNoted(_) => DbFault::Corrupt { column: "bookings" },
+    }
+}
+
+/// When the first of them has to run. Right away if one never did.
+pub fn next(store: &dyn Store, now: Timestamp) -> Result<Timestamp, DbFault> {
+    let mut next = None;
+    store.look(&mut |repos| {
+        next = repos.jobs().next()?;
+        Ok(())
     })?;
-    Ok(next)
+    Ok(next.unwrap_or(now))
+}
+
+/// The next sessions with a line, from where the last run stopped. After the last one it starts over.
+fn some_lines(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<Id<Session>>, DbFault> {
+    let job = JobName::MoveWaitlists;
+    let stopped_at = repos.jobs().cursor(job)?.and_then(|id| id.parse().ok());
+    let lines = repos
+        .bookings()
+        .with_line(stopped_at.as_ref(), ask.now, LINES_AT_ONCE)?;
+    let is_full = lines.len() >= usize::try_from(LINES_AT_ONCE).unwrap_or(usize::MAX);
+    let last = lines.last().filter(|_| is_full);
+    repos
+        .jobs()
+        .set_cursor(job, last.map_or("", Id::as_str), ask.now)?;
+    Ok(lines)
+}
+
+/// Ends the holds and offers that ran out, and gives their places to those who wait.
+fn move_waitlists(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let over = repos.bookings().run_out(None, ask.now, HOLDS_AT_ONCE)?;
+    let mut sessions: BTreeSet<_> = over.into_iter().map(|row| row.session).collect();
+    // Also where nothing ran out: the rules may have changed.
+    let lines = some_lines(repos, ask)?;
+    let more = lines.len() >= usize::try_from(LINES_AT_ONCE).unwrap_or(usize::MAX);
+    sessions.extend(lines);
+    for session in &sessions {
+        let place = Place::read(session, repos).map_err(fault)?;
+        fill(&place, repos, ask).map_err(fault)?;
+    }
+    let next = repos.bookings().next_run_out()?;
+    let later = again(more, ask);
+    Ok(next.map_or(later, |next| {
+        next.clamp(after(ask.now, SignedDuration::from_secs(1)), later)
+    }))
 }
 
 /// One minute, two, four and so on.

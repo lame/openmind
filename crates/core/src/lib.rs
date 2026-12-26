@@ -4,6 +4,7 @@
 
 pub mod access;
 pub mod agent;
+pub mod booking;
 pub mod books;
 pub mod busy;
 pub mod clip;
@@ -37,5 +38,6 @@ pub mod slug;
 pub mod social;
 pub mod split;
 pub mod studio;
+pub mod tax;
 pub mod totp;
 pub mod zone;

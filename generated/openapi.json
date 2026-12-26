@@ -119,6 +119,41 @@
         ],
         "type": "object"
       },
+      "AddTaxRate": {
+        "additionalProperties": false,
+        "description": "A name that is there already gets a new version from that day on. Products that name the old one\nfollow by themselves.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "default": null,
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Such as \"City sales tax\".",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "rate_millionths": {
+            "format": "uint32",
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "rate_millionths",
+          "from"
+        ],
+        "type": "object"
+      },
       "Address": {
         "additionalProperties": false,
         "properties": {
@@ -394,6 +429,20 @@
         ],
         "type": "object"
       },
+      "ArchiveProduct": {
+        "additionalProperties": false,
+        "description": "It can no longer be bought. Whoever has it keeps it.",
+        "properties": {
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id"
+        ],
+        "type": "object"
+      },
       "ArchiveRole": {
         "additionalProperties": false,
         "properties": {
@@ -484,6 +533,60 @@
         ],
         "type": "object"
       },
+      "Attendance": {
+        "description": "How someone takes part.",
+        "enum": [
+          "in_person",
+          "online"
+        ],
+        "type": "string"
+      },
+      "Audience": {
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "everyone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "new_clients",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "People who have this tag.",
+            "properties": {
+              "tag_id": {
+                "pattern": "^tag_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "tagged",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "tag_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "AuthenticatorStarted": {
         "description": "For the app. It is shown once.",
         "properties": {
@@ -502,6 +605,349 @@
         ],
         "type": "object"
       },
+      "BillingInterval": {
+        "oneOf": [
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "weeks",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "months",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "years",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BookForClient": {
+        "additionalProperties": false,
+        "description": "Books a place for a client.",
+        "properties": {
+          "attendance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attendance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "pass_id": {
+            "default": null,
+            "description": "Without it, the best one: for this course, of a membership, then the first to end. Without any pass, they pay at the desk.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pays_at_desk": {
+            "default": false,
+            "description": "Leave their passes alone. They pay at the desk.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "when_full": {
+            "$ref": "#/components/schemas/WhenFull",
+            "default": "refuse"
+          }
+        },
+        "required": [
+          "studio_id",
+          "session_id",
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "BookSession": {
+        "additionalProperties": false,
+        "description": "Books a place, or takes one that was offered. Doing it twice books it once.",
+        "properties": {
+          "attendance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attendance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Without it, in the room if there is one."
+          },
+          "pass_id": {
+            "default": null,
+            "description": "Without it, the best one: for this course, of a membership, then the first to end.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "default": null,
+            "description": "Someone the caller looks after. Without it, the caller.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "wait": {
+            "default": false,
+            "description": "Wait in line if it is full.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "BookingCancelled": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/BookingState"
+          },
+          "visit_returned": {
+            "description": "The visit was given back to the pass it came from.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "visit_returned"
+        ],
+        "type": "object"
+      },
+      "BookingMade": {
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kept_until": {
+            "description": "The place is kept until then: a held one for the payment, an offered one for a yes.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/BookingState"
+          }
+        },
+        "required": [
+          "booking_id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "BookingOptions": {
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancel_until": {
+            "description": "The last moment to cancel for free.",
+            "type": "string"
+          },
+          "late_cancel_costs_visit": {
+            "description": "Whether a later cancel still uses up the visit.",
+            "type": "boolean"
+          },
+          "opens_at": {
+            "description": "The first moment to book, when it is too early now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outlook": {
+            "$ref": "#/components/schemas/Outlook"
+          },
+          "pass_id": {
+            "description": "The pass that would be used.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passes": {
+            "description": "Every pass of the person, and whether it can be used here.",
+            "items": {
+              "$ref": "#/components/schemas/PassChoice"
+            },
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProblemCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BookingState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outlook",
+          "passes",
+          "cancel_until",
+          "late_cancel_costs_visit"
+        ],
+        "type": "object"
+      },
+      "BookingRules": {
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/RuleSet"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rules",
+          "version"
+        ],
+        "type": "object"
+      },
+      "BookingState": {
+        "oneOf": [
+          {
+            "enum": [
+              "waitlisted",
+              "booked",
+              "cancelled",
+              "attended",
+              "no_show"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "held",
+            "description": "A place is kept for a few minutes, until it is paid.",
+            "type": "string"
+          },
+          {
+            "const": "offered",
+            "description": "A place became free, and this person can take it for a while.",
+            "type": "string"
+          },
+          {
+            "const": "late_cancelled",
+            "description": "Cancelled after the studio's limit.",
+            "type": "string"
+          }
+        ]
+      },
+      "Bookings": {
+        "properties": {
+          "coming": {
+            "description": "The soonest first.",
+            "items": {
+              "$ref": "#/components/schemas/Visit"
+            },
+            "type": "array"
+          },
+          "past": {
+            "description": "The latest first, at most 50.",
+            "items": {
+              "$ref": "#/components/schemas/Visit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "coming",
+          "past"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
@@ -514,6 +960,20 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "CancelBooking": {
+        "additionalProperties": false,
+        "description": "Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns\ndown an offered place.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id"
+        ],
         "type": "object"
       },
       "CancelExperiment": {
@@ -532,6 +992,29 @@
         "required": [
           "experiment_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "CancelForClient": {
+        "additionalProperties": false,
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "forgive": {
+            "default": false,
+            "description": "Give the visit back, however late it is.",
+            "type": "boolean"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id"
         ],
         "type": "object"
       },
@@ -946,6 +1429,69 @@
         ],
         "type": "object"
       },
+      "ChangeProduct": {
+        "additionalProperties": false,
+        "description": "Replaces what a product is. The kind stays. Once someone has it, the terms and the level it\ngives stay too, and what it covers can only grow.",
+        "properties": {
+          "client_level_id": {
+            "default": null,
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "type": "object"
+          },
+          "coverage": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "digital": {
+            "$ref": "#/components/schemas/Digital",
+            "default": "none"
+          },
+          "on_sale": {
+            "type": "boolean"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tax_rate_id": {
+            "default": null,
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id",
+          "terms",
+          "copy",
+          "on_sale",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeRole": {
         "additionalProperties": false,
         "description": "Replaces the name and the permissions. It counts at once for everyone who holds the role.",
@@ -1150,6 +1696,13 @@
               "$ref": "#/components/schemas/ChangePreview"
             },
             "type": "array"
+          },
+          "currency": {
+            "description": "What the amounts are in, such as `USD`. It is missing when the company uses several.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "expires_at": {
             "type": "string"
@@ -1462,6 +2015,25 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "CheckIn": {
+        "additionalProperties": false,
+        "description": "Someone came.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id"
         ],
         "type": "object"
       },
@@ -1794,6 +2366,52 @@
           }
         ]
       },
+      "CoverageLine": {
+        "additionalProperties": false,
+        "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+        "properties": {
+          "appointment_option_id": {
+            "default": null,
+            "description": "Only this option of a private service, such as 60 minutes alone.",
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "includes_video": {
+            "default": false,
+            "description": "Also the videos of these services.",
+            "type": "boolean"
+          },
+          "service_id": {
+            "default": null,
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_tag_id": {
+            "default": null,
+            "description": "Services with this tag.",
+            "pattern": "^tag_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "default": null,
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "CreateApiKey": {
         "additionalProperties": false,
         "properties": {
@@ -2066,6 +2684,81 @@
         ],
         "type": "object"
       },
+      "CreateProduct": {
+        "additionalProperties": false,
+        "properties": {
+          "client_level_id": {
+            "default": null,
+            "description": "Only for a membership: the level it gives.",
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "description": "By language. It must have the company's own.",
+            "type": "object"
+          },
+          "coverage": {
+            "default": [],
+            "description": "Only for visits, packs and memberships, which need at least one line.",
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "digital": {
+            "$ref": "#/components/schemas/Digital",
+            "default": "none"
+          },
+          "merchant_id": {
+            "default": null,
+            "description": "Who sells it. It may be left out when the company has only one merchant.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_sale": {
+            "description": "Whether clients can buy it at once. Never for a fee.",
+            "type": "boolean"
+          },
+          "price": {
+            "default": null,
+            "description": "What everyone pays from now on. A gift card has none.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tax_rate_id": {
+            "default": null,
+            "description": "Nothing means that no tax is due.",
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          }
+        },
+        "required": [
+          "terms",
+          "copy",
+          "on_sale"
+        ],
+        "type": "object"
+      },
       "CreateRole": {
         "additionalProperties": false,
         "description": "Makes a role that the company puts together itself, such as \"Weekend desk\".",
@@ -2300,6 +2993,28 @@
         ],
         "type": "object"
       },
+      "CustomAmount": {
+        "additionalProperties": false,
+        "properties": {
+          "least": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "most": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "least",
+          "most"
+        ],
+        "type": "object"
+      },
       "CustomRoleInfo": {
         "properties": {
           "custom_role_id": {
@@ -2385,6 +3100,17 @@
           }
         ]
       },
+      "Digital": {
+        "description": "What of it is not in the room. The app stores have rules of their own for that.",
+        "enum": [
+          "none",
+          "one_to_one",
+          "group",
+          "recorded",
+          "mixed"
+        ],
+        "type": "string"
+      },
       "Done": {
         "description": "Nothing more to say.",
         "type": "object"
@@ -2412,6 +3138,20 @@
         },
         "required": [
           "api_grant_id"
+        ],
+        "type": "object"
+      },
+      "EndPrice": {
+        "additionalProperties": false,
+        "description": "Ends a price now, or never lets it begin.",
+        "properties": {
+          "price_id": {
+            "pattern": "^prc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price_id"
         ],
         "type": "object"
       },
@@ -2456,6 +3196,24 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "EndTaxRate": {
+        "additionalProperties": false,
+        "description": "Its last day, today or later. Products that name it are sold without tax afterwards, until they\nname another. The day before it begins takes back one that has not begun.",
+        "properties": {
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_rate_id",
+          "until"
         ],
         "type": "object"
       },
@@ -2827,6 +3585,76 @@
         ],
         "type": "object"
       },
+      "ForSale": {
+        "description": "What can be bought today, as a website shows it.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ForgiveBooking": {
+        "additionalProperties": false,
+        "description": "Lets a late cancel or a no-show pass, and gives the visit back.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id"
+        ],
+        "type": "object"
+      },
+      "FreezePolicy": {
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "never",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "At most this many days in any 365.",
+            "properties": {
+              "count": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "days_in_a_year",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "GetAccessAsked": {
         "additionalProperties": false,
         "description": "What a program sent the person here with, as it stands in the address (OAuth 2.1).",
@@ -2948,6 +3776,22 @@
           "role_grant_id",
           "held"
         ],
+        "type": "object"
+      },
+      "GoLive": {
+        "additionalProperties": false,
+        "description": "From now on this merchant runs on Openmind: its clients can book.",
+        "properties": {
+          "merchant_id": {
+            "default": null,
+            "description": "It may be left out when the company has only one.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "GrantInfo": {
@@ -3368,6 +4212,76 @@
         ],
         "type": "object"
       },
+      "Lasts": {
+        "oneOf": [
+          {
+            "properties": {
+              "count": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "days",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "months",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "forever",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "LateRule": {
+        "description": "After a late cancel.",
+        "oneOf": [
+          {
+            "enum": [
+              "give_back"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "keep_use",
+            "description": "The visit is used up.",
+            "type": "string"
+          }
+        ]
+      },
       "LevelNow": {
         "description": "The level that counts for someone today.",
         "properties": {
@@ -3463,6 +4377,25 @@
         "required": [
           "person_id",
           "contact_point_id"
+        ],
+        "type": "object"
+      },
+      "MarkNoShow": {
+        "additionalProperties": false,
+        "description": "Someone did not come. The studio's rules say what becomes of the visit.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id"
         ],
         "type": "object"
       },
@@ -3786,6 +4719,26 @@
         ],
         "type": "object"
       },
+      "MissedRule": {
+        "description": "When someone does not come.",
+        "oneOf": [
+          {
+            "const": "keep_use",
+            "description": "They are marked as a no-show, and the visit is used up.",
+            "type": "string"
+          },
+          {
+            "const": "give_back",
+            "description": "They are marked as a no-show, and get the visit back.",
+            "type": "string"
+          },
+          {
+            "const": "do_not_mark",
+            "description": "Nobody is marked. For studios that do not check people in: whoever booked counts as there.",
+            "type": "string"
+          }
+        ]
+      },
       "MoneyStatement": {
         "properties": {
           "closed_through": {
@@ -4026,6 +4979,76 @@
         ],
         "type": "object"
       },
+      "Offer": {
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "type": "object"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "new_client_price": {
+            "description": "What someone new pays, where that is less.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tax_mode": {
+            "$ref": "#/components/schemas/TaxMode",
+            "description": "Whether tax is added to these prices, or is in them already."
+          },
+          "tax_rate_millionths": {
+            "description": "The tax of today, in millionths: 8.875% is 88750. Zero when none is due.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          }
+        },
+        "required": [
+          "product_id",
+          "merchant_id",
+          "currency",
+          "terms",
+          "copy",
+          "coverage",
+          "tax_mode",
+          "tax_rate_millionths"
+        ],
+        "type": "object"
+      },
       "OfficeSchedule": {
         "properties": {
           "items": {
@@ -4046,6 +5069,12 @@
       },
       "OfficeSession": {
         "properties": {
+          "booked": {
+            "description": "How many have a place, in the room and online.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "cancelled_reason": {
             "type": [
               "string",
@@ -4083,6 +5112,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "waiting": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "when": {
             "$ref": "#/components/schemas/When"
           }
@@ -4093,6 +5127,8 @@
           "when",
           "plan",
           "state",
+          "booked",
+          "waiting",
           "changed",
           "version"
         ],
@@ -4148,6 +5184,34 @@
           "client_level_ids"
         ],
         "type": "object"
+      },
+      "Outlook": {
+        "description": "What booking would do now.",
+        "oneOf": [
+          {
+            "enum": [
+              "uses_pass",
+              "pay_at_desk",
+              "pay_now"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "can_wait",
+            "description": "It is full, and there is a line to wait in.",
+            "type": "string"
+          },
+          {
+            "const": "booked",
+            "description": "There is a booking. `state` says which.",
+            "type": "string"
+          },
+          {
+            "const": "not_possible",
+            "description": "`problem` says why.",
+            "type": "string"
+          }
+        ]
       },
       "OutsideService": {
         "properties": {
@@ -4221,6 +5285,180 @@
             "type": "string"
           }
         ]
+      },
+      "PassChoice": {
+        "properties": {
+          "pass": {
+            "$ref": "#/components/schemas/PassInfo"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassProblem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it cannot be used. Nothing when it can."
+          }
+        },
+        "required": [
+          "pass"
+        ],
+        "type": "object"
+      },
+      "PassInfo": {
+        "properties": {
+          "granted": {
+            "description": "Visits it had at first.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "left": {
+            "description": "Visits left. Nothing when there is no limit.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PassState"
+          },
+          "until": {
+            "description": "The last good day, once it is known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "pass_id",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PassProblem": {
+        "description": "Why a pass cannot be used for a session.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "not_active": {
+                "$ref": "#/components/schemas/PassState"
+              }
+            },
+            "required": [
+              "not_active"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "not_for_this",
+            "description": "It is for other sessions.",
+            "type": "string"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "starts_on": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "starts_on"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ended_on": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ended_on"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "too_few_uses": {
+                "properties": {
+                  "left": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "left"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "too_few_uses"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PassState": {
+        "oneOf": [
+          {
+            "enum": [
+              "active",
+              "expired"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "paused",
+            "description": "Its membership is frozen, or staff stopped it for a while.",
+            "type": "string"
+          },
+          {
+            "const": "void",
+            "description": "Taken back, such as after a refund.",
+            "type": "string"
+          }
+        ]
+      },
+      "Passes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PassInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "PasskeyAsk": {
         "description": "What to ask the browser or phone for. Texts of bytes are base64url, here and in the answers.",
@@ -4424,6 +5662,27 @@
         ],
         "type": "object"
       },
+      "Payment": {
+        "oneOf": [
+          {
+            "enum": [
+              "pass",
+              "order"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "Still to be paid.",
+            "type": "string"
+          },
+          {
+            "const": "not_needed",
+            "description": "There is nothing to pay, such as while waiting.",
+            "type": "string"
+          }
+        ]
+      },
       "People": {
         "properties": {
           "items": {
@@ -4457,21 +5716,30 @@
       },
       "Permission": {
         "description": "What a role can hold. Each one comes with the first command that needs it.",
-        "enum": [
-          "company.edit",
-          "connections.edit",
-          "roles.edit",
-          "schedule.view",
-          "schedule.edit",
-          "offer.edit",
-          "people.view",
-          "people.edit",
-          "money.view",
-          "money.edit",
-          "marketing.edit",
-          "marketing.approve"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "company.edit",
+              "connections.edit",
+              "roles.edit",
+              "schedule.view",
+              "schedule.edit",
+              "offer.edit",
+              "people.view",
+              "people.edit",
+              "money.view",
+              "money.edit",
+              "marketing.edit",
+              "marketing.approve"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "bookings.edit",
+            "description": "Book and cancel for clients, and check them in.",
+            "type": "string"
+          }
+        ]
       },
       "PersonCreated": {
         "properties": {
@@ -5366,6 +6634,58 @@
         ],
         "type": "object"
       },
+      "PriceInfo": {
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/Audience"
+          },
+          "from": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_id": {
+            "pattern": "^prc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "description": "The first moment it no longer holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "price_id",
+          "amount",
+          "from",
+          "audience"
+        ],
+        "type": "object"
+      },
+      "PriceSet": {
+        "properties": {
+          "price_id": {
+            "pattern": "^prc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price_id"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -5523,6 +6843,36 @@
             "type": "string"
           },
           {
+            "const": "not_open_yet",
+            "description": "Booking has not opened yet. `opens_at` says when it does.",
+            "type": "string"
+          },
+          {
+            "const": "booking_closed",
+            "description": "It is too late to book or to cancel this.",
+            "type": "string"
+          },
+          {
+            "const": "session_full",
+            "description": "Every place is taken. `can_wait` is 1 when there is a line to wait in, and 0 when not.",
+            "type": "string"
+          },
+          {
+            "const": "no_usable_pass",
+            "description": "The person has no pass for this.",
+            "type": "string"
+          },
+          {
+            "const": "booked_elsewhere",
+            "description": "The person has something else at that time.",
+            "type": "string"
+          },
+          {
+            "const": "not_live",
+            "description": "The studio does not take bookings with Openmind yet, or has paused them.",
+            "type": "string"
+          },
+          {
             "const": "already_set_up",
             "description": "The set-up was done before, so it is closed for good.",
             "type": "string"
@@ -5538,6 +6888,336 @@
             "type": "string"
           }
         ]
+      },
+      "ProductCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "description": "One or two sentences for a list.",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProductCreated": {
+        "properties": {
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id"
+        ],
+        "type": "object"
+      },
+      "ProductInfo": {
+        "properties": {
+          "client_level_id": {
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductCopy"
+            },
+            "description": "By language. The company's own language is always there.",
+            "type": "object"
+          },
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageLine"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`. Every amount of this product is in it.",
+            "type": "string"
+          },
+          "digital": {
+            "$ref": "#/components/schemas/Digital"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "on_sale": {
+            "type": "boolean"
+          },
+          "prices": {
+            "description": "Those that hold now, and those that come.",
+            "items": {
+              "$ref": "#/components/schemas/PriceInfo"
+            },
+            "type": "array"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ProductTerms"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id",
+          "merchant_id",
+          "currency",
+          "terms",
+          "copy",
+          "digital",
+          "on_sale",
+          "coverage",
+          "prices",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProductTerms": {
+        "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "One visit.",
+            "properties": {
+              "type": {
+                "const": "drop_in",
+                "type": "string"
+              },
+              "valid": {
+                "$ref": "#/components/schemas/Validity"
+              }
+            },
+            "required": [
+              "type",
+              "valid"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A number of visits.",
+            "properties": {
+              "type": {
+                "const": "pack",
+                "type": "string"
+              },
+              "uses": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "valid": {
+                "$ref": "#/components/schemas/Validity"
+              }
+            },
+            "required": [
+              "type",
+              "uses",
+              "valid"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "commitment": {
+                "description": "Months the member agrees to stay.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "every": {
+                "$ref": "#/components/schemas/BillingInterval"
+              },
+              "freeze": {
+                "$ref": "#/components/schemas/FreezePolicy"
+              },
+              "rollover": {
+                "description": "Unused visits that move on to the next period, at most.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "sign_up_fee": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "type": {
+                "const": "membership",
+                "type": "string"
+              },
+              "uses": {
+                "$ref": "#/components/schemas/UsesPerPeriod"
+              }
+            },
+            "required": [
+              "type",
+              "every",
+              "uses",
+              "freeze",
+              "sign_up_fee"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Every session of one run of a course.",
+            "properties": {
+              "run": {
+                "pattern": "^crn_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "course",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "run"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "choices": {
+                "description": "Amounts to choose from.",
+                "items": {
+                  "description": "Whole cents: 1999 is 19.99",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "custom": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomAmount"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Any amount between these two."
+              },
+              "lasts": {
+                "$ref": "#/components/schemas/Lasts"
+              },
+              "type": {
+                "const": "gift_card",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "choices",
+              "lasts"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "retail",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "fee",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A room, by the time it is taken for.",
+            "properties": {
+              "minutes": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "rental",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "minutes"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Products": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "ProgramInfo": {
         "properties": {
@@ -5693,6 +7373,17 @@
           "online": {
             "type": "boolean"
           },
+          "online_places_left": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "places_left": {
+            "description": "Places left in the room.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "room": {
             "type": [
               "string",
@@ -5716,6 +7407,8 @@
           "service_id",
           "when",
           "online",
+          "places_left",
+          "online_places_left",
           "cancelled"
         ],
         "type": "object"
@@ -6102,6 +7795,145 @@
           "name",
           "capacity",
           "version"
+        ],
+        "type": "object"
+      },
+      "Roster": {
+        "properties": {
+          "check_in_open": {
+            "description": "Whether people can be checked in now.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "By family name. Those who wait stand last, in the order of the line.",
+            "items": {
+              "$ref": "#/components/schemas/RosterLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "check_in_open"
+        ],
+        "type": "object"
+      },
+      "RosterLine": {
+        "properties": {
+          "attendance": {
+            "$ref": "#/components/schemas/Attendance"
+          },
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "first_visit": {
+            "description": "They have been to nothing here before.",
+            "type": "boolean"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BookingState"
+          }
+        },
+        "required": [
+          "booking_id",
+          "person_id",
+          "given_name",
+          "family_name",
+          "attendance",
+          "state",
+          "payment",
+          "first_visit"
+        ],
+        "type": "object"
+      },
+      "RuleSet": {
+        "additionalProperties": false,
+        "description": "Every rule of a studio about bookings.",
+        "properties": {
+          "cancel_minutes": {
+            "description": "How many minutes before the start one can still cancel for free.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "closes_minutes": {
+            "description": "How many minutes before the start booking closes.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "extra_days": {
+            "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "late_cancel": {
+            "$ref": "#/components/schemas/LateRule"
+          },
+          "no_show": {
+            "$ref": "#/components/schemas/MissedRule"
+          },
+          "offer_minutes": {
+            "description": "How long an offered place is kept.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "opens_days": {
+            "description": "How many days before the start booking opens.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quiet_minutes": {
+            "description": "In these last minutes nobody is moved up from the waitlist.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waitlist": {
+            "$ref": "#/components/schemas/WaitlistRule"
+          },
+          "waitlist_most": {
+            "description": "How many can wait for one session.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "without_pass": {
+            "$ref": "#/components/schemas/WithoutPass"
+          }
+        },
+        "required": [
+          "opens_days",
+          "closes_minutes",
+          "cancel_minutes",
+          "late_cancel",
+          "no_show",
+          "waitlist",
+          "waitlist_most",
+          "offer_minutes",
+          "quiet_minutes",
+          "extra_days",
+          "without_pass"
         ],
         "type": "object"
       },
@@ -6583,6 +8415,30 @@
         ],
         "type": "object"
       },
+      "SetBookingRules": {
+        "additionalProperties": false,
+        "description": "Replaces all of them.",
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/RuleSet"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "rules",
+          "version"
+        ],
+        "type": "object"
+      },
       "SetGuardian": {
         "additionalProperties": false,
         "description": "Lets one person look after another, such as a parent and a child, or changes what they may do.",
@@ -6675,6 +8531,53 @@
         "required": [
           "channel_id",
           "posting_times"
+        ],
+        "type": "object"
+      },
+      "SetPrice": {
+        "additionalProperties": false,
+        "description": "Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes\nthe place of the one before it for the same people. One with an end stands beside it, so it can\nonly make something cheaper for a while.",
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/Audience"
+          },
+          "from": {
+            "default": null,
+            "description": "Nothing means now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "default": "",
+            "description": "Such as \"Opening week\".",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "default": null,
+            "description": "The first moment it no longer holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "product_id",
+          "amount",
+          "audience"
         ],
         "type": "object"
       },
@@ -7036,6 +8939,21 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "StartsOn": {
+        "oneOf": [
+          {
+            "enum": [
+              "purchase"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "first_use",
+            "description": "The day of the first session it is used for.",
+            "type": "string"
+          }
+        ]
+      },
       "StatementLine": {
         "properties": {
           "account": {
@@ -7296,6 +9214,92 @@
         ],
         "type": "object"
       },
+      "TaxMode": {
+        "description": "How prices are shown. It is one choice for each merchant.",
+        "oneOf": [
+          {
+            "enum": [
+              "none"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "exclusive",
+            "description": "Tax is added to the price.",
+            "type": "string"
+          },
+          {
+            "const": "inclusive",
+            "description": "Tax is in the price.",
+            "type": "string"
+          }
+        ]
+      },
+      "TaxRateAdded": {
+        "properties": {
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_rate_id"
+        ],
+        "type": "object"
+      },
+      "TaxRateInfo": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rate_millionths": {
+            "description": "In millionths: 8.875% is 88750.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tax_rate_id": {
+            "pattern": "^tax_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "description": "The last day it holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tax_rate_id",
+          "merchant_id",
+          "name",
+          "rate_millionths",
+          "from"
+        ],
+        "type": "object"
+      },
+      "TaxRates": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaxRateInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Team": {
         "properties": {
           "items": {
@@ -7388,6 +9392,24 @@
           }
         ]
       },
+      "UndoCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id"
+        ],
+        "type": "object"
+      },
       "UntagPerson": {
         "additionalProperties": false,
         "properties": {
@@ -7423,6 +9445,85 @@
         "required": [
           "given_name",
           "family_name"
+        ],
+        "type": "object"
+      },
+      "UsePass": {
+        "additionalProperties": false,
+        "description": "Pays a booking that is still open with a pass of the client.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "pass_id": {
+            "default": null,
+            "description": "Without it, the best one: for this course, of a membership, then the first to end.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id"
+        ],
+        "type": "object"
+      },
+      "UsesPerPeriod": {
+        "oneOf": [
+          {
+            "properties": {
+              "type": {
+                "const": "unlimited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "count": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "count",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "count"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Validity": {
+        "additionalProperties": false,
+        "properties": {
+          "lasts": {
+            "$ref": "#/components/schemas/Lasts"
+          },
+          "starts": {
+            "$ref": "#/components/schemas/StartsOn"
+          }
+        },
+        "required": [
+          "starts",
+          "lasts"
         ],
         "type": "object"
       },
@@ -7570,6 +9671,89 @@
         ],
         "type": "object"
       },
+      "Visit": {
+        "properties": {
+          "attendance": {
+            "$ref": "#/components/schemas/Attendance"
+          },
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "cancel_until": {
+            "type": "string"
+          },
+          "kept_until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_cancelled": {
+            "description": "The studio cancelled it.",
+            "type": "boolean"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BookingState"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "The studio's clock, which `when` is of.",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "booking_id",
+          "session_id",
+          "service_id",
+          "studio_id",
+          "when",
+          "time_zone",
+          "attendance",
+          "state",
+          "payment",
+          "session_cancelled",
+          "cancel_until"
+        ],
+        "type": "object"
+      },
+      "WaitlistRule": {
+        "oneOf": [
+          {
+            "enum": [
+              "off"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "book_them",
+            "description": "The first in line gets the place at once.",
+            "type": "string"
+          },
+          {
+            "const": "ask_them",
+            "description": "The first in line is asked, and has some time to say yes.",
+            "type": "string"
+          }
+        ]
+      },
       "When": {
         "properties": {
           "day": {
@@ -7593,6 +9777,44 @@
           "time"
         ],
         "type": "object"
+      },
+      "WhenFull": {
+        "description": "What staff want when there is no place left.",
+        "oneOf": [
+          {
+            "enum": [
+              "refuse",
+              "wait"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "add_place",
+            "description": "Book one more than there are places.",
+            "type": "string"
+          }
+        ]
+      },
+      "WithoutPass": {
+        "description": "When a client has no pass for what they want to book.",
+        "oneOf": [
+          {
+            "enum": [
+              "refuse"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "at_desk",
+            "description": "They book, and pay when they come.",
+            "type": "string"
+          },
+          {
+            "const": "pay_online",
+            "description": "The place is kept while they pay.",
+            "type": "string"
+          }
+        ]
       }
     }
   },
@@ -9266,6 +11488,189 @@
         "summary": "Sign out"
       }
     },
+    "/api/v1/bookings/cancel": {
+      "post": {
+        "description": "Cancels a booking of the person who asks, or of someone they look after. Also leaves a waitlist, and turns down an offered place. After the studio's limit the visit may be used up.",
+        "operationId": "cancel_booking",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelBooking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCancelled"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel my booking"
+      }
+    },
+    "/api/v1/bookings/create": {
+      "post": {
+        "description": "Books a place for the person who asks, or for someone they look after, and takes the visit from a pass. Also takes a place that was offered from the waitlist. When it is full it is refused, unless `wait` asks for a place in line.",
+        "operationId": "book_session",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "attendance": null,
+                "pass_id": null,
+                "person_id": null,
+                "session_id": "ses_00000000010000000000000000",
+                "wait": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BookSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Book a place"
+      }
+    },
+    "/api/v1/bookings/options": {
+      "get": {
+        "description": "Whether the person who asks, or someone they look after, can book a place now, which pass would be used, and until when it can be cancelled for free.",
+        "operationId": "get_booking_options",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "attendance",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Attendance"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ses_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingOptions"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Can I book this?"
+      }
+    },
     "/api/v1/change-sets": {
       "get": {
         "description": "What was proposed: by the program itself, by the person who asks or, for who runs the company, by anyone. The newest hundred.",
@@ -9959,6 +12364,509 @@
           }
         },
         "summary": "Change the company"
+      }
+    },
+    "/api/v1/company/go-live": {
+      "post": {
+        "description": "From now on clients can book, and what they use of their passes is written in the books. It cannot be undone.",
+        "operationId": "go_live",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "merchant_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/GoLive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start to take bookings"
+      }
+    },
+    "/api/v1/desk/book": {
+      "post": {
+        "description": "Books a place for a client, also shortly after the start. It takes the visit from a pass of theirs. Without one they pay at the desk.",
+        "operationId": "book_for_client",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "attendance": null,
+                "pass_id": null,
+                "pays_at_desk": false,
+                "person_id": "per_00000000010000000000000000",
+                "session_id": "ses_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "when_full": "refuse"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BookForClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Book for a client"
+      }
+    },
+    "/api/v1/desk/cancel": {
+      "post": {
+        "description": "Cancels the booking of a client by the studio's rules, or without any cost to them.",
+        "operationId": "cancel_for_client",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "forgive": false,
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelForClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCancelled"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel for a client"
+      }
+    },
+    "/api/v1/desk/check-in": {
+      "post": {
+        "description": "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start to a day after the end.",
+        "operationId": "check_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Check in"
+      }
+    },
+    "/api/v1/desk/forgive": {
+      "post": {
+        "description": "Lets a late cancel or a missed visit pass. The visit goes back to the pass it came from.",
+        "operationId": "forgive_booking",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ForgiveBooking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCancelled"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let it pass"
+      }
+    },
+    "/api/v1/desk/no-show": {
+      "post": {
+        "description": "Notes that someone did not come. The studio's rules say whether the visit is used up. A day after the end it happens by itself to whoever was not checked in.",
+        "operationId": "mark_no_show",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MarkNoShow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCancelled"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Mark as missing"
+      }
+    },
+    "/api/v1/desk/roster": {
+      "get": {
+        "description": "Everyone who has a place in a session, waits for one, or cancelled late. Instructors see that of their own sessions.",
+        "operationId": "get_roster",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ses_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Roster"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who comes"
+      }
+    },
+    "/api/v1/desk/undo-check-in": {
+      "post": {
+        "description": "Takes a check-in back, up to a day after the end.",
+        "operationId": "undo_check_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UndoCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Undo a check-in"
+      }
+    },
+    "/api/v1/desk/use-pass": {
+      "post": {
+        "description": "Takes the visit of a booking that is still to be paid from a pass of the client.",
+        "operationId": "use_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "pass_id": null,
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UsePass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pay with a pass"
       }
     },
     "/api/v1/instructors": {
@@ -12388,6 +15296,94 @@
         "summary": "Who is signed in"
       }
     },
+    "/api/v1/me/bookings": {
+      "get": {
+        "description": "What the person who asks, or someone they look after, has booked or waits for, and their last visits.",
+        "operationId": "list_my_bookings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookings"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My bookings"
+      }
+    },
+    "/api/v1/me/passes": {
+      "get": {
+        "description": "The passes of the person who asks, or of someone they look after, with the visits that are left.",
+        "operationId": "list_my_passes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My passes"
+      }
+    },
     "/api/v1/me/update": {
       "post": {
         "description": "Replaces the name of the person who asks.",
@@ -12652,7 +15648,7 @@
     },
     "/api/v1/people/archive": {
       "post": {
-        "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.",
+        "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first, and what they have booked is cancelled first.",
         "operationId": "archive_person",
         "parameters": [
           {
@@ -12703,6 +15699,46 @@
           }
         },
         "summary": "Archive a person"
+      }
+    },
+    "/api/v1/people/bookings": {
+      "get": {
+        "description": "What one person has booked or waits for, and their last visits.",
+        "operationId": "list_client_bookings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookings"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The bookings of a client"
       }
     },
     "/api/v1/people/change": {
@@ -13156,6 +16192,46 @@
         "summary": "One person"
       }
     },
+    "/api/v1/people/passes": {
+      "get": {
+        "description": "The passes of one person, with the visits that are left.",
+        "operationId": "list_client_passes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Passes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The passes of a client"
+      }
+    },
     "/api/v1/people/restore": {
       "post": {
         "description": "Puts someone who was archived back in the lists.",
@@ -13350,6 +16426,408 @@
           }
         },
         "summary": "Studios and rooms"
+      }
+    },
+    "/api/v1/prices/end": {
+      "post": {
+        "description": "Ends a price now, or takes back one that has not begun. Without any price for them, people cannot buy the product.",
+        "operationId": "end_price",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "price_id": "prc_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndPrice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a price"
+      }
+    },
+    "/api/v1/prices/set": {
+      "post": {
+        "description": "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it. One with an end stands beside it, so it can only make something cheaper for a while.",
+        "operationId": "set_price",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 0,
+                "audience": {
+                  "type": "new_clients"
+                },
+                "from": null,
+                "label": "First week",
+                "product_id": "prd_00000000010000000000000000",
+                "until": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPrice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceSet"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set a price"
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "description": "What clients can buy now, with today's price for everyone and for someone new. `tax_mode` says whether tax comes on top: `exclusive` adds it to the price, `inclusive` has it in the price.",
+        "operationId": "list_for_sale",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForSale"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What can be bought today"
+      }
+    },
+    "/api/v1/products/archive": {
+      "post": {
+        "description": "Removes a product from what is sold. Whoever has it keeps it, and a membership goes on. A private service that is paid for with it needs another product first.",
+        "operationId": "archive_product",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "product_id": "prd_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop selling something for good"
+      }
+    },
+    "/api/v1/products/change": {
+      "post": {
+        "description": "Replaces what a product is, says and covers, and whether it is on sale. Its kind stays. Once someone has it, its terms and its level stay too and it can only cover more: make a new product for other terms.",
+        "operationId": "change_product",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_level_id": null,
+                "copy": {
+                  "en": {
+                    "name": "10 classes",
+                    "summary": "Good for half a year from your first class."
+                  }
+                },
+                "coverage": [
+                  {
+                    "appointment_option_id": null,
+                    "includes_video": false,
+                    "service_id": null,
+                    "service_tag_id": null,
+                    "studio_id": null
+                  }
+                ],
+                "digital": "none",
+                "on_sale": true,
+                "product_id": "prd_00000000010000000000000000",
+                "tax_rate_id": null,
+                "terms": {
+                  "type": "pack",
+                  "uses": 10,
+                  "valid": {
+                    "lasts": {
+                      "count": 180,
+                      "type": "days"
+                    },
+                    "starts": "first_use"
+                  }
+                },
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change something that is sold"
+      }
+    },
+    "/api/v1/products/create": {
+      "post": {
+        "description": "Adds a visit, a pack, a membership, a course, a gift card, a thing, a fee or a room by the hour, with its price for everyone. A fee is never on the public list, so it cannot be on sale. Other prices can be added after.",
+        "operationId": "create_product",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client_level_id": null,
+                "copy": {
+                  "en": {
+                    "name": "10 classes",
+                    "summary": "Good for half a year from your first class."
+                  }
+                },
+                "coverage": [
+                  {
+                    "appointment_option_id": null,
+                    "includes_video": false,
+                    "service_id": null,
+                    "service_tag_id": null,
+                    "studio_id": null
+                  }
+                ],
+                "digital": "none",
+                "merchant_id": null,
+                "on_sale": false,
+                "price": 15000,
+                "tax_rate_id": null,
+                "terms": {
+                  "type": "pack",
+                  "uses": 10,
+                  "valid": {
+                    "lasts": {
+                      "count": 180,
+                      "type": "days"
+                    },
+                    "starts": "first_use"
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add something to sell"
+      }
+    },
+    "/api/v1/products/office": {
+      "get": {
+        "description": "Visits, packs, memberships, courses, gift cards and things, with what they cover and with their prices now and later. Also those that are not on sale.",
+        "operationId": "list_products",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Products"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Everything that is sold"
       }
     },
     "/api/v1/public/experiments/choose": {
@@ -14076,7 +17554,7 @@
     },
     "/api/v1/series/change": {
       "post": {
-        "description": "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+        "description": "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.",
         "operationId": "change_series",
         "parameters": [
           {
@@ -14223,7 +17701,7 @@
     },
     "/api/v1/series/end": {
       "post": {
-        "description": "Takes every time after a last day out of the schedule.",
+        "description": "Takes every time after a last day out of the schedule. One that somebody booked is cancelled, and they get the visit back.",
         "operationId": "end_series",
         "parameters": [
           {
@@ -14496,7 +17974,7 @@
     },
     "/api/v1/sessions/cancel": {
       "post": {
-        "description": "Cancels one time and gives its room and instructor back. It stays in the schedule as cancelled.",
+        "description": "Cancels one time and gives its room and instructor back. Everyone who booked it gets the visit back. It stays in the schedule as cancelled.",
         "operationId": "cancel_session",
         "parameters": [
           {
@@ -14978,6 +18456,115 @@
         "summary": "The studios"
       }
     },
+    "/api/v1/studios/booking-rules": {
+      "get": {
+        "description": "When booking opens and closes, until when one can cancel for free, and how the waitlist works.",
+        "operationId": "get_booking_rules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRules"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rules for bookings"
+      }
+    },
+    "/api/v1/studios/booking-rules/set": {
+      "post": {
+        "description": "Replaces the rules of a studio. They count at once, also for what is booked already.",
+        "operationId": "set_booking_rules",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "rules": {
+                  "cancel_minutes": 720,
+                  "closes_minutes": 0,
+                  "extra_days": 7,
+                  "late_cancel": "keep_use",
+                  "no_show": "keep_use",
+                  "offer_minutes": 60,
+                  "opens_days": 60,
+                  "quiet_minutes": 120,
+                  "waitlist": "book_them",
+                  "waitlist_most": 20,
+                  "without_pass": "refuse"
+                },
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetBookingRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the rules for bookings"
+      }
+    },
     "/api/v1/studios/change": {
       "post": {
         "description": "Replaces a studio's name, style, time zone and language. Its address on the web stays.",
@@ -15401,6 +18988,149 @@
           }
         },
         "summary": "Add a tag"
+      }
+    },
+    "/api/v1/tax-rates": {
+      "get": {
+        "description": "The tax rates that products can name, also those that are over.",
+        "operationId": "list_tax_rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRates"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tax rates"
+      }
+    },
+    "/api/v1/tax-rates/add": {
+      "post": {
+        "description": "Adds a tax rate that products can name. With a name that is there already it plans a change: products that name the old rate follow on that day. Ask whoever keeps the books which rate is due: this is not tax advice.",
+        "operationId": "add_tax_rate",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "from": "2027-01-01",
+                "merchant_id": null,
+                "name": "City sales tax",
+                "rate_millionths": 88750
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddTaxRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxRateAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a tax rate"
+      }
+    },
+    "/api/v1/tax-rates/end": {
+      "post": {
+        "description": "Sets the last day of a tax rate, today or later. The day before it begins takes back one that has not begun. Give the products that name it another rate, or they are sold without tax from the next day on. For a change of the rate, add a new one with the same name instead.",
+        "operationId": "end_tax_rate",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "tax_rate_id": "tax_00000000010000000000000000",
+                "until": "2027-12-31"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndTaxRate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a tax rate"
       }
     },
     "/api/v1/team": {

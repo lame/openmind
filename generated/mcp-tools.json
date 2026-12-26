@@ -1536,6 +1536,3166 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "What clients can buy now, with today's price for everyone and for someone new. `tax_mode` says whether tax comes on top: `exclusive` adds it to the price, `inclusive` has it in the price.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListForSale",
+      "type": "object"
+    },
+    "name": "list_for_sale",
+    "outputSchema": {
+      "description": "What can be bought today, as a website shows it.",
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "copy": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "default": "",
+                      "description": "One or two sentences for a list.",
+                      "maxLength": 300,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              "coverage": {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+                  "properties": {
+                    "appointment_option_id": {
+                      "default": null,
+                      "description": "Only this option of a private service, such as 60 minutes alone.",
+                      "pattern": "^opt_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "includes_video": {
+                      "default": false,
+                      "description": "Also the videos of these services.",
+                      "type": "boolean"
+                    },
+                    "service_id": {
+                      "default": null,
+                      "pattern": "^svc_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "service_tag_id": {
+                      "default": null,
+                      "description": "Services with this tag.",
+                      "pattern": "^tag_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "studio_id": {
+                      "default": null,
+                      "pattern": "^stu_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "currency": {
+                "description": "Three letters, such as `USD`.",
+                "type": "string"
+              },
+              "merchant_id": {
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "new_client_price": {
+                "description": "What someone new pays, where that is less.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "price": {
+                "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "tax_mode": {
+                "description": "Whether tax is added to these prices, or is in them already.",
+                "oneOf": [
+                  {
+                    "enum": [
+                      "none"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "exclusive",
+                    "description": "Tax is added to the price.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "inclusive",
+                    "description": "Tax is in the price.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "tax_rate_millionths": {
+                "description": "The tax of today, in millionths: 8.875% is 88750. Zero when none is due.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "terms": {
+                "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "One visit.",
+                    "properties": {
+                      "type": {
+                        "const": "drop_in",
+                        "type": "string"
+                      },
+                      "valid": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "days",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "months",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "type": {
+                                    "const": "forever",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "A number of visits.",
+                    "properties": {
+                      "type": {
+                        "const": "pack",
+                        "type": "string"
+                      },
+                      "uses": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "valid": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "days",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "months",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "type": {
+                                    "const": "forever",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "uses",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "commitment": {
+                        "description": "Months the member agrees to stay.",
+                        "format": "uint8",
+                        "maximum": 255,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "every": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "weeks",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "months",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "years",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "freeze": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "type": {
+                                "const": "never",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "description": "At most this many days in any 365.",
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "days_in_a_year",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "rollover": {
+                        "description": "Unused visits that move on to the next period, at most.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "sign_up_fee": {
+                        "description": "Whole cents: 1999 is 19.99",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "membership",
+                        "type": "string"
+                      },
+                      "uses": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "type": {
+                                "const": "unlimited",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "count",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "every",
+                      "uses",
+                      "freeze",
+                      "sign_up_fee"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Every session of one run of a course.",
+                    "properties": {
+                      "run": {
+                        "pattern": "^crn_[0-9a-z]{26}$",
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "course",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "run"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "choices": {
+                        "description": "Amounts to choose from.",
+                        "items": {
+                          "description": "Whole cents: 1999 is 19.99",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "custom": {
+                        "additionalProperties": false,
+                        "description": "Any amount between these two.",
+                        "properties": {
+                          "least": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "most": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "least",
+                          "most"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "lasts": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "days",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "months",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "type": {
+                                "const": "forever",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "type": {
+                        "const": "gift_card",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "choices",
+                      "lasts"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "retail",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "fee",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "A room, by the time it is taken for.",
+                    "properties": {
+                      "minutes": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "rental",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "minutes"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "product_id",
+              "merchant_id",
+              "currency",
+              "terms",
+              "copy",
+              "coverage",
+              "tax_mode",
+              "tax_rate_millionths"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ForSale",
+      "type": "object"
+    },
+    "title": "What can be bought today"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Visits, packs, memberships, courses, gift cards and things, with what they cover and with their prices now and later. Also those that are not on sale.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListProducts",
+      "type": "object"
+    },
+    "name": "list_products",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "client_level_id": {
+                "pattern": "^lev_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "copy": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "default": "",
+                      "description": "One or two sentences for a list.",
+                      "maxLength": 300,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "description": "By language. The company's own language is always there.",
+                "type": "object"
+              },
+              "coverage": {
+                "items": {
+                  "additionalProperties": false,
+                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+                  "properties": {
+                    "appointment_option_id": {
+                      "default": null,
+                      "description": "Only this option of a private service, such as 60 minutes alone.",
+                      "pattern": "^opt_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "includes_video": {
+                      "default": false,
+                      "description": "Also the videos of these services.",
+                      "type": "boolean"
+                    },
+                    "service_id": {
+                      "default": null,
+                      "pattern": "^svc_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "service_tag_id": {
+                      "default": null,
+                      "description": "Services with this tag.",
+                      "pattern": "^tag_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "studio_id": {
+                      "default": null,
+                      "pattern": "^stu_[0-9a-z]{26}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "currency": {
+                "description": "Three letters, such as `USD`. Every amount of this product is in it.",
+                "type": "string"
+              },
+              "digital": {
+                "description": "What of it is not in the room. The app stores have rules of their own for that.",
+                "enum": [
+                  "none",
+                  "one_to_one",
+                  "group",
+                  "recorded",
+                  "mixed"
+                ],
+                "type": "string"
+              },
+              "merchant_id": {
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "on_sale": {
+                "type": "boolean"
+              },
+              "prices": {
+                "description": "Those that hold now, and those that come.",
+                "items": {
+                  "properties": {
+                    "amount": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "audience": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "everyone",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "new_clients",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "description": "People who have this tag.",
+                          "properties": {
+                            "tag_id": {
+                              "pattern": "^tag_[0-9a-z]{26}$",
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "tagged",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "tag_id"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "price_id": {
+                      "pattern": "^prc_[0-9a-z]{26}$",
+                      "type": "string"
+                    },
+                    "until": {
+                      "description": "The first moment it no longer holds.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "price_id",
+                    "amount",
+                    "from",
+                    "audience"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "tax_rate_id": {
+                "pattern": "^tax_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "terms": {
+                "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "One visit.",
+                    "properties": {
+                      "type": {
+                        "const": "drop_in",
+                        "type": "string"
+                      },
+                      "valid": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "days",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "months",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "type": {
+                                    "const": "forever",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "A number of visits.",
+                    "properties": {
+                      "type": {
+                        "const": "pack",
+                        "type": "string"
+                      },
+                      "uses": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "valid": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "lasts": {
+                            "oneOf": [
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint16",
+                                    "maximum": 65535,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "days",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "count": {
+                                    "format": "uint8",
+                                    "maximum": 255,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "type": {
+                                    "const": "months",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "properties": {
+                                  "type": {
+                                    "const": "forever",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "starts": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "purchase"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "first_use",
+                                "description": "The day of the first session it is used for.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "starts",
+                          "lasts"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "uses",
+                      "valid"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "commitment": {
+                        "description": "Months the member agrees to stay.",
+                        "format": "uint8",
+                        "maximum": 255,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "every": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "weeks",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "months",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "years",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "freeze": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "type": {
+                                "const": "never",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "description": "At most this many days in any 365.",
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "days_in_a_year",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "rollover": {
+                        "description": "Unused visits that move on to the next period, at most.",
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "sign_up_fee": {
+                        "description": "Whole cents: 1999 is 19.99",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "membership",
+                        "type": "string"
+                      },
+                      "uses": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "type": {
+                                "const": "unlimited",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "count",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "every",
+                      "uses",
+                      "freeze",
+                      "sign_up_fee"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "Every session of one run of a course.",
+                    "properties": {
+                      "run": {
+                        "pattern": "^crn_[0-9a-z]{26}$",
+                        "type": "string"
+                      },
+                      "type": {
+                        "const": "course",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "run"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "choices": {
+                        "description": "Amounts to choose from.",
+                        "items": {
+                          "description": "Whole cents: 1999 is 19.99",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "custom": {
+                        "additionalProperties": false,
+                        "description": "Any amount between these two.",
+                        "properties": {
+                          "least": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "most": {
+                            "description": "Whole cents: 1999 is 19.99",
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "least",
+                          "most"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "lasts": {
+                        "oneOf": [
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint16",
+                                "maximum": 65535,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "days",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "count": {
+                                "format": "uint8",
+                                "maximum": 255,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "type": {
+                                "const": "months",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "type": {
+                                "const": "forever",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "type": {
+                        "const": "gift_card",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "choices",
+                      "lasts"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "retail",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "const": "fee",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "A room, by the time it is taken for.",
+                    "properties": {
+                      "minutes": {
+                        "format": "uint16",
+                        "maximum": 65535,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "type": {
+                        "const": "rental",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "minutes"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "product_id",
+              "merchant_id",
+              "currency",
+              "terms",
+              "copy",
+              "digital",
+              "on_sale",
+              "coverage",
+              "prices",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Products",
+      "type": "object"
+    },
+    "title": "Everything that is sold"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds a visit, a pack, a membership, a course, a gift card, a thing, a fee or a room by the hour, with its price for everyone. A fee is never on the public list, so it cannot be on sale. Other prices can be added after.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "client_level_id": {
+          "default": null,
+          "description": "Only for a membership: the level it gives.",
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "copy": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "description": "One or two sentences for a list.",
+                "maxLength": 300,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "description": "By language. It must have the company's own.",
+          "type": "object"
+        },
+        "coverage": {
+          "default": [],
+          "description": "Only for visits, packs and memberships, which need at least one line.",
+          "items": {
+            "additionalProperties": false,
+            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+            "properties": {
+              "appointment_option_id": {
+                "default": null,
+                "description": "Only this option of a private service, such as 60 minutes alone.",
+                "pattern": "^opt_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "includes_video": {
+                "default": false,
+                "description": "Also the videos of these services.",
+                "type": "boolean"
+              },
+              "service_id": {
+                "default": null,
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "service_tag_id": {
+                "default": null,
+                "description": "Services with this tag.",
+                "pattern": "^tag_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "studio_id": {
+                "default": null,
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "digital": {
+          "default": "none",
+          "description": "What of it is not in the room. The app stores have rules of their own for that.",
+          "enum": [
+            "none",
+            "one_to_one",
+            "group",
+            "recorded",
+            "mixed"
+          ],
+          "type": "string"
+        },
+        "merchant_id": {
+          "default": null,
+          "description": "Who sells it. It may be left out when the company has only one merchant.",
+          "pattern": "^mer_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "on_sale": {
+          "description": "Whether clients can buy it at once. Never for a fee.",
+          "type": "boolean"
+        },
+        "price": {
+          "default": null,
+          "description": "What everyone pays from now on. A gift card has none.",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "tax_rate_id": {
+          "default": null,
+          "description": "Nothing means that no tax is due.",
+          "pattern": "^tax_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terms": {
+          "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "One visit.",
+              "properties": {
+                "type": {
+                  "const": "drop_in",
+                  "type": "string"
+                },
+                "valid": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "days",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "months",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "forever",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "A number of visits.",
+              "properties": {
+                "type": {
+                  "const": "pack",
+                  "type": "string"
+                },
+                "uses": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "valid": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "days",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "months",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "forever",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "uses",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "commitment": {
+                  "description": "Months the member agrees to stay.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "every": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "weeks",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "months",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "years",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "freeze": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "never",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "At most this many days in any 365.",
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "days_in_a_year",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "rollover": {
+                  "description": "Unused visits that move on to the next period, at most.",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sign_up_fee": {
+                  "description": "Whole cents: 1999 is 19.99",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "membership",
+                  "type": "string"
+                },
+                "uses": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "unlimited",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "count",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "every",
+                "uses",
+                "freeze",
+                "sign_up_fee"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every session of one run of a course.",
+              "properties": {
+                "run": {
+                  "pattern": "^crn_[0-9a-z]{26}$",
+                  "type": "string"
+                },
+                "type": {
+                  "const": "course",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "run"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "choices": {
+                  "description": "Amounts to choose from.",
+                  "items": {
+                    "description": "Whole cents: 1999 is 19.99",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "custom": {
+                  "additionalProperties": false,
+                  "description": "Any amount between these two.",
+                  "properties": {
+                    "least": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "most": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "least",
+                    "most"
+                  ],
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lasts": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "days",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "months",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "forever",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": {
+                  "const": "gift_card",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "choices",
+                "lasts"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "retail",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "fee",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "A room, by the time it is taken for.",
+              "properties": {
+                "minutes": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "rental",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "minutes"
+              ],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "terms",
+        "copy",
+        "on_sale"
+      ],
+      "title": "CreateProduct",
+      "type": "object"
+    },
+    "name": "create_product",
+    "outputSchema": {
+      "properties": {
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id"
+      ],
+      "title": "ProductCreated",
+      "type": "object"
+    },
+    "title": "Add something to sell"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Replaces what a product is, says and covers, and whether it is on sale. Its kind stays. Once someone has it, its terms and its level stay too and it can only cover more: make a new product for other terms.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Replaces what a product is. The kind stays. Once someone has it, the terms and the level it\ngives stay too, and what it covers can only grow.",
+      "properties": {
+        "client_level_id": {
+          "default": null,
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "copy": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "description": "One or two sentences for a list.",
+                "maxLength": 300,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "coverage": {
+          "default": [],
+          "items": {
+            "additionalProperties": false,
+            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+            "properties": {
+              "appointment_option_id": {
+                "default": null,
+                "description": "Only this option of a private service, such as 60 minutes alone.",
+                "pattern": "^opt_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "includes_video": {
+                "default": false,
+                "description": "Also the videos of these services.",
+                "type": "boolean"
+              },
+              "service_id": {
+                "default": null,
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "service_tag_id": {
+                "default": null,
+                "description": "Services with this tag.",
+                "pattern": "^tag_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "studio_id": {
+                "default": null,
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "digital": {
+          "default": "none",
+          "description": "What of it is not in the room. The app stores have rules of their own for that.",
+          "enum": [
+            "none",
+            "one_to_one",
+            "group",
+            "recorded",
+            "mixed"
+          ],
+          "type": "string"
+        },
+        "on_sale": {
+          "type": "boolean"
+        },
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "tax_rate_id": {
+          "default": null,
+          "pattern": "^tax_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terms": {
+          "description": "What the buyer gets. An agreement is copied when it is made, so a later change of the product\nchanges nothing for those who bought it.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "One visit.",
+              "properties": {
+                "type": {
+                  "const": "drop_in",
+                  "type": "string"
+                },
+                "valid": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "days",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "months",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "forever",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "A number of visits.",
+              "properties": {
+                "type": {
+                  "const": "pack",
+                  "type": "string"
+                },
+                "uses": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "valid": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "lasts": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint16",
+                              "maximum": 65535,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "days",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "count": {
+                              "format": "uint8",
+                              "maximum": 255,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "months",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "type": {
+                              "const": "forever",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "starts": {
+                      "oneOf": [
+                        {
+                          "enum": [
+                            "purchase"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "const": "first_use",
+                          "description": "The day of the first session it is used for.",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "starts",
+                    "lasts"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "uses",
+                "valid"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "commitment": {
+                  "description": "Months the member agrees to stay.",
+                  "format": "uint8",
+                  "maximum": 255,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "every": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "weeks",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "months",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "years",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "freeze": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "never",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "description": "At most this many days in any 365.",
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "days_in_a_year",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "rollover": {
+                  "description": "Unused visits that move on to the next period, at most.",
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sign_up_fee": {
+                  "description": "Whole cents: 1999 is 19.99",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "membership",
+                  "type": "string"
+                },
+                "uses": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "unlimited",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "count",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "every",
+                "uses",
+                "freeze",
+                "sign_up_fee"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Every session of one run of a course.",
+              "properties": {
+                "run": {
+                  "pattern": "^crn_[0-9a-z]{26}$",
+                  "type": "string"
+                },
+                "type": {
+                  "const": "course",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "run"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "choices": {
+                  "description": "Amounts to choose from.",
+                  "items": {
+                    "description": "Whole cents: 1999 is 19.99",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array",
+                  "uniqueItems": true
+                },
+                "custom": {
+                  "additionalProperties": false,
+                  "description": "Any amount between these two.",
+                  "properties": {
+                    "least": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "most": {
+                      "description": "Whole cents: 1999 is 19.99",
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "least",
+                    "most"
+                  ],
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "lasts": {
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint16",
+                          "maximum": 65535,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "days",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "count": {
+                          "format": "uint8",
+                          "maximum": 255,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "type": {
+                          "const": "months",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "properties": {
+                        "type": {
+                          "const": "forever",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": {
+                  "const": "gift_card",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "choices",
+                "lasts"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "retail",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "fee",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "A room, by the time it is taken for.",
+              "properties": {
+                "minutes": {
+                  "format": "uint16",
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "rental",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "minutes"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "product_id",
+        "terms",
+        "copy",
+        "on_sale",
+        "version"
+      ],
+      "title": "ChangeProduct",
+      "type": "object"
+    },
+    "name": "change_product",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change something that is sold"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Removes a product from what is sold. Whoever has it keeps it, and a membership goes on. A private service that is paid for with it needs another product first.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "It can no longer be bought. Whoever has it keeps it.",
+      "properties": {
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "product_id"
+      ],
+      "title": "ArchiveProduct",
+      "type": "object"
+    },
+    "name": "archive_product",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Stop selling something for good"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds a price for everyone, for new clients or for people with a tag, from now or from a later moment, and until an end if it has one. A buyer gets the lowest price that is for them. A price without an end takes the place of the one before it. One with an end stands beside it, so it can only make something cheaper for a while.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Adds a price. A buyer always gets the lowest one that is for them. A price without an end takes\nthe place of the one before it for the same people. One with an end stands beside it, so it can\nonly make something cheaper for a while.",
+      "properties": {
+        "amount": {
+          "description": "Whole cents: 1999 is 19.99",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "audience": {
+          "oneOf": [
+            {
+              "properties": {
+                "type": {
+                  "const": "everyone",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "new_clients",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "People who have this tag.",
+              "properties": {
+                "tag_id": {
+                  "pattern": "^tag_[0-9a-z]{26}$",
+                  "type": "string"
+                },
+                "type": {
+                  "const": "tagged",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "tag_id"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "from": {
+          "default": null,
+          "description": "Nothing means now.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "default": "",
+          "description": "Such as \"Opening week\".",
+          "maxLength": 80,
+          "type": "string"
+        },
+        "product_id": {
+          "pattern": "^prd_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "until": {
+          "default": null,
+          "description": "The first moment it no longer holds.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "product_id",
+        "amount",
+        "audience"
+      ],
+      "title": "SetPrice",
+      "type": "object"
+    },
+    "name": "set_price",
+    "outputSchema": {
+      "properties": {
+        "price_id": {
+          "pattern": "^prc_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "price_id"
+      ],
+      "title": "PriceSet",
+      "type": "object"
+    },
+    "title": "Set a price"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Ends a price now, or takes back one that has not begun. Without any price for them, people cannot buy the product.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Ends a price now, or never lets it begin.",
+      "properties": {
+        "price_id": {
+          "pattern": "^prc_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "price_id"
+      ],
+      "title": "EndPrice",
+      "type": "object"
+    },
+    "name": "end_price",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "End a price"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The tax rates that products can name, also those that are over.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListTaxRates",
+      "type": "object"
+    },
+    "name": "list_tax_rates",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "merchant_id": {
+                "pattern": "^mer_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "rate_millionths": {
+                "description": "In millionths: 8.875% is 88750.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tax_rate_id": {
+                "pattern": "^tax_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last day it holds.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "tax_rate_id",
+              "merchant_id",
+              "name",
+              "rate_millionths",
+              "from"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "TaxRates",
+      "type": "object"
+    },
+    "title": "Tax rates"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "What a merchant earned and spent over some days, and what it has and owes at the end of them. A pass counts as income when it is used, not when it is sold.",
     "inputSchema": {
       "additionalProperties": false,
@@ -2294,7 +5454,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first.",
+    "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first, and what they have booked is cancelled first.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -11478,6 +14638,17 @@
               "online": {
                 "type": "boolean"
               },
+              "online_places_left": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "places_left": {
+                "description": "Places left in the room.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
               "room": {
                 "type": [
                   "string",
@@ -11522,6 +14693,8 @@
               "service_id",
               "when",
               "online",
+              "places_left",
+              "online_places_left",
               "cancelled"
             ],
             "type": "object"
@@ -11577,6 +14750,12 @@
         "items": {
           "items": {
             "properties": {
+              "booked": {
+                "description": "How many have a place, in the room and online.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
               "cancelled_reason": {
                 "type": [
                   "string",
@@ -11678,6 +14857,11 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "waiting": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
               "when": {
                 "properties": {
                   "day": {
@@ -11709,6 +14893,8 @@
               "when",
               "plan",
               "state",
+              "booked",
+              "waiting",
               "changed",
               "version"
             ],
@@ -11979,7 +15165,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Cancels one time and gives its room and instructor back. It stays in the schedule as cancelled.",
+    "description": "Cancels one time and gives its room and instructor back. Everyone who booked it gets the visit back. It stays in the schedule as cancelled.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -12333,7 +15519,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+    "description": "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Changes a series from a day on. What was before keeps its shape.",
@@ -12492,7 +15678,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Takes every time after a last day out of the schedule.",
+    "description": "Takes every time after a last day out of the schedule. One that somebody booked is cancelled, and they get the visit back.",
     "inputSchema": {
       "additionalProperties": false,
       "description": "Takes what comes after a day out of the schedule.",
@@ -12531,6 +15717,2480 @@
       "type": "object"
     },
     "title": "End what repeats"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Whether the person who asks, or someone they look after, can book a place now, which pass would be used, and until when it can be cancelled for free.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Whether the caller, or someone they look after, can book, and how it would be paid.",
+      "properties": {
+        "attendance": {
+          "default": null,
+          "description": "How someone takes part.",
+          "enum": [
+            "in_person",
+            "online",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "person_id": {
+          "default": null,
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "GetBookingOptions",
+      "type": "object"
+    },
+    "name": "get_booking_options",
+    "outputSchema": {
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cancel_until": {
+          "description": "The last moment to cancel for free.",
+          "type": "string"
+        },
+        "late_cancel_costs_visit": {
+          "description": "Whether a later cancel still uses up the visit.",
+          "type": "boolean"
+        },
+        "opens_at": {
+          "description": "The first moment to book, when it is too early now.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outlook": {
+          "description": "What booking would do now.",
+          "oneOf": [
+            {
+              "enum": [
+                "uses_pass",
+                "pay_at_desk",
+                "pay_now"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "can_wait",
+              "description": "It is full, and there is a line to wait in.",
+              "type": "string"
+            },
+            {
+              "const": "booked",
+              "description": "There is a booking. `state` says which.",
+              "type": "string"
+            },
+            {
+              "const": "not_possible",
+              "description": "`problem` says why.",
+              "type": "string"
+            }
+          ]
+        },
+        "pass_id": {
+          "description": "The pass that would be used.",
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "passes": {
+          "description": "Every pass of the person, and whether it can be used here.",
+          "items": {
+            "properties": {
+              "pass": {
+                "properties": {
+                  "granted": {
+                    "description": "Visits it had at first.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "left": {
+                    "description": "Visits left. Nothing when there is no limit.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "By language.",
+                    "type": "object"
+                  },
+                  "pass_id": {
+                    "pattern": "^pas_[0-9a-z]{26}$",
+                    "type": "string"
+                  },
+                  "state": {
+                    "oneOf": [
+                      {
+                        "enum": [
+                          "active",
+                          "expired"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "const": "paused",
+                        "description": "Its membership is frozen, or staff stopped it for a while.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "void",
+                        "description": "Taken back, such as after a refund.",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "until": {
+                    "description": "The last good day, once it is known.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "pass_id",
+                  "name",
+                  "state"
+                ],
+                "type": "object"
+              },
+              "problem": {
+                "anyOf": [
+                  {
+                    "description": "Why a pass cannot be used for a session.",
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "not_active": {
+                            "oneOf": [
+                              {
+                                "enum": [
+                                  "active",
+                                  "expired"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "paused",
+                                "description": "Its membership is frozen, or staff stopped it for a while.",
+                                "type": "string"
+                              },
+                              {
+                                "const": "void",
+                                "description": "Taken back, such as after a refund.",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "not_active"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "const": "not_for_this",
+                        "description": "It is for other sessions.",
+                        "type": "string"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "starts_on": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "starts_on"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "ended_on": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ended_on"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "too_few_uses": {
+                            "properties": {
+                              "left": {
+                                "format": "uint32",
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "left"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "too_few_uses"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Why it cannot be used. Nothing when it can."
+              }
+            },
+            "required": [
+              "pass"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "description": "New codes may be added. An app that does not know one shows a general sentence.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "unreadable_request",
+                    "too_large",
+                    "wrong_fields",
+                    "needs_idempotency_key",
+                    "needs_sign_in",
+                    "not_allowed",
+                    "not_found",
+                    "changed_meanwhile",
+                    "too_many_requests",
+                    "unavailable"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "key_used_before",
+                  "description": "The key was used before, for another request.",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_fresh_sign_in",
+                  "description": "Sign in again first, because the last time is too long ago.",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_strong_sign_in",
+                  "description": "A second factor is needed, or the last time is too long ago.",
+                  "type": "string"
+                },
+                {
+                  "const": "needs_person",
+                  "description": "An agent asked for something only a person may do.",
+                  "type": "string"
+                },
+                {
+                  "const": "wrong_code",
+                  "description": "The code is not the right one. It can be tried again.",
+                  "type": "string"
+                },
+                {
+                  "const": "code_over",
+                  "description": "The code was used, is too old, or was tried too often. Ask for a new one.",
+                  "type": "string"
+                },
+                {
+                  "const": "wrong_password",
+                  "description": "The address or the password is wrong. It does not say which.",
+                  "type": "string"
+                },
+                {
+                  "const": "shown_once",
+                  "description": "The command ran before, and its answer was shown only then.",
+                  "type": "string"
+                },
+                {
+                  "const": "use_email_code",
+                  "description": "Another service said who they are, but is not sure enough to open what this address has\nhere. A code by email is.",
+                  "type": "string"
+                },
+                {
+                  "const": "already_there",
+                  "description": "It has to be removed first.",
+                  "type": "string"
+                },
+                {
+                  "const": "unknown_program",
+                  "description": "A program does not say who it is, or would send the person to an address it did not name.",
+                  "type": "string"
+                },
+                {
+                  "const": "last_owner",
+                  "description": "The company would have no owner left.",
+                  "type": "string"
+                },
+                {
+                  "const": "wrong_moment",
+                  "description": "What was asked for does not fit the state it is in now, such as a post that is already out.",
+                  "type": "string"
+                },
+                {
+                  "const": "post_not_ready",
+                  "description": "The network would refuse the post. Its `problems` say why.",
+                  "type": "string"
+                },
+                {
+                  "const": "daily_limit",
+                  "description": "The network takes no more posts in 24 hours.",
+                  "type": "string"
+                },
+                {
+                  "const": "in_use",
+                  "description": "Someone still has it, or something is still planned with it.",
+                  "type": "string"
+                },
+                {
+                  "const": "room_taken",
+                  "description": "Something else is in the room then. `day` says when.",
+                  "type": "string"
+                },
+                {
+                  "const": "instructor_taken",
+                  "description": "The instructor does something else then. `day` says when.",
+                  "type": "string"
+                },
+                {
+                  "const": "clock_change",
+                  "description": "The clocks change on `day`, and this time is skipped or comes twice.",
+                  "type": "string"
+                },
+                {
+                  "const": "not_open",
+                  "description": "It is cancelled or over.",
+                  "type": "string"
+                },
+                {
+                  "const": "not_open_yet",
+                  "description": "Booking has not opened yet. `opens_at` says when it does.",
+                  "type": "string"
+                },
+                {
+                  "const": "booking_closed",
+                  "description": "It is too late to book or to cancel this.",
+                  "type": "string"
+                },
+                {
+                  "const": "session_full",
+                  "description": "Every place is taken. `can_wait` is 1 when there is a line to wait in, and 0 when not.",
+                  "type": "string"
+                },
+                {
+                  "const": "no_usable_pass",
+                  "description": "The person has no pass for this.",
+                  "type": "string"
+                },
+                {
+                  "const": "booked_elsewhere",
+                  "description": "The person has something else at that time.",
+                  "type": "string"
+                },
+                {
+                  "const": "not_live",
+                  "description": "The studio does not take bookings with Openmind yet, or has paused them.",
+                  "type": "string"
+                },
+                {
+                  "const": "already_set_up",
+                  "description": "The set-up was done before, so it is closed for good.",
+                  "type": "string"
+                },
+                {
+                  "const": "not_set_up",
+                  "description": "The company has not finished its set-up.",
+                  "type": "string"
+                },
+                {
+                  "const": "service_unavailable",
+                  "description": "Another service that this needs did not answer as it should.",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "enum": [
+                    "waitlisted",
+                    "booked",
+                    "cancelled",
+                    "attended",
+                    "no_show"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "held",
+                  "description": "A place is kept for a few minutes, until it is paid.",
+                  "type": "string"
+                },
+                {
+                  "const": "offered",
+                  "description": "A place became free, and this person can take it for a while.",
+                  "type": "string"
+                },
+                {
+                  "const": "late_cancelled",
+                  "description": "Cancelled after the studio's limit.",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "outlook",
+        "passes",
+        "cancel_until",
+        "late_cancel_costs_visit"
+      ],
+      "title": "BookingOptions",
+      "type": "object"
+    },
+    "title": "Can I book this?"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Books a place for the person who asks, or for someone they look after, and takes the visit from a pass. Also takes a place that was offered from the waitlist. When it is full it is refused, unless `wait` asks for a place in line.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Books a place, or takes one that was offered. Doing it twice books it once.",
+      "properties": {
+        "attendance": {
+          "default": null,
+          "description": "Without it, in the room if there is one.",
+          "enum": [
+            "in_person",
+            "online",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pass_id": {
+          "default": null,
+          "description": "Without it, the best one: for this course, of a membership, then the first to end.",
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "person_id": {
+          "default": null,
+          "description": "Someone the caller looks after. Without it, the caller.",
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "wait": {
+          "default": false,
+          "description": "Wait in line if it is full.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "BookSession",
+      "type": "object"
+    },
+    "name": "book_session",
+    "outputSchema": {
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "kept_until": {
+          "description": "The place is kept until then: a held one for the payment, an offered one for a yes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "waitlisted",
+                "booked",
+                "cancelled",
+                "attended",
+                "no_show"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "held",
+              "description": "A place is kept for a few minutes, until it is paid.",
+              "type": "string"
+            },
+            {
+              "const": "offered",
+              "description": "A place became free, and this person can take it for a while.",
+              "type": "string"
+            },
+            {
+              "const": "late_cancelled",
+              "description": "Cancelled after the studio's limit.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "booking_id",
+        "state"
+      ],
+      "title": "BookingMade",
+      "type": "object"
+    },
+    "title": "Book a place"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Cancels a booking of the person who asks, or of someone they look after. Also leaves a waitlist, and turns down an offered place. After the studio's limit the visit may be used up.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns\ndown an offered place.",
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_id"
+      ],
+      "title": "CancelBooking",
+      "type": "object"
+    },
+    "name": "cancel_booking",
+    "outputSchema": {
+      "properties": {
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "waitlisted",
+                "booked",
+                "cancelled",
+                "attended",
+                "no_show"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "held",
+              "description": "A place is kept for a few minutes, until it is paid.",
+              "type": "string"
+            },
+            {
+              "const": "offered",
+              "description": "A place became free, and this person can take it for a while.",
+              "type": "string"
+            },
+            {
+              "const": "late_cancelled",
+              "description": "Cancelled after the studio's limit.",
+              "type": "string"
+            }
+          ]
+        },
+        "visit_returned": {
+          "description": "The visit was given back to the pass it came from.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "visit_returned"
+      ],
+      "title": "BookingCancelled",
+      "type": "object"
+    },
+    "title": "Cancel my booking"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What the person who asks, or someone they look after, has booked or waits for, and their last visits.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "What the caller, or someone they look after, has booked.",
+      "properties": {
+        "person_id": {
+          "default": null,
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "ListMyBookings",
+      "type": "object"
+    },
+    "name": "list_my_bookings",
+    "outputSchema": {
+      "properties": {
+        "coming": {
+          "description": "The soonest first.",
+          "items": {
+            "properties": {
+              "attendance": {
+                "description": "How someone takes part.",
+                "enum": [
+                  "in_person",
+                  "online"
+                ],
+                "type": "string"
+              },
+              "booking_id": {
+                "pattern": "^bkg_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "cancel_until": {
+                "type": "string"
+              },
+              "kept_until": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "pass",
+                      "order"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "open",
+                    "description": "Still to be paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "not_needed",
+                    "description": "There is nothing to pay, such as while waiting.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "session_cancelled": {
+                "description": "The studio cancelled it.",
+                "type": "boolean"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "waitlisted",
+                      "booked",
+                      "cancelled",
+                      "attended",
+                      "no_show"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "held",
+                    "description": "A place is kept for a few minutes, until it is paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "offered",
+                    "description": "A place became free, and this person can take it for a while.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "late_cancelled",
+                    "description": "Cancelled after the studio's limit.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "time_zone": {
+                "description": "The studio's clock, which `when` is of.",
+                "type": "string"
+              },
+              "when": {
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "description": "Such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "starts_at",
+                  "ends_at",
+                  "day",
+                  "time"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "booking_id",
+              "session_id",
+              "service_id",
+              "studio_id",
+              "when",
+              "time_zone",
+              "attendance",
+              "state",
+              "payment",
+              "session_cancelled",
+              "cancel_until"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "past": {
+          "description": "The latest first, at most 50.",
+          "items": {
+            "properties": {
+              "attendance": {
+                "description": "How someone takes part.",
+                "enum": [
+                  "in_person",
+                  "online"
+                ],
+                "type": "string"
+              },
+              "booking_id": {
+                "pattern": "^bkg_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "cancel_until": {
+                "type": "string"
+              },
+              "kept_until": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "pass",
+                      "order"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "open",
+                    "description": "Still to be paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "not_needed",
+                    "description": "There is nothing to pay, such as while waiting.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "session_cancelled": {
+                "description": "The studio cancelled it.",
+                "type": "boolean"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "waitlisted",
+                      "booked",
+                      "cancelled",
+                      "attended",
+                      "no_show"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "held",
+                    "description": "A place is kept for a few minutes, until it is paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "offered",
+                    "description": "A place became free, and this person can take it for a while.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "late_cancelled",
+                    "description": "Cancelled after the studio's limit.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "time_zone": {
+                "description": "The studio's clock, which `when` is of.",
+                "type": "string"
+              },
+              "when": {
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "description": "Such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "starts_at",
+                  "ends_at",
+                  "day",
+                  "time"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "booking_id",
+              "session_id",
+              "service_id",
+              "studio_id",
+              "when",
+              "time_zone",
+              "attendance",
+              "state",
+              "payment",
+              "session_cancelled",
+              "cancel_until"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coming",
+        "past"
+      ],
+      "title": "Bookings",
+      "type": "object"
+    },
+    "title": "My bookings"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The passes of the person who asks, or of someone they look after, with the visits that are left.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The passes of the caller, or of someone they look after.",
+      "properties": {
+        "person_id": {
+          "default": null,
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "title": "ListMyPasses",
+      "type": "object"
+    },
+    "name": "list_my_passes",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "granted": {
+                "description": "Visits it had at first.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "left": {
+                "description": "Visits left. Nothing when there is no limit.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "name": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "By language.",
+                "type": "object"
+              },
+              "pass_id": {
+                "pattern": "^pas_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "active",
+                      "expired"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "paused",
+                    "description": "Its membership is frozen, or staff stopped it for a while.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "void",
+                    "description": "Taken back, such as after a refund.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "until": {
+                "description": "The last good day, once it is known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "pass_id",
+              "name",
+              "state"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Passes",
+      "type": "object"
+    },
+    "title": "My passes"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Everyone who has a place in a session, waits for one, or cancelled late. Instructors see that of their own sessions.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Who comes to a session.",
+      "properties": {
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "session_id"
+      ],
+      "title": "GetRoster",
+      "type": "object"
+    },
+    "name": "get_roster",
+    "outputSchema": {
+      "properties": {
+        "check_in_open": {
+          "description": "Whether people can be checked in now.",
+          "type": "boolean"
+        },
+        "items": {
+          "description": "By family name. Those who wait stand last, in the order of the line.",
+          "items": {
+            "properties": {
+              "attendance": {
+                "description": "How someone takes part.",
+                "enum": [
+                  "in_person",
+                  "online"
+                ],
+                "type": "string"
+              },
+              "booking_id": {
+                "pattern": "^bkg_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "family_name": {
+                "type": "string"
+              },
+              "first_visit": {
+                "description": "They have been to nothing here before.",
+                "type": "boolean"
+              },
+              "given_name": {
+                "type": "string"
+              },
+              "payment": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "pass",
+                      "order"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "open",
+                    "description": "Still to be paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "not_needed",
+                    "description": "There is nothing to pay, such as while waiting.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "waitlisted",
+                      "booked",
+                      "cancelled",
+                      "attended",
+                      "no_show"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "held",
+                    "description": "A place is kept for a few minutes, until it is paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "offered",
+                    "description": "A place became free, and this person can take it for a while.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "late_cancelled",
+                    "description": "Cancelled after the studio's limit.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "booking_id",
+              "person_id",
+              "given_name",
+              "family_name",
+              "attendance",
+              "state",
+              "payment",
+              "first_visit"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items",
+        "check_in_open"
+      ],
+      "title": "Roster",
+      "type": "object"
+    },
+    "title": "Who comes"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Books a place for a client, also shortly after the start. It takes the visit from a pass of theirs. Without one they pay at the desk.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Books a place for a client.",
+      "properties": {
+        "attendance": {
+          "default": null,
+          "description": "How someone takes part.",
+          "enum": [
+            "in_person",
+            "online",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pass_id": {
+          "default": null,
+          "description": "Without it, the best one: for this course, of a membership, then the first to end. Without any pass, they pay at the desk.",
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pays_at_desk": {
+          "default": false,
+          "description": "Leave their passes alone. They pay at the desk.",
+          "type": "boolean"
+        },
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "when_full": {
+          "default": "refuse",
+          "description": "What staff want when there is no place left.",
+          "oneOf": [
+            {
+              "enum": [
+                "refuse",
+                "wait"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "add_place",
+              "description": "Book one more than there are places.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "studio_id",
+        "session_id",
+        "person_id"
+      ],
+      "title": "BookForClient",
+      "type": "object"
+    },
+    "name": "book_for_client",
+    "outputSchema": {
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "kept_until": {
+          "description": "The place is kept until then: a held one for the payment, an offered one for a yes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "waitlisted",
+                "booked",
+                "cancelled",
+                "attended",
+                "no_show"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "held",
+              "description": "A place is kept for a few minutes, until it is paid.",
+              "type": "string"
+            },
+            {
+              "const": "offered",
+              "description": "A place became free, and this person can take it for a while.",
+              "type": "string"
+            },
+            {
+              "const": "late_cancelled",
+              "description": "Cancelled after the studio's limit.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "booking_id",
+        "state"
+      ],
+      "title": "BookingMade",
+      "type": "object"
+    },
+    "title": "Book for a client"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Cancels the booking of a client by the studio's rules, or without any cost to them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "forgive": {
+          "default": false,
+          "description": "Give the visit back, however late it is.",
+          "type": "boolean"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "booking_id"
+      ],
+      "title": "CancelForClient",
+      "type": "object"
+    },
+    "name": "cancel_for_client",
+    "outputSchema": {
+      "properties": {
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "waitlisted",
+                "booked",
+                "cancelled",
+                "attended",
+                "no_show"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "held",
+              "description": "A place is kept for a few minutes, until it is paid.",
+              "type": "string"
+            },
+            {
+              "const": "offered",
+              "description": "A place became free, and this person can take it for a while.",
+              "type": "string"
+            },
+            {
+              "const": "late_cancelled",
+              "description": "Cancelled after the studio's limit.",
+              "type": "string"
+            }
+          ]
+        },
+        "visit_returned": {
+          "description": "The visit was given back to the pass it came from.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "visit_returned"
+      ],
+      "title": "BookingCancelled",
+      "type": "object"
+    },
+    "title": "Cancel for a client"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Notes that someone came. Instructors can do it for their own sessions. It is possible from twelve hours before the start to a day after the end.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Someone came.",
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "booking_id"
+      ],
+      "title": "CheckIn",
+      "type": "object"
+    },
+    "name": "check_in",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Check in"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Takes a check-in back, up to a day after the end.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "booking_id"
+      ],
+      "title": "UndoCheckIn",
+      "type": "object"
+    },
+    "name": "undo_check_in",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Undo a check-in"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Notes that someone did not come. The studio's rules say whether the visit is used up. A day after the end it happens by itself to whoever was not checked in.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Someone did not come. The studio's rules say what becomes of the visit.",
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "booking_id"
+      ],
+      "title": "MarkNoShow",
+      "type": "object"
+    },
+    "name": "mark_no_show",
+    "outputSchema": {
+      "properties": {
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "waitlisted",
+                "booked",
+                "cancelled",
+                "attended",
+                "no_show"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "held",
+              "description": "A place is kept for a few minutes, until it is paid.",
+              "type": "string"
+            },
+            {
+              "const": "offered",
+              "description": "A place became free, and this person can take it for a while.",
+              "type": "string"
+            },
+            {
+              "const": "late_cancelled",
+              "description": "Cancelled after the studio's limit.",
+              "type": "string"
+            }
+          ]
+        },
+        "visit_returned": {
+          "description": "The visit was given back to the pass it came from.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "visit_returned"
+      ],
+      "title": "BookingCancelled",
+      "type": "object"
+    },
+    "title": "Mark as missing"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Lets a late cancel or a missed visit pass. The visit goes back to the pass it came from.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Lets a late cancel or a no-show pass, and gives the visit back.",
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "booking_id"
+      ],
+      "title": "ForgiveBooking",
+      "type": "object"
+    },
+    "name": "forgive_booking",
+    "outputSchema": {
+      "properties": {
+        "state": {
+          "oneOf": [
+            {
+              "enum": [
+                "waitlisted",
+                "booked",
+                "cancelled",
+                "attended",
+                "no_show"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "held",
+              "description": "A place is kept for a few minutes, until it is paid.",
+              "type": "string"
+            },
+            {
+              "const": "offered",
+              "description": "A place became free, and this person can take it for a while.",
+              "type": "string"
+            },
+            {
+              "const": "late_cancelled",
+              "description": "Cancelled after the studio's limit.",
+              "type": "string"
+            }
+          ]
+        },
+        "visit_returned": {
+          "description": "The visit was given back to the pass it came from.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "visit_returned"
+      ],
+      "title": "BookingCancelled",
+      "type": "object"
+    },
+    "title": "Let it pass"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Takes the visit of a booking that is still to be paid from a pass of the client.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Pays a booking that is still open with a pass of the client.",
+      "properties": {
+        "booking_id": {
+          "pattern": "^bkg_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "pass_id": {
+          "default": null,
+          "description": "Without it, the best one: for this course, of a membership, then the first to end.",
+          "pattern": "^pas_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "booking_id"
+      ],
+      "title": "UsePass",
+      "type": "object"
+    },
+    "name": "use_pass",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Pay with a pass"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What one person has booked or waits for, and their last visits.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The same of any client, for staff.",
+      "properties": {
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_id"
+      ],
+      "title": "ListClientBookings",
+      "type": "object"
+    },
+    "name": "list_client_bookings",
+    "outputSchema": {
+      "properties": {
+        "coming": {
+          "description": "The soonest first.",
+          "items": {
+            "properties": {
+              "attendance": {
+                "description": "How someone takes part.",
+                "enum": [
+                  "in_person",
+                  "online"
+                ],
+                "type": "string"
+              },
+              "booking_id": {
+                "pattern": "^bkg_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "cancel_until": {
+                "type": "string"
+              },
+              "kept_until": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "pass",
+                      "order"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "open",
+                    "description": "Still to be paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "not_needed",
+                    "description": "There is nothing to pay, such as while waiting.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "session_cancelled": {
+                "description": "The studio cancelled it.",
+                "type": "boolean"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "waitlisted",
+                      "booked",
+                      "cancelled",
+                      "attended",
+                      "no_show"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "held",
+                    "description": "A place is kept for a few minutes, until it is paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "offered",
+                    "description": "A place became free, and this person can take it for a while.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "late_cancelled",
+                    "description": "Cancelled after the studio's limit.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "time_zone": {
+                "description": "The studio's clock, which `when` is of.",
+                "type": "string"
+              },
+              "when": {
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "description": "Such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "starts_at",
+                  "ends_at",
+                  "day",
+                  "time"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "booking_id",
+              "session_id",
+              "service_id",
+              "studio_id",
+              "when",
+              "time_zone",
+              "attendance",
+              "state",
+              "payment",
+              "session_cancelled",
+              "cancel_until"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "past": {
+          "description": "The latest first, at most 50.",
+          "items": {
+            "properties": {
+              "attendance": {
+                "description": "How someone takes part.",
+                "enum": [
+                  "in_person",
+                  "online"
+                ],
+                "type": "string"
+              },
+              "booking_id": {
+                "pattern": "^bkg_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "cancel_until": {
+                "type": "string"
+              },
+              "kept_until": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "pass",
+                      "order"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "open",
+                    "description": "Still to be paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "not_needed",
+                    "description": "There is nothing to pay, such as while waiting.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "session_cancelled": {
+                "description": "The studio cancelled it.",
+                "type": "boolean"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "waitlisted",
+                      "booked",
+                      "cancelled",
+                      "attended",
+                      "no_show"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "held",
+                    "description": "A place is kept for a few minutes, until it is paid.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "offered",
+                    "description": "A place became free, and this person can take it for a while.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "late_cancelled",
+                    "description": "Cancelled after the studio's limit.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "time_zone": {
+                "description": "The studio's clock, which `when` is of.",
+                "type": "string"
+              },
+              "when": {
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "description": "Such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "starts_at",
+                  "ends_at",
+                  "day",
+                  "time"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "booking_id",
+              "session_id",
+              "service_id",
+              "studio_id",
+              "when",
+              "time_zone",
+              "attendance",
+              "state",
+              "payment",
+              "session_cancelled",
+              "cancel_until"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "coming",
+        "past"
+      ],
+      "title": "Bookings",
+      "type": "object"
+    },
+    "title": "The bookings of a client"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The passes of one person, with the visits that are left.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The same of any client, for staff.",
+      "properties": {
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_id"
+      ],
+      "title": "ListClientPasses",
+      "type": "object"
+    },
+    "name": "list_client_passes",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "granted": {
+                "description": "Visits it had at first.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "left": {
+                "description": "Visits left. Nothing when there is no limit.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "name": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "By language.",
+                "type": "object"
+              },
+              "pass_id": {
+                "pattern": "^pas_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "active",
+                      "expired"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "paused",
+                    "description": "Its membership is frozen, or staff stopped it for a while.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "void",
+                    "description": "Taken back, such as after a refund.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "until": {
+                "description": "The last good day, once it is known.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "pass_id",
+              "name",
+              "state"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Passes",
+      "type": "object"
+    },
+    "title": "The passes of a client"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "When booking opens and closes, until when one can cancel for free, and how the waitlist works.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "What a studio decided about bookings.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "GetBookingRules",
+      "type": "object"
+    },
+    "name": "get_booking_rules",
+    "outputSchema": {
+      "properties": {
+        "rules": {
+          "additionalProperties": false,
+          "description": "Every rule of a studio about bookings.",
+          "properties": {
+            "cancel_minutes": {
+              "description": "How many minutes before the start one can still cancel for free.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "closes_minutes": {
+              "description": "How many minutes before the start booking closes.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "extra_days": {
+              "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "late_cancel": {
+              "description": "After a late cancel.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "give_back"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "keep_use",
+                  "description": "The visit is used up.",
+                  "type": "string"
+                }
+              ]
+            },
+            "no_show": {
+              "description": "When someone does not come.",
+              "oneOf": [
+                {
+                  "const": "keep_use",
+                  "description": "They are marked as a no-show, and the visit is used up.",
+                  "type": "string"
+                },
+                {
+                  "const": "give_back",
+                  "description": "They are marked as a no-show, and get the visit back.",
+                  "type": "string"
+                },
+                {
+                  "const": "do_not_mark",
+                  "description": "Nobody is marked. For studios that do not check people in: whoever booked counts as there.",
+                  "type": "string"
+                }
+              ]
+            },
+            "offer_minutes": {
+              "description": "How long an offered place is kept.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "opens_days": {
+              "description": "How many days before the start booking opens.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "quiet_minutes": {
+              "description": "In these last minutes nobody is moved up from the waitlist.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "waitlist": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "book_them",
+                  "description": "The first in line gets the place at once.",
+                  "type": "string"
+                },
+                {
+                  "const": "ask_them",
+                  "description": "The first in line is asked, and has some time to say yes.",
+                  "type": "string"
+                }
+              ]
+            },
+            "waitlist_most": {
+              "description": "How many can wait for one session.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "without_pass": {
+              "description": "When a client has no pass for what they want to book.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "refuse"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "at_desk",
+                  "description": "They book, and pay when they come.",
+                  "type": "string"
+                },
+                {
+                  "const": "pay_online",
+                  "description": "The place is kept while they pay.",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "opens_days",
+            "closes_minutes",
+            "cancel_minutes",
+            "late_cancel",
+            "no_show",
+            "waitlist",
+            "waitlist_most",
+            "offer_minutes",
+            "quiet_minutes",
+            "extra_days",
+            "without_pass"
+          ],
+          "type": "object"
+        },
+        "version": {
+          "description": "To send with the next change.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rules",
+        "version"
+      ],
+      "title": "BookingRules",
+      "type": "object"
+    },
+    "title": "The rules for bookings"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Replaces the rules of a studio. They count at once, also for what is booked already.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Replaces all of them.",
+      "properties": {
+        "rules": {
+          "additionalProperties": false,
+          "description": "Every rule of a studio about bookings.",
+          "properties": {
+            "cancel_minutes": {
+              "description": "How many minutes before the start one can still cancel for free.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "closes_minutes": {
+              "description": "How many minutes before the start booking closes.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "extra_days": {
+              "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "late_cancel": {
+              "description": "After a late cancel.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "give_back"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "keep_use",
+                  "description": "The visit is used up.",
+                  "type": "string"
+                }
+              ]
+            },
+            "no_show": {
+              "description": "When someone does not come.",
+              "oneOf": [
+                {
+                  "const": "keep_use",
+                  "description": "They are marked as a no-show, and the visit is used up.",
+                  "type": "string"
+                },
+                {
+                  "const": "give_back",
+                  "description": "They are marked as a no-show, and get the visit back.",
+                  "type": "string"
+                },
+                {
+                  "const": "do_not_mark",
+                  "description": "Nobody is marked. For studios that do not check people in: whoever booked counts as there.",
+                  "type": "string"
+                }
+              ]
+            },
+            "offer_minutes": {
+              "description": "How long an offered place is kept.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "opens_days": {
+              "description": "How many days before the start booking opens.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "quiet_minutes": {
+              "description": "In these last minutes nobody is moved up from the waitlist.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "waitlist": {
+              "oneOf": [
+                {
+                  "enum": [
+                    "off"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "book_them",
+                  "description": "The first in line gets the place at once.",
+                  "type": "string"
+                },
+                {
+                  "const": "ask_them",
+                  "description": "The first in line is asked, and has some time to say yes.",
+                  "type": "string"
+                }
+              ]
+            },
+            "waitlist_most": {
+              "description": "How many can wait for one session.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "without_pass": {
+              "description": "When a client has no pass for what they want to book.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "refuse"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "at_desk",
+                  "description": "They book, and pay when they come.",
+                  "type": "string"
+                },
+                {
+                  "const": "pay_online",
+                  "description": "The place is kept while they pay.",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "opens_days",
+            "closes_minutes",
+            "cancel_minutes",
+            "late_cancel",
+            "no_show",
+            "waitlist",
+            "waitlist_most",
+            "offer_minutes",
+            "quiet_minutes",
+            "extra_days",
+            "without_pass"
+          ],
+          "type": "object"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "rules",
+        "version"
+      ],
+      "title": "SetBookingRules",
+      "type": "object"
+    },
+    "name": "set_booking_rules",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change the rules for bookings"
   },
   {
     "annotations": {
@@ -12735,6 +18395,36 @@
                         "type": "string"
                       },
                       {
+                        "const": "not_open_yet",
+                        "description": "Booking has not opened yet. `opens_at` says when it does.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "booking_closed",
+                        "description": "It is too late to book or to cancel this.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "session_full",
+                        "description": "Every place is taken. `can_wait` is 1 when there is a line to wait in, and 0 when not.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "no_usable_pass",
+                        "description": "The person has no pass for this.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "booked_elsewhere",
+                        "description": "The person has something else at that time.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_live",
+                        "description": "The studio does not take bookings with Openmind yet, or has paused them.",
+                        "type": "string"
+                      },
+                      {
                         "const": "already_set_up",
                         "description": "The set-up was done before, so it is closed for good.",
                         "type": "string"
@@ -12842,6 +18532,13 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "currency": {
+          "description": "What the amounts are in, such as `USD`. It is missing when the company uses several.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "expires_at": {
           "type": "string"
@@ -13185,6 +18882,36 @@
                         "type": "string"
                       },
                       {
+                        "const": "not_open_yet",
+                        "description": "Booking has not opened yet. `opens_at` says when it does.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "booking_closed",
+                        "description": "It is too late to book or to cancel this.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "session_full",
+                        "description": "Every place is taken. `can_wait` is 1 when there is a line to wait in, and 0 when not.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "no_usable_pass",
+                        "description": "The person has no pass for this.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "booked_elsewhere",
+                        "description": "The person has something else at that time.",
+                        "type": "string"
+                      },
+                      {
+                        "const": "not_live",
+                        "description": "The studio does not take bookings with Openmind yet, or has paused them.",
+                        "type": "string"
+                      },
+                      {
                         "const": "already_set_up",
                         "description": "The set-up was done before, so it is closed for good.",
                         "type": "string"
@@ -13292,6 +19019,13 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "currency": {
+          "description": "What the amounts are in, such as `USD`. It is missing when the company uses several.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "expires_at": {
           "type": "string"
