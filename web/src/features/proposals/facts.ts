@@ -234,6 +234,26 @@ function forTasks(reader: Reader): Reader {
   return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields } } };
 }
 
+/** Hours, with the words of the time cards. */
+function forHoursWorked(reader: Reader): Reader {
+  const { messages } = reader;
+  const { boardPage: board, timePage: time, proposalsPage: page } = messages;
+  const fields = {
+    ...page.fields,
+    day: time.day,
+    monday: time.monday,
+    task_id: board.title,
+    time_line_id: time.line,
+    note: time.note,
+    reason: time.reason,
+  };
+  const whenNothing = { ...page.whenNothing, task_id: time.other };
+  return {
+    ...reader,
+    messages: { ...messages, proposalsPage: { ...page, fields, whenNothing } },
+  };
+}
+
 const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   set_price: forPrices,
   create_discount: forDiscounts,
@@ -246,6 +266,9 @@ const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   create_project: forTasks,
   change_project: forTasks,
   set_up_board: forTasks,
+  save_time_line: forHoursWorked,
+  remove_time_line: forHoursWorked,
+  send_week: forHoursWorked,
 };
 
 export function factsOf({ action, input }: Change, asked: Reader): Fact[] {

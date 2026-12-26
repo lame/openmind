@@ -88,6 +88,7 @@ function OfStudio({
                 <TaskDialog
                   key={task}
                   taskId={task}
+                  studioId={studio_id}
                   zone={time_zone}
                   board={board}
                   mayApprove={mayApprove}

@@ -10,23 +10,23 @@ use openmind_ports::repos::board::TaskRow;
 
 use crate::action::{Ask, Stop};
 
-mod changes;
+pub mod changes;
 pub mod lists;
 pub mod projects;
 pub mod show;
 pub mod tasks;
 
 /// Who works with the board of this studio.
-fn works_in(studio: &Id<Studio>) -> Need {
+pub fn works_in(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::TasksEdit, Scope::Studio(studio.clone()))
 }
 
 /// Where the studio is known only once the task or project is found, it is checked then.
-fn works() -> Need {
+pub fn works() -> Need {
     Need::CanSomewhere(Permission::TasksEdit)
 }
 
-fn check_works_in(studio: &Id<Studio>, ask: &Ask<'_>) -> Result<(), Stop> {
+pub fn check_works_in(studio: &Id<Studio>, ask: &Ask<'_>) -> Result<(), Stop> {
     let met = ask.actor.meets(&works_in(studio));
     Ok(met.map_err(|_| ProblemCode::NotAllowed)?)
 }
@@ -46,7 +46,7 @@ fn task(id: &Id<Task>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TaskRow, Stop
     Ok(row)
 }
 
-fn zone(studio: &Id<Studio>, repos: &dyn Repos) -> Result<Zone, Stop> {
+pub fn zone(studio: &Id<Studio>, repos: &dyn Repos) -> Result<Zone, Stop> {
     let mut studios = repos.places().studios()?.into_iter();
     let found = studios.find(|row| row.id == *studio);
     Ok(found.ok_or(ProblemCode::NotFound)?.time_zone)

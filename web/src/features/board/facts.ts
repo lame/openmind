@@ -3,6 +3,7 @@ import { dateText } from '../../domain/days.ts';
 import { hoursText } from '../../domain/hours.ts';
 import { putBefore } from '../../domain/order.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import type { BoardCard, Place } from '../../ui/board.tsx';
 import type { Choice } from '../../ui/field.tsx';
 import type { BoardInfo, Task } from './place.ts';
@@ -43,6 +44,23 @@ const said = (facts: readonly (string | false | undefined)[]): string[] =>
 const nameOf = (choices: readonly Choice[], id: string | null): string | undefined =>
   choices.find(([one]) => one === id)?.[1];
 
+/** How long a task took so far, and how long it should. */
+function timeOf(
+  {
+    planned_minutes: planned,
+    spent_minutes: spent,
+  }: Pick<Task, 'planned_minutes' | 'spent_minutes'>,
+  texts: Messages['boardPage'],
+  language: string,
+): string {
+  const should = planned == null ? null : hoursText(planned, language);
+  if (spent === 0) {
+    return should === null ? '' : texts.hours(should);
+  }
+  const did = hoursText(spent, language);
+  return should === null ? texts.spent(did) : texts.spentOf(did, should);
+}
+
 /** When a task is due. A day that has passed is said elsewhere, because it is urgent. */
 function useDue(today: string): (task: Task) => { readonly due?: string; readonly late?: string } {
   const texts = useMessages().boardPage;
@@ -64,9 +82,9 @@ export function useTaskFacts(
   const texts = useMessages().boardPage;
   const language = useLanguage();
   const dueOf = useDue(board.today);
-  const small = ({ planned_minutes: minutes, comments, ...task }: Task, isStill: boolean): string =>
+  const small = ({ comments, ...task }: Task, isStill: boolean): string =>
     said([
-      minutes != null && texts.hours(hoursText(minutes, language)),
+      timeOf(task, texts, language),
       comments > 0 && texts.comments(comments),
       isStill && task.plan.review === 'needed' && texts.needsLook,
     ]).join(' · ');

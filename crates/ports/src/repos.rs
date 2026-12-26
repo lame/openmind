@@ -25,6 +25,7 @@ use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
+use openmind_core::time_card::WeekState;
 use openmind_core::zone::Zone;
 use serde::Serialize;
 
@@ -77,6 +78,7 @@ pub mod sign_in;
 pub mod standing;
 pub mod tags;
 pub mod team;
+pub mod time_cards;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
@@ -122,6 +124,7 @@ use sign_in::SignInRepo;
 use standing::StandingRepo;
 use tags::TagRepo;
 use team::TeamRepo;
+use time_cards::TimeCardRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -154,6 +157,7 @@ pub trait Repos {
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
     fn board(&self) -> &dyn BoardRepo;
+    fn time_cards(&self) -> &dyn TimeCardRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
@@ -372,6 +376,21 @@ pub enum DomainEvent {
     TaskChanged {
         task: Id<Task>,
         state: TaskState,
+    },
+    /// A week of a person: its lines, or whether it was sent, approved or given back.
+    TimeCardChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        monday: Date,
+        state: WeekState,
+    },
+    /// How much someone should work there.
+    HourLimitsSet {
+        person: Id<Person>,
+        studio: Id<Studio>,
+    },
+    PayPeriodSet {
+        studio: Id<Studio>,
     },
     PersonTagged {
         person: Id<Person>,
@@ -604,7 +623,7 @@ impl DomainEvent {
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
             custom_role role: CustomRoleSaved | CustomRoleArchived;
-            studio studio: StudioChanged | StudioOpened | StudioClosed;
+            studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
@@ -635,7 +654,8 @@ impl DomainEvent {
             campaign campaign: CampaignChanged;
             person person: PersonJoined | PersonChanged | CreditChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
-                | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
+                | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)

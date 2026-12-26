@@ -425,3 +425,20 @@ it('names someone who has left', async () => {
   await press('Change');
   expect(screen.getByRole('option', { name: 'Di Gil' })).toHaveProperty('selected', true);
 });
+
+it('writes time down for a task, and shows how much it took', async () => {
+  const spent = [{ ...mats, planned_minutes: 120, spent_minutes: 105 }];
+  const sent = open('/board', {
+    ...working({ tasks: spent }),
+    '/api/v1/tasks/one': { studio_id: 'stu_1', task: mats, log: [] },
+    '/api/v1/time-cards/lines/save': { time_line_id: 'tim_1' },
+  });
+  expect((await card(/Clean the mats/)).textContent).toContain('1.75 of 2 h');
+  fireEvent.click(await card(/Clean the mats/));
+  await press('Log time');
+  await type('Hours', '0.25');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent).toMatchObject([{ input: { plan: { task_id: 'tsk_2', minutes: 15 } } }]);
+  });
+});

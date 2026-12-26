@@ -15,6 +15,7 @@ import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
 import { readBoardPlace } from '../features/board/place.ts';
+import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
@@ -529,6 +530,22 @@ const board = createRoute({
   },
 });
 
+const Hours = lazyRouteComponent(() => import('../features/time/hours-page.tsx'), 'HoursPage');
+const hours = createRoute({
+  getParentRoute: () => root,
+  path: '/hours',
+  validateSearch: readHoursPlace,
+  component: function HoursRoute() {
+    const navigate = useNavigate();
+    return (
+      <Hours
+        place={hours.useSearch()}
+        onGo={(place) => void navigate({ to: '/hours', search: place })}
+      />
+    );
+  },
+});
+
 const Marketing = lazyRouteComponent(
   () => import('../features/marketing/marketing-page.tsx'),
   'MarketingPage',
@@ -732,6 +749,7 @@ const routeTree = root.addChildren([
   consent,
   settings.addChildren(settingsParts),
   board,
+  hours,
   marketing.addChildren(marketingParts),
   stop,
   setUp,

@@ -99,6 +99,7 @@ kinds! {
     Task = "tsk",
     TaskLane = "tln",
     TaskKind = "tkd",
+    TimeLine = "tim",
     Project = "prj",
 }
 

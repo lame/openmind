@@ -16,7 +16,7 @@ const HERE: u8 = 1;
 /// Another studio of the same company.
 const THERE: u8 = 33;
 
-fn called(title: &str) -> TaskPlan {
+pub(super) fn called(title: &str) -> TaskPlan {
     TaskPlan {
         title: title.to_owned(),
         minutes: None,
@@ -34,14 +34,14 @@ fn lanes(names: &[&str]) -> Vec<LanePlan> {
 
 impl Office {
     /// Bo works at the desk, and Cy runs the studio.
-    fn with_staff() -> Self {
+    pub(super) fn with_staff() -> Self {
         let office = Self::open();
         assert!(office.give(ANA, BO, Role::FrontDesk, Some(HERE)).is_ok());
         assert!(office.give(ANA, CY, Role::Manager, Some(HERE)).is_ok());
         office
     }
 
-    fn asked<Q: Query>(&self, person: u8, address: &str) -> Outcome {
+    pub(super) fn asked<Q: Query>(&self, person: u8, address: &str) -> Outcome {
         let sent = Sent {
             input: Input::Pairs(address),
             idempotency_key: None,
@@ -49,11 +49,11 @@ impl Office {
         self.ask::<Q>(person, sent)
     }
 
-    fn board(&self, person: u8) -> Board {
+    pub(super) fn board(&self, person: u8) -> Board {
         read(self.asked::<GetBoard>(person, &format!("studio_id={}", id::<StudioKind>(HERE))))
     }
 
-    fn adds(&self, person: u8, state: TaskState, plan: TaskPlan) -> Outcome {
+    pub(super) fn adds(&self, person: u8, state: TaskState, plan: TaskPlan) -> Outcome {
         let studio_id = id(HERE);
         let new = CreateTask {
             studio_id,
@@ -63,15 +63,15 @@ impl Office {
         self.act(person, &new)
     }
 
-    fn has(&self, state: TaskState, title: &str) -> Id<Task> {
+    pub(super) fn has(&self, state: TaskState, title: &str) -> Id<Task> {
         read::<TaskCreated>(self.adds(BO, state, called(title))).task_id
     }
 
-    fn task(&self, task: &Id<Task>) -> TaskDetail {
+    pub(super) fn task(&self, task: &Id<Task>) -> TaskDetail {
         read(self.asked::<GetTask>(BO, &format!("task_id={task}")))
     }
 
-    fn moves(
+    pub(super) fn moves(
         &self,
         person: u8,
         task: &Id<Task>,

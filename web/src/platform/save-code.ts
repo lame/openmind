@@ -1,7 +1,7 @@
+import { saveFile } from './save-file.ts';
+
 /** Sharp on a poster: at 300 dots an inch it prints as large as a hand. */
 const WIDTH = 2_000;
-/** Until every browser has begun to save it. */
-const KEPT_MS = 60_000;
 
 /** How wide one dot is. Whole pixels, because a camera needs sharp edges. */
 export const dotWidth = (dots: number): number => Math.max(1, Math.floor(WIDTH / dots));
@@ -16,14 +16,7 @@ export async function saveCode(
     if (picture === null) {
       return false;
     }
-    const address = URL.createObjectURL(picture);
-    const link = document.createElement('a');
-    link.href = address;
-    link.download = name;
-    link.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(address);
-    }, KEPT_MS);
+    saveFile(picture, name);
     return true;
   } catch {
     return false;

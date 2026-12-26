@@ -32,23 +32,27 @@ Later: tasks about a person, a class or an order; playbooks; pictures and files.
 
 For work outside of teaching and the front desk. Classes and shifts are known already, so nobody writes them down twice.
 
-- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, a class that was taught, or something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together. No line is for a day to come.
+- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, or for something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together, in all studios. No line is for a day to come.
 - **A week** runs from Monday to Sunday, for one person in one studio.
 
 | From | Event | To |
 |---|---|---|
 | open | the person sends it | sent |
-| sent | the person changes a line, or takes it back | open |
+| sent | a line is added, changed or taken away | open |
 | sent | a manager approves it | approved |
 | sent, approved | a manager gives it back, with a reason | open |
 
-- **An approved week is locked.** Only giving it back opens it.
+- **An approved week is locked.** Only giving it back opens it. Who approved it stays with it. A manager can approve their own week, because a small studio may have only one.
+- **Classes have no lines.** Those that a person gives that week are read from the schedule and shown beside the lines, so nobody has to write down that they taught.
+- **An empty week is not sent,** and nobody approves a week that has changed since they saw it.
 - **A limit** can be set for each person: the hours of a normal week, and the most. Above the most, a week can still be sent, but it needs a reason, which the manager sees. Hours that were worked are never refused.
-- **What is still to come counts too:** the card shows the hours written down, plus what is left of open tasks due that week, plus the classes still to teach. So a person sees on Tuesday that the week will be too full.
-- **Suggestions:** tasks that were finished and classes that were taught in that week, with no time yet.
-- The first time on a task that is still to do moves it to "in progress". Writing down time never finishes a task. A task shows what it took beside what was planned.
-- **A person writes only their own lines.** Who has `team.edit` sees the cards of the studio, approves them, and can correct a line; the log says who did.
-- A line is never deleted. It is marked as taken away, and stays in the log.
+- **What is still to come counts too:** the card shows the hours written down, all classes of the week, also those still to teach, and what is left of the person's open tasks due by its Sunday. So a person sees on Tuesday that the week will be too full.
+- **Suggestions:** the person's tasks that were finished in that week, with no time yet.
+- The first time on a task that is still to do moves it to "in progress". Writing down time never finishes a task. A task shows what it took beside what was planned. Time can be written for a task that is open or was finished in the last 14 days.
+- **A person writes only their own lines.** Who has `team.edit` (owner, admin, manager) can also write for others, approves weeks and sets limits, and a line says who wrote it if that was someone else. Who has `team.view` (the bookkeeper too) sees the cards and the hours to pay.
+- **A line is never changed or deleted.** Another one takes its place, or it is marked as taken away. So all that was ever written is still in `time_lines`.
+- **An agent** can write lines and send the week of the person it works for. Only a person approves, gives back and sets limits.
+- Someone who has left is still on the cards of the weeks they wrote.
 
 There is no clock to start and stop. It invites to forget it, and the earlier project did well without one.
 
@@ -58,8 +62,8 @@ Instructor pay is in [section 2](02-domain.md), built in M7. Hours fit into it l
 
 1. **A pay period** is a setting of the studio: its first Monday and how many weeks it has.
 2. **Approved lines for tasks and other work** are what the term `Hourly` counts. A week that is not approved gives a named gap (`PayGap`), never a guess.
-3. **Lines for classes count for the limit only.** The class is paid by its own terms, so nothing is paid twice.
+3. **Classes count for the limit only.** They are paid by their own terms, so nothing is paid twice.
 4. **Front desk hours** come from `shifts` and `time_entries`, also with `Hourly`. A time card has no line for them.
 5. A released statement keeps the lines it paid. If a week is given back later, the difference is a line on the next statement.
 
-Until M7, a manager downloads the lines of a pay period as a file for whoever runs the payroll. Weeks that were not approved are marked in it. Openmind holds no pay rate before then.
+Until M7, a manager downloads the lines of a pay period as a file for whoever runs the payroll. Lines of weeks that were not approved are marked in it. The browser makes the file, and guards it against text that a spreadsheet would run. Openmind holds no pay rate before then.

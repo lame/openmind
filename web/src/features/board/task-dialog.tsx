@@ -8,12 +8,14 @@ import type { Messages } from '../../i18n/messages.ts';
 import { ActButton, ActForm } from '../../parts/act.tsx';
 import { LongTextField, SelectField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { TimeForm } from '../../parts/time-form.tsx';
 import { Button, Dialog, Item, List, Note, Prose, Row } from '../../ui/page.tsx';
 import { choicesOf, lanesOf, nextOf, useTaskFacts } from './facts.ts';
 import type { BoardInfo, Task } from './place.ts';
 import { ChangeTask } from './task-fields.tsx';
 
 interface Around {
+  readonly studioId: string;
   readonly board: BoardInfo;
   readonly zone: string;
   readonly mayApprove: boolean;
@@ -49,7 +51,7 @@ function Inside({
   onClose: () => void;
 }) {
   const messages = useMessages();
-  const [doing, setDoing] = useState<'look' | 'change' | 'move'>('look');
+  const [doing, setDoing] = useState<'look' | 'change' | 'move' | 'time'>('look');
   const back = () => {
     setDoing('look');
   };
@@ -63,6 +65,15 @@ function Inside({
     <>
       {doing === 'change' && <ChangeTask {...forms} />}
       {doing === 'move' && <MoveTask {...forms} />}
+      {doing === 'time' && (
+        <TimeForm
+          studioId={around.studioId}
+          today={around.board.today}
+          taskId={task.task_id}
+          onDone={back}
+          more={cancel}
+        />
+      )}
       {/* Only hidden, so that a comment that someone began to write is still there after it. */}
       <div hidden={doing !== 'look'}>
         <Facts board={around.board} task={task} />
@@ -79,6 +90,16 @@ function Inside({
               {messages.boardPage[one]}
             </Button>
           ))}
+          {task.state !== 'cancelled' && (
+            <Button
+              quiet
+              onPress={() => {
+                setDoing('time');
+              }}
+            >
+              {messages.boardPage.logTime}
+            </Button>
+          )}
           <Button quiet onPress={onClose}>
             {messages.close}
           </Button>

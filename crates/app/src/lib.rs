@@ -53,6 +53,7 @@ pub mod sign_in;
 pub mod tags;
 pub mod team;
 pub mod telling;
+pub mod time_cards;
 mod version;
 mod words;
 

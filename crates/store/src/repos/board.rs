@@ -21,6 +21,8 @@ macro_rules! tasks {
         concat!(
             "SELECT t.*, k.minutes AS usual,
                trim(who.given_name || ' ' || who.family_name) AS person,
+               (SELECT coalesce(sum(m.minutes), 0) FROM time_lines AS m
+                WHERE m.task_id = t.task_id AND m.removed_at IS NULL) AS spent,
                (SELECT count(*) FROM task_log AS l
                 WHERE l.task_id = t.task_id AND l.what = 'comment') AS comments
              FROM tasks AS t LEFT JOIN task_kinds AS k USING (task_kind_id)
@@ -71,6 +73,7 @@ fn task(row: &dyn Row) -> Result<TaskInfo, DbFault> {
         person: row.maybe_text("person")?,
         state: chosen(row, "state")?,
         planned_minutes: planned_minutes(own, minutes(row, "usual")?),
+        spent_minutes: number(row, "spent")?,
         comments: number(row, "comments")?,
         closed_at: maybe_time(row, "closed_at")?,
         version: number(row, "version")?,

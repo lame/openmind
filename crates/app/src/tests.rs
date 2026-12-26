@@ -66,6 +66,7 @@ mod sold;
 mod standing;
 mod tax_rates;
 mod telling;
+mod time_cards;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -423,6 +424,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_discount", ProblemCode::NotFound),
     ("end_tax_rate", ProblemCode::NotFound),
     ("get_board", ProblemCode::NotFound),
+    ("get_time_card", ProblemCode::NotFound),
+    ("list_time_cards", ProblemCode::NotFound),
+    ("get_pay_hours", ProblemCode::NotFound),
+    ("save_time_line", ProblemCode::NotFound),
+    ("remove_time_line", ProblemCode::NotFound),
+    ("send_week", ProblemCode::NotFound),
+    ("approve_week", ProblemCode::WrongMoment),
+    ("give_back_week", ProblemCode::WrongMoment),
+    ("set_hour_limits", ProblemCode::NotFound),
+    ("set_pay_period", ProblemCode::NotFound),
     ("get_task", ProblemCode::NotFound),
     ("list_closed_tasks", ProblemCode::NotFound),
     ("create_task", ProblemCode::NotFound),

@@ -70,10 +70,16 @@ pub enum Permission {
     /// Finish what someone has to look at first, and choose the lanes and kinds of task.
     #[serde(rename = "tasks.approve")]
     TasksApprove,
+    /// See the time cards of others, and what is to be paid.
+    #[serde(rename = "team.view")]
+    TeamView,
+    /// Write on the time cards of others, approve them, and say how much someone should work.
+    #[serde(rename = "team.edit")]
+    TeamEdit,
 }
 
 impl Permission {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -94,6 +100,8 @@ impl Permission {
         Self::MarketingApprove,
         Self::TasksEdit,
         Self::TasksApprove,
+        Self::TeamView,
+        Self::TeamEdit,
     ];
 
     /// Only for owners and admins, because whoever holds it could soon hold all the others.
@@ -115,7 +123,9 @@ impl Permission {
             | Self::MarketingEdit
             | Self::MarketingApprove
             | Self::TasksEdit
-            | Self::TasksApprove => false,
+            | Self::TasksApprove
+            | Self::TeamView
+            | Self::TeamEdit => false,
         }
     }
 }
@@ -149,14 +159,18 @@ impl Role {
             | Permission::PassesAdjust
             | Permission::PeopleSensitive
             | Permission::MarketingApprove
-            | Permission::TasksApprove => self.is_administrator() || self == Self::Manager,
+            | Permission::TasksApprove
+            | Permission::TeamEdit => self.is_administrator() || self == Self::Manager,
             Permission::PeopleView
             | Permission::PeopleEdit
             | Permission::BookingsEdit
             | Permission::SalesCreate => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::FrontDesk)
             }
-            Permission::MoneyView | Permission::MoneyEdit | Permission::MoneyRefund => {
+            Permission::MoneyView
+            | Permission::MoneyEdit
+            | Permission::MoneyRefund
+            | Permission::TeamView => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::Bookkeeper)
             }
         }

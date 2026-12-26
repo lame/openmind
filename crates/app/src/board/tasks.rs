@@ -137,6 +137,7 @@ impl Command for CreateTask {
                 // Read from the person when it is shown.
                 person: None,
                 state: self.state,
+                spent_minutes: 0,
                 comments: 0,
                 closed_at: closed_at(self.state, ask),
                 version: 1,

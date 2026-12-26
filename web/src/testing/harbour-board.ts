@@ -26,6 +26,7 @@ export const photos: Task = {
   person: 'Ana Diaz',
   state: 'todo',
   planned_minutes: null,
+  spent_minutes: 0,
   comments: 0,
   closed_at: null,
   version: 3,

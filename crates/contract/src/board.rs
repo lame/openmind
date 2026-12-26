@@ -95,6 +95,8 @@ pub struct TaskInfo {
     pub state: TaskState,
     /// What it is planned to take: its own minutes, or what its kind usually takes.
     pub planned_minutes: Option<u16>,
+    /// What it took so far, as people wrote it on their time cards.
+    pub spent_minutes: u32,
     pub comments: u32,
     /// When it was finished or given up.
     #[schemars(with = "Option<String>")]

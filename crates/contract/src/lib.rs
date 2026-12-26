@@ -45,4 +45,5 @@ pub mod standing;
 pub mod tags;
 pub mod team;
 pub mod telling;
+pub mod time_card;
 pub mod upkeep;

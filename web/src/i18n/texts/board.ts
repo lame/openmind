@@ -112,6 +112,9 @@ export const board = both(
     hoursHint: (usual: string | null) =>
       usual === null ? 'Such as 1.5' : `Such as 1.5. Empty means ${usual} h, as usual.`,
     hours: (hours: string) => `${hours} h`,
+    spent: (hours: string) => `${hours} h so far`,
+    spentOf: (hours: string, planned: string) => `${hours} of ${planned} h`,
+    logTime: 'Log time',
     highNow: 'High priority',
     due: (day: string) => `Due ${day}`,
     late: (day: string) => `Late, was due ${day}`,
@@ -185,6 +188,9 @@ export const board = both(
     hoursHint: (usual: string | null) =>
       usual === null ? 'Por ejemplo, 1,5' : `Por ejemplo, 1,5. Vacío: ${usual} h, lo habitual.`,
     hours: (hours: string) => `${hours} h`,
+    spent: (hours: string) => `${hours} h hasta ahora`,
+    spentOf: (hours: string, planned: string) => `${hours} de ${planned} h`,
+    logTime: 'Anotar tiempo',
     highNow: 'Prioridad alta',
     due: (day: string) => `Para el ${day}`,
     late: (day: string) => `Con retraso, era para el ${day}`,

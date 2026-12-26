@@ -135,6 +135,11 @@ pub const NAMED: &[(&str, &str)] = &[
     ("stu", "SELECT name FROM studios WHERE studio_id = ?"),
     ("loc", "SELECT name FROM locations WHERE location_id = ?"),
     ("roo", "SELECT name FROM rooms WHERE room_id = ?"),
+    (
+        "tim",
+        "SELECT coalesce(t.title, l.note) || ': ' || printf('%.2f h', l.minutes / 60.0) AS name
+         FROM time_lines AS l LEFT JOIN tasks AS t USING (task_id) WHERE l.time_line_id = ?",
+    ),
     ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
     (
         "mer",
