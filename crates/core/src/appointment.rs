@@ -47,8 +47,12 @@ pub enum Way {
 pub enum PaidWhen {
     /// With a pass, when it is booked.
     AtBooking,
-    /// With a pass if there is one, or else at the session.
+    /// With a pass if there is one, or else at the session. Whoever has not paid a day later gets a
+    /// bill for that day.
     After,
+    /// With a pass if there is one, or else by a bill that comes a day after the session, with some
+    /// days to pay it.
+    Invoice,
 }
 
 /// What one person does with someone they have never had before.

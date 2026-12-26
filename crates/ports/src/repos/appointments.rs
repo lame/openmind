@@ -27,6 +27,8 @@ pub struct OptionRow {
     pub around: Around,
     pub way: Way,
     pub paid: PaidWhen,
+    /// For [`PaidWhen::Invoice`]: how long after the bill it has to be paid.
+    pub pay_days: Option<NonZeroU16>,
     pub uses: NonZeroU16,
     pub position: u32,
     pub rooms: Vec<Id<Room>>,

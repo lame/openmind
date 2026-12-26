@@ -71,6 +71,12 @@ pub enum Effect {
         order: Id<Order>,
         refund: Option<Id<Refund>>,
     },
+    /// Sends someone the bill of a private session, or reminds of it, while it is not paid.
+    TellOfBill {
+        order: Id<Order>,
+        /// 0 for the bill itself.
+        nth: u8,
+    },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
         connection: Id<Connection>,
@@ -150,6 +156,7 @@ impl Effect {
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
             Self::SendReceipt { .. } => "SendReceipt",
+            Self::TellOfBill { .. } => "TellOfBill",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",

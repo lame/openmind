@@ -51,6 +51,7 @@ const hour: Schemas['OfficeOption'] = {
     after_minutes: 0,
     way: 'at_once',
     paid: 'after',
+    pay_days: null,
     uses: 1,
     position: 0,
     room_ids: [],

@@ -91,6 +91,7 @@ function About({ visit }: { visit: Visit }) {
     instructor && texts.withName(instructor),
     visit.attendance === 'online' && texts.online,
     visit.payment === 'open' && paid_from == null && texts.toPay,
+    visit.payment === 'bill' && texts.billed,
   ];
   return (
     <>

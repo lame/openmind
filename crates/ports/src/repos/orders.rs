@@ -3,8 +3,9 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_core::books::{RefundParts, Tender};
-use openmind_core::id::{Id, Merchant, Order, OrderLine, Pass, Payment, Person};
+use openmind_core::id::{Booking, Id, Merchant, Order, OrderLine, Pass, Payment, Person};
 use openmind_core::id::{Price, Product, Refund, Studio};
 use openmind_core::money::{Cents, Currency};
 use openmind_core::order::{BackTo, Fulfilment, OrderState};
@@ -24,6 +25,23 @@ pub enum SoldThrough {
     Desk,
     Billing,
     Import,
+}
+
+/// What of a booking an order pays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BookingPart {
+    Whole,
+    Deposit,
+    Rest,
+    Fee,
+}
+
+/// The visit that an order pays.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PaidVisit {
+    pub booking: Id<Booking>,
+    pub starts_at: Timestamp,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +64,8 @@ pub struct OrderRow {
     pub total: Cents,
     /// While nobody paid. After it, the prices may have changed.
     pub expires_at: Option<Timestamp>,
+    /// The last day to pay a bill.
+    pub pay_by: Option<Date>,
     pub created_at: Timestamp,
     pub paid_at: Option<Timestamp>,
     pub version: u32,
@@ -157,7 +177,19 @@ pub trait OrderRepo {
     /// What this person paid for, the newest first. What someone else paid for them is not in it,
     /// because what else that person bought is not theirs to see.
     fn bought_by(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
-    /// What a studio is owed for memberships, the oldest first.
+    /// The order is about this booking.
+    fn tie(
+        &self,
+        order: &Id<Order>,
+        booking: &Id<Booking>,
+        part: BookingPart,
+    ) -> Result<(), DbFault>;
+    fn visit_of(&self, order: &Id<Order>) -> Result<Option<PaidVisit>, DbFault>;
+    /// The bill that nobody paid yet and that gave this pass.
+    fn open_bill_of(&self, pass: &Id<Pass>) -> Result<Option<OrderRow>, DbFault>;
+    /// The bills of this person for private sessions that nobody paid yet, the oldest first.
+    fn open_bills(&self, buyer: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
+    /// The bills of a studio that nobody paid yet, the oldest first.
     fn owed_to(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
     /// The paid ones of a studio with a lower number, the newest first.
     fn of_studio(

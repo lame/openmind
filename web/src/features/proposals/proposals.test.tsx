@@ -265,7 +265,7 @@ it('says when someone can be booked and how', async () => {
   ]);
   expect(hours.getAllByRole('term').map((term) => term.textContent)).toContain('From (1)');
   const option = within(screen.getByRole('region', { name: /^2\./ }));
-  expect(texts(option)).toEqual(['Asks first', 'At the session', 'Online']);
+  expect(texts(option)).toEqual(['Asks first', 'The day after', 'Online']);
 });
 
 it('says what a form asks, in each language', async () => {

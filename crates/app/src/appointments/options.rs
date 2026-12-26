@@ -36,6 +36,7 @@ const MOST_PEOPLE: u16 = 50;
 const MOST_ROOMS: usize = 50;
 const MOST_STAFF: usize = 100;
 const LONGEST_AROUND: u16 = 240;
+const MOST_PAY_DAYS: u16 = 90;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -74,6 +75,7 @@ impl Told {
             held_at: row.held_at,
             way: row.way,
             paid: row.paid,
+            pay_days: row.pay_days,
             uses: row.uses,
         })
     }
@@ -139,6 +141,7 @@ fn plan(row: OptionRow) -> OptionPlan {
         after_minutes: row.around.after,
         way: row.way,
         paid: row.paid,
+        pay_days: row.pay_days,
         uses: row.uses,
         position: row.position,
         room_ids: row.rooms,
@@ -221,6 +224,7 @@ fn read(
         },
         way: plan.way,
         paid: plan.paid,
+        pay_days: plan.pay_days,
         uses: plan.uses,
         position: plan.position,
         rooms: plan.room_ids.clone(),
@@ -238,6 +242,13 @@ fn check_numbers(form: &mut Form, plan: &OptionPlan) {
         plan.before_minutes <= LONGEST_AROUND,
     );
     form.check("option.after_minutes", plan.after_minutes <= LONGEST_AROUND);
+    let fits = match plan.paid {
+        PaidWhen::Invoice => plan
+            .pay_days
+            .is_some_and(|days| days.get() <= MOST_PAY_DAYS),
+        PaidWhen::AtBooking | PaidWhen::After => plan.pay_days.is_none(),
+    };
+    form.check("option.pay_days", fits);
 }
 
 fn check_service(form: &mut Form, plan: &OptionPlan, repos: &dyn Repos) -> Result<(), DbFault> {
@@ -317,6 +328,7 @@ fn example_plan() -> OptionPlan {
         after_minutes: 15,
         way: Way::AtOnce,
         paid: PaidWhen::AtBooking,
+        pay_days: None,
         uses: NonZeroU16::MIN,
         position: 1,
         room_ids: Vec::new(),

@@ -67,6 +67,7 @@ const option: Schemas['OfficeOption'] = {
     after_minutes: 0,
     way: 'at_once',
     paid: 'at_booking',
+    pay_days: null,
     uses: 1,
     position: 3,
     room_ids: [],
@@ -429,4 +430,28 @@ it('publishes exactly what it showed, and asks it before what was chosen', async
     // Nothing is lost by opening it and saving it.
     { input: { content, name: 'Waiver 2027', version: 2 } },
   ]);
+});
+
+it('gives an invoice its days to be paid, and nothing else', async () => {
+  const change = '/api/v1/appointments/options/change';
+  const offered = {
+    ...answers,
+    '/api/v1/appointments/options/office': { items: [option] },
+    [change]: {},
+  };
+  const sent = open('/settings/private', offered);
+  await press('Change: Massage, 45 minutes');
+  await screen.findByLabelText('When it is paid');
+  await type('Days to pay an invoice', '30');
+  await press('Save');
+  expect(sent).toMatchObject([{ input: { option: { paid: 'at_booking', pay_days: null } } }]);
+  cleanup();
+
+  const later = open('/settings/private', offered);
+  await press('Change: Massage, 45 minutes');
+  await screen.findByLabelText('When it is paid');
+  await pick('When it is paid', 'invoice');
+  await type('Days to pay an invoice', '30');
+  await press('Save');
+  expect(later).toMatchObject([{ input: { option: { paid: 'invoice', pay_days: 30 } } }]);
 });

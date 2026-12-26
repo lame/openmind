@@ -31,6 +31,7 @@ fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
     match (paid, row.state) {
         (PaidWith::Pass, _) => Payment::Pass,
         (PaidWith::Order, _) => Payment::Order,
+        (PaidWith::Bill, _) => Payment::Bill,
         (PaidWith::Nothing, BookingState::Held | BookingState::Booked | BookingState::Attended) => {
             Payment::Open
         }

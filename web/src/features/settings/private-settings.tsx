@@ -23,7 +23,7 @@ type Places = readonly Schemas['StudioPlaces'][];
 
 const HELD = ['studio', 'online', 'client'] as const satisfies readonly Schemas['HeldAt'][];
 const WAYS = ['at_once', 'ask_first', 'staff_only'] as const satisfies readonly Schemas['Way'][];
-const PAID = ['at_booking', 'after'] as const satisfies readonly Schemas['PaidWhen'][];
+const PAID = ['at_booking', 'after', 'invoice'] as const satisfies readonly Schemas['PaidWhen'][];
 
 /** How private sessions can be booked: how long, where, with whom and for how much. */
 export function PrivateSettings() {
@@ -267,6 +267,7 @@ const usual = ({ services }: Offered): Plan => ({
   after_minutes: 0,
   way: 'at_once',
   paid: 'at_booking',
+  pay_days: null,
   uses: 1,
   position: 0,
   room_ids: [],
@@ -290,6 +291,7 @@ const readPlan = (typed: Typed, languages: readonly string[], before: Plan): Pla
   after_minutes: typed.number('option.after_minutes'),
   way: WAYS.find((one) => one === typed.text('option.way')) ?? 'at_once',
   paid: PAID.find((one) => one === typed.text('option.paid')) ?? 'at_booking',
+  pay_days: typed.text('option.paid') === 'invoice' ? typed.number('option.pay_days') : null,
   uses: typed.number('option.uses'),
   position: before.position,
   room_ids: typed.all('option.room_ids'),
@@ -457,6 +459,13 @@ function OptionFields({
         label={texts.paid}
         value={plan.paid}
         choices={PAID.map((one) => [one, texts.paidWhen[one]])}
+      />
+      <TextField
+        name="option.pay_days"
+        type="number"
+        label={texts.payDays}
+        hint={texts.payDaysHint}
+        value={plan.pay_days ?? 14}
       />
       <WhoGives plan={plan} staff={staff} products={offered} />
       <Rooms chosen={plan.room_ids} places={places} />

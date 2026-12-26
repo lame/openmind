@@ -72,7 +72,7 @@ fn policy_of(option: &OptionRow, studio: BookingPolicy) -> BookingPolicy {
         waitlist: WaitlistRule::Off,
         without_pass: match option.paid {
             PaidWhen::AtBooking => WithoutPass::Refuse,
-            PaidWhen::After => WithoutPass::AtDesk,
+            PaidWhen::After | PaidWhen::Invoice => WithoutPass::AtDesk,
         },
         ..studio
     }

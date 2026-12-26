@@ -64,6 +64,8 @@ pub struct RosterRow {
 pub enum PaidWith {
     Pass,
     Order,
+    /// There is a bill that nobody paid yet.
+    Bill,
     Nothing,
 }
 

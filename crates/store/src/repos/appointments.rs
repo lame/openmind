@@ -34,6 +34,10 @@ fn option(row: &dyn Row) -> Result<OptionRow, DbFault> {
         },
         way: chosen(row, "way")?,
         paid: chosen(row, "pay")?,
+        pay_days: row
+            .maybe_int("pay_days")?
+            .and_then(|days| u16::try_from(days).ok())
+            .and_then(NonZeroU16::new),
         uses: NonZeroU16::new(number(row, "uses")?).ok_or(DbFault::Corrupt { column: "uses" })?,
         position: number(row, "position")?,
         rooms: Vec::new(),
@@ -85,13 +89,20 @@ impl<S: Sql> SqlRepos<'_, S> {
         Ok(row)
     }
 
-    fn set_people_and_rooms(&self, row: &OptionRow) -> Result<(), DbFault> {
+    fn set_the_rest(&self, row: &OptionRow) -> Result<(), DbFault> {
         let id = row.id.as_str();
         for sql in [
             "DELETE FROM appointment_rooms WHERE appointment_option_id = ?",
             "DELETE FROM appointment_staff WHERE appointment_option_id = ?",
+            "DELETE FROM appointment_bills WHERE appointment_option_id = ?",
         ] {
             self.0.run(sql, &[id.into()])?;
+        }
+        if let Some(days) = row.pay_days {
+            self.0.run(
+                "INSERT INTO appointment_bills (appointment_option_id, pay_days) VALUES (?, ?)",
+                &[id.into(), i64::from(days.get()).into()],
+            )?;
         }
         for room in &row.rooms {
             self.0.run(
@@ -118,8 +129,10 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
     fn options(&self) -> Result<Vec<OptionRow>, DbFault> {
         let rows = self.0.rows(
             "SELECT appointment_option_id, service_id, product_id, copy_json, minutes, people_max,
-               place, before_minutes, after_minutes, way, pay, uses, position
-             FROM appointment_options WHERE archived_at IS NULL
+               place, before_minutes, after_minutes, way, pay, uses, position,
+               (SELECT pay_days FROM appointment_bills AS b
+                WHERE b.appointment_option_id = o.appointment_option_id) AS pay_days
+             FROM appointment_options AS o WHERE archived_at IS NULL
              ORDER BY position, appointment_option_id",
             &[],
             option,
@@ -131,8 +144,10 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
     fn option(&self, id: &Id<AppointmentOption>) -> Result<Option<OptionRow>, DbFault> {
         let rows = self.0.rows(
             "SELECT appointment_option_id, service_id, product_id, copy_json, minutes, people_max,
-               place, before_minutes, after_minutes, way, pay, uses, position
-             FROM appointment_options WHERE appointment_option_id = ?",
+               place, before_minutes, after_minutes, way, pay, uses, position,
+               (SELECT pay_days FROM appointment_bills AS b
+                WHERE b.appointment_option_id = o.appointment_option_id) AS pay_days
+             FROM appointment_options AS o WHERE appointment_option_id = ?",
             &[id.as_str().into()],
             option,
         )?;
@@ -162,7 +177,7 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
                 i64::from(new.position).into(),
             ],
         )?;
-        self.set_people_and_rooms(new)
+        self.set_the_rest(new)
     }
 
     fn change_option(&self, row: &OptionRow) -> Result<(), DbFault> {
@@ -187,7 +202,7 @@ impl<S: Sql> AppointmentRepo for SqlRepos<'_, S> {
                 row.id.as_str().into(),
             ],
         )?;
-        self.set_people_and_rooms(row)
+        self.set_the_rest(row)
     }
 
     fn archive_option(&self, id: &Id<AppointmentOption>, now: Timestamp) -> Result<(), DbFault> {

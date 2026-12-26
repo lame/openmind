@@ -287,10 +287,16 @@ impl Command for ForgiveBooking {
     }
 }
 
+fn paid_with(row: &BookingRow, repos: &dyn Repos) -> Result<PaidWith, Stop> {
+    let mut roster = repos.bookings().roster(&row.session)?.into_iter();
+    let line = roster.find(|line| line.booking.id == row.id);
+    // Whoever is not on the list has nothing to pay.
+    Ok(line.map_or(PaidWith::Pass, |line| line.payment))
+}
+
+/// Also if there is a bill for it.
 pub fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
-    let roster = repos.bookings().roster(&row.session)?;
-    let line = roster.into_iter().find(|line| line.booking.id == row.id);
-    Ok(line.is_none_or(|line| line.payment != PaidWith::Nothing))
+    Ok(paid_with(row, repos)? != PaidWith::Nothing)
 }
 
 impl Command for UsePass {
@@ -299,7 +305,7 @@ impl Command for UsePass {
         name: "use_pass",
         path: "/api/v1/desk/use-pass",
         title: "Pay with a pass",
-        description: "Takes the visit of a booking that is still to be paid from a pass of the client.",
+        description: "Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::BookForPeople),
     };
@@ -323,11 +329,16 @@ impl Command for UsePass {
             row.state,
             BookingState::Booked | BookingState::Attended | BookingState::NoShow
         );
-        if !has_place || is_paid(&row, repos)? {
+        let paid = paid_with(&row, repos)?;
+        if !has_place || !matches!(paid, PaidWith::Nothing | PaidWith::Bill) {
             return Err(ProblemCode::NotOpen.into());
         }
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);
         let used = used_for(&row, &place, &wish, repos)?.ok_or(ProblemCode::NoUsablePass)?;
+        if paid == PaidWith::Bill {
+            // The pass pays it instead.
+            passes::give_back(&row.id, repos, ask)?;
+        }
         passes::take(&used, &row.id, repos, ask)?;
         if is_settled(&place, repos)? {
             passes::earned(&row.id, &place, repos, ask)?;

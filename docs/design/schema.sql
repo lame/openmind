@@ -1204,6 +1204,13 @@ CREATE TABLE book_checks (
   off_json TEXT NOT NULL                    -- Vec<Mismatch>, [] when all is well
 ) STRICT;
 
+-- How many days someone has to pay the bill of a private session, for the options that are paid by
+-- invoice.
+CREATE TABLE appointment_bills (
+  appointment_option_id TEXT PRIMARY KEY REFERENCES appointment_options,
+  pay_days INTEGER NOT NULL CHECK (pay_days BETWEEN 1 AND 90)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE expenses (
   expense_id TEXT PRIMARY KEY,
   merchant_id TEXT NOT NULL REFERENCES merchants,

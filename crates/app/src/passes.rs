@@ -17,8 +17,10 @@ use openmind_ports::repos::passes::{HeldUse, NamedPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::bills::came_back;
 use crate::booking::Place;
 use crate::family::on_behalf_of;
+use crate::jobs::fault;
 use worth::{bring_up_to_date, earliest_today, state_shown, visit_is_not_worth, visit_is_worth};
 
 fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
@@ -89,6 +91,7 @@ pub fn give_back(
     note(&DomainEvent::PassUseReturned { pass, booking }, repos, ask)?;
     // The pass may be over by now, and then the visit is lost with it.
     bring_up_to_date(&held.pass, repos, ask)?;
+    came_back(&held.pass, repos, ask).map_err(fault)?;
     Ok(Some(held))
 }
 

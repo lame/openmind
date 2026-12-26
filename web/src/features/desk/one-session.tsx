@@ -90,6 +90,7 @@ function OnePerson(row: Row1) {
       (line.paid_from == null
         ? texts.toPay
         : texts.paidFrom(clockText(studio.time_zone, line.paid_from, language))),
+    line.payment === 'bill' && texts.billed,
     line.attendance === 'online' && messages.schedulePage.online,
   ];
   return (
@@ -148,7 +149,7 @@ function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) 
       <Link to="/clients/$person" params={{ person: line.person_id }}>
         {texts.openPerson}
       </Link>
-      {payment === 'open' && line.paid_from == null && (
+      {(payment === 'bill' || (payment === 'open' && line.paid_from == null)) && (
         <ActButton path="/api/v1/desk/use-pass" input={{ ...input, pass_id: null }} onDone={onDone}>
           {texts.usePass}
         </ActButton>
