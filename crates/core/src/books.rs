@@ -216,7 +216,7 @@ pub enum SourceKind {
     /// sold the pass.
     HostedUse,
     Pass,
-    /// A membership, its period and the day up to which it is earned.
+    /// The days of memberships that one run of the job earned at one studio.
     BillingPeriod,
     GiftCard,
     StoredValueMove,

@@ -22,6 +22,7 @@ use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::memberships::is_member;
 use crate::plan::check_unused;
 use crate::run::require;
 
@@ -163,8 +164,8 @@ fn guardianship(row: GuardianRow, of: &Id<Person>) -> Guardianship {
 
 fn levels(person: &Id<Person>, repos: &dyn Repos) -> Result<Vec<HeldClientLevel>, DbFault> {
     let held = repos.levels().held_by(person)?.into_iter();
-    let held = held.map(|held| HeldClientLevel {
-        person_level_id: held.id,
+    let held = held.map(|(id, held)| HeldClientLevel {
+        person_level_id: id,
         client_level_id: held.level,
         name: held.name,
         last_day: held.last_day,
@@ -395,7 +396,7 @@ impl Command for ArchivePerson {
             return Err(ProblemCode::InUse.into());
         }
         check_unused(UsedBy::Person(&person), repos, ask)?;
-        if has_place(&person, repos, ask)? {
+        if has_place(&person, repos, ask)? || is_member(&person, repos)? {
             return Err(ProblemCode::InUse.into());
         }
         repos

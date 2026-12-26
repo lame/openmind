@@ -3,11 +3,11 @@
 use openmind_contract::problem::{Param, ProblemCode};
 use openmind_contract::sales::{RefundOrder, Refunded};
 use openmind_core::access::{Need, Permission, Scope};
-use openmind_core::books::{RefundParts, SourceKind, refund};
+use openmind_core::books::{RefundParts, SoldAs, SourceKind, refund};
 use openmind_core::id::{Id, Pass};
 use openmind_core::money::Cents;
 use openmind_core::order::{
-    AfterRefund, BackTo, OrderEvent, RefundRefusal, RefundableLine, refund_line,
+    AfterRefund, BackTo, Fulfilment, OrderEvent, RefundRefusal, RefundableLine, refund_line,
 };
 use openmind_core::pass::PassState;
 use openmind_ports::database::DbFault;
@@ -19,6 +19,7 @@ use super::{goods, moves, source};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::books::{Happened, keeper, sums, write};
 use crate::form::Form;
+use crate::memberships;
 use crate::passes::worth::bring_up_to_date;
 use crate::run::require;
 
@@ -91,6 +92,40 @@ fn check_tip(wanted: &RefundOrder, order: &OrderRow, repos: &dyn Repos) -> Resul
     Ok(())
 }
 
+fn facts(line: &SoldLine, sold: SoldAs, unearned: Cents) -> RefundableLine {
+    RefundableLine {
+        sold,
+        paid: line.line.total,
+        tax: line.line.tax,
+        refunded: line.refunded,
+        tax_refunded: line.tax_refunded,
+        unearned,
+    }
+}
+
+/// A period of a membership is earned by the day. What is not earned yet goes back first when the
+/// membership ends with it, and then the rest of the period is income.
+fn take_back_membership(
+    wanted: &RefundOrder,
+    line: &SoldLine,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<RefundParts, Stop> {
+    let period = repos.memberships().period_of(&line.line.id)?;
+    let mut period = period.ok_or(ProblemCode::NotFound)?;
+    let less = |from: Cents, by: Cents| from.minus(by).map_err(|_| DbFault::TooLarge);
+    let unearned = less(period.amount, period.earned)?;
+    let facts = facts(line, SoldAs::Memberships, unearned);
+    let parts = refund_line(&facts, wanted.amount, wanted.after).map_err(refused)?;
+    period.amount = less(less(period.amount, parts.unearned)?, parts.earned)?;
+    period.earned = less(period.earned, parts.earned)?;
+    repos.memberships().change_period(&period)?;
+    if wanted.after == AfterRefund::Ends {
+        memberships::end_with_refund(&period.membership, repos, ask)?;
+    }
+    Ok(parts)
+}
+
 /// How the amount is split, and what that does to the pass.
 fn take_back(
     wanted: &RefundOrder,
@@ -98,16 +133,12 @@ fn take_back(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<RefundParts, Stop> {
+    if line.line.gives == Fulfilment::Membership {
+        return take_back_membership(wanted, line, repos, ask);
+    }
     let goods = goods(std::slice::from_ref(line), repos)?;
     let (sold, _) = *goods.first().ok_or(ProblemCode::NotFound)?;
-    let facts = RefundableLine {
-        sold,
-        paid: line.line.total,
-        tax: line.line.tax,
-        refunded: line.refunded,
-        tax_refunded: line.tax_refunded,
-        unearned: unearned(line, repos)?,
-    };
+    let facts = facts(line, sold, unearned(line, repos)?);
     let Some(pass) = &line.pass else {
         return refund_line(&facts, wanted.amount, AfterRefund::Keeps).map_err(refused);
     };

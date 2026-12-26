@@ -37,6 +37,7 @@ fn pass(number: u8, left: u32) -> PassFacts {
         value_left: Cents::new(10_000).unwrap(),
         course: None,
         covers: vec![Coverage::default()],
+        away: None,
         created_at: Timestamp::UNIX_EPOCH,
     }
 }

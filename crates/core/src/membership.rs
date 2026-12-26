@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::money::{AmountError, Cents};
 use crate::order::NotAllowed;
-use crate::product::{BillingInterval, FreezePolicy};
+use crate::pass::UsesLeft;
+use crate::product::{BillingInterval, FreezePolicy, MembershipTerms};
 use crate::sign_in::after;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -67,6 +68,14 @@ impl MembershipState {
     }
 }
 
+/// What a member agreed to on the day they joined. It stays, also when the product changes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Agreement {
+    pub terms: MembershipTerms,
+    /// For each period after the first, before tax that is added.
+    pub price: Cents,
+}
+
 /// Days from one up to, and without, another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Days {
@@ -79,7 +88,8 @@ impl Days {
         days_between(self.from, self.until)
     }
 
-    fn overlap(self, other: Self) -> Self {
+    #[must_use]
+    pub fn overlap(self, other: Self) -> Self {
         let from = other.from.clamp(self.from, self.until);
         let until = self.until.min(other.until).max(from);
         Self { from, until }
@@ -360,6 +370,15 @@ pub fn earned_before(price: Cents, days: &[Days], today: Date) -> Cents {
         .map(|days| u64::from(days_between(days.from, days.until.min(today))))
         .sum();
     price.portion(passed, total)
+}
+
+/// Unused visits that move on to the next period.
+pub fn rolled_over(terms: &MembershipTerms, left: UsesLeft) -> u32 {
+    let most = terms.rollover.map_or(0, |most| u32::from(most.get()));
+    match left {
+        UsesLeft::Unlimited => 0,
+        UsesLeft::Count(left) => left.min(most),
+    }
 }
 
 /// What a job must still write, so that `earned` in all is in the books.

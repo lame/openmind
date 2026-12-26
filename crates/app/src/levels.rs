@@ -1,5 +1,5 @@
-//! Levels of clients. Staff give them by hand here. Those that come with a membership are added to
-//! these in [`level_now`], once there are memberships.
+//! Levels of clients. Staff give them by hand here. Those that come with a membership are added
+//! in [`level_now`].
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -27,7 +27,9 @@ pub fn level_now(
     person: &Id<Person>,
     now: Timestamp,
 ) -> Result<Option<LevelNow>, Stop> {
-    let held = repos.levels().held_by(person)?;
+    let given = repos.levels().held_by(person)?.into_iter();
+    let mut held: Vec<_> = given.map(|(_, held)| held).collect();
+    held.extend(repos.memberships().levels_of(person)?);
     if held.is_empty() {
         return Ok(None);
     }

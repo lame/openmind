@@ -172,10 +172,23 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
+| `list_owed` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `list_client_memberships` | Reads | `CanSomewhere(PeopleView)` | ReadMoney | OwnPages |
+| `list_my_memberships` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_sale` | Draft | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `pay_sale` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
+| `freeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
+| `freeze_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `unfreeze_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
+| `unfreeze_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `end_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
+| `end_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `keep_membership` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
+| `keep_my_membership` | Money | `SignedIn` | only a person | StudioSites |
+| `resume_billing` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
+| `waive_period` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
 | `get_booking_rules` | Reads | `Public` | ReadPublic | StudioSites |
 | `set_booking_rules` | ReachesPeople | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
 | `go_live` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
