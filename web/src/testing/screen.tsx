@@ -1,9 +1,13 @@
 import { createMemoryHistory } from '@tanstack/react-router';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { configure, fireEvent, render, screen } from '@testing-library/react';
 import type { Schemas } from '../api/client.ts';
 import { App } from '../app/app.tsx';
 import type { AppLanguage } from '../i18n/messages.ts';
 import type { Platform } from '../platform/platform.ts';
+
+// One second is the library's own limit. It is too short for the first page of a file while Rust is
+// compiled on the same machine, as the commit hooks do.
+configure({ asyncUtilTimeout: 10_000 });
 
 /** What the made-up server says to a path. A list is one answer after another; the last one stays. */
 export type Answers = Readonly<Record<string, unknown>>;

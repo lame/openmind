@@ -74,6 +74,28 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 
 **One effect follows a payment until it is over.** Each time, `FollowPayment` asks for what is needed next: start it, look at it, look for it, or cancel it. So a crash, a lost answer and a webhook that never comes are all mended in the same way. While we do not know what became of a request, it asks again after 10 seconds. While it is the turn of the person or of a bank, it asks after 2 minutes. Each wait is twice as long as the last, up to an hour. A webhook and a person who leaves add one more look at once.
 
+**In the payment box on a studio's site** *(M6, section 19)* the same runs in another order, because a bad script there could get hold of the client secret. With that and the public key, a browser may confirm an ordinary PaymentIntent, also with a card saved before, and nobody asks us. So there is nothing at Stripe that a browser could confirm:
+
+1. `StartCheckout` from a site writes the order alone. No payment and no PaymentIntent.
+2. The box shows Stripe's form without a PaymentIntent. When the visitor presses "Pay", Stripe's script turns what was typed into a ConfirmationToken. For a saved card there is none, but the secret of the code.
+3. `PayInBox` (one transaction): writes the payment in `starting`, what it is paid with (`box_payments`), and `FollowPayment`. So `one_open_payment` stops a second press, or a saved card and a new one at once.
+4. The effect makes the PaymentIntent and confirms it in one request with our secret key: `confirmation_method: manual`, never `off_session`, the idempotency key from the payment id. By Stripe's own description, with `manual` every attempt has to be made with the secret key. Before that, the token is read at Stripe. One that names a card already kept for someone, and not a card just typed, is refused, so it is no way around the code. The rest is **[check]** with a real account.
+5. If the bank wants to check, the box gets the client secret for that alone (`handleNextAction`). Then we confirm once more, with our key and another idempotency key made from the same payment.
+6. Declined: that payment is cancelled at Stripe, read back, and `failed`. The next press is a new payment with the next `attempt`.
+
+A lost answer, a crash or a closed tab is mended by `FollowPayment` as above: same request with the same key, or a look at Stripe. What Stripe says means something else here than for a form:
+
+| Stripe | In the box |
+|---|---|
+| `requires_payment_method` | Declined |
+| `requires_action` | The bank's check. Only then does anyone get the client secret |
+| `requires_confirmation` | Our turn. If the tab was closed after the bank's check, `FollowPayment` confirms, once, while the order is open. Otherwise it cancels |
+
+- The customer goes along only when a card is kept or a saved one is used. A token that would keep a card, when the order keeps none, is refused.
+- The PaymentIntent holds no email and no address. What a browser can read of it with the client secret **[check]**, so for a saved card that secret needs the one of the code as well.
+
+In the port this is `PayHow::Here { with: Typed(token) | Saved(method), keep, customer }`. A test holds that the adapter sends `manual` for it, and the fake Stripe refuses a browser that tries to confirm.
+
 **When things go wrong**
 
 | Case | What happens |
@@ -86,7 +108,7 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 | Cancelled while the bank is still working on it | It cannot be cancelled now. The order waits for the final answer, and is refunded if it was paid |
 | The answer to a refund is lost | The same request goes out again for two hours. After that, and before each later try, we read the refunds of that payment first, because Stripe forgets a request after a day and would pay a second time |
 | Stripe refuses a refund, or a bank sends one back, perhaps weeks later | The refund is `failed`, the money counts as the studio's again, and staff can pay it back in another way |
-| The card is declined | Stripe keeps that payment open for another card. In the same checkout the person simply tries again on the same payment. For a membership, the try is cancelled at Stripe, read back, and only then `failed` |
+| The card is declined | Stripe keeps that payment open for another card. In the same checkout the person simply tries again on the same payment. In the box of a site each try is a payment of its own, five at most (section 19). For a membership, the try is cancelled at Stripe, read back, and only then `failed` |
 | Another try while one is open | Refused by the rule, and by the `one_open_payment` index |
 | Stripe shows money for a payment with our metadata that we had closed | The whole amount goes back by itself, the same minute, as a refund that is followed like any other. If it does not arrive it is sent again, after an hour at first and then once a day. The order is over, so there is nothing to give for it, and the books never saw the money. Until it is back, staff see it under `GET /money/unused`, and they can note that they did it at Stripe or by hand. Sales without our metadata are not ours |
 | It was paid, but it cannot be given any more: the client was archived, has the membership already, used the price for new clients in another order, or can no longer join the course. The same for anything else that is refused then | The same: the order is void and the money goes back |

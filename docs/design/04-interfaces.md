@@ -232,7 +232,7 @@ pub struct Facts {
     pub path: &'static str,
     pub title: &'static str,
     pub description: &'static str,
-    pub from: CalledFrom,               // OwnPages (the default choice in review) or StudioSites
+    pub from: CalledFrom,               // OwnPages (the default choice in review) or StudioSites: also with a site session (section 16)
     pub scope: Option<ApiScope>,        // what an agent must have been granted. None: never by an agent
 }
 pub enum Risk {

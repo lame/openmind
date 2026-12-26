@@ -66,7 +66,7 @@ One product, not a set of tools. Each person sees one home, in their words, with
 | Moment | What happens |
 |---|---|
 | Finds the studio | A post, a search or a friend leads to the studio's own site. The schedule is there, quick, in their language |
-| First booking | Picks a class. Email and a code, name, pay with a card or Apple Pay or Google Pay in the browser. No password. The offer for new clients is applied by itself. The waiver comes after paying, not before. **Goal: under 60 seconds** |
+| First booking | Picks a class. Email and a code, name, pay with a card or Apple Pay or Google Pay, all without leaving the studio's site. No password. The offer for new clients is applied by itself. The waiver comes after paying, not before. **Goal: under 60 seconds** |
 | Before class | Confirmation with calendar, map and what to bring. A reminder at a time they choose |
 | At the studio | Scans or is greeted by name |
 | After | Thanks, the next class that fits, and once a question on how it was |
