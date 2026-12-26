@@ -3,11 +3,11 @@
 use jiff::Timestamp;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{
-    GetOrder, ListClientOrders, ListMyOrders, ListSales, OrderInfo, OrderLineInfo, Orders,
-    PaymentInfo, RefundInfo,
+    BroughtBy, GetOrder, ListClientOrders, ListMyOrders, ListSales, OrderInfo, OrderLineInfo,
+    OrderSite, Orders, PaymentInfo, RefundInfo,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::{Id, Studio};
+use openmind_core::id::{Id, Order, Person, Studio};
 use openmind_core::order::Fulfilment;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -82,24 +82,46 @@ fn refund(row: GivenBack) -> RefundInfo {
     }
 }
 
+fn name_of(person: &Id<Person>, repos: &dyn Repos) -> Result<Option<String>, DbFault> {
+    let person = repos.directory().get(person)?;
+    Ok(person.map(|person| {
+        let name = person.details.name;
+        format!("{} {}", name.given, name.family).trim().to_owned()
+    }))
+}
+
+/// For staff alone: a client never reads who else comes here.
+fn brought_by(order: &Id<Order>, repos: &dyn Repos) -> Result<Option<BroughtBy>, DbFault> {
+    let Some(row) = repos.referrals().of_order(order)? else {
+        return Ok(None);
+    };
+    Ok(Some(BroughtBy {
+        name: name_of(&row.referrer, repos)?.unwrap_or_default(),
+        person_id: row.referrer,
+        reward: row.reward,
+        state: row.state,
+    }))
+}
+
 pub fn info(order: OrderRow, repos: &dyn Repos, now: Timestamp) -> Result<OrderInfo, Stop> {
     let lines = repos.orders().lines(&order.id)?.into_iter();
     let lines = lines.map(|one| line(one, repos, now));
     let payments = repos.orders().payments(&order.id)?;
     let refunds = repos.orders().refunds(&order.id)?;
-    let buyer = match &order.buyer {
-        Some(buyer) => repos.directory().get(buyer)?,
+    let name = match &order.buyer {
+        Some(buyer) => name_of(buyer, repos)?,
         None => None,
     };
-    let name = buyer.map(|buyer| {
-        let name = buyer.details.name;
-        format!("{} {}", name.given, name.family).trim().to_owned()
-    });
     let mut studios = repos.places().studios()?.into_iter();
     let studio = studios.find(|one| one.id == order.studio);
     let studio = studio.ok_or(ProblemCode::NotFound)?;
+    let from = repos.sites().order_from(&order.id)?;
     let visit = repos.orders().visit_of(&order.id)?;
     Ok(OrderInfo {
+        site: from.map(|from| OrderSite {
+            site_id: from.site,
+            data: from.data,
+        }),
         pay_by: order.pay_by,
         session_at: visit.map(|visit| visit.starts_at),
         at_desk: order.through == SoldThrough::Desk,
@@ -119,6 +141,7 @@ pub fn info(order: OrderRow, repos: &dyn Repos, now: Timestamp) -> Result<OrderI
         total: order.total,
         created_at: order.created_at,
         paid_at: order.paid_at,
+        brought_by: None,
         lines: lines.collect::<Result<_, _>>()?,
         payments: payments.into_iter().map(payment).collect(),
         refunds: refunds.into_iter().map(refund).collect(),
@@ -187,7 +210,11 @@ impl Query for GetOrder {
         let order = repos.orders().get(&self.order_id)?;
         let order = order.ok_or(ProblemCode::NotFound)?;
         require(ask.actor, &sees_sales(&order.studio))?;
-        info(order, repos, ask.now)
+        let brought_by = brought_by(&order.id, repos)?;
+        Ok(OrderInfo {
+            brought_by,
+            ..info(order, repos, ask.now)?
+        })
     }
 }
 

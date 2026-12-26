@@ -2,9 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
+import { hereText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
+import { useAgainWhile } from '../../parts/again-while.ts';
 import { keepCode } from '../../parts/brought-code.ts';
 import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
@@ -14,33 +16,6 @@ import { useCleanAddress } from './clean-address.ts';
 import { StripeForm } from './stripe-form.tsx';
 
 type CardForm = Schemas['CardForm'];
-
-const FIRST_WAIT = 2_000;
-const LONGEST_WAIT = 60_000;
-
-/** Reads again after a while, and then after twice as long, for as long as something is under way. */
-function useAgainWhile(isUnderWay: boolean, again: () => void): void {
-  const latest = useRef(again);
-  useEffect(() => {
-    latest.current = again;
-  });
-  useEffect(() => {
-    if (!isUnderWay) {
-      return;
-    }
-    let timer: ReturnType<typeof setTimeout>;
-    const wait = (time: number) => {
-      timer = setTimeout(() => {
-        latest.current();
-        wait(Math.min(time * 2, LONGEST_WAIT));
-      }, time);
-    };
-    wait(FIRST_WAIT);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [isUnderWay]);
-}
 
 export type Stage = 'fill_in' | 'preparing' | 'working' | 'closing' | 'paid' | 'over';
 
@@ -156,6 +131,7 @@ function FillIn({
     <>
       {form.declined && <Alert>{texts.declined}</Alert>}
       {form.keeps_card && <p>{texts.keepsCard}</p>}
+      {form.place != null && <Kept place={form.place} />}
       {byCredit > 0 && <p>{messages.creditPage.paysPart(money(byCredit))}</p>}
       <StripeForm
         publicKey={publicKey}
@@ -174,12 +150,79 @@ function FillIn({
   );
 }
 
+type Place = NonNullable<CardForm['place']>;
+
+/** Until when the place is kept, which ends before the time to pay does. */
+function Kept({ place: { state, kept_until } }: { place: Place }) {
+  const texts = useMessages().payPage;
+  const language = useLanguage();
+  const { now } = usePlatform();
+  if (state === 'booked' || state === 'attended') {
+    return <p>{texts.placeBooked}</p>;
+  }
+  const isKept = state === 'held' && kept_until != null && now() < new Date(kept_until);
+  return <p>{isKept ? texts.keptUntil(hereText(kept_until, language)) : texts.keptNoMore}</p>;
+}
+
+function useOutcome({ state }: Place): string {
+  const texts = useMessages().payPage;
+  switch (state) {
+    case 'booked':
+    case 'attended':
+    case 'no_show':
+      return texts.placeBooked;
+    case 'waitlisted':
+      return texts.placeWaits;
+    case 'offered':
+      return texts.placeOffered;
+    case 'held':
+    case 'cancelled':
+    case 'late_cancelled':
+      return texts.placeGone;
+  }
+}
+
+/** Money for a class can come too late for it, and nobody should find that out at the door. */
+function PaidPlace({ place }: { place: Place }) {
+  const texts = useMessages().payPage;
+  return (
+    <>
+      <p role="status">{useOutcome(place)}</p>
+      <Link to="/bookings">{texts.toBookings}</Link>
+    </>
+  );
+}
+
 function useOver({ failure, is_bill }: CardForm): string {
   const texts = useMessages().payPage;
   if (failure === 'sent_back') {
     return texts.sentBack;
   }
   return is_bill ? texts.stillOwed : texts.over;
+}
+
+/** Where to go from a payment that has ended. */
+function GoOn({ stage, form }: { stage: Stage; form: CardForm }) {
+  const texts = useMessages().payPage;
+  if (stage !== 'paid' && stage !== 'over') {
+    return null;
+  }
+  if (form.place != null) {
+    // One that is still kept can be paid for from there.
+    return stage === 'paid' ? (
+      <PaidPlace place={form.place} />
+    ) : (
+      <>
+        {form.place.state === 'booked' && <p>{texts.placeBooked}</p>}
+        <Link to="/bookings">{texts.toBookings}</Link>
+      </>
+    );
+  }
+  return stage === 'paid' || form.is_bill ? (
+    <Link to="/account">{texts.toAccount}</Link>
+  ) : (
+    <Link to="/prices">{texts.toShop}</Link>
+  );
 }
 
 function Became({ stage, form }: { stage: Stage; form: CardForm }) {
@@ -193,12 +236,10 @@ function Became({ stage, form }: { stage: Stage; form: CardForm }) {
     paid: form.order.total === 0 ? texts.free : texts.paid,
     over,
   }[stage];
-  const toAccount = stage === 'paid' || (stage === 'over' && form.is_bill);
   return (
     <>
       <p role="status">{said}</p>
-      {toAccount && <Link to="/account">{texts.toAccount}</Link>}
-      {stage === 'over' && !form.is_bill && <Link to="/prices">{texts.toShop}</Link>}
+      <GoOn stage={stage} form={form} />
     </>
   );
 }

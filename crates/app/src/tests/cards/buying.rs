@@ -1,5 +1,6 @@
 //! Buying on the web, and what becomes of a payment when answers are lost.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroU8;
 
 use jiff::SignedDuration;
@@ -65,6 +66,8 @@ impl Shop {
             }],
             code: None,
             use_credit: false,
+            booking_id: None,
+            site_data: BTreeMap::new(),
         }
     }
 

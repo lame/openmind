@@ -9,6 +9,7 @@ use openmind_core::pass::Wish;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 
+use super::paying::check_not_too_many;
 use super::{Guest, Place, book, current};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::family::on_behalf_of;
@@ -76,6 +77,8 @@ impl Command for BookSession {
             source: BookingSource::Client,
             by: None,
         };
-        Ok(made(book(&place, &guest, &wish, repos, ask)?))
+        let row = book(&place, &guest, &wish, repos, ask)?;
+        check_not_too_many(&row, repos, ask)?;
+        Ok(made(row))
     }
 }

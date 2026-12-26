@@ -17,6 +17,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Financial statement tracking | [2](02-domain.md), M3 and M7 in [12](12-build-plan.md) |
 | Own video hosting and streaming, social media | [5](05-integrations.md) |
 | What Buffer does, an Instagram feed, A/B tests, one marketing hub | [14](14-marketing-hub.md) |
+| All of LaunchDarkly's functionality in the A/B tests | [21](21-flags.md) |
 | Full API and MCP server; agents create and manage sites | [15](15-agents-api-mcp.md), [6](06-api.md) |
 | Usable by static and dynamic sites; replaces Mindbody on a studio's present site | [16](16-sites.md) |
 | Websites built by agents on the API: flexible, secure, checkout on the site | [19](19-site-interface.md), [16](16-sites.md) |
@@ -29,6 +30,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Strict types, complexity cap, lint, unit and integration tests in commit hooks | [11](11-quality-gates.md) |
 | Build order | [12](12-build-plan.md) |
 | A page for variables and secrets, for each environment and each deployment | [22](22-variables.md) |
+| What studios count on in other software: reports, fees, texts, leads, a front desk that answers | [24](24-everyday-needs.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
 
 Also: [security and privacy](10-security-privacy.md).

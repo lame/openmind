@@ -9,6 +9,7 @@ import { desk } from './texts/desk.ts';
 import { forms } from './texts/forms.ts';
 import { general } from './texts/general.ts';
 import { emailsPage } from './texts/emails.ts';
+import { flagsPage } from './texts/flags.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { marketing } from './texts/marketing.ts';
 import { options } from './texts/options.ts';
@@ -26,6 +27,7 @@ import { held } from './texts/held.ts';
 import { books } from './texts/books.ts';
 import { credit } from './texts/credit.ts';
 import { codesPage } from './texts/codes.ts';
+import { referralsPage } from './texts/referrals.ts';
 import { discounts } from './texts/discounts.ts';
 import { sales } from './texts/sales.ts';
 import { owned, pay, shop } from './texts/shop.ts';
@@ -59,6 +61,8 @@ const inOne = (language: AppLanguage) => ({
   emailsPage: emailsPage[language],
   feedsPage: feedsPage[language],
   codesPage: codesPage[language],
+  referralsPage: referralsPage[language],
+  flagsPage: flagsPage[language],
   testsPage: testsPage[language],
   variablesPage: variables[language],
   settingsPage: settings[language],

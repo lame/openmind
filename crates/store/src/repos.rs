@@ -24,6 +24,8 @@ use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
+use openmind_ports::repos::flag_plans::FlagPlanRepo;
+use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
 use openmind_ports::repos::homes::HomeRepo;
@@ -37,9 +39,11 @@ use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
+use openmind_ports::repos::payment_box::PaymentBoxRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
 use openmind_ports::repos::products::ProductRepo;
+use openmind_ports::repos::referrals::ReferralRepo;
 use openmind_ports::repos::requests::RequestRepo;
 use openmind_ports::repos::saved_cards::SavedCardRepo;
 use openmind_ports::repos::schedule::ScheduleRepo;
@@ -79,6 +83,8 @@ mod events;
 mod experiments;
 mod factors;
 mod feeds;
+mod flag_plans;
+mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
@@ -93,11 +99,13 @@ mod news;
 mod orders;
 mod outside;
 mod passes;
+mod payment_box;
 mod people;
 mod places;
 mod posts;
 mod products;
 mod receipts;
+mod referrals;
 mod requests;
 mod saved_cards;
 mod schedule;
@@ -197,6 +205,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn discounts(&self) -> &dyn DiscountRepo {
         self
     }
+    fn referrals(&self) -> &dyn ReferralRepo {
+        self
+    }
     fn books(&self) -> &dyn BookRepo {
         self
     }
@@ -213,6 +224,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn card_payments(&self) -> &dyn CardPaymentRepo {
+        self
+    }
+
+    fn payment_box(&self) -> &dyn PaymentBoxRepo {
         self
     }
 
@@ -248,6 +263,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn consents(&self) -> &dyn ConsentRepo {
+        self
+    }
+    fn flags(&self) -> &dyn FlagRepo {
+        self
+    }
+    fn flag_plans(&self) -> &dyn FlagPlanRepo {
         self
     }
     fn feeds(&self) -> &dyn FeedRepo {

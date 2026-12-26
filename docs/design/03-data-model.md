@@ -20,11 +20,12 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Connections | variables, test_deployments, test_key, connections, calendar_links, webhook_receipts |
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, plan_codes, link_codes, recipes, recipe_runs |
 | Experiments | experiments, experiment_moving, experiment_versions, experiment_units, experiment_days |
-| Sites | sites, hosted_sites, site_rebuilds, site_sessions, site_challenges, site_orders, box_payments, card_declines, try_out, site_pages, site_releases, site_redirects, inquiries |
+| Flags | flags, flag_settings, flag_segments, flag_segment_keys, flag_two_people, flag_plans, flag_triggers |
+| Sites | sites, hosted_sites, site_rebuilds, site_sessions, site_challenges, site_orders, box_orders, box_payments, card_declines, try_out, site_pages, site_releases, site_redirects, inquiries |
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
-| Growth and tracking | visits_web, plan_arrivals, attributions, referrals, daily_measures |
+| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, daily_measures |
 | Import | import_runs, import_rows, import_mappings, outside_refs, past_visits, past_sales |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 

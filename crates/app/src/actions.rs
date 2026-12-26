@@ -46,6 +46,11 @@ use openmind_contract::experiments::{
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
+use openmind_contract::flags::{
+    ApproveFlagPlan, CancelFlagPlan, ChangeFlag, CreateFlag, CreateFlagTrigger, GetFlagHistory,
+    GetSegmentKeys, ListInSegment, PlanFlagChange, RemoveFlagSegment, RemoveFlagTrigger,
+    SaveFlagSegment, SetFlag, SetFlagState,
+};
 use openmind_contract::forms::{
     ArchiveForm, ChangeForm, CreateForm, GetClientForm, GetMyForm, ListClientForms, ListMyForms,
     NotePaperForm, PublishForm, SetFormServices, SignForm,
@@ -80,6 +85,7 @@ use openmind_contract::outside::{
 use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
 };
+use openmind_contract::payment_box::{GoOnInBox, PayInBox};
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
     MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
@@ -92,6 +98,7 @@ use openmind_contract::problem::Problem;
 use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
+use openmind_contract::referrals::{SetReferralOffer, StartReferring};
 use openmind_contract::requests::{
     AcceptOffer, AnswerRequest, ListMyRequests, ListOpenRequests, RequestAppointment,
     WithdrawRequest,
@@ -144,9 +151,15 @@ use crate::backups::{CompareBackup, ListBackups};
 use crate::books::GetMoneyStatement;
 use crate::card_accounts::ListCardAccounts;
 use crate::cash::GetCashDrawer;
+use crate::checkout::in_box::ShowBox;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
+use crate::flags::ListFlags;
+use crate::flags::asking::{EvaluateFlags, TryFlags};
+use crate::flags::plans::ListFlagPlans;
+use crate::flags::segments::ListFlagSegments;
+use crate::flags::triggers::ListFlagTriggers;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -162,6 +175,7 @@ use crate::marketing::ideas::ListIdeas;
 use crate::marketing::links::ListShortLinks;
 use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
+use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::me::{GetMe, ListSessions};
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
@@ -258,6 +272,8 @@ fn bookings(visitor: &mut impl Visit) {
 fn sales(visitor: &mut impl Visit) {
     visitor.query::<ListMyOrders>();
     visitor.query::<ListMyCredit>();
+    visitor.query::<GetMyReferrals>();
+    visitor.command::<StartReferring>();
     visitor.query::<ListSales>();
     visitor.query::<GetOrder>();
     visitor.query::<ListClientOrders>();
@@ -270,6 +286,9 @@ fn sales(visitor: &mut impl Visit) {
     visitor.command::<PaySale>();
     visitor.command::<StartCheckout>();
     visitor.query::<GetCardForm>();
+    visitor.query::<ShowBox>();
+    visitor.command::<PayInBox>();
+    visitor.command::<GoOnInBox>();
     visitor.command::<CheckCheckout>();
     visitor.command::<LeaveCheckout>();
     visitor.query::<ListMyCards>();
@@ -547,6 +566,8 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<ListMarketingCodes>();
     visitor.query::<GetCodeResults>();
     visitor.command::<SetPlanOfCode>();
+    visitor.query::<GetReferralResults>();
+    visitor.command::<SetReferralOffer>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();
@@ -568,6 +589,30 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<ChooseVersion>();
     visitor.command::<NoteVersionSeen>();
     visitor.command::<NoteGoalReached>();
+    flags(visitor);
+}
+
+fn flags(visitor: &mut impl Visit) {
+    visitor.query::<ListFlags>();
+    visitor.command::<CreateFlag>();
+    visitor.command::<ChangeFlag>();
+    visitor.command::<SetFlag>();
+    visitor.command::<SetFlagState>();
+    visitor.query::<GetFlagHistory>();
+    visitor.query::<TryFlags>();
+    visitor.query::<ListFlagSegments>();
+    visitor.command::<SaveFlagSegment>();
+    visitor.command::<ListInSegment>();
+    visitor.query::<GetSegmentKeys>();
+    visitor.command::<RemoveFlagSegment>();
+    visitor.query::<EvaluateFlags>();
+    visitor.query::<ListFlagPlans>();
+    visitor.command::<PlanFlagChange>();
+    visitor.command::<ApproveFlagPlan>();
+    visitor.command::<CancelFlagPlan>();
+    visitor.query::<ListFlagTriggers>();
+    visitor.command::<CreateFlagTrigger>();
+    visitor.command::<RemoveFlagTrigger>();
 }
 
 fn people(visitor: &mut impl Visit) {

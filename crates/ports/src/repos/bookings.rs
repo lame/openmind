@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::{Attendance, BookingState, PayWish, Places};
-use openmind_core::id::{AppointmentOption, Booking, Id, Person, Session, Studio};
+use openmind_core::id::{AppointmentOption, Booking, Id, Order, Person, Session, Studio};
 use openmind_core::schedule::Slot;
 use serde::{Deserialize, Serialize};
 
@@ -96,6 +96,23 @@ pub trait BookingRepo {
         session: &Id<Session>,
         person: &Id<Person>,
     ) -> Result<Option<BookingRow>, DbFault>;
+    /// How many places are kept now that this person asked for, until they are paid.
+    fn kept_for(&self, person: &Id<Person>, now: Timestamp) -> Result<u32, DbFault>;
+    /// The places that are kept for this person now, the first to run out first.
+    fn held_by(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<BookingRow>, DbFault>;
+    /// The order that pays for this booking, in place of any other.
+    fn tie(&self, booking: &Id<Booking>, order: &Id<Order>) -> Result<(), DbFault>;
+    /// No order that is still to be paid is for it any more, nor for one that this person had in
+    /// this session before. A bill stays with it.
+    fn untie(&self, booking: &Id<Booking>) -> Result<(), DbFault>;
+    fn order_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Order>>, DbFault>;
+    /// Orders of a checkout that are not paid yet, for any booking of this person in this session.
+    fn open_orders(
+        &self,
+        session: &Id<Session>,
+        person: &Id<Person>,
+    ) -> Result<Vec<Id<Order>>, DbFault>;
+    fn paid_with(&self, order: &Id<Order>) -> Result<Vec<BookingRow>, DbFault>;
     /// Those cancelled late, of one person or of all.
     fn late(
         &self,

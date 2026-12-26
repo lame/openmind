@@ -95,6 +95,11 @@ impl Draw {
         let place = number.checked_rem(u64::from(Bps::WHOLE.get()));
         Self(place.and_then(|place| place.try_into().ok()).unwrap_or(0))
     }
+
+    /// Whether it falls in the first part of this size.
+    pub fn is_below(self, end: u16) -> bool {
+        self.0 < end
+    }
 }
 
 /// What a visitor sees. A stored answer wins over a new draw, so nobody sees the page change when
@@ -130,7 +135,7 @@ fn drawn(versions: &[VersionFacts], draw: Draw) -> Option<&VersionFacts> {
     let mut end = 0_u16;
     versions.iter().find(|version| {
         end = end.saturating_add(version.share.get());
-        draw.0 < end
+        draw.is_below(end)
     })
 }
 

@@ -79,6 +79,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows, whether the people in it agreed, and its tags. A field finds one by its name, its tags or its description, there and while a post is written.
 - **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. Before the start, "How long will it take?" works that out from the visitors a week and how many of them do it today. An earlier test of the same part fills both in.
 - **Discount codes** lists what each code brought in, and puts it in a plan. Under the text of a post or an email, one that works now can be picked and copied.
+- **Friends** says what a client gets for bringing one, and what came of it.
 - **Website feed** makes a feed, says which posts are on the website, hides single ones, and gives the code to paste.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
@@ -124,6 +125,8 @@ A feed shows the newest posts of one channel on the studio's own website. The sc
 - Also as a block on a hosted site.
 
 ## A/B tests
+
+Feature flags, for anything but the words of a slot, are in [section 21](21-flags.md).
 
 **What can be tested:** a named slot on any site is built. A page, a block on a page, an email's subject or text and the words of an offer follow with the site editor, the messages and the offers. **Not prices:** two people seeing two prices for the same class harms trust, and in some places is regulated.
 
@@ -189,5 +192,18 @@ When a link leads to a page of the instance, the browser keeps the tags in that 
 `GET /marketing/plans/result` adds these up for each source. We say "after", not "because of". Still to come: visits to outside sites (`visits_web`, section 16).
 
 **Discount codes** are made in the settings by whoever may change prices (section 2). Marketing works with them: `GET /marketing/codes` lists those of the studios where someone does marketing, `/marketing/codes/results` says what each brought in, and `POST /marketing/codes/set-plan` puts one in a plan (`plan_codes`), or takes it out. The sales of before move with it. A short link can bring a code along (`link_codes`): it adds `discount=<code>` to the address, always with the name that the code has now, and only while it works. A page of the instance keeps it in that tab and fills it in on the page of prices, also after the person signed in, until something is paid. Whoever writes a post or an email finds the codes that work now and copies one.
+
+**Bringing a friend** (`core::referral`). A merchant says what a friend gets off the first sale and what credit the client gets (`referral_offers`), and can turn it off.
+
+- Every client who asks has one code of eight letters and digits (`referral_codes`), the same at every merchant, and a link that fills it in. It is typed where a discount code is, on the web and at the desk.
+- **A friend is new.** They never bought anything or came, here or in the system before (the rule of prices for new clients). They share no email address and no family with the client: neither looks after the other, and they look after nobody together. All this holds for whoever they buy for, too. It is asked when the sale starts and again when it is paid. While they pay for one sale with such a code, they cannot begin another.
+- **A sale where the code takes nothing off** is refused with the code, such as a free first class or a gift card. So a friend whose first visit is free, without the code, brings the client nothing.
+- **The credit comes once the friend has come:** a day after the end of the first visit after the sale, also if someone they bought for came. By then staff have put right who was there. The job `RewardFriends` gives it. It is a cost in the books, and the client reads the reason.
+- If all the money went back before that, there is no credit. If it goes back later, the credit stays. The page of the sale tells staff who brought the buyer, so they can take the credit back by hand. If a refund to a card fails after all, the client waits for the credit again.
+- A client who is archived gets nothing until someone brings them back, and their code does not work.
+- The amount is what was promised when the friend bought, also if the offer changed or ended since.
+- The client sees how many friends bought and came, and never who. Whoever gave the code to one person only can still tell from the number.
+
+`GET /marketing/referrals` says what came of it, for the studios where someone does marketing. Such a sale has no plan of its own. If the friend came by a link of a plan too, it counts for that plan.
 
 If the site uses Google Analytics or Meta Pixel, the site sends the usual events to them after `/checkout/check` says paid, with the event id from that answer, which our server uses too, so nothing is counted twice. No health-related field is ever sent.

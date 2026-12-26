@@ -14,8 +14,9 @@ use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
-use openmind_app::checkout::news;
+use openmind_app::checkout::{box_page, news};
 use openmind_app::effects::{self, Outside};
+use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
@@ -115,12 +116,18 @@ impl DurableObject for CompanyStore {
         if let Some(code) = request.path().strip_prefix(FOLDER) {
             return routes::follow(store, code, WorkerClock.now(), &request);
         }
+        if request.path() == box_page::PAGE {
+            return routes::box_rules(store);
+        }
         self.in_use.opened_at(&request).await;
         let with = match self.in_use.now(store).await {
             Ok(with) => with,
             Err(code) => return routes::problem(code),
         };
         let path = request.path();
+        if let Some(secret) = path.strip_prefix(PULLED_AT) {
+            return self.pull(store, &with, (secret, &request.method()));
+        }
         if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
             return self.stop_marketing(store, &with, token);
         }
@@ -291,6 +298,23 @@ impl CompanyStore {
         response
     }
 
+    /// Another service turns a flag on or off. It is known by the secret in the address.
+    fn pull(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        with: &Loaded,
+        (secret, method): (&str, &Method),
+    ) -> Result<Response> {
+        // Some services open an address to look at it, and that must change nothing.
+        if *method != Method::Post {
+            return routes::problem(ProblemCode::NotFound);
+        }
+        let ask = with.ask(&Caller::TRIGGER, WorkerClock.now(), "");
+        let response = routes::pull(store, &ask, secret);
+        self.tell(store);
+        response
+    }
+
     /// Another service has news. It is known by its signature, so nobody signs in.
     async fn hear(
         &self,
@@ -439,6 +463,8 @@ fn who_asks(
             Brought::Token(token) => caller(store, Some(&token), (now, origin)),
         },
     };
+    let at_box = caller::at_box(request)?;
+    let who = who.map(|who| Caller { at_box, ..who });
     Ok(who.map_err(|fault| {
         worker::console_error!("sign-in: {fault}");
         ProblemCode::Unavailable

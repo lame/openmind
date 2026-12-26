@@ -42,6 +42,8 @@ mod desk;
 mod discounts;
 mod experiments;
 mod feeds;
+mod flag_plans;
+mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
@@ -196,6 +198,7 @@ impl Studio {
         Ask {
             actor,
             page: None,
+            at_box: None,
             now: Timestamp::UNIX_EPOCH,
             origin: "https://studio.example",
             ids: &self.ids,
@@ -493,6 +496,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("disconnect_app", ProblemCode::NotFound),
     ("start_checkout", ProblemCode::NotFound),
     ("get_card_form", ProblemCode::NotFound),
+    ("show_payment_box", ProblemCode::NeedsSignIn),
+    ("pay_in_box", ProblemCode::NeedsSignIn),
+    ("go_on_in_box", ProblemCode::NeedsSignIn),
     ("check_checkout", ProblemCode::NotFound),
     ("leave_checkout", ProblemCode::NotFound),
     ("get_save_card_form", ProblemCode::NotFound),
@@ -638,6 +644,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
     ("remove_program", ProblemCode::NotFound),
+    ("change_flag", ProblemCode::NotFound),
+    ("set_flag_state", ProblemCode::NotFound),
+    ("set_flag", ProblemCode::NotFound),
+    ("remove_flag_segment", ProblemCode::NotFound),
+    ("list_in_segment", ProblemCode::NotFound),
+    ("plan_flag_change", ProblemCode::NotFound),
+    ("approve_flag_plan", ProblemCode::NotFound),
+    ("cancel_flag_plan", ProblemCode::NotFound),
+    ("create_flag_trigger", ProblemCode::NotFound),
+    ("remove_flag_trigger", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);

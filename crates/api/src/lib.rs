@@ -9,7 +9,8 @@ mod settings;
 mod trial_restore;
 mod variables;
 
-use openmind_app::checkout::news;
+use openmind_app::checkout::{box_page, news};
+use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_app::variables::FOR_TEST;
@@ -59,10 +60,31 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
         return routes::come_back(request).await;
     }
+    if path == box_page::PAGE {
+        return payment_box(request, &env, &origin).await;
+    }
     env.durable_object("COMPANY_STORE")?
         .get_by_name(COMPANY)?
         .fetch_with_request(request)
         .await
+}
+
+/// The page is a file of the web app. The one object knows which websites may show it.
+async fn payment_box(request: Request, env: &Env, origin: &str) -> Result<Response> {
+    if request.method() != Method::Get {
+        return routes::problem(ProblemCode::NotFound);
+    }
+    let rules = env
+        .durable_object("COMPANY_STORE")?
+        .get_by_name(COMPANY)?
+        .fetch_with_request(request)
+        .await?;
+    if rules.status_code() != 200 {
+        return Ok(rules);
+    }
+    let page = env.assets("ASSETS")?;
+    let page = page.fetch(format!("{origin}/pay-box"), None).await?;
+    Ok(page.with_headers(rules.headers().clone()))
 }
 
 /// The button of an email program to stop our emails. A person who opens the same link gets the page
@@ -86,8 +108,8 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
 
 /// The rest is the web app, which the platform serves by itself.
 fn is_ours(path: &str) -> bool {
-    path == "/mcp"
-        || ["/api/", "/oauth/", FOLDER, news::FOLDER]
+    [box_page::PAGE, "/mcp"].contains(&path)
+        || ["/api/", "/oauth/", FOLDER, PULLED_AT, news::FOLDER]
             .iter()
             .any(|start| path.starts_with(start))
 }
@@ -119,6 +141,9 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
 const STAYS: &str = "/api/v1/sites/session/renew";
 const LEAVES: &str = "/api/v1/sites/session/end";
 
+/// Each page view asks this, and reads the rules of the flags.
+const FLAGS: &str = "/api/v1/flags/evaluate";
+
 /// The limit of one network, for what anyone may ask without signing in.
 fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     if guesses(path, method) {
@@ -126,9 +151,19 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     } else if *method == Method::Options {
         // Only browsers ask first, and each page a few times.
         Some("PUBLIC_LIMIT")
-    } else if [PUBLIC, FOLDER, news::FOLDER, STAYS, LEAVES, FOR_TEST]
-        .iter()
-        .any(|start| path.starts_with(start))
+    } else if [
+        PUBLIC,
+        FOLDER,
+        PULLED_AT,
+        news::FOLDER,
+        STAYS,
+        LEAVES,
+        FLAGS,
+        FOR_TEST,
+        box_page::PAGE,
+    ]
+    .iter()
+    .any(|start| path.starts_with(start))
     {
         Some("PUBLIC_LIMIT")
     } else {
@@ -142,7 +177,8 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
 /// what a program asks, or allowing it, makes us call its site.
 fn guesses(path: &str, method: &Method) -> bool {
     const ASKS: [&str; 2] = ["/api/v1/agents/asked", "/api/v1/agents/allow"];
-    const TRIES: [&str; 6] = [
+    const TRIES: [&str; 7] = [
+        "/api/v1/checkout/box/pay",
         "/api/v1/sites/session/start",
         "/api/v1/sites/session/finish",
         "/api/v1/checkout/start",

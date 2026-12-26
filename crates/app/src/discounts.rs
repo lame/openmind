@@ -84,7 +84,7 @@ impl Query for ListDiscounts {
 }
 
 /// `None` for what is no discount.
-fn read_off(off: CodeOff) -> Option<Discount> {
+pub fn read_off(off: CodeOff) -> Option<Discount> {
     match off {
         CodeOff::Percent { bps } if bps > 0 => Bps::new(bps).ok().map(Discount::Percent),
         CodeOff::Amount { amount } if amount > Cents::ZERO => Some(Discount::Amount(amount)),

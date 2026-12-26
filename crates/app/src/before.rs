@@ -6,6 +6,7 @@ use openmind_contract::card_accounts::ConnectCardAccount;
 use openmind_contract::checkout::{CheckCheckout, GetCardForm};
 use openmind_contract::linked::FinishConnection;
 use openmind_contract::outside::FinishOutsideSignIn;
+use openmind_contract::payment_box::GoOnInBox;
 use openmind_contract::saved_cards::{CheckMyCards, GetSaveCardForm};
 use openmind_ports::linked::OutsideApps;
 use openmind_ports::outside_sign_in::OutsideSignIn;
@@ -17,7 +18,8 @@ use crate::action::{Ask, Command, Query, Said, Stop};
 use crate::actions::{Failed, Input};
 use crate::agents::describe;
 use crate::card_accounts::try_keys;
-use crate::checkout::glimpse;
+use crate::checkout::in_box::{self, ShowBox};
+use crate::checkout::{glimpse, glimpse_of};
 use crate::linked;
 use crate::run::{failed, read};
 use crate::saved_cards::{cards_at, form_for};
@@ -82,6 +84,8 @@ async fn said_of_cards(
     } else if path == CheckCheckout::FACTS.path {
         let check: CheckCheckout = read(Input::Json(input))?;
         glimpse(accounts, store, &check.order_id, ask).await
+    } else if [ShowBox::FACTS.path, GoOnInBox::FACTS.path].contains(&path) {
+        glimpse_of(accounts, store, ask, &|repos| in_box::order(repos, ask)).await
     } else if path == GetCardForm::FACTS.path {
         let form: GetCardForm = read(Input::Pairs(input))?;
         glimpse(accounts, store, &form.order_id, ask).await

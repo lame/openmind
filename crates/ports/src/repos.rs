@@ -58,6 +58,8 @@ pub mod discounts;
 pub mod experiments;
 pub mod factors;
 pub mod feeds;
+pub mod flag_plans;
+pub mod flags;
 pub mod forms;
 pub mod gift_cards;
 pub mod homes;
@@ -71,9 +73,11 @@ pub mod news;
 pub mod orders;
 pub mod outside;
 pub mod passes;
+pub mod payment_box;
 pub mod people;
 pub mod places;
 pub mod products;
+pub mod referrals;
 pub mod requests;
 pub mod saved_cards;
 pub mod schedule;
@@ -109,6 +113,8 @@ use discounts::DiscountRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
+use flag_plans::FlagPlanRepo;
+use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
 use homes::HomeRepo;
@@ -122,9 +128,11 @@ use news::NewsRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
+use payment_box::PaymentBoxRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
 use products::ProductRepo;
+use referrals::ReferralRepo;
 use requests::RequestRepo;
 use saved_cards::SavedCardRepo;
 use schedule::ScheduleRepo;
@@ -179,7 +187,9 @@ pub trait Repos {
     fn campaigns(&self) -> &dyn CampaignRepo;
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
+    fn referrals(&self) -> &dyn ReferralRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
+    fn payment_box(&self) -> &dyn PaymentBoxRepo;
     fn card_refunds(&self) -> &dyn CardRefundRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
     fn consents(&self) -> &dyn ConsentRepo;
@@ -194,6 +204,8 @@ pub trait Repos {
     fn linked(&self) -> &dyn LinkedRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
+    fn flags(&self) -> &dyn FlagRepo;
+    fn flag_plans(&self) -> &dyn FlagPlanRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -524,6 +536,14 @@ pub enum DomainEvent {
     DiscountChanged {
         discount: Id<Discount>,
     },
+    /// What a client gets for bringing a friend.
+    ReferralOfferChanged {
+        merchant: Id<Merchant>,
+    },
+    /// They have a code to pass on.
+    StartedReferring {
+        person: Id<Person>,
+    },
     TaxRatesChanged {
         merchant: Id<Merchant>,
     },
@@ -558,6 +578,13 @@ pub enum DomainEvent {
     },
     SiteRemoved {
         site: Id<Site>,
+    },
+    /// The flag itself, or how it decides somewhere.
+    FlagChanged {
+        flag: String,
+    },
+    FlagSegmentChanged {
+        segment: String,
     },
     ExperimentChanged {
         experiment: Id<Experiment>,
@@ -678,7 +705,7 @@ impl DomainEvent {
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | WentLive | CardAccountMoved;
+            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
             order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;
@@ -695,6 +722,8 @@ impl DomainEvent {
             short_link code: ShortLinkChanged;
             feed feed: FeedChanged;
             site site: SiteChanged | SiteRemoved;
+            flag flag: FlagChanged;
+            flag_segment segment: FlagSegmentChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;
@@ -702,7 +731,7 @@ impl DomainEvent {
             task task: TaskChanged;
             post post: PostChanged;
             campaign campaign: CampaignChanged;
-            person person: PersonJoined | PersonChanged | CreditChanged | PersonArchived | PersonRestored
+            person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded

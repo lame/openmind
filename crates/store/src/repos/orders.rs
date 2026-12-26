@@ -312,6 +312,16 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
              WHERE state = 'open' AND channel = 'desk' AND expires_at <= ?",
             &[at(now)],
         )?;
+        // In the payment box nobody has to begin to pay. Any other order of the web is over with
+        // its payment.
+        self.0.run(
+            "UPDATE orders SET state = 'void', version = version + 1
+             WHERE state = 'awaiting_payment' AND channel = 'web' AND expires_at <= ?
+               AND order_id IN (SELECT order_id FROM box_orders)
+               AND order_id NOT IN (SELECT order_id FROM payments WHERE state IN
+                 ('starting','needs_client','processing','cancelling','uncertain'))",
+            &[at(now)],
+        )?;
         Ok(())
     }
 
@@ -329,10 +339,15 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
 
     fn welcomed(&self, order: &Id<Order>) -> Result<Vec<Id<Person>>, DbFault> {
         self.0.rows(
-            "SELECT DISTINCT for_person_id FROM order_lines JOIN prices USING (price_id)
-             WHERE order_id = ? AND audience = 'new_clients' AND for_person_id IS NOT NULL",
+            "SELECT for_person_id AS person_id FROM order_lines JOIN prices USING (price_id)
+             WHERE order_id = ?1 AND audience = 'new_clients' AND for_person_id IS NOT NULL
+             UNION
+             SELECT for_person_id FROM order_lines JOIN referrals USING (order_id)
+             WHERE order_id = ?1 AND for_person_id IS NOT NULL
+             UNION
+             SELECT friend_id FROM referrals WHERE order_id = ?1",
             &[order.as_str().into()],
-            |row| parsed(row, "for_person_id"),
+            |row| parsed(row, "person_id"),
         )
     }
 
