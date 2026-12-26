@@ -22,17 +22,21 @@ One place to plan, make, approve, publish and measure. It does the work of Buffe
 ## Channels
 
 ```rust
-/// Data, not code: the composer, the check before saving and the agent tools all read it.
-pub struct ChannelRules {
-    pub kinds: &'static [PostKindRule],        // allowed kinds, number and size of media, seconds of video
-    pub text_limit: TextLimit,                 // counted the way the network counts
-    pub links: LinkRule,                       // clickable, plain, or only in the profile
+/// Data, not code: the composer, the check before a post is planned and the agent tools all read it.
+pub struct NetworkRules {
+    pub kinds: &'static [KindRule],            // for each kind: title, length of the text, number and seconds of media
+    pub links: LinkRule,                       // clickable, or only in the profile
+    pub most_hashtags: Option<u8>, pub most_mentions: Option<u8>,
     pub posts_in_24h: Option<u16>,
-    pub can: ChannelCan,                       // comments, replies, measures, first comment, delete
+    pub first_comment: bool, pub alt_text: bool,
 }
-pub fn check_post(body: &PostBody, rules: &ChannelRules) -> Vec<PostProblem>;   // pure; empty means ready
-pub fn next_free_slot(slots: &[Slot], taken: &[Timestamp], after: Timestamp) -> Option<Timestamp>;
+pub struct TextLimit { pub most: u32, pub counting: Counting } // counted the way the network counts
+pub fn check_post(draft: &PostDraft, rules: &NetworkRules) -> Vec<PostProblem>;   // pure; empty means ready
+pub fn next_free_slot(slots: &[WeeklySlot], taken: &[Timestamp], after: Timestamp) -> Option<(Id<PostingSlot>, Timestamp)>;
+pub fn is_over_daily_limit(at: Timestamp, others: &[Timestamp], most: u16) -> bool;
 ```
+
+A draft can be saved with problems, and can be planned only without any. One rule is our own: a picture needs a description wherever the network passes it on to screen readers. A weekly time that the clock skips or shows twice is passed over that week.
 
 | Order | Channel | What it needs first |
 |---|---|---|
@@ -61,23 +65,28 @@ This keeps what worked in Mat & Maternity's home page test, and goes one step fu
 
 ```rust
 /// The same visitor always gets the same answer. A stored answer wins over a new draw.
-pub fn assign(test: &TestFacts, unit: &UnitHash, stored: Option<Id<ExperimentVersion>>) -> Assignment;
+/// `None` only for a test without a present version, which cannot be saved.
+pub fn assign(test: &TestFacts, draw: Draw, stored: Option<&Id<ExperimentVersion>>) -> Option<Assignment>;
 pub enum Assignment { In { version: Id<ExperimentVersion> }, Out { shows: Id<ExperimentVersion>, why: OutReason } }
 
 /// Pure and repeatable: the same counts always give the same numbers.
-pub fn judge(counts: &[VersionCounts], rules: &ExperimentRules) -> Verdict;
+pub fn judge(counts: &[VersionCounts], days: u16, rules: &ExperimentRules) -> Verdict;
 pub enum Verdict {
-    TooEarly { more_visitors_needed: u32 },
-    Leaning { chances: Vec<(Id<ExperimentVersion>, Bps)> },
-    Winner { version: Id<ExperimentVersion>, chance: Bps },
+    TooEarly { more_visitors_needed: u32, more_days_needed: u16 },
+    Leaning { chances: Vec<Chance> },
+    Winner { chance: Chance },
     NoRealDifference,
 }
+/// For each version, to show a change of `lift` in the goal rate.
+pub fn visitors_needed(rate: Bps, lift: Bps) -> Option<u64>;
+/// For tests that move to the better version.
+pub fn moved_shares(chances: &[Chance]) -> Vec<(Id<ExperimentVersion>, Bps)>;
 ```
 
 - **Draw:** a keyed hash of test and visitor falls in the shares. The answer is stored with the visitor's first view and stays for the whole test.
 - **Fail safe:** a slow, broken, paused or unknown test shows the present version. On an outside site the limit is 400 ms.
 - **Counting:** once for each visitor at each step. `seen` is when it was really on screen. Goals count within `goal_days` after it. Bots and staff are never counted.
-- **Judging:** the chance that each version is the best, from its counts. Nothing is said before the smallest sample, and a test runs at least two full weeks, because studios have weekly rhythms. This is the only place in `core` that needs decimal numbers. It has its own module, with a written lint exception, and tests against known results.
+- **Judging:** the chance that each version is the best, from its counts. Nothing is said before the smallest sample, and a test runs at least two full weeks, because studios have weekly rhythms. A winner needs a chance of 95%. There is no real difference when picking the version in front would cost less than 2% of the goal rate on average, or when three months have not found a winner. This is the only place in `core` that needs decimal numbers. It has its own module, with a written lint exception, and tests against known results.
 - **Sharing:** fixed, or moving nightly to the better version, each keeping at least 10%.
 - **Ending:** the hub shows the result in one sentence and asks a person. "Keep the winner" puts it in place as a normal edit.
 - **Search engines** get versions as people do, with one canonical address.

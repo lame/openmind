@@ -48,6 +48,8 @@ kinds! {
     Company = "com",
     ContactPoint = "cnt",
     RoleGrant = "rol",
+    PostingSlot = "slt",
+    ExperimentVersion = "exv",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the

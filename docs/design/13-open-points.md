@@ -72,7 +72,8 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Apple and Google: one app for many studios, with a studio picker | Branded apps come sooner | M9 |
 | Sign in with Apple: the form it posts, the signed note in place of a secret, `nonce` and PKCE. Google's own list of addresses was read at the source, Apple's was not | Apple stays off; the emailed code and passkeys do the same | Before Apple is turned on |
 | Google and Meta: a sign-in broker for self-hosted instances | Self-hosters register their own app | M5, M8 |
-| TikTok, YouTube, Threads, Pinterest, LinkedIn, Google Business: access, audits, limits | The hub plans and reminds; a person posts | M8 |
+| TikTok, YouTube, Threads, Pinterest, LinkedIn, Google Business: access, audits | The hub plans and reminds; a person posts | M8 |
+| The limits in `core::social`: length of texts, seconds of video, number of pictures, posts in a day. They come from search summaries of 2026-12-26; where two pages differ, the smaller one is used | One table changes | Before each network's adapter |
 | Meta: scopes, daily limit of posts, reel rules, comments | Fewer post kinds | M8 |
 | Resend and Twilio: terms, prices, sender registration | Another provider behind the same port | M2, M8 |
 
