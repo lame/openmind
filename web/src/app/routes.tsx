@@ -18,9 +18,11 @@ import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
+import type { SalesPlace } from '../features/sales/sales-page.tsx';
+import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
-import { GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
+import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
@@ -213,6 +215,96 @@ const client = createRoute({
   },
 });
 
+const Sell = lazyRouteComponent(() => import('../features/sales/sell-page.tsx'), 'SellPage');
+const sell = createRoute({
+  getParentRoute: () => root,
+  path: '/sell',
+  validateSearch: (search: Record<string, unknown>): SellPlace => {
+    const [studio, person] = [text(search['studio']), text(search['person'])];
+    return { ...(studio !== '' && { studio }), ...(person !== '' && { person }) };
+  },
+  component: function SellRoute() {
+    const navigate = useNavigate();
+    return (
+      <Sell
+        place={sell.useSearch()}
+        onGo={(place) => void navigate({ to: '/sell', search: place })}
+        onPaid={(order) => void navigate({ to: '/sales/$order', params: { order } })}
+      />
+    );
+  },
+});
+const Sales = lazyRouteComponent(() => import('../features/sales/sales-page.tsx'), 'SalesPage');
+const sales = createRoute({
+  getParentRoute: () => root,
+  path: '/sales',
+  validateSearch: (search: Record<string, unknown>): SalesPlace => {
+    const [studio, below] = [text(search['studio']), Number(search['below'])];
+    return { ...(studio !== '' && { studio }), ...(below > 0 && { below }) };
+  },
+  component: function SalesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Sales
+        place={sales.useSearch()}
+        onGo={(place) => void navigate({ to: '/sales', search: place })}
+      />
+    );
+  },
+});
+const Sale = lazyRouteComponent(() => import('../features/sales/sale-page.tsx'), 'SalePage');
+const sale = createRoute({
+  getParentRoute: () => root,
+  path: '/sales/$order',
+  component: function SaleRoute() {
+    const { order } = sale.useParams();
+    return <Sale key={order} orderId={order} />;
+  },
+});
+
+const Shop = lazyRouteComponent(() => import('../features/shop/shop-page.tsx'), 'ShopPage');
+const prices = createRoute({
+  getParentRoute: () => root,
+  path: '/prices',
+  validateSearch: (search: Record<string, unknown>): { studio?: string } => {
+    const studio = text(search['studio']);
+    return studio === '' ? {} : { studio };
+  },
+  component: function PricesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Shop
+        studio={prices.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/prices', search: { studio } })}
+      />
+    );
+  },
+});
+
+// Links to these load the page anew: only then may it show the form of Stripe.
+const SaveCard = lazyRouteComponent(
+  () => import('../features/pay/save-card-page.tsx'),
+  'SaveCardPage',
+);
+const saveCard = createRoute({
+  getParentRoute: () => root,
+  path: '/pay/card/$studio',
+  component: function SaveCardRoute() {
+    const { studio } = saveCard.useParams();
+    const { searchStr } = useLocation();
+    return <SaveCard studioId={studio} search={searchStr} />;
+  },
+});
+const Pay = lazyRouteComponent(() => import('../features/pay/pay-page.tsx'), 'PayPage');
+const pay = createRoute({
+  getParentRoute: () => root,
+  path: '/pay/$order',
+  component: function PayRoute() {
+    const { order } = pay.useParams();
+    return <Pay key={order} orderId={order} />;
+  },
+});
+
 const proposals = createRoute({
   getParentRoute: () => root,
   path: '/proposals',
@@ -308,6 +400,22 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/offer-settings.tsx'),
       'OfferSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/products',
+    component: lazyRouteComponent(
+      () => import('../features/settings/product-settings.tsx'),
+      'ProductSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/payments',
+    component: lazyRouteComponent(
+      () => import('../features/settings/payment-settings.tsx'),
+      'PaymentSettings',
     ),
   }),
   createRoute({
@@ -457,15 +565,38 @@ const setUp = createRoute({
   },
 });
 
+/** Goes where the person wanted to go before they signed in. */
+function useGoOn(): (address: string) => void {
+  const { history } = useRouter();
+  const { leave } = usePlatform();
+  return (address) => {
+    if (address.startsWith('/pay/')) {
+      leave(address);
+    } else {
+      history.replace(address);
+    }
+  };
+}
+
 const signIn = createRoute({
   getParentRoute: () => root,
   path: '/sign-in',
+  validateSearch: (search: Record<string, unknown>): { to?: string } => {
+    const to = text(search['to']);
+    return to === '' ? {} : { to };
+  },
   component: function SignInRoute() {
     const messages = useMessages();
-    const navigate = useNavigate();
+    const { searchStr } = useLocation();
+    const { origin } = usePlatform();
+    const goOn = useGoOn();
     return (
       <Page title={messages.signInPage.title}>
-        <SignIn onDone={() => void navigate({ to: '/' })} />
+        <SignIn
+          onDone={() => {
+            goOn(cameFrom(searchStr, origin));
+          }}
+        />
       </Page>
     );
   },
@@ -481,6 +612,7 @@ const signInReturn = createRoute({
     const [back] = useState(() => new URLSearchParams(hash));
     const { history } = useRouter();
     const { kept } = usePlatform();
+    const goOn = useGoOn();
     return (
       <ReturnPage
         state={back.get('state') ?? ''}
@@ -489,7 +621,7 @@ const signInReturn = createRoute({
           history.replace('/sign-in/return');
         }}
         onDone={() => {
-          history.replace(kept.take(GO_ON) ?? '/');
+          goOn(kept.take(GO_ON) ?? '/');
         }}
         onStartOver={() => void navigate({ to: '/sign-in', replace: true })}
       />
@@ -516,6 +648,12 @@ const routeTree = root.addChildren([
   calendar,
   clients,
   client,
+  sell,
+  sales,
+  sale,
+  prices,
+  saveCard,
+  pay,
   proposals,
   proposal,
   consent,

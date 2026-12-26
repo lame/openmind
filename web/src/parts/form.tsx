@@ -1,5 +1,5 @@
-import { type ComponentProps, createContext, type ReactNode, useContext } from 'react';
-import type { Failure } from '../api/client.ts';
+import { type ComponentProps, createContext, type ReactNode, useContext, useState } from 'react';
+import type { Failure, Schemas } from '../api/client.ts';
 import type { ActPath } from '../api/client.ts';
 import type { Acting } from '../api/hooks.ts';
 import { type Typed, typed } from '../domain/typed.ts';
@@ -15,6 +15,21 @@ export function Failed({ failure }: { failure: Failure | undefined }) {
   const language = useLanguage();
   return failure === undefined ? null : <Alert>{explain(failure, language)}</Alert>;
 }
+
+/** The same as the server would say it. */
+export const wrongIn = (fields: readonly Schemas['FieldProblem'][]): Failure => ({
+  type: 'problem',
+  problem: { code: 'wrong_fields', status: 422, reference: '', fields },
+});
+
+/**
+ * Fields in which the browser could not read what is there, such as a day without its year. It gives
+ * them as empty, and what was meant would be lost without a word.
+ */
+const unreadIn = (form: HTMLFormElement): string[] =>
+  [...form.elements]
+    .filter((one) => one instanceof HTMLInputElement && one.validity.badInput)
+    .map((one) => one.getAttribute('name') ?? '');
 
 type Marks = Readonly<Record<string, readonly string[]>>;
 
@@ -49,20 +64,29 @@ export function Form({
   more?: ReactNode;
   children: ReactNode;
 }) {
-  const wrong = useWrong(acting.failure, marks);
+  const [unread, setUnread] = useState<readonly string[]>([]);
+  const failure =
+    unread.length > 0
+      ? wrongIn(unread.map((field) => ({ field, code: 'wrong_form' })))
+      : acting.failure;
+  const wrong = useWrong(failure, marks);
   return (
     <form
       noValidate
       onInput={onTyped}
       onSubmit={(event) => {
         event.preventDefault();
-        onSend(typed(new FormData(event.currentTarget)));
+        const found = unreadIn(event.currentTarget);
+        setUnread(found);
+        if (found.length === 0) {
+          onSend(typed(new FormData(event.currentTarget)));
+        }
       }}
     >
       <Wrong value={wrong}>
         <FormBody>{children}</FormBody>
       </Wrong>
-      <Failed failure={acting.failure} />
+      <Failed failure={failure} />
       <Row>
         <Button busy={acting.busy}>{submit}</Button>
         {more}

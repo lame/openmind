@@ -113,9 +113,15 @@ pub struct PassInfo {
     pub left: Option<u32>,
     /// Visits it had at first.
     pub granted: Option<u32>,
+    /// The first good day, while that is still to come. A member has the pass of the next period
+    /// ahead of it.
+    #[schemars(with = "Option<String>")]
+    pub from: Option<Date>,
     /// The last good day, once it is known.
     #[schemars(with = "Option<String>")]
     pub until: Option<Date>,
+    /// It follows the membership, so it is not changed by itself.
+    pub of_membership: bool,
 }
 
 /// Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns

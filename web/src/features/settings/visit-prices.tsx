@@ -71,20 +71,24 @@ export function ratesOn(rates: readonly Rate[], seller: string, today: string): 
   });
 }
 
-export function TaxField({ rates }: { rates: readonly Rate[] }) {
-  const texts = useMessages().optionsPage;
+/** Such as "City sales tax · 8.875%". */
+export function useRateText(): (rate: Rate) => string {
   const language = useLanguage();
   const share = new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 4 });
+  return ({ name, rate_millionths }) => `${name} · ${share.format(rate_millionths / 1_000_000)}`;
+}
+
+export function TaxField({ rates, chosen = '' }: { rates: readonly Rate[]; chosen?: string }) {
+  const texts = useMessages().optionsPage;
+  const rateText = useRateText();
   return (
     <SelectField
       name="tax_rate_id"
       label={texts.tax}
+      value={chosen}
       choices={[
         ['', texts.noTax],
-        ...rates.map(
-          ({ tax_rate_id, name, rate_millionths }) =>
-            [tax_rate_id, `${name} · ${share.format(rate_millionths / 1_000_000)}`] as const,
-        ),
+        ...rates.map((rate) => [rate.tax_rate_id, rateText(rate)] as const),
       ]}
     />
   );

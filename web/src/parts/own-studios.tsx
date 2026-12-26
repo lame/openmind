@@ -3,7 +3,7 @@ import type { Schemas } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Select } from '../ui/field.tsx';
-import { can, useMe } from './me.ts';
+import { can, type Permission, useMe } from './me.ts';
 import { Shown } from './shown.tsx';
 
 export type Studio = Schemas['StudioInfo'] & { readonly rooms: readonly Schemas['RoomInfo'][] };
@@ -18,7 +18,6 @@ export function OwnStudio({
   onPick: (studio: string) => void;
   children: (studio: Studio) => ReactNode;
 }) {
-  const texts = useMessages().schedulePage;
   const me = useMe();
   return (
     <Shown reading={useRead('/api/v1/places')}>
@@ -27,23 +26,78 @@ export function OwnStudio({
           .filter(({ state }) => state !== 'closed')
           .map(({ studio, rooms }) => ({ ...studio, rooms }))
           .filter(({ studio_id }) => can(me, 'schedule.view', studio_id));
-        const studio = own.find(({ studio_id }) => studio_id === chosen) ?? own[0];
-        return studio === undefined ? null : (
-          <>
-            {own.length > 1 && (
-              <Select
-                key={studio.studio_id}
-                name="studio"
-                label={texts.studio}
-                value={studio.studio_id}
-                choices={own.map((one) => [one.studio_id, one.name])}
-                onPick={onPick}
-              />
-            )}
-            {children(studio)}
-          </>
+        return (
+          <OneOf studios={own} chosen={chosen} onPick={onPick}>
+            {children}
+          </OneOf>
         );
       }}
     </Shown>
+  );
+}
+
+/** One of the studios where the reader may do any of these things, and a way to the others. */
+export function OpenStudio({
+  chosen,
+  may,
+  alsoClosed = false,
+  onPick,
+  children,
+}: {
+  chosen: string | undefined;
+  may: readonly Permission[];
+  /** What was done in one that has closed can still be looked at. */
+  alsoClosed?: boolean;
+  onPick: (studio: string) => void;
+  children: (studio: Schemas['StudioInfo']) => ReactNode;
+}) {
+  const texts = useMessages().salesPage;
+  const me = useMe();
+  return (
+    <Shown reading={useRead('/api/v1/places')}>
+      {({ items }) => {
+        const own = items
+          .filter(({ state }) => alsoClosed || state !== 'closed')
+          .map(({ studio }) => studio)
+          .filter(({ studio_id }) => may.some((one) => can(me, one, studio_id)));
+        return own.length === 0 ? (
+          <p>{texts.noStudio}</p>
+        ) : (
+          <OneOf studios={own} chosen={chosen} onPick={onPick}>
+            {children}
+          </OneOf>
+        );
+      }}
+    </Shown>
+  );
+}
+
+function OneOf<One extends { readonly studio_id: string; readonly name: string }>({
+  studios,
+  chosen,
+  onPick,
+  children,
+}: {
+  studios: readonly One[];
+  chosen: string | undefined;
+  onPick: (studio: string) => void;
+  children: (studio: One) => ReactNode;
+}) {
+  const texts = useMessages().schedulePage;
+  const studio = studios.find(({ studio_id }) => studio_id === chosen) ?? studios[0];
+  return studio === undefined ? null : (
+    <>
+      {studios.length > 1 && (
+        <Select
+          key={studio.studio_id}
+          name="studio"
+          label={texts.studio}
+          value={studio.studio_id}
+          choices={studios.map((one) => [one.studio_id, one.name])}
+          onPick={onPick}
+        />
+      )}
+      {children(studio)}
+    </>
   );
 }

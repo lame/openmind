@@ -12,11 +12,11 @@ use openmind_contract::saved_cards::{
 use openmind_core::access::OwnWork;
 use openmind_core::id::Order;
 use openmind_core::membership::MembershipState;
-use openmind_core::order::OrderState;
+use openmind_core::order::{Fulfilment, OrderState};
 use openmind_core::payment::PaymentFailure;
 use openmind_testkit::stripe::{CAREFUL_BANK, EMPTY_CARD, GOOD_CARD, STOLEN_CARD};
 
-use super::super::products::shop;
+use super::super::products::{cents, shop};
 use super::buying::{PAID, Shop, membership, minutes, stands};
 use super::*;
 use crate::saved_cards::ListMyCards;
@@ -139,6 +139,38 @@ fn a_membership_is_charged_each_month_to_the_card_it_began_with() {
     assert_eq!(shop.holds("provider_clearing"), 32_000);
     let letters = shop.till.mail.sent.borrow().len();
     assert_eq!((shop.till.stripe.customers(), letters), (1, 0));
+}
+
+#[test]
+fn the_page_knows_whether_the_card_is_kept() {
+    let office = shop();
+    let month = office.sells(&membership());
+    for (shop, is_kept) in [(Shop::open(&[]), false), (Shop::of(office, month), true)] {
+        assert_eq!(shop.form(&shop.starts()).keeps_card, is_kept);
+    }
+    let shop = club();
+    shop.till.stripe.turns(EMPTY_CARD);
+    shop.on("2027-02-05");
+    let owes = shop.owes();
+    assert_eq!(owes.currency, "USD");
+    assert!(shop.pays(&owes.order_id).is_ok());
+    let form = shop.form(&owes.order_id);
+    assert!(form.keeps_card && form.is_bill);
+    assert_eq!(form.order.total, owes.total);
+}
+
+#[test]
+fn the_page_says_what_is_paid_for() {
+    let shop = Shop::open(&[]);
+    let order_id = shop.starts();
+    let form = shop.form(&order_id);
+    assert_eq!((form.order.total, form.is_bill), (cents(10_000), false));
+    assert_eq!(form.order.lines[0].gives, Fulfilment::Pass);
+    // It has nothing to do with the list of what was bought, which has only what is paid.
+    shop.waits(minutes(40));
+    let form = shop.form(&order_id);
+    assert_eq!(form.failure, Some(PaymentFailure::GivenUp));
+    assert_eq!(form.client_secret, None);
 }
 
 #[test]

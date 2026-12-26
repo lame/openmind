@@ -47,7 +47,12 @@ const visit: Schemas['ProductInfo'] = {
   ],
   version: 1,
 };
-const seller: Schemas['Seller'] = { merchant_id: 'mer_1', name: 'Harbour', currency: 'USD' };
+const seller: Schemas['Seller'] = {
+  merchant_id: 'mer_1',
+  name: 'Harbour',
+  currency: 'USD',
+  time_zone: 'America/New_York',
+};
 const option: Schemas['OfficeOption'] = {
   appointment_option_id: 'apo_1',
   version: 9,

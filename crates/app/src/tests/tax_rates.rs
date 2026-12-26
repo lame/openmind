@@ -1,14 +1,18 @@
 //! Tax rates, over the real SQL. Today is January 5, 2027.
 
-use openmind_contract::products::{AddTaxRate, CreateProduct, EndTaxRate, TaxRateAdded, TaxRates};
-use openmind_core::id::TaxRate;
+use openmind_contract::products::{
+    AddTaxRate, CreateProduct, EndTaxRate, ForSale, TaxRateAdded, TaxRates,
+};
+use openmind_core::id::{Studio, TaxRate};
 use openmind_core::order::TaxMode;
 
 use super::office::{ANA, BO, Office, wrong};
 use super::products::{on_sale, shop};
+use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
 use crate::prices::ListTaxRates;
+use crate::products::ListForSale;
 
 fn rate(millionths: u32, from: &str) -> AddTaxRate {
     AddTaxRate {
@@ -101,6 +105,12 @@ fn a_rate_belongs_to_one_merchant() {
     shown.sort();
     let expected = [("EUR".to_owned(), 210_000), ("USD".to_owned(), 80_000)];
     assert_eq!(shown, expected);
+    // A studio shows only what its own merchant sells. Nothing else can be bought there.
+    let here = office.ask::<ListForSale>(BO, pairs(&format!("studio_id={}", id::<Studio>(1))));
+    let here = read::<ForSale>(here).items.into_iter();
+    assert_eq!(here.map(|one| one.currency).collect::<Vec<_>>(), ["USD"]);
+    let nowhere = office.ask::<ListForSale>(BO, pairs(&format!("studio_id={}", id::<Studio>(77))));
+    assert_eq!(code(nowhere), Some(ProblemCode::NotFound));
 }
 
 #[test]

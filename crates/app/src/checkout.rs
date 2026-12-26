@@ -28,8 +28,9 @@ use openmind_ports::repos::{Repos, Store};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::family::on_behalf_of;
+use crate::form::too_many;
 use crate::sales::lists::info;
-use crate::sales::{check_people, complete, moves, till_of, work_out};
+use crate::sales::{HOLDS, check_people, complete, moves, till_of, work_out};
 use follow::{follow_from_now, look_once};
 
 /// Orders that one person has begun to pay. More than that is not shopping.
@@ -148,7 +149,7 @@ impl Command for StartCheckout {
             return Err(ProblemCode::NoCards.into());
         }
         if repos.card_payments().begun_by(ask.person()?)? >= MOST_BEGUN {
-            return Err(ProblemCode::TooManyRequests.into());
+            return Err(too_many(HOLDS));
         }
         let wanted = wanted(self, repos, ask)?;
         let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
@@ -224,28 +225,59 @@ impl Query for GetCardForm {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CardForm, Stop> {
         let order = mine(&self.order_id, repos, ask)?;
         let payment = repos.card_payments().last_of(&order.id)?;
-        let payment = payment.ok_or(ProblemCode::NotFound)?;
-        let account = account_of(&order.merchant, repos)?;
-        let seen = match ask.outside {
-            Some(Said::Payment(seen)) if settle::is_of(seen, &payment) => Some(seen),
-            Some(_) | None => None,
+        let is_paid = order.paid_at.is_some();
+        let state = match &payment {
+            _ if is_paid => PaymentState::Succeeded,
+            Some(payment) => payment.state,
+            None => return Err(ProblemCode::NotFound.into()),
         };
-        // Once we have given it up, nobody should fill it in any more.
-        let is_open = payment.card.is_none()
-            && payment.state != PaymentState::Cancelling
-            && payment.state.is_open();
-        let secret = seen.and_then(|seen| seen.client_secret.clone());
+        let account = account_of(&order.merchant, repos)?;
+        let now = match &payment {
+            Some(payment) if !is_paid => fill_in(payment, &order, repos, ask)?,
+            Some(_) | None => FillIn::default(),
+        };
         Ok(CardForm {
-            state: payment.state,
-            public_key: account
-                .ok_or(ProblemCode::NoCards)?
-                .public
-                .as_str()
-                .to_owned(),
-            client_secret: secret.filter(|_| is_open).map(Token),
-            declined: seen.is_some_and(|seen| seen.decline.is_some()),
+            is_bill: order.through == SoldThrough::Billing,
+            state,
+            failure: payment.filter(|_| !is_paid).and_then(|row| row.failure),
+            public_key: account.map(|account| account.public.as_str().to_owned()),
+            client_secret: now.secret,
+            declined: now.declined,
+            keeps_card: now.keeps_card,
+            order: info(order, repos)?,
         })
     }
+}
+
+/// What a person who is about to pay needs.
+#[derive(Default)]
+struct FillIn {
+    secret: Option<Token>,
+    declined: bool,
+    keeps_card: bool,
+}
+
+fn fill_in(
+    payment: &CardPaymentRow,
+    order: &OrderRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<FillIn, Stop> {
+    let seen = match ask.outside {
+        Some(Said::Payment(seen)) if settle::is_of(seen, payment) => Some(seen),
+        Some(_) | None => None,
+    };
+    // Once we have given it up, nobody should fill it in any more.
+    let is_open = payment.card.is_none()
+        && payment.state != PaymentState::Cancelling
+        && payment.state.is_open();
+    let lines = repos.orders().lines(&order.id)?;
+    let secret = seen.and_then(|seen| seen.client_secret.clone());
+    Ok(FillIn {
+        secret: secret.filter(|_| is_open).map(Token),
+        declined: seen.is_some_and(|seen| seen.decline.is_some()),
+        keeps_card: settle::kept_for(payment, order, &lines).is_some(),
+    })
 }
 
 impl Command for CheckCheckout {

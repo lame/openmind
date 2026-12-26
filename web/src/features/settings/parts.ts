@@ -7,6 +7,8 @@ const PARTS = [
   { to: '/settings/private', name: 'private', needs: 'offer.edit' },
   { to: '/settings/rules', name: 'rules', needs: 'offer.edit' },
   { to: '/settings/forms', name: 'forms', needs: 'offer.edit' },
+  { to: '/settings/products', name: 'products', needs: 'offer.edit', or: 'money.edit' },
+  { to: '/settings/payments', name: 'payments', needs: 'connections.edit' },
   { to: '/settings/team', name: 'team', needs: 'roles.edit' },
   { to: '/settings/clients', name: 'clients', needs: 'people.edit' },
   { to: '/settings/programs', name: 'programs', needs: 'company.edit' },
@@ -15,4 +17,4 @@ const PARTS = [
 
 /** The parts of the settings that this person may change. */
 export const settingsFor = (me: Me | null | undefined) =>
-  PARTS.filter(({ needs }) => can(me, needs));
+  PARTS.filter((part) => can(me, part.needs) || ('or' in part && can(me, part.or)));

@@ -10,3 +10,10 @@ export const equalParts = (count: number): readonly number[] =>
     const part = Math.floor(100 / count);
     return place === 0 ? 100 - part * (count - 1) : part;
   });
+
+/** Such as 88750 for "8.875", as taxes need it. `null` for what is no percentage, or a finer one. */
+export function millionthsOf(typed: string): number | null {
+  const [, whole, part = ''] = /^(\d{1,3})(?:[.,](\d{1,4}))?$/.exec(typed.trim()) ?? [];
+  const millionths = whole === undefined ? null : Number(whole + part.padEnd(4, '0'));
+  return millionths === null || millionths > 1_000_000 ? null : millionths;
+}

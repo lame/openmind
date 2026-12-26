@@ -130,6 +130,7 @@ fn a_pass_that_is_given_can_be_used_and_is_worth_nothing() {
     desk.gives(EVE, 1);
     let pass = desk.pass(EVE);
     assert_eq!((pass.left, pass.state), (Some(10), PassState::Active));
+    assert!(!pass.of_membership);
     assert_eq!(desk.until(EVE).as_deref(), Some("2027-03-06"));
     let class = desk.class("2027-01-05", 5);
     assert!(desk.book(EVE, &class).is_ok());

@@ -26,6 +26,8 @@ pub struct Seller {
     pub name: String,
     /// Three letters, such as `USD`. All that they sell is in it.
     pub currency: String,
+    /// The clock that their prices and taxes begin and end by.
+    pub time_zone: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -125,7 +127,7 @@ pub struct Offer {
     pub copy: BTreeMap<String, ProductCopy>,
     pub coverage: Vec<CoverageLine>,
     /// What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing
-    /// for what only new clients can buy.
+    /// for what only new clients can buy, or only people with some tag.
     pub price: Option<Cents>,
     /// What someone new pays, where that is less.
     pub new_client_price: Option<Cents>,
