@@ -6,7 +6,9 @@ import { useMessages } from '../../i18n/context.ts';
 import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { PickThumb, Thumbs } from '../../ui/media.tsx';
 import { Alert, Note } from '../../ui/page.tsx';
-import { useMedia } from './facts.ts';
+import { Counts } from './counts.tsx';
+import { type Channel, useMedia } from './facts.ts';
+import { PlanField } from './plan-field.tsx';
 
 type Body = Schemas['PostBody'];
 export type Kind = Schemas['PostKind'];
@@ -29,10 +31,18 @@ export function PostFields({
   kinds,
   kind,
   body,
+  plan,
+  channels,
+  isNew = false,
 }: {
   kinds: readonly Kind[];
   kind: Kind;
   body: Partial<Body>;
+  plan: string | null;
+  /** Where it can go. Their networks say how long it may be. */
+  channels: readonly Channel[];
+  /** It is not written yet, so its channels are picked in this form. */
+  isNew?: boolean;
 }) {
   const texts = useMessages().marketingPage;
   return (
@@ -44,6 +54,7 @@ export function PostFields({
         choices={kinds.map((one) => [one, texts.kinds[one]])}
       />
       <LongTextField name="body.text" label={texts.text} value={body.text ?? ''} />
+      <Counts channels={channels} isNew={isNew} />
       <MediaPicker chosen={body.media ?? []} />
       <TextField
         name="body.title"
@@ -57,6 +68,7 @@ export function PostFields({
         hint={texts.firstCommentHint}
         value={body.first_comment ?? ''}
       />
+      <PlanField chosen={plan} isNew={isNew} />
     </>
   );
 }

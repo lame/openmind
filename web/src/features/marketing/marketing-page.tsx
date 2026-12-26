@@ -5,6 +5,8 @@ import { Page, Tabs } from '../../ui/page.tsx';
 
 const PARTS = [
   { to: '/marketing', name: 'calendar' },
+  { to: '/marketing/plans', name: 'plans' },
+  { to: '/marketing/ideas', name: 'ideas' },
   { to: '/marketing/media', name: 'media' },
   { to: '/marketing/channels', name: 'channels' },
 ] as const;

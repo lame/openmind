@@ -235,13 +235,19 @@ function ChangeIt({ post, channel, back, onDone }: Doing) {
         ...idOf(post),
         kind: readKind(typed),
         body: readBody(typed),
-        plan_id: post.plan_id ?? null,
+        plan_id: typed.maybe('plan_id'),
       })}
       onDone={onDone}
       more={back}
     >
       {post.state === 'scheduled' && <Note>{texts.asksAgain}</Note>}
-      <PostFields kinds={kinds} kind={post.kind} body={post.body} />
+      <PostFields
+        kinds={kinds}
+        kind={post.kind}
+        body={post.body}
+        plan={post.plan_id ?? null}
+        channels={channel === undefined ? [] : [channel]}
+      />
     </ActForm>
   );
 }

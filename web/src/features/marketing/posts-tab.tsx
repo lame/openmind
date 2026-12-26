@@ -4,7 +4,6 @@ import { type Reading, useAllPosts, useRead } from '../../api/hooks.ts';
 import { dayIn, dayText, onClock, timeText, weekOf } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
-import { can, canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { WeekSteps } from '../../parts/week-of-studio.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -90,7 +89,9 @@ function Posts({
         empty={texts.nothingDay}
         controls={
           <WeekSteps monday={days[0] ?? ''} onGo={onGo}>
-            <Write />
+            <OpenForm label={texts.write}>
+              {(close, cancel) => <WriteForm cancel={cancel} onDone={close} />}
+            </OpenForm>
           </WeekSteps>
         }
       />
@@ -149,21 +150,6 @@ function Opened({
       zone={zone}
       onClose={onClose}
     />
-  );
-}
-
-function Write() {
-  const texts = useMessages().marketingPage;
-  const me = useMe();
-  const channels = useChannels();
-  if (channels === undefined || !can(me, 'marketing.edit')) {
-    return null;
-  }
-  const own = channels.filter(({ studio_id }) => canFor(me, 'marketing.edit', studio_id));
-  return (
-    <OpenForm label={texts.write}>
-      {(close, cancel) => <WriteForm channels={own} cancel={cancel} onDone={close} />}
-    </OpenForm>
   );
 }
 

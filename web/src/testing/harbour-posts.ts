@@ -64,6 +64,48 @@ export const planned: Schemas['PostInfo'] = {
   publish_at: '2027-01-07T15:00:00Z',
 };
 
+export const plan: Schemas['MarketingPlanInfo'] = {
+  plan_id: 'pla_1',
+  name: 'January launch',
+  tag: 'january-launch',
+  goal: { measure: 'bookings', target: 40 },
+  first_day: '2027-01-04',
+  last_day: '2027-01-31',
+  version: 4,
+};
+
+export const idea: Schemas['IdeaInfo'] = {
+  idea_id: 'ide_1',
+  title: 'New props',
+  note: 'The shelf before class',
+  plan_id: 'pla_1',
+  author_id: 'per_1',
+  posts: 0,
+  version: 2,
+};
+
+const limit = (most: number, counting: Schemas['Counting']) => ({ most, counting });
+
+const network = (name: Schemas['Network'], most: number): Schemas['NetworkInfo'] => ({
+  network: name,
+  rules: {
+    kinds: [
+      {
+        kind: 'image',
+        title: { optional: limit(10, 'characters') },
+        text: limit(most, 'emoji_as_bytes'),
+        media: { kinds: 'pictures', least: 1, most: 1, least_seconds: 0, most_seconds: 0 },
+      },
+    ],
+    links: 'only_in_profile',
+    most_hashtags: 1,
+    most_mentions: 20,
+    posts_in_24h: 50,
+    first_comment: true,
+    alt_text: true,
+  },
+});
+
 const posts = '/api/v1/marketing/posts';
 
 /** `waits` stand under the calendar, by their state. */
@@ -76,7 +118,9 @@ export const hub = (
     permissions: [{ permission: 'marketing.edit' }, { permission: 'marketing.approve' }],
   },
   '/api/v1/places': { items: [bay] },
-  '/api/v1/marketing/networks': { items: [] },
+  '/api/v1/marketing/networks': { items: [network('instagram', 20), network('tiktok', 50)] },
+  '/api/v1/marketing/plans': { items: [plan] },
+  '/api/v1/marketing/ideas': { items: [idea] },
   '/api/v1/marketing/channels': { items: [instagram] },
   '/api/v1/marketing/media': { items: [mats, film] },
   '/api/v1/marketing/calendar': { time_zone: 'America/New_York', plans: [], posts: week },

@@ -2,13 +2,14 @@ import { type ReactNode, useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
 import { useRead, useSendFile } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { ActForm, OpenForm } from '../../parts/act.tsx';
+import { ActForm } from '../../parts/act.tsx';
 import { Failed, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { FileInput, FormBody } from '../../ui/field.tsx';
 import { Thumb } from '../../ui/media.tsx';
-import { Alert, Button, Dialog, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import { Alert, Button, Dialog, Note, Row, Section } from '../../ui/page.tsx';
 import type { Media } from './facts.ts';
+import { type RowForm, Rows } from './rows.tsx';
 
 const KINDS = 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime';
 const PEOPLE = [
@@ -20,6 +21,7 @@ const PEOPLE = [
 export function MediaTab() {
   const texts = useMessages().marketingPage;
   const [isAdding, setIsAdding] = useState(false);
+  const forms = useForms();
   return (
     <Section title={texts.media}>
       <Button
@@ -39,14 +41,15 @@ export function MediaTab() {
       )}
       <Shown reading={useRead('/api/v1/marketing/media')}>
         {({ items }) => (
-          <>
-            {items.length === 0 && <p>{texts.noMedia}</p>}
-            <List>
-              {items.map((medium) => (
-                <OneMedium key={medium.media_id} medium={medium} />
-              ))}
-            </List>
-          </>
+          <Rows
+            rows={items}
+            idOf={({ media_id }) => media_id}
+            nameOf={({ title }) => title}
+            empty={texts.noMedia}
+            forms={() => forms}
+          >
+            {(medium) => <MediumFacts medium={medium} />}
+          </Rows>
         )}
       </Shown>
     </Section>
@@ -127,10 +130,34 @@ function AddFile({ close }: { close: () => void }) {
   );
 }
 
-function OneMedium({ medium }: { medium: Media }) {
+function useForms(): readonly RowForm<Media>[] {
   const messages = useMessages();
   const texts = messages.marketingPage;
-  const { media_id, title, alt_text, people, credit, seconds } = medium;
+  return [
+    {
+      label: texts.describe,
+      show: (medium, close, cancel) => <Describe medium={medium} close={close} cancel={cancel} />,
+    },
+    {
+      label: messages.remove,
+      show: ({ media_id }, close, cancel) => (
+        <ActForm
+          path="/api/v1/marketing/media/remove"
+          submit={messages.remove}
+          read={() => ({ media_id })}
+          onDone={close}
+          more={cancel}
+        >
+          <p>{texts.reallyRemove}</p>
+        </ActForm>
+      ),
+    },
+  ];
+}
+
+function MediumFacts({ medium }: { medium: Media }) {
+  const texts = useMessages().marketingPage;
+  const { title, alt_text, people, credit, seconds } = medium;
   const facts = [
     `${texts.people}: ${texts.peoples[people]}`,
     ...(alt_text === '' ? [texts.notDescribed] : []),
@@ -138,37 +165,16 @@ function OneMedium({ medium }: { medium: Media }) {
     ...(credit === '' ? [] : [`${texts.credit}: ${credit}`]),
   ];
   return (
-    <Item
-      actions={
-        <>
-          <OpenForm label={texts.describe} said={`${texts.describe}: ${title}`} title={title}>
-            {(close, cancel) => <Describe medium={medium} close={close} cancel={cancel} />}
-          </OpenForm>
-          <OpenForm label={messages.remove} said={`${messages.remove}: ${title}`} title={title}>
-            {(close, cancel) => (
-              <ActForm
-                path="/api/v1/marketing/media/remove"
-                submit={messages.remove}
-                read={() => ({ media_id })}
-                onDone={close}
-                more={cancel}
-              >
-                <p>{texts.reallyRemove}</p>
-              </ActForm>
-            )}
-          </OpenForm>
-        </>
-      }
-    >
+    <>
       <Thumb medium={medium} />
       <strong>{title}</strong>
       <Note>{facts.join(' · ')}</Note>
-    </Item>
+    </>
   );
 }
 
 function Describe({
-  medium: given,
+  medium,
   close,
   cancel,
 }: {
@@ -177,8 +183,6 @@ function Describe({
   cancel: ReactNode;
 }) {
   const texts = useMessages().marketingPage;
-  // What a colleague saves meanwhile must not pass for something this person saw.
-  const [medium] = useState(given);
   const { media_id, title, alt_text, people, credit, version } = medium;
   return (
     <ActForm

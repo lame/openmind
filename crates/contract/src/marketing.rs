@@ -100,6 +100,8 @@ pub struct ChangeChannel {
 pub struct SetPostingTimes {
     pub channel_id: Id<Channel>,
     pub posting_times: Vec<PostingTime>,
+    /// Of the channel, as it was read.
+    pub version: u32,
 }
 
 /// Refused while posts for it are still planned.

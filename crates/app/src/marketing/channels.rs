@@ -9,6 +9,7 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Channel, Id};
+use openmind_core::posting::PostState;
 use openmind_core::social::Network;
 use openmind_ports::repos::marketing::{ChannelRow, Kept};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -246,6 +247,7 @@ impl Command for SetPostingTimes {
                 time(PostingDay::Tuesday, "09:30"),
                 time(PostingDay::Friday, "17:00"),
             ],
+            version: 1,
         }
     }
 
@@ -261,7 +263,11 @@ impl Command for SetPostingTimes {
         form.check("posting_times", times.is_some());
         form.finish()?;
         let times = times.unwrap_or_default();
-        repos.marketing().set_posting_times(&row.id, &times)?;
+        kept(
+            repos
+                .marketing()
+                .set_posting_times(&row.id, &times, self.version)?,
+        )?;
         note(row.id, repos, ask)
     }
 }
@@ -272,7 +278,7 @@ impl Command for ArchiveChannel {
         name: "archive_channel",
         path: "/api/v1/marketing/channels/archive",
         title: "Remove a channel",
-        description: "Removes a channel that has no posts waiting. What was posted there stays in the history.",
+        description: "Removes a channel that has no posts waiting, and cancels its drafts and what did not go out. What was posted there stays in the history.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -292,6 +298,11 @@ impl Command for ArchiveChannel {
         let row = channel(&self.channel_id, Permission::MarketingEdit, repos, ask)?;
         if repos.posts().is_channel_in_use(&row.id)? {
             return Err(ProblemCode::InUse.into());
+        }
+        for post in repos.posts().cancel_leftovers(&row.id)? {
+            let state = PostState::Cancelled;
+            let event = DomainEvent::PostChanged { post, state };
+            repos.events().add(&event, ask.actor, ask.now)?;
         }
         repos.marketing().archive_channel(&row.id, ask.now)?;
         note(row.id, repos, ask)
