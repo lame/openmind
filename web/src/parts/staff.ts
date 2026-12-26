@@ -9,13 +9,14 @@ export type OfficeOption = Schemas['OfficeOption'];
 
 /** Who teaches in a studio, by the names that colleagues use. */
 export function useStaff(studio_id: string) {
-  const { outcome } = useRead('/api/v1/instructors/staff', { studio_id });
+  const reading = useRead('/api/v1/instructors/staff', { studio_id });
+  const { outcome } = reading;
   const staff = outcome?.type === 'ok' ? outcome.value.items : [];
   const nameOf = (id: string | null | undefined): string | undefined => {
     const one = staff.find(({ person_id }) => person_id === id);
     return one && fullName(one);
   };
-  return { staff, nameOf };
+  return { staff, nameOf, reading };
 }
 
 /** Every kind of private session, also those that only staff book. */

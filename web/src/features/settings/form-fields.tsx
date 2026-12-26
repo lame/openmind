@@ -70,14 +70,27 @@ export function readBody(typed: Typed, languages: readonly string[]): Body {
   return { copy, questions };
 }
 
-/** Titles that are missing in a language in which something was written. */
-export function missingTitles(typed: Typed, languages: readonly string[]): string[] {
+/** The names of a question's fields in this language. */
+const asked = (typed: Typed, key: string, tag: string, isFirst: boolean): string[] => {
+  const end = isFirst ? 'text' : `${tag}.text`;
+  const isPicked = typed.text(at(key, 'kind')) === 'one_of';
+  return [at(key, `ask.${end}`), ...(isPicked ? [at(key, `options.${end}`)] : [])];
+};
+
+/** What is missing in a language in which something was written: its title, and each question. */
+export function missingTexts(typed: Typed, languages: readonly string[]): string[] {
   const keys = typed.all('question');
-  return untitled(typed, { path: COPY, languages, title: 'title' }, (fields, tag) => [
+  const isUsed = (tag: string, place: number): boolean =>
+    place === 0 || typed.text(`${COPY}.${tag}.title`) !== '';
+  const questions = languages.flatMap((tag, place) =>
+    isUsed(tag, place) ? keys.flatMap((key) => asked(typed, key, tag, place === 0)) : [],
+  );
+  const titles = untitled(typed, { path: COPY, languages, title: 'title' }, (fields, tag) => [
     `${fields}.text`,
     // The first language has names without its tag, and its title is needed anyway.
     ...keys.flatMap((key) => [at(key, `ask.${tag}.text`), at(key, `options.${tag}.text`)]),
   ]);
+  return [...titles, ...questions];
 }
 
 /** One that no question has or had here. */

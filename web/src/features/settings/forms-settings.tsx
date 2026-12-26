@@ -11,7 +11,7 @@ import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Prose, Row, Section } from '../../ui/page.tsx';
 import { useCopyLanguages } from './copy-fields.tsx';
-import { BodyFields, missingTitles, readBody } from './form-fields.tsx';
+import { BodyFields, missingTexts, readBody } from './form-fields.tsx';
 
 type Info = Schemas['FormInfo'];
 type Edition = Schemas['FormEdition'];
@@ -129,7 +129,7 @@ function NewForm() {
         <ActForm
           path="/api/v1/forms/create"
           marks={MARKS}
-          needs={(typed) => missingTitles(typed, languages)}
+          needs={(typed) => missingTexts(typed, languages)}
           read={(typed) => ({
             kind: typed.text('kind') === 'intake' ? 'intake' : 'waiver',
             ...readFacts(typed, languages),
@@ -165,7 +165,7 @@ function Change({ form }: { form: Info }) {
           path="/api/v1/forms/change"
           version={form.version}
           marks={MARKS}
-          needs={(typed) => missingTitles(typed, languages)}
+          needs={(typed) => missingTexts(typed, languages)}
           read={(typed, opened) => ({
             form_id: form.form_id,
             version: opened,

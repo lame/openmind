@@ -4,6 +4,7 @@ import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { office } from '../../testing/harbour-week.ts';
 import { ana, open, press, refused, type } from '../../testing/screen.tsx';
+import { covers, ratesOn, surelyCovers } from './visit-prices.tsx';
 
 afterEach(cleanup);
 
@@ -47,6 +48,27 @@ const visit: Schemas['ProductInfo'] = {
   version: 1,
 };
 const seller: Schemas['Seller'] = { merchant_id: 'mer_1', name: 'Harbour', currency: 'USD' };
+const option: Schemas['OfficeOption'] = {
+  appointment_option_id: 'apo_1',
+  version: 9,
+  option: {
+    service_id: 'svc_2',
+    product_id: 'prd_1',
+    copy: { en: { name: '45 minutes', summary: '' } },
+    minutes: 45,
+    people_max: 1,
+    held_at: 'studio',
+    before_minutes: 0,
+    after_minutes: 0,
+    way: 'at_once',
+    paid: 'at_booking',
+    uses: 1,
+    position: 3,
+    room_ids: [],
+    staff: [{ person_id: 'per_2', own_product_id: null }],
+  },
+};
+
 const tax: Schemas['TaxRateInfo'] = {
   tax_rate_id: 'tax_1',
   merchant_id: 'mer_1',
@@ -153,26 +175,6 @@ it('offers only prices that pay for it, everyone once, and keeps what a colleagu
     studio: { ...bay?.studio, studio_id: 'stu_2', name: 'Hill' },
     rooms: [],
   };
-  const option: Schemas['OfficeOption'] = {
-    appointment_option_id: 'apo_1',
-    version: 9,
-    option: {
-      service_id: 'svc_2',
-      product_id: 'prd_1',
-      copy: { en: { name: '45 minutes', summary: '' } },
-      minutes: 45,
-      people_max: 1,
-      held_at: 'studio',
-      before_minutes: 0,
-      after_minutes: 0,
-      way: 'at_once',
-      paid: 'at_booking',
-      uses: 1,
-      position: 3,
-      room_ids: [],
-      staff: [{ person_id: 'per_2', own_product_id: null }],
-    },
-  };
   const sent = open('/settings/private', {
     ...answers,
     '/api/v1/places': { items: [bay, second] },
@@ -201,6 +203,71 @@ it('offers only prices that pay for it, everyone once, and keeps what a colleagu
       },
     },
   ]);
+});
+
+it('waits for everyone who can give it, so that nobody is left out by a slow answer', async () => {
+  const staff = [{ person_id: 'per_9', own_product_id: 'prd_1' }];
+  const gone: Schemas['OfficeOption'] = { ...option, option: { ...option.option, staff } };
+  const changed = {
+    ...answers,
+    '/api/v1/appointments/options/office': { items: [gone] },
+    '/api/v1/appointments/options/change': {},
+  };
+  open('/settings/private', { ...changed, '/api/v1/instructors/staff': refused('not_allowed') });
+  await press('Change: Massage, 45 minutes');
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  cleanup();
+
+  const sent = open('/settings/private', changed);
+  await press('Change: Massage, 45 minutes');
+  expect(await screen.findByLabelText('Someone who is no longer in the team')).toBeTruthy();
+  await press('Save');
+  expect(sent).toMatchObject([{ input: { option: { staff: [{ person_id: 'per_9' }] } } }]);
+});
+
+it('knows which visits pay for a session', () => {
+  const [line] = visit.coverage;
+  const named = (names: object): Schemas['ProductInfo'] => ({
+    ...visit,
+    coverage: line === undefined ? [] : [{ ...line, service_id: null, ...names }],
+  });
+  const own = { service_id: 'svc_2' };
+  const cases: [object, boolean, boolean][] = [
+    [{}, false, false],
+    [own, true, true],
+    [{ service_id: 'svc_1' }, false, false],
+    [{ service_id: 'svc_1', service_tag_id: 'tag_1' }, false, false],
+    [{ ...own, appointment_option_id: 'apo_2' }, false, false],
+    [{ appointment_option_id: 'apo_1' }, true, true],
+    [{ service_tag_id: 'tag_1' }, true, false],
+    [{ ...own, studio_id: 'stu_1' }, true, false],
+  ];
+  for (const [names, may, surely] of cases) {
+    expect(covers('svc_2', 'apo_1')(named(names))).toBe(may);
+    expect(surelyCovers('svc_2', 'apo_1')(named(names))).toBe(surely);
+  }
+});
+
+it('offers one tax for each name, as it is today', () => {
+  const rate = (tax_rate_id: string, name: string, from: string, until: string | null = null) => ({
+    ...tax,
+    tax_rate_id,
+    name,
+    from,
+    until,
+  });
+  const rates = [
+    rate('old', 'City', '2020-01-01'),
+    rate('now', 'City', '2027-01-01'),
+    rate('back', 'City', '2027-06-01', '2027-05-31'),
+    rate('first', 'Gone', '2020-01-01'),
+    rate('last', 'Gone', '2026-01-01', '2026-12-31'),
+    rate('soon', 'New', '2027-02-01'),
+    { ...rate('other', 'Else', '2020-01-01'), merchant_id: 'mer_2' },
+  ];
+  const offered = ratesOn(rates, 'mer_1', '2027-01-05').map(({ tax_rate_id }) => tax_rate_id);
+  expect(offered).toEqual(['now', 'soon']);
 });
 
 it('leaves what belongs to the whole business to whoever runs it', async () => {
@@ -323,6 +390,11 @@ it('does not lose a text whose title is missing', async () => {
   await type('Cómo lo llamas', 'Relevo');
   await type('Título · inglés', 'Waiver');
   await type('Texto · español', 'Participo bajo mi responsabilidad.');
+  await press('Agregar una pregunta');
+  await type('Qué preguntas · inglés', 'Any injury?');
+  await press('Guardar');
+  expect(await screen.findByText('Falta esto.')).toBeTruthy();
+  await type('Título · español', 'Relevo');
   await press('Guardar');
   expect(await screen.findByText('Falta esto.')).toBeTruthy();
   expect(sent).toEqual([]);
