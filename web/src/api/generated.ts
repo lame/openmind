@@ -1509,7 +1509,7 @@ export interface paths {
         };
         /**
          * The company
-         * @description The company's name, default language and look, with the version that its next change needs.
+         * @description The company's name, default language and look, with the version that its next change needs, and whether clients can book yet.
          */
         readonly get: operations["get_company"];
         readonly put?: never;
@@ -6456,6 +6456,8 @@ export interface components {
         readonly CompanyInfo: {
             readonly brand: components["schemas"]["Brand"];
             readonly default_language: string;
+            /** @description Who takes the money: one, or one for each owner in a franchise. */
+            readonly merchants: readonly components["schemas"]["MerchantInfo"][];
             readonly name: string;
             /**
              * Format: uint32
@@ -7543,6 +7545,13 @@ export interface components {
             readonly merchant_id: string;
             readonly merchant_name: string;
         };
+        readonly MerchantInfo: {
+            readonly merchant_id: string;
+            readonly name: string;
+            /** @description Clients can book only with one that is `live`. */
+            readonly state: components["schemas"]["MerchantState"];
+        };
+        readonly MerchantState: ("setup" | "live" | "paused") | "shadow";
         /** @description When someone does not come. */
         readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
         readonly MissingForm: {

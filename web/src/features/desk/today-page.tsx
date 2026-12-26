@@ -4,6 +4,7 @@ import { dayIn, dayText, later, timeText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
 import { can, useMe } from '../../parts/me.ts';
+import { NotLiveYet } from '../../parts/not-live.tsx';
 import { OwnStudio, type Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
@@ -29,6 +30,7 @@ export function TodayPage({ place, onGo }: Going) {
   const texts = useMessages().deskPage;
   return (
     <Page title={texts.title}>
+      <NotLiveYet />
       <OwnStudio
         chosen={place.studio}
         onPick={(studio) => {

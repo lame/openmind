@@ -3300,6 +3300,13 @@
           "default_language": {
             "type": "string"
           },
+          "merchants": {
+            "description": "Who takes the money: one, or one for each owner in a franchise.",
+            "items": {
+              "$ref": "#/components/schemas/MerchantInfo"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -3314,6 +3321,7 @@
           "name",
           "default_language",
           "brand",
+          "merchants",
           "version"
         ],
         "type": "object"
@@ -7052,6 +7060,44 @@
           "merchant_name"
         ],
         "type": "object"
+      },
+      "MerchantInfo": {
+        "properties": {
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MerchantState",
+            "description": "Clients can book only with one that is `live`."
+          }
+        },
+        "required": [
+          "merchant_id",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "MerchantState": {
+        "oneOf": [
+          {
+            "enum": [
+              "setup",
+              "live",
+              "paused"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "shadow",
+            "description": "Imported and followed, while the old system still runs the studio.",
+            "type": "string"
+          }
+        ]
       },
       "MissedRule": {
         "description": "When someone does not come.",
@@ -19051,7 +19097,7 @@
     },
     "/api/v1/company": {
       "get": {
-        "description": "The company's name, default language and look, with the version that its next change needs.",
+        "description": "The company's name, default language and look, with the version that its next change needs, and whether clients can book yet.",
         "operationId": "get_company",
         "responses": {
           "200": {

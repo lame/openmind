@@ -1,6 +1,6 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { dayIn, dayText, timeText, weekOf } from '../../domain/days.ts';
+import { dayIn, dayText, later, timeText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { WeekSteps } from '../../parts/week-of-studio.tsx';
@@ -20,7 +20,7 @@ export interface Search {
   readonly moving?: string;
 }
 
-/** The free times of a week, day by day. */
+/** The free times of seven days, day by day. */
 export function FreeTimes({
   search,
   day,
@@ -30,7 +30,7 @@ export function FreeTimes({
   isShown = () => true,
 }: {
   search: Search;
-  /** Any day of the week to show. Without it, this week. */
+  /** The first of the seven days to show. Without it, today. */
   day: string | undefined;
   onDay: (day: string | undefined) => void;
   onPick: (time: FreeTime) => void;
@@ -42,13 +42,14 @@ export function FreeTimes({
   const { now, timeZone } = usePlatform();
   const { studio } = search;
   const today = dayIn(studio.time_zone, now());
-  const days = weekOf(day ?? today);
-  const [monday = today, sunday = today] = [days[0], days[6]];
+  // From today and not from Monday: on a Saturday, most of the week is over.
+  const first = day ?? today;
+  const days = [0, 1, 2, 3, 4, 5, 6].map((place) => later(first, place));
   const reading = useRead('/api/v1/appointments/times', {
     studio_id: studio.studio_id,
     appointment_option_id: search.option,
-    from: monday,
-    to: sunday,
+    from: first,
+    to: later(first, 6),
     instructor_id: search.instructor,
     person_id: search.person,
     client_place_id: search.place,
@@ -60,7 +61,7 @@ export function FreeTimes({
         <Note>{messages.schedulePage.clock(studio.time_zone)}</Note>
       )}
       <Row>
-        <WeekSteps monday={monday} onGo={onDay}>
+        <WeekSteps first={first} onGo={onDay}>
           {null}
         </WeekSteps>
       </Row>

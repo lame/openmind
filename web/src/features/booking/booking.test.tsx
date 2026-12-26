@@ -462,3 +462,20 @@ it('says that forms and requests could not be read', async () => {
   expect(await alertText()).toBeTruthy();
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
 });
+
+it('has nothing to cancel once someone is checked in', async () => {
+  const coming = [{ ...visit, state: 'attended' }];
+  open('/bookings', { ...client, '/api/v1/me/bookings': { coming, past: [] } });
+  expect(await screen.findByText(/^Attended/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Cancel it/ })).toBeNull();
+});
+
+it('shows the free times of the seven days from today, also those of next week', async () => {
+  const late = free('09:00');
+  const monday = { ...late, when: { ...late.when, day: '2027-01-11' } };
+  open('/book?option=apo_1', {
+    ...client,
+    '/api/v1/appointments/times': { items: [monday], time_zone: 'America/New_York' },
+  });
+  expect(await screen.findByRole('button', { name: /9:00\sAM, Monday, January 11/ })).toBeTruthy();
+});
