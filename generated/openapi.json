@@ -1452,13 +1452,27 @@
             },
             "type": "array"
           },
+          "hours_version": {
+            "description": "To send when the hours are set. It differs once any of them does.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "rules": {
             "$ref": "#/components/schemas/TimeRules"
+          },
+          "rules_version": {
+            "description": "To send when the rules are set.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "hours",
-          "rules"
+          "hours_version",
+          "rules",
+          "rules_version"
         ],
         "type": "object"
       },
@@ -1562,13 +1576,18 @@
                 "type": "null"
               }
             ]
+          },
+          "waitlist_books": {
+            "description": "Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the\ntime in which a cancel is not free any more, they are asked first.",
+            "type": "boolean"
           }
         },
         "required": [
           "outlook",
           "passes",
           "cancel_until",
-          "late_cancel_costs_visit"
+          "late_cancel_costs_visit",
+          "waitlist_books"
         ],
         "type": "object"
       },
@@ -1891,11 +1910,18 @@
           },
           "option": {
             "$ref": "#/components/schemas/OptionPlan"
+          },
+          "version": {
+            "description": "As it was read. A change by someone else meanwhile is refused, not undone.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "appointment_option_id",
-          "option"
+          "option",
+          "version"
         ],
         "type": "object"
       },
@@ -3331,6 +3357,13 @@
           "default_language": {
             "type": "string"
           },
+          "merchants": {
+            "description": "Who takes the money: one, or one for each owner in a franchise.",
+            "items": {
+              "$ref": "#/components/schemas/MerchantInfo"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -3345,6 +3378,7 @@
           "name",
           "default_language",
           "brand",
+          "merchants",
           "version"
         ],
         "type": "object"
@@ -5031,6 +5065,21 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/ExperimentInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Family": {
+        "properties": {
+          "items": {
+            "description": "Whether the caller may book and pay for them stands with each.",
+            "items": {
+              "$ref": "#/components/schemas/Guardianship"
             },
             "type": "array"
           }
@@ -7350,6 +7399,44 @@
         ],
         "type": "object"
       },
+      "MerchantInfo": {
+        "properties": {
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MerchantState",
+            "description": "Clients can book only with one that is `live`."
+          }
+        },
+        "required": [
+          "merchant_id",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "MerchantState": {
+        "oneOf": [
+          {
+            "enum": [
+              "setup",
+              "live",
+              "paused"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "shadow",
+            "description": "Imported and followed, while the old system still runs the studio.",
+            "type": "string"
+          }
+        ]
+      },
       "MissedRule": {
         "description": "When someone does not come.",
         "oneOf": [
@@ -7961,11 +8048,18 @@
           },
           "option": {
             "$ref": "#/components/schemas/OptionPlan"
+          },
+          "version": {
+            "description": "To send with the next change. It differs once anything in it does.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "appointment_option_id",
-          "option"
+          "option",
+          "version"
         ],
         "type": "object"
       },
@@ -10967,10 +11061,18 @@
               "$ref": "#/components/schemas/ProductInfo"
             },
             "type": "array"
+          },
+          "sellers": {
+            "description": "Who can sell something new.",
+            "items": {
+              "$ref": "#/components/schemas/Seller"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "items"
+          "items",
+          "sellers"
         ],
         "type": "object"
       },
@@ -12268,6 +12370,13 @@
           "given_name": {
             "type": "string"
           },
+          "paid_from": {
+            "description": "Set while a visit of a standing time is not due yet: from then on it is taken from a pass.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "payment": {
             "$ref": "#/components/schemas/Payment"
           },
@@ -12666,6 +12775,27 @@
         ],
         "type": "string"
       },
+      "Seller": {
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`. All that they sell is in it.",
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "name",
+          "currency"
+        ],
+        "type": "object"
+      },
       "SendPostBack": {
         "additionalProperties": false,
         "properties": {
@@ -13036,12 +13166,19 @@
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "version": {
+            "description": "The `hours_version` as it was read. A change by someone else meanwhile is refused, not undone.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "studio_id",
           "person_id",
-          "hours"
+          "hours",
+          "version"
         ],
         "type": "object"
       },
@@ -13321,12 +13458,19 @@
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "version": {
+            "description": "The `rules_version` as it was read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
           "studio_id",
           "person_id",
-          "rules"
+          "rules",
+          "version"
         ],
         "type": "object"
       },
@@ -15087,6 +15231,10 @@
             "pattern": "^bkg_[0-9a-z]{26}$",
             "type": "string"
           },
+          "can_move": {
+            "description": "It is a private session that the client can still take to another free time.",
+            "type": "boolean"
+          },
           "cancel_until": {
             "type": "string"
           },
@@ -15112,6 +15260,13 @@
               "null"
             ]
           },
+          "paid_from": {
+            "description": "Set while a visit of a standing time is not due yet: from then on it is taken from a pass.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "payment": {
             "$ref": "#/components/schemas/Payment"
           },
@@ -15120,7 +15275,7 @@
             "type": "string"
           },
           "session_cancelled": {
-            "description": "The studio cancelled it.",
+            "description": "The studio cancelled it. A private session that the client cancelled is not.",
             "type": "boolean"
           },
           "session_id": {
@@ -15161,7 +15316,8 @@
           "state",
           "payment",
           "session_cancelled",
-          "cancel_until"
+          "cancel_until",
+          "can_move"
         ],
         "type": "object"
       },
@@ -16123,7 +16279,8 @@
                   }
                 ],
                 "person_id": "per_00000000010000000000000000",
-                "studio_id": "stu_00000000010000000000000000"
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
               },
               "schema": {
                 "$ref": "#/components/schemas/SetBookableHours"
@@ -16403,7 +16560,8 @@
                   ],
                   "uses": 1,
                   "way": "at_once"
-                }
+                },
+                "version": 1
               },
               "schema": {
                 "$ref": "#/components/schemas/ChangeAppointmentOption"
@@ -16853,7 +17011,8 @@
                   "notice_minutes": 720,
                   "start_every_minutes": 30
                 },
-                "studio_id": "stu_00000000010000000000000000"
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
               },
               "schema": {
                 "$ref": "#/components/schemas/SetTimeRules"
@@ -17093,6 +17252,20 @@
               "default": null,
               "description": "Only with them.",
               "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "moving",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "A private session of theirs that is to be moved. It stays with whoever it is with, and where\nit is, and its own time counts as free.",
+              "pattern": "^bkg_[0-9a-z]{26}$",
               "type": [
                 "string",
                 "null"
@@ -19415,7 +19588,7 @@
     },
     "/api/v1/company": {
       "get": {
-        "description": "The company's name, default language and look, with the version that its next change needs.",
+        "description": "The company's name, default language and look, with the version that its next change needs, and whether clients can book yet.",
         "operationId": "get_company",
         "responses": {
           "200": {
@@ -24062,6 +24235,35 @@
           }
         },
         "summary": "My bookings"
+      }
+    },
+    "/api/v1/me/family": {
+      "get": {
+        "description": "The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.",
+        "operationId": "get_my_family",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Family"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Those I look after"
       }
     },
     "/api/v1/me/forms": {

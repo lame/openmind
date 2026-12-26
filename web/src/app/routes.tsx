@@ -13,6 +13,8 @@ import {
 import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
+import type { Wish } from '../features/booking/private-page.tsx';
+import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
@@ -39,6 +41,12 @@ function NotHere() {
 const text = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
+/** How someone comes in without leaving the page. What waits for them is read again by itself. */
+const entry = {
+  signIn: <SignIn onDone={() => undefined} />,
+  name: <NameStep onDone={() => undefined} />,
+};
+
 /** Which studio and week, for the calendar and the page for everyone. */
 const readPlace = (search: Record<string, unknown>): Place => {
   const [studio, day] = [text(search['studio']), text(search['day'])];
@@ -54,13 +62,102 @@ const home = createRoute({
     return (
       <HomePage
         place={home.useSearch()}
+        entry={entry}
         onGo={(place) => void navigate({ to: '/', search: place })}
       />
     );
   },
 });
 
+const Visits = lazyRouteComponent(
+  () => import('../features/booking/visits-page.tsx'),
+  'VisitsPage',
+);
+/** The emails lead here. */
+const bookings = createRoute({
+  getParentRoute: () => root,
+  path: '/bookings',
+  component: () => <Visits entry={entry} />,
+});
+const readWish = (search: Record<string, unknown>): Wish => {
+  const option = text(search['option']);
+  return { ...readPlace(search), ...(option !== '' && { option }) };
+};
+const Private = lazyRouteComponent(
+  () => import('../features/booking/private-page.tsx'),
+  'PrivatePage',
+);
+const book = createRoute({
+  getParentRoute: () => root,
+  path: '/book',
+  validateSearch: readWish,
+  component: function BookRoute() {
+    const navigate = useNavigate();
+    return (
+      <Private
+        wish={book.useSearch()}
+        entry={entry}
+        onGo={(wish) => void navigate({ to: '/book', search: wish })}
+      />
+    );
+  },
+});
+
 // What only staff open is loaded only then.
+const Today = lazyRouteComponent(() => import('../features/desk/today-page.tsx'), 'TodayPage');
+const today = createRoute({
+  getParentRoute: () => root,
+  path: '/today',
+  validateSearch: (search: Record<string, unknown>): DeskPlace => {
+    const session = text(search['session']);
+    return { ...readPlace(search), ...(session !== '' && { session }) };
+  },
+  component: function TodayRoute() {
+    const navigate = useNavigate();
+    return (
+      <Today
+        place={today.useSearch()}
+        onGo={(place) => void navigate({ to: '/today', search: place })}
+      />
+    );
+  },
+});
+const PrivateDesk = lazyRouteComponent(
+  () => import('../features/desk/private-desk-page.tsx'),
+  'PrivateDeskPage',
+);
+const privateDesk = createRoute({
+  getParentRoute: () => root,
+  path: '/private',
+  validateSearch: readPlace,
+  component: function PrivateDeskRoute() {
+    const navigate = useNavigate();
+    return (
+      <PrivateDesk
+        studio={privateDesk.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/private', search: { studio } })}
+      />
+    );
+  },
+});
+const Courses = lazyRouteComponent(
+  () => import('../features/courses/courses-page.tsx'),
+  'CoursesPage',
+);
+const courses = createRoute({
+  getParentRoute: () => root,
+  path: '/courses',
+  validateSearch: readPlace,
+  component: function CoursesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Courses
+        studio={courses.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/courses', search: { studio } })}
+      />
+    );
+  },
+});
 const Calendar = lazyRouteComponent(
   () => import('../features/calendar/calendar-page.tsx'),
   'CalendarPage',
@@ -163,13 +260,7 @@ const consent = createRoute({
     };
   },
   component: function ConsentRoute() {
-    return (
-      <Consent
-        asked={consent.useSearch()}
-        signIn={<SignIn onDone={() => undefined} />}
-        name={<NameStep onDone={() => undefined} />}
-      />
-    );
+    return <Consent asked={consent.useSearch()} {...entry} />;
   },
 });
 
@@ -217,6 +308,30 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/offer-settings.tsx'),
       'OfferSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/private',
+    component: lazyRouteComponent(
+      () => import('../features/settings/private-settings.tsx'),
+      'PrivateSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/rules',
+    component: lazyRouteComponent(
+      () => import('../features/settings/rules-settings.tsx'),
+      'RulesSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/forms',
+    component: lazyRouteComponent(
+      () => import('../features/settings/forms-settings.tsx'),
+      'FormsSettings',
     ),
   }),
   createRoute({
@@ -393,6 +508,11 @@ const account = createRoute({
 
 const routeTree = root.addChildren([
   home,
+  bookings,
+  book,
+  today,
+  privateDesk,
+  courses,
   calendar,
   clients,
   client,

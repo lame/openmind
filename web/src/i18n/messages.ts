@@ -1,12 +1,18 @@
 import { account } from './texts/account.ts';
 import { backups } from './texts/backups.ts';
+import { booking } from './texts/booking.ts';
 import { clients } from './texts/clients.ts';
+import { courses } from './texts/courses.ts';
+import { desk } from './texts/desk.ts';
+import { forms } from './texts/forms.ts';
 import { general } from './texts/general.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { marketing } from './texts/marketing.ts';
+import { options } from './texts/options.ts';
 import { problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
 import { proposals } from './texts/proposals.ts';
+import { rules } from './texts/rules.ts';
 import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
@@ -25,6 +31,12 @@ const inOne = (language: AppLanguage) => ({
   backupsPage: backups[language],
   programsPage: programs[language],
   proposalsPage: proposals[language],
+  bookingPage: booking[language],
+  deskPage: desk[language],
+  coursesPage: courses[language],
+  optionsPage: options[language],
+  rulesPage: rules[language],
+  formsPage: forms[language],
   schedulePage: schedule[language],
   marketingPage: marketing[language],
   feedsPage: feedsPage[language],

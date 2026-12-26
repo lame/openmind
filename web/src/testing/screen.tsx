@@ -133,3 +133,11 @@ export async function press(name: string): Promise<void> {
 
 export const alertText = async (): Promise<string | null> =>
   (await screen.findByRole('alert')).textContent;
+
+/** The same, where the page behind a dialog has a button of that name too. */
+export async function pressLast(name: string): Promise<void> {
+  const last = (await screen.findAllByRole('button', { name })).at(-1);
+  if (last !== undefined) {
+    fireEvent.click(last);
+  }
+}

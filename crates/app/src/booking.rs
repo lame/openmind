@@ -119,6 +119,11 @@ impl Place {
         })
     }
 
+    /// The last moment to cancel for free.
+    pub fn cancel_until(&self) -> Timestamp {
+        self.rules.booking.cancel_until(self.session.slot.starts_at)
+    }
+
     /// The same, in one studio only.
     pub fn in_studio(
         id: &Id<Session>,

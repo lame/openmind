@@ -106,6 +106,11 @@ export function Item({ children, actions }: { children: ReactNode; actions?: Rea
   );
 }
 
+/** What someone wrote, with its lines and paragraphs. */
+export function Prose({ children }: { children: string }) {
+  return <p className={style['prose']}>{children}</p>;
+}
+
 export function Note({ children }: { children: ReactNode }) {
   return <p className={style['note']}>{children}</p>;
 }

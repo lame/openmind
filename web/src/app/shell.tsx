@@ -3,6 +3,7 @@ import { useRead } from '../api/hooks.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
 import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
+import { useOffer } from '../parts/company.ts';
 import { can, useMe } from '../parts/me.ts';
 import { useArrival } from './arrival.ts';
 import { Branded } from './branded.tsx';
@@ -18,17 +19,41 @@ function ToDecide() {
   return open === 0 ? null : <Link to="/proposals">{messages.proposalsPage.link(open)}</Link>;
 }
 
+/** Not shown where nobody gives private sessions. */
+function ToPrivate() {
+  const messages = useMessages();
+  const { outcome } = useRead('/api/v1/appointments/options/office');
+  const hasSome = outcome?.type === 'ok' && outcome.value.items.length > 0;
+  return hasSome ? <Link to="/private">{messages.deskPage.private}</Link> : null;
+}
+
+/** Not shown where nothing is joined as a whole. */
+function ToCourses() {
+  const messages = useMessages();
+  const { services } = useOffer();
+  const hasSome = services.some(({ kind }) => kind === 'course' || kind === 'workshop');
+  return hasSome ? <Link to="/courses">{messages.coursesPage.title}</Link> : null;
+}
+
 /** Where this person may go. */
 function Menu() {
   const messages = useMessages();
   const me = useMe();
   return (
     <>
-      {can(me, 'schedule.view') && <Link to="/calendar">{messages.schedulePage.title}</Link>}
+      {can(me, 'schedule.view') && (
+        <>
+          <Link to="/today">{messages.deskPage.title}</Link>
+          <ToPrivate />
+          <Link to="/calendar">{messages.schedulePage.title}</Link>
+          <ToCourses />
+        </>
+      )}
       {can(me, 'people.view') && <Link to="/clients">{messages.clientsPage.title}</Link>}
       {can(me, 'marketing.edit') && <Link to="/marketing">{messages.marketingPage.title}</Link>}
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
       {me != null && <ToDecide />}
+      {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       {me === null && <Link to="/sign-in">{messages.signIn}</Link>}
       {me != null && <Link to="/account">{messages.account}</Link>}
     </>

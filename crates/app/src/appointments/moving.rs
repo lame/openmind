@@ -4,17 +4,18 @@ use openmind_contract::appointments::{MoveAppointment, MoveAppointmentForClient}
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::appointment::{HeldAt, Way};
+use openmind_core::appointment::{DayRange, FreeTime, HeldAt, Way};
 use openmind_core::booking::BookingState;
-use openmind_core::id::{ClientPlace, Id, Person};
+use openmind_core::id::{Booking, ClientPlace, Id, Person};
 use openmind_core::schedule::{SessionState, Slot};
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::book::{at_any_time, example_time, staging};
-use super::times::{Search, check_shown, pick};
+use super::times::{Search, check_shown, find, pick};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::cancel::found;
 use crate::booking::{Place, leads_it, with_use_back, works_the_desk};
@@ -66,6 +67,29 @@ fn as_booked(option: OptionRow, session: &SessionRow) -> OptionRow {
 /// Where it stays when it is moved.
 fn at_home(session: &SessionRow) -> Option<&Id<ClientPlace>> {
     session.private.as_ref()?.home.as_ref()
+}
+
+/// The times to which a client can move a session, as `MoveAppointment` finds them.
+pub fn times_to_move(
+    booking: &Id<Booking>,
+    days: DayRange,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(StudioRow, Vec<FreeTime>), Stop> {
+    let row = found(booking, repos)?;
+    on_behalf_of(Some(&row.person), repos, ask)?;
+    let (place, option) = coming(&row, repos)?;
+    let home = home(&option, at_home(&place.session), &row.person, repos)?;
+    let search = Search {
+        option: &option,
+        studio: &place.studio,
+        with: Some(instructor(None, &place)?),
+        client: Some(&row.person),
+        own: Some(&place.session),
+        home: home.as_ref(),
+    };
+    let times = find(&search, days, repos, ask.now)?;
+    Ok((place.studio, times))
 }
 
 fn move_to(

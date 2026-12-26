@@ -1,6 +1,6 @@
 //! Who the company is.
 
-use openmind_contract::company::{ChangeCompany, CompanyChanged, CompanyInfo};
+use openmind_contract::company::{ChangeCompany, CompanyChanged, CompanyInfo, MerchantInfo};
 use openmind_contract::instance::{API, Brand, Instance};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
@@ -66,7 +66,7 @@ impl Query for GetCompany {
         name: "get_company",
         path: "/api/v1/company",
         title: "The company",
-        description: "The company's name, default language and look, with the version that its next change needs.",
+        description: "The company's name, default language and look, with the version that its next change needs, and whether clients can book yet.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadStudio),
     };
@@ -81,7 +81,14 @@ impl Query for GetCompany {
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<CompanyInfo, Stop> {
         let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
+        let merchants = repos.books().merchants()?.into_iter();
+        let merchants = merchants.map(|one| MerchantInfo {
+            merchant_id: one.id,
+            name: one.name,
+            state: one.state,
+        });
         Ok(CompanyInfo {
+            merchants: merchants.collect(),
             name: company.name,
             default_language: company.default_locale.as_str().to_owned(),
             brand: company.brand,

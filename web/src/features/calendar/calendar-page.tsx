@@ -6,12 +6,12 @@ import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
 import { can, useMe } from '../../parts/me.ts';
+import type { Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { type Place, StudioWeek, useWeek } from '../../parts/week-of-studio.tsx';
 import { Button, Page } from '../../ui/page.tsx';
 import type { Card } from '../../ui/week.tsx';
 import { NewDialog } from './new-dialog.tsx';
-import type { Studio } from './plan-fields.tsx';
 import { SessionDialog } from './session-dialog.tsx';
 
 type Session = Schemas['OfficeSession'];

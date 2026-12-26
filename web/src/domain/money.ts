@@ -6,6 +6,19 @@ export function moneyText(amount: number, currency: string | null, language: str
     return String(amount);
   }
   const look = new Intl.NumberFormat(language, { style: 'currency', currency });
-  const digits = look.resolvedOptions().maximumFractionDigits ?? 0;
-  return look.format(amount / 10 ** digits);
+  return look.format(amount / 10 ** digitsOf(currency));
+}
+
+const digitsOf = (currency: string): number =>
+  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+    .maximumFractionDigits ?? 0;
+
+/** What someone typed, such as "150" or "150.50" or "150,5", in the smallest unit. `null` for what is
+ * no amount, or has more digits than the currency. */
+export function amountOf(text: string, currency: string): number | null {
+  const [, whole, part = ''] = /^(\d{1,9})(?:[.,](\d{1,3}))?$/.exec(text.trim()) ?? [];
+  const digits = digitsOf(currency);
+  return whole === undefined || part.length > digits
+    ? null
+    : Number(whole + part.padEnd(digits, '0'));
 }

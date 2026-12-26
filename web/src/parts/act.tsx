@@ -1,16 +1,47 @@
 import { type ReactNode, useState } from 'react';
-import type { ActAnswer, ActInput, ActPath } from '../api/client.ts';
+import type { ActAnswer, ActInput, ActPath, Failure, Schemas } from '../api/client.ts';
 import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
 import { Failed, Form } from './form.tsx';
 
+type Wrong = readonly Schemas['FieldProblem'][];
+
+/** The same as the server would say it. */
+const wrongIn = (fields: Wrong): Failure => ({
+  type: 'problem',
+  problem: {
+    code: 'wrong_fields',
+    status: 422,
+    reference: '',
+    fields,
+  },
+});
+
+/** The server cannot read a larger one everywhere, and nothing here needs one. */
+const MOST = 65_535;
+const isWhole = (text: string): boolean => /^\d{1,9}$/.test(text) && Number(text) <= MOST;
+
+const wrongOnes = (typed: Typed, needs: readonly string[], misfits: readonly string[]): Wrong => {
+  const missing = needs.filter((field) => typed.text(field) === '');
+  return [
+    ...missing.map((field) => ({ field, code: 'missing' }) as const),
+    ...misfits
+      .filter((field) => !missing.includes(field))
+      .map((field) => ({ field, code: 'wrong_form' }) as const),
+  ];
+};
+
 /** A form that is one action, and nothing more. */
 export function ActForm<Path extends ActPath>({
   path,
   version = 0,
   read,
+  needs,
+  wholes = [],
+  misfits = () => [],
+  marks,
   submit,
   onDone,
   onTyped,
@@ -24,6 +55,17 @@ export function ActForm<Path extends ActPath>({
    */
   version?: number;
   read: (typed: Typed, version: number) => ActInput<Path>;
+  /** The names of the fields that may not stay empty. Without them, nothing is sent. */
+  needs?: (typed: Typed) => readonly string[];
+  /**
+   * Fields that need a whole number, which may be 0. A number that is no such thing is read as 0, and
+   * nobody would say so.
+   */
+  wholes?: readonly string[];
+  /** The names of filled fields that hold what the server could not even read. */
+  misfits?: (typed: Typed) => readonly string[];
+  /** Where to show what the server says about a field that is asked for under other names. */
+  marks?: Readonly<Record<string, readonly string[]>>;
   submit?: string;
   onDone?: (answer: ActAnswer<Path>) => void;
   onTyped?: () => void;
@@ -33,6 +75,7 @@ export function ActForm<Path extends ActPath>({
   const messages = useMessages();
   const [opened] = useState(version);
   const acting = useAct(path);
+  const [wrong, setWrong] = useState<Wrong>([]);
   const send = async (input: ActInput<Path>) => {
     const outcome = await acting.act(input);
     if (outcome.type === 'ok') {
@@ -41,9 +84,20 @@ export function ActForm<Path extends ActPath>({
   };
   return (
     <Form
-      acting={acting}
+      acting={wrong.length > 0 ? { busy: false, failure: wrongIn(wrong) } : acting}
       submit={submit ?? messages.save}
-      onSend={(typed) => void send(read(typed, opened))}
+      marks={marks}
+      onSend={(typed) => {
+        const found = wrongOnes(
+          typed,
+          needs?.(typed) ?? [],
+          misfits(typed).concat(wholes.filter((name) => !isWhole(typed.text(name)))),
+        );
+        setWrong(found);
+        if (found.length === 0) {
+          void send(read(typed, opened));
+        }
+      }}
       onTyped={onTyped}
       more={more}
     >
@@ -88,11 +142,14 @@ export function OpenForm({
   label,
   said,
   title = label,
+  isShow = false,
   children,
 }: {
   label: string;
   said?: string;
   title?: string;
+  /** It shows something, so there is nothing to cancel, only to close. */
+  isShow?: boolean;
   /** Gets how to close it, and a button that does. */
   children: (close: () => void, cancel: ReactNode) => ReactNode;
 }) {
@@ -103,7 +160,7 @@ export function OpenForm({
   };
   const cancel = (
     <Button quiet onPress={close}>
-      {messages.cancel}
+      {isShow ? messages.close : messages.cancel}
     </Button>
   );
   return (

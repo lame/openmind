@@ -27,8 +27,51 @@ export function CompanySettings() {
           {(company) => <CompanyForm company={company} />}
         </Shown>
       </Section>
+      <Shown reading={useRead('/api/v1/company')}>
+        {({ merchants }) => <Bookings merchants={merchants} />}
+      </Shown>
       {can(me, 'connections.edit') && <SignInServices />}
     </>
+  );
+}
+
+/** Whether clients can book, for each one who takes the money. */
+function Bookings({ merchants }: { merchants: readonly Schemas['MerchantInfo'][] }) {
+  const texts = useMessages().settingsPage;
+  return (
+    <Section title={texts.bookings}>
+      <List>
+        {merchants.map(({ merchant_id, name, state }) => (
+          <Item
+            key={merchant_id}
+            actions={state === 'setup' && <GoLive merchant_id={merchant_id} name={name} />}
+          >
+            {name}
+            <Note>{texts.merchantStates[state]}</Note>
+          </Item>
+        ))}
+      </List>
+    </Section>
+  );
+}
+
+function GoLive({ merchant_id, name }: { merchant_id: string; name: string }) {
+  const texts = useMessages().settingsPage;
+  return (
+    <OpenForm label={texts.goLive} title={name}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/company/go-live"
+          submit={texts.goLive}
+          read={() => ({ merchant_id })}
+          onDone={close}
+          more={cancel}
+        >
+          <p>{texts.goLiveWhy}</p>
+          <Note>{texts.showStudios}</Note>
+        </ActForm>
+      )}
+    </OpenForm>
   );
 }
 
