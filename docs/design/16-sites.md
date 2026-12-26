@@ -45,7 +45,7 @@ An order that costs nothing is paid at once and needs no box. What the box says 
 An origin check only stops browsers. Any program can write any origin. So it never replaces the limits for each network and address, or the check of who is asking.
 
 - An origin is listed whole, with `https`. No wildcard, no `null`, and no address that many customers of a builder share, such as the one Wix uses for its HTML box. Otherwise anybody's page there would count as the studio's.
-- **How we know a shared address:** the public suffix list (`crates/core/src/public_suffixes.txt`), and a short list of our own for the rest (`site.rs`). A site at such an address can still link and be returned to.
+- **How we know a shared address:** the public suffix list (`crates/core/src/public_suffixes.txt`), and a short list of our own for the rest (`site.rs`). Both are of the day they were taken and never whole: bring the first up to date with each release that touches sites. A website whose address turns out to be shared keeps working until it is changed. Then the address has to go. A site at such an address can still link and be returned to.
 - **Return addresses** are a second, weaker list: whole addresses that the hosted page may send someone back to with `back=`. It gives them no power to call. An address on neither list is ignored, and the person stays on the hosted page.
 - `localhost` is never listed. A try-out studio takes it by itself.
 - Adding an origin has the risk `Access`: an agent gives a link, and a person adds it.

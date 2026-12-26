@@ -11,30 +11,51 @@ use crate::agent::is_public_name;
 const ENDINGS: &str = include_str!("public_suffixes.txt");
 
 /// Addresses where the pages of many people stand side by side, and what is under them. A page
-/// there could be anybody's, such as one in the HTML box of a site builder. The other shared
-/// addresses are in [`ENDINGS`].
-const SHARED: [&str; 14] = [
+/// there could be anybody's, such as one in the HTML box of a site builder or in a storage bucket.
+/// The other shared addresses are in [`ENDINGS`]. No such list is ever whole, so the owner is told
+/// what listing an address means.
+const SHARED: [&str; 30] = [
+    "archive.org",
+    "backblazeb2.com",
     "cdn.shopify.com",
     "cdpn.io",
     "codepen.io",
+    "dweb.link",
     "filesusr.com",
+    "firebasestorage.googleapis.com",
+    "githack.com",
     "googleusercontent.com",
+    "htmlpreview.github.io",
+    "ipfs.io",
+    "jsbin.com",
+    "jsdelivr.net",
     "jsfiddle.net",
+    "jshell.net",
+    "oraclecloud.com",
     "parastorage.com",
+    "plnkr.co",
     "script.google.com",
     "sites.google.com",
     "static1.squarespace.com",
+    "storage.cloud.google.com",
+    "storage.googleapis.com",
+    "unpkg.com",
     "usrfiles.com",
+    "wasabisys.com",
     "wix.com",
     "wixstatic.com",
     "wsimg.com",
 ];
 
+/// Last parts of names that only one network knows, or that no browser opens over the usual net.
+const NOT_PUBLIC: [&str; 7] = ["arpa", "corp", "home", "invalid", "lan", "onion", "test"];
+
 const LONGEST_HOST: usize = 253;
 
 /// Where a page comes from, as a browser says it: `https://www.example.com`. Only one that belongs
-/// to somebody alone can be read from what a person typed. What was kept is taken as it is, because
-/// the list of endings may be a newer one by then.
+/// to somebody alone can be read from what a person typed. What was kept is taken as it is until
+/// someone changes the website: by then a newer list may say that its address is shared, and it has
+/// to go.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Origin(String);
@@ -71,7 +92,7 @@ impl FromStr for Origin {
         let (host, port) = rest.split_once(':').unwrap_or((rest, "443"));
         let good_port =
             port.parse::<u16>().is_ok_and(|number| number > 0) && !port.starts_with(['0', '+']);
-        if host.len() > LONGEST_HOST || !is_public_name(host) || !good_port {
+        if host.len() > LONGEST_HOST || !is_public(host) || !good_port {
             return Err(NotAnOrigin::WrongForm);
         }
         if is_shared(host) {
@@ -100,6 +121,12 @@ impl Origin {
 fn host_of(origin: &str) -> Option<&str> {
     let rest = origin.strip_prefix("https://")?;
     rest.split([':', '/']).next()
+}
+
+fn is_public(host: &str) -> bool {
+    let is_label = |label: &str| !label.starts_with('-') && !label.ends_with('-');
+    let last = host.rsplit('.').next().unwrap_or_default();
+    is_public_name(host) && !NOT_PUBLIC.contains(&last) && host.split('.').all(is_label)
 }
 
 fn is_shared(host: &str) -> bool {
@@ -194,6 +221,10 @@ mod tests {
             "https://127.0.0.1",
             "https://[::1]",
             "https://studio.local",
+            "https://router.home",
+            "https://studio.test",
+            "https://-a.example.com",
+            "https://a-.example.com",
             "https://estudioñ.example",
             "https://a..example",
             "https://example.com.",
@@ -214,6 +245,10 @@ mod tests {
             "https://filesusr.com",
             "https://editor.wix.com",
             "https://something.ck",
+            "https://storage.googleapis.com",
+            "https://f000.backblazeb2.com",
+            "https://raw.githack.com",
+            "https://web.archive.org",
         ] {
             assert_eq!(read(typed), Err(NotAnOrigin::Shared), "{typed}");
         }

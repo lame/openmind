@@ -91,7 +91,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 | Without sign-in | With a site session |
 |---|---|
 | Instance, studios, services, instructors, schedule, courses, products, booking rules | `sites/session/who`, `end`; `me/update` (the name) |
-| Private sessions: options and free times | Family, own bookings, passes, orders, memberships, requests, standing times: to read |
+| Private sessions: options and free times | Family, own bookings, passes, orders, memberships, requests, standing times: to read. Not which card is saved: a membership comes without it |
 | Snapshot, feeds, A/B tests, `sites/here`, enquiries | Booking: options, create, and cancel while that is free. A late cancel that costs a visit or a fee answers `on_our_pages_only` |
 | Videos: the list | Private sessions: book, move, ask, accept, withdraw. A visit at home, and one that needs a yes to charge a saved card later, answer `on_our_pages_only` |
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
@@ -345,7 +345,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 
 1. **Marks.** *Built.* Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
 2. **Sites.** *Built, without its screen.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
-3. **Site sessions.** The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for this kind of session in the one place where permissions are checked. Then the bad script of R7.
+3. **Site sessions.** The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for this kind of session in the one place where permissions are checked. Then the bad script of R7. Besides the marks it has to refuse, at `/bookings/cancel`, `/appointments/…` and requests, what costs something or is at a client's home, and leave the saved card out of `/me/memberships`. An instance with two addresses has to know which one is its own.
 4. **Kept places in the checkout.** `booking_id`, with the hold of section 2, and `site_data`.
 5. **The payment box,** with its ticket, saved cards by code, messages, policy and limits; `continue_outside`; the bad script tries to have a visitor pay into another account; the hosted page's links with `back`.
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. The local one needs the signed release of M5.
