@@ -140,7 +140,9 @@ const isOne = (all: readonly Line['state'][], state: Line['state']) => all.inclu
 
 /** Not after a late cancel: its bill is let go of, or paid. */
 const canUsePass = ({ payment, state, paid_from }: Line): boolean =>
-  (payment === 'bill' && state !== 'late_cancelled') || (payment === 'open' && paid_from == null);
+  payment === 'deposit' ||
+  (payment === 'bill' && state !== 'late_cancelled') ||
+  (payment === 'open' && paid_from == null);
 
 /** What is done less often. */
 function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) {

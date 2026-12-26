@@ -31,10 +31,8 @@ fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
     match (paid, row.state) {
         (PaidWith::Pass, _) => Payment::Pass,
         (PaidWith::Bill, _) => Payment::Bill,
-        (PaidWith::Deposit, BookingState::Held | BookingState::Booked | BookingState::Attended) => {
-            Payment::Deposit
-        }
-        // What was kept is all that they pay.
+        (PaidWith::Deposit, BookingState::Held | BookingState::Booked) => Payment::Deposit,
+        // What was kept is all that they pay. Once they came, there is a bill for the rest, if any.
         (PaidWith::Order | PaidWith::Deposit, _) => Payment::Order,
         (PaidWith::Nothing, BookingState::Held | BookingState::Booked | BookingState::Attended) => {
             Payment::Open

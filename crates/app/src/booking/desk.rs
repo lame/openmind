@@ -23,7 +23,7 @@ use super::{
     Guest, Place, book, end, later, leads_it, sees_who_comes, step, waitlist, works_the_desk,
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
-use crate::deposits::{ask_for_the_rest, no_rest, or_kept};
+use crate::deposits::{ask_for_the_rest, is_there_after_all, not_there, or_kept};
 use crate::passes;
 
 /// A booking in this studio, with its session.
@@ -163,8 +163,12 @@ impl Command for CheckIn {
         if is_settled(&place, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
+        let was_missing = row.state == BookingState::NoShow;
         let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
         take_again(&row, &place, repos, ask)?;
+        if was_missing {
+            is_there_after_all(&row.id, repos)?;
+        }
         ask_for_the_rest(&row, &place, repos, ask)?;
         Ok(Done {})
     }
@@ -200,7 +204,7 @@ impl Command for UndoCheckIn {
             return Err(ProblemCode::NotOpen.into());
         }
         let row = step(row, BookingEvent::CheckInUndone, None, repos, ask)?;
-        no_rest(&row.id, repos, ask)?;
+        not_there(&row, &place, repos, ask)?;
         Ok(Done {})
     }
 }

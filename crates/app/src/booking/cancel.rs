@@ -48,11 +48,7 @@ pub fn cancel(
         telling::of_booking(&row, BookingNews::Cancelled, repos, ask)?;
     }
     if row.state == BookingState::LateCancelled {
-        let has_deposit = place
-            .option
-            .as_ref()
-            .is_some_and(|one| one.deposit.is_some());
-        if is_kept && !has_deposit {
+        if is_kept {
             // The desk has a day to let it pass before they hear of a bill.
             bill(&row, place, after(ask.now, TO_SET_RIGHT), repos, ask)?;
         }

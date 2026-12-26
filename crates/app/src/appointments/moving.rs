@@ -19,6 +19,7 @@ use super::times::{Search, check_shown, find, pick};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::cancel::found;
 use crate::booking::{Place, leads_it, with_use_back, works_the_desk};
+use crate::deposits::deposit_of;
 use crate::family::on_behalf_of;
 use crate::homes::home;
 use crate::places::kept;
@@ -123,6 +124,10 @@ fn check_pass(row: &BookingRow, moved: &Place, repos: &dyn Repos) -> Result<(), 
     let Some(held) = repos.passes().used_by(&row.id)? else {
         return Ok(());
     };
+    if deposit_of(&row.id, repos)?.is_some() {
+        // Its pass is for this booking alone, on whatever day that is.
+        return Ok(());
+    }
     let pass = repos.passes().get(&held.pass)?;
     let pass = pass.ok_or(ProblemCode::NotFound)?;
     let session = moved.facts();

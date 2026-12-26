@@ -1,18 +1,22 @@
 //! Deposits for private sessions: what is owed when, and what goes back.
 
-use openmind_contract::appointments::OptionPlan;
+use openmind_contract::appointments::{MoveAppointmentForClient, OptionPlan};
 use openmind_contract::bookings::{
     BookingMade, CancelBooking, CheckIn, ForgiveBooking, MarkNoShow, Payment, UndoCheckIn, UsePass,
 };
-use openmind_contract::sales::{DeskPayment, DeskTender, LetBillGo, PaySale};
+use openmind_contract::sales::{
+    DeskPayment, DeskTender, GetOrder, LetBillGo, OrderInfo, PaySale, RefundOrder,
+};
 use openmind_core::appointment::{Deposit, DepositKept, PaidWhen};
+use openmind_core::order::{AfterRefund, BackTo};
 
 use super::bills::{LATER, NEXT_DAY, Room};
 use super::booking::FLO;
 use super::cards::buying::{Shop, minutes};
 use super::office::ANA;
-use super::private::{NINE, Private};
+use super::private::{ELEVEN, NINE, Private};
 use super::products::cents;
+use super::schedule::pairs;
 use super::second_factor::read;
 use super::telling::give_addresses;
 use super::*;
@@ -66,6 +70,20 @@ impl Room {
     fn comes(&mut self) {
         self.at(DURING);
         self.act(&CheckIn {
+            studio_id: id(1),
+            booking_id: self.booking.clone(),
+        });
+    }
+
+    fn is_missing(&self) {
+        self.act(&MarkNoShow {
+            studio_id: id(1),
+            booking_id: self.booking.clone(),
+        });
+    }
+
+    fn was_not_there(&self) {
+        self.act(&UndoCheckIn {
             studio_id: id(1),
             booking_id: self.booking.clone(),
         });
@@ -329,4 +347,97 @@ fn a_deposit_needs_its_amount_and_nothing_else_has_one() {
         let fields = super::office::wrong(private.change(plan));
         assert_eq!(fields[0].0, "option.deposit");
     }
+}
+
+#[test]
+fn who_was_missing_pays_no_more_than_the_deposit() {
+    for (kept, is_paid, earned) in [
+        (DepositKept::Never, true, 0),
+        (DepositKept::Never, false, 0),
+        (DepositKept::LateOrNoShow, true, -3_000),
+    ] {
+        let mut room = booked(kept);
+        if is_paid {
+            room.pays();
+        }
+        room.at(DURING);
+        room.is_missing();
+        room.comes_to(NEXT_DAY);
+        assert_eq!((room.owes(), room.books()), (vec![], [0, 0, earned]));
+    }
+}
+
+#[test]
+fn undoing_a_check_in_asks_for_the_deposit_again() {
+    let mut room = booked(DepositKept::LateOrNoShow);
+    room.comes();
+    assert_eq!(room.owes(), [9_000]);
+    room.was_not_there();
+    assert_eq!(
+        (room.owes(), room.books()),
+        (vec![3_000], [3_000, -3_000, 0])
+    );
+    room.comes();
+    assert_eq!(room.owes(), [9_000]);
+}
+
+#[test]
+fn who_was_missing_and_came_after_all_pays_all_of_it() {
+    for is_paid in [false, true] {
+        let mut room = booked(DepositKept::Never);
+        if is_paid {
+            room.pays();
+        }
+        room.at(DURING);
+        room.is_missing();
+        assert_eq!(room.owes(), Vec::<i64>::new());
+        room.comes();
+        room.comes_to(NEXT_DAY);
+        assert_eq!(
+            (room.owes(), room.books()),
+            (vec![9_000], [9_000, 0, -9_000])
+        );
+    }
+}
+
+#[test]
+fn a_late_cancel_is_billed_if_nobody_was_asked_for_a_deposit() {
+    let mut room = Room::booked(FLO, (PaidWhen::After, None));
+    let with_deposit = plan(&room.private, 3_000, DepositKept::Never);
+    assert!(room.private.change(with_deposit).is_ok());
+    room.cancels_late();
+    assert_eq!(room.owes(), [9_000]);
+}
+
+#[test]
+fn a_session_with_a_deposit_can_be_moved() {
+    let room = booked(DepositKept::LateOrNoShow);
+    room.pays();
+    room.act(&MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: room.booking.clone(),
+        starts_at: ELEVEN.parse().unwrap(),
+        instructor_id: None,
+    });
+    assert_eq!(room.payment(FLO), Payment::Deposit);
+}
+
+#[test]
+fn a_deposit_that_staff_paid_back_leaves_the_rest_to_pay() {
+    let mut room = booked(DepositKept::LateOrNoShow);
+    let bill = room.bills(FLO).remove(0);
+    room.pays();
+    let asked = format!("order_id={}", bill.order_id);
+    let order: OrderInfo = read(room.office().ask::<GetOrder>(ANA, pairs(&asked)));
+    room.act(&RefundOrder {
+        order_id: bill.order_id,
+        order_line_id: Some(order.lines[0].order_line_id.clone()),
+        payment_id: order.payments[0].payment_id.clone(),
+        amount: cents(3_000),
+        back_to: BackTo::Original,
+        after: AfterRefund::Keeps,
+        reason: "A gift".to_owned(),
+    });
+    room.comes();
+    assert_eq!(room.owes(), [6_000]);
 }
