@@ -207,6 +207,40 @@ it('says what would be sold, for how much and to whom', async () => {
   });
 });
 
+it('says when someone can be booked and how', async () => {
+  const anyone = 'per_00000000010000000000000000';
+  const changes = [
+    change('set_bookable_hours', {
+      person_id: anyone,
+      hours: [
+        { on: { type: 'every', weekday: 'monday' }, from: '09:30', until: '12:00', open: true },
+        { on: { type: 'only', day: '2027-01-05' }, from: '10:00', until: '11:00', open: false },
+      ],
+    }),
+    change('change_appointment_option', { way: 'ask_first', paid: 'after', held_at: 'online' }),
+  ];
+  const names = { [anyone]: 'Cy' };
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes, names } });
+  const hours = within(await screen.findByRole('region', { name: /^1\./ }));
+  const texts = (of: typeof hours) => of.getAllByRole('definition').map((one) => one.textContent);
+  expect(texts(hours)).toEqual([
+    'Cy',
+    'Every week',
+    'Monday',
+    '9:30 AM',
+    '12:00 PM',
+    'Yes',
+    'One day',
+    'January 5, 2027',
+    '10:00 AM',
+    '11:00 AM',
+    'No',
+  ]);
+  expect(hours.getAllByRole('term').map((term) => term.textContent)).toContain('From (1)');
+  const option = within(screen.getByRole('region', { name: /^2\./ }));
+  expect(texts(option)).toEqual(['Asks first', 'At the session', 'Online']);
+});
+
 it('has words for every change that can be proposed', () => {
   const named = Object.keys(messagesIn('en').proposalsPage.actions);
   const own = ['propose_changes', 'apply_changes', 'refuse_changes'];

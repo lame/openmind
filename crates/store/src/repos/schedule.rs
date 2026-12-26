@@ -2,13 +2,16 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_core::appointment::Around;
+use openmind_core::busy::Interval;
 use openmind_core::id::{Id, Series, Session, Studio};
 use openmind_core::schedule::{Changed, Days, Rule, SessionState, Slot};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::schedule::{
-    InSeries, Profile, Resource, ScheduleRepo, SeriesRow, SessionRow, StaffName, Staging, UsedBy,
+    InSeries, Private, Profile, Resource, ScheduleRepo, SeriesRow, SessionRow, StaffName, Staging,
+    UsedBy,
 };
 
 use super::SqlRepos;
@@ -45,6 +48,25 @@ fn series(row: &dyn Row) -> Result<SeriesRow, DbFault> {
     })
 }
 
+fn private(row: &dyn Row) -> Result<Option<Private>, DbFault> {
+    let Some(option) = maybe_parsed(row, "appointment_option_id")? else {
+        return Ok(None);
+    };
+    let around = Around {
+        before: number(row, "before_minutes")?,
+        after: number(row, "after_minutes")?,
+    };
+    Ok(Some(Private { option, around }))
+}
+
+/// As it is stored.
+pub(super) fn named(resource: Resource<'_>) -> (&'static str, &str) {
+    match resource {
+        Resource::Room(room) => ("room", room.as_str()),
+        Resource::Person(person) => ("person", person.as_str()),
+    }
+}
+
 pub(super) fn session(row: &dyn Row) -> Result<SessionRow, DbFault> {
     let series = maybe_parsed(row, "series_id")?;
     let day = maybe_parsed(row, "series_on")?;
@@ -62,6 +84,7 @@ pub(super) fn session(row: &dyn Row) -> Result<SessionRow, DbFault> {
             ends_at: time(row, "ends_at")?,
         },
         staging: staging(row)?,
+        private: private(row)?,
         state: chosen(row, "state")?,
         changed: Changed::from_bits(number(row, "changed_fields")?),
         cancelled_reason: row.maybe_text("cancelled_reason")?,
@@ -98,6 +121,7 @@ impl<S: Sql> SqlRepos<'_, S> {
         let room = staging.room.as_ref().map(|room| ("room", room.as_str()));
         let person = staging.instructor.as_ref();
         let person = person.map(|person| ("person", person.as_str()));
+        let needed = session.needed();
         for (kind, resource) in [room, person].into_iter().flatten() {
             self.0.run(
                 "INSERT INTO allocations (allocation_id, resource_kind, resource_id, starts_at,
@@ -107,8 +131,8 @@ impl<S: Sql> SqlRepos<'_, S> {
                     session.id.as_str().into(),
                     kind.into(),
                     resource.into(),
-                    at(session.slot.starts_at),
-                    at(session.slot.ends_at),
+                    at(needed.start),
+                    at(needed.end),
                 ],
             )?;
         }
@@ -217,10 +241,12 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         let found = self.0.rows(
             "SELECT s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
                s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
-               s.state, s.changed_fields, s.cancelled_reason, s.version,
+               s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
+               o.before_minutes, o.after_minutes,
                (SELECT person_id FROM session_staff AS t
                 WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM sessions AS s WHERE s.session_id = ?",
+             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)
+             WHERE s.session_id = ?",
             &[id.as_str().into()],
             session,
         )?;
@@ -236,10 +262,11 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         self.0.rows(
             "SELECT s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
                s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
-               s.state, s.changed_fields, s.cancelled_reason, s.version,
+               s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
+               o.before_minutes, o.after_minutes,
                (SELECT person_id FROM session_staff AS t
                 WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM sessions AS s
+             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)
              WHERE s.studio_id = ? AND s.local_on BETWEEN ? AND ?
              ORDER BY s.local_on, s.starts_at, s.session_id",
             &[studio.as_str().into(), text(from), text(to)],
@@ -251,10 +278,12 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         self.0.rows(
             "SELECT s.session_id, s.service_id, s.studio_id, s.series_id, s.series_on, s.room_id,
                s.starts_at, s.ends_at, s.local_on, s.local_time, s.capacity, s.online_capacity,
-               s.state, s.changed_fields, s.cancelled_reason, s.version,
+               s.state, s.changed_fields, s.cancelled_reason, s.version, s.appointment_option_id,
+               o.before_minutes, o.after_minutes,
                (SELECT person_id FROM session_staff AS t
                 WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id
-             FROM sessions AS s WHERE s.series_id = ? AND s.series_on >= ?
+             FROM sessions AS s LEFT JOIN appointment_options AS o USING (appointment_option_id)
+             WHERE s.series_id = ? AND s.series_on >= ?
              ORDER BY s.series_on",
             &[series.as_str().into(), text(from)],
             session,
@@ -266,8 +295,10 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO sessions (session_id, service_id, studio_id, series_id, series_on,
                room_id, starts_at, ends_at, local_on, local_time, capacity, online_capacity,
-               state, changed_fields, place, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'studio', ?)",
+               state, changed_fields, appointment_option_id, place, version)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
+               coalesce((SELECT place FROM appointment_options WHERE appointment_option_id = ?15),
+                 'studio'), ?16)",
             &[
                 new.id.as_str().into(),
                 new.service.as_str().into(),
@@ -283,6 +314,7 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
                 i64::from(new.staging.online_capacity).into(),
                 word(&new.state)?,
                 i64::from(new.changed.bits()).into(),
+                id_of(new.private.as_ref().map(|private| &private.option)),
                 i64::from(new.version).into(),
             ],
         )?;
@@ -344,13 +376,10 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
     fn holder(
         &self,
         resource: Resource<'_>,
-        slot: &Slot,
+        needed: Interval,
         own: &Id<Session>,
     ) -> Result<Option<String>, DbFault> {
-        let (kind, id) = match resource {
-            Resource::Room(room) => ("room", room.as_str()),
-            Resource::Person(person) => ("person", person.as_str()),
-        };
+        let (kind, id) = named(resource);
         // A calendar elsewhere only warns, so it is left out.
         let found = self.0.rows(
             "SELECT holder_id FROM allocations
@@ -360,8 +389,8 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
             &[
                 kind.into(),
                 id.into(),
-                at(slot.starts_at),
-                at(slot.ends_at),
+                at(needed.start),
+                at(needed.end),
                 own.as_str().into(),
             ],
             |row| row.text("holder_id"),

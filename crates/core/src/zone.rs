@@ -40,12 +40,24 @@ impl Zone {
         self.0.to_datetime(at).date()
     }
 
+    /// What this clock shows at an instant.
+    pub fn time(&self, at: Timestamp) -> Time {
+        self.0.to_datetime(at).time()
+    }
+
     /// The first instant of a day. Where the clock skips midnight, that is a little later.
     pub fn start_of(&self, day: Date) -> Option<Timestamp> {
         let midnight = self
             .0
             .to_ambiguous_timestamp(day.to_datetime(Time::midnight()));
         midnight.compatible().ok()
+    }
+
+    /// When this clock is past a time of a day. A skipped time is over as soon as the clock jumps
+    /// over it, and one that is shown twice only after the second.
+    pub fn end_at(&self, day: Date, time: Time) -> Option<Timestamp> {
+        let end = self.0.to_ambiguous_timestamp(day.to_datetime(time));
+        end.later().ok()
     }
 
     /// The next time this clock shows three at night, when a studio is asleep. On a night that

@@ -484,6 +484,7 @@ CREATE TABLE availability (
   open INTEGER NOT NULL CHECK (open IN (0,1)),
   CHECK ((weekday IS NULL) <> (on_day IS NULL))
 ) STRICT;
+CREATE INDEX availability_resource ON availability (resource_kind, resource_id);
 
 ---------------------------------------------------------------- private sessions (section 18)
 -- What can be booked: "60 minutes, one person, at the studio". Each option is sold by its own product.

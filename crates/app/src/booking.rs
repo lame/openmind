@@ -6,6 +6,8 @@ use std::num::NonZeroU16;
 use jiff::Timestamp;
 use openmind_contract::problem::{Param, ProblemCode};
 use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::appointment::PaidWhen;
+use openmind_core::booking::policy::{BookingPolicy, WaitlistRule, WithoutPass};
 use openmind_core::booking::{
     Attendance, BookingAsk, BookingEvent, BookingFacts, BookingPlan, BookingRefusal, BookingState,
     CanWait, Ended, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
@@ -18,6 +20,7 @@ use openmind_core::product::SessionToCover;
 use openmind_core::schedule::SessionState;
 use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
+use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::jobs::JobName;
@@ -50,6 +53,23 @@ pub struct Place {
     /// Only a live studio moves people by itself, or lets clients book.
     pub live: Option<LiveMerchant>,
     pub live_from: Option<Timestamp>,
+    /// What was booked, for a private session.
+    pub option: Option<OptionRow>,
+}
+
+/// A private session follows the hours of its instructor, not the days on which classes open, and
+/// nobody waits for one.
+fn policy_of(option: &OptionRow, studio: BookingPolicy) -> BookingPolicy {
+    BookingPolicy {
+        opens_days: u16::MAX,
+        closes_minutes: 0,
+        waitlist: WaitlistRule::Off,
+        without_pass: match option.paid {
+            PaidWhen::AtBooking => WithoutPass::Refuse,
+            PaidWhen::After => WithoutPass::AtDesk,
+        },
+        ..studio
+    }
 }
 
 impl Place {
@@ -64,7 +84,14 @@ impl Place {
         let studio = studios.find(|studio| studio.id == session.studio);
         let studio = studio.ok_or(ProblemCode::NotFound)?;
         let rules = repos.places().rules(&studio.id)?;
-        let rules = rules.ok_or(ProblemCode::NotFound)?;
+        let mut rules = rules.ok_or(ProblemCode::NotFound)?;
+        let option = match &session.private {
+            Some(private) => repos.appointments().option(&private.option)?,
+            None => None,
+        };
+        if let Some(option) = &option {
+            rules.booking = policy_of(option, rules.booking);
+        }
         let mut merchants = repos.books().merchants()?.into_iter();
         let merchant = merchants.find(|merchant| merchant.id == rules.merchant);
         let merchant = merchant.ok_or(DbFault::Corrupt {
@@ -74,6 +101,7 @@ impl Place {
             session,
             studio,
             rules,
+            option,
             state: merchant.state,
             live_from: merchant.live_from,
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
@@ -115,7 +143,7 @@ impl Place {
     }
 
     /// While the old system still runs the studio, its bookings are only followed.
-    fn check_ours(&self) -> Result<(), Stop> {
+    pub fn check_ours(&self) -> Result<(), Stop> {
         match self.state {
             MerchantState::Shadow => Err(ProblemCode::NotLive.into()),
             MerchantState::Setup | MerchantState::Live | MerchantState::Paused => Ok(()),
@@ -135,12 +163,15 @@ impl Place {
             cover: SessionToCover {
                 service: row.service.clone(),
                 tags: std::collections::BTreeSet::new(),
-                option: None,
+                option: self.option.as_ref().map(|option| option.id.clone()),
                 studio: row.studio.clone(),
                 course: None,
                 local_on: row.slot.day,
             },
-            uses: NonZeroU16::MIN,
+            uses: self
+                .option
+                .as_ref()
+                .map_or(NonZeroU16::MIN, |option| option.uses),
         }
     }
 
@@ -218,7 +249,18 @@ fn late_use(
     person: &Id<Person>,
     repos: &dyn Repos,
 ) -> Result<Option<LateUse>, DbFault> {
-    for row in repos.bookings().late(&place.session.id, Some(person))? {
+    let session = &place.session;
+    let rows = match &session.private {
+        None => repos.bookings().late(&session.id, Some(person))?,
+        // Its session went with the booking, so the same time is another session now.
+        Some(private) => {
+            let starts_at = session.slot.starts_at;
+            repos
+                .bookings()
+                .late_at(&private.option, starts_at, person)?
+        }
+    };
+    for row in rows {
         if let Some(held) = repos.passes().used_by(&row.id)? {
             return Ok(Some((row.id, held)));
         }
@@ -226,7 +268,7 @@ fn late_use(
     Ok(None)
 }
 
-fn with_use_back(pass: &PassFacts, held: &HeldUse) -> Result<PassFacts, DbFault> {
+pub fn with_use_back(pass: &PassFacts, held: &HeldUse) -> Result<PassFacts, DbFault> {
     let value_left = Cents::sum([pass.value_left, held.value]);
     Ok(PassFacts {
         left: match pass.left {
@@ -309,13 +351,14 @@ fn refused(why: &BookingRefusal) -> Refusal {
 }
 
 /// Who gets a place, and who made the booking.
-struct Guest<'a> {
-    person: &'a Id<Person>,
-    source: BookingSource,
+#[derive(Clone, Copy, Debug)]
+pub struct Guest<'a> {
+    pub person: &'a Id<Person>,
+    pub source: BookingSource,
 }
 
 /// Books, joins the line or takes an offer. Someone who has a booking keeps it.
-fn book(
+pub fn book(
     place: &Place,
     guest: &Guest<'_>,
     asked: &BookingAsk,
@@ -475,7 +518,7 @@ fn end(row: BookingRow, ended: Ended, repos: &dyn Repos, ask: &Ask<'_>) -> Resul
 }
 
 /// Books and cancels for clients of this studio.
-fn works_the_desk(studio: &Id<Studio>) -> Need {
+pub fn works_the_desk(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::BookingsEdit, Scope::Studio(studio.clone()))
 }
 
@@ -489,7 +532,7 @@ fn sees_who_comes(studio: &Id<Studio>) -> Need {
 }
 
 /// An instructor sees and checks in the people of their own sessions, not of others.
-fn leads_it(place: &Place, ask: &Ask<'_>) -> Result<(), Stop> {
+pub fn leads_it(place: &Place, ask: &Ask<'_>) -> Result<(), Stop> {
     if place.session.staging.instructor.as_ref() == ask.person().ok() {
         return Ok(());
     }

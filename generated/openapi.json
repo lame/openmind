@@ -310,6 +310,112 @@
         ],
         "type": "object"
       },
+      "AppointmentOptionCreated": {
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointment_option_id"
+        ],
+        "type": "object"
+      },
+      "AppointmentOptionInfo": {
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OptionCopy"
+            },
+            "type": "object"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "held_at": {
+            "$ref": "#/components/schemas/HeldAt"
+          },
+          "instructors": {
+            "description": "Those that the company shows.",
+            "items": {
+              "$ref": "#/components/schemas/OptionInstructor"
+            },
+            "type": "array"
+          },
+          "minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/PaidWhen"
+          },
+          "people_max": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "price": {
+            "description": "What everyone pays now for the whole session.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "uses": {
+            "description": "Visits it takes from a pass.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "way": {
+            "$ref": "#/components/schemas/Way"
+          }
+        },
+        "required": [
+          "appointment_option_id",
+          "service_id",
+          "copy",
+          "minutes",
+          "people_max",
+          "held_at",
+          "way",
+          "paid",
+          "uses",
+          "currency",
+          "instructors"
+        ],
+        "type": "object"
+      },
+      "AppointmentOptions": {
+        "description": "What clients can book or ask for.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AppointmentOptionInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ApprovePost": {
         "additionalProperties": false,
         "description": "Approves the words as they are, and plans the post.",
@@ -339,6 +445,20 @@
         "required": [
           "post_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "ArchiveAppointmentOption": {
+        "additionalProperties": false,
+        "description": "It can no longer be booked. What is booked stays.",
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "appointment_option_id"
         ],
         "type": "object"
       },
@@ -764,6 +884,103 @@
           }
         ]
       },
+      "BookAppointment": {
+        "additionalProperties": false,
+        "description": "Books a free time. The session and its place are made together, or not at all.",
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "instructor_id": {
+            "default": null,
+            "description": "Nothing means anyone who is free.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pass_id": {
+            "default": null,
+            "description": "Without it, the best one.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "default": null,
+            "description": "Someone the caller looks after. Without it, the caller.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "appointment_option_id",
+          "starts_at"
+        ],
+        "type": "object"
+      },
+      "BookAppointmentForClient": {
+        "additionalProperties": false,
+        "description": "The same for a client, at any time that the instructor and a room are free.",
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "instructor_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "pass_id": {
+            "default": null,
+            "description": "Without it, the best one. Without any pass, they pay at the session.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pays_at_desk": {
+            "default": false,
+            "description": "Leave their passes alone.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "appointment_option_id",
+          "starts_at",
+          "instructor_id",
+          "person_id"
+        ],
+        "type": "object"
+      },
       "BookForClient": {
         "additionalProperties": false,
         "description": "Books a place for a client.",
@@ -863,6 +1080,24 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "BookableHours": {
+        "properties": {
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/OpenHours"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/TimeRules"
+          }
+        },
+        "required": [
+          "hours",
+          "rules"
         ],
         "type": "object"
       },
@@ -1156,6 +1391,24 @@
         "required": [
           "studio_id",
           "session_id"
+        ],
+        "type": "object"
+      },
+      "ChangeAppointmentOption": {
+        "additionalProperties": false,
+        "description": "Replaces all of it. What is booked stays as it was booked.",
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "option": {
+            "$ref": "#/components/schemas/OptionPlan"
+          }
+        },
+        "required": [
+          "appointment_option_id",
+          "option"
         ],
         "type": "object"
       },
@@ -2466,7 +2719,7 @@
       },
       "CoverageLine": {
         "additionalProperties": false,
-        "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+        "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.\nA private session is covered only by a line that names its service, a tag of it, or its option.",
         "properties": {
           "appointment_option_id": {
             "default": null,
@@ -2535,6 +2788,18 @@
           "name",
           "scopes",
           "days"
+        ],
+        "type": "object"
+      },
+      "CreateAppointmentOption": {
+        "additionalProperties": false,
+        "properties": {
+          "option": {
+            "$ref": "#/components/schemas/OptionPlan"
+          }
+        },
+        "required": [
+          "option"
         ],
         "type": "object"
       },
@@ -3717,6 +3982,49 @@
         ],
         "type": "object"
       },
+      "FreeTimeInfo": {
+        "properties": {
+          "instructor_id": {
+            "description": "Who it would be with, if the company shows them.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "way": {
+            "$ref": "#/components/schemas/Way",
+            "description": "`ask_first` when this time can only be asked for."
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "when",
+          "way"
+        ],
+        "type": "object"
+      },
+      "FreeTimes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FreeTimeInfo"
+            },
+            "type": "array"
+          },
+          "time_zone": {
+            "description": "The studio's clock, which every `when` is of.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "items"
+        ],
+        "type": "object"
+      },
       "FreezePolicy": {
         "oneOf": [
           {
@@ -4026,6 +4334,14 @@
           "can_pay"
         ],
         "type": "object"
+      },
+      "HeldAt": {
+        "description": "Where it is held.",
+        "enum": [
+          "studio",
+          "online"
+        ],
+        "type": "string"
       },
       "HeldClientLevel": {
         "description": "A level that staff gave by hand.",
@@ -4907,6 +5223,64 @@
         ],
         "type": "object"
       },
+      "MoveAppointment": {
+        "additionalProperties": false,
+        "description": "Moves a private session of the caller, or of someone they look after, to another free time.\nWhat was paid stays with it.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "instructor_id": {
+            "default": null,
+            "description": "Nothing means whoever it is with now.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "starts_at"
+        ],
+        "type": "object"
+      },
+      "MoveAppointmentForClient": {
+        "additionalProperties": false,
+        "description": "The same for a client, at any time that the instructor and a room are free.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "instructor_id": {
+            "default": null,
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id",
+          "starts_at"
+        ],
+        "type": "object"
+      },
       "MovePost": {
         "additionalProperties": false,
         "description": "Another time for a post that waits for approval or for its time. The approval stays.",
@@ -5047,6 +5421,23 @@
         ],
         "type": "object"
       },
+      "NewClients": {
+        "description": "What one person does with someone they have never had before.",
+        "oneOf": [
+          {
+            "enum": [
+              "at_once",
+              "ask_first"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "closed",
+            "description": "They take nobody new.",
+            "type": "string"
+          }
+        ]
+      },
       "NoteGoalReached": {
         "additionalProperties": false,
         "properties": {
@@ -5152,6 +5543,36 @@
         ],
         "type": "object"
       },
+      "OfficeOption": {
+        "properties": {
+          "appointment_option_id": {
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "option": {
+            "$ref": "#/components/schemas/OptionPlan"
+          }
+        },
+        "required": [
+          "appointment_option_id",
+          "option"
+        ],
+        "type": "object"
+      },
+      "OfficeOptions": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OfficeOption"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "OfficeSchedule": {
         "properties": {
           "items": {
@@ -5172,6 +5593,14 @@
       },
       "OfficeSession": {
         "properties": {
+          "appointment_option_id": {
+            "description": "Set for a private session. It is moved with `move_appointment_for_client`.",
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "booked": {
             "description": "How many have a place, in the room and online.",
             "format": "uint32",
@@ -5237,6 +5666,74 @@
         ],
         "type": "object"
       },
+      "OnDays": {
+        "description": "When hours count.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "every",
+                "type": "string"
+              },
+              "weekday": {
+                "$ref": "#/components/schemas/Day"
+              }
+            },
+            "required": [
+              "type",
+              "weekday"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "description": "Such as `2027-01-05`.",
+                "type": "string"
+              },
+              "type": {
+                "const": "only",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "day"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "OpenHours": {
+        "additionalProperties": false,
+        "description": "Hours in which someone can be booked, on the studio's clock.",
+        "properties": {
+          "from": {
+            "description": "Such as `09:30`.",
+            "type": "string"
+          },
+          "on": {
+            "$ref": "#/components/schemas/OnDays"
+          },
+          "open": {
+            "description": "False takes these hours out of the usual ones, only for a single day.",
+            "type": "boolean"
+          },
+          "until": {
+            "description": "`00:00` is the end of the day.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "from",
+          "until",
+          "open"
+        ],
+        "type": "object"
+      },
       "OpenSession": {
         "additionalProperties": false,
         "description": "Shows a draft to everyone.",
@@ -5267,6 +5764,176 @@
         },
         "required": [
           "studio_id"
+        ],
+        "type": "object"
+      },
+      "OptionCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Such as \"60 minutes\".",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "description": "One or two sentences for a list.",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "OptionInstructor": {
+        "properties": {
+          "instructor_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "own_price": {
+            "description": "What it costs with them, where that differs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "instructor_id"
+        ],
+        "type": "object"
+      },
+      "OptionPlan": {
+        "additionalProperties": false,
+        "description": "One way to have a private service, such as \"60 minutes, alone, at the studio\".",
+        "properties": {
+          "after_minutes": {
+            "default": 0,
+            "format": "uint16",
+            "maximum": 240,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "before_minutes": {
+            "default": 0,
+            "description": "Minutes to set up. They block the calendar, and clients do not see them.",
+            "format": "uint16",
+            "maximum": 240,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OptionCopy"
+            },
+            "description": "By language. It must have the company's own.",
+            "type": "object"
+          },
+          "held_at": {
+            "$ref": "#/components/schemas/HeldAt"
+          },
+          "minutes": {
+            "format": "uint32",
+            "maximum": 1440,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/PaidWhen"
+          },
+          "people_max": {
+            "description": "How many the client can bring, and the client too.",
+            "format": "uint16",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "position": {
+            "default": 0,
+            "description": "The lowest is shown first.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "product_id": {
+            "description": "A single visit. Its price is what the session costs.",
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "room_ids": {
+            "default": [],
+            "description": "Any one of these is used. None means that no room is needed.",
+            "items": {
+              "pattern": "^roo_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "service_id": {
+            "description": "A service of the kind `appointment`.",
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/OptionStaff"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "uses": {
+            "description": "Visits it takes from a pass, however many people come.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "way": {
+            "$ref": "#/components/schemas/Way"
+          }
+        },
+        "required": [
+          "service_id",
+          "product_id",
+          "copy",
+          "minutes",
+          "people_max",
+          "held_at",
+          "way",
+          "paid",
+          "uses",
+          "staff"
+        ],
+        "type": "object"
+      },
+      "OptionStaff": {
+        "additionalProperties": false,
+        "description": "Someone who gives the session.",
+        "properties": {
+          "own_product_id": {
+            "default": null,
+            "description": "What it costs with them. Nothing means the same as with everyone else.",
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
         ],
         "type": "object"
       },
@@ -5377,6 +6044,21 @@
           "email"
         ],
         "type": "object"
+      },
+      "PaidWhen": {
+        "description": "When it is paid.",
+        "oneOf": [
+          {
+            "const": "at_booking",
+            "description": "With a pass, when it is booked.",
+            "type": "string"
+          },
+          {
+            "const": "after",
+            "description": "With a pass if there is one, or else at the session.",
+            "type": "string"
+          }
+        ]
       },
       "Param": {
         "anyOf": [
@@ -6943,6 +7625,16 @@
           {
             "const": "clock_change",
             "description": "The clocks change on `day`, and this time is skipped or comes twice.",
+            "type": "string"
+          },
+          {
+            "const": "time_taken",
+            "description": "Someone else took that time, or it is not free. `closest` has up to three that are, with a\nspace between them.",
+            "type": "string"
+          },
+          {
+            "const": "ask_first",
+            "description": "This time can only be asked for.",
             "type": "string"
           },
           {
@@ -8523,6 +9215,33 @@
         ],
         "type": "object"
       },
+      "SetBookableHours": {
+        "additionalProperties": false,
+        "description": "Replaces all hours of one person in one studio.",
+        "properties": {
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/OpenHours"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "hours"
+        ],
+        "type": "object"
+      },
       "SetBookingRules": {
         "additionalProperties": false,
         "description": "Replaces all of them.",
@@ -8707,6 +9426,29 @@
           "provider",
           "client_id",
           "secret"
+        ],
+        "type": "object"
+      },
+      "SetTimeRules": {
+        "additionalProperties": false,
+        "description": "Replaces how one person wants to be booked. It counts in every studio.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/TimeRules"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "rules"
         ],
         "type": "object"
       },
@@ -9491,6 +10233,61 @@
         ],
         "type": "object"
       },
+      "TimeRules": {
+        "additionalProperties": false,
+        "description": "How one person wants to be booked.",
+        "properties": {
+          "days_ahead": {
+            "description": "How far ahead it can be booked.",
+            "format": "uint16",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "gap_minutes": {
+            "description": "Free time between any two things.",
+            "format": "uint16",
+            "maximum": 480,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "most_a_day": {
+            "description": "Private sessions on one day. Nothing means as many as fit.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "new_clients": {
+            "$ref": "#/components/schemas/NewClients"
+          },
+          "notice_minutes": {
+            "description": "How long before the start it can still be booked.",
+            "format": "uint32",
+            "maximum": 43200,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start_every_minutes": {
+            "description": "5, 10, 15, 20, 30 or 60.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notice_minutes",
+          "days_ahead",
+          "start_every_minutes",
+          "gap_minutes",
+          "new_clients"
+        ],
+        "type": "object"
+      },
       "TitleRule": {
         "oneOf": [
           {
@@ -9840,6 +10637,14 @@
       },
       "Visit": {
         "properties": {
+          "appointment_option_id": {
+            "description": "Set for a private session.",
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "attendance": {
             "$ref": "#/components/schemas/Attendance"
           },
@@ -9849,6 +10654,14 @@
           },
           "cancel_until": {
             "type": "string"
+          },
+          "instructor_id": {
+            "description": "Who it is with, if the company shows them.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kept_until": {
             "type": [
@@ -9917,6 +10730,26 @@
           {
             "const": "ask_them",
             "description": "The first in line is asked, and has some time to say yes.",
+            "type": "string"
+          }
+        ]
+      },
+      "Way": {
+        "description": "How a client gets a time.",
+        "oneOf": [
+          {
+            "const": "at_once",
+            "description": "They take a free time, and it is theirs.",
+            "type": "string"
+          },
+          {
+            "const": "ask_first",
+            "description": "They ask, and the studio answers.",
+            "type": "string"
+          },
+          {
+            "const": "staff_only",
+            "description": "Only staff book it.",
             "type": "string"
           }
         ]
@@ -10540,6 +11373,791 @@
           }
         },
         "summary": "Remove a program"
+      }
+    },
+    "/api/v1/appointments/book": {
+      "post": {
+        "description": "Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free.",
+        "operationId": "book_appointment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "appointment_option_id": "opt_00000000010000000000000000",
+                "instructor_id": null,
+                "pass_id": null,
+                "person_id": null,
+                "starts_at": "2027-01-05T15:00:00Z",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BookAppointment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Book a private session"
+      }
+    },
+    "/api/v1/appointments/book-for-client": {
+      "post": {
+        "description": "Books any time at which the instructor and a room are free, also outside the usual hours and without notice. It takes the visit from a pass of the client. Without one they pay at the session. Instructors can do it for their own sessions.",
+        "operationId": "book_appointment_for_client",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "appointment_option_id": "opt_00000000010000000000000000",
+                "instructor_id": "per_00000000010000000000000000",
+                "pass_id": null,
+                "pays_at_desk": false,
+                "person_id": "per_00000000010000000000000000",
+                "starts_at": "2027-01-05T15:00:00Z",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BookAppointmentForClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Book a private session for a client"
+      }
+    },
+    "/api/v1/appointments/hours": {
+      "get": {
+        "description": "The hours in which one person gives private sessions in a studio, with single days that differ, and how they want to be booked.",
+        "operationId": "get_bookable_hours",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookableHours"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "When someone can be booked"
+      }
+    },
+    "/api/v1/appointments/hours/set": {
+      "post": {
+        "description": "Replaces the hours in which one person gives private sessions in a studio. A single day can add hours or take some out, such as for a holiday. What is booked already stays.",
+        "operationId": "set_bookable_hours",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "hours": [
+                  {
+                    "from": "09:00",
+                    "on": {
+                      "type": "every",
+                      "weekday": "tuesday"
+                    },
+                    "open": true,
+                    "until": "17:00"
+                  }
+                ],
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetBookableHours"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set when someone can be booked"
+      }
+    },
+    "/api/v1/appointments/move": {
+      "post": {
+        "description": "Moves a private session of the person who asks, or of someone they look after, to another free time, until the last moment to cancel for free. The visit that paid for it stays with it.",
+        "operationId": "move_appointment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "instructor_id": null,
+                "starts_at": "2027-01-05T15:00:00Z"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MoveAppointment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Move my private session"
+      }
+    },
+    "/api/v1/appointments/move-for-client": {
+      "post": {
+        "description": "Moves a private session to any time at which the instructor and a room are free. The visit that paid for it stays with it. Instructors can move their own.",
+        "operationId": "move_appointment_for_client",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000",
+                "instructor_id": null,
+                "starts_at": "2027-01-05T15:00:00Z",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MoveAppointmentForClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Move the private session of a client"
+      }
+    },
+    "/api/v1/appointments/options": {
+      "get": {
+        "description": "What can be booked privately: how long it takes, for how many, where, what it costs and with whom. `list_free_times` then says when.",
+        "operationId": "list_appointment_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOptions"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Private sessions"
+      }
+    },
+    "/api/v1/appointments/options/archive": {
+      "post": {
+        "description": "Nobody can book it any more. What is booked already takes place.",
+        "operationId": "archive_appointment_option",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "appointment_option_id": "opt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveAppointmentOption"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop offering a private session"
+      }
+    },
+    "/api/v1/appointments/options/change": {
+      "post": {
+        "description": "Replaces one way to have a private service. What is booked already keeps its time and what was paid.",
+        "operationId": "change_appointment_option",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "appointment_option_id": "opt_00000000010000000000000000",
+                "option": {
+                  "after_minutes": 15,
+                  "before_minutes": 0,
+                  "copy": {
+                    "en": {
+                      "name": "60 minutes",
+                      "summary": "One hour, just for you."
+                    }
+                  },
+                  "held_at": "studio",
+                  "minutes": 60,
+                  "paid": "at_booking",
+                  "people_max": 1,
+                  "position": 1,
+                  "product_id": "prd_00000000010000000000000000",
+                  "room_ids": [],
+                  "service_id": "svc_00000000010000000000000000",
+                  "staff": [
+                    {
+                      "own_product_id": null,
+                      "person_id": "per_00000000010000000000000000"
+                    }
+                  ],
+                  "uses": 1,
+                  "way": "at_once"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAppointmentOption"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a private session"
+      }
+    },
+    "/api/v1/appointments/options/create": {
+      "post": {
+        "description": "Adds one way to have a private service, such as 60 minutes alone at the studio: how it is booked and paid, in which rooms and with whom. Its people need bookable hours before anyone can take a time.",
+        "operationId": "create_appointment_option",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "option": {
+                  "after_minutes": 15,
+                  "before_minutes": 0,
+                  "copy": {
+                    "en": {
+                      "name": "60 minutes",
+                      "summary": "One hour, just for you."
+                    }
+                  },
+                  "held_at": "studio",
+                  "minutes": 60,
+                  "paid": "at_booking",
+                  "people_max": 1,
+                  "position": 1,
+                  "product_id": "prd_00000000010000000000000000",
+                  "room_ids": [],
+                  "service_id": "svc_00000000010000000000000000",
+                  "staff": [
+                    {
+                      "own_product_id": null,
+                      "person_id": "per_00000000010000000000000000"
+                    }
+                  ],
+                  "uses": 1,
+                  "way": "at_once"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppointmentOption"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentOptionCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a private session"
+      }
+    },
+    "/api/v1/appointments/options/office": {
+      "get": {
+        "description": "Every way to have a private session, also those that only staff book, with its rooms, its people and the time around it.",
+        "operationId": "list_office_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeOptions"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Private sessions for staff"
+      }
+    },
+    "/api/v1/appointments/rules/set": {
+      "post": {
+        "description": "Replaces how one person wants to be booked for private sessions: how long before, how far ahead, how many a day, the time in between, and what happens with new clients.",
+        "operationId": "set_time_rules",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "rules": {
+                  "days_ahead": 60,
+                  "gap_minutes": 0,
+                  "most_a_day": null,
+                  "new_clients": "at_once",
+                  "notice_minutes": 720,
+                  "start_every_minutes": 30
+                },
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetTimeRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set how someone is booked"
+      }
+    },
+    "/api/v1/appointments/times": {
+      "get": {
+        "description": "When a private session can begin, with anyone or with one instructor, at most 31 days at once. Some times can only be asked for. Who signs in may see more, because some instructors take only people they know.",
+        "operationId": "list_free_times",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "appointment_option_id",
+            "required": true,
+            "schema": {
+              "pattern": "^opt_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "Such as `2027-01-04`.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "instructor_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only with them.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Someone the caller looks after.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "Included. At most 31 days in all.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeTimes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Free times for a private session"
       }
     },
     "/api/v1/auth/authenticator/confirm": {

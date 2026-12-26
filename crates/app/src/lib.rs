@@ -4,6 +4,7 @@
 pub mod action;
 pub mod actions;
 pub mod agents;
+pub mod appointments;
 pub mod backups;
 pub mod before;
 pub mod booking;
