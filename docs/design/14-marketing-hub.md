@@ -75,7 +75,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **A plan** has a page of its own: its result beside its goal, by where its links stand; the links, each with a QR code; and its posts.
 - **Plans** and **Ideas** are lists. A post can be written straight from an idea: it begins with the note, and keeps the plan.
 - While someone writes, the letters, hashtags and mentions are counted for each network that was picked. `web/src/domain/letters.ts` counts as `core::social` does, and the server checks again.
-- **How it will look** opens under a post, while it is written and when it is read: for each place it goes to, the text up to "more", and the pictures in the shape that network gives them. It says when a picture is cut at the edges, and when an address cannot be tapped. What each network shows is data beside its limits (`Look` in `core::social`), so agents read it too. Nothing is refused because of it.
+- **How it will look** opens under a post, while it is written and when it is read: for each place it goes to, the text up to "more", and the pictures in the shape that network gives them. It says when a picture is cut at the edges, when the post has more pictures than that kind takes, and when an address cannot be tapped. What each network shows is data beside its limits (`Look` in `core::social`), so agents read it too. Nothing is refused because of it.
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
 - **Channels** holds the pages and profiles, and their usual posting times.
 

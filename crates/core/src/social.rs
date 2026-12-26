@@ -923,6 +923,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn each_network_shows_a_post_in_its_own_way() {
+        let look = |network: Network, kind| {
+            let mut kinds = network.rules().kinds.iter();
+            kinds.find(|rule| rule.kind == kind).map(|rule| rule.look)
+        };
+        let story = look(Network::Instagram, PostKind::Story);
+        assert_eq!(story, Some(upright(None)));
+        assert_eq!(look(Network::Facebook, PostKind::Story), story);
+        let google = look(Network::GoogleBusiness, PostKind::Image);
+        assert_eq!(google, Some(feed(Some(80), 133, Some(133))));
+        let film = look(Network::Youtube, PostKind::Video).map(|look| look.frame);
+        assert_eq!(film, Some(Frame::Player { width: 178 }));
+        let threads = look(Network::Threads, PostKind::Text);
+        assert_eq!(threads.map(|look| look.letters_shown), Some(None));
+    }
+
     fn can_be_met(frame: Frame) -> bool {
         match frame {
             Frame::Feed { narrowest, widest } => {

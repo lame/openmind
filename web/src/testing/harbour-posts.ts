@@ -90,7 +90,7 @@ const LOOKS: Readonly<Partial<Record<Schemas['Network'], Schemas['Look']>>> = {
   tiktok: { letters_shown: null, frame: { type: 'screen', width: 56 } },
 };
 
-const network = (name: Schemas['Network'], most: number): Schemas['NetworkInfo'] => ({
+export const network = (name: Schemas['Network'], most: number): Schemas['NetworkInfo'] => ({
   network: name,
   rules: {
     kinds: [

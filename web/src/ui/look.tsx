@@ -28,6 +28,8 @@ export interface Shown {
   readonly width: number;
   /** It fills the frame, so its edges are cut. If not, it is whole, with bars beside it. */
   readonly fills: boolean;
+  /** Its frame is a dark screen, which shows where the picture does not reach. */
+  readonly hasBars: boolean;
 }
 
 interface Said {
@@ -80,9 +82,11 @@ function Words({ title, text, more }: Said) {
   );
 }
 
-function Framed({ medium, width, fills }: Shown) {
+function Framed({ medium, width, fills, hasBars }: Shown) {
   const { address, alt_text, title, media_type } = medium;
-  const look = `${style['frame'] ?? ''} ${fills ? (style['cut'] ?? '') : ''}`;
+  const look = [style['frame'], fills && style['cut'], hasBars && style['bars']]
+    .filter(Boolean)
+    .join(' ');
   const name = alt_text || title;
   const shape = { aspectRatio: `${String(width)} / 100` };
   return media_type.startsWith('video/') ? (
