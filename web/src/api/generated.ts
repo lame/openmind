@@ -2400,6 +2400,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing-emails/stop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stop news by email
+         * @description Takes back the yes to news and offers by email, with the link at the end of one. It works without signing in, and for everyone whose emails go to the same address.
+         */
+        readonly post: operations["stop_marketing"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/calendar": {
         readonly parameters: {
             readonly query?: never;
@@ -2414,6 +2434,126 @@ export interface paths {
         readonly get: operations["marketing_calendar"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Emails to clients
+         * @description The newest emails to groups of clients, with their words, who they are for, and how many people they went to.
+         */
+        readonly get: operations["list_campaigns"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns/audience": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How many people an email would reach
+         * @description How many people fit the group of an email as it was saved, how many of them agreed to marketing email, and how many emails would go out now.
+         */
+        readonly get: operations["count_audience"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel an email to clients
+         * @description Stops an email for good. If it has begun to go out, whoever has not got it yet never will.
+         */
+        readonly post: operations["cancel_campaign"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change an email to clients
+         * @description Replaces the words of an email that has not begun to go out, and who it is for. One that was approved is a draft again.
+         */
+        readonly post: operations["change_campaign"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Write an email to clients
+         * @description Writes an email to a group of clients. Nothing goes out before someone approves it for a time, and only people who agreed to marketing email get it.
+         */
+        readonly post: operations["create_campaign"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns/schedule": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve an email to clients and send it
+         * @description Approves an email as it is, to go out at once or at a time. It goes to everyone who fits its group then and agreed to marketing email.
+         */
+        readonly post: operations["schedule_campaign"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3374,6 +3514,46 @@ export interface paths {
         readonly get: operations["list_my_bookings"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/consents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What I agreed to
+         * @description Whether the person who asks agreed to get news and offers by email.
+         */
+        readonly get: operations["get_my_consents"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/consents/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose whether I get news by email
+         * @description Says yes or no to news and offers by email, for the person who asks. Emails about their own bookings come either way.
+         */
+        readonly post: operations["set_my_consents"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4394,6 +4574,46 @@ export interface paths {
          * @description Replaces the name, pronouns, day of birth and language of someone.
          */
         readonly post: operations["change_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/consents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a client agreed to
+         * @description Whether a person agreed to get news and offers by email, how we know, and since when.
+         */
+        readonly get: operations["get_person_consents"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/consents/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Write down what a client agreed to
+         * @description Notes a yes or no to news and offers by email that a person gave to someone who works here. If they said no themselves, only they can say yes again.
+         */
+        readonly post: operations["set_person_consents"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6289,6 +6509,49 @@ export interface components {
             /** @constant */
             readonly type: "tagged";
         };
+        /**
+         * @description Who an email is for. Only those of them who agreed to marketing email ever get it. A person
+         *     must fit everything that is said here.
+         */
+        readonly Audience2: {
+            /**
+             * Format: uint16
+             * @description Who came before, but not for so many days, and has nothing booked.
+             * @default null
+             */
+            readonly away_for_days: number | null;
+            /** @default studio */
+            readonly of: components["schemas"]["AudienceOf"];
+            /**
+             * @description With at least one of these tags.
+             * @default []
+             */
+            readonly tag_ids: readonly string[];
+            /**
+             * Format: uint16
+             * @description Who came at least once in so many days.
+             * @default null
+             */
+            readonly visited_within_days: number | null;
+        };
+        readonly AudienceCounts: {
+            /**
+             * Format: uint32
+             * @description Who of them agreed to marketing email.
+             */
+            readonly agreed: number;
+            /**
+             * Format: uint32
+             * @description How many emails go out now: one to each address of those who agreed.
+             */
+            readonly emails: number;
+            /**
+             * Format: uint32
+             * @description Who fits.
+             */
+            readonly people: number;
+        };
+        readonly AudienceOf: "studio" | "company";
         /** @description For the app. It is shown once. */
         readonly AuthenticatorStarted: {
             /** @description To show as a QR code. */
@@ -6497,12 +6760,73 @@ export interface components {
             /** @description The main colour, such as `#336699`. */
             readonly color?: string | null;
         };
+        /** @description How many people it went to so far. All 0 before its time. */
+        readonly CampaignCounts: {
+            /** Format: uint32 */
+            readonly failed: number;
+            /**
+             * Format: uint32
+             * @description The email service has taken it. Whether it arrived is not known.
+             */
+            readonly sent: number;
+            /**
+             * Format: uint32
+             * @description They took their yes back before their turn came, or have no address any more.
+             */
+            readonly skipped: number;
+            /** Format: uint32 */
+            readonly waiting: number;
+        };
+        readonly CampaignCreated: {
+            readonly campaign_id: string;
+        };
+        readonly CampaignInfo: {
+            readonly approved_by?: string | null;
+            readonly audience: components["schemas"]["Audience2"];
+            readonly author_id: string;
+            readonly campaign_id: string;
+            /** @description By language, such as `en` or `es-US`. */
+            readonly letters: {
+                readonly [key: string]: components["schemas"]["CampaignLetter"];
+            };
+            readonly name: string;
+            readonly people: components["schemas"]["CampaignCounts"];
+            readonly plan_id?: string | null;
+            readonly send_at?: string | null;
+            readonly state: components["schemas"]["CampaignState"];
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /**
+         * @description The words in one language. `{name}` stands for the first name of whoever gets it. The studio's
+         *     name and address and the way to stop these emails are added at the end.
+         */
+        readonly CampaignLetter: {
+            readonly subject: string;
+            readonly text: string;
+        };
+        readonly Campaigns: {
+            /**
+             * @description Whether this instance has an email service that takes marketing. Without one, emails can
+             *     be written, but not sent.
+             */
+            readonly can_send: boolean;
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["CampaignInfo"][];
+        };
+        readonly CampaignState: ("draft" | "sending" | "sent" | "cancelled") | "scheduled";
         /**
          * @description Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns
          *     down an offered place.
          */
         readonly CancelBooking: {
             readonly booking_id: string;
+        };
+        readonly CancelCampaign: {
+            readonly campaign_id: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         /** @description Cancels all that is still to come of it. */
         readonly CancelCourseRun: {
@@ -6615,6 +6939,27 @@ export interface components {
              * Format: uint32
              * @description As it was read. A change by someone else meanwhile is refused, not undone.
              */
+            readonly version: number;
+        };
+        /** @description Replaces everything but the studio. One that was approved is a draft again. */
+        readonly ChangeCampaign: {
+            /**
+             * @default {
+             *       "away_for_days": null,
+             *       "of": "studio",
+             *       "tag_ids": [],
+             *       "visited_within_days": null
+             *     }
+             */
+            readonly audience: components["schemas"]["Audience2"];
+            readonly campaign_id: string;
+            readonly letters: {
+                readonly [key: string]: components["schemas"]["CampaignLetter"];
+            };
+            readonly name: string;
+            /** @default null */
+            readonly plan_id: string | null;
+            /** Format: uint32 */
             readonly version: number;
         };
         readonly ChangeChannel: {
@@ -7102,6 +7447,13 @@ export interface components {
             /** @description A restricted key, which begins with `rk_`. */
             readonly secret_key: string;
         };
+        readonly Consents: {
+            readonly at?: string | null;
+            /** @description Missing when nobody ever said anything. */
+            readonly evidence?: components["schemas"]["Evidence"] | null;
+            readonly marketing_email: components["schemas"]["ConsentState"];
+        };
+        readonly ConsentState: ("granted" | "refused") | "unknown";
         readonly Contact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly contact_point_id: string;
@@ -7240,6 +7592,27 @@ export interface components {
         };
         readonly CreateAppointmentOption: {
             readonly option: components["schemas"]["OptionPlan"];
+        };
+        readonly CreateCampaign: {
+            /**
+             * @default {
+             *       "away_for_days": null,
+             *       "of": "studio",
+             *       "tag_ids": [],
+             *       "visited_within_days": null
+             *     }
+             */
+            readonly audience: components["schemas"]["Audience2"];
+            /** @description By language. That of the company is needed. */
+            readonly letters: {
+                readonly [key: string]: components["schemas"]["CampaignLetter"];
+            };
+            /** @description Only staff see it. */
+            readonly name: string;
+            /** @default null */
+            readonly plan_id: string | null;
+            /** @description The studio it speaks for. */
+            readonly studio_id: string;
         };
         readonly CreateChannel: {
             /**
@@ -7681,6 +8054,8 @@ export interface components {
             readonly tax_rate_id: string;
             readonly until: string;
         };
+        /** @description How we know. */
+        readonly Evidence: ("sign_up" | "import") | "settings" | "unsubscribe_link" | "staff" | "provider_complaint";
         readonly ExperimentCreated: {
             readonly experiment_id: string;
         };
@@ -9369,7 +9744,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -9982,6 +10357,16 @@ export interface components {
             /** @description The studio's clock, which `day` and `time` are of. */
             readonly time_zone: string;
         };
+        readonly ScheduleCampaign: {
+            readonly campaign_id: string;
+            /**
+             * @description Within a year. If it is left out, it goes out at once.
+             * @default null
+             */
+            readonly send_at: string | null;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly SecondProof: {
             readonly authenticator_data: string;
             readonly client_data: string;
@@ -10157,6 +10542,10 @@ export interface components {
             readonly position: number;
             readonly published: boolean;
         };
+        readonly SetMyConsents: {
+            /** @description Whether the studio may send news and offers by email. */
+            readonly marketing_email: boolean;
+        };
         readonly SetMyReminders: {
             /**
              * Format: uint16
@@ -10179,6 +10568,11 @@ export interface components {
         readonly SetPassword: {
             /** @description Between 10 and 128 letters. No rules about signs, but not only digits. */
             readonly password: string;
+        };
+        /** @description What the person said to someone who works there. Their own no can't be turned into a yes. */
+        readonly SetPersonConsents: {
+            readonly marketing_email: boolean;
+            readonly person_id: string;
         };
         /** @description Replaces all weekly times of a channel. Posts that are planned keep theirs. */
         readonly SetPostingTimes: {
@@ -10489,6 +10883,10 @@ export interface components {
         readonly StopAgents: {
             /** @description Those of everyone, not only one's own. */
             readonly everyone: boolean;
+        };
+        readonly StopMarketing: {
+            /** @description From the link at the end of the email. */
+            readonly token: string;
         };
         readonly StudioCreated: {
             readonly studio_id: string;
@@ -15795,6 +16193,47 @@ export interface operations {
             };
         };
     };
+    readonly stop_marketing: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "token": "per_00000000010000000000000000.x"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StopMarketing"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly marketing_calendar: {
         readonly parameters: {
             readonly query: {
@@ -15814,6 +16253,262 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MarketingCalendar"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_campaigns: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Campaigns"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly count_audience: {
+        readonly parameters: {
+            readonly query: {
+                readonly campaign_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AudienceCounts"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly cancel_campaign: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "campaign_id": "cmp_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CancelCampaign"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_campaign: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "audience": {
+                 *         "away_for_days": null,
+                 *         "of": "studio",
+                 *         "tag_ids": [],
+                 *         "visited_within_days": null
+                 *       },
+                 *       "campaign_id": "cmp_00000000010000000000000000",
+                 *       "letters": {
+                 *         "en": {
+                 *           "subject": "Our spring schedule is here",
+                 *           "text": "Hi {name},\n\nThe new classes start on Monday."
+                 *         }
+                 *       },
+                 *       "name": "Spring schedule",
+                 *       "plan_id": null,
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeCampaign"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_campaign: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "audience": {
+                 *         "away_for_days": null,
+                 *         "of": "studio",
+                 *         "tag_ids": [],
+                 *         "visited_within_days": 180
+                 *       },
+                 *       "letters": {
+                 *         "en": {
+                 *           "subject": "Our spring schedule is here",
+                 *           "text": "Hi {name},\n\nThe new classes start on Monday."
+                 *         }
+                 *       },
+                 *       "name": "Spring schedule",
+                 *       "plan_id": null,
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateCampaign"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CampaignCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly schedule_campaign: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "campaign_id": "cmp_00000000010000000000000000",
+                 *       "send_at": null,
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ScheduleCampaign"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -17802,6 +18497,76 @@ export interface operations {
             };
         };
     };
+    readonly get_my_consents: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Consents"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_my_consents: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "marketing_email": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetMyConsents"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_credit: {
         readonly parameters: {
             readonly query?: never;
@@ -19718,6 +20483,79 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["ChangePerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_person_consents: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Consents"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_person_consents: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "marketing_email": true,
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetPersonConsents"];
             };
         };
         readonly responses: {

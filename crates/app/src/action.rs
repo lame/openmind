@@ -56,6 +56,8 @@ pub struct Ask<'a> {
     pub ids: &'a dyn IdSource,
     pub entropy: &'a dyn Entropy,
     pub secrets: &'a Secrets,
+    /// Whether an email service that takes marketing is connected.
+    pub sends_marketing: bool,
     /// What another service said, asked before the change began.
     pub outside: Option<&'a Said>,
 }

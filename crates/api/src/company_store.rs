@@ -18,15 +18,16 @@ use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
+use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
-use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
+use openmind_ports::messages::MessageSender as _;
 use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
@@ -56,7 +57,7 @@ pub struct CompanyStore {
     /// Only there if the database has the shape this release expects. Settled once, on waking.
     store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
     secrets: Option<Secrets>,
-    messages: CloudflareEmail,
+    messages: settings::Mail,
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
@@ -110,6 +111,9 @@ impl DurableObject for CompanyStore {
         if let Some(code) = request.path().strip_prefix(FOLDER) {
             return routes::follow(store, code, &request);
         }
+        if let Some(token) = request.path().strip_prefix(STOP_AT_ONCE) {
+            return self.stop_marketing(store, token);
+        }
         match &self.secrets {
             Some(secrets) => match request.path().strip_prefix(news::FOLDER) {
                 Some(name) => self.hear(store, secrets, (name, request)).await,
@@ -124,7 +128,7 @@ impl DurableObject for CompanyStore {
         let (Ok(store), Some(secrets)) = (&self.store, &self.secrets) else {
             return self.wake_in(TRY_AGAIN).await;
         };
-        let ask = ask(&Caller::JOB, WorkerClock.now(), "", secrets);
+        let ask = self.ask(&Caller::JOB, WorkerClock.now(), "", secrets);
         let tools = Tools {
             store,
             copier: store,
@@ -183,7 +187,10 @@ impl CompanyStore {
         loop {
             let is_last = is_over.get();
             // Jobs first, because what they wish for can then go out at once.
-            let jobs = jobs::run_due(store, &ask(&Caller::JOB, WorkerClock.now(), "", secrets));
+            let jobs = jobs::run_due(
+                store,
+                &self.ask(&Caller::JOB, WorkerClock.now(), "", secrets),
+            );
             let effects = effects::run_due(self.outside(store, secrets)).await;
             self.tell(store);
             if is_last {
@@ -238,6 +245,17 @@ impl CompanyStore {
         Response::from_websocket(pair.client)
     }
 
+    /// An email program asks to stop the emails it showed. The link says for whom.
+    fn stop_marketing(&self, store: &SqlStore<DurableDatabase>, token: &str) -> Result<Response> {
+        let Some(secrets) = &self.secrets else {
+            return routes::problem(ProblemCode::NotSetUp);
+        };
+        let ask = self.ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
+        let response = routes::stop_marketing(store, &ask, token);
+        self.tell(store);
+        response
+    }
+
     /// Another service has news. It is known by its signature, so nobody signs in.
     async fn hear(
         &self,
@@ -245,7 +263,7 @@ impl CompanyStore {
         secrets: &Secrets,
         news: (&str, Request),
     ) -> Result<Response> {
-        let ask = ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
+        let ask = self.ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
         let heard = routes::news(store, &self.accounts, &ask, news).await;
         // Anyone can send something here. Only what was signed gives us work.
         if heard.as_ref().is_ok_and(|heard| heard.status_code() < 300) {
@@ -280,7 +298,7 @@ impl CompanyStore {
         let now = WorkerClock.now();
         if request.path().starts_with("/oauth/") {
             // The program shows what it holds in the form. Nobody is signed in.
-            let ask = ask(&Caller::VISITOR, now, &origin, secrets);
+            let ask = self.ask(&Caller::VISITOR, now, &origin, secrets);
             return routes::oauth(store, &ask, request).await;
         }
         let who = match caller(store, token.as_deref(), (now, &origin)) {
@@ -290,7 +308,7 @@ impl CompanyStore {
                 return routes::problem(ProblemCode::Unavailable);
             }
         };
-        let ask = ask(&who, now, &origin, secrets);
+        let ask = self.ask(&who, now, &origin, secrets);
         if request.path() == "/api/v1/live-updates" {
             return self.listen(&ask, &request, &origin);
         }
@@ -331,6 +349,26 @@ impl CompanyStore {
         }
     }
 
+    fn ask<'a>(
+        &self,
+        who: &'a Caller,
+        now: Timestamp,
+        origin: &'a str,
+        secrets: &'a Secrets,
+    ) -> Ask<'a> {
+        Ask {
+            actor: &who.actor,
+            session: who.session.as_ref(),
+            now,
+            origin,
+            ids: &IDS,
+            entropy: &WorkerEntropy,
+            secrets,
+            sends_marketing: self.messages.takes_marketing(),
+            outside: None,
+        }
+    }
+
     async fn wake_at(&self, next: std::result::Result<Timestamp, DbFault>) -> Result<Response> {
         let wait = next.map(|next| next.duration_since(WorkerClock.now()));
         // A time that is already here makes a negative wait, so it is now.
@@ -341,18 +379,5 @@ impl CompanyStore {
     async fn wake_in(&self, wait: Duration) -> Result<Response> {
         self.state.storage().set_alarm(wait).await?;
         Response::empty()
-    }
-}
-
-fn ask<'a>(who: &'a Caller, now: Timestamp, origin: &'a str, secrets: &'a Secrets) -> Ask<'a> {
-    Ask {
-        actor: &who.actor,
-        session: who.session.as_ref(),
-        now,
-        origin,
-        ids: &IDS,
-        entropy: &WorkerEntropy,
-        secrets,
-        outside: None,
     }
 }

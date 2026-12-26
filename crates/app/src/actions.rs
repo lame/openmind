@@ -16,6 +16,9 @@ use openmind_contract::bookings::{
     ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
 };
 use openmind_contract::books::{CloseMonth, CountCash};
+use openmind_contract::campaigns::{
+    CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign,
+};
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
@@ -24,6 +27,9 @@ use openmind_contract::checkout::{
     CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
 };
 use openmind_contract::company::ChangeCompany;
+use openmind_contract::consents::{
+    GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
+};
 use openmind_contract::courses::{
     AddCourseSession, CancelCourseRun, ChangeCourseRun, CreateCourseRun, LeaveCourse,
     ListCoursePeople, ListCourseRuns, ListCourses, OpenCourseRun,
@@ -120,11 +126,13 @@ use crate::books::GetMoneyStatement;
 use crate::card_accounts::ListCardAccounts;
 use crate::cash::GetCashDrawer;
 use crate::company::{GetCompany, GetInstance};
+use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
+use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
 use crate::marketing::choosing::ChooseVersion;
 use crate::marketing::experiments::ListExperiments;
@@ -411,6 +419,21 @@ fn money(visitor: &mut impl Visit) {
     visitor.command::<CountCash>();
 }
 
+/// Who agreed to emails with news, and those emails.
+fn campaigns(visitor: &mut impl Visit) {
+    visitor.query::<GetMyConsents>();
+    visitor.command::<SetMyConsents>();
+    visitor.command::<StopMarketing>();
+    visitor.query::<GetPersonConsents>();
+    visitor.command::<SetPersonConsents>();
+    visitor.query::<ListCampaigns>();
+    visitor.query::<CountAudience>();
+    visitor.command::<CreateCampaign>();
+    visitor.command::<ChangeCampaign>();
+    visitor.command::<ScheduleCampaign>();
+    visitor.command::<CancelCampaign>();
+}
+
 fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<GetMarketingCalendar>();
     visitor.query::<ListNetworks>();
@@ -436,6 +459,7 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<MovePost>();
     visitor.command::<CancelPost>();
     visitor.command::<MarkPosted>();
+    campaigns(visitor);
     visitor.query::<ListMedia>();
     visitor.command::<ChangeMedia>();
     visitor.command::<RemoveMedia>();

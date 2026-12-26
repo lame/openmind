@@ -102,6 +102,7 @@ agents: with ReadStudio
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
 agents: never
+  set_person_consents
   pay_sale *
   drop_sale *
 
@@ -138,6 +139,7 @@ agents: with ReadPeople
   list_people
   get_person
   list_tags
+  get_person_consents
   list_client_bookings
   list_client_passes
 
@@ -199,6 +201,8 @@ agents: with Draft
   ask_post_approval *
   cancel_post *
   mark_posted *
+  change_campaign *
+  cancel_campaign *
   change_media *
   remove_media *
   start_clip
@@ -218,6 +222,8 @@ agents: with ReadStudio
   list_marketing_plans
   list_ideas
   list_posts
+  list_campaigns
+  count_audience *
   list_media
   plan_result *
   list_short_links
@@ -225,6 +231,11 @@ agents: with ReadStudio
   list_feed_posts *
   list_experiments
   foresee_experiment
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
+sign-in: usual
+agents: with Draft
+  create_campaign
 
 people: Owner Admin Manager Marketer; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -257,6 +268,11 @@ agents: proposes with Publish
   approve_post *
   start_experiment *
   decide_experiment *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: proposes with SendMessages
+  schedule_campaign *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -404,6 +420,7 @@ agents: never
   start_outside_sign_in *
   finish_outside_sign_in
   finish_second_step
+  stop_marketing *
   note_version_seen
   note_goal_reached
 
@@ -450,6 +467,8 @@ agents: never
   list_sessions
   end_session *
   sign_out *
+  get_my_consents
+  set_my_consents
   note_arrival
   set_my_reminders
   list_my_orders

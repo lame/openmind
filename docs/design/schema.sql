@@ -1285,21 +1285,35 @@ CREATE TABLE templates (
   PRIMARY KEY (template_id, version)
 ) STRICT;
 
+-- An email to a group of clients. It speaks for one studio, whose name and address end it.
 CREATE TABLE campaigns (
   campaign_id TEXT PRIMARY KEY,
-  merchant_id TEXT NOT NULL REFERENCES merchants, -- reaches only people who belong to it
+  studio_id TEXT NOT NULL REFERENCES studios,
   plan_id TEXT REFERENCES marketing_plans,
   name TEXT NOT NULL,
-  segment_json TEXT NOT NULL,               -- SegmentRule
-  template_id TEXT NOT NULL,
-  template_version INTEGER NOT NULL,
-  channel TEXT NOT NULL CHECK (channel IN ('email','sms','push')),
+  audience_json TEXT NOT NULL,              -- Audience
+  letters_json TEXT NOT NULL,               -- CampaignLetter by language
   state TEXT NOT NULL CHECK (state IN ('draft','scheduled','sending','sent','cancelled')),
   send_at INTEGER,
+  origin TEXT,                              -- where this instance is, for the links in it
+  author_id TEXT NOT NULL REFERENCES people,
   approved_by TEXT REFERENCES people,
-  audience_size INTEGER,
-  FOREIGN KEY (template_id, template_version) REFERENCES templates (template_id, version)
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL,
+  CHECK (state IN ('draft','cancelled') OR (send_at IS NOT NULL AND origin IS NOT NULL AND approved_by IS NOT NULL))
 ) STRICT;
+
+-- One row for each person who gets it, written when its time comes.
+CREATE TABLE campaign_people (
+  campaign_id TEXT NOT NULL REFERENCES campaigns,
+  person_id TEXT NOT NULL REFERENCES people,
+  state TEXT NOT NULL CHECK (state IN ('queued','sending','sent','skipped','failed')),
+  first_sent_at INTEGER,                    -- when it was first handed over
+  settled_at INTEGER,
+  PRIMARY KEY (campaign_id, person_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX campaign_people_open ON campaign_people (campaign_id, state DESC, person_id) WHERE state IN ('queued','sending');
+CREATE INDEX campaign_people_person ON campaign_people (person_id);
 
 -- One row per message to one person. dedupe_key means the same message is never sent twice.
 CREATE TABLE messages (
@@ -1310,7 +1324,6 @@ CREATE TABLE messages (
   purpose TEXT NOT NULL CHECK (purpose IN ('service','marketing')),
   kind TEXT NOT NULL,
   dedupe_key TEXT NOT NULL UNIQUE,
-  campaign_id TEXT REFERENCES campaigns,
   thread_id TEXT REFERENCES threads,
   state TEXT NOT NULL CHECK (state IN ('queued','sent','delivered','failed','skipped','uncertain')),
   skip_reason TEXT CHECK (skip_reason IN ('no_consent','suppressed','quiet_hours_passed','no_address','cap','import_run','no_longer_true')),

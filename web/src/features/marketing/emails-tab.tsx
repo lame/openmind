@@ -1,0 +1,292 @@
+import { type ReactNode, useState } from 'react';
+import type { Schemas } from '../../api/client.ts';
+import { useRead } from '../../api/hooks.ts';
+import { onClock } from '../../domain/days.ts';
+import { useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
+import { ActForm, OpenForm } from '../../parts/act.tsx';
+import { useCompanyLanguages } from '../../parts/company.ts';
+import { canFor, type Me, useMe } from '../../parts/me.ts';
+import { OpenStudio } from '../../parts/own-studios.tsx';
+import { Shown } from '../../parts/shown.tsx';
+import { usePlatform } from '../../platform/platform.ts';
+import { Words } from '../../ui/media.tsx';
+import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
+import { type Email, EmailFields, missingIn, oddDays, readEmail } from './email-fields.tsx';
+import { useMoment } from './facts.ts';
+import { readWhen, WhenFields } from './post-fields.tsx';
+import { type RowForm, Rows } from './rows.tsx';
+
+type Studio = Schemas['StudioInfo'];
+
+export function EmailsTab() {
+  const texts = useMessages().emailsPage;
+  const places = useRead('/api/v1/places');
+  return (
+    <Section title={texts.title}>
+      <Note>{texts.mean}</Note>
+      <Shown reading={places}>
+        {({ items }) => <Emails studios={items.map(({ studio }) => studio)} />}
+      </Shown>
+      <OpenForm label={texts.make}>
+        {(close, cancel) => <NewEmail close={close} cancel={cancel} />}
+      </OpenForm>
+    </Section>
+  );
+}
+
+function Emails({ studios }: { studios: readonly Studio[] }) {
+  const texts = useMessages().emailsPage;
+  const formsOf = useForms();
+  return (
+    <Shown reading={useRead('/api/v1/marketing/campaigns')}>
+      {({ items, can_send }) => (
+        <>
+          {!can_send && <Alert>{texts.cannotSend}</Alert>}
+          <Rows
+            rows={items}
+            idOf={({ campaign_id }) => campaign_id}
+            nameOf={({ name }) => name}
+            empty={texts.none}
+            forms={(email) =>
+              formsOf(
+                email,
+                studios.find(({ studio_id }) => studio_id === email.studio_id),
+                can_send,
+              )
+            }
+          >
+            {(email) => (
+              <Facts
+                email={email}
+                studio={studios.find(({ studio_id }) => studio_id === email.studio_id)}
+              />
+            )}
+          </Rows>
+        </>
+      )}
+    </Shown>
+  );
+}
+
+function Facts({ email, studio }: { email: Email; studio: Studio | undefined }) {
+  const texts = useMessages().emailsPage;
+  const inWords = useMoment(studio?.time_zone ?? 'UTC');
+  const { name, state, send_at, people } = email;
+  const facts = [
+    texts.states[state],
+    studio?.name,
+    studio !== undefined && send_at != null && inWords(send_at),
+    ...reached(people, texts),
+  ];
+  return (
+    <>
+      {name}
+      <Note>{facts.filter(Boolean).join(' · ')}</Note>
+    </>
+  );
+}
+
+function reached(people: Email['people'], texts: Messages['emailsPage']): string[] {
+  const said = [
+    [people.sent, texts.sentTo],
+    [people.waiting, texts.waiting],
+    [people.skipped, texts.skipped],
+    [people.failed, texts.failed],
+  ] as const;
+  return said.filter(([count]) => count > 0).map(([count, say]) => say(count));
+}
+
+type Step = 'look' | 'send' | 'move' | 'change' | 'stop';
+
+/** The server has the same list, and the last word. */
+const STEPS: Readonly<Record<Email['state'], readonly Step[]>> = {
+  draft: ['look', 'send', 'change', 'stop'],
+  scheduled: ['look', 'move', 'change', 'stop'],
+  sending: ['look', 'stop'],
+  sent: ['look'],
+  cancelled: ['look'],
+};
+const SENDS: readonly Step[] = ['send', 'move'];
+
+/** An email to every client takes someone who works for the whole company. */
+function mayDo(me: Me | null | undefined, step: Step, { audience, studio_id }: Email): boolean {
+  const permission = SENDS.includes(step) ? 'marketing.approve' : 'marketing.edit';
+  return step === 'look' || canFor(me, permission, audience.of === 'company' ? null : studio_id);
+}
+
+function useForms(): (
+  email: Email,
+  studio: Studio | undefined,
+  canSend: boolean,
+) => readonly RowForm<Email>[] {
+  const messages = useMessages();
+  const me = useMe();
+  const labels = { ...messages.emailsPage, change: messages.marketingPage.change };
+  return (email, studio, canSend) =>
+    STEPS[email.state]
+      .filter((step) => mayDo(me, step, email) && (canSend || !SENDS.includes(step)))
+      .map((step) => {
+        const Form = FORMS[step];
+        return {
+          label: labels[step],
+          show: (row, close, cancel) => (
+            <Form email={row} zone={studio?.time_zone ?? 'UTC'} close={close} cancel={cancel} />
+          ),
+        };
+      });
+}
+
+interface Doing {
+  readonly email: Email;
+  /** The clock of its studio. */
+  readonly zone: string;
+  readonly close: () => void;
+  readonly cancel: ReactNode;
+}
+
+const FORMS: Readonly<Record<Step, (doing: Doing) => ReactNode>> = {
+  look: LookAtIt,
+  send: SendIt,
+  move: SendIt,
+  change: ChangeIt,
+  stop: StopIt,
+};
+
+/** Each client reads their own, so every language of the company is asked for. */
+const useLanguages = (letters: Email['letters']): readonly string[] => [
+  ...new Set([...useCompanyLanguages(), ...Object.keys(letters)]),
+];
+
+const idOf = ({ campaign_id, version }: Email) => ({ campaign_id, version });
+
+function LookAtIt({ email, close }: Doing) {
+  const messages = useMessages();
+  const isOpen = email.state === 'draft' || email.state === 'scheduled';
+  return (
+    <>
+      <LettersOf email={email} />
+      {mayDo(useMe(), 'change', email) && isOpen && <Reach email={email} />}
+      <Row>
+        <Button quiet onPress={close}>
+          {messages.close}
+        </Button>
+      </Row>
+    </>
+  );
+}
+
+function LettersOf({ email }: { email: Email }) {
+  const texts = useMessages().emailsPage;
+  return (
+    <>
+      {Object.entries(email.letters).map(([language, { subject, text }]) => (
+        <div key={language} lang={language}>
+          <p>
+            <strong>{subject}</strong>
+          </p>
+          <Words>{text}</Words>
+        </div>
+      ))}
+      <Note>{texts.ends}</Note>
+    </>
+  );
+}
+
+function Reach({ email: { campaign_id } }: { email: Email }) {
+  const texts = useMessages().emailsPage;
+  const reading = useRead('/api/v1/marketing/campaigns/audience', { campaign_id });
+  return (
+    <Shown reading={reading}>
+      {({ people, agreed, emails }) => (
+        <>
+          <p>{texts.reach(people, agreed, emails)}</p>
+          {emails === 0 && <Alert>{texts.reachesNobody}</Alert>}
+          <Note>{texts.countedThen}</Note>
+        </>
+      )}
+    </Shown>
+  );
+}
+
+const MARKS = { send_at: ['day'] };
+
+function SendIt({ email, zone, close, cancel }: Doing) {
+  const texts = useMessages().emailsPage;
+  const { now } = usePlatform();
+  const isDraft = email.state === 'draft';
+  const [usual] = useState(() =>
+    onClock(zone, email.send_at ?? new Date(now().getTime() + 24 * 60 * 60 * 1000)),
+  );
+  return (
+    <ActForm
+      path="/api/v1/marketing/campaigns/schedule"
+      submit={isDraft ? texts.send : texts.move}
+      marks={MARKS}
+      read={(typed) => {
+        const when = readWhen(typed, zone, usual);
+        return { ...idOf(email), send_at: when?.type === 'at' ? when.at : null };
+      }}
+      onDone={close}
+      more={cancel}
+    >
+      <LettersOf email={email} />
+      <Reach email={email} />
+      <WhenFields choices={isDraft ? ['now', 'at'] : ['at', 'now']} usual={usual} />
+    </ActForm>
+  );
+}
+
+function ChangeIt({ email, close, cancel }: Doing) {
+  const texts = useMessages().emailsPage;
+  const languages = useLanguages(email.letters);
+  return (
+    <ActForm
+      path="/api/v1/marketing/campaigns/change"
+      needs={(typed) => missingIn(typed, languages)}
+      misfits={oddDays}
+      read={(typed) => ({ ...idOf(email), ...readEmail(typed, languages) })}
+      onDone={close}
+      more={cancel}
+    >
+      {email.state === 'scheduled' && <Note>{texts.asksAgain}</Note>}
+      <EmailFields studio={email.studio_id} email={email} languages={languages} />
+    </ActForm>
+  );
+}
+
+function StopIt({ email, close, cancel }: Doing) {
+  const texts = useMessages().emailsPage;
+  return (
+    <ActForm
+      path="/api/v1/marketing/campaigns/cancel"
+      submit={texts.stop}
+      read={() => idOf(email)}
+      onDone={close}
+      more={cancel}
+    >
+      <p>{texts.stops}</p>
+    </ActForm>
+  );
+}
+
+function NewEmail({ close, cancel }: { close: () => void; cancel: ReactNode }) {
+  const languages = useLanguages({});
+  const [chosen, setChosen] = useState<string>();
+  return (
+    <OpenStudio chosen={chosen} may={['marketing.edit']} onPick={setChosen}>
+      {({ studio_id }) => (
+        <ActForm
+          path="/api/v1/marketing/campaigns/create"
+          needs={(typed) => missingIn(typed, languages)}
+          misfits={oddDays}
+          read={(typed) => ({ studio_id, ...readEmail(typed, languages) })}
+          onDone={close}
+          more={cancel}
+        >
+          <EmailFields studio={studio_id} languages={languages} />
+        </ActForm>
+      )}
+    </OpenStudio>
+  );
+}

@@ -349,6 +349,7 @@ pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
         ids: outside.ids,
         entropy: outside.entropy,
         secrets: outside.secrets,
+        sends_marketing: outside.messages.takes_marketing(),
         outside: None,
     }
 }

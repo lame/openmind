@@ -2,9 +2,11 @@
 
 use std::rc::Rc;
 
+use async_trait::async_trait;
 use openmind_adapters::client::Outside;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
@@ -14,7 +16,8 @@ use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
-use openmind_ports::service::{CallReport, ServiceWatch};
+use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
+use openmind_ports::service::{CallReport, ServiceWatch, Written};
 use worker::Env;
 
 /// `None` without a good root key: nothing may be signed or sealed with a weak one.
@@ -65,11 +68,45 @@ pub fn files(env: &Env) -> BucketFiles {
     BucketFiles(env.bucket("FILES").ok())
 }
 
-pub fn messages(env: &Env) -> CloudflareEmail {
-    let service = env.send_email("EMAIL").ok();
-    let from = env.var("EMAIL_FROM").ok().map(|from| from.to_string());
-    CloudflareEmail {
-        sender: service.zip(from.filter(|from| !from.is_empty())),
+/// What people asked for goes one way, and news and offers another, if there is one. So if someone
+/// calls an offer spam, a code to sign in with still arrives.
+#[derive(Debug)]
+pub struct Mail {
+    usual: CloudflareEmail,
+    marketing: Option<Resend>,
+}
+
+#[async_trait(?Send)]
+impl MessageSender for Mail {
+    async fn send(&self, message: &OutgoingMessage) -> Written<()> {
+        self.usual.send(message).await
+    }
+
+    fn takes_marketing(&self) -> bool {
+        self.marketing.is_some()
+    }
+
+    async fn send_marketing(&self, message: &MarketingMessage) -> Written<()> {
+        match &self.marketing {
+            Some(resend) => resend.send(message).await,
+            None => Written::Not(no_account()),
+        }
+    }
+}
+
+pub fn messages(env: &Env) -> Mail {
+    let said = |name| {
+        let text = env.var(name).ok().map(|text| text.to_string());
+        text.filter(|text| !text.is_empty())
+    };
+    let key = env.secret("RESEND_KEY").ok().map(|key| key.to_string());
+    let key = key.filter(|key| !key.is_empty()).map(Secret::new);
+    let account = key.zip(said("MARKETING_FROM"));
+    Mail {
+        usual: CloudflareEmail {
+            sender: env.send_email("EMAIL").ok().zip(said("EMAIL_FROM")),
+        },
+        marketing: account.map(|(key, from)| Resend::new(outside(), ResendAccount { key, from })),
     }
 }
 

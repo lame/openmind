@@ -287,6 +287,7 @@ pub enum Effect {
     AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
     ForgetVisitors(Id<Experiment>),
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
+    SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
     TellOfBookings(Id<Person>), RemindOfVisit { booking: Id<Booking>, starts_at: Timestamp, at: Timestamp },
     TellOfRequest { person: Id<Person>, request: Id<AppointmentRequest>, version: Option<u32> },
     SendLastNotice { person: Id<Person>, address: Sealed, language: Option<Locale>, notice: Notice }, // to the address from before
@@ -398,8 +399,9 @@ pub trait Payments {
 #[async_trait(?Send)]
 pub trait MessageSender {
     fn channel(&self) -> Channel;
-    fn allows(&self, purpose: Purpose) -> bool;     // Cloudflare Email answers false for marketing
     async fn send(&self, message: &OutgoingMessage) -> Written<SendAccepted>;
+    fn takes_marketing(&self) -> bool;     // Cloudflare Email answers false
+    async fn send_marketing(&self, message: &MarketingMessage) -> Written<SendAccepted>; // built only from `Agreed`
     fn read_receipt(&self, headers: &WebhookHeaders, body: &[u8], now: Timestamp) -> Result<Vec<DeliveryReceipt>, NotGenuine>;
 }
 
