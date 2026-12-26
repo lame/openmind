@@ -488,6 +488,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_order", ProblemCode::NotFound),
     ("plan_result", ProblemCode::NotFound),
     ("refund_order", ProblemCode::NotFound),
+    ("note_money_returned", ProblemCode::NotFound),
     ("freeze_membership", ProblemCode::NotFound),
     ("freeze_my_membership", ProblemCode::NotFound),
     ("unfreeze_membership", ProblemCode::NotFound),

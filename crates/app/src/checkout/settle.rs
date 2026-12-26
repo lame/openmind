@@ -93,6 +93,14 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
     Ok(())
 }
 
+/// We can no longer ask about it, because the account goes. If it took money after all, that shows
+/// at the provider.
+pub fn let_go(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    row.state = PaymentState::Failed;
+    row.failure = Some(PaymentFailure::NotTaken);
+    ends(row, repos, ask)
+}
+
 fn order_of(row: &CardPaymentRow, repos: &dyn Repos) -> Result<OrderRow, Stop> {
     let order = repos.orders().get(&row.order)?;
     Ok(order.ok_or(ProblemCode::NotFound)?)
@@ -138,6 +146,7 @@ pub fn note_sent_back(
 ) -> Result<(), DbFault> {
     row.state = PaymentState::Failed;
     row.failure = Some(PaymentFailure::SentBack);
+    repos.card_payments().change(row)?;
     let event = DomainEvent::OrderSentBack {
         order: row.order.clone(),
     };

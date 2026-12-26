@@ -25,6 +25,7 @@ use openmind_testkit::stripe::{FakeStripe, Mishap};
 
 mod buying;
 mod giving_back;
+mod unused;
 
 use super::office::{ANA, BO, Office, wrong};
 use super::second_factor::read;
@@ -237,6 +238,7 @@ fn a_new_key_of_the_same_account_keeps_the_news_coming() {
     );
     let gone = DisconnectCardAccount {
         connection_id: before.unwrap().connection_id,
+        even_if_open: false,
     };
     assert!(till.act(ANA, &gone).is_ok());
     assert_eq!(till.account(), None);
@@ -247,12 +249,25 @@ fn a_new_key_of_the_same_account_keeps_the_news_coming() {
 }
 
 #[test]
+fn keys_saved_twice_ask_for_the_news_once() {
+    let till = Till::open(&[]);
+    till.connects(ANA, KEYS).unwrap();
+    till.connects(ANA, KEYS).unwrap();
+    till.works();
+    assert_eq!(till.stripe.webhooks().len(), 1);
+    assert_eq!(till.account().unwrap().state, AccountState::Working);
+}
+
+#[test]
 fn an_account_that_is_gone_is_not_set_up() {
     let till = Till::open(&[]);
     till.connects(ANA, KEYS).unwrap();
     let connection_id = till.account().unwrap().connection_id;
-    till.act(ANA, &DisconnectCardAccount { connection_id })
-        .unwrap();
+    let gone = DisconnectCardAccount {
+        connection_id,
+        even_if_open: false,
+    };
+    till.act(ANA, &gone).unwrap();
     till.works();
     assert_eq!(till.stripe.webhooks().len(), 0);
     let dropped = "SELECT count(*) AS n FROM effects WHERE state = 'dropped'";

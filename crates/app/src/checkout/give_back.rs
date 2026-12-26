@@ -2,9 +2,11 @@
 
 use std::rc::Rc;
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use openmind_core::id::{EffectRow, Id, Refund};
+use openmind_core::money::Cents;
 use openmind_core::payment::{RefundEvent, RefundState, Settle, settle};
+use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Effect;
 use openmind_ports::payments::{Payments, ProviderPayment, RefundAsk, RefundSeen};
@@ -12,13 +14,16 @@ use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::card_refunds::CardRefundRow;
 use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::{Ending, Repos};
-use openmind_ports::service::{FaultKind, ServiceFault, Written};
+use openmind_ports::service::{FaultKind, SafeCode, ServiceFault, Written};
 
 use super::follow::{keep_or_undo, note_refused_key, own_ask, plan};
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
 use crate::sales::refund::undo;
+
+/// Why it goes back, for the row.
+const UNUSED: &str = "There was nothing to give for it any more";
 
 /// Asks about it once `at` has come. The first time, this is what sends it.
 pub fn follow(
@@ -34,6 +39,59 @@ pub fn follow(
     };
     let once = format!("follow:{refund}:{asked}");
     plan(effect, (once, format!("refund:{refund}")), at, (repos, ask))
+}
+
+/// Sends back all of a payment that the order got nothing for, once `at` has come.
+pub fn give_all_back(
+    payment: &CardPaymentRow,
+    at: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let row = CardRefundRow {
+        id: ask.new_id()?,
+        payment: payment.id.clone(),
+        is_unused: true,
+        line: None,
+        amount: payment.amount,
+        unearned: Cents::ZERO,
+        earned: Cents::ZERO,
+        state: RefundState::Starting,
+        provider: None,
+        created_at: at,
+    };
+    repos.card_refunds().add_unused(&row, UNUSED, None)?;
+    follow(&row.id, 0, at, repos, ask)
+}
+
+/// It did not arrive. The client is still owed it, so it is tried again, and again each day.
+fn try_later(row: &CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let Some(payment) = repos.card_payments().get(&row.payment)? else {
+        return Ok(());
+    };
+    let before = repos.card_refunds().of_payment(&row.payment)?.len();
+    let hours = u32::try_from(before)
+        .ok()
+        .and_then(|before| 1_i64.checked_shl(before.saturating_sub(1).min(5)))
+        .map_or(24, |hours| hours.min(24));
+    let at = after(ask.now, SignedDuration::from_hours(hours));
+    give_all_back(&payment, at, repos, ask)
+}
+
+/// We can no longer ask about it, because the account goes. What the provider works on goes its
+/// way. The rest counts as not sent.
+pub fn let_go(mut row: CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let is_sent = row.state == RefundState::Processing;
+    row.state = if is_sent {
+        RefundState::Succeeded
+    } else {
+        RefundState::Failed
+    };
+    repos.card_refunds().change(&row)?;
+    if is_sent || row.is_unused {
+        return Ok(());
+    }
+    undo(&row, repos, ask)
 }
 
 /// Something about the refunds of this payment changed. A bank may send one back long after it was
@@ -120,6 +178,10 @@ async fn send(facts: &Facts, is_new: bool) -> Heard {
     match facts.account.refund(&ask).await {
         Written::Done(seen) => Heard::Seen(seen),
         Written::Maybe(fault) => Heard::Event(RefundEvent::AnswerLost, fault),
+        // Someone did it at the provider itself, or our own answer was lost.
+        Written::Not(fault) if facts.row.is_unused && is_back_already(&fault) => {
+            Heard::Event(RefundEvent::Succeeded, fault)
+        }
         Written::Not(fault) => match fault.kind {
             FaultKind::Refused | FaultKind::NotFound if is_new => {
                 Heard::Event(RefundEvent::Failed, fault)
@@ -132,6 +194,11 @@ async fn send(facts: &Facts, is_new: bool) -> Heard {
             | FaultKind::ChangedFormat => Heard::Nothing(fault),
         },
     }
+}
+
+fn is_back_already(fault: &ServiceFault) -> bool {
+    let code = fault.code.as_ref().map(SafeCode::as_str);
+    code == Some("charge_already_refunded")
 }
 
 /// After a while the provider may have forgotten our request, and would pay a second time. So we
@@ -202,10 +269,11 @@ fn keep(id: &Id<Refund>, heard: &Heard, repos: &dyn Repos, ask: &Ask<'_>) -> Res
     let is_back = next == RefundState::Failed && row.state != next;
     row.state = next;
     repos.card_refunds().change(&row)?;
-    if is_back {
-        undo(&row, repos, ask)?;
+    match (is_back, row.is_unused) {
+        (true, true) => Ok(try_later(&row, repos, ask)?),
+        (true, false) => undo(&row, repos, ask),
+        (false, _) => Ok(()),
     }
-    Ok(())
 }
 
 /// Asks about a refund, or sends it. `None`: there is nothing to ask. With a number it plans the
@@ -218,11 +286,17 @@ pub async fn ask_about(
     let Some(facts) = facts(outside, id)? else {
         return Ok(None);
     };
-    let heard = ask_provider(&facts, outside.clock.now()).await;
+    let now = outside.clock.now();
+    if asked.is_some() && facts.row.state.ask_again(0, now).is_none() {
+        return Ok(None);
+    }
+    let heard = ask_provider(&facts, now).await;
     let ask = own_ask(outside);
     keep_or_undo(outside, |repos| keep(id, &heard, repos, &ask))?;
     let Some(asked) = asked else {
         return Ok(Some(match heard.fault() {
+            // What we were told of is not forgotten while the merchant looks for a new key.
+            Some(fault) if fault.kind == FaultKind::SignIn => Written::Maybe(fault.clone()),
             Some(fault) => Written::Not(fault.clone()),
             None => Written::Done(()),
         }));

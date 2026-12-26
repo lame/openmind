@@ -5,6 +5,7 @@ pub mod follow;
 pub mod give_back;
 pub mod news;
 pub mod settle;
+pub mod unused;
 
 use openmind_contract::checkout::{
     CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
@@ -17,7 +18,7 @@ use openmind_core::id::{Id, Order};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::OrderEvent;
-use openmind_core::payment::{PaymentEvent, PaymentState, PaymentStep};
+use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep};
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::card_payments::CardPaymentRow;
@@ -46,12 +47,20 @@ fn mine(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, St
 fn shown(id: &Id<Order>, repos: &dyn Repos) -> Result<Checkout, Stop> {
     let order = repos.orders().get(id)?.ok_or(ProblemCode::NotFound)?;
     let payment = repos.card_payments().last_of(id)?;
+    let money_back = match &payment {
+        Some(row) if row.failure == Some(PaymentFailure::SentBack) => {
+            let mut tries = repos.card_refunds().of_payment(&row.id)?;
+            tries.pop().map(|row| row.state)
+        }
+        Some(_) | None => None,
+    };
     Ok(Checkout {
         order: info(order, repos)?,
         payment: payment.map(|row| CardPayment {
             payment_id: row.id,
             state: row.state,
             failure: row.failure,
+            money_back,
         }),
     })
 }

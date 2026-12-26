@@ -57,9 +57,10 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 **Set-up, self-hosted.** The person pastes a restricted key and the public key that belongs to it. The adapter tries the key with a harmless read of each thing it needs, before anything is stored. Then an effect creates the webhook endpoint `/hooks/<connection id>` **[check]** (all services use this one address form). The key and the webhook secret are stored sealed.
 
 - A key that opens the whole account (`sk_`) is refused. We never need it, and it does the most harm when it is lost.
-- The two keys must be of the same world. With test keys nobody pays, and what they buy is given all the same, so the settings say it clearly.
-- Until the endpoint is there, the account is `connecting`. Cards already work then, and we ask Stripe what became of each payment. On an address that Stripe cannot reach, it stays so.
+- The two keys must be of the same world and of the same account. The keys of today name their account in the 16 letters after `rk_live_` and `pk_live_` **[check]**. Older keys do not, so for them only the same public key counts as the same account. With test keys nobody pays, and what they buy is given all the same, so the settings say it clearly.
+- Until the endpoint is there, the account is `connecting`. Cards already work then, and we ask Stripe what became of each payment. On an address that Stripe cannot reach, it stays so, and then we do not hear of a refund that a bank sends back after it had arrived.
 - A new key of the same account takes the place of the old one, and the news keep coming. Another account comes only after the first is disconnected, because an open payment can only be found in the account it was made in.
+- An account cannot be disconnected while a payment or a refund is under way. If its key will never work again, the owner can say so (`even_if_open`). Then payments under way count as not made, and refunds that Stripe did not confirm as not sent, so staff can pay them back in another way.
 
 **In the style of Stripe's API.** Our own API borrows what makes theirs pleasant: idempotency keys, clear object ids, a test studio, signed webhooks with a list to catch up from, and errors with a code (sections 6 and 15).
 
@@ -87,7 +88,7 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 | Stripe refuses a refund, or a bank sends one back, perhaps weeks later | The refund is `failed`, the money counts as the studio's again, and staff can pay it back in another way |
 | The card is declined | Stripe keeps that payment open for another card. In the same checkout the person simply tries again on the same payment. For a membership, the try is cancelled at Stripe, read back, and only then `failed` |
 | Another try while one is open | Refused by the rule, and by the `one_open_payment` index |
-| Stripe shows money for a payment with our metadata that we had closed | The whole amount goes back by itself, the same minute. The order is over, so there is nothing to give for it, and nobody should have to notice. The books never saw the money. Sales without our metadata are not ours |
+| Stripe shows money for a payment with our metadata that we had closed | The whole amount goes back by itself, the same minute, as a refund that is followed like any other. If it does not arrive it is sent again, after an hour at first and then once a day. The order is over, so there is nothing to give for it, and the books never saw the money. Until it is back, staff see it under `GET /money/unused`, and they can note that they did it at Stripe or by hand. Sales without our metadata are not ours |
 | It was paid, but it cannot be given any more: the client was archived, has the membership already, or used the price for new clients in another order | The same: the order is void and the money goes back |
 | The key is refused | The account becomes `needs_sign_in`, and nobody can start to pay until there is a new key. Payments that were begun are followed on |
 

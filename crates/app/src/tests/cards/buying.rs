@@ -56,7 +56,7 @@ impl Shop {
         }
     }
 
-    fn starts(&self) -> Id<Order> {
+    pub fn starts(&self) -> Id<Order> {
         let checkout: Checkout = read(self.till.act(BO, &self.wants()));
         assert_eq!(checkout.order.state, OrderState::AwaitingPayment);
         checkout.order.order_id
@@ -122,7 +122,7 @@ impl Shop {
 }
 
 /// How an order and its payment stand.
-fn stands(checkout: &Checkout) -> (OrderState, PaymentState, Option<PaymentFailure>) {
+pub fn stands(checkout: &Checkout) -> (OrderState, PaymentState, Option<PaymentFailure>) {
     let payment = checkout.payment.as_ref().unwrap();
     (checkout.order.state, payment.state, payment.failure)
 }
@@ -130,7 +130,7 @@ fn stands(checkout: &Checkout) -> (OrderState, PaymentState, Option<PaymentFailu
 const PAID: (OrderState, PaymentState, Option<PaymentFailure>) =
     (OrderState::Paid, PaymentState::Succeeded, None);
 
-fn over(failure: PaymentFailure) -> (OrderState, PaymentState, Option<PaymentFailure>) {
+pub fn over(failure: PaymentFailure) -> (OrderState, PaymentState, Option<PaymentFailure>) {
     let state = match failure {
         PaymentFailure::GivenUp => PaymentState::Cancelled,
         PaymentFailure::Declined | PaymentFailure::NotTaken | PaymentFailure::SentBack => {
@@ -250,11 +250,12 @@ fn who_pays_a_moment_before_leaving_has_paid() {
 
 #[test]
 fn after_half_an_hour_the_order_is_over() {
-    let shop = Shop::open(&[]);
+    // The looks begin late, so the next one would come long after the half hour.
+    let shop = Shop::open(&[Mishap::LoseRequest; 4]);
     let order = shop.starts();
     shop.waits(minutes(29));
     assert_eq!(shop.till.stripe.open(), 1);
-    shop.waits(minutes(40));
+    shop.waits(minutes(2));
     assert_eq!(shop.till.stripe.open(), 0);
     assert_eq!(stands(&shop.checks(&order)), over(PaymentFailure::GivenUp));
 }
@@ -376,7 +377,7 @@ fn a_refused_key_stops_the_cards_and_a_new_one_starts_them() {
     shop.till.stripe.closes("payment_intents");
     let order = shop.starts();
     shop.till.works();
-    assert_eq!(stands(&shop.checks(&order)), over(PaymentFailure::Declined));
+    assert_eq!(stands(&shop.checks(&order)), over(PaymentFailure::NotTaken));
     let account = shop.till.account().unwrap();
     assert_eq!(account.state, AccountState::NeedsSignIn);
     assert_eq!(
@@ -394,7 +395,10 @@ fn an_account_stays_while_a_payment_is_open() {
     let order = shop.starts();
     shop.till.works();
     let connection_id = shop.till.account().unwrap().connection_id;
-    let gone = DisconnectCardAccount { connection_id };
+    let gone = DisconnectCardAccount {
+        connection_id,
+        even_if_open: false,
+    };
     assert_eq!(refused(shop.till.act(ANA, &gone)), ProblemCode::InUse);
     // Nor can the desk take cash for what a card may still pay.
     let by_cash = PaySale {

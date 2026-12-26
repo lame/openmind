@@ -247,9 +247,22 @@ impl CompanyStore {
     ) -> Result<Response> {
         let ask = ask(&Caller::VISITOR, WorkerClock.now(), "", secrets);
         let heard = routes::news(store, &self.accounts, &ask, news).await;
-        let next = effects::due(self.outside(store, secrets));
-        self.wake_at(next).await?;
+        // Anyone can send something here. Only what was signed gives us work.
+        if heard.as_ref().is_ok_and(|heard| heard.status_code() < 300) {
+            self.wake_for_next(store, secrets).await?;
+        }
         heard
+    }
+
+    /// Comes back when a job or an effect is due, whichever is first.
+    async fn wake_for_next(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        secrets: &Secrets,
+    ) -> Result<Response> {
+        let next = effects::due(self.outside(store, secrets));
+        let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
+        self.wake_at(next.and_then(|next| Ok(own?.min(next)))).await
     }
 
     async fn answer(
@@ -296,10 +309,7 @@ impl CompanyStore {
         };
         if changes {
             self.tell(store);
-            let next = effects::due(self.outside(store, secrets));
-            let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
-            self.wake_at(next.and_then(|next| Ok(own?.min(next))))
-                .await?;
+            self.wake_for_next(store, secrets).await?;
         }
         response
     }

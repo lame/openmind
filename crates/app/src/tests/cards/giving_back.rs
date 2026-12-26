@@ -260,7 +260,10 @@ fn an_account_stays_while_money_is_on_its_way_back() {
     shop.till.stripe.takes_time();
     shop.refunds(&back(&order, 0, 4_000));
     let connection_id = shop.till.account().unwrap().connection_id;
-    let gone = DisconnectCardAccount { connection_id };
+    let gone = DisconnectCardAccount {
+        connection_id,
+        even_if_open: false,
+    };
     for _ in 0..2 {
         assert_eq!(refused(shop.till.act(ANA, &gone)), ProblemCode::InUse);
         shop.till.works();
@@ -271,4 +274,92 @@ fn an_account_stays_while_money_is_on_its_way_back() {
     // Without the account, only another way back is left.
     let again = back(&order, 0, 1_000);
     assert_eq!(refused(shop.till.act(ANA, &again)), ProblemCode::NoCards);
+}
+
+#[test]
+fn two_equal_refunds_are_told_apart() {
+    let shop = Shop::open(&[]);
+    let order = shop.buys(None);
+    shop.refunds(&back(&order, 0, 4_000));
+    shop.waits(minutes(5));
+    shop.till.stripe.meets(&[Mishap::LoseRequest; 9]);
+    shop.refunds(&back(&order, 0, 4_000));
+    shop.till.works();
+    waits_a_day(&shop);
+    assert_eq!(shop.sent(), 8_000);
+}
+
+#[test]
+fn a_no_after_a_lost_answer_says_nothing_about_the_first_request() {
+    let shop = Shop::open(&[]);
+    let order = shop.buys(None);
+    shop.till.stripe.meets(&[Mishap::LoseAnswer; 3]);
+    shop.refunds(&back(&order, 0, 4_000));
+    shop.till.works();
+    shop.till.stripe.forgets();
+    shop.till.stripe.refuses_refunds(true);
+    shop.waits(minutes(10));
+    assert_eq!(states(&shop.order(&order)), [RefundState::Uncertain]);
+    shop.waits(minutes(180));
+    assert_eq!(states(&shop.order(&order)), [RefundState::Succeeded]);
+    assert_eq!(shop.sent(), 4_000);
+}
+
+#[test]
+fn news_that_come_while_the_key_is_refused_are_not_lost() {
+    let shop = Shop::open(&[]);
+    let order = shop.buys(None);
+    shop.refunds(&back(&order, 0, 4_000));
+    shop.waits(minutes(5));
+    shop.till.stripe.settles("failed");
+    shop.till.stripe.closes("refunds");
+    let name = shop.till.account().unwrap().connection_id;
+    let (signature, body) = shop.till.stripe.tells_of_refund("pi_000");
+    shop.hears(name.as_str(), (&signature, &body));
+    shop.waits(minutes(60));
+    assert_eq!(states(&shop.order(&order)), [RefundState::Succeeded]);
+    shop.till.stripe.opens();
+    shop.till.connects(ANA, KEYS).unwrap();
+    shop.waits(minutes(70));
+    assert_eq!(states(&shop.order(&order)), [RefundState::Failed]);
+    assert_eq!(shop.books(), [10_000, -10_000, 0, 0]);
+}
+
+#[test]
+fn an_account_whose_key_is_gone_for_good_can_be_let_go() {
+    let shop = Shop::open(&[]);
+    let paid = shop.buys(None);
+    shop.till.stripe.takes_time();
+    shop.refunds(&back(&paid, 0, 1_000));
+    shop.waits(minutes(1));
+    for name in ["payment_intents", "refunds"] {
+        shop.till.stripe.closes(name);
+    }
+    shop.refunds(&back(&paid, 0, 2_000));
+    let open = shop.starts();
+    shop.waits(minutes(5));
+    let connection_id = shop.till.account().unwrap().connection_id;
+    let gone = |even_if_open| DisconnectCardAccount {
+        connection_id: connection_id.clone(),
+        even_if_open,
+    };
+    assert_eq!(
+        refused(shop.till.act(ANA, &gone(false))),
+        ProblemCode::InUse
+    );
+    assert!(shop.till.act(ANA, &gone(true)).is_ok());
+    let settled = shop.order(&paid);
+    // Stripe works on the first one. The second never arrived.
+    assert_eq!(
+        states(&settled),
+        [RefundState::Succeeded, RefundState::Failed]
+    );
+    assert_eq!(settled.state, OrderState::PartRefunded);
+    assert_eq!(shop.books(), [9_000, -9_000, 0, 0]);
+    assert_eq!(shop.checks(&open).order.state, OrderState::Void);
+    shop.till.stripe.opens();
+    let other = ("rk_live_53Another", "pk_live_53Another");
+    assert!(shop.till.connects(ANA, other).is_ok());
+    shop.waits(minutes(60));
+    assert_eq!(shop.order(&paid), settled);
 }

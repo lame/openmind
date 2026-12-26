@@ -989,11 +989,12 @@ WHEN NEW.state <> 'failed'
      > (SELECT amount_cents FROM payments WHERE payment_id = NEW.payment_id)
 BEGIN SELECT raise(ABORT, 'refund is more than the payment'); END;
 CREATE TRIGGER refund_of_paid BEFORE INSERT ON refunds
-WHEN (SELECT state FROM payments WHERE payment_id = NEW.payment_id) <> 'succeeded'
-BEGIN SELECT raise(ABORT, 'only a paid payment can be refunded'); END;
+WHEN (SELECT state <> 'succeeded' AND coalesce(failure, '') <> 'sent_back' FROM payments
+      WHERE payment_id = NEW.payment_id)
+BEGIN SELECT raise(ABORT, 'only money that came can be refunded'); END;
 
 -- What each refund took, so that the next one of the same line takes only what is left. Without a
--- line it is the tip that went back.
+-- line it is the tip that went back. Money that came for nothing has no row here.
 CREATE TABLE refund_parts (
   refund_id TEXT PRIMARY KEY REFERENCES refunds,
   order_line_id TEXT REFERENCES order_lines,
@@ -1003,6 +1004,10 @@ CREATE TABLE refund_parts (
 ) STRICT;
 CREATE INDEX refund_parts_line ON refund_parts (order_line_id);
 CREATE INDEX refunds_payment ON refunds (payment_id);
+-- Few refunds are open at a time, so this stays small.
+CREATE INDEX refunds_open ON refunds (payment_id) WHERE state IN ('starting','processing','uncertain');
+-- Money that came for nothing, for the list of what has to go back.
+CREATE INDEX payments_sent_back ON payments (order_id) WHERE failure = 'sent_back';
 
 -- The desk gives up what nobody paid, lists its sales, and finds what a client got.
 CREATE INDEX orders_owed ON orders (studio_id, created_at) WHERE state = 'awaiting_payment';

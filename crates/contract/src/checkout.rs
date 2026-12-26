@@ -1,7 +1,9 @@
 //! Buying on the web, with a card.
 
+use jiff::Timestamp;
 use openmind_core::id::{Id, Order, Payment, Studio};
-use openmind_core::payment::{PaymentFailure, PaymentState};
+use openmind_core::money::Cents;
+use openmind_core::payment::{PaymentFailure, PaymentState, RefundState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +51,41 @@ pub struct CardPayment {
     pub payment_id: Id<Payment>,
     pub state: PaymentState,
     pub failure: Option<PaymentFailure>,
+    /// With `sent_back`, how far the money is on its way back. After `failed` it is tried again.
+    pub money_back: Option<RefundState>,
+}
+
+/// Money that came too late to give anything for it, and is not back at the client yet. It goes
+/// back by itself. An entry that stays here needs a look at Stripe.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListUnusedMoney {
+    pub studio_id: Id<Studio>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UnusedMoney {
+    pub items: Vec<UnusedPayment>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UnusedPayment {
+    pub payment_id: Id<Payment>,
+    pub order: OrderInfo,
+    pub amount: Cents,
+    /// Of the last try.
+    pub state: RefundState,
+    #[schemars(with = "String")]
+    pub since: Timestamp,
+}
+
+/// Notes that such money went back in another way: at Stripe itself, or by hand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NoteMoneyReturned {
+    pub payment_id: Id<Payment>,
+    #[schemars(length(min = 1, max = 300))]
+    pub reason: String,
 }
 
 /// What a page needs to show the card form of Stripe.

@@ -38,8 +38,8 @@ pub trait CardPaymentRepo {
     ) -> Result<Option<CardPaymentRow>, DbFault>;
     /// Its state, its number at the provider, and how it ended.
     fn change(&self, row: &CardPaymentRow) -> Result<(), DbFault>;
-    /// Whether a payment of this merchant is not over yet.
-    fn any_open(&self, merchant: &Id<Merchant>) -> Result<bool, DbFault>;
+    /// Those of a merchant that are not over yet.
+    fn open_of(&self, merchant: &Id<Merchant>) -> Result<Vec<CardPaymentRow>, DbFault>;
     /// How many orders on the web someone has begun to pay, and not finished.
     fn begun_by(&self, person: &Id<Person>) -> Result<u32, DbFault>;
 }

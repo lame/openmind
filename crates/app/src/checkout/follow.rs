@@ -5,21 +5,22 @@ use std::rc::Rc;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::card_account::AccountState;
-use openmind_core::id::{Id, Merchant, Payment, Refund};
+use openmind_core::id::{Id, Merchant, Payment};
 use openmind_core::money::Money;
 use openmind_core::payment::{
-    Closed, Move, PaymentEvent, PaymentState, Shown, Times, ask_again, next_move,
+    Move, PaymentEvent, PaymentState, Shown, Times, ask_again, next_move,
 };
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
-use openmind_ports::payments::{PayHow, PaymentAsk, PaymentSeen, Payments, RefundAsk};
+use openmind_ports::payments::{PayHow, PaymentAsk, PaymentSeen, Payments};
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::orders::OrderRow;
 use openmind_ports::repos::{DomainEvent, Ending, Repos};
-use openmind_ports::service::{FaultKind, SafeCode, ServiceFault, Written};
+use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
+use super::give_back::give_all_back;
 use super::settle::{ends, happens, hear, note_sent_back};
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
@@ -87,13 +88,7 @@ pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
 /// goes back the way it came. The books never saw it.
 pub fn send_back(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     note_sent_back(&mut row, repos, ask)?;
-    let effect = Effect::SendMoneyBack {
-        payment: row.id.clone(),
-        refund: ask.new_id()?,
-    };
-    let once = format!("back:{}", row.id);
-    let lane = format!("refund:{}", row.id);
-    plan(effect, (once, lane), ask.now, (repos, ask))?;
+    give_all_back(&row, ask.now, repos, ask)?;
     ends(row, repos, ask)
 }
 
@@ -197,7 +192,7 @@ async fn start(facts: &Facts) -> Heard {
     };
     match account.start(&ask).await {
         Written::Not(fault) if row.state == PaymentState::Starting && is_final(&fault) => Heard {
-            event: Some(PaymentEvent::Shows(Shown::Closed(Closed::Declined))),
+            event: Some(PaymentEvent::Shows(Shown::Unknown)),
             ..Heard::nothing(fault)
         },
         written @ (Written::Done(_) | Written::Maybe(_) | Written::Not(_)) => {
@@ -320,6 +315,11 @@ fn change(
         if let Some(row) = repos.card_payments().get(id)?
             && let Some(at) = ask_again(row.state, asked, ask.now)
         {
+            let order = repos.orders().get(&row.order)?;
+            let until = order.and_then(|order| order.expires_at);
+            // The form must not take money for longer than the prices hold.
+            let until = until.filter(|until| *until > ask.now);
+            let at = until.map_or(at, |until| at.min(until));
             follow(&row, asked.saturating_add(1), at, repos, &ask)?;
         }
         Ok(Ending::Keep)
@@ -345,35 +345,4 @@ pub async fn ask_about(
         Some(fault) if asked.is_none() => Written::Not(fault),
         Some(_) | None => Written::Done(()),
     }))
-}
-
-/// Pays back all of a payment. Its answer may be lost as often as it likes: the number is the
-/// same, and Stripe never pays back more than it took.
-pub async fn pay_back(
-    outside: Outside<'_>,
-    id: &Id<Payment>,
-    refund: &Id<Refund>,
-) -> Result<Option<Written<()>>, DbFault> {
-    let Some(Facts { row, account, .. }) = facts(outside, id)? else {
-        return Ok(None);
-    };
-    let Some(payment) = row.provider else {
-        return Ok(None);
-    };
-    let ask = RefundAsk {
-        refund: refund.clone(),
-        payment,
-        amount: row.amount,
-    };
-    Ok(Some(match account.refund(&ask).await {
-        Written::Done(_) => Written::Done(()),
-        Written::Not(fault) if is_back_already(&fault) => Written::Done(()),
-        Written::Maybe(fault) => Written::Maybe(fault),
-        Written::Not(fault) => Written::Not(fault),
-    }))
-}
-
-fn is_back_already(fault: &ServiceFault) -> bool {
-    let code = fault.code.as_ref().map(SafeCode::as_str);
-    code == Some("charge_already_refunded")
 }

@@ -22,6 +22,10 @@ pub struct ConnectCardAccount {
 #[serde(deny_unknown_fields)]
 pub struct DisconnectCardAccount {
     pub connection_id: Id<Connection>,
+    /// For a key that will never work again. Payments under way count as not made then, and refunds
+    /// that Stripe did not confirm as not sent. Whether it was so shows only at Stripe.
+    #[serde(default)]
+    pub even_if_open: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

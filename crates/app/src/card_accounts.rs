@@ -26,6 +26,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Stop};
+use crate::checkout::{give_back, settle};
 use crate::effects::Outside;
 use crate::run::require;
 
@@ -193,7 +194,10 @@ fn with_keys(
 ) -> Result<AccountRow, Stop> {
     let before = account_of(merchant, repos)?;
     // Payments that are still open can only be found in the account they were made in.
-    if before.as_ref().is_some_and(|row| row.public != keys.public) {
+    if before
+        .as_ref()
+        .is_some_and(|row| !row.public.is_of_the_account_of(&keys.public))
+    {
         return Err(ProblemCode::AlreadyThere.into());
     }
     let news_secret = match &before {
@@ -284,7 +288,7 @@ impl Command for DisconnectCardAccount {
         name: "disconnect_card_account",
         path: "/api/v1/card-accounts/disconnect",
         title: "Disconnect an account that takes cards",
-        description: "Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account and its money stay as they are.",
+        description: "Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account, its money and the address that its news go to stay as they are at Stripe. While a payment or a refund is under way, it is refused, unless `even_if_open` says that the key will never work again.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -293,6 +297,7 @@ impl Command for DisconnectCardAccount {
     fn example() -> Self {
         Self {
             connection_id: Id::example(1),
+            even_if_open: false,
         }
     }
 
@@ -305,9 +310,17 @@ impl Command for DisconnectCardAccount {
         let row = row.filter(|row| row.state != AccountState::Removed);
         let row = row.ok_or(ProblemCode::NotFound)?;
         // Without the key we would never learn whether it took money, or gave it back.
-        let pays = repos.card_payments().any_open(&row.merchant)?;
-        if pays || repos.card_refunds().any_open(&row.merchant)? {
+        let payments = repos.card_payments().open_of(&row.merchant)?;
+        let refunds = repos.card_refunds().open_of(&row.merchant)?;
+        let is_busy = !payments.is_empty() || !refunds.is_empty();
+        if is_busy && !self.even_if_open {
             return Err(ProblemCode::InUse.into());
+        }
+        for payment in payments {
+            settle::let_go(payment, repos, ask)?;
+        }
+        for refund in refunds {
+            give_back::let_go(refund, repos, ask)?;
         }
         let removed = AccountRow {
             sealed: None,
@@ -338,9 +351,15 @@ pub async fn set_up(
     let Some(row) = read_row(outside, id)? else {
         return Ok(None);
     };
-    let Some(account) = open(&row, &outside.secrets.root, outside.accounts)? else {
+    let Some(access) = unseal(&row, &outside.secrets.root)? else {
         return Ok(None);
     };
+    // Asked for twice, such as when the keys were saved twice. A second address would sign with a
+    // secret of its own.
+    if access.news_secret.is_some() {
+        return Ok(None);
+    }
+    let account = outside.accounts.open(access);
     let secret = match account.send_news_to(address, once).await {
         Written::Done(secret) => secret,
         Written::Maybe(fault) => return Ok(Some(Written::Maybe(fault))),

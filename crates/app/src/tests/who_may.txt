@@ -5,6 +5,7 @@ people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookk
 sign-in: again, with all factors
 agents: never
   refund_order *
+  note_money_returned *
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -34,6 +35,7 @@ sign-in: usual
 agents: with ReadMoney
   list_sales
   list_owed
+  list_unused_money
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual

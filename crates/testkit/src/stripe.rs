@@ -306,9 +306,10 @@ impl FakeStripe {
         self.no_refunds.set(refuses);
     }
 
-    /// The bank says what became of every refund so far.
+    /// The bank says what became of every refund that did not fail yet.
     pub fn settles(&self, status: &'static str) {
-        for refund in self.refunds.borrow_mut().iter_mut() {
+        let mut refunds = self.refunds.borrow_mut();
+        for refund in refunds.iter_mut().filter(|one| one.status != "failed") {
             refund.status = status;
         }
     }
@@ -528,9 +529,45 @@ impl FakeStripe {
         })
     }
 
+    /// What is not paid back yet.
+    fn left_of(&self, payment: &str) -> Result<i64, Refusal> {
+        let sales = self.sales.borrow();
+        let sale = sales.iter().find(|sale| sale.id == payment);
+        let sale = sale.ok_or_else(missing)?;
+        if sale.status != Status::Paid {
+            return Err(refusal(400, "payment_intent_unexpected_state"));
+        }
+        let refunds = self.refunds.borrow();
+        let back = refunds
+            .iter()
+            .filter(|refund| refund.payment == payment && refund.status != "failed");
+        let back: i64 = back.map(|refund| refund.amount).sum();
+        Ok(sale.amount.saturating_sub(back))
+    }
+
+    /// Someone pays it back in Stripe's own dashboard.
+    pub fn refunds_by_hand(&self, payment: &str) {
+        let amount = self.left_of(payment).unwrap_or_default();
+        self.refunds.borrow_mut().push(GivenBack {
+            id: "re_by_hand".to_owned(),
+            amount,
+            payment: payment.to_owned(),
+            ours: None,
+            status: "succeeded",
+        });
+    }
+
     fn refund(&self, form: &Fields) -> Outcome {
         if self.no_refunds.get() {
             return Err(refusal(400, "insufficient_funds"));
+        }
+        let payment: String = form.need("payment_intent")?;
+        let left = self.left_of(&payment)?;
+        if left == 0 {
+            return Err(refusal(400, "charge_already_refunded"));
+        }
+        if form.need::<i64>("amount")? > left {
+            return Err(refusal(400, "amount_too_large"));
         }
         let mut refunds = self.refunds.borrow_mut();
         let refund = GivenBack {

@@ -122,8 +122,7 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
             | Effect::GiveUpClip(_)
             | Effect::SetUpCardAccount { .. }
             | Effect::FollowPayment { .. }
-            | Effect::FollowRefund { .. }
-            | Effect::SendMoneyBack { .. } => None,
+            | Effect::FollowRefund { .. } => None,
             Effect::ForgetVisitors(experiment) => {
                 repos.experiments().forget_units(experiment)?;
                 without = EffectResult::Done;
@@ -162,9 +161,6 @@ async fn act_outside(
         }
         Effect::FollowRefund { refund, asked } => {
             give_back::ask_about(outside, refund, *asked).await?
-        }
-        Effect::SendMoneyBack { payment, refund } => {
-            follow::pay_back(outside, payment, refund).await?
         }
         Effect::SendSignInCode(_)
         | Effect::SendNotice { .. }

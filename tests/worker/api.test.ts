@@ -184,6 +184,7 @@ it("runs every action's example on the platform's database", async () => {
     'leave_checkout failed: NotFound',
     'drop_sale failed: NotFound',
     'refund_order failed: NotFound',
+    'note_money_returned failed: NotFound',
     'freeze_membership failed: NotFound',
     'freeze_my_membership failed: NotFound',
     'unfreeze_membership failed: NotFound',

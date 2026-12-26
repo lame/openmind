@@ -284,3 +284,18 @@ proptest! {
         prop_assert_eq!(line.unearned, Cents::ZERO);
     }
 }
+
+#[test]
+fn after_a_refund_that_did_not_arrive_tax_is_never_taken_twice() {
+    // A small one before took a cent of tax, and one before that did not arrive.
+    let line = RefundableLine {
+        paid: amount(10_000),
+        tax: amount(909),
+        refunded: amount(1),
+        tax_refunded: amount(1),
+        unearned: amount(9_091),
+        ..PACK
+    };
+    let parts = refund_line(&line, amount(1), AfterRefund::Keeps).unwrap();
+    assert_eq!(parts.tax, Cents::ZERO);
+}

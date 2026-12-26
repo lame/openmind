@@ -1804,6 +1804,17 @@
               }
             ]
           },
+          "money_back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RefundState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `sent_back`, how far the money is on its way back. After `failed` it is tried again."
+          },
           "payment_id": {
             "pattern": "^pay_[0-9a-z]{26}$",
             "type": "string"
@@ -4157,6 +4168,11 @@
           "connection_id": {
             "pattern": "^con_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "even_if_open": {
+            "default": false,
+            "description": "For a key that will never work again. Payments under way count as not made then, and refunds\nthat Stripe did not confirm as not sent. Whether it was so shows only at Stripe.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -6951,6 +6967,26 @@
         ],
         "type": "object"
       },
+      "NoteMoneyReturned": {
+        "additionalProperties": false,
+        "description": "Notes that such money went back in another way: at Stripe itself, or by hand.",
+        "properties": {
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_id",
+          "reason"
+        ],
+        "type": "object"
+      },
       "NotePaperForm": {
         "additionalProperties": false,
         "description": "The desk saw the form signed on paper.",
@@ -8371,7 +8407,7 @@
           },
           {
             "const": "sent_back",
-            "description": "It was paid, but what it was for could not be given any more. So the money went back.",
+            "description": "It was paid, but what it was for could not be given any more. So the money goes back.",
             "type": "string"
           }
         ]
@@ -13601,6 +13637,52 @@
         ],
         "type": "object"
       },
+      "UnusedMoney": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnusedPayment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "UnusedPayment": {
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RefundState",
+            "description": "Of the last try."
+          }
+        },
+        "required": [
+          "payment_id",
+          "order",
+          "amount",
+          "state",
+          "since"
+        ],
+        "type": "object"
+      },
       "UpdateMe": {
         "additionalProperties": false,
         "properties": {
@@ -17315,7 +17397,7 @@
     },
     "/api/v1/card-accounts/disconnect": {
       "post": {
-        "description": "Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account and its money stay as they are.",
+        "description": "Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account, its money and the address that its news go to stay as they are at Stripe. While a payment or a refund is under way, it is refused, unless `even_if_open` says that the key will never work again.",
         "operationId": "disconnect_card_account",
         "parameters": [
           {
@@ -17334,7 +17416,8 @@
           "content": {
             "application/json": {
               "example": {
-                "connection_id": "con_00000000010000000000000000"
+                "connection_id": "con_00000000010000000000000000",
+                "even_if_open": false
               },
               "schema": {
                 "$ref": "#/components/schemas/DisconnectCardAccount"
@@ -23351,6 +23434,102 @@
           }
         },
         "summary": "Income, costs, and what is owed"
+      }
+    },
+    "/api/v1/money/unused": {
+      "get": {
+        "description": "Payments by card that came too late to give anything for them, and are not back at the client yet. They go back by themselves. One that stays needs a look at Stripe.",
+        "operationId": "list_unused_money",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnusedMoney"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Money that has to go back"
+      }
+    },
+    "/api/v1/money/unused/returned": {
+      "post": {
+        "description": "Says that a payment which came too late went back in another way, at Stripe itself or by hand. It is not sent back again. It does not move any money.",
+        "operationId": "note_money_returned",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "payment_id": "pay_00000000010000000000000000",
+                "reason": "Refunded in the Stripe dashboard"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteMoneyReturned"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Note that money went back"
       }
     },
     "/api/v1/passes/end": {

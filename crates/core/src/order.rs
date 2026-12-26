@@ -405,7 +405,8 @@ pub fn refund_line(
     }
     let refunded = line.refunded.plus(amount)?;
     let tax_until_now = line.tax.portion(refunded.size(), line.paid.size());
-    let tax = tax_until_now.minus(line.tax_refunded)?;
+    // After a refund that did not arrive, more of the tax may be back than belongs to the rest.
+    let tax = tax_until_now.minus(line.tax_refunded)?.max(Cents::ZERO);
     let goods = amount.minus(tax)?;
     let goods_left = most.minus(line.tax.minus(line.tax_refunded)?)?;
     let unearned_left = line.unearned.min(goods_left);

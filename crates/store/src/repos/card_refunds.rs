@@ -1,19 +1,20 @@
 //! Refunds that a provider carries out. They stand in one table with those that staff only noted.
 
-use openmind_core::id::{Id, Merchant, Payment, Refund};
+use openmind_core::id::{Id, Merchant, Payment, Person, Refund, Studio};
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::payments::ProviderRefund;
-use openmind_ports::repos::card_refunds::{CardRefundRepo, CardRefundRow};
+use openmind_ports::repos::card_refunds::{CardRefundRepo, CardRefundRow, UnusedMoney};
 
 use super::SqlRepos;
-use crate::columns::{cents, chosen, first, maybe_parsed, parsed, time, word};
+use crate::columns::{at, cents, chosen, first, maybe_parsed, parsed, time, word};
 
 macro_rules! refunds {
     ($rest:literal) => {
         concat!(
             "SELECT r.refund_id, r.payment_id, r.amount_cents, r.state, r.provider_ref,
-               r.created_at, t.order_line_id, t.unearned_cents, t.earned_cents
-             FROM refunds AS r JOIN refund_parts AS t USING (refund_id)
+               r.created_at, t.order_line_id, coalesce(t.unearned_cents, 0) AS unearned_cents,
+               coalesce(t.earned_cents, 0) AS earned_cents, t.refund_id IS NULL AS is_unused
+             FROM refunds AS r LEFT JOIN refund_parts AS t USING (refund_id)
              JOIN payments AS p USING (payment_id)
              WHERE p.tender = 'card' AND r.destination = 'original' AND ",
             $rest
@@ -25,6 +26,7 @@ fn refund(row: &dyn Row) -> Result<CardRefundRow, DbFault> {
     Ok(CardRefundRow {
         id: parsed(row, "refund_id")?,
         payment: parsed(row, "payment_id")?,
+        is_unused: row.int("is_unused")? != 0,
         line: maybe_parsed(row, "order_line_id")?,
         amount: cents(row, "amount_cents")?,
         unearned: cents(row, "unearned_cents")?,
@@ -58,14 +60,54 @@ impl<S: Sql> CardRefundRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn any_open(&self, merchant: &Id<Merchant>) -> Result<bool, DbFault> {
-        let found = self.0.rows(
-            "SELECT EXISTS (SELECT 1 FROM refunds AS r JOIN payments AS p USING (payment_id)
-               WHERE p.merchant_id = ? AND r.state IN ('starting','processing','uncertain'))
-               AS found",
-            &[merchant.as_str().into()],
-            |row| Ok(row.int("found")? != 0),
+    fn open_of(&self, merchant: &Id<Merchant>) -> Result<Vec<CardRefundRow>, DbFault> {
+        // The states of the index `refunds_open`, so that only open refunds are read.
+        let sql =
+            refunds!("r.state IN ('starting','processing','uncertain') AND p.merchant_id = ?");
+        self.0.rows(sql, &[merchant.as_str().into()], refund)
+    }
+
+    fn add_unused(
+        &self,
+        row: &CardRefundRow,
+        reason: &str,
+        by: Option<&Id<Person>>,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO refunds (refund_id, payment_id, amount_cents, destination, state, reason,
+               idempotency_key, by_person_id, created_at)
+             VALUES (?1, ?2, ?3, 'original', ?4, ?5, ?1, ?6, ?7)",
+            &[
+                row.id.as_str().into(),
+                row.payment.as_str().into(),
+                row.amount.get().into(),
+                word(&row.state)?,
+                reason.into(),
+                by.map(Id::as_str).into(),
+                at(row.created_at),
+            ],
         )?;
-        Ok(first(found).unwrap_or(false))
+        Ok(())
+    }
+
+    fn unused_money(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<UnusedMoney>, DbFault> {
+        self.0.rows(
+            "SELECT p.payment_id, p.order_id, p.amount_cents, r.state, p.settled_at
+             FROM payments AS p JOIN orders AS o USING (order_id)
+             JOIN refunds AS r ON r.rowid =
+               (SELECT max(rowid) FROM refunds WHERE payment_id = p.payment_id)
+             WHERE p.failure = 'sent_back' AND o.studio_id = ? AND r.state <> 'succeeded'
+             ORDER BY p.settled_at LIMIT ?",
+            &[studio.as_str().into(), i64::from(most).into()],
+            |row| {
+                Ok(UnusedMoney {
+                    payment: parsed(row, "payment_id")?,
+                    order: parsed(row, "order_id")?,
+                    amount: cents(row, "amount_cents")?,
+                    state: chosen(row, "state")?,
+                    since: time(row, "settled_at")?,
+                })
+            },
+        )
     }
 }

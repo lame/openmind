@@ -51,11 +51,6 @@ pub enum Effect {
         refund: Id<Refund>,
         asked: Option<u32>,
     },
-    /// Pays back what came when it could not be used any more.
-    SendMoneyBack {
-        payment: Id<Payment>,
-        refund: Id<Refund>,
-    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,7 +76,6 @@ impl Effect {
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
-            Self::SendMoneyBack { .. } => "SendMoneyBack",
         }
     }
 }

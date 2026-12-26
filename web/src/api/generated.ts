@@ -1171,7 +1171,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Disconnect an account that takes cards
-         * @description Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account and its money stay as they are.
+         * @description Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account, its money and the address that its news go to stay as they are at Stripe. While a payment or a refund is under way, it is refused, unless `even_if_open` says that the key will never work again.
          */
         readonly post: operations["disconnect_card_account"];
         readonly delete?: never;
@@ -3414,6 +3414,46 @@ export interface paths {
         readonly get: operations["money_statement"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/unused": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Money that has to go back
+         * @description Payments by card that came too late to give anything for them, and are not back at the client yet. They go back by themselves. One that stays needs a look at Stripe.
+         */
+        readonly get: operations["list_unused_money"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/unused/returned": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Note that money went back
+         * @description Says that a payment which came too late went back in another way, at Stripe itself or by hand. It is not sent back again. It does not move any money.
+         */
+        readonly post: operations["note_money_returned"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5713,6 +5753,8 @@ export interface components {
         };
         readonly CardPayment: {
             readonly failure?: components["schemas"]["PaymentFailure"] | null;
+            /** @description With `sent_back`, how far the money is on its way back. After `failed` it is tried again. */
+            readonly money_back?: components["schemas"]["RefundState"] | null;
             readonly payment_id: string;
             readonly state: components["schemas"]["PaymentState"];
         };
@@ -6429,6 +6471,12 @@ export interface components {
         readonly Digital: "none" | "one_to_one" | "group" | "recorded" | "mixed";
         readonly DisconnectCardAccount: {
             readonly connection_id: string;
+            /**
+             * @description For a key that will never work again. Payments under way count as not made then, and refunds
+             *     that Stripe did not confirm as not sent. Whether it was so shows only at Stripe.
+             * @default false
+             */
+            readonly even_if_open: boolean;
         };
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
@@ -7182,6 +7230,11 @@ export interface components {
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
             readonly visitor: string;
+        };
+        /** @description Notes that such money went back in another way: at Stripe itself, or by hand. */
+        readonly NoteMoneyReturned: {
+            readonly payment_id: string;
+            readonly reason: string;
         };
         /** @description The desk saw the form signed on paper. */
         readonly NotePaperForm: {
@@ -9058,6 +9111,18 @@ export interface components {
         readonly UntagPerson: {
             readonly person_id: string;
             readonly tag_id: string;
+        };
+        readonly UnusedMoney: {
+            readonly items: readonly components["schemas"]["UnusedPayment"][];
+        };
+        readonly UnusedPayment: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            readonly order: components["schemas"]["OrderInfo"];
+            readonly payment_id: string;
+            readonly since: string;
+            /** @description Of the last try. */
+            readonly state: components["schemas"]["RefundState"];
         };
         readonly UpdateMe: {
             /** @description May be empty. */
@@ -11599,7 +11664,8 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "connection_id": "con_00000000010000000000000000"
+                 *       "connection_id": "con_00000000010000000000000000",
+                 *       "even_if_open": false
                  *     }
                  */
                 readonly "application/json": components["schemas"]["DisconnectCardAccount"];
@@ -16183,6 +16249,79 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MoneyStatement"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_unused_money: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["UnusedMoney"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_money_returned: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "payment_id": "pay_00000000010000000000000000",
+                 *       "reason": "Refunded in the Stripe dashboard"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteMoneyReturned"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

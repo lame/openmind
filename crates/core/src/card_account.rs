@@ -50,6 +50,10 @@ impl PublicKey {
         &self.0
     }
 
+    pub fn is_of_the_account_of(&self, other: &Self) -> bool {
+        are_of_one_account(&self.0, &other.0).unwrap_or(self == other)
+    }
+
     pub fn money(&self) -> MoneyKind {
         if self.0.starts_with("pk_test_") {
             MoneyKind::Test
@@ -57,6 +61,17 @@ impl PublicKey {
             MoneyKind::Real
         }
     }
+}
+
+/// Whether both are of one account. The keys of today name it in the same place. Of others we only
+/// know that when they are the same.
+fn are_of_one_account(one: &str, other: &str) -> Option<bool> {
+    let account = |key: &str| {
+        let body = key.splitn(3, '_').nth(2)?;
+        let is_of_today = body.starts_with("51") && body.len() >= 40;
+        is_of_today.then(|| body.get(..16).map(str::to_owned))?
+    };
+    Some(account(one)? == account(other)?)
 }
 
 /// The two keys of one account.
@@ -71,7 +86,7 @@ pub enum WrongKeys {
     /// Not a restricted key. One that opens the whole account is refused too: we never need it, and
     /// it does the most harm when it is lost.
     Secret,
-    /// Not a public key, or not of the same world as the other.
+    /// Not a public key, or not of the same world or account as the other.
     Public,
 }
 
@@ -89,7 +104,9 @@ impl std::error::Error for WrongKeys {}
 impl AccountKeys {
     pub fn read(secret: &Secret, public: &str) -> Result<Self, WrongKeys> {
         let opens = kind(secret.reveal().trim(), "rk").ok_or(WrongKeys::Secret)?;
-        let public = PublicKey::read(public.trim()).filter(|key| key.money() == opens);
+        let is_other = are_of_one_account(secret.reveal().trim(), public.trim()) == Some(false);
+        let public = PublicKey::read(public.trim());
+        let public = public.filter(|key| key.money() == opens && !is_other);
         Ok(Self {
             secret: Secret::new(secret.reveal().trim().to_owned()),
             public: public.ok_or(WrongKeys::Public)?,
@@ -121,6 +138,26 @@ mod tests {
     fn keys(secret: &str, public: &str) -> Result<MoneyKind, WrongKeys> {
         let keys = AccountKeys::read(&Secret::new(secret.to_owned()), public);
         keys.map(|keys| keys.public.money())
+    }
+
+    #[test]
+    fn the_two_keys_belong_to_one_account() {
+        let key = |what: &str, account: &str, rest: &str| {
+            format!("{what}_live_51{account}{}", rest.repeat(40))
+        };
+        let (one, other) = ("AbCdEfGhIjKlMn", "AbCdEfGhIjKlMo");
+        let secret = key("rk", one, "x");
+        let public = |account| key("pk", account, "y");
+        assert_eq!(keys(&secret, &public(one)), Ok(MoneyKind::Real));
+        assert_eq!(keys(&secret, &public(other)), Err(WrongKeys::Public));
+        let read = |key: String| PublicKey::read(&key).unwrap();
+        let renewed = read(key("pk", one, "z"));
+        assert!(renewed.is_of_the_account_of(&read(public(one))));
+        assert!(!renewed.is_of_the_account_of(&read(public(other))));
+        // An old kind of key does not say whose it is.
+        let old = read("pk_live_4Example".to_owned());
+        assert!(old.is_of_the_account_of(&old) && !old.is_of_the_account_of(&renewed));
+        assert_eq!(keys(&secret, "pk_live_4Example"), Ok(MoneyKind::Real));
     }
 
     #[test]

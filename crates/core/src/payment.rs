@@ -205,7 +205,7 @@ pub enum PaymentFailure {
     NotTaken,
     /// The person left, or the time was over.
     GivenUp,
-    /// It was paid, but what it was for could not be given any more. So the money went back.
+    /// It was paid, but what it was for could not be given any more. So the money goes back.
     SentBack,
 }
 

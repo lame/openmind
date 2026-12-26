@@ -105,15 +105,13 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn any_open(&self, merchant: &Id<Merchant>) -> Result<bool, DbFault> {
+    fn open_of(&self, merchant: &Id<Merchant>) -> Result<Vec<CardPaymentRow>, DbFault> {
         // The states of the index `one_open_payment`, so that only open payments are read.
-        let found = self.0.rows(
-            "SELECT EXISTS (SELECT 1 FROM payments WHERE merchant_id = ? AND state IN
-               ('starting','needs_client','processing','cancelling','uncertain')) AS found",
-            &[merchant.as_str().into()],
-            |row| Ok(row.int("found")? != 0),
-        )?;
-        Ok(first(found).unwrap_or(false))
+        let sql = payments!(
+            "merchant_id = ? AND state IN
+               ('starting','needs_client','processing','cancelling','uncertain')"
+        );
+        self.0.rows(sql, &[merchant.as_str().into()], payment)
     }
 
     fn begun_by(&self, person: &Id<Person>) -> Result<u32, DbFault> {
