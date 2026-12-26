@@ -28,7 +28,7 @@ impl Query for GetMe {
         path: "/api/v1/me",
         title: "Who is signed in",
         description: "The name and roles of the person who asks.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
 
@@ -208,7 +208,7 @@ impl Command for SignOut {
         path: "/api/v1/auth/sign-out",
         title: "Sign out",
         description: "Ends the sign-in that the request came with.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;

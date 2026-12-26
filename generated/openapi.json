@@ -3325,6 +3325,52 @@
         ],
         "type": "object"
       },
+      "ChangeSite": {
+        "additionalProperties": false,
+        "description": "Replaces everything but the studio.",
+        "properties": {
+          "allows": {
+            "$ref": "#/components/schemas/SiteAllows"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "origins": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "returns": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "origins",
+          "allows",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeStudio": {
         "additionalProperties": false,
         "description": "Replaces what is said about a studio. Its address on the web stays.",
@@ -5131,6 +5177,51 @@
         ],
         "type": "object"
       },
+      "CreateSite": {
+        "additionalProperties": false,
+        "properties": {
+          "allows": {
+            "$ref": "#/components/schemas/SiteAllows"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "origins": {
+            "description": "Where its pages are, each a whole `https` address without a path, such as\n`https://www.example.com`. No address that many people share, and none that another website\nhere has. `www.` and the name without it are two.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "returns": {
+            "default": [],
+            "description": "Whole addresses that our pages may send someone back to. They give no power to call us.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "studio_id": {
+            "default": null,
+            "description": "`None`: for the whole company.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "origins",
+          "allows"
+        ],
+        "type": "object"
+      },
       "CreateStudio": {
         "additionalProperties": false,
         "description": "Adds a studio. Only staff see it until it is opened.",
@@ -6198,6 +6289,11 @@
           {
             "const": "taken",
             "description": "Another one has the same name.",
+            "type": "string"
+          },
+          {
+            "const": "shared_address",
+            "description": "A web address where pages of many people stand, so anyone could speak for the studio.",
             "type": "string"
           }
         ]
@@ -13025,6 +13121,19 @@
         ],
         "type": "object"
       },
+      "RemoveSite": {
+        "additionalProperties": false,
+        "properties": {
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
       "RenameClientLevel": {
         "additionalProperties": false,
         "properties": {
@@ -15118,6 +15227,114 @@
         "required": [
           "person_id",
           "needs_name"
+        ],
+        "type": "object"
+      },
+      "SiteAllows": {
+        "additionalProperties": false,
+        "description": "What the studio lets visitors do on the website itself. The rest happens on our pages.",
+        "properties": {
+          "payment": {
+            "description": "Buy there. It needs the sign-in.",
+            "type": "boolean"
+          },
+          "sign_in": {
+            "description": "Sign in there, see their own classes and passes, and book.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sign_in",
+          "payment"
+        ],
+        "type": "object"
+      },
+      "SiteCreated": {
+        "properties": {
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
+      "SiteInfo": {
+        "properties": {
+          "allows": {
+            "$ref": "#/components/schemas/SiteAllows"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/SiteOrigin"
+            },
+            "type": "array"
+          },
+          "returns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "site_id",
+          "name",
+          "origins",
+          "returns",
+          "allows",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SiteOrigin": {
+        "properties": {
+          "keeps_sign_in": {
+            "description": "Visitors stay signed in for weeks there, because this instance is under the same name. If\nnot, their sign-in lasts for a day at most.",
+            "type": "boolean"
+          },
+          "origin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "origin",
+          "keeps_sign_in"
+        ],
+        "type": "object"
+      },
+      "Sites": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SiteInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -32118,6 +32335,223 @@
           }
         },
         "summary": "Turn on a service to sign in with"
+      }
+    },
+    "/api/v1/sites": {
+      "get": {
+        "description": "The studio's own websites that use Openmind: at which addresses, and what a visitor may do there.",
+        "operationId": "list_sites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sites"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The studio's websites"
+      }
+    },
+    "/api/v1/sites/change": {
+      "post": {
+        "description": "Replaces the name and the addresses of a website, and what a visitor may do there. Whoever is signed in at an address that is taken away is signed out there.",
+        "operationId": "change_site",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "allows": {
+                  "payment": true,
+                  "sign_in": true
+                },
+                "name": "Our website",
+                "origins": [
+                  "https://www.example.com"
+                ],
+                "returns": [
+                  "https://www.example.com/thank-you"
+                ],
+                "site_id": "sit_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a website"
+      }
+    },
+    "/api/v1/sites/create": {
+      "post": {
+        "description": "Lets the pages at some web addresses speak for the studio: sign visitors in with an emailed code, book, and take payments in our payment box. Any script on those pages can do the same for a visitor who is signed in there.",
+        "operationId": "create_site",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "allows": {
+                  "payment": true,
+                  "sign_in": true
+                },
+                "name": "Our website",
+                "origins": [
+                  "https://www.example.com"
+                ],
+                "returns": [
+                  "https://www.example.com/thank-you"
+                ],
+                "studio_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateSite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a website"
+      }
+    },
+    "/api/v1/sites/remove": {
+      "post": {
+        "description": "Its pages can show what anyone may see, and no longer sign in, book or sell. Whoever is signed in there is signed out. The website itself stays as it is.",
+        "operationId": "remove_site",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "site_id": "sit_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveSite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a website"
       }
     },
     "/api/v1/studios": {

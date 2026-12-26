@@ -45,6 +45,8 @@ pub enum FieldCode {
     WellKnown,
     /// Another one has the same name.
     Taken,
+    /// A web address where pages of many people stand, so anyone could speak for the studio.
+    SharedAddress,
 }
 
 /// New codes may be added. An app that does not know one shows a general sentence.

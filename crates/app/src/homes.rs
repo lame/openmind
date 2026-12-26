@@ -117,7 +117,7 @@ impl Command for AddMyPlace {
         path: "/api/v1/me/places/add",
         title: "Keep a place of mine",
         description: "Keeps an address of the person who asks, or of someone they look after, for private sessions that are held at the client's place. Only they and the staff of a session there see it.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -178,7 +178,7 @@ impl Command for RemoveMyPlace {
         path: "/api/v1/me/places/remove",
         title: "Remove a place of mine",
         description: "Deletes an address for good. It is refused while something is booked or asked for there.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -238,7 +238,7 @@ impl Query for ListMyPlaces {
         path: "/api/v1/me/places",
         title: "My places",
         description: "The addresses that the person who asks, or someone they look after, keeps for private sessions at their place.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
 

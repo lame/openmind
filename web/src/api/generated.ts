@@ -5660,6 +5660,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/sites": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The studio's websites
+         * @description The studio's own websites that use Openmind: at which addresses, and what a visitor may do there.
+         */
+        readonly get: operations["list_sites"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a website
+         * @description Replaces the name and the addresses of a website, and what a visitor may do there. Whoever is signed in at an address that is taken away is signed out there.
+         */
+        readonly post: operations["change_site"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a website
+         * @description Lets the pages at some web addresses speak for the studio: sign visitors in with an emailed code, book, and take payments in our payment box. Any script on those pages can do the same for a visitor who is signed in there.
+         */
+        readonly post: operations["create_site"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/sites/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a website
+         * @description Its pages can show what anyone may see, and no longer sign in, book or sell. Whoever is signed in there is signed out. The website itself stays as it is.
+         */
+        readonly post: operations["remove_site"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/studios": {
         readonly parameters: {
             readonly query?: never;
@@ -7131,6 +7211,17 @@ export interface components {
             /** @description The new page. What is already printed or posted leads there too. */
             readonly target: string;
         };
+        /** @description Replaces everything but the studio. */
+        readonly ChangeSite: {
+            readonly allows: components["schemas"]["SiteAllows"];
+            readonly name: string;
+            readonly origins: readonly string[];
+            /** @default [] */
+            readonly returns: readonly string[];
+            readonly site_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Replaces what is said about a studio. Its address on the web stays. */
         readonly ChangeStudio: {
             readonly language: string;
@@ -7725,6 +7816,26 @@ export interface components {
             /** @description The page it leads to, beginning with `https://`. */
             readonly target: string;
         };
+        readonly CreateSite: {
+            readonly allows: components["schemas"]["SiteAllows"];
+            readonly name: string;
+            /**
+             * @description Where its pages are, each a whole `https` address without a path, such as
+             *     `https://www.example.com`. No address that many people share, and none that another website
+             *     here has. `www.` and the name without it are two.
+             */
+            readonly origins: readonly string[];
+            /**
+             * @description Whole addresses that our pages may send someone back to. They give no power to call us.
+             * @default []
+             */
+            readonly returns: readonly string[];
+            /**
+             * @description `None`: for the whole company.
+             * @default null
+             */
+            readonly studio_id: string | null;
+        };
         /** @description Adds a studio. Only staff see it until it is opened. */
         readonly CreateStudio: {
             readonly language: string;
@@ -8034,7 +8145,7 @@ export interface components {
             readonly link?: string | null;
             readonly network: components["schemas"]["Network"];
         };
-        readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken";
+        readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken" | "shared_address";
         readonly FieldProblem: {
             readonly code: components["schemas"]["FieldCode"];
             readonly field: string;
@@ -9871,6 +9982,9 @@ export interface components {
         readonly RemoveSignInProvider: {
             readonly provider: components["schemas"]["Provider"];
         };
+        readonly RemoveSite: {
+            readonly site_id: string;
+        };
         readonly RenameClientLevel: {
             readonly client_level_id: string;
             readonly name: string;
@@ -10531,6 +10645,37 @@ export interface components {
             readonly items: readonly components["schemas"]["ProviderInfo"][];
         };
         readonly SignOut: Record<string, never>;
+        /** @description What the studio lets visitors do on the website itself. The rest happens on our pages. */
+        readonly SiteAllows: {
+            /** @description Buy there. It needs the sign-in. */
+            readonly payment: boolean;
+            /** @description Sign in there, see their own classes and passes, and book. */
+            readonly sign_in: boolean;
+        };
+        readonly SiteCreated: {
+            readonly site_id: string;
+        };
+        readonly SiteInfo: {
+            readonly allows: components["schemas"]["SiteAllows"];
+            readonly name: string;
+            readonly origins: readonly components["schemas"]["SiteOrigin"][];
+            readonly returns: readonly string[];
+            readonly site_id: string;
+            readonly studio_id?: string | null;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly SiteOrigin: {
+            /**
+             * @description Visitors stay signed in for weeks there, because this instance is under the same name. If
+             *     not, their sign-in lasts for a day at most.
+             */
+            readonly keeps_sign_in: boolean;
+            readonly origin: string;
+        };
+        readonly Sites: {
+            readonly items: readonly components["schemas"]["SiteInfo"][];
+        };
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
             readonly medium: string;
@@ -22536,6 +22681,181 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetSignInProvider"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_sites: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Sites"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_site: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "allows": {
+                 *         "payment": true,
+                 *         "sign_in": true
+                 *       },
+                 *       "name": "Our website",
+                 *       "origins": [
+                 *         "https://www.example.com"
+                 *       ],
+                 *       "returns": [
+                 *         "https://www.example.com/thank-you"
+                 *       ],
+                 *       "site_id": "sit_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeSite"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_site: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "allows": {
+                 *         "payment": true,
+                 *         "sign_in": true
+                 *       },
+                 *       "name": "Our website",
+                 *       "origins": [
+                 *         "https://www.example.com"
+                 *       ],
+                 *       "returns": [
+                 *         "https://www.example.com/thank-you"
+                 *       ],
+                 *       "studio_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateSite"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SiteCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_site: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "site_id": "sit_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveSite"];
             };
         };
         readonly responses: {

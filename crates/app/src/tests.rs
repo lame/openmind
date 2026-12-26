@@ -59,6 +59,7 @@ mod second_factor;
 mod series;
 mod services;
 mod sign_in;
+mod sites;
 mod sold;
 mod standing;
 mod tax_rates;
@@ -472,6 +473,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_feed", ProblemCode::NotFound),
     ("change_feed", ProblemCode::NotFound),
     ("hide_feed_post", ProblemCode::NotFound),
+    ("change_site", ProblemCode::NotFound),
+    ("remove_site", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),

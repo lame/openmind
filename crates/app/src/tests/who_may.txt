@@ -346,6 +346,9 @@ agents: never
   disconnect_card_account *
   set_sign_in_provider
   remove_sign_in_provider *
+  create_site
+  change_site *
+  remove_site *
   create_role
   change_role *
   archive_role *
@@ -395,6 +398,7 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
   get_company
+  list_sites
 
 people: Owner; of the studio: nobody; of another: nobody
 sign-in: again, with all factors

@@ -1702,17 +1702,27 @@ CREATE TABLE experiment_days (
 CREATE TABLE sites (
   site_id TEXT PRIMARY KEY,
   studio_id TEXT REFERENCES studios,        -- NULL: the whole company
-  kind TEXT NOT NULL CHECK (kind IN ('hosted','outside')),
   name TEXT NOT NULL,
-  origins_json TEXT NOT NULL,               -- list of SiteOrigin: a whole origin, and whether it keeps a sign-in by cookie or for the tab
-  theme_json TEXT NOT NULL,                 -- Theme tokens
-  live_release_id TEXT REFERENCES site_releases,
-  rebuild_hook_sealed TEXT,                 -- outside sites: the address that starts their build
+  origins_json TEXT NOT NULL,               -- list of whole origins, each in one site only
   returns_json TEXT NOT NULL,               -- list of whole addresses the hosted page may send someone back to
   allows_json TEXT NOT NULL,                -- SiteAllows: sign_in, payment
   created_at INTEGER NOT NULL,
+  removed_at INTEGER,                       -- the row stays, because orders name it
   version INTEGER NOT NULL
 ) STRICT;
+
+-- What only a site hosted by us has.
+CREATE TABLE hosted_sites (
+  site_id TEXT PRIMARY KEY REFERENCES sites,
+  theme_json TEXT NOT NULL,                 -- Theme tokens
+  live_release_id TEXT REFERENCES site_releases
+) STRICT, WITHOUT ROWID;
+
+-- What starts the build of an outside site.
+CREATE TABLE site_rebuilds (
+  site_id TEXT PRIMARY KEY REFERENCES sites,
+  hook_sealed TEXT NOT NULL                 -- an address
+) STRICT, WITHOUT ROWID;
 
 -- A visitor who signed in on an outside site. Apart from auth_sessions, so that it can never be
 -- taken for a full sign-in: it opens only client actions marked StudioSites.

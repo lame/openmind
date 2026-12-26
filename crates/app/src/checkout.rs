@@ -133,7 +133,7 @@ impl Command for StartCheckout {
         path: "/api/v1/checkout/start",
         title: "Start to buy",
         description: "Works out what the caller pays for visits, packs, memberships, courses and things, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
     const RISK: Risk = Risk::Money;
@@ -302,7 +302,7 @@ impl Command for CheckCheckout {
         path: "/api/v1/checkout/check",
         title: "Ask what became of a payment",
         description: "Asks Stripe about the payment of an order of the caller. If it was paid, the caller has what they bought.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
     const RISK: Risk = Risk::Change;
@@ -334,7 +334,7 @@ impl Command for LeaveCheckout {
         path: "/api/v1/checkout/leave",
         title: "Give up buying",
         description: "Gives up an order of the caller that is not paid. Its form takes no money any more. If it was paid just before, it stays paid.",
-        from: CalledFrom::OwnPages,
+        from: CalledFrom::StudioSites,
         scope: None,
     };
     const RISK: Risk = Risk::Change;

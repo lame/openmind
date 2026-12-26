@@ -97,7 +97,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`, `box`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |
 
-**In the code today** these are `StudioSites` and become `OwnPages`: `/auth/email/start` and `/finish`, `/auth/password/sign-in`, `/auth/second-step/finish`, `/auth/sign-out`, `/me` (it shows roles and second factors), `/me/forms`, `/me/forms/one`, `/me/forms/sign`, `/me/places`, `/me/places/add`, `/me/places/remove`, and `/me/memberships/freeze`, `/unfreeze`, `/end` and `/keep`. These are `OwnPages` and become `StudioSites`: `/checkout/start`, `/check`, `/leave` and `/me/memberships/pay`. `/checkout/card-form` stays `OwnPages`, and never answers for an order that began on a site. No call with a session from another address is accepted today, so nothing is open now.
+**In the code** each action has the mark `StudioSites` or `OwnPages`. A test compares the paths of the first kind with `crates/app/src/tests/on_a_site.txt`, so nobody moves the border unseen. Saying yes or no to news and offers (`/me/consents`) is `OwnPages`, because a bad script could say yes. `/checkout/card-form` too, and it never answers for an order that began on a site.
 
 ## Buying: the same steps for everything
 
@@ -343,8 +343,8 @@ They can be mixed on one page, and going deeper never means starting again. What
 
 Each is one pull request with its tests, in this order. Nothing is reachable from a site before step 3 is whole.
 
-1. **Marks.** Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
-2. **Sites.** Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
+1. **Marks.** *Built.* Correct the `CalledFrom` marks. The list "What a site may call" is checked in, and a test compares it with the registry.
+2. **Sites.** *Built, without its screen.* Settings with origins, what is allowed, and how the sign-in is kept. `Access` risk.
 3. **Site sessions.** The calls, the tables, the hosted page `/sign-in/for-site`, CORS, `/public/sites/here`, and the check of marks for this kind of session in the one place where permissions are checked. Then the bad script of R7.
 4. **Kept places in the checkout.** `booking_id`, with the hold of section 2, and `site_data`.
 5. **The payment box,** with its ticket, saved cards by code, messages, policy and limits; `continue_outside`; the bad script tries to have a visitor pay into another account; the hosted page's links with `back`.

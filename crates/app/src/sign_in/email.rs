@@ -30,7 +30,7 @@ impl Command for StartEmailSignIn {
         path: "/api/v1/auth/email/start",
         title: "Ask for a sign-in code",
         description: "Sends a code to an email address. The answer does not tell whether anyone has that address.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::ReachesPeople;
@@ -125,7 +125,7 @@ impl Command for FinishEmailSignIn {
         path: "/api/v1/auth/email/finish",
         title: "Sign in with a code",
         description: "Signs in the person whose email address the code was sent to. Someone new becomes a client. Someone with a second factor has to show it next.",
-        from: CalledFrom::StudioSites,
+        from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Change;

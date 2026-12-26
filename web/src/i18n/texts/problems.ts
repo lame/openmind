@@ -137,6 +137,7 @@ export const wrongFields = both<FieldTexts>(
     wrong_form: 'This does not fit here.',
     well_known: 'Too many people use this one. Please choose another.',
     taken: 'Another one has this name.',
+    shared_address: 'Many people have pages at this address, so it cannot stand for you alone.',
   },
   {
     missing: 'Falta esto.',
@@ -145,5 +146,6 @@ export const wrongFields = both<FieldTexts>(
     wrong_form: 'Esto no va aquí.',
     well_known: 'Demasiada gente usa esta. Elige otra.',
     taken: 'Ya hay otro con este nombre.',
+    shared_address: 'Mucha gente tiene páginas en esta dirección, así que no puede ser solo tuya.',
   },
 );

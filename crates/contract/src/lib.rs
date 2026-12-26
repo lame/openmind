@@ -38,6 +38,7 @@ pub mod saved_cards;
 pub mod schedule;
 pub mod services;
 pub mod sign_in;
+pub mod sites;
 pub mod standing;
 pub mod tags;
 pub mod team;

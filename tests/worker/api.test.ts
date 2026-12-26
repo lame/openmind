@@ -117,6 +117,8 @@ it("runs every action's example on the platform's database", async () => {
     'sign_out failed: NotFound',
     'connect_card_account failed: ServiceUnavailable',
     'disconnect_card_account failed: NotFound',
+    'change_site failed: NotFound',
+    'remove_site failed: NotFound',
     'change_role failed: NotFound',
     'archive_role failed: NotFound',
     'take_role failed: NotFound',
