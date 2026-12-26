@@ -1,10 +1,10 @@
 //! What people see and change about themselves.
 
 use openmind_contract::me::{
-    Done, EndSession, HeldRole, Me, SessionInfo, Sessions, SignOut, UpdateMe,
+    Done, EndSession, HeldPermission, Me, SessionInfo, Sessions, SignOut, UpdateMe,
 };
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{Actor, Need, RoleAt, Scope, Strength};
+use openmind_core::access::{Actor, Need, Permission, RoleAt, Strength};
 use openmind_core::id::{AuthSession, Id};
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, SessionChange, Stop};
 use crate::form::{Form, LONGEST_NAME};
+use crate::levels::level_now;
 use crate::sign_in::second_step::ways;
+use crate::team::{held, studio_of};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -53,6 +55,8 @@ impl Query for GetMe {
             given_name: name.given,
             family_name: name.family,
             roles: roles.iter().map(held).collect(),
+            permissions: permissions(roles),
+            level: level_now(repos, person, ask.now)?,
             has_password: repos.factors().password(person)?.is_some(),
             second_ways: ways(repos, person)?,
             strong,
@@ -60,14 +64,22 @@ impl Query for GetMe {
     }
 }
 
-fn held(role: &RoleAt) -> HeldRole {
-    HeldRole {
-        role: role.role,
-        studio_id: match &role.at {
-            Scope::Company => None,
-            Scope::Studio(studio) => Some(studio.clone()),
-        },
-    }
+/// Each permission once: for the whole company, or else for each studio.
+fn permissions(roles: &[RoleAt]) -> Vec<HeldPermission> {
+    let of = |permission: Permission| {
+        let givers = roles.iter().filter(move |held| held.role.holds(permission));
+        let mut studios: Vec<_> = givers.map(studio_of).collect();
+        studios.sort();
+        studios.dedup();
+        if studios.first() == Some(&None) {
+            studios.truncate(1);
+        }
+        studios.into_iter().map(move |studio_id| HeldPermission {
+            permission,
+            studio_id,
+        })
+    };
+    Permission::ALL.into_iter().flat_map(of).collect()
 }
 
 impl Command for UpdateMe {

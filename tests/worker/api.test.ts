@@ -68,5 +68,13 @@ it("runs every action's example on the platform's database", async () => {
     'remove_authenticator failed: NotFound',
     'end_session failed: NotFound',
     'sign_out failed: NotFound',
+    'change_role failed: NotFound',
+    'archive_role failed: NotFound',
+    'take_role failed: NotFound',
+    'rename_client_level failed: NotFound',
+    'order_client_levels failed: ChangedMeanwhile',
+    'archive_client_level failed: NotFound',
+    'give_client_level failed: NotFound',
+    'end_client_level failed: NotFound',
   ]);
 });

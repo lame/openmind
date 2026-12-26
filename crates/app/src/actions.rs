@@ -2,6 +2,10 @@
 //! the agent tools all come from it.
 
 use openmind_contract::company::ChangeCompany;
+use openmind_contract::levels::{
+    ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
+    RenameClientLevel,
+};
 use openmind_contract::me::{EndSession, SignOut, UpdateMe};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
@@ -12,15 +16,18 @@ use openmind_contract::sign_in::{
     PasswordSignIn, RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SetPassword, SetUp,
     StartAuthenticator, StartConfirm, StartEmailSignIn, StartPasskey, StartPasskeySignIn,
 };
+use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 use schemars::JsonSchema;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange};
 use crate::company::GetInstance;
+use crate::levels::ListClientLevels;
 use crate::me::{GetMe, ListSessions};
 use crate::run;
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
+use crate::team::{ListRoles, ListTeam};
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -59,6 +66,20 @@ pub fn visit(visitor: &mut impl Visit) {
     visitor.query::<ListSignInProviders>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
+    visitor.query::<ListTeam>();
+    visitor.query::<ListRoles>();
+    visitor.command::<CreateRole>();
+    visitor.command::<ChangeRole>();
+    visitor.command::<ArchiveRole>();
+    visitor.command::<GiveRole>();
+    visitor.command::<TakeRole>();
+    visitor.query::<ListClientLevels>();
+    visitor.command::<CreateClientLevel>();
+    visitor.command::<RenameClientLevel>();
+    visitor.command::<OrderClientLevels>();
+    visitor.command::<ArchiveClientLevel>();
+    visitor.command::<GiveClientLevel>();
+    visitor.command::<EndClientLevel>();
 }
 
 /// What came with a request, still as text.

@@ -68,7 +68,9 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | MCP | `POST /mcp`, outside `/api/v1` |
 | Reports | `GET /reports/{name}?from&to&studio` S reports.view |
 | Tasks | list, create, done S |
-| Settings | company, studios, roles S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! |
+| Team roles | `GET /team`, `GET /roles` S roles.edit · `POST /team/give-role`, `/team/take-role`, `/roles/create`, `/roles/change`, `/roles/archive` S roles.edit! |
+| Client levels | `GET /client-levels` S people.view · `POST /client-levels/create`, `/rename`, `/order`, `/archive` S company.edit · `POST /client-levels/give`, `/end` S people.edit |
+| Settings | company, studios S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! |
 | Import | runs, mappings, rows, apply, cut over, undo S import.run! |
 | Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · backups S upkeep.act! |
 | Live updates | `POST /live-updates/ticket` C · `GET /live-updates` (WebSocket) C, S |
@@ -92,7 +94,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 
 The table lives in `core::access` as data. A change to it is a reviewed diff.
 
-**Three kinds of people** (Ryan, 2026-12-26):
+**Three kinds of people** (Ryan, 2026-12-25):
 
 - **Administrators:** owner and admin, always for the whole company. Only an owner makes another owner, and the last owner stays.
 - **Employees:** the other roles above, each for one studio or for all. When none fits, the company makes its own role: a name and the permissions it picks from the list (`custom_roles`). It can never hold what is only for owners and admins, such as roles, connections and exports. Nobody can give a permission they do not have. An employee can hold several roles, and their powers add up.

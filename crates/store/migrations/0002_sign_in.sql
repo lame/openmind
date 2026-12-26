@@ -31,12 +31,13 @@ CREATE TABLE guardianships (
 -- A role the company made itself, with the permissions it chose, such as "Weekend desk".
 CREATE TABLE custom_roles (
   custom_role_id TEXT PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name TEXT NOT NULL,
   permissions_json TEXT NOT NULL,           -- list of Permission; never one that is only for owners and admins
   version INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
   archived_at INTEGER
 ) STRICT;
+CREATE UNIQUE INDEX custom_role_names ON custom_roles (name COLLATE NOCASE) WHERE archived_at IS NULL;
 
 -- A role is held in one scope: the whole company or one studio.
 CREATE TABLE role_grants (

@@ -3,7 +3,9 @@
 
 pub mod company;
 pub mod instance;
+pub mod levels;
 pub mod me;
 pub mod outside;
 pub mod problem;
 pub mod sign_in;
+pub mod team;

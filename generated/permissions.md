@@ -33,3 +33,17 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `list_team` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
+| `list_roles` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
+| `create_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
+| `change_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
+| `archive_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
+| `give_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
+| `take_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
+| `list_client_levels` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `create_client_level` | Change | `Can(CompanyEdit, Company)` | EditPeople | OwnPages |
+| `rename_client_level` | Change | `Can(CompanyEdit, Company)` | EditPeople | OwnPages |
+| `order_client_levels` | Change | `Can(CompanyEdit, Company)` | EditPeople | OwnPages |
+| `archive_client_level` | ReachesPeople | `Can(CompanyEdit, Company)` | EditPeople | OwnPages |
+| `give_client_level` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `end_client_level` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |

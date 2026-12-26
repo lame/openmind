@@ -1,12 +1,14 @@
 //! The company, its merchants and studios.
 
 use jiff::Timestamp;
+use openmind_core::id::{Id, Studio};
 use openmind_core::locale::Locale;
+use openmind_core::zone::Zone;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::{Company, CompanyRepo, NewCompany, Saved};
 
 use super::SqlRepos;
-use crate::columns::{json, number, parsed, word};
+use crate::columns::{first, json, number, parsed, word};
 
 impl<S: Sql> CompanyRepo for SqlRepos<'_, S> {
     fn found(&self, new: &NewCompany, at: Timestamp) -> Result<(), DbFault> {
@@ -73,6 +75,26 @@ impl<S: Sql> CompanyRepo for SqlRepos<'_, S> {
             &[],
             |row| parsed(row, "locale"),
         )
+    }
+
+    fn time_zone(&self) -> Result<Zone, DbFault> {
+        let found = self.0.rows(
+            "SELECT time_zone FROM merchants ORDER BY created_at, merchant_id LIMIT 1",
+            &[],
+            |row| parsed(row, "time_zone"),
+        )?;
+        first(found).ok_or(DbFault::Corrupt {
+            column: "time_zone",
+        })
+    }
+
+    fn has_studio(&self, studio: &Id<Studio>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM studios WHERE studio_id = ? AND state <> 'closed'",
+            &[studio.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
     }
 
     fn change(&self, company: &Company) -> Result<Saved, DbFault> {

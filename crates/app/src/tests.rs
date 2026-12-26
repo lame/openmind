@@ -2,7 +2,7 @@ use jiff::Timestamp;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::instance::Instance;
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{Actor, ApiScope, Role, RoleAt, Scope, Strength};
+use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Strength};
 use openmind_core::id::{Id, Kind};
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
@@ -19,8 +19,10 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod levels;
 mod outside;
 mod passkeys;
+mod roles;
 mod second_factor;
 mod sign_in;
 
@@ -48,7 +50,7 @@ fn body(outcome: Outcome) -> Result<String, Failed> {
 
 fn owns_all() -> Vec<RoleAt> {
     vec![RoleAt {
-        role: Role::Owner,
+        role: HeldRole::Named(Role::Owner),
         at: Scope::Company,
     }]
 }
@@ -330,6 +332,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("renew_recovery_codes", ProblemCode::NotFound),
     ("remove_authenticator", ProblemCode::NotFound),
     ("end_session", ProblemCode::NotFound),
+    ("change_role", ProblemCode::NotFound),
+    ("archive_role", ProblemCode::NotFound),
+    ("take_role", ProblemCode::NotFound),
+    ("rename_client_level", ProblemCode::NotFound),
+    ("archive_client_level", ProblemCode::NotFound),
+    ("give_client_level", ProblemCode::NotFound),
+    ("end_client_level", ProblemCode::NotFound),
     ("sign_out", ProblemCode::NotFound),
 ];
 

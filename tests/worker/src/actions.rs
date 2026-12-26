@@ -2,7 +2,7 @@
 
 use openmind_app::action::{Ask, Command, Query, Secrets};
 use openmind_app::actions::{self, Sent, Visit};
-use openmind_core::access::{Actor, Role, RoleAt, Scope, Strength};
+use openmind_core::access::{Actor, HeldRole, Role, RoleAt, Scope, Strength};
 use openmind_core::id::Id;
 use openmind_core::keys::RootKey;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
@@ -52,7 +52,7 @@ impl DurableObject for Actions {
             return Response::error("could not start", 500);
         };
         let roles = vec![RoleAt {
-            role: Role::Owner,
+            role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }];
         let actor = Actor::Person {

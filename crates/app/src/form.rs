@@ -55,6 +55,20 @@ impl Form {
         })
     }
 
+    /// A name that no other one in the same list has.
+    pub fn new_name<'n>(
+        &mut self,
+        field: &'static str,
+        typed: &str,
+        mut others: impl Iterator<Item = &'n str>,
+    ) -> String {
+        let name = self.text(field, typed, LONGEST_NAME);
+        if others.any(|other| other.eq_ignore_ascii_case(&name)) {
+            self.0.push((field, FieldCode::Taken));
+        }
+        name
+    }
+
     pub fn check(&mut self, field: &'static str, fits: bool) {
         if !fits {
             self.0.push((field, FieldCode::WrongForm));

@@ -104,5 +104,272 @@
       "type": "object"
     },
     "title": "About this instance"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The levels a client can have, the lowest first.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListClientLevels",
+      "type": "object"
+    },
+    "name": "list_client_levels",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "description": "The lowest first.",
+          "items": {
+            "properties": {
+              "client_level_id": {
+                "pattern": "^lev_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "client_level_id",
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ClientLevels",
+      "type": "object"
+    },
+    "title": "The levels of clients"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds a level above all the others.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Adds a level above all the others.",
+      "properties": {
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CreateClientLevel",
+      "type": "object"
+    },
+    "name": "create_client_level",
+    "outputSchema": {
+      "properties": {
+        "client_level_id": {
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_level_id"
+      ],
+      "title": "ClientLevelCreated",
+      "type": "object"
+    },
+    "title": "Add a level for clients"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Changes the name of a level. Whoever has it keeps it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "client_level_id": {
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_level_id",
+        "name"
+      ],
+      "title": "RenameClientLevel",
+      "type": "object"
+    },
+    "name": "rename_client_level",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Rename a level"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Says which level is above which. When a client has several, the highest counts.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Says which level is above which.",
+      "properties": {
+        "client_level_ids": {
+          "description": "All of them, the lowest first.",
+          "items": {
+            "pattern": "^lev_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "client_level_ids"
+      ],
+      "title": "OrderClientLevels",
+      "type": "object"
+    },
+    "name": "order_client_levels",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Put the levels in order"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Removes a level. Whoever has it no longer does.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Whoever has the level no longer does.",
+      "properties": {
+        "client_level_id": {
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_level_id"
+      ],
+      "title": "ArchiveClientLevel",
+      "type": "object"
+    },
+    "name": "archive_client_level",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Remove a level"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Gives a client a level by hand, until a day or until someone ends it.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Gives a client a level by hand. It takes the place of the same level given before.",
+      "properties": {
+        "client_level_id": {
+          "pattern": "^lev_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "last_day": {
+          "default": null,
+          "description": "The last day it counts, such as `2027-06-30`. Without one, it counts until someone ends it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_id",
+        "client_level_id"
+      ],
+      "title": "GiveClientLevel",
+      "type": "object"
+    },
+    "name": "give_client_level",
+    "outputSchema": {
+      "properties": {
+        "person_level_id": {
+          "pattern": "^ple_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_level_id"
+      ],
+      "title": "ClientLevelGiven",
+      "type": "object"
+    },
+    "title": "Give a client a level"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Ends a level that was given by hand. It counts at once.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "person_level_id": {
+          "pattern": "^ple_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person_level_id"
+      ],
+      "title": "EndClientLevel",
+      "type": "object"
+    },
+    "name": "end_client_level",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Take a level away"
   }
 ]

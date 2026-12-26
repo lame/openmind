@@ -1,9 +1,9 @@
 //! People, how to reach them, and their roles.
 
 use jiff::Timestamp;
-use openmind_core::access::{Role, RoleAt, Scope};
+use openmind_core::access::RoleAt;
 use openmind_core::contact::Email;
-use openmind_core::id::{Id, Person, RoleGrant};
+use openmind_core::id::{Id, Person};
 use openmind_core::locale::Locale;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::people::{
@@ -11,7 +11,8 @@ use openmind_ports::repos::people::{
 };
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, maybe_at, maybe_parsed, parsed, word};
+use super::team::role_at;
+use crate::columns::{at, first, maybe_at, maybe_parsed, parsed};
 
 impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
     fn add(&self, person: &NewPerson, now: Timestamp) -> Result<(), DbFault> {
@@ -126,35 +127,20 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
 
     fn roles(&self, person: &Id<Person>) -> Result<Vec<RoleAt>, DbFault> {
         self.0.rows(
-            "SELECT role, studio_id FROM role_grants
+            "SELECT role, custom_role_id, studio_id, name AS role_name, permissions_json
+             FROM role_grants LEFT JOIN custom_roles USING (custom_role_id)
              WHERE person_id = ? AND revoked_at IS NULL ORDER BY role_grant_id",
             &[person.as_str().into()],
-            |row| {
-                Ok(RoleAt {
-                    role: chosen(row, "role")?,
-                    at: maybe_parsed(row, "studio_id")?.map_or(Scope::Company, Scope::Studio),
-                })
-            },
+            |row| role_at(row),
         )
     }
 
-    fn add_company_role(
-        &self,
-        id: &Id<RoleGrant>,
-        person: &Id<Person>,
-        role: Role,
-        now: Timestamp,
-    ) -> Result<(), DbFault> {
-        self.0.run(
-            "INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
-             VALUES (?, ?, ?, ?)",
-            &[
-                id.as_str().into(),
-                person.as_str().into(),
-                word(&role)?,
-                at(now),
-            ],
+    fn is_active(&self, person: &Id<Person>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM people WHERE person_id = ? AND state = 'active'",
+            &[person.as_str().into()],
+            |row| row.int("n"),
         )?;
-        Ok(())
+        Ok(!found.is_empty())
     }
 }
