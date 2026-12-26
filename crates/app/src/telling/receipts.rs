@@ -16,7 +16,7 @@ use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine, S
 
 use super::dates::day_of_year;
 use super::letters::Header;
-use super::sending::recipient;
+use super::sending::{Recipient, recipient};
 use super::visit::{copy_in, full_name};
 use crate::action::Ask;
 use crate::words::Letter;
@@ -53,9 +53,9 @@ pub(crate) fn plan(
 }
 
 /// What stands on every receipt.
-struct Paper<'a> {
+pub(super) struct Paper<'a> {
     order: &'a OrderRow,
-    header: Header<'a>,
+    pub header: Header<'a>,
     /// Who sold it, as the studio is known and as the one who takes the money is.
     seller: String,
     day: String,
@@ -64,7 +64,7 @@ struct Paper<'a> {
 }
 
 impl Paper<'_> {
-    fn price(&self, amount: Cents) -> String {
+    pub fn price(&self, amount: Cents) -> String {
         price(amount, self.order.currency)
     }
 
@@ -82,7 +82,7 @@ impl Paper<'_> {
     }
 
     /// Whose purchase it is, from whom and when.
-    fn head(&self) -> String {
+    pub fn head(&self) -> String {
         let who = self.who.as_ref();
         let who = who.map(|who| format!("{} {who}", self.header.say("For", "Para")));
         let day = format!("{}, {}", self.number(), self.day);
@@ -114,7 +114,7 @@ fn paid_with(tender: Tender) -> (&'static str, &'static str) {
 }
 
 /// "2 × Mat: $40.00", before any discount.
-fn sold(one: &SoldLine, paper: &Paper<'_>, studio: &Locale) -> Result<String, DbFault> {
+pub(super) fn sold(one: &SoldLine, paper: &Paper<'_>, studio: &Locale) -> Result<String, DbFault> {
     let line = &one.line;
     let name = copy_in(&one.name, paper.header.locale, studio);
     let name = name.map(String::as_str).unwrap_or_default();
@@ -139,7 +139,7 @@ fn sold(one: &SoldLine, paper: &Paper<'_>, studio: &Locale) -> Result<String, Db
 }
 
 /// What is taken off or added, the total, and tax that is already in it.
-fn sums(paper: &Paper<'_>) -> Result<Vec<String>, DbFault> {
+pub(super) fn sums(paper: &Paper<'_>) -> Result<Vec<String>, DbFault> {
     let order = paper.order;
     let without_tax = order.subtotal.minus(order.discount);
     let without_tax = without_tax.and_then(|sum| sum.plus(order.tip));
@@ -251,6 +251,38 @@ pub(super) fn place(
     }))
 }
 
+/// What is on top of the paper, for who reads it. `at` is the day it is about.
+pub(super) fn open<'a>(
+    order: &'a OrderRow,
+    reader: &'a Recipient,
+    at: Timestamp,
+    now: Timestamp,
+    repos: &dyn Repos,
+) -> Result<Option<(Paper<'a>, Locale)>, DbFault> {
+    let Some((seller, studio, day)) = place(order, &reader.locale, at, repos)? else {
+        return Ok(None);
+    };
+    let whose = if order.through == SoldThrough::Billing {
+        repos.orders().lines(&order.id)?.pop()
+    } else {
+        None
+    };
+    let whose = whose.and_then(|line| line.line.for_person);
+    let whose = whose.or_else(|| order.buyer.clone());
+    let who = match whose.filter(|person| *person != reader.person) {
+        Some(person) => repos.people().name(&person)?,
+        None => None,
+    };
+    let paper = Paper {
+        order,
+        header: reader.header(now),
+        seller,
+        day,
+        who: who.map(|name| full_name(&name, &reader.locale)),
+    };
+    Ok(Some((paper, studio)))
+}
+
 /// The email. `None` if there is nobody to write to, or if it is not so any more.
 pub(crate) fn letter(
     repos: &dyn Repos,
@@ -272,21 +304,8 @@ pub(crate) fn letter(
     let Some(reader) = recipient(buyer, repos)? else {
         return Ok(None);
     };
-    let Some((seller, studio, day)) = place(&order, &reader.locale, at, repos)? else {
+    let Some((paper, studio)) = open(&order, &reader, at, now, repos)? else {
         return Ok(None);
-    };
-    let who = if reader.person == *buyer {
-        None
-    } else {
-        let name = repos.people().name(buyer)?;
-        name.map(|name| full_name(&name, &reader.locale))
-    };
-    let paper = Paper {
-        order: &order,
-        header: reader.header(now),
-        seller,
-        day,
-        who,
     };
     let payments = repos.orders().payments(&order.id)?;
     let letter = match refund {

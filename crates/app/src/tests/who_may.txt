@@ -206,6 +206,13 @@ agents: with ReadPeople
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
+agents: proposes with EditSite
+  save_flag_segment
+  list_in_segment *
+  remove_flag_segment *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
 agents: proposes with Publish
   move_post *
   change_short_link *
@@ -235,12 +242,33 @@ agents: with Draft
   change_media *
   remove_media *
   start_clip
+  set_plan_of_code *
   create_short_link
   create_feed *
   create_experiment
   change_experiment *
   pause_experiment *
   cancel_experiment *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with EditSite
+  change_flag *
+  plan_flag_change *
+  cancel_flag_plan *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with ReadMoney
+  plan_result *
+  code_results
+  referral_results
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with ReadPeople
+  try_flags
+  get_segment_keys
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -254,12 +282,17 @@ agents: with ReadStudio
   list_campaigns
   count_audience *
   list_media
-  plan_result *
+  list_marketing_codes
   list_short_links
   list_feeds
   list_feed_posts *
   list_experiments
   foresee_experiment
+  list_flags
+  get_flag_history
+  list_flag_segments
+  list_flag_plans
+  list_flag_triggers
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
 sign-in: usual
@@ -274,12 +307,16 @@ agents: with Draft
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
 agents: never
+  approve_flag_plan *
+  create_flag_trigger *
+  remove_flag_trigger *
   freeze_membership *
   unfreeze_membership *
   end_membership *
   keep_membership *
   resume_billing *
   waive_period *
+  let_bill_go *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -290,6 +327,13 @@ agents: proposes with EditPeople
   freeze_pass *
   unfreeze_pass *
   end_pass *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: proposes with EditSite
+  create_flag
+  set_flag *
+  set_flag_state *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -370,6 +414,7 @@ agents: proposes with EditOffer
   end_price *
   create_discount
   change_discount *
+  set_referral_offer
   set_instructor
   create_appointment_option
   change_appointment_option *
@@ -417,6 +462,11 @@ agents: never
   add_program
   make_backup
   try_backup *
+  save_variable
+  remove_variable *
+  forget_deployment *
+  make_test_key
+  remove_test_key
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
@@ -436,6 +486,7 @@ agents: never
   remove_program *
   list_backups
   compare_backup *
+  list_variables
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -491,6 +542,7 @@ agents: with ReadPublic
   list_for_sale
   show_feed *
   choose_version
+  evaluate_flags
   list_instructors
   get_schedule
   list_courses
@@ -534,6 +586,9 @@ agents: never
   set_my_reminders
   list_my_orders
   list_my_credit
+  my_referrals
+  start_referring
+  list_my_bills
   list_my_memberships
   start_checkout
   get_card_form *
@@ -600,4 +655,5 @@ agents: never
   open_saved_cards
   pay_in_box
   go_on_in_box
+  read_test_variables
 

@@ -10,7 +10,8 @@ import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
 import { codeOf, QrCode } from '../../ui/qr-code.tsx';
-import { CopyButton } from './copy-button.tsx';
+import { CodeField } from './codes.tsx';
+import { CopyButton } from '../../parts/copy-button.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 
 type ShortLink = Schemas['ShortLinkInfo'];
@@ -43,6 +44,9 @@ export function usePlaceName(): (source: string, medium: string) => string {
   const texts = useMessages().marketingPage;
   return (source, medium) => {
     const place = PLACES.find((one) => one === source && MEDIUMS[one] === medium);
+    if (source === 'code' && medium === 'code') {
+      return texts.byCode;
+    }
     if (source === ELSEWHERE) {
       return texts.elsewhere;
     }
@@ -90,6 +94,7 @@ export function PlanLinks({ planId }: { planId: string }) {
               ...readPlace(typed),
               target: typed.text('target'),
               plan_id: planId,
+              discount_id: typed.maybe('discount_id'),
             })}
             onDone={close}
             more={cancel}
@@ -132,21 +137,24 @@ function NewLinkFields() {
         hint={texts.leadsToHint}
         value={`${origin}/`}
       />
+      <CodeField />
     </>
   );
 }
 
-function LinkFacts({ link: { link, target, clicks }, name }: { link: ShortLink; name: string }) {
-  const texts = useMessages().marketingPage;
+function LinkFacts({ link, name }: { link: ShortLink; name: string }) {
+  const { marketingPage: texts, codesPage } = useMessages();
+  const { link: address, target, clicks, discount_code } = link;
   const language = useLanguage();
   return (
     <>
       <strong>{name}</strong>
-      <Note>{link}</Note>
+      <Note>{address}</Note>
       <Note>
         {texts.leads(target)} · {texts.opened(clicks, clicks.toLocaleString(language))}
+        {discount_code != null && ` · ${codesPage.linkBrings(discount_code)}`}
       </Note>
-      <CopyButton text={link} label={texts.copyLink} said={`${texts.copyLink}: ${name}`} />
+      <CopyButton text={address} label={texts.copyLink} said={`${texts.copyLink}: ${name}`} />
     </>
   );
 }

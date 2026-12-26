@@ -41,7 +41,7 @@ export class Copy {
 
   /**
    * Tries to commit these files on top of the start, then goes back to the start. The gates with the
-   * tag `without` are left out, as in the check `lint`.
+   * tag or the names `without`, with commas between them, are left out, as in the check `lint`.
    */
   commit(files: Readonly<Record<string, string>>, without = ''): Attempt {
     for (const [path, text] of Object.entries(files)) {

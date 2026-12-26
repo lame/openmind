@@ -220,6 +220,29 @@ CREATE TABLE sign_in_providers (           -- other services that people may sig
   changed_at INTEGER NOT NULL
 ) STRICT;
 
+-- The variables and secrets that were set in the app. What is missing here is what the deployment
+-- was given at Cloudflare.
+CREATE TABLE variables (
+  name TEXT NOT NULL,                       -- Variable, such as RESEND_KEY
+  place TEXT NOT NULL,                      -- live, test, or test/<name of one test deployment>
+  value_sealed TEXT NOT NULL,               -- all of them, so that nobody has to know which are secret
+  changed_by TEXT NOT NULL REFERENCES people,
+  changed_at INTEGER NOT NULL,
+  PRIMARY KEY (name, place)
+) STRICT;
+
+CREATE TABLE test_deployments (
+  name TEXT PRIMARY KEY,
+  seen_at INTEGER                           -- when it last asked for its values; NULL: never yet
+) STRICT;
+
+-- With it a test deployment asks the live one for its values.
+CREATE TABLE test_key (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  key_hash TEXT NOT NULL,
+  made_at INTEGER NOT NULL
+) STRICT;
+
 CREATE TABLE outside_identities (          -- who someone is at another service
   provider TEXT NOT NULL,
   subject TEXT NOT NULL,
@@ -937,6 +960,7 @@ CREATE TABLE discount_uses (
   amount_cents INTEGER NOT NULL,
   PRIMARY KEY (discount_id, order_id)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX discount_uses_order ON discount_uses (order_id);
 
 -- The payment provider's customer for a person, at one merchant.
 CREATE TABLE payment_customers (
@@ -1117,7 +1141,7 @@ CREATE TABLE credit_moves (
   merchant_id TEXT NOT NULL REFERENCES merchants,
   person_id TEXT NOT NULL REFERENCES people,
   amount_cents INTEGER NOT NULL CHECK (amount_cents <> 0),
-  reason TEXT NOT NULL CHECK (reason IN ('spent','refund','given','gift_card','import')),
+  reason TEXT NOT NULL CHECK (reason IN ('spent','refund','given','gift_card','import','referral')),
   payment_id TEXT REFERENCES payments,        -- of what it was spent on, or came back from
   note TEXT,
   by_person_id TEXT REFERENCES people,
@@ -1203,6 +1227,13 @@ CREATE TABLE book_checks (
   at INTEGER NOT NULL,
   off_json TEXT NOT NULL                    -- Vec<Mismatch>, [] when all is well
 ) STRICT;
+
+-- How many days someone has to pay the bill of a private session, for the options that are paid by
+-- invoice.
+CREATE TABLE appointment_bills (
+  appointment_option_id TEXT PRIMARY KEY REFERENCES appointment_options,
+  pay_days INTEGER NOT NULL CHECK (pay_days BETWEEN 1 AND 90)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE expenses (
   expense_id TEXT PRIMARY KEY,
@@ -1650,6 +1681,19 @@ CREATE TABLE short_links (
   created_at INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
 
+-- The plan that a discount code belongs to. A sale with the code counts for that plan.
+CREATE TABLE plan_codes (
+  discount_id TEXT PRIMARY KEY REFERENCES discounts,
+  plan_id TEXT NOT NULL REFERENCES marketing_plans
+) STRICT, WITHOUT ROWID;
+CREATE INDEX plan_codes_plan ON plan_codes (plan_id);
+
+-- The discount code that a short link brings along, so that nobody has to type it.
+CREATE TABLE link_codes (
+  code TEXT PRIMARY KEY REFERENCES short_links,
+  discount_id TEXT NOT NULL REFERENCES discounts
+) STRICT, WITHOUT ROWID;
+
 -- The plan whose link brought someone, as their own browser said after they signed in. Nobody who
 -- did not sign in is stored. A booking counts for the last arrival before it.
 CREATE TABLE plan_arrivals (
@@ -1663,6 +1707,93 @@ CREATE TABLE plan_arrivals (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX plan_arrivals_plan ON plan_arrivals (plan_id);
 CREATE INDEX plan_arrivals_age ON plan_arrivals (arrived_at);
+
+---------------------------------------------------------------- flags
+CREATE TABLE flags (
+  flag_key TEXT PRIMARY KEY,                -- its name in code, such as new-heading
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK (purpose IN ('release','kill_switch','experiment','access','other')),
+  value_kind TEXT NOT NULL CHECK (value_kind IN ('switch','text','number','data')),
+  variations_json TEXT NOT NULL,            -- list of Variation
+  for_sites INTEGER NOT NULL CHECK (for_sites IN (0,1)), -- whether a web page may ask for it
+  tags_json TEXT NOT NULL,
+  keeper_id TEXT REFERENCES people,         -- whom to ask about it
+  state TEXT NOT NULL CHECK (state IN ('active','deprecated','archived')),
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
+) STRICT;
+
+-- Every setting a flag ever had. The newest one of each environment counts.
+CREATE TABLE flag_settings (
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  version INTEGER NOT NULL,
+  setting_json TEXT NOT NULL,               -- Setting
+  note TEXT NOT NULL,                       -- why, in the words of whoever changed it
+  changed_by TEXT REFERENCES people,        -- empty when Openmind did it
+  changed_at INTEGER NOT NULL,
+  is_now INTEGER NOT NULL CHECK (is_now IN (0,1)), -- the newest one
+  PRIMARY KEY (flag_key, environment, version)
+) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX flag_settings_now ON flag_settings (environment, flag_key) WHERE is_now = 1;
+
+CREATE TABLE flag_segments (
+  segment_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  rules_json TEXT NOT NULL,                 -- Segment
+  version INTEGER NOT NULL
+) STRICT;
+
+-- Those whom a segment names, whatever its rules say.
+CREATE TABLE flag_segment_keys (
+  segment_key TEXT NOT NULL REFERENCES flag_segments,
+  kind TEXT NOT NULL,                       -- visitor, person, or a kind of the site's own
+  key TEXT NOT NULL,
+  is_in INTEGER NOT NULL CHECK (is_in IN (0,1)),
+  until INTEGER,                            -- from then on only the rules count
+  PRIMARY KEY (segment_key, kind, key)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX flag_segments_of ON flag_segment_keys (kind, key);
+
+-- The flags whose live setting only changes with a second person.
+CREATE TABLE flag_two_people (
+  flag_key TEXT PRIMARY KEY REFERENCES flags
+) STRICT, WITHOUT ROWID;
+
+-- Changes that wait for a time or a second person.
+CREATE TABLE flag_plans (
+  flag_plan_id TEXT PRIMARY KEY,
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  steps_json TEXT NOT NULL,                 -- list of FlagStep
+  variations_json TEXT NOT NULL,            -- as they were when it was planned
+  note TEXT NOT NULL,
+  due_at INTEGER,                           -- empty for as soon as it is approved
+  state TEXT NOT NULL CHECK (state IN ('asked','planned','done','failed','cancelled')),
+  made_by TEXT NOT NULL REFERENCES people,
+  made_at INTEGER NOT NULL,
+  decided_by TEXT REFERENCES people,        -- who approved or cancelled it
+  ended_at INTEGER                          -- when it was done, failed or was cancelled
+) STRICT;
+CREATE INDEX flag_plans_waiting ON flag_plans (due_at) WHERE state = 'planned';
+CREATE INDEX flag_plans_of ON flag_plans (flag_key, made_at);
+
+-- Another service turns a flag on or off by calling an address that holds a secret.
+CREATE TABLE flag_triggers (
+  flag_trigger_id TEXT PRIMARY KEY,
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  turns_on INTEGER NOT NULL CHECK (turns_on IN (0,1)),
+  token_hash TEXT NOT NULL UNIQUE,
+  made_by TEXT NOT NULL REFERENCES people,
+  made_at INTEGER NOT NULL,
+  used_at INTEGER,
+  uses INTEGER NOT NULL,
+  ended_at INTEGER                          -- it does nothing any more, but the history names it
+) STRICT;
+CREATE INDEX flag_triggers_of ON flag_triggers (flag_key);
 
 ---------------------------------------------------------------- experiments
 CREATE TABLE experiments (
@@ -2017,15 +2148,37 @@ CREATE TABLE attributions (
   model TEXT NOT NULL CHECK (model IN ('last_known_touch'))
 ) STRICT;
 
+-- What a client gets for bringing a friend, and what the friend gets off the first sale.
+CREATE TABLE referral_offers (
+  merchant_id TEXT PRIMARY KEY REFERENCES merchants,
+  is_on INTEGER NOT NULL CHECK (is_on IN (0,1)),
+  kind TEXT NOT NULL CHECK (kind IN ('percent','amount')),
+  value INTEGER NOT NULL CHECK (value > 0), -- bps or cents
+  reward_cents INTEGER NOT NULL CHECK (reward_cents > 0),
+  version INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+-- The code that a client passes on. It is the same at every merchant.
+CREATE TABLE referral_codes (
+  code TEXT PRIMARY KEY COLLATE NOCASE,
+  person_id TEXT NOT NULL UNIQUE REFERENCES people
+) STRICT, WITHOUT ROWID;
+
+-- Sales to friends. The reward is what was promised when the friend bought.
 CREATE TABLE referrals (
-  referral_id TEXT PRIMARY KEY,
+  order_id TEXT PRIMARY KEY REFERENCES orders,
+  merchant_id TEXT NOT NULL REFERENCES merchants,
   referrer_id TEXT NOT NULL REFERENCES people,
-  friend_id TEXT UNIQUE REFERENCES people,
-  code TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('invited','joined','attended','rewarded','refused')),
-  reward_entitlement_id TEXT REFERENCES entitlements,
-  created_at INTEGER NOT NULL
-) STRICT;
+  friend_id TEXT NOT NULL REFERENCES people,
+  reward_cents INTEGER NOT NULL CHECK (reward_cents > 0),
+  state TEXT NOT NULL CHECK (state IN ('waiting','rewarded','refused')),
+  move_id TEXT REFERENCES credit_moves,
+  created_at INTEGER NOT NULL,
+  CHECK ((state = 'rewarded') = (move_id IS NOT NULL))
+) STRICT, WITHOUT ROWID;
+CREATE INDEX referrals_friend ON referrals (friend_id);
+CREATE INDEX referrals_referrer ON referrals (referrer_id);
+CREATE INDEX referrals_waiting ON referrals (created_at) WHERE state = 'waiting';
 
 -- The rows of the board, such as "Marketing", and the kinds of task, such as "Newsletter". The company
 -- chooses both. One change writes the whole list, so both have one version.

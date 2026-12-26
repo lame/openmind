@@ -11,6 +11,7 @@ use openmind_contract::payment_box::{
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
+use openmind_core::books::SoldAs;
 use openmind_core::box_ticket::{read_ticket, ticket};
 use openmind_core::id::{Id, Order, Person};
 use openmind_core::keys::Purpose;
@@ -37,7 +38,7 @@ use super::{With, begin, settle};
 use crate::action::{Ask, AtBox, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
 use crate::card_accounts::account_of;
 use crate::form::{Form, too_many};
-use crate::memberships::period::price_period;
+use crate::sales::billing::price_bill;
 use crate::sales::lists::info;
 use crate::sales::shelf::price_later;
 use crate::sales::{moves, seller};
@@ -280,7 +281,12 @@ pub fn repeats(
     let today = merchant.zone.day(ask_at);
     let first = Rhythm::from_day(terms.every, today).period(today);
     let price = price_later(line, repos, order.created_at)?;
-    let priced = price_period(&line.product, price, &merchant, repos, ask_at)?;
+    let priced = price_bill(
+        (&line.product, price, SoldAs::Memberships),
+        &merchant,
+        repos,
+        ask_at,
+    )?;
     Ok(Some(Repeats {
         price: priced.total,
         every: terms.every,

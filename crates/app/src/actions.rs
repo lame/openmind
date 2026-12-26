@@ -30,6 +30,7 @@ use openmind_contract::change_sets::{
 use openmind_contract::checkout::{
     CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
 };
+use openmind_contract::codes::SetPlanOfCode;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::consents::{
     GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
@@ -45,6 +46,11 @@ use openmind_contract::experiments::{
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
+use openmind_contract::flags::{
+    ApproveFlagPlan, CancelFlagPlan, ChangeFlag, CreateFlag, CreateFlagTrigger, GetFlagHistory,
+    GetSegmentKeys, ListInSegment, PlanFlagChange, RemoveFlagSegment, RemoveFlagTrigger,
+    SaveFlagSegment, SetFlag, SetFlagState,
+};
 use openmind_contract::forms::{
     ArchiveForm, ChangeForm, CreateForm, GetClientForm, GetMyForm, ListClientForms, ListMyForms,
     NotePaperForm, PublishForm, SetFormServices, SignForm,
@@ -91,12 +97,14 @@ use openmind_contract::problem::Problem;
 use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
+use openmind_contract::referrals::{SetReferralOffer, StartReferring};
 use openmind_contract::requests::{
     AcceptOffer, AnswerRequest, ListMyRequests, ListOpenRequests, RequestAppointment,
     WithdrawRequest,
 };
 use openmind_contract::sales::{
-    DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales, PaySale, RefundOrder, StartSale,
+    DropSale, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders, ListSales, PaySale,
+    RefundOrder, StartSale,
 };
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
@@ -127,6 +135,9 @@ use openmind_contract::time_card::{
     SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod,
 };
 use openmind_contract::upkeep::{MakeBackup, TryBackup};
+use openmind_contract::variables::{
+    ForgetDeployment, MakeTestKey, ReadTestVariables, RemoveTestKey, RemoveVariable, SaveVariable,
+};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
@@ -143,6 +154,11 @@ use crate::checkout::in_box::ShowBox;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
+use crate::flags::ListFlags;
+use crate::flags::asking::{EvaluateFlags, TryFlags};
+use crate::flags::plans::ListFlagPlans;
+use crate::flags::segments::ListFlagSegments;
+use crate::flags::triggers::ListFlagTriggers;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -150,12 +166,14 @@ use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
 use crate::marketing::choosing::ChooseVersion;
+use crate::marketing::codes::{GetCodeResults, ListMarketingCodes};
 use crate::marketing::experiments::ListExperiments;
 use crate::marketing::feeds::{ListFeedPosts, ListFeeds, ShowFeed};
 use crate::marketing::ideas::ListIdeas;
 use crate::marketing::links::ListShortLinks;
 use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
+use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::me::{GetMe, ListSessions};
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
@@ -169,6 +187,7 @@ use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::sites::ListSites;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
+use crate::variables::ListVariables;
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -200,6 +219,13 @@ fn upkeep(visitor: &mut impl Visit) {
     visitor.query::<CompareBackup>();
     visitor.command::<MakeBackup>();
     visitor.command::<TryBackup>();
+    visitor.query::<ListVariables>();
+    visitor.command::<SaveVariable>();
+    visitor.command::<RemoveVariable>();
+    visitor.command::<ForgetDeployment>();
+    visitor.command::<MakeTestKey>();
+    visitor.command::<RemoveTestKey>();
+    visitor.command::<ReadTestVariables>();
 }
 
 fn agents(visitor: &mut impl Visit) {
@@ -244,11 +270,14 @@ fn bookings(visitor: &mut impl Visit) {
 fn sales(visitor: &mut impl Visit) {
     visitor.query::<ListMyOrders>();
     visitor.query::<ListMyCredit>();
+    visitor.query::<GetMyReferrals>();
+    visitor.command::<StartReferring>();
     visitor.query::<ListSales>();
     visitor.query::<GetOrder>();
     visitor.query::<ListClientOrders>();
     visitor.query::<ListClientCredit>();
     visitor.query::<ListOwed>();
+    visitor.query::<ListMyBills>();
     visitor.query::<ListClientMemberships>();
     visitor.query::<ListMyMemberships>();
     visitor.command::<StartSale>();
@@ -289,6 +318,7 @@ fn memberships(visitor: &mut impl Visit) {
     visitor.command::<KeepMyMembership>();
     visitor.command::<ResumeBilling>();
     visitor.command::<WaivePeriod>();
+    visitor.command::<LetBillGo>();
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();
@@ -529,6 +559,11 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.command::<StartClip>();
     visitor.query::<GetPlanResult>();
     visitor.command::<NoteArrival>();
+    visitor.query::<ListMarketingCodes>();
+    visitor.query::<GetCodeResults>();
+    visitor.command::<SetPlanOfCode>();
+    visitor.query::<GetReferralResults>();
+    visitor.command::<SetReferralOffer>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();
@@ -550,6 +585,30 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<ChooseVersion>();
     visitor.command::<NoteVersionSeen>();
     visitor.command::<NoteGoalReached>();
+    flags(visitor);
+}
+
+fn flags(visitor: &mut impl Visit) {
+    visitor.query::<ListFlags>();
+    visitor.command::<CreateFlag>();
+    visitor.command::<ChangeFlag>();
+    visitor.command::<SetFlag>();
+    visitor.command::<SetFlagState>();
+    visitor.query::<GetFlagHistory>();
+    visitor.query::<TryFlags>();
+    visitor.query::<ListFlagSegments>();
+    visitor.command::<SaveFlagSegment>();
+    visitor.command::<ListInSegment>();
+    visitor.query::<GetSegmentKeys>();
+    visitor.command::<RemoveFlagSegment>();
+    visitor.query::<EvaluateFlags>();
+    visitor.query::<ListFlagPlans>();
+    visitor.command::<PlanFlagChange>();
+    visitor.command::<ApproveFlagPlan>();
+    visitor.command::<CancelFlagPlan>();
+    visitor.query::<ListFlagTriggers>();
+    visitor.command::<CreateFlagTrigger>();
+    visitor.command::<RemoveFlagTrigger>();
 }
 
 fn people(visitor: &mut impl Visit) {

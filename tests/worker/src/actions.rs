@@ -5,6 +5,7 @@ use openmind_app::actions::{self, Input, Sent, Visit};
 use openmind_core::access::{Actor, HeldRole, Role, RoleAt, Scope, Strength};
 use openmind_core::id::Id;
 use openmind_core::keys::RootKey;
+use openmind_core::variable::Values;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
@@ -65,6 +66,9 @@ impl DurableObject for Actions {
         let secrets = Secrets {
             root,
             set_up_code: None,
+            variables: Values::default(),
+            given: Values::default(),
+            is_test: false,
         };
         Response::ok(run_all(&SqlStore(database), &actor, &secrets))
     }

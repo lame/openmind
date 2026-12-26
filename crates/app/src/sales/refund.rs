@@ -34,6 +34,7 @@ use crate::run::require;
 use crate::telling::receipts;
 
 const LONGEST_REASON: usize = 300;
+const CANCELLED: &str = "The session was cancelled";
 
 /// At most this much can go back.
 fn too_much(most: Cents) -> Stop {
@@ -273,11 +274,108 @@ pub fn undo(row: &CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
     }
     let event = event(&order, repos)?;
     moves(&mut order, event, repos)?;
+    repos.referrals().wait_again(&order.id)?;
     let failed = DomainEvent::RefundFailed {
         order: order.id,
         refund: row.id.clone(),
     };
     Ok(repos.events().add(&failed, ask.actor, ask.now)?)
+}
+
+/// Pays it back as wanted, and notes it in the books.
+fn carry_out(
+    wanted: &RefundOrder,
+    mut order: OrderRow,
+    reason: String,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Refunded, Stop> {
+    // A pause stops new payments. What a client is owed goes back all the same.
+    let books = keeper(repos, &order.merchant)?.ok_or(ProblemCode::NotLive)?;
+    let payment = payment_of(wanted, &order, repos)?;
+    let state = first_state(wanted, &order, repos)?;
+    let line = line_of(wanted, &order, repos)?;
+    let parts = if let Some(line) = &line {
+        Some(take_back(wanted, line, left(&payment)?, repos, ask)?)
+    } else {
+        check_tip(wanted, &order, repos)?;
+        None
+    };
+    let row = RefundRow {
+        id: ask.new_id()?,
+        payment: payment.id,
+        line: wanted.order_line_id.clone(),
+        amount: wanted.amount,
+        back_to: wanted.back_to,
+        parts,
+        reason,
+        by: ask.person().ok().cloned(),
+        state,
+    };
+    repos.orders().add_refund(&row, ask.now)?;
+    let what = Happened {
+        merchant: &books,
+        studio: Some(&order.studio),
+        at: ask.now,
+        source: source(SourceKind::Refund, row.id.as_str()),
+    };
+    let tender = wanted.back_to.tender(payment.tender);
+    note(&row, tender, &what, (repos, ask))?;
+    if tender == Tender::Credit {
+        let back = (wanted.amount, CreditReason::Refund);
+        moves_with(&order, &row.payment, back, repos, ask)?;
+    }
+    if state == RefundState::Starting {
+        follow(&row.id, 0, ask.now, repos, ask)?;
+    } else {
+        receipts::plan(&order, Some(&row.id), repos, ask)?;
+    }
+    let event = event(&order, repos)?;
+    moves(&mut order, event, repos)?;
+    let back = DomainEvent::OrderRefunded {
+        order: order.id.clone(),
+        refund: row.id.clone(),
+    };
+    repos.events().add(&back, ask.actor, ask.now)?;
+    Ok(Refunded {
+        refund_id: row.id,
+        order: info(order, repos, ask.now)?,
+    })
+}
+
+/// Pays back all that is left of an order for one thing: to the card, or as credit if it was paid in
+/// another way or no card can be reached.
+pub fn all_back(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let line = repos.orders().lines(&order.id)?.pop();
+    let line = line.map(|line| line.line.id);
+    let account = account_of(&order.merchant, repos)?;
+    let reaches_cards = account.is_some_and(|account| account.state.takes_cards());
+    for payment in repos.orders().payments(&order.id)? {
+        let amount = left(&payment)?;
+        if amount <= Cents::ZERO {
+            continue;
+        }
+        let is_card = repos.card_payments().get(&payment.id)?.is_some();
+        let wanted = RefundOrder {
+            order_id: order.id.clone(),
+            order_line_id: line.clone(),
+            payment_id: payment.id,
+            amount,
+            back_to: if is_card && reaches_cards {
+                BackTo::Original
+            } else {
+                BackTo::Credit
+            },
+            after: AfterRefund::Ends,
+            reason: CANCELLED.to_owned(),
+        };
+        let order = repos
+            .orders()
+            .get(&order.id)?
+            .ok_or(ProblemCode::NotFound)?;
+        carry_out(&wanted, order, CANCELLED.to_owned(), repos, ask)?;
+    }
+    Ok(())
 }
 
 impl Command for RefundOrder {
@@ -311,62 +409,12 @@ impl Command for RefundOrder {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Refunded, Stop> {
         let order = repos.orders().get(&self.order_id)?;
-        let mut order = order.ok_or(ProblemCode::NotFound)?;
+        let order = order.ok_or(ProblemCode::NotFound)?;
         let there = Scope::Studio(order.studio.clone());
         require(ask.actor, &Need::Can(Permission::MoneyRefund, there))?;
-        // A pause stops new payments. What a client is owed goes back all the same.
-        let books = keeper(repos, &order.merchant)?.ok_or(ProblemCode::NotLive)?;
         let mut form = Form::default();
         let reason = form.text("reason", &self.reason, LONGEST_REASON);
         form.finish()?;
-        let payment = payment_of(self, &order, repos)?;
-        let state = first_state(self, &order, repos)?;
-        let line = line_of(self, &order, repos)?;
-        let parts = if let Some(line) = &line {
-            Some(take_back(self, line, left(&payment)?, repos, ask)?)
-        } else {
-            check_tip(self, &order, repos)?;
-            None
-        };
-        let row = RefundRow {
-            id: ask.new_id()?,
-            payment: payment.id,
-            line: self.order_line_id.clone(),
-            amount: self.amount,
-            back_to: self.back_to,
-            parts,
-            reason,
-            by: ask.person().ok().cloned(),
-            state,
-        };
-        repos.orders().add_refund(&row, ask.now)?;
-        let what = Happened {
-            merchant: &books,
-            studio: Some(&order.studio),
-            at: ask.now,
-            source: source(SourceKind::Refund, row.id.as_str()),
-        };
-        let tender = self.back_to.tender(payment.tender);
-        note(&row, tender, &what, (repos, ask))?;
-        if tender == Tender::Credit {
-            let back = (self.amount, CreditReason::Refund);
-            moves_with(&order, &row.payment, back, repos, ask)?;
-        }
-        if state == RefundState::Starting {
-            follow(&row.id, 0, ask.now, repos, ask)?;
-        } else {
-            receipts::plan(&order, Some(&row.id), repos, ask)?;
-        }
-        let event = event(&order, repos)?;
-        moves(&mut order, event, repos)?;
-        let back = DomainEvent::OrderRefunded {
-            order: order.id.clone(),
-            refund: row.id.clone(),
-        };
-        repos.events().add(&back, ask.actor, ask.now)?;
-        Ok(Refunded {
-            refund_id: row.id,
-            order: info(order, repos, ask.now)?,
-        })
+        carry_out(self, order, reason, repos, ask)
     }
 }

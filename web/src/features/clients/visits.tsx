@@ -46,6 +46,8 @@ function OneVisit({ visit }: { visit: Schemas['Visit'] }) {
       (visit.paid_from == null
         ? texts.toPay
         : texts.paidFrom(clockText(visit.time_zone, visit.paid_from, language))),
+    visit.payment === 'bill' && texts.billed,
+    visit.payment === 'deposit' && texts.hasDeposit,
   ];
   return (
     <Item>

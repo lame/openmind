@@ -7,8 +7,13 @@ import { usePlatform } from '../platform/platform.ts';
 /** Many screens hear of a change at once. They do not all ask at once. */
 const SPREAD = 1_000;
 
-/** How many people an email would reach takes the server a moment, and it changes with every booking. */
-const TOO_SLOW: ReadPath = '/api/v1/marketing/campaigns/audience';
+/** These take the server a moment, and change with every booking or sale. */
+const TOO_SLOW: ReadonlySet<unknown> = new Set<ReadPath>([
+  '/api/v1/marketing/campaigns/audience',
+  '/api/v1/marketing/codes/results',
+  '/api/v1/marketing/plans/result',
+  '/api/v1/marketing/referrals',
+]);
 
 /** Reads what is on the screen again when someone changed it elsewhere. */
 export function useLiveUpdates(): void {
@@ -23,7 +28,9 @@ export function useLiveUpdates(): void {
     const stop = listen(() => {
       timer ??= setTimeout(() => {
         timer = undefined;
-        void queries.invalidateQueries({ predicate: ({ queryKey: [path] }) => path !== TOO_SLOW });
+        void queries.invalidateQueries({
+          predicate: ({ queryKey: [path] }) => !TOO_SLOW.has(path),
+        });
       }, chance() * SPREAD);
     });
     return () => {

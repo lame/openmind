@@ -5,8 +5,8 @@ import { createTestHarness, experimental_readRawConfig, type TestHarness } from 
 export const ROOT_SECRET = 'A'.repeat(43);
 export const SETUP_CODE = 'example-set-up-code';
 
-/** Runs a Worker that `build.ts` has compiled, so its own build command is left out. */
-export function serve(config: string): TestHarness {
+/** A Worker that `build.ts` has compiled, so its own build command is left out. */
+export function built(config: string) {
   const { rawConfig } = experimental_readRawConfig({ config });
   rawConfig.main = resolve(dirname(config), rawConfig.main ?? '');
   if (rawConfig.assets?.directory !== undefined) {
@@ -15,5 +15,8 @@ export function serve(config: string): TestHarness {
   rawConfig.vars = { ROOT_SECRET, SETUP_CODE, EMAIL_FROM: 'studio@example.com' };
   delete rawConfig.build;
   delete rawConfig.env;
-  return createTestHarness({ workers: [{ config: rawConfig }] });
+  return rawConfig;
 }
+
+export const serve = (config: string): TestHarness =>
+  createTestHarness({ workers: [{ config: built(config) }] });

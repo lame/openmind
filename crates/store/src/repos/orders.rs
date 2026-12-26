@@ -3,12 +3,13 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
-use openmind_core::id::{Id, Order, Person, Studio};
+use openmind_core::id::{Booking, Id, Order, Pass, Person, Studio};
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::orders::{
-    GivenBack, OrderLineRow, OrderRepo, OrderRow, PaymentRow, RefundRow, SoldLine,
+    BookingPart, GivenBack, OrderLineRow, OrderRepo, OrderRow, PaidVisit, PaymentRow, RefundRow,
+    SoldLine,
 };
 use serde::Deserialize;
 
@@ -26,7 +27,7 @@ macro_rules! orders {
         concat!(
             "SELECT order_id, number, merchant_id, studio_id, buyer_id, sold_by, channel, state,
                currency, subtotal_cents, discount_cents, tax_cents, tip_cents, total_cents,
-               expires_at, created_at, paid_at, version FROM orders ",
+               expires_at, pay_by_on, created_at, paid_at, version FROM orders ",
             $rest
         )
     };
@@ -49,6 +50,7 @@ fn order(row: &dyn Row) -> Result<OrderRow, DbFault> {
         tip: cents(row, "tip_cents")?,
         total: cents(row, "total_cents")?,
         expires_at: maybe_time(row, "expires_at")?,
+        pay_by: maybe_parsed(row, "pay_by_on")?,
         created_at: time(row, "created_at")?,
         paid_at: maybe_time(row, "paid_at")?,
         version: number(row, "version")?,
@@ -127,8 +129,8 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO orders (order_id, number, merchant_id, studio_id, buyer_id, sold_by,
                channel, state, currency, subtotal_cents, discount_cents, tax_cents, tip_cents,
-               total_cents, expires_at, created_at, paid_at, version)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+               total_cents, expires_at, pay_by_on, created_at, paid_at, version)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             &[
                 order.id.as_str().into(),
                 order.number.into(),
@@ -145,6 +147,7 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
                 order.tip.get().into(),
                 order.total.get().into(),
                 maybe_at(order.expires_at),
+                order.pay_by.map(|day| day.to_string()).as_deref().into(),
                 at(order.created_at),
                 maybe_at(order.paid_at),
                 i64::from(order.version).into(),
@@ -336,10 +339,15 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
 
     fn welcomed(&self, order: &Id<Order>) -> Result<Vec<Id<Person>>, DbFault> {
         self.0.rows(
-            "SELECT DISTINCT for_person_id FROM order_lines JOIN prices USING (price_id)
-             WHERE order_id = ? AND audience = 'new_clients' AND for_person_id IS NOT NULL",
+            "SELECT for_person_id AS person_id FROM order_lines JOIN prices USING (price_id)
+             WHERE order_id = ?1 AND audience = 'new_clients' AND for_person_id IS NOT NULL
+             UNION
+             SELECT for_person_id FROM order_lines JOIN referrals USING (order_id)
+             WHERE order_id = ?1 AND for_person_id IS NOT NULL
+             UNION
+             SELECT friend_id FROM referrals WHERE order_id = ?1",
             &[order.as_str().into()],
-            |row| parsed(row, "for_person_id"),
+            |row| parsed(row, "person_id"),
         )
     }
 
@@ -368,6 +376,76 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         let sql =
             orders!("WHERE buyer_id = ? AND paid_at IS NOT NULL ORDER BY number DESC LIMIT ?");
         let values = [person.as_str().into(), i64::from(most).into()];
+        self.0.rows(sql, &values, order)
+    }
+
+    fn tie(
+        &self,
+        order: &Id<Order>,
+        booking: &Id<Booking>,
+        part: BookingPart,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO booking_orders (booking_id, order_id, part) VALUES (?, ?, ?)",
+            &[booking.as_str().into(), order.as_str().into(), word(&part)?],
+        )?;
+        Ok(())
+    }
+
+    fn visit_of(&self, order: &Id<Order>) -> Result<Option<PaidVisit>, DbFault> {
+        let found = self.0.rows(
+            "SELECT booking_id, part, starts_at FROM booking_orders JOIN bookings USING (booking_id)
+             JOIN sessions USING (session_id) WHERE order_id = ?",
+            &[order.as_str().into()],
+            |row| {
+                Ok(PaidVisit {
+                    booking: parsed(row, "booking_id")?,
+                    part: chosen(row, "part")?,
+                    starts_at: time(row, "starts_at")?,
+                })
+            },
+        )?;
+        Ok(first(found))
+    }
+
+    fn untie(&self, order: &Id<Order>) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM booking_orders WHERE order_id = ?",
+            &[order.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn of_booking(&self, booking: &Id<Booking>) -> Result<Vec<(BookingPart, OrderRow)>, DbFault> {
+        let parts = self.0.rows(
+            "SELECT part, order_id FROM booking_orders WHERE booking_id = ? ORDER BY order_id",
+            &[booking.as_str().into()],
+            |row| Ok((chosen(row, "part")?, parsed(row, "order_id")?)),
+        )?;
+        let mut all = Vec::with_capacity(parts.len());
+        for (part, id) in parts {
+            let id: Id<Order> = id;
+            all.extend(self.get(&id)?.map(|order| (part, order)));
+        }
+        Ok(all)
+    }
+
+    fn open_bill_of(&self, pass: &Id<Pass>) -> Result<Option<OrderRow>, DbFault> {
+        let sql = orders!(
+            "WHERE state = 'awaiting_payment' AND channel = 'billing' AND order_id =
+               (SELECT order_id FROM entitlements JOIN order_lines ON order_line_id = source_id
+                WHERE entitlement_id = ? AND source = 'order')"
+        );
+        Ok(first(self.0.rows(sql, &[pass.as_str().into()], order)?))
+    }
+
+    fn open_bills(&self, buyer: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault> {
+        let sql = orders!(
+            "WHERE buyer_id = ? AND state = 'awaiting_payment' AND channel = 'billing'
+               AND EXISTS (SELECT 1 FROM booking_orders AS b WHERE b.order_id = orders.order_id)
+             ORDER BY created_at LIMIT ?"
+        );
+        let values = [buyer.as_str().into(), i64::from(most).into()];
         self.0.rows(sql, &values, order)
     }
 

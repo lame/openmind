@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { alertText, ana, open, press, refused, type } from '../../testing/screen.tsx';
+import { alertText, ana, keeper, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -219,4 +219,24 @@ it('pays with credit only when someone says so, and never for a membership', asy
   await waitFor(() => {
     expect(screen.queryByLabelText(/Pay with my credit/)).toBeNull();
   });
+});
+
+it('fills in the code that a link brought, also after signing in and after leaving the payment', async () => {
+  const kept = keeper();
+  const visitor = { ...shop, '/api/v1/me': refused('needs_sign_in') };
+  open('/prices?discount=SUMMER-10', visitor, { kept });
+  expect(await screen.findByText('The code SUMMER-10 is filled in once you sign in.')).toBeTruthy();
+  cleanup();
+  const started = { '/api/v1/checkout/start': { order: { order_id: 'ord_1' }, payment: null } };
+  const sent = open('/prices', { ...shop, ...started }, { kept });
+  const field = await screen.findByLabelText('Do you have a code?');
+  expect(field).toHaveProperty('value', 'SUMMER-10');
+  await press('Buy Five visits');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ code: 'SUMMER-10' });
+  });
+  expect(kept.take('discount')).toBe('SUMMER-10');
+  expect(screen.getByText(/^It came with the link/)).toBeTruthy();
+  await type('Do you have a code?', '');
+  expect(screen.queryByText(/^It came with the link/)).toBeNull();
 });

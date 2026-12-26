@@ -161,8 +161,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `start_clip` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
-| `plan_result` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `plan_result` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
 | `note_arrival` | Draft | `SignedIn` | only a person | StudioSites |
+| `list_marketing_codes` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `code_results` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
+| `set_plan_of_code` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `referral_results` | Reads | `CanSomewhere(MarketingEdit)` | ReadMoney | OwnPages |
+| `set_referral_offer` | Money | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_short_links` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_short_link` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_short_link` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
@@ -184,6 +189,26 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `choose_version` | Reads | `Public` | ReadPublic | StudioSites |
 | `note_version_seen` | Draft | `Public` | only a person | StudioSites |
 | `note_goal_reached` | Draft | `Public` | only a person | StudioSites |
+| `list_flags` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_flag` | ReachesPeople | `CanSomewhere(MarketingApprove)` | EditSite | OwnPages |
+| `change_flag` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `set_flag` | ReachesPeople | `CanSomewhere(MarketingApprove)` | EditSite | OwnPages |
+| `set_flag_state` | ReachesPeople | `CanSomewhere(MarketingApprove)` | EditSite | OwnPages |
+| `get_flag_history` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `try_flags` | Reads | `CanSomewhere(MarketingEdit)` | ReadPeople | OwnPages |
+| `list_flag_segments` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `save_flag_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `list_in_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `get_segment_keys` | Reads | `CanSomewhere(MarketingEdit)` | ReadPeople | OwnPages |
+| `remove_flag_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `evaluate_flags` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_flag_plans` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `plan_flag_change` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `approve_flag_plan` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `cancel_flag_plan` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `list_flag_triggers` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `remove_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `get_board` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `get_task` | Reads | `CanSomewhere(TasksEdit)` | ReadStudio | OwnPages |
 | `list_closed_tasks` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
@@ -252,11 +277,14 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `end_pass` | Money | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
 | `list_my_orders` | Reads | `SignedIn` | only a person | StudioSites |
 | `list_my_credit` | Reads | `SignedIn` | only a person | StudioSites |
+| `my_referrals` | Reads | `SignedIn` | only a person | StudioSites |
+| `start_referring` | Change | `SignedIn` | only a person | StudioSites |
 | `list_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_credit` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_owed` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `list_my_bills` | Reads | `SignedIn` | only a person | StudioSites |
 | `list_client_memberships` | Reads | `CanSomewhere(PeopleView)` | ReadMoney | OwnPages |
 | `list_my_memberships` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_sale` | Draft | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
@@ -294,6 +322,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `keep_my_membership` | Money | `SignedIn` | only a person | OwnPages |
 | `resume_billing` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
 | `waive_period` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
+| `let_bill_go` | Money | `CanSomewhere(PassesAdjust)` | only a person | OwnPages |
 | `get_booking_rules` | Reads | `Public` | ReadPublic | StudioSites |
 | `set_booking_rules` | ReachesPeople | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
 | `go_live` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
@@ -352,3 +381,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `compare_backup` | Reads | `Can(UpkeepAct, Company)` | only a person | OwnPages |
 | `make_backup` | Change | `Strong(Can(UpkeepAct, Company))` | only a person | OwnPages |
 | `try_backup` | Change | `Strong(Can(UpkeepAct, Company))` | only a person | OwnPages |
+| `list_variables` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `save_variable` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `remove_variable` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `forget_deployment` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `make_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `remove_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `read_test_variables` | Draft | `Public` | only a person | OwnPages |

@@ -104,6 +104,21 @@ export async function openStudio(server: Reachable): Promise<Owner> {
 
 /** The local runtime writes the text of each email, and what is attached, to files. All of them since `since`. */
 export function mailSince(since: number, ending: string): string {
+  return mailsSince(since, ending).join('\n');
+}
+
+/**
+ * Waits for the email that has these words, and takes the code out of that one. Test files run side
+ * by side and share the folder, so the newest email can be of another.
+ */
+export async function codeInMail(since: number, words: string): Promise<string> {
+  const own = () => mailsSince(since, '.txt').find((mail) => mail.includes(words)) ?? '';
+  await expect.poll(own, { timeout: 20_000 }).toMatch(/\b\d{4} \d{4}\b/);
+  return /\b\d{4} \d{4}\b/.exec(own())?.[0] ?? '';
+}
+
+/** The newest comes first. */
+function mailsSince(since: number, ending: string): string[] {
   const folder = '.wrangler/tmp/email';
   const files = readdirSync(folder, { recursive: true, encoding: 'utf8' })
     .filter((path) => path.endsWith(ending))
@@ -111,20 +126,7 @@ export function mailSince(since: number, ending: string): string {
     .map((path) => ({ path, at: statSync(path).mtimeMs }))
     .filter(({ at }) => at >= since)
     .toSorted((a, b) => b.at - a.at);
-  return files.map(({ path }) => readFileSync(path, 'utf8')).join('\n');
-}
-
-/**
- * The code to type at this address, from the email that was sent since then. Files of tests run side
- * by side and write their emails to one folder, so any other code may be of another test.
- */
-export async function codeSince(since: number, typedAt: string): Promise<string> {
-  const line = () =>
-    mailSince(since, '.txt')
-      .split('\n')
-      .find((one) => one.includes(`${typedAt}.`));
-  await expect.poll(line, { timeout: 20_000 }).toBeDefined();
-  return /\d{4} \d{4}/.exec(line() ?? '')?.[0] ?? '';
+  return files.map(({ path }) => readFileSync(path, 'utf8'));
 }
 
 /** A class in three days for this many people, and the studio it is in. */

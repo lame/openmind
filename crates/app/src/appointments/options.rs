@@ -13,6 +13,7 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::appointment::{Around, HeldAt, PaidWhen, Way};
 use openmind_core::id::{AppointmentOption, Id, Person, Product};
+use openmind_core::money::Cents;
 use openmind_core::product::ProductKind;
 use openmind_core::service::ServiceKind;
 use openmind_ports::database::DbFault;
@@ -36,6 +37,7 @@ const MOST_PEOPLE: u16 = 50;
 const MOST_ROOMS: usize = 50;
 const MOST_STAFF: usize = 100;
 const LONGEST_AROUND: u16 = 240;
+const MOST_PAY_DAYS: u16 = 90;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -74,6 +76,8 @@ impl Told {
             held_at: row.held_at,
             way: row.way,
             paid: row.paid,
+            pay_days: row.pay_days,
+            deposit: row.deposit,
             uses: row.uses,
         })
     }
@@ -139,6 +143,8 @@ fn plan(row: OptionRow) -> OptionPlan {
         after_minutes: row.around.after,
         way: row.way,
         paid: row.paid,
+        pay_days: row.pay_days,
+        deposit: row.deposit,
         uses: row.uses,
         position: row.position,
         room_ids: row.rooms,
@@ -221,6 +227,8 @@ fn read(
         },
         way: plan.way,
         paid: plan.paid,
+        pay_days: plan.pay_days,
+        deposit: plan.deposit,
         uses: plan.uses,
         position: plan.position,
         rooms: plan.room_ids.clone(),
@@ -238,6 +246,18 @@ fn check_numbers(form: &mut Form, plan: &OptionPlan) {
         plan.before_minutes <= LONGEST_AROUND,
     );
     form.check("option.after_minutes", plan.after_minutes <= LONGEST_AROUND);
+    let fits = match plan.paid {
+        PaidWhen::Invoice => plan
+            .pay_days
+            .is_some_and(|days| days.get() <= MOST_PAY_DAYS),
+        PaidWhen::AtBooking | PaidWhen::Deposit | PaidWhen::After => plan.pay_days.is_none(),
+    };
+    form.check("option.pay_days", fits);
+    let is_asked = plan.paid == PaidWhen::Deposit;
+    let fits = plan.deposit.map_or(!is_asked, |deposit| {
+        is_asked && deposit.amount > Cents::ZERO
+    });
+    form.check("option.deposit", fits);
 }
 
 fn check_service(form: &mut Form, plan: &OptionPlan, repos: &dyn Repos) -> Result<(), DbFault> {
@@ -317,6 +337,8 @@ fn example_plan() -> OptionPlan {
         after_minutes: 15,
         way: Way::AtOnce,
         paid: PaidWhen::AtBooking,
+        pay_days: None,
+        deposit: None,
         uses: NonZeroU16::MIN,
         position: 1,
         room_ids: Vec::new(),

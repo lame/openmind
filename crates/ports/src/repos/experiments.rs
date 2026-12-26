@@ -3,8 +3,9 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::experiments::{ExperimentGoal, VersionContent};
+use openmind_core::discount::DiscountCode;
 use openmind_core::experiment::ExperimentState;
-use openmind_core::id::{Experiment, ExperimentVersion, Id, MarketingPlan};
+use openmind_core::id::{Discount, Experiment, ExperimentVersion, Id, MarketingPlan};
 use openmind_core::slug::Slug;
 use openmind_core::split::Bps;
 
@@ -108,6 +109,8 @@ pub struct LinkRow {
     pub plan: Option<Id<MarketingPlan>>,
     pub source: Slug,
     pub medium: Slug,
+    /// The discount that it brings along, and its code of today.
+    pub discount: Option<(Id<Discount>, DiscountCode)>,
     pub clicks: u32,
 }
 

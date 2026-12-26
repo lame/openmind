@@ -13,6 +13,7 @@ use openmind_core::id::{Discount as DiscountKind, Id, Merchant, Person};
 use openmind_core::money::Cents;
 use openmind_core::order::Discount;
 use openmind_core::split::Bps;
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::discounts::DiscountRow;
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
@@ -27,11 +28,16 @@ use crate::products::runs_offer;
 #[serde(deny_unknown_fields)]
 pub struct ListDiscounts {}
 
-fn shown(off: Discount) -> CodeOff {
+pub fn shown(off: Discount) -> CodeOff {
     match off {
         Discount::Percent(bps) => CodeOff::Percent { bps: bps.get() },
         Discount::Amount(amount) => CodeOff::Amount { amount },
     }
+}
+
+pub fn currency_of(merchants: &[MerchantRow], id: &Id<Merchant>) -> String {
+    let found = merchants.iter().find(|one| one.id == *id);
+    found.map_or_else(String::new, |one| one.currency.to_string())
 }
 
 impl Query for ListDiscounts {
@@ -55,13 +61,9 @@ impl Query for ListDiscounts {
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Discounts, Stop> {
         let merchants = repos.books().merchants()?;
-        let currency_of = |id: &Id<Merchant>| {
-            let found = merchants.iter().find(|one| one.id == *id);
-            found.map_or_else(String::new, |one| one.currency.to_string())
-        };
         let rows = repos.discounts().all()?.into_iter();
         let items = rows.map(|(row, used)| DiscountInfo {
-            currency: currency_of(&row.merchant),
+            currency: currency_of(&merchants, &row.merchant),
             discount_id: row.id,
             merchant_id: row.merchant,
             plan: DiscountPlan {
@@ -82,7 +84,7 @@ impl Query for ListDiscounts {
 }
 
 /// `None` for what is no discount.
-fn read_off(off: CodeOff) -> Option<Discount> {
+pub fn read_off(off: CodeOff) -> Option<Discount> {
     match off {
         CodeOff::Percent { bps } if bps > 0 => Bps::new(bps).ok().map(Discount::Percent),
         CodeOff::Amount { amount } if amount > Cents::ZERO => Some(Discount::Amount(amount)),

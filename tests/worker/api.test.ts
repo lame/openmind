@@ -191,6 +191,7 @@ it("runs every action's example on the platform's database", async () => {
     'change_media failed: NotFound',
     'remove_media failed: NotFound',
     'plan_result failed: NotFound',
+    'set_plan_of_code failed: NotFound',
     'change_short_link failed: NotFound',
     'list_feed_posts failed: NotFound',
     'create_feed failed: NotFound',
@@ -203,6 +204,9 @@ it("runs every action's example on the platform's database", async () => {
     'pause_experiment failed: NotFound',
     'decide_experiment failed: NotFound',
     'cancel_experiment failed: NotFound',
+    'approve_flag_plan failed: NotFound',
+    'cancel_flag_plan failed: NotFound',
+    'remove_flag_trigger failed: NotFound',
     'get_board failed: NotFound',
     'get_task failed: NotFound',
     'list_closed_tasks failed: NotFound',
@@ -292,6 +296,7 @@ it("runs every action's example on the platform's database", async () => {
     'keep_my_membership failed: NotFound',
     'resume_billing failed: NotFound',
     'waive_period failed: NotFound',
+    'let_bill_go failed: NotFound',
     'get_booking_rules failed: NotFound',
     'set_booking_rules failed: NotFound',
     'list_free_times failed: NotFound',
@@ -331,5 +336,7 @@ it("runs every action's example on the platform's database", async () => {
     'remove_program failed: NotFound',
     'compare_backup failed: NotFound',
     'try_backup failed: NotFound',
+    'forget_deployment failed: NotFound',
+    'read_test_variables failed: NotAllowed',
   ]);
 });

@@ -23,6 +23,7 @@ use super::{
     Guest, Place, book, end, later, leads_it, sees_who_comes, step, waitlist, works_the_desk,
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::deposits::{ask_for_the_rest, is_there_after_all, not_there, or_kept};
 use crate::passes;
 
 /// A booking in this studio, with its session.
@@ -162,8 +163,13 @@ impl Command for CheckIn {
         if is_settled(&place, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
+        let was_missing = row.state == BookingState::NoShow;
         let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
         take_again(&row, &place, repos, ask)?;
+        if was_missing {
+            is_there_after_all(&row.id, repos)?;
+        }
+        ask_for_the_rest(&row, &place, repos, ask)?;
         Ok(Done {})
     }
 }
@@ -197,7 +203,8 @@ impl Command for UndoCheckIn {
         if is_settled(&place, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
-        step(row, BookingEvent::CheckInUndone, None, repos, ask)?;
+        let row = step(row, BookingEvent::CheckInUndone, None, repos, ask)?;
+        not_there(&row, &place, repos, ask)?;
         Ok(Done {})
     }
 }
@@ -238,6 +245,7 @@ impl Command for MarkNoShow {
                 MissedRule::GiveBack => Uses::GiveBack,
             },
         };
+        let ended = or_kept(ended, &row.id, &place, repos)?;
         if ended.uses == Uses::Keep {
             later::pay_now(&row, &place, repos, ask)?;
         }
@@ -287,10 +295,16 @@ impl Command for ForgiveBooking {
     }
 }
 
+fn paid_with(row: &BookingRow, repos: &dyn Repos) -> Result<PaidWith, Stop> {
+    let mut roster = repos.bookings().roster(&row.session)?.into_iter();
+    let line = roster.find(|line| line.booking.id == row.id);
+    // Whoever is not on the list has nothing to pay.
+    Ok(line.map_or(PaidWith::Pass, |line| line.payment))
+}
+
+/// Also if there is a bill for it, or was one that was let go.
 pub fn is_paid(row: &BookingRow, repos: &dyn Repos) -> Result<bool, Stop> {
-    let roster = repos.bookings().roster(&row.session)?;
-    let line = roster.into_iter().find(|line| line.booking.id == row.id);
-    Ok(line.is_none_or(|line| line.payment != PaidWith::Nothing))
+    Ok(paid_with(row, repos)? != PaidWith::Nothing)
 }
 
 impl Command for UsePass {
@@ -299,7 +313,7 @@ impl Command for UsePass {
         name: "use_pass",
         path: "/api/v1/desk/use-pass",
         title: "Pay with a pass",
-        description: "Takes the visit of a booking that is still to be paid from a pass of the client.",
+        description: "Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more, and a deposit goes back.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::BookForPeople),
     };
@@ -323,11 +337,17 @@ impl Command for UsePass {
             row.state,
             BookingState::Booked | BookingState::Attended | BookingState::NoShow
         );
-        if !has_place || is_paid(&row, repos)? {
+        let paid = paid_with(&row, repos)?;
+        let is_paid = matches!(paid, PaidWith::Pass | PaidWith::Order);
+        if !has_place || is_paid {
             return Err(ProblemCode::NotOpen.into());
         }
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);
         let used = used_for(&row, &place, &wish, repos)?.ok_or(ProblemCode::NoUsablePass)?;
+        if matches!(paid, PaidWith::Bill | PaidWith::Deposit) {
+            // The pass pays it instead.
+            passes::give_back(&row.id, repos, ask)?;
+        }
         passes::take(&used, &row.id, repos, ask)?;
         if is_settled(&place, repos)? {
             passes::earned(&row.id, &place, repos, ask)?;

@@ -16,17 +16,34 @@ const link: Schemas['ShortLinkInfo'] = {
   source: 'instagram',
   medium: 'social',
   plan_id: 'pla_1',
+  discount_code: null,
   clicks: 1400,
 };
 const result: Schemas['PlanResult'] = {
-  all: { visits: 1500, sign_ups: 3, bookings: 12 },
+  all: { visits: 1500, sign_ups: 3, bookings: 12, sales: 5, new_clients: 2 },
+  income: [
+    { currency: 'USD', amount: 45_000 },
+    { currency: 'EUR', amount: 1_000 },
+  ],
   by_source: [
     {
       source: 'instagram',
       medium: 'social',
-      counts: { visits: 1400, sign_ups: 2, bookings: 12 },
+      counts: { visits: 1400, sign_ups: 2, bookings: 12, sales: 4, new_clients: 2 },
+      income: [{ currency: 'USD', amount: 36_000 }],
     },
-    { source: 'front-door', medium: 'other', counts: { visits: 100, sign_ups: 1, bookings: 0 } },
+    {
+      source: 'front-door',
+      medium: 'other',
+      counts: { visits: 100, sign_ups: 1, bookings: 0, sales: 0, new_clients: 0 },
+      income: [],
+    },
+    {
+      source: 'code',
+      medium: 'code',
+      counts: { visits: 0, sign_ups: 0, bookings: 0, sales: 1, new_clients: 0 },
+      income: [{ currency: 'USD', amount: 9_000 }],
+    },
   ],
 };
 
@@ -59,9 +76,10 @@ it('shows what a plan brought in beside its goal, and where it came from', async
       .getAllByRole('cell')
       .map(({ textContent }) => textContent);
   };
-  expect(cells('Instagram')).toEqual(['1,400', '2', '12']);
-  expect(cells('front-door')).toEqual(['100', '1', '0']);
-  expect(cells('Together')).toEqual(['1,500', '3', '12']);
+  expect(cells('Instagram')).toEqual(['1,400', '2', '12', '4', '2', '$360.00']);
+  expect(cells('front-door')).toEqual(['100', '1', '0', '0', '0', '0']);
+  expect(cells('With a code, without a link')).toEqual(['0', '0', '0', '1', '0', '$90.00']);
+  expect(cells('Together')).toEqual(['1,500', '3', '12', '5', '2', '$450.00 + €10.00']);
 });
 
 it('is reached from the list of plans, and says when there is nothing to count', async () => {
@@ -70,7 +88,8 @@ it('is reached from the list of plans, and says when there is nothing to count',
     [LINKS]: { items: [] },
     '/api/v1/marketing/plans': { items: [{ ...plan, goal: null }] },
     '/api/v1/marketing/plans/result': {
-      all: { visits: 0, sign_ups: 0, bookings: 0 },
+      all: { visits: 0, sign_ups: 0, bookings: 0, sales: 0, new_clients: 0 },
+      income: [],
       by_source: [],
     },
     '/api/v1/marketing/posts?plan_id=pla_1': { items: [] },
@@ -97,6 +116,7 @@ it('makes a link for a place it knows, and for one that someone names', async ()
       medium: 'print',
       target: 'https://studio.example/',
       plan_id: 'pla_1',
+      discount_id: null,
     });
   });
   await waitFor(() => {

@@ -28,6 +28,8 @@ pub enum JobName {
     EndPasses,
     /// Forgets which plan brought someone, after 400 days.
     ForgetArrivals,
+    /// Gives clients their credit for friends who came.
+    RewardFriends,
     /// Moves the shares of A/B tests to the better version.
     MoveShares,
     /// Bills the periods of memberships, and begins and ends their freezes.
@@ -42,10 +44,12 @@ pub enum JobName {
     ReadBalances,
     /// Counts what the books should say in another way.
     CheckBooks,
+    /// Makes the changes to flags whose time has come.
+    ChangeFlags,
 }
 
 impl JobName {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -54,6 +58,7 @@ impl JobName {
         Self::PayStandingTimes,
         Self::EndPasses,
         Self::ForgetArrivals,
+        Self::RewardFriends,
         Self::MoveShares,
         Self::BillMemberships,
         Self::EarnMemberships,
@@ -61,11 +66,12 @@ impl JobName {
         Self::PlanReminders,
         Self::ReadBalances,
         Self::CheckBooks,
+        Self::ChangeFlags,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 15] = [
+    pub const INSIDE: [Self; 17] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -74,6 +80,7 @@ impl JobName {
         Self::PayStandingTimes,
         Self::EndPasses,
         Self::ForgetArrivals,
+        Self::RewardFriends,
         Self::MoveShares,
         Self::BillMemberships,
         Self::EarnMemberships,
@@ -81,6 +88,7 @@ impl JobName {
         Self::PlanReminders,
         Self::ReadBalances,
         Self::CheckBooks,
+        Self::ChangeFlags,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

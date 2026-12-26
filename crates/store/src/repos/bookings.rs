@@ -28,13 +28,26 @@ macro_rules! booking_columns {
          b.state AS booking_state, b.source, b.hold_expires_at, b.waitlist_order, b.cancelled_at,
          b.checked_in_at, b.created_at, b.version AS booking_version,
          CASE
-           WHEN (SELECT sum(uses) FROM entitlement_uses AS u WHERE u.booking_id = b.booking_id) > 0
-             THEN 'pass'
+           WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
+             WHERE o.booking_id = b.booking_id AND orders.state = 'awaiting_payment'
+               AND orders.channel = 'billing')
+             THEN 'bill'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')
+               AND o.part <> 'deposit'
                AND NOT EXISTS (SELECT 1 FROM order_lines AS l WHERE l.order_id = o.order_id
                  AND l.fulfil_json IN ('\"pass\"', '\"membership\"')))
              THEN 'order'
+           WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
+             WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')
+               AND o.part = 'deposit')
+             THEN 'deposit'
+           WHEN (SELECT sum(uses) FROM entitlement_uses AS u WHERE u.booking_id = b.booking_id) > 0
+             THEN 'pass'
+           WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
+             WHERE o.booking_id = b.booking_id AND orders.state = 'void'
+               AND orders.channel = 'billing')
+             THEN 'let_go'
            ELSE 'nothing'
          END AS payment"
     };
@@ -97,6 +110,9 @@ fn payment(row: &dyn Row) -> Result<PaidWith, DbFault> {
     match row.text("payment")?.as_str() {
         "pass" => Ok(PaidWith::Pass),
         "order" => Ok(PaidWith::Order),
+        "bill" => Ok(PaidWith::Bill),
+        "deposit" => Ok(PaidWith::Deposit),
+        "let_go" => Ok(PaidWith::LetGo),
         "nothing" => Ok(PaidWith::Nothing),
         _ => Err(DbFault::Corrupt { column: "payment" }),
     }
@@ -296,7 +312,8 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
 
     fn order_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Order>>, DbFault> {
         let found = self.0.rows(
-            "SELECT order_id FROM booking_orders WHERE booking_id = ? AND part = 'whole'",
+            "SELECT order_id FROM booking_orders JOIN orders USING (order_id)
+             WHERE booking_id = ? AND part = 'whole' AND channel <> 'billing'",
             &[booking.as_str().into()],
             |row| parsed(row, "order_id"),
         )?;
@@ -324,7 +341,9 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
                 "SELECT ",
                 booking_columns!(),
                 " FROM bookings AS b JOIN booking_orders AS t USING (booking_id)
-                  WHERE t.order_id = ? AND t.part = 'whole' ORDER BY b.booking_id"
+                  JOIN orders AS o USING (order_id)
+                  WHERE t.order_id = ? AND t.part = 'whole' AND o.channel <> 'billing'
+                  ORDER BY b.booking_id"
             ),
             &[order.as_str().into()],
             booking,

@@ -10,21 +10,22 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | People and access | people, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, passwords, passkeys, authenticators, recovery_codes, sign_in_providers, outside_identities, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
-| Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, booking_rules, standing_appointments, appointment_requests, client_places |
+| Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
 | Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
-| Connections | connections, calendar_links, webhook_receipts |
-| Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, recipes, recipe_runs |
+| Connections | variables, test_deployments, test_key, connections, calendar_links, webhook_receipts |
+| Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, plan_codes, link_codes, recipes, recipe_runs |
 | Experiments | experiments, experiment_moving, experiment_versions, experiment_units, experiment_days |
+| Flags | flags, flag_settings, flag_segments, flag_segment_keys, flag_two_people, flag_plans, flag_triggers |
 | Sites | sites, hosted_sites, site_rebuilds, site_sessions, site_challenges, site_orders, box_orders, box_payments, card_declines, try_out, site_pages, site_releases, site_redirects, inquiries |
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
-| Growth and tracking | visits_web, plan_arrivals, attributions, referrals, daily_measures |
+| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, daily_measures |
 | Import | import_runs, import_rows, import_mappings, outside_refs, past_visits, past_sales |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 

@@ -134,6 +134,8 @@ pub enum ProblemCode {
     BookedElsewhere,
     /// The studio does not take bookings with Openmind yet, or has paused them.
     NotLive,
+    /// Changes to this flag need a second person: one plans it, another approves.
+    NeedsSecondPerson,
     /// The studio takes no cards here at the moment.
     NoCards,
     /// No email service that takes marketing is connected here.
@@ -148,6 +150,10 @@ pub enum ProblemCode {
     DiscountOver,
     /// The buyer has used the discount code as often as they may.
     DiscountUsed,
+    /// The code of a client works only for someone new, whom they bring.
+    OnlyNewClients,
+    /// The code of a client takes nothing off this sale, so it is better kept for another.
+    CodeGivesNothing,
     /// Without anyone at the desk, the code does not work for what was picked.
     DiscountNotForThis,
     /// There is no such gift card.
@@ -166,6 +172,7 @@ pub enum ProblemCode {
 }
 
 impl ProblemCode {
+    #[expect(clippy::too_many_lines, reason = "a list with one line for each code")]
     pub fn status(self) -> u16 {
         match self {
             Self::UnreadableRequest | Self::NeedsIdempotencyKey => 400,
@@ -202,12 +209,15 @@ impl ProblemCode {
             | Self::CourseOnly
             | Self::AlreadyJoined
             | Self::NotLive
+            | Self::NeedsSecondPerson
             | Self::NoCards
             | Self::NoMarketingEmail
             | Self::NoPostalAddress
             | Self::TheirOwnNo
             | Self::DiscountOver
             | Self::DiscountUsed
+            | Self::OnlyNewClients
+            | Self::CodeGivesNothing
             | Self::DiscountNotForThis
             | Self::GiftCardOver
             | Self::AlreadyThere => 409,

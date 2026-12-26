@@ -8,7 +8,7 @@ use openmind_contract::problem::{FieldCode, Param};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::books::{SourceKind, credit_given};
 use openmind_core::credit::CreditReason;
-use openmind_core::id::{Id, Merchant, Payment, Person, Studio};
+use openmind_core::id::{CreditMove, Id, Merchant, Payment, Person, Studio};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_ports::database::DbFault;
@@ -58,7 +58,8 @@ pub fn moves_with(
         CreditReason::Spent
         | CreditReason::Given
         | CreditReason::GiftCard
-        | CreditReason::Import => "payments.with",
+        | CreditReason::Import
+        | CreditReason::Referral => "payments.with",
     };
     // Nobody knows whose it would be.
     let person = order.buyer.clone().ok_or_else(|| Refusal::wrong(field))?;
@@ -80,7 +81,8 @@ pub fn moves_with(
     add(&row, repos, ask)
 }
 
-fn studios_of(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<Vec<Id<Studio>>, DbFault> {
+/// The studios of one merchant.
+pub fn studios_of(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<Vec<Id<Studio>>, DbFault> {
     let mut own = Vec::new();
     for studio in repos.places().studios()? {
         let rules = repos.places().rules(&studio.id)?;
@@ -89,6 +91,46 @@ fn studios_of(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<Vec<Id<Studi
         }
     }
     Ok(own)
+}
+
+/// Credit that nobody paid for.
+#[derive(Debug)]
+pub struct Gift<'a> {
+    pub merchant: &'a Id<Merchant>,
+    pub studio: &'a Id<Studio>,
+    pub person: &'a Id<Person>,
+    pub amount: Cents,
+    pub reason: CreditReason,
+    pub note: Option<String>,
+}
+
+/// Gives it, or takes some back. In the books it is a cost.
+pub fn give(
+    gift: Gift<'_>,
+    books: &KeepsBooks,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Id<CreditMove>, Stop> {
+    let row = CreditMoveRow {
+        id: ask.new_id()?,
+        merchant: gift.merchant.clone(),
+        person: gift.person.clone(),
+        amount: gift.amount,
+        reason: gift.reason,
+        payment: None,
+        note: gift.note,
+        by: ask.person().ok().cloned(),
+        at: ask.now,
+    };
+    let what = Happened {
+        merchant: books,
+        studio: Some(gift.studio),
+        at: ask.now,
+        source: source(SourceKind::CreditMove, row.id.as_str()),
+    };
+    write(repos, ask, &what, sums(credit_given(gift.amount))?)?;
+    add(&row, repos, ask)?;
+    Ok(row.id)
 }
 
 /// Whether staff see it, who also see what they wrote.
@@ -229,25 +271,15 @@ impl Command for ChangeCredit {
         if self.amount.negated() > left {
             return Err(too_much("amount", left));
         }
-        let row = CreditMoveRow {
-            id: ask.new_id()?,
-            merchant: merchant.id,
-            person: self.person_id.clone(),
+        let gift = Gift {
+            merchant: &merchant.id,
+            studio: &self.studio_id,
+            person: &self.person_id,
             amount: self.amount,
             reason: CreditReason::Given,
-            payment: None,
             note: Some(note),
-            by: ask.person().ok().cloned(),
-            at: ask.now,
         };
-        let what = Happened {
-            merchant: &KeepsBooks::from(&live),
-            studio: Some(&self.studio_id),
-            at: ask.now,
-            source: source(SourceKind::CreditMove, row.id.as_str()),
-        };
-        write(repos, ask, &what, sums(credit_given(self.amount))?)?;
-        add(&row, repos, ask)?;
+        give(gift, &KeepsBooks::from(&live), repos, ask)?;
         Ok(Done {})
     }
 }

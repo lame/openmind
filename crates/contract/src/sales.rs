@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_core::books::Tender;
 use openmind_core::id::{
     Id, Order, OrderLine, Pass, Payment, Person, Product, Refund, Site, Studio,
@@ -10,6 +11,7 @@ use openmind_core::id::{
 use openmind_core::money::Cents;
 use openmind_core::order::{AfterRefund, BackTo, Fulfilment, OrderState};
 use openmind_core::payment::RefundState;
+use openmind_core::referral::ReferralState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -178,6 +180,30 @@ pub struct Orders {
     pub items: Vec<OrderInfo>,
 }
 
+/// Lets go of the bill of a private session that nobody paid.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LetBillGo {
+    pub order_id: Id<Order>,
+}
+
+/// What the caller still has to pay for private sessions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListMyBills {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Bills {
+    pub items: Vec<Bill>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Bill {
+    /// Whether it can be paid by card now. Otherwise at the studio.
+    pub by_card: bool,
+    pub order: OrderInfo,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct OrderInfo {
     /// Sold by staff, and not bought on the web or billed by itself.
@@ -203,6 +229,14 @@ pub struct OrderInfo {
     pub created_at: Timestamp,
     #[schemars(with = "Option<String>")]
     pub paid_at: Option<Timestamp>,
+    /// The last day to pay a bill.
+    #[schemars(with = "Option<String>")]
+    pub pay_by: Option<Date>,
+    /// When the private session begins that it is the bill of.
+    #[schemars(with = "Option<String>")]
+    pub session_at: Option<Timestamp>,
+    /// The client whose code it was. Only where staff look at this one sale.
+    pub brought_by: Option<BroughtBy>,
     pub lines: Vec<OrderLineInfo>,
     pub payments: Vec<PaymentInfo>,
     pub refunds: Vec<RefundInfo>,
@@ -215,6 +249,16 @@ pub struct OrderSite {
     pub site_id: Id<Site>,
     /// What the website wrote with it, for itself.
     pub data: BTreeMap<String, String>,
+}
+
+/// A client who brought the buyer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BroughtBy {
+    pub person_id: Id<Person>,
+    pub name: String,
+    /// The credit that they were promised.
+    pub reward: Cents,
+    pub state: ReferralState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

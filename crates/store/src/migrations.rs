@@ -168,6 +168,10 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0046_book_checks.sql"),
     },
     Migration {
+        name: "codes_in_plans",
+        sql: include_str!("../migrations/0047_codes_in_plans.sql"),
+    },
+    Migration {
         name: "sites",
         sql: include_str!("../migrations/0050_sites.sql"),
     },
@@ -182,6 +186,26 @@ pub const ALL: &[Migration] = &[
     Migration {
         name: "time_cards",
         sql: include_str!("../migrations/0044_time_cards.sql"),
+    },
+    Migration {
+        name: "appointment_bills",
+        sql: include_str!("../migrations/0048_appointment_bills.sql"),
+    },
+    Migration {
+        name: "variables",
+        sql: include_str!("../migrations/0055_variables.sql"),
+    },
+    Migration {
+        name: "flags",
+        sql: include_str!("../migrations/0060_flags.sql"),
+    },
+    Migration {
+        name: "flag_plans",
+        sql: include_str!("../migrations/0061_flag_plans.sql"),
+    },
+    Migration {
+        name: "referrals",
+        sql: include_str!("../migrations/0090_referrals.sql"),
     },
     Migration {
         name: "site_orders",
@@ -395,6 +419,30 @@ mod tests {
             migrate(&database, &[ONE], NOW),
             Err(MigrateFault::NewerDatabase { version: 2 })
         );
+    }
+
+    #[test]
+    fn credit_keeps_its_rows_and_their_order_in_the_new_table() {
+        let database = Sqlite::new().unwrap();
+        let place = ALL
+            .iter()
+            .position(|step| step.name == "referrals")
+            .unwrap();
+        migrate(&database, &ALL[..place], NOW).unwrap();
+        let rows = "INSERT INTO merchants VALUES ('m', 'M', 'USD', 'UTC', 'none', 'live', 1, 0);
+             INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+             VALUES ('p', 'Bo', 'Eng', 'active', 0, 0);
+             INSERT INTO credit_moves (move_id, merchant_id, person_id, amount_cents, reason, at)
+             VALUES ('z', 'm', 'p', 500, 'given', 1), ('a', 'm', 'p', -200, 'spent', 1);";
+        database.transact(|tx| tx.script(rows)).unwrap();
+        migrate(&database, &ALL[..=place], NOW).unwrap();
+        let sql = "SELECT move_id FROM credit_moves ORDER BY rowid";
+        let kept = database.look(|tx| tx.rows(sql, &[], |row| row.text("move_id")));
+        assert_eq!(kept.unwrap(), ["z", "a"]);
+        let more =
+            "INSERT INTO credit_moves (move_id, merchant_id, person_id, amount_cents, reason, at)
+             VALUES ('b', 'm', 'p', -301, 'spent', 2)";
+        assert!(database.transact(|tx| tx.script(more)).is_err());
     }
 
     #[test]

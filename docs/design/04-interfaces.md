@@ -289,6 +289,7 @@ pub enum Effect {
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
     SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
     SendReceipt { order: Id<Order>, refund: Option<Id<Refund>> },
+    TellOfBill { order: Id<Order>, nth: u8 },      // with the bill, then 1 and 8 days after its last day
     TellOfBookings(Id<Person>), RemindOfVisit { booking: Id<Booking>, starts_at: Timestamp, at: Timestamp },
     TellOfRequest { person: Id<Person>, request: Id<AppointmentRequest>, version: Option<u32> },
     SendLastNotice { person: Id<Person>, address: Sealed, language: Option<Locale>, notice: Notice }, // to the address from before
@@ -347,9 +348,9 @@ A connection's write is dropped with the reason "switched off" until its switch 
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals,
+pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
-                   CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, WebhookFanOut,
+                   CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, ChangeFlags, WebhookFanOut,
                    Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }
 
 pub enum Next { At(Timestamp), Again }          // Again: more to do, continue with the saved cursor

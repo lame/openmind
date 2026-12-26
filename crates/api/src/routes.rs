@@ -8,6 +8,7 @@ use openmind_app::before::{Services, before};
 use openmind_app::checkout::box_page;
 use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
+use openmind_app::flags::triggers;
 use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
@@ -189,11 +190,16 @@ pub async fn come_back(mut request: Request) -> Result<Response> {
 
 /// Leads on from a short link. One that is not there leads to the start of the app, because a person
 /// who scanned it can do nothing with a problem.
-pub fn follow(store: &dyn Store, code: &str, request: &Request) -> Result<Response> {
+pub fn follow(
+    store: &dyn Store,
+    code: &str,
+    now: jiff::Timestamp,
+    request: &Request,
+) -> Result<Response> {
     if request.method() != Method::Get {
         return Response::empty().map(|response| response.with_status(405));
     }
-    let address = match links::follow(store, code) {
+    let address = match links::follow(store, code, now) {
         Ok(address) => address.unwrap_or_else(|| "/".to_owned()),
         Err(fault) => {
             worker::console_error!("short link: {fault}");
@@ -221,6 +227,14 @@ pub fn stop_marketing(store: &dyn Store, ask: &Ask<'_>, token: &str) -> Result<R
             worker::console_error!("stop emails: {fault}");
             problem(ProblemCode::Unavailable)
         }
+    }
+}
+
+/// Turns a flag on or off for a service that called the address for it.
+pub fn pull(store: &dyn Store, ask: &Ask<'_>, secret: &str) -> Result<Response> {
+    match triggers::pull_at(store, ask, secret) {
+        Ok(()) => Response::empty(),
+        Err(stop) => respond(Err(failed(stop, ask))),
     }
 }
 

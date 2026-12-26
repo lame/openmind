@@ -265,6 +265,14 @@ it('offers no money back to someone who may not give it, and says what went back
   expect(screen.queryByRole('button', { name: /Pay back/ })).toBeNull();
 });
 
+it('says who brought the buyer, and what became of their credit', async () => {
+  const by = { person_id: 'per_9', name: 'Cy Lee', reward: 2_000, state: 'rewarded' } as const;
+  open('/sales/ord_1', { ...counter, [ONE]: { ...paid, brought_by: by } });
+  const link = await screen.findByRole('link', { name: 'Brought by Cy Lee' });
+  expect(link.getAttribute('href')).toBe('/clients/per_9');
+  expect(screen.getByText(/· \$20.00 of credit given$/)).toBeTruthy();
+});
+
 it('lists what members owe, and the sales page by page', async () => {
   const bill = { ...started, order_id: 'ord_9', number: 9, state: 'awaiting_payment' };
   const many = Array.from({ length: 50 }, (_, place) => ({
@@ -371,4 +379,28 @@ it('still shows the sales of a studio that has closed, and sells nothing there',
   cleanup();
   open('/sell', closed);
   expect(await screen.findByText(/no open studio where you can do this/)).toBeTruthy();
+});
+
+it('lets go of the bill of a session, for who may', async () => {
+  const bill: Schemas['OrderInfo'] = {
+    ...started,
+    at_desk: false,
+    state: 'awaiting_payment',
+    session_at: '2027-01-08T14:00:00Z',
+    pay_by: '2027-01-23',
+  };
+  const path = '/api/v1/desk/bill/let-go';
+  const answers = { ...counter, [ONE]: bill, [path]: {} };
+  open('/sales/ord_1', answers);
+  expect(await screen.findByText('to be paid by January 23, 2027')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Let go of it' })).toBeNull();
+  cleanup();
+
+  const may = [...seller.permissions, { permission: 'passes.adjust' }];
+  const sent = open('/sales/ord_1', { ...answers, '/api/v1/me': { ...seller, permissions: may } });
+  await press('Let go of it');
+  await pressLast('Let go of it');
+  await waitFor(() => {
+    expect(inputs(sent, path)).toEqual([{ order_id: 'ord_1' }]);
+  });
 });

@@ -52,11 +52,17 @@ export const problems = both<Texts>(
     booked_elsewhere: 'There is another booking at that time.',
     course_only: 'This is part of a course. You join the whole course, not one session.',
     already_joined: 'They are in this course already.',
+    needs_second_person:
+      'Changes to this flag need two people. One plans the change, another one approves it.',
     not_live: 'This studio does not take bookings or payments here at the moment.',
     unknown_discount: 'This code does not work here. Look at how it is written.',
     discount_over: 'This code no longer works.',
     discount_used:
       'This code was used as often as it can be. A purchase that you began and did not finish counts for half an hour.',
+    only_new_clients:
+      'This code is for people who are new here, and not of the same family. It does not work for this purchase.',
+    code_gives_nothing:
+      'This code takes nothing off here. Leave it out, or keep it for a first purchase that costs something. It does not work for gift cards.',
     discount_not_for_this:
       'With this code there is nothing to pay, so it works for one thing at a time and for no membership. Ask the studio.',
     unknown_gift_card: 'There is no gift card with this code here. Check how it is written.',
@@ -118,11 +124,17 @@ export const problems = both<Texts>(
     booked_elsewhere: 'Ya hay otra reserva a esa hora.',
     course_only: 'Es parte de un curso. Te apuntas al curso completo, no a una sola sesión.',
     already_joined: 'Ya está en este curso.',
+    needs_second_person:
+      'Los cambios de este interruptor necesitan dos personas. Una planea el cambio y otra lo aprueba.',
     not_live: 'Este estudio no recibe reservas ni pagos aquí por ahora.',
     unknown_discount: 'Este código no funciona aquí. Revisa cómo está escrito.',
     discount_over: 'Este código ya no funciona.',
     discount_used:
       'Este código ya se usó todas las veces que se puede. Una compra que empezaste y no terminaste cuenta por media hora.',
+    only_new_clients:
+      'Este código es para quienes vienen por primera vez y no son de la misma familia. No sirve para esta compra.',
+    code_gives_nothing:
+      'Aquí este código no descuenta nada. Quítalo, o guárdalo para una primera compra que cueste algo. No sirve para tarjetas de regalo.',
     discount_not_for_this:
       'Con este código no hay nada que pagar, así que sirve para una sola cosa a la vez y para ninguna membresía. Pregunta en el estudio.',
     unknown_gift_card:

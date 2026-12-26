@@ -6,6 +6,7 @@ use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Stre
 use openmind_core::id::{Id, Kind};
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
+use openmind_core::variable::Values;
 use openmind_ports::ambient::IdSource;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_store::migrations;
@@ -23,6 +24,7 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 mod agents;
 mod arrivals;
 mod backups;
+mod bills;
 mod board;
 mod book_checks;
 mod booking;
@@ -34,10 +36,13 @@ mod change_sets;
 mod clips;
 mod courses;
 mod credit;
+mod deposits;
 mod desk;
 mod discounts;
 mod experiments;
 mod feeds;
+mod flag_plans;
+mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
@@ -70,6 +75,7 @@ mod standing;
 mod tax_rates;
 mod telling;
 mod time_cards;
+mod variables;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -85,6 +91,9 @@ fn secrets() -> Secrets {
     Secrets {
         root: RootKey::read(EXAMPLE_ROOT).unwrap(),
         set_up_code: Some(Secret::new(EXAMPLE_SET_UP_CODE.to_owned())),
+        variables: Values::default(),
+        given: Values::default(),
+        is_test: false,
     }
 }
 
@@ -411,6 +420,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("finish_outside_sign_in", ProblemCode::CodeOver),
     ("remove_sign_in_provider", ProblemCode::NotFound),
     ("start_confirm", ProblemCode::NotFound),
+    ("remove_variable", ProblemCode::NotFound),
+    ("forget_deployment", ProblemCode::NotFound),
+    // No key for tests was made.
+    ("read_test_variables", ProblemCode::NotAllowed),
     ("finish_second_step", ProblemCode::CodeOver),
     ("confirm_authenticator", ProblemCode::NotFound),
     ("renew_recovery_codes", ProblemCode::NotFound),
@@ -512,6 +525,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_media", ProblemCode::NotFound),
     ("remove_media", ProblemCode::NotFound),
     ("change_short_link", ProblemCode::NotFound),
+    ("set_plan_of_code", ProblemCode::NotFound),
     ("list_feed_posts", ProblemCode::NotFound),
     ("create_feed", ProblemCode::NotFound),
     ("change_feed", ProblemCode::NotFound),
@@ -586,6 +600,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("keep_my_membership", ProblemCode::NotFound),
     ("resume_billing", ProblemCode::NotFound),
     ("waive_period", ProblemCode::NotFound),
+    ("let_bill_go", ProblemCode::NotFound),
     ("get_booking_rules", ProblemCode::NotFound),
     ("set_booking_rules", ProblemCode::NotFound),
     ("list_free_times", ProblemCode::NotFound),
@@ -621,6 +636,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
     ("remove_program", ProblemCode::NotFound),
+    ("change_flag", ProblemCode::NotFound),
+    ("set_flag_state", ProblemCode::NotFound),
+    ("set_flag", ProblemCode::NotFound),
+    ("remove_flag_segment", ProblemCode::NotFound),
+    ("list_in_segment", ProblemCode::NotFound),
+    ("plan_flag_change", ProblemCode::NotFound),
+    ("approve_flag_plan", ProblemCode::NotFound),
+    ("cancel_flag_plan", ProblemCode::NotFound),
+    ("create_flag_trigger", ProblemCode::NotFound),
+    ("remove_flag_trigger", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);

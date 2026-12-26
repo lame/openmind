@@ -265,7 +265,7 @@ it('says when someone can be booked and how', async () => {
   ]);
   expect(hours.getAllByRole('term').map((term) => term.textContent)).toContain('From (1)');
   const option = within(screen.getByRole('region', { name: /^2\./ }));
-  expect(texts(option)).toEqual(['Asks first', 'At the session', 'Online']);
+  expect(texts(option)).toEqual(['Asks first', 'The day after', 'Online']);
 });
 
 it('says what a form asks, in each language', async () => {
@@ -301,6 +301,49 @@ it('says what a form asks, in each language', async () => {
     'Option (1) (2) (en)': 'Often',
     'Option (2) (1) (en)': 'Never',
   });
+});
+
+it('says what becomes of a flag', async () => {
+  const steps = [
+    { type: 'turn_on' },
+    {
+      type: 'set_otherwise',
+      serve: { type: 'split', shares: [{ variation: 'on', share_bps: 2_500 }] },
+    },
+  ];
+  const changes = [change('set_flag', { key: 'new-heading', environment: 'live', steps })];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  await screen.findByRole('button', { name: 'Make these changes' });
+  const facts = screen.getAllByRole('definition').map((fact) => fact.textContent);
+  expect(facts).toEqual([
+    'new-heading',
+    'On the live site',
+    'Turn it on',
+    'What those get whom no rule fits',
+    'A split',
+    'on',
+    '25%',
+  ]);
+});
+
+it('says when a planned change to a flag is made', async () => {
+  const steps = [{ type: 'turn_off' }];
+  const input = { key: 'new-heading', environment: 'live', steps, at: null };
+  const changes = [change('plan_flag_change', input)];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  expect(await region('1. Plan a change to a feature flag')).toMatchObject({
+    Where: 'On the live site',
+    When: 'Once it is approved',
+  });
+});
+
+it('shows the data of a flag as it is', async () => {
+  const value = { type: 'banner', version: 2 };
+  const changes = [change('change_flag', { variations: [{ key: 'big', value }] })];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  await screen.findByRole('button', { name: 'Make these changes' });
+  const facts = screen.getAllByRole('definition').map((fact) => fact.textContent);
+  expect(facts).toEqual(['big', '{"type":"banner","version":2}']);
 });
 
 it('says what a task is about', async () => {
