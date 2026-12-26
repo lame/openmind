@@ -57,7 +57,7 @@ An origin check only stops browsers. Any program can write any origin. So it nev
 | On the site, in its own design | Only on the instance's own pages |
 |---|---|
 | Schedule, prices, courses, instructors, free times | Password, passkey, authenticator, sign-in with Google or Apple |
-| Sign-in with an emailed code, for this site only | Saved cards: the list, adding, removing |
+| Sign-in with an emailed code, for this site only | Saved cards: adding, removing, choosing the usual one |
 | Booking, waitlist, moving, cancelling while it is free | Ending or freezing a membership |
 | Choosing what to buy, the order, its tax and total | Email, phone and home address; so also a private session at home |
 | Paying in the payment box: a new card, Apple Pay, Google Pay, or a saved card with a fresh emailed code | Reading and signing forms and waivers |

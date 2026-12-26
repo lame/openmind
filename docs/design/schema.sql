@@ -1693,7 +1693,8 @@ CREATE TABLE site_challenges (
   subject_hash TEXT NOT NULL,               -- of the address; for a grant, of its code
   person_id TEXT REFERENCES people,         -- a grant: who signed in on the hosted page. A saved card: the buyer
   order_id TEXT REFERENCES orders,          -- a saved card: the one order the code is for. Its newest row counts
-  opened_hash TEXT,                         -- a saved card: of the secret that the right code gave
+  opened_hash TEXT,                         -- a saved card: of the secret that the right code gave. Such a row stays until its order ends
+  created_at INTEGER NOT NULL,              -- the newest of an order counts. Rows stay for a day, to count them
   verifier_challenge TEXT,                  -- a grant: PKCE S256
   attempts_left INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
@@ -1718,7 +1719,7 @@ CREATE TABLE box_payments (
   confirmation_token TEXT,                  -- Stripe's name for what was typed. Useless without our key
   payment_method_id TEXT REFERENCES payment_methods, -- or a saved card
   keeps_card INTEGER NOT NULL CHECK (keeps_card IN (0,1)),
-  network_hash TEXT NOT NULL,               -- of the box's call. Emptied after a day
+  network_hash TEXT,                        -- of the box's call. NULL after a day
   CHECK ((confirmation_token IS NULL) <> (payment_method_id IS NULL))
 ) STRICT, WITHOUT ROWID;
 

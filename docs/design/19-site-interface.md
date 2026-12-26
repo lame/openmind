@@ -126,7 +126,7 @@ POST /api/v1/checkout/check
 
 - **The price is never sent by the site.** It sends what is wanted, and the answer says what it costs.
 - *New* in `start`: `booking_id`, `site_data` and `box`, and that no payment begins yet. The rest is there.
-- `start` for a kept place that has an open order already answers that order, if it is the same one, and otherwise ends it first. An order that ends lets go of its row in `booking_orders`.
+- `start` for a kept place that has an open order already answers that order, if it is the same one, and otherwise ends it first. While the old one's payment is still on its way, it answers `wrong_moment` until that is over. An order that ends lets go of its row in `booking_orders`.
 - **`booking_id` ties a kept place to the order** (`booking_orders`). Paid means booked, in the same transaction. The place is kept for 10 minutes, and one person can keep at most three at a time. Paying after that is handled as section 5 says: booked if there is room, otherwise the pass is there, the person is first in line and can take the money back.
 - **What fits together is checked before any money moves.** `start` with a `booking_id` is refused with `does_not_fit` *new* unless the booking is the caller's or of someone they look after, is still kept (if not: `wrong_moment`), and a line gives a pass that covers it. For a private session there are no `lines`: the server knows what is due now, all of it or the deposit, and makes the orders of section 18.
 - **`site_data`** is up to 10 short texts of the site's own. They come back in the order and in webhooks, and Openmind never acts on them. The guide says: nothing personal.
@@ -209,7 +209,7 @@ export interface BoxLook {                                // values, never CSS
 - **It says whose account this is:** "For Ana D., a…@example.com". A bad script could show a visitor the box of its own order. This line is only a hint against that, because an account can be made to look alike. **So where a card will be kept, the box asks for the visitor's email address,** and the server compares it with the buyer's before it takes a payment. No script of the page can type into our frame. Without a kept card, the worst is one payment for somebody else, which the studio can refund.
 - `frame-ancestors` is the list of all origins that may show the box, because the server can't see the ticket when it sends the page. The script of the box waits for a first `hello` from the page, whose origin the browser vouches for, from its direct parent only. If that is not the one in its ticket, it shows nothing. After that it speaks with no other. All other pages, also those under `/pay/`, keep `'none'`. So the Worker sends `/pay/box` itself, with this policy and with `Permissions-Policy: payment=(self "https://js.stripe.com")` **[check]** in place of the present `payment=()`, which turns Apple Pay and Google Pay off.
 - The part after `#` is not sent to any server. The box reads it and takes it out of its address before it loads Stripe's script, and sends it as `Authorization: Ticket`.
-- **`continue_outside`** opens the hosted page with the same order and the same words about whose it is. If a card would be kept, the person has to be signed in there as the one who buys. A link alone never keeps a card.
+- **`continue_outside`** opens the hosted page with the same order and the same words about whose it is. An order of a site is paid there by the same steps as in the box. Saved cards are offered there only to someone fully signed in as the buyer. If a card would be kept, the person has to be signed in there as the one who buys. A link alone never keeps a card.
 - For Apple Pay and Google Pay, each listed origin and the instance must be registered with Stripe. An effect does that when an origin is listed. **[check]:** whether the restricted key may, and whether Apple wants a file at the site's own address, which Wix may not allow. Without it, the box offers cards only.
 - The site's own policy needs `frame-src` and `connect-src` for the instance. It needs nothing for Stripe, because a frame has its own policy.
 
@@ -221,7 +221,7 @@ They take only the ticket, and only the box makes them. A site never has to know
 |---|---|
 | `GET /checkout/box/show` | The order, whose it is (masked), what is kept, our public key at Stripe and the studio's account |
 | `POST /checkout/box/pay` | Pays with a ConfirmationToken, or with a saved card and the secret below. If a card is kept, with the email address too. Answers `paid`, `declined`, `processing`, or `bank_check` with the client secret |
-| `POST /checkout/box/go-on` | After the bank's check. Our server confirms, and answers as `pay` does |
+| `POST /checkout/box/go-on` | After the bank's check. Our server confirms, and answers as `pay` does. Too early, it answers `bank_check` again, and nothing counts as declined. For a saved card it needs the secret below, as does every call that answers with the client secret |
 | `POST /checkout/box/saved-card/start`, `/open` | The code for a saved card |
 
 A bad script holds the ticket and can call all of these itself. What it gets: it can pay the order with a card it types, which is no gain, or ask for a code that it can't read. The client secret of `bank_check` lets nobody pay (section 5).
@@ -233,13 +233,13 @@ A site session is not enough to use a saved card, because a bad script has that 
 | Step | What happens |
 |---|---|
 | 1 | The box offers "Use a saved card" if the buyer has one there. It does not say which |
-| 2 | The visitor presses it. `start` sends a code to the buyer's main address. The answer says only how long it is good |
-| 3 | The email begins with what is paid: "8 digits to pay **$120.00** to Example Yoga for **10 classes**, with your saved card". Then: only type it if you are buying this now, on `www.example.com` |
+| 2 | The visitor presses it. `start` sends a code to the buyer's main address. The answer says only how long it is good. Without a saved card it is refused, and no mail goes out |
+| 3 | The email begins with what is paid: "8 digits to pay **$120.00** to Example Yoga for **10 classes**, with your saved card". For a membership it says there too what is taken again and when, and that this card then pays for all memberships. Then: only type it if you are buying this now, on `www.example.com` |
 | 4 | The visitor types it in the box. `open` checks it and answers with the brand, the last four digits and the end of each card, and a **secret** of 256 bits, which stays in the memory of the frame |
-| 5 | The visitor picks one and presses "Pay $120.00". Stripe's form for a new card is taken away before that. `pay` needs the secret. If the bank wants to check, that opens in the box as for a new card |
+| 5 | The visitor picks one and presses "Pay $120.00". Stripe's form for a new card is taken away before that. `pay` needs the secret, and checks in its transaction that the card is the buyer's, kept with this merchant, and good. If the bank wants to check, that opens in the box as for a new card |
 
 - **The code belongs to one order as it is.** An order's lines and total never change after `start`, so what the email said is what is charged. It is 8 digits, good for 10 minutes and 5 tries, and works once. It signs nobody in.
-- **The newest code counts.** A new `start` ends the one before and its secret. `open` is one transaction, so of two at the same moment one is refused. The secret is good for that order until it is paid or ends, so another try after a decline needs no new code. Reloading the box forgets it.
+- **The newest code counts.** A new `start` ends the one before and its secret. `open` is one transaction, so of two at the same moment one is refused. The secret is good for that order until it is paid or ends, so another try after a decline needs no new code. Reloading the box forgets it, and an answer of `open` that was lost can't be had again: both cost a new code.
 - **Three codes for an order and ten a day for a person,** counted apart from the codes to sign in, so nobody can lock a visitor out by asking for these.
 - Asking for a code keeps a held place for 10 minutes from then, once.
 - **Not for gift cards.** What is bought always lands with the buyer or someone they look after, never with a stranger. So a code that was begged from someone brings a thief no goods.
@@ -247,7 +247,7 @@ A site session is not enough to use a saved card, because a bad script has that 
 - A person with a second factor gets the same: the code is about one payment, not the account. Changing or adding cards stays on the instance's own pages.
 - **What a code could still give away:** if a bad script begs it from the visitor in a false box, it sees brand, last four digits and end of the saved cards, and can buy that one order for the visitor.
 - Someone who can't reach their mailbox at that moment pays with a new card, Apple Pay or Google Pay.
-- **The bad script of the tests:** calls each step without the code; uses the code or secret of one order for another; swaps the order after the email; tries a sixth guess and a fourth code; tries to buy a gift card; and, with the ticket, the public key, a client secret and the id of a saved card, tries to confirm at the (made-up) Stripe itself, which refuses.
+- **The bad script of the tests:** calls each step without the code; uses the code or secret of one order for another; swaps the order after the email; tries a sixth guess and a fourth code; names somebody else's card; asks for the client secret during another's bank check; tries to buy a gift card; and, with the ticket, the public key, a client secret and the id of a saved card, tries to confirm at the (made-up) Stripe itself, which refuses.
 
 ## Telling the site's server
 
@@ -276,7 +276,7 @@ Every failure has the one shape of section 6. A site needs to know what to do ne
 | `ask_again` | `changed_meanwhile`, `wrong_moment`, `session_full`, `time_taken` | Reads again and shows what is free now |
 | `wait` | `too_many_requests`, `service_unavailable` | Waits as `Retry-After` says, and sends the same key again |
 | `correct` | `wrong_fields`, `wrong_code`, `does_not_fit` | Marks the field |
-| `go_to_instance` *new* | `on_our_pages_only` *new*: the list of saved cards, a form, a home visit, a password, a cancel that costs something | Offers the link in `params.url` |
+| `go_to_instance` *new* | `on_our_pages_only` *new*: managing saved cards, a form, a home visit, a password, a cancel that costs something | Offers the link in `params.url` |
 | `tell_builder` *new* | `origin_not_listed` *new*, `turned_off_here` *new*, `needs_idempotency_key`, `unreadable_request` | Shows "something is wrong with this page" and writes the code to the console |
 | `give_up` | Anything unknown | Shows the hosted page's link |
 
