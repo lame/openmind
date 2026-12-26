@@ -17,6 +17,7 @@ use openmind_ports::repos::{Repos, Store};
 use openmind_ports::service::ServiceFault;
 
 mod google_calendar;
+mod mailchimp;
 
 /// What a look at our own database says of an app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +86,10 @@ pub fn of(app: LinkedApp, version: u16) -> Option<&'static dyn ConnectedApp> {
     match app {
         LinkedApp::GoogleCalendar => match version {
             1 => Some(&google_calendar::First),
+            _ => None,
+        },
+        LinkedApp::Mailchimp => match version {
+            1 => Some(&mailchimp::First),
             _ => None,
         },
     }

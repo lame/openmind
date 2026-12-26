@@ -24,6 +24,8 @@ pub struct AppInfo {
     pub provider_name: String,
     /// Whether an app is registered with the provider for this instance. Nobody can connect before.
     pub registered: bool,
+    /// Whether a person can paste a key of their account instead. Then nothing has to be registered.
+    pub takes_key: bool,
     /// Missing if it is not connected.
     pub connection: Option<ConnectionInfo>,
 }
@@ -67,6 +69,14 @@ pub struct FinishConnection {
     pub browser_secret: Token,
     /// What the provider gave the person to bring back.
     pub code: Token,
+}
+
+/// Connects an app with a key that the person made in their account there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConnectWithKey {
+    pub app: LinkedApp,
+    pub key: Token,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

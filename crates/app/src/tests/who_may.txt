@@ -408,6 +408,7 @@ agents: never
   connect_card_account
   disconnect_card_account *
   start_connection
+  connect_with_key
   disconnect_app *
   set_sign_in_provider
   remove_sign_in_provider *

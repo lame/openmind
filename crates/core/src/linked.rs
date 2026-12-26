@@ -17,6 +17,7 @@ use crate::secret::Secret;
 #[serde(rename_all = "snake_case")]
 pub enum LinkedApp {
     GoogleCalendar,
+    Mailchimp,
 }
 
 /// Where a person says yes. One visit is enough for all apps of one provider.
@@ -26,6 +27,7 @@ pub enum LinkedApp {
 #[serde(rename_all = "snake_case")]
 pub enum AppProvider {
     Google,
+    Mailchimp,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -61,12 +63,16 @@ pub struct AppProviderFacts {
     pub authorize: &'static str,
     /// What we ask for whatever the app, to tell whose account it is.
     pub rights: &'static [&'static str],
+    /// Whether it knows PKCE, which ties the code to us.
+    pub pkce: bool,
+    /// Whether a person can paste a key of their account instead. Then no app has to be registered.
+    pub takes_key: bool,
     /// What else goes along.
     pub more: &'static [(&'static str, &'static str)],
 }
 
 impl LinkedApp {
-    pub const ALL: [Self; 1] = [Self::GoogleCalendar];
+    pub const ALL: [Self; 2] = [Self::GoogleCalendar, Self::Mailchimp];
 
     pub fn facts(self) -> AppFacts {
         match self {
@@ -77,6 +83,16 @@ impl LinkedApp {
                     number: 1,
                     // Opens only calendars that this app made.
                     rights: &["https://www.googleapis.com/auth/calendar.app.created"],
+                },
+                older: &[],
+            },
+            Self::Mailchimp => AppFacts {
+                name: "Mailchimp",
+                provider: AppProvider::Mailchimp,
+                // Mailchimp knows no single rights.
+                newest: AppVersion {
+                    number: 1,
+                    rights: &[],
                 },
                 older: &[],
             },
@@ -97,6 +113,8 @@ impl AppProvider {
                 name: "Google",
                 authorize: "https://accounts.google.com/o/oauth2/v2/auth",
                 rights: &["openid", "email"],
+                pkce: true,
+                takes_key: false,
                 more: &[
                     // The code comes back after the `#`, so it is in no log.
                     ("response_mode", "fragment"),
@@ -104,6 +122,14 @@ impl AppProvider {
                     ("access_type", "offline"),
                     ("prompt", "consent select_account"),
                 ],
+            },
+            Self::Mailchimp => AppProviderFacts {
+                name: "Mailchimp",
+                authorize: "https://login.mailchimp.com/oauth2/authorize",
+                rights: &[],
+                pkce: false,
+                takes_key: true,
+                more: &[],
             },
         }
     }
@@ -114,6 +140,16 @@ impl AppProvider {
 pub struct Registration {
     pub id: String,
     pub secret: Secret,
+}
+
+/// How we got the keys of a connection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkVia {
+    /// The app that is registered for this instance.
+    OwnApp,
+    /// A person pasted one.
+    Key,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -147,6 +183,16 @@ pub enum LinkTrouble {
     OurFault,
 }
 
+/// How someone stands in a list of people who get news.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MemberState {
+    /// They get news from there.
+    On,
+    /// They said no.
+    Left,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -166,7 +212,8 @@ mod tests {
             for version in app.versions() {
                 let all: Vec<String> = version.rights.iter().map(|&one| one.into()).collect();
                 assert!(version.is_allowed_by(&all));
-                assert!(!version.is_allowed_by(&all[1..]));
+                let one_less = all.get(1..);
+                assert!(one_less.is_none_or(|some| !version.is_allowed_by(some)));
             }
         }
     }

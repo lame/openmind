@@ -180,7 +180,7 @@ Planning, approval, the queue, the feed and the inbox are in [section 14](14-mar
 
 ## Newsletter tool → `Audience` (Mailchimp)
 
-For companies that want to keep it. One way only: people with consent, their name, language and tags. Unsubscribes come back by webhook and change our consent row. The seam has no "add without consent" call.
+For companies that want to keep it. People with consent, with their name and language, go there. Unsubscribes come back and change our consent row ([section 23](23-connections.md)). The seam has no "add without consent" call.
 
 ## SMS → `MessageSender` (Twilio)
 

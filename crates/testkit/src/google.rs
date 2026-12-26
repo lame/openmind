@@ -377,9 +377,9 @@ impl FakeGoogle {
     }
 }
 
-#[async_trait(?Send)]
-impl Http for FakeGoogle {
-    async fn send(&self, request: &Request, _: Limits) -> Reply {
+impl FakeGoogle {
+    /// What comes back for one request, for a test that puts several providers side by side.
+    pub fn reply(&self, request: &Request) -> Reply {
         self.asked.set(self.asked.get().saturating_add(1));
         let mishap = self.mishaps.borrow_mut().pop_front();
         match mishap.unwrap_or(Mishap::None) {
@@ -391,5 +391,12 @@ impl Http for FakeGoogle {
             Mishap::Fail => answer(503, "{}"),
             Mishap::None => self.carry_out(request),
         }
+    }
+}
+
+#[async_trait(?Send)]
+impl Http for FakeGoogle {
+    async fn send(&self, request: &Request, _: Limits) -> Reply {
+        self.reply(request)
     }
 }

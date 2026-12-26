@@ -127,7 +127,7 @@ fn put(written: Written<IgnoredAny>) -> Written<Put> {
     match written {
         Written::Done(_) => Written::Done(Put::Done),
         Written::Maybe(fault) | Written::Not(fault) if fault.kind == FaultKind::NotFound => {
-            Written::Done(Put::CalendarGone)
+            Written::Done(Put::PlaceGone)
         }
         Written::Maybe(fault) => Written::Maybe(fault),
         Written::Not(fault) => Written::Not(fault),
@@ -188,7 +188,7 @@ impl Calendar for GoogleCalendar {
             .write::<IgnoredAny>(REMOVE, request, Resend::SameResult)
             .await;
         match put(written) {
-            Written::Done(Put::Done | Put::CalendarGone) => Written::Done(()),
+            Written::Done(Put::Done | Put::PlaceGone) => Written::Done(()),
             Written::Maybe(fault) => Written::Maybe(fault),
             Written::Not(fault) => Written::Not(fault),
         }

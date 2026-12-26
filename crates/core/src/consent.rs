@@ -64,6 +64,13 @@ pub fn staff_may_note(now: Option<&Consent>, to: ConsentState) -> Result<(), The
     }
 }
 
+/// What counts for an address that several people share: the newest answer, because whoever reads it
+/// can't tell them apart. A yes and a no of the same moment are a no.
+pub fn newest<'a>(said: impl IntoIterator<Item = &'a Consent>) -> Option<&'a Consent> {
+    said.into_iter()
+        .max_by_key(|said| (said.at, said.state != ConsentState::Granted))
+}
+
 /// Proof that this person agreed. A marketing email cannot be made without one.
 ///
 /// ```compile_fail,E0451
@@ -157,6 +164,21 @@ mod tests {
             assert_eq!(staff_may_note(Some(&yes), ConsentState::Refused), Ok(()));
         }
         assert_eq!(staff_may_note(None, ConsentState::Granted), Ok(()));
+    }
+
+    #[test]
+    fn the_newest_answer_counts_for_a_shared_address() {
+        let at = |second: i64, state| Consent {
+            at: Timestamp::from_second(second).unwrap(),
+            ..consent(state, Evidence::Settings)
+        };
+        let yes = at(2, ConsentState::Granted);
+        let older = at(1, ConsentState::Refused);
+        let same = at(2, ConsentState::Refused);
+        assert_eq!(newest([&yes, &older]), Some(&yes));
+        assert_eq!(newest([&same, &yes]), Some(&same));
+        assert_eq!(newest([&yes, &same]), Some(&same));
+        assert_eq!(newest([]), None);
     }
 
     #[test]

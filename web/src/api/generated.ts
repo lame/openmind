@@ -1680,6 +1680,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/connections/key": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Connect an app with a key
+         * @description Connects an app with a key that the person made in their account there, for providers that have such keys. No app has to be registered for it.
+         */
+        readonly post: operations["connect_with_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/connections/start": {
         readonly parameters: {
             readonly query?: never;
@@ -7363,6 +7383,8 @@ export interface components {
             readonly provider_name: string;
             /** @description Whether an app is registered with the provider for this instance. Nobody can connect before. */
             readonly registered: boolean;
+            /** @description Whether a person can paste a key of their account instead. Then nothing has to be registered. */
+            readonly takes_key: boolean;
         };
         /** @description Makes all the changes, or none if one of them is no longer what was looked at. */
         readonly ApplyChanges: {
@@ -7418,7 +7440,7 @@ export interface components {
          * @description Where a person says yes. One visit is enough for all apps of one provider.
          * @enum {string}
          */
-        readonly AppProvider: "google";
+        readonly AppProvider: "google" | "mailchimp";
         /** @description Approves the words as they are, and plans the post. */
         readonly ApprovePost: {
             readonly post_id: string;
@@ -8607,6 +8629,11 @@ export interface components {
             readonly browser_secret: string;
             /** @description The provider sends the same text back as `state`. */
             readonly challenge_id: string;
+        };
+        /** @description Connects an app with a key that the person made in their account there. */
+        readonly ConnectWithKey: {
+            readonly app: components["schemas"]["LinkedApp"];
+            readonly key: string;
         };
         readonly Consents: {
             readonly at?: string | null;
@@ -9965,7 +9992,7 @@ export interface components {
          * @description A new one is a line here, and what it is in [`LinkedApp::facts`].
          * @enum {string}
          */
-        readonly LinkedApp: "google_calendar";
+        readonly LinkedApp: "google_calendar" | "mailchimp";
         /** @description What happens to an address in the text. */
         readonly LinkRule: "clickable" | "only_in_profile";
         readonly LinkState: ("working" | "removed") | "needs_sign_in" | "paused";
@@ -12974,7 +13001,7 @@ export interface components {
          * @description Closed, because a value that nothing reads would only look as if it did something. A new one is
          *     a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
          */
-        readonly Variable: "GOOGLE_APP_SECRET" | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID";
+        readonly Variable: ("GOOGLE_APP_SECRET" | "MAILCHIMP_APP_SECRET") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID" | "MAILCHIMP_APP_ID";
         readonly VariableInfo: {
             /** @description What this deployment was given at Cloudflare. It counts where no value is set. */
             readonly given?: components["schemas"]["GivenVariable"] | null;
@@ -16557,6 +16584,48 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["FinishConnection"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Connected"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly connect_with_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "app": "mailchimp",
+                 *       "key": "0123456789abcdef-us19"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ConnectWithKey"];
             };
         };
         readonly responses: {

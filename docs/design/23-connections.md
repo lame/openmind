@@ -33,6 +33,8 @@ Why these: each stands in for work that a studio otherwise does twice, by hand. 
 
 **When it breaks,** the row becomes `needs_sign_in` and the page shows one button, "Connect again". That happens when the person took the right back, changed their password, or the provider ended it. If the calendar itself was deleted there, someone meant it, so the connection is `paused` until a person connects again. The app then makes a new one. While a provider is only down, we try again by ourselves, and the page says when it last worked. What needs no person goes from the page as soon as nothing is left to do. A key that ends before its time is renewed once before anyone is asked.
 
+**A key instead.** Where a provider lets people make a key (`takes_key`), they can paste it, with the same second factor. It is tried before anything is saved.
+
 **Disconnecting** stops all work, except a turn that is under way, which can still write for some seconds. Then it takes the right back at the provider, unless another connection uses the same account, because Google ends all of them together. The keys stay in their row until that is done, or for 48 hours if the provider is down, and in no other place. Who connects the same account again meanwhile keeps the new right. What was written there stays there: it is the studio's. A right that turns out to be of no use, because a box was not ticked or another account is connected, is given back at once.
 
 ## Where secrets live
@@ -96,6 +98,20 @@ What the parts do:
 - `ports::linked`: `AppSignIn` (change a code, renew, take back), one for each provider, and one port for each need: `Calendar`, later `Audience`, `Folder`, `Ledger`. `OutsideApps` is the one way to all of them.
 - The job `CompareApps` asks each app every five minutes whether it is behind (`standing`), which only reads our own database. For one that is, the effect `CatchUpApp` takes a turn in the lane of its connection, so one connection never does two things at once.
 - **Keys** are renewed a little before they end, in that lane, and saved before they are used. A provider that gives a new refresh key each time is therefore never asked with an old one.
+
+### Mailchimp
+
+- **Which list.** The account's first audience. Mailchimp gives every account one, and most plans no more **[check]**. The right covers the whole account, because Mailchimp knows no single rights.
+- **Who goes there.** People of a company that is live who said yes to news, with name and language. The port asks for the proof (`Agreed`), so there is no way to add someone without it. Nothing else of a client goes there.
+- **A no goes both ways.** Who says no here is unsubscribed there, also if they were on the list before we came. Who unsubscribes there has said no here, for everyone who shares the address. The newest answer of an address counts.
+- **A yes goes one way.** Who is only on the list there is left as they are and is not written down here: we have no proof.
+- **Nobody comes back unasked.** Someone new is subscribed. Someone who is there keeps their state, unless they left and said yes again here after that. If they left with their own hand, Mailchimp takes them back only through its own form **[check]**; the page then says that something was not taken.
+- An address that is no longer anyone's here is archived there, which is not a no.
+- **How it hears of a no.** It reads who left, page by page, once an hour and always before it sends anything. A webhook would be faster, but needs an address that the internet reaches, and a missed call would be a no that nobody knows of.
+- What was sent is in `audience_links`, by address and only for people of the company; how far the list was read in `audience_reads`.
+- **By key.** A pasted API key opens the same account as a visit, with the same id, so one can renew the other. Our requests go only to a data center that looks like one (`us19`), whatever a key or an answer says.
+- Mailchimp has no way to give a right back from outside. The page says where the person ends it.
+- Still to come: tags.
 
 ### Google Calendar
 

@@ -4,7 +4,7 @@ import { useAct, useRead } from '../../api/hooks.ts';
 import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
-import { Failed } from '../../parts/form.tsx';
+import { Failed, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -39,21 +39,14 @@ export function ConnectionSettings() {
 
 function OneApp({ info, returnAddress }: { info: AppInfo; returnAddress: string }) {
   const texts = useMessages().connectionsPage;
-  const { connection, registered } = info;
-  const needsPerson =
-    connection != null && (connection.state !== 'working' || connection.newer_version);
+  const { connection } = info;
   return (
     <Item
       actions={
         <>
-          {registered && connection == null && (
-            <Connect info={info} label={texts.connect} said={texts.connectTo(info.name)} />
-          )}
-          {registered && needsPerson && (
-            <Connect info={info} label={texts.again} said={texts.againTo(info.name)} />
-          )}
-          {!registered && <HowTo info={info} returnAddress={returnAddress} />}
-          {connection != null && <Disconnect name={info.name} id={connection.connection_id} />}
+          <WaysIn info={info} />
+          {!info.registered && <HowTo info={info} returnAddress={returnAddress} />}
+          {connection != null && <Disconnect info={info} id={connection.connection_id} />}
         </>
       }
     >
@@ -64,11 +57,33 @@ function OneApp({ info, returnAddress }: { info: AppInfo; returnAddress: string 
   );
 }
 
-function State({ info: { connection, registered, provider_name } }: { info: AppInfo }) {
+/** Nothing for an app that works and has nothing new. */
+function WaysIn({ info }: { info: AppInfo }) {
+  const texts = useMessages().connectionsPage;
+  const { connection, registered, takes_key } = info;
+  const isFirst = connection == null;
+  if (!isFirst && connection.state === 'working' && !connection.newer_version) {
+    return null;
+  }
+  const words = isFirst
+    ? { label: texts.connect, said: texts.connectTo(info.name) }
+    : { label: texts.again, said: texts.againTo(info.name) };
+  return (
+    <>
+      {registered && <Connect info={info} {...words} />}
+      {takes_key && <WithKey info={info} />}
+    </>
+  );
+}
+
+function State({ info }: { info: AppInfo }) {
+  const { connection, registered, provider_name, takes_key } = info;
   const texts = useMessages().connectionsPage;
   const language = useLanguage();
   if (connection == null) {
-    return <Note>{registered ? texts.notConnected : texts.needsApp(provider_name)}</Note>;
+    return (
+      <Note>{registered || takes_key ? texts.notConnected : texts.needsApp(provider_name)}</Note>
+    );
   }
   const { account, last_ok_at, newer_version, trouble } = connection;
   const isNew = last_ok_at == null && trouble == null;
@@ -105,7 +120,28 @@ function Connect({ info, label, said }: { info: AppInfo; label: string; said: st
   );
 }
 
-function Disconnect({ name, id }: { name: string; id: string }) {
+/** For a provider that lets people make a key themselves. Then nothing has to be registered. */
+function WithKey({ info }: { info: AppInfo }) {
+  const texts = useMessages().connectionsPage;
+  return (
+    <OpenForm label={texts.key} said={texts.keyFor(info.name)} title={texts.keyFor(info.name)}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/connections/key"
+          read={(typed) => ({ app: info.app, key: typed.text('key') })}
+          submit={texts.connect}
+          onDone={close}
+          more={cancel}
+        >
+          <p>{texts.keySteps[info.provider]}</p>
+          <TextField name="key" type="password" label={texts.keyField} autoComplete="off" />
+        </ActForm>
+      )}
+    </OpenForm>
+  );
+}
+
+function Disconnect({ info: { name, provider }, id }: { info: AppInfo; id: string }) {
   const texts = useMessages().connectionsPage;
   return (
     <OpenForm
@@ -121,7 +157,7 @@ function Disconnect({ name, id }: { name: string; id: string }) {
           onDone={close}
           more={cancel}
         >
-          <p>{texts.disconnectWhy}</p>
+          <p>{texts.disconnectWhy[provider]}</p>
         </ActForm>
       )}
     </OpenForm>

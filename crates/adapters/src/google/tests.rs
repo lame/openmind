@@ -174,7 +174,7 @@ fn an_event_is_put_replaced_and_removed() {
     assert_eq!(scene.google.events().len(), 0);
     scene.google.deletes_calendars();
     let put = block_on(scene.calendar.put(calendar, &event("Slow yoga")));
-    assert_eq!(put, Written::Done(Put::CalendarGone));
+    assert_eq!(put, Written::Done(Put::PlaceGone));
 }
 
 #[test]

@@ -2,7 +2,8 @@
 
 use async_trait::async_trait;
 use jiff::Timestamp;
-use openmind_core::linked::{AppProvider, Registration};
+use openmind_core::consent::Agreed;
+use openmind_core::linked::{AppProvider, MemberState, Registration};
 use openmind_core::secret::Secret;
 
 use crate::service::{ServiceFault, Written};
@@ -62,6 +63,13 @@ pub trait AppSignIn {
     async fn give_back(&self, lasting: &Secret) -> Written<()>;
 }
 
+/// A provider that gives a person keys to paste.
+#[async_trait(?Send)]
+pub trait AppKeys {
+    /// Whose account the key opens. It fails for one that opens none.
+    async fn read(&self, key: &Secret) -> Result<Granted, ServiceFault>;
+}
+
 /// A calendar of our own in someone's account.
 #[derive(Clone, Copy, Debug)]
 pub struct OurCalendar<'a> {
@@ -82,12 +90,12 @@ pub struct CalendarEvent {
     pub time_zone: String,
 }
 
-/// What putting an event came to.
+/// What putting something there came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Put {
     Done,
-    /// The calendar is no longer there.
-    CalendarGone,
+    /// What we write in is no longer there.
+    PlaceGone,
 }
 
 #[async_trait(?Send)]
@@ -100,9 +108,76 @@ pub trait Calendar {
     async fn remove(&self, calendar: OurCalendar<'_>, event: &str) -> Written<()>;
 }
 
+/// A list of people who get news, in someone's account.
+#[derive(Clone, Copy, Debug)]
+pub struct OurAudience<'a> {
+    pub access: &'a Secret,
+    pub id: &'a str,
+}
+
+/// Someone for the list. Without proof that they agreed, there is none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Member {
+    pub agreed: Agreed,
+    pub address: String,
+    pub given_name: String,
+    pub family_name: String,
+    /// Such as `es`.
+    pub language: String,
+    /// They left the list before, and said yes again after that.
+    pub is_back: bool,
+}
+
+/// Which members to read.
+#[derive(Clone, Copy, Debug)]
+pub struct MemberQuery {
+    pub state: MemberState,
+    /// Only those that came to be so after this.
+    pub since: Option<Timestamp>,
+    /// How many to pass over.
+    pub from: u32,
+}
+
+/// What the list says of someone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Said {
+    /// In small letters.
+    pub address: String,
+    /// When they came or left.
+    pub at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemberPage {
+    pub members: Vec<Said>,
+    /// Where the next page begins.
+    pub next: Option<u32>,
+}
+
+#[async_trait(?Send)]
+pub trait Audience {
+    /// The list that the account began with. `None` if it has none.
+    async fn first(&self, access: &Secret) -> Result<Option<String>, ServiceFault>;
+    async fn read(
+        &self,
+        list: OurAudience<'_>,
+        query: MemberQuery,
+    ) -> Result<MemberPage, ServiceFault>;
+    /// Adds someone, or brings their name up to date. Someone who left stays out, unless they are
+    /// back.
+    async fn put(&self, list: OurAudience<'_>, member: &Member) -> Written<Put>;
+    /// Writes down their no. It is fine if they are not there.
+    async fn stop(&self, list: OurAudience<'_>, address: &str) -> Written<()>;
+    /// Takes them out without a no, such as an address that is no longer theirs.
+    async fn remove(&self, list: OurAudience<'_>, address: &str) -> Written<()>;
+}
+
 /// The way to all of them. The rest of the program knows no other, so a new app adds a line here and
 /// changes nothing for those that are there.
 pub trait OutsideApps {
     fn sign_in(&self, provider: AppProvider) -> &dyn AppSignIn;
+    /// `None` for a provider that has no such keys.
+    fn keys(&self, provider: AppProvider) -> Option<&dyn AppKeys>;
     fn google_calendar(&self) -> &dyn Calendar;
+    fn mailchimp(&self) -> &dyn Audience;
 }

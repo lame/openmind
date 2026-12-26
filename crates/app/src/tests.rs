@@ -94,6 +94,14 @@ fn secrets() -> Secrets {
         variables: [
             (Variable::GoogleAppId, APP_ID),
             (Variable::GoogleAppSecret, APP_SECRET),
+            (
+                Variable::MailchimpAppId,
+                openmind_testkit::mailchimp::APP_ID,
+            ),
+            (
+                Variable::MailchimpAppSecret,
+                openmind_testkit::mailchimp::APP_SECRET,
+            ),
         ]
         .map(|(name, value)| (name, Secret::new(value.to_owned())))
         .into_iter()
@@ -638,6 +646,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
     ("remove_program", ProblemCode::NotFound),
+    ("connect_with_key", ProblemCode::ServiceUnavailable),
 ];
 
 struct Examples(Vec<String>);

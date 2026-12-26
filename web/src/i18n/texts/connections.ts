@@ -16,7 +16,13 @@ interface Texts {
   againTo: (app: string) => string;
   disconnect: string;
   disconnectFrom: (app: string) => string;
-  disconnectWhy: string;
+  /** What happens to the right that the person gave there. */
+  disconnectWhy: Readonly<Record<Provider, string>>;
+  key: string;
+  keyFor: (app: string) => string;
+  /** Only for those that have keys. */
+  keySteps: Readonly<Partial<Record<Provider, string>>>;
+  keyField: string;
   notConnected: string;
   account: (name: string) => string;
   begins: string;
@@ -48,6 +54,8 @@ export const connections = both<Texts>(
     gives: {
       google_calendar:
         'Your open classes in a Google calendar of their own, kept up to date by itself. Private sessions and names of clients never go there. It fills once your studio is live.',
+      mailchimp:
+        'Clients who agreed to news, in the first audience of your account, with their name and language. Who unsubscribes there gets no more news from here either, and the other way round. It begins once your studio is live.',
     },
     connect: 'Connect',
     connectTo: (app) => `Connect ${app}`,
@@ -55,8 +63,19 @@ export const connections = both<Texts>(
     againTo: (app) => `Connect again: ${app}`,
     disconnect: 'Disconnect',
     disconnectFrom: (app) => `Disconnect ${app}`,
-    disconnectWhy:
-      'We stop sending, give back what you allowed us, and then forget the keys. What is there already stays in your account.',
+    disconnectWhy: {
+      google:
+        'We stop sending, give back what you allowed us, and then forget the keys. What is there already stays in your account.',
+      mailchimp:
+        'We stop sending and forget the key. What is there already stays in your account. To end the right at Mailchimp too, open your account there and look under "Connected sites" or "API keys".',
+    },
+    key: 'Use a key',
+    keyFor: (app) => `Connect ${app} with a key`,
+    keySteps: {
+      mailchimp:
+        'In Mailchimp, open your profile, then Extras, then API keys. Make a key there and paste it here.',
+    },
+    keyField: 'API key',
     notConnected: 'Not connected',
     account: (name) => `Connected to ${name}`,
     begins: 'The first work starts within a minute.',
@@ -85,6 +104,11 @@ export const connections = both<Texts>(
         'Make a client of the kind "Web application", and enter the address below as its redirect URI.',
         'Enter the client ID and the client secret here, under Variables and secrets.',
       ],
+      mailchimp: [
+        'In Mailchimp, open your profile, then Extras, then Registered apps, and register an app.',
+        'Enter the address below as its redirect URI.',
+        'Enter the client ID and the client secret here, under Variables and secrets.',
+      ],
     },
     returnAddress: 'Redirect URI',
     enterIt: 'Enter the ID and the secret',
@@ -104,6 +128,8 @@ export const connections = both<Texts>(
     gives: {
       google_calendar:
         'Tus clases abiertas en un calendario de Google propio, que se mantiene al día solo. Las sesiones privadas y los nombres de clientes nunca van ahí. Se llena cuando tu estudio está en marcha.',
+      mailchimp:
+        'Clientes que aceptaron recibir noticias, en la primera audiencia de tu cuenta, con su nombre e idioma. Quien se da de baja allí tampoco recibe más noticias desde aquí, y al revés. Empieza cuando tu estudio está en marcha.',
     },
     connect: 'Conectar',
     connectTo: (app) => `Conectar ${app}`,
@@ -111,8 +137,19 @@ export const connections = both<Texts>(
     againTo: (app) => `Conectar de nuevo: ${app}`,
     disconnect: 'Desconectar',
     disconnectFrom: (app) => `Desconectar ${app}`,
-    disconnectWhy:
-      'Dejamos de enviar, devolvemos el permiso que nos diste y luego olvidamos las claves. Lo que ya está allí se queda en tu cuenta.',
+    disconnectWhy: {
+      google:
+        'Dejamos de enviar, devolvemos el permiso que nos diste y luego olvidamos las claves. Lo que ya está allí se queda en tu cuenta.',
+      mailchimp:
+        'Dejamos de enviar y olvidamos la clave. Lo que ya está allí se queda en tu cuenta. Para quitar el permiso también en Mailchimp, abre tu cuenta allí y busca "Connected sites" o "API keys".',
+    },
+    key: 'Usar una clave',
+    keyFor: (app) => `Conectar ${app} con una clave`,
+    keySteps: {
+      mailchimp:
+        'En Mailchimp, abre tu perfil, luego Extras y luego API keys. Crea una clave allí y pégala aquí.',
+    },
+    keyField: 'Clave de API',
     notConnected: 'Sin conectar',
     account: (name) => `Conectada a ${name}`,
     begins: 'El primer trabajo empieza en menos de un minuto.',
@@ -139,6 +176,11 @@ export const connections = both<Texts>(
         'Abre console.cloud.google.com, crea un proyecto y activa en él la Google Calendar API.',
         'Configura allí la Google Auth Platform. Con Google Workspace elige "Interno". Si no, elige "Externo" y publica la app, porque Google termina a los 7 días las conexiones de una app en prueba.',
         'Crea un cliente del tipo "Aplicación web" y pon la dirección de abajo como URI de redirección.',
+        'Pon aquí el ID y el secreto del cliente, en Variables y secretos.',
+      ],
+      mailchimp: [
+        'En Mailchimp, abre tu perfil, luego Extras y luego Registered apps, y registra una app.',
+        'Pon la dirección de abajo como URI de redirección.',
         'Pon aquí el ID y el secreto del cliente, en Variables y secretos.',
       ],
     },

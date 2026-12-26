@@ -119,6 +119,7 @@ it("runs every action's example on the platform's database", async () => {
     'disconnect_card_account failed: NotFound',
     'start_connection failed: AppNotRegistered',
     'finish_connection failed: CodeOver',
+    'connect_with_key failed: ServiceUnavailable',
     'disconnect_app failed: NotFound',
     'start_site_sign_in failed: OriginNotListed',
     'finish_site_sign_in failed: OriginNotListed',
