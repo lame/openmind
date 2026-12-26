@@ -26,6 +26,36 @@ export function useWeek<T extends Named>(studios: readonly T[], place: Place) {
   return { studio, today, days: weekOf(place.day ?? today) };
 }
 
+/** Goes a week back or on. Without a day, to this week. */
+export function WeekSteps({
+  monday,
+  onGo,
+  children,
+}: {
+  monday: string;
+  onGo: (day: string | undefined) => void;
+  children: ReactNode;
+}) {
+  const texts = useMessages().schedulePage;
+  const go = (day: string | undefined) => () => {
+    onGo(day);
+  };
+  return (
+    <>
+      <Button quiet onPress={go(later(monday, -7))}>
+        {texts.earlier}
+      </Button>
+      <Button quiet onPress={go(undefined)}>
+        {texts.today}
+      </Button>
+      <Button quiet onPress={go(later(monday, 7))}>
+        {texts.later}
+      </Button>
+      {children}
+    </>
+  );
+}
+
 export function StudioWeek({
   studios,
   studio,
@@ -51,9 +81,6 @@ export function StudioWeek({
   const language = useLanguage();
   const { timeZone } = usePlatform();
   const monday = days[0] ?? '';
-  const go = (day: string | undefined) => () => {
-    onGo({ studio: studio.studio_id, day });
-  };
   return (
     <>
       {studios.length > 1 && (
@@ -76,18 +103,14 @@ export function StudioWeek({
         wide={isOffice}
         {...(isOffice ? { empty: texts.nothingDay } : {})}
         controls={
-          <>
-            <Button quiet onPress={go(later(monday, -7))}>
-              {texts.earlier}
-            </Button>
-            <Button quiet onPress={go(undefined)}>
-              {texts.today}
-            </Button>
-            <Button quiet onPress={go(later(monday, 7))}>
-              {texts.later}
-            </Button>
+          <WeekSteps
+            monday={monday}
+            onGo={(day) => {
+              onGo({ studio: studio.studio_id, day });
+            }}
+          >
             {actions}
-          </>
+          </WeekSteps>
         }
       />
       {!isOffice && pending === null && cards.length === 0 && <p>{texts.nothing}</p>}
