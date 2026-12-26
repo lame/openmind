@@ -212,6 +212,9 @@ pub enum SourceKind {
     DisputeWon,
     Payout,
     PassUse,
+    /// The same use, in the books of the merchant whose studio the visit was in, when another one
+    /// sold the pass.
+    HostedUse,
     Pass,
     /// A membership, its period and the day up to which it is earned.
     BillingPeriod,
@@ -450,8 +453,6 @@ pub struct RefundParts {
     pub unearned: Cents,
     /// Taken from what the client had already.
     pub earned: Cents,
-    /// The client gives this up, and the studio keeps it.
-    pub forfeited: Cents,
 }
 
 /// Where the money of a refund comes from: the way it was paid, or the client's credit.
@@ -464,8 +465,6 @@ pub fn refund(lines: &[RefundParts], tips: Cents, back_to: Tender) -> Posting {
             debit(Account::TaxPayable, line.tax),
             debit(line.sold.unearned(), line.unearned),
             debit(line.sold.earned(), line.earned),
-            debit(line.sold.unearned(), line.forfeited),
-            credit(Account::BreakageIncome, line.forfeited),
         ]);
     }
     wanted.push(credit(back_to.account(), paid));

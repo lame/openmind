@@ -1,0 +1,150 @@
+//! Orders, what was paid for them and what went back.
+
+use std::collections::BTreeMap;
+
+use jiff::Timestamp;
+use openmind_core::books::{RefundParts, Tender};
+use openmind_core::id::{Id, Merchant, Order, OrderLine, Pass, Payment, Person};
+use openmind_core::id::{Price, Product, Refund, Studio};
+use openmind_core::money::{Cents, Currency};
+use openmind_core::order::{BackTo, Fulfilment, OrderState};
+use serde::{Deserialize, Serialize};
+
+use super::Saved;
+use crate::database::DbFault;
+
+/// Where it was bought.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SoldThrough {
+    Web,
+    Ios,
+    Android,
+    Desk,
+    Billing,
+    Import,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OrderRow {
+    pub id: Id<Order>,
+    /// The one people see, counted for the whole company.
+    pub number: i64,
+    pub merchant: Id<Merchant>,
+    pub studio: Id<Studio>,
+    /// `None`: someone who did not say who they are.
+    pub buyer: Option<Id<Person>>,
+    pub sold_by: Option<Id<Person>>,
+    pub through: SoldThrough,
+    pub state: OrderState,
+    pub currency: Currency,
+    pub subtotal: Cents,
+    pub discount: Cents,
+    pub tax: Cents,
+    pub tip: Cents,
+    pub total: Cents,
+    /// While nobody paid. After it, the prices may have changed.
+    pub expires_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub paid_at: Option<Timestamp>,
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OrderLineRow {
+    pub id: Id<OrderLine>,
+    pub product: Id<Product>,
+    pub price: Option<Id<Price>>,
+    pub for_person: Option<Id<Person>>,
+    pub quantity: u32,
+    pub unit: Cents,
+    pub discount: Cents,
+    pub tax: Cents,
+    pub total: Cents,
+    pub gives: Fulfilment,
+}
+
+/// A line, and what became of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SoldLine {
+    pub line: OrderLineRow,
+    /// Of the product, by language.
+    pub name: BTreeMap<String, String>,
+    /// The pass it gave.
+    pub pass: Option<Id<Pass>>,
+    pub refunded: Cents,
+    pub tax_refunded: Cents,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PaymentRow {
+    pub id: Id<Payment>,
+    pub tender: Tender,
+    pub amount: Cents,
+    pub refunded: Cents,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefundRow {
+    pub id: Id<Refund>,
+    pub payment: Id<Payment>,
+    /// `None`: the tip.
+    pub line: Option<Id<OrderLine>>,
+    pub amount: Cents,
+    pub back_to: BackTo,
+    /// `None`: for the tip.
+    pub parts: Option<RefundParts>,
+    pub reason: String,
+    pub by: Option<Id<Person>>,
+}
+
+pub trait OrderRepo {
+    /// The number of the next order.
+    fn next_number(&self) -> Result<i64, DbFault>;
+    fn add(&self, order: &OrderRow, lines: &[OrderLineRow]) -> Result<(), DbFault>;
+    fn get(&self, order: &Id<Order>) -> Result<Option<OrderRow>, DbFault>;
+    /// In the order they were added.
+    fn lines(&self, order: &Id<Order>) -> Result<Vec<SoldLine>, DbFault>;
+    /// Those that went through.
+    fn payments(&self, order: &Id<Order>) -> Result<Vec<PaymentRow>, DbFault>;
+    /// What went back of the tip.
+    fn tip_refunded(&self, order: &Id<Order>) -> Result<Cents, DbFault>;
+    /// Its state and when it was paid. Writes only if the version is still that of the row, and
+    /// adds one to it.
+    fn change(&self, order: &OrderRow) -> Result<Saved, DbFault>;
+    /// Every line gave what it gives.
+    fn note_given(&self, order: &Id<Order>, at: Timestamp) -> Result<(), DbFault>;
+    /// Money that is there already, such as cash.
+    fn add_payment(
+        &self,
+        order: &OrderRow,
+        payment: &PaymentRow,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
+    /// Money that went back already.
+    fn add_refund(&self, refund: &RefundRow, at: Timestamp) -> Result<(), DbFault>;
+    /// Gives up the orders at a desk that nobody paid in time.
+    fn drop_old(&self, now: Timestamp) -> Result<(), DbFault>;
+
+    /// Whether this person ever paid for something or came to a session.
+    fn is_known(&self, person: &Id<Person>) -> Result<bool, DbFault>;
+    /// The people who have a price for new clients in this order.
+    fn welcomed(&self, order: &Id<Order>) -> Result<Vec<Id<Person>>, DbFault>;
+    /// What this person bought or got in these studios, the newest first.
+    fn of_person(
+        &self,
+        person: &Id<Person>,
+        studios: &[Id<Studio>],
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault>;
+    /// What this person paid for, the newest first. What someone else paid for them is not in it,
+    /// because what else that person bought is not theirs to see.
+    fn bought_by(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
+    /// The paid ones of a studio with a lower number, the newest first.
+    fn of_studio(
+        &self,
+        studio: &Id<Studio>,
+        below: Option<i64>,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault>;
+}

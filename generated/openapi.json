@@ -220,6 +220,21 @@
         ],
         "type": "object"
       },
+      "AfterRefund": {
+        "description": "What happens to the pass, the place or the gift card that the line gave.",
+        "oneOf": [
+          {
+            "const": "keeps",
+            "description": "The client keeps it, and it is worth less.",
+            "type": "string"
+          },
+          {
+            "const": "ends",
+            "description": "It ends. What is left on it and not paid back stays with the studio.",
+            "type": "string"
+          }
+        ]
+      },
       "AgentAllowed": {
         "properties": {
           "address": {
@@ -800,6 +815,22 @@
           "address"
         ],
         "type": "object"
+      },
+      "BackTo": {
+        "description": "How money goes back to the client.",
+        "oneOf": [
+          {
+            "enum": [
+              "cash"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "original",
+            "description": "The way it came.",
+            "type": "string"
+          }
+        ]
       },
       "BackupComparison": {
         "description": "What a restore would bring back.",
@@ -2351,6 +2382,28 @@
         ],
         "type": "object"
       },
+      "ChangeVisits": {
+        "additionalProperties": false,
+        "description": "Adds visits to a pass, or takes some away.",
+        "properties": {
+          "more": {
+            "description": "How many more. Below zero takes away.",
+            "format": "int16",
+            "maximum": 1000,
+            "minimum": -1000,
+            "type": "integer"
+          },
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id",
+          "more"
+        ],
+        "type": "object"
+      },
       "ChangesApplied": {
         "properties": {
           "answers": {
@@ -3539,6 +3592,42 @@
           }
         ]
       },
+      "DeskPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "with": {
+            "$ref": "#/components/schemas/DeskTender"
+          }
+        },
+        "required": [
+          "with",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "DeskTender": {
+        "description": "Money that does not come through Openmind.",
+        "oneOf": [
+          {
+            "enum": [
+              "cash",
+              "check"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "external",
+            "description": "Paid elsewhere, such as with a card machine of the studio or by a transfer.",
+            "type": "string"
+          }
+        ]
+      },
       "Digital": {
         "description": "What of it is not in the room. The app stores have rules of their own for that.",
         "enum": [
@@ -3552,6 +3641,20 @@
       },
       "Done": {
         "description": "Nothing more to say.",
+        "type": "object"
+      },
+      "DropSale": {
+        "additionalProperties": false,
+        "description": "Gives up a sale that was not paid.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
         "type": "object"
       },
       "EndClientLevel": {
@@ -3577,6 +3680,20 @@
         },
         "required": [
           "api_grant_id"
+        ],
+        "type": "object"
+      },
+      "EndPass": {
+        "additionalProperties": false,
+        "description": "Takes a pass away for good, without paying anything back.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
         ],
         "type": "object"
       },
@@ -4101,6 +4218,20 @@
         ],
         "type": "object"
       },
+      "FreezePass": {
+        "additionalProperties": false,
+        "description": "Nobody can use it for now. What is booked already stays.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
+        ],
+        "type": "object"
+      },
       "FreezePolicy": {
         "oneOf": [
           {
@@ -4214,6 +4345,25 @@
         "required": [
           "person_id",
           "client_level_id"
+        ],
+        "type": "object"
+      },
+      "GivePass": {
+        "additionalProperties": false,
+        "description": "Gives a visit or a pack for nothing. It is worth nothing in the books, so no income comes of it.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "product_id"
         ],
         "type": "object"
       },
@@ -6095,6 +6245,223 @@
         ],
         "type": "object"
       },
+      "OrderInfo": {
+        "properties": {
+          "buyer_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "buyer_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "description": "Three letters, such as `USD`.",
+            "type": "string"
+          },
+          "discount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInfo"
+            },
+            "type": "array"
+          },
+          "number": {
+            "description": "The one to say aloud.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "paid_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentInfo"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OrderState"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "subtotal": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tax": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tip": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tip_refunded": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_id",
+          "number",
+          "studio_id",
+          "state",
+          "currency",
+          "subtotal",
+          "discount",
+          "tax",
+          "tip",
+          "tip_refunded",
+          "total",
+          "created_at",
+          "lines",
+          "payments"
+        ],
+        "type": "object"
+      },
+      "OrderLineInfo": {
+        "properties": {
+          "discount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "for_person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "order_line_id": {
+            "pattern": "^oln_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "pass_id": {
+            "description": "The pass it gave.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refunded": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tax": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "description": "With tax.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "unit": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "order_line_id",
+          "product_id",
+          "name",
+          "quantity",
+          "unit",
+          "discount",
+          "tax",
+          "total",
+          "refunded"
+        ],
+        "type": "object"
+      },
+      "OrderState": {
+        "enum": [
+          "open",
+          "awaiting_payment",
+          "paid",
+          "part_refunded",
+          "refunded",
+          "void"
+        ],
+        "type": "string"
+      },
+      "Orders": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Outlook": {
         "description": "What booking would do now.",
         "oneOf": [
@@ -6230,6 +6597,18 @@
         },
         "required": [
           "pass"
+        ],
+        "type": "object"
+      },
+      "PassGiven": {
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
         ],
         "type": "object"
       },
@@ -6587,6 +6966,28 @@
         ],
         "type": "object"
       },
+      "PaySale": {
+        "additionalProperties": false,
+        "description": "Takes the money, and gives what was bought. Together the payments must be the whole total.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/DeskPayment"
+            },
+            "maxItems": 5,
+            "type": "array"
+          }
+        },
+        "required": [
+          "order_id",
+          "payments"
+        ],
+        "type": "object"
+      },
       "Payment": {
         "oneOf": [
           {
@@ -6607,6 +7008,36 @@
             "type": "string"
           }
         ]
+      },
+      "PaymentInfo": {
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "refunded": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "with": {
+            "$ref": "#/components/schemas/Tender"
+          }
+        },
+        "required": [
+          "payment_id",
+          "with",
+          "amount",
+          "refunded"
+        ],
+        "type": "object"
       },
       "People": {
         "properties": {
@@ -6652,6 +7083,7 @@
               "offer.edit",
               "people.view",
               "people.edit",
+              "money.refund",
               "money.view",
               "money.edit",
               "marketing.edit",
@@ -6667,6 +7099,16 @@
           {
             "const": "bookings.edit",
             "description": "Book and cancel for clients, and check them in.",
+            "type": "string"
+          },
+          {
+            "const": "passes.adjust",
+            "description": "Give, freeze, change and end passes.",
+            "type": "string"
+          },
+          {
+            "const": "sales.create",
+            "description": "Sell at the desk.",
             "type": "string"
           }
         ]
@@ -7803,6 +8245,11 @@
             "type": "string"
           },
           {
+            "const": "pass_frozen",
+            "description": "The pass must be unfrozen first.",
+            "type": "string"
+          },
+          {
             "const": "booked_elsewhere",
             "description": "The person has something else at that time.",
             "type": "string"
@@ -8365,6 +8812,73 @@
         },
         "required": [
           "codes"
+        ],
+        "type": "object"
+      },
+      "RefundOrder": {
+        "additionalProperties": false,
+        "description": "Pays back some or all of one line, or of the tip.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/AfterRefund",
+            "description": "What becomes of the pass. It means nothing for other things."
+          },
+          "amount": {
+            "description": "With tax.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "back_to": {
+            "$ref": "#/components/schemas/BackTo"
+          },
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "order_line_id": {
+            "default": null,
+            "description": "Nothing for the tip.",
+            "pattern": "^oln_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_id": {
+            "description": "The payment the money came with.",
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "payment_id",
+          "amount",
+          "back_to",
+          "after",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "Refunded": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "refund_id": {
+            "pattern": "^rfd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refund_id",
+          "order"
         ],
         "type": "object"
       },
@@ -9094,6 +9608,81 @@
         ],
         "type": "object"
       },
+      "SaleDiscount": {
+        "description": "Off the whole sale, before tax that is added.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "In hundredths of a percent: 1000 is 10%.",
+            "properties": {
+              "bps": {
+                "format": "uint16",
+                "maximum": 10000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": {
+                "const": "percent",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "bps"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "amount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "type": {
+                "const": "amount",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "amount"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SaleLine": {
+        "additionalProperties": false,
+        "properties": {
+          "for_person_id": {
+            "default": null,
+            "description": "Who gets the pass. The buyer, if nobody is named.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "quantity": {
+            "default": 1,
+            "format": "uint32",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "properties": {
           "items": {
@@ -9683,6 +10272,24 @@
         ],
         "type": "object"
       },
+      "SetPassEnd": {
+        "additionalProperties": false,
+        "description": "Another last day. A pass that has not started yet then starts today.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id",
+          "until"
+        ],
+        "type": "object"
+      },
       "SetPassword": {
         "additionalProperties": false,
         "description": "Replaces the password, or sets the first one.",
@@ -10146,6 +10753,56 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "StartSale": {
+        "additionalProperties": false,
+        "description": "Works out what someone has to pay, and holds that for half an hour.",
+        "properties": {
+          "buyer_id": {
+            "default": null,
+            "description": "Nothing for someone who does not say who they are.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SaleDiscount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SaleLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "tip": {
+            "default": 0,
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "lines"
+        ],
+        "type": "object"
+      },
       "StartsOn": {
         "oneOf": [
           {
@@ -10573,6 +11230,31 @@
         ],
         "type": "object"
       },
+      "Tender": {
+        "description": "How money comes in.",
+        "oneOf": [
+          {
+            "enum": [
+              "card",
+              "cash",
+              "check",
+              "gift_card",
+              "credit"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "bank",
+            "description": "A bank payment through the provider.",
+            "type": "string"
+          },
+          {
+            "const": "external",
+            "description": "Paid outside of Openmind, such as by a transfer to the studio.",
+            "type": "string"
+          }
+        ]
+      },
       "TextLimit": {
         "properties": {
           "counting": {
@@ -10728,6 +11410,20 @@
         "required": [
           "studio_id",
           "booking_id"
+        ],
+        "type": "object"
+      },
+      "UnfreezePass": {
+        "additionalProperties": false,
+        "description": "It can be used again, and lasts longer by the days it was frozen.",
+        "properties": {
+          "pass_id": {
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
         ],
         "type": "object"
       },
@@ -15188,6 +15884,281 @@
         "summary": "Who comes"
       }
     },
+    "/api/v1/desk/sale": {
+      "get": {
+        "description": "What was sold, how it was paid and what went back.",
+        "operationId": "get_order",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ord_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "One sale"
+      }
+    },
+    "/api/v1/desk/sale/drop": {
+      "post": {
+        "description": "Drops a sale that was started and not paid.",
+        "operationId": "drop_sale",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DropSale"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Give up a sale"
+      }
+    },
+    "/api/v1/desk/sale/pay": {
+      "post": {
+        "description": "Notes how a sale was paid: in cash, by check or elsewhere, such as with the studio's card machine. The amounts must add up to the total. Then the client has what they bought.",
+        "operationId": "pay_sale",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000",
+                "payments": [
+                  {
+                    "amount": 0,
+                    "with": "cash"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PaySale"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take the money for a sale"
+      }
+    },
+    "/api/v1/desk/sale/start": {
+      "post": {
+        "description": "Works out what someone pays for visits, packs, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.",
+        "operationId": "start_sale",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "buyer_id": "per_00000000010000000000000000",
+                "discount": null,
+                "lines": [
+                  {
+                    "for_person_id": null,
+                    "product_id": "prd_00000000010000000000000000",
+                    "quantity": 1
+                  }
+                ],
+                "studio_id": "stu_00000000010000000000000000",
+                "tip": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartSale"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start a sale"
+      }
+    },
+    "/api/v1/desk/sales": {
+      "get": {
+        "description": "What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.",
+        "operationId": "list_sales",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "below",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only those with a lower number, for the next page.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The sales of a studio"
+      }
+    },
     "/api/v1/desk/undo-check-in": {
       "post": {
         "description": "Takes a check-in back, up to a day after the end.",
@@ -17772,6 +18743,51 @@
         "summary": "My bookings"
       }
     },
+    "/api/v1/me/orders": {
+      "get": {
+        "description": "The last 50 orders of the person who asks, or of someone they look after.",
+        "operationId": "list_my_orders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Someone the caller looks after.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What I bought"
+      }
+    },
     "/api/v1/me/passes": {
       "get": {
         "description": "The passes of the person who asks, or of someone they look after, with the visits that are left.",
@@ -17972,6 +18988,67 @@
         "summary": "Close a month"
       }
     },
+    "/api/v1/money/refund": {
+      "post": {
+        "description": "Notes that some or all of the money for one thing, or of a tip, went back to the client. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it.",
+        "operationId": "refund_order",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "after": "ends",
+                "amount": 0,
+                "back_to": "original",
+                "order_id": "ord_00000000010000000000000000",
+                "order_line_id": "oln_00000000010000000000000000",
+                "payment_id": "pay_00000000010000000000000000",
+                "reason": "Moved away"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RefundOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refunded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pay money back"
+      }
+    },
     "/api/v1/money/statement": {
       "get": {
         "description": "What a merchant earned and spent over some days, and what it has and owes at the end of them. A pass counts as income when it is used, not when it is sold.",
@@ -18033,6 +19110,339 @@
           }
         },
         "summary": "Income, costs, and what is owed"
+      }
+    },
+    "/api/v1/passes/end": {
+      "post": {
+        "description": "Ends a pass for good, without paying anything back. It is refused while a coming booking uses the pass: cancel that first.",
+        "operationId": "end_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndPass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take a pass away"
+      }
+    },
+    "/api/v1/passes/end-day": {
+      "post": {
+        "description": "Sets the last day of a pass, today or later. One that ran out can be used again. One that has not started yet starts today. A frozen pass must be unfrozen first.",
+        "operationId": "set_pass_end",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000",
+                "until": "2027-06-30"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPassEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the last day of a pass"
+      }
+    },
+    "/api/v1/passes/freeze": {
+      "post": {
+        "description": "Stops a pass for a while, such as during an illness. Nothing can be booked with it, and it lasts longer by the days it was frozen. What is booked already stays.",
+        "operationId": "freeze_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FreezePass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Freeze a pass"
+      }
+    },
+    "/api/v1/passes/give": {
+      "post": {
+        "description": "Gives someone a visit or a pack for nothing, also one that is not on sale. It starts today, or with its first use if the product says so.",
+        "operationId": "give_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "product_id": "prd_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/GivePass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassGiven"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Give a pass"
+      }
+    },
+    "/api/v1/passes/unfreeze": {
+      "post": {
+        "description": "Lets someone use a frozen pass again. Its last day moves by the days it was frozen.",
+        "operationId": "unfreeze_pass",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UnfreezePass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Unfreeze a pass"
+      }
+    },
+    "/api/v1/passes/visits": {
+      "post": {
+        "description": "Changes how many visits are left. What was paid for the pass is then spread over the new number. Nothing is paid back.",
+        "operationId": "change_pass_visits",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "more": 2,
+                "pass_id": "pas_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeVisits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add visits to a pass, or take some away"
       }
     },
     "/api/v1/people": {
@@ -18666,6 +20076,46 @@
           }
         },
         "summary": "One person"
+      }
+    },
+    "/api/v1/people/orders": {
+      "get": {
+        "description": "The last 50 orders that a person paid for, or got something from.",
+        "operationId": "list_client_orders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a client bought"
       }
     },
     "/api/v1/people/passes": {

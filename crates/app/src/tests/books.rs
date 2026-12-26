@@ -3,7 +3,7 @@
 use jiff::civil::{Date, date};
 use openmind_contract::books::{CloseMonth, MoneyStatement};
 use openmind_core::books::{self as rules, EntryKind, Posting, Sale, SoldAs, SourceKind, Tender};
-use openmind_core::merchant::{LiveMerchant, MerchantState};
+use openmind_core::merchant::{KeepsBooks, MerchantState};
 use openmind_core::money::Cents;
 use openmind_ports::repos::books::Source;
 use openmind_ports::repos::{Ending, Repos, Store};
@@ -39,7 +39,7 @@ impl Office {
         source: Source,
     ) -> Result<(), DbFault> {
         let zone = "America/New_York".parse().unwrap();
-        let live = LiveMerchant::check(id(1), zone, MerchantState::Live).unwrap();
+        let live = KeepsBooks::check(id(1), zone, MerchantState::Live).unwrap();
         let actor = owner(ANA);
         let ask = Ask {
             now: self.now,

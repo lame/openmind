@@ -133,24 +133,21 @@ fn a_refund_takes_from_each_account_what_the_sale_and_the_visits_put_there() {
         tax: cents(100),
         unearned: cents(700),
         earned: cents(300),
-        forfeited: cents(50),
     };
     assert_eq!(
         lines(refund(&[parts], cents(20), Tender::Card)),
         [
             ("provider_clearing", -1_120),
-            ("deferred_revenue", 750),
+            ("deferred_revenue", 700),
             ("tax_payable", 100),
             ("tips_payable", 20),
             ("revenue_classes", 300),
-            ("breakage_income", -50),
         ]
     );
     let gift = RefundParts {
         sold: SoldAs::GiftCard,
         tax: Cents::ZERO,
         earned: Cents::ZERO,
-        forfeited: Cents::ZERO,
         ..parts
     };
     assert_eq!(
@@ -260,7 +257,7 @@ fn whatever_the_amounts_an_entry_is_balanced_and_so_is_its_reversal() {
     proptest!(|(a in amount(), b in amount(), c in amount(), d in amount())| {
         let order = Sale { goods: vec![(SoldAs::Classes, a), (SoldAs::Retail, b)], tax: c, tips: d };
         let parts = RefundParts {
-            sold: SoldAs::Courses, tax: a, unearned: b, earned: c, forfeited: d,
+            sold: SoldAs::Courses, tax: a, unearned: b, earned: c,
         };
         for posting in [sale(&order), refund(&[parts], a, Tender::Check), fee(a, b), payout(c)] {
             let Some(entry) = posting.unwrap() else { continue };

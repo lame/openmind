@@ -1,6 +1,7 @@
 //! Whether someone can book, and with what. It asks the same rule as the booking itself, so a
 //! screen never promises what is then refused.
 
+use jiff::civil::Date;
 use openmind_contract::bookings::{BookingOptions, GetBookingOptions, Outlook, PassChoice};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
@@ -17,6 +18,7 @@ use super::{Place, current, facts, refused, waitlist, wish_of};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
 use crate::passes::told;
+use crate::passes::worth::earliest_today;
 
 struct Found {
     outlook: Outlook,
@@ -60,6 +62,7 @@ fn choices(
     facts: &BookingFacts,
     person: &Id<Person>,
     repos: &dyn Repos,
+    today: Date,
 ) -> Result<Vec<PassChoice>, Stop> {
     let session = &facts.session;
     let problem = |id: &Id<Pass>| {
@@ -69,7 +72,7 @@ fn choices(
     let passes = repos.passes().of(person)?.into_iter();
     let choices = passes.map(|pass| PassChoice {
         problem: problem(&pass.facts.id),
-        pass: told(pass),
+        pass: told(pass, today),
     });
     Ok(choices.collect())
 }
@@ -128,7 +131,7 @@ impl Query for GetBookingOptions {
                 Some(_) | None => None,
             },
             pass_id: found.pass,
-            passes: choices(&facts, &person, repos)?,
+            passes: choices(&facts, &person, repos, earliest_today(repos, ask.now)?)?,
             cancel_until: policy.cancel_until(place.session.slot.starts_at),
             late_cancel_costs_visit: policy.late_cancel == LateRule::KeepUse,
         })

@@ -118,7 +118,8 @@ fn a_role_of_the_company_gives_what_was_picked_and_a_change_counts_at_once() {
             held(Permission::ScheduleView, None),
             held(Permission::PeopleView, None),
             held(Permission::PeopleEdit, None),
-            held(Permission::BookingsEdit, None)
+            held(Permission::BookingsEdit, None),
+            held(Permission::SalesCreate, None)
         ],
         "the wider role covers the studio"
     );

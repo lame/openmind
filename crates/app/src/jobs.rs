@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
-use openmind_core::id::{Id, Session};
+use openmind_core::id::{Id, Pass, Session};
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
@@ -17,6 +17,7 @@ use crate::action::{Ask, Stop};
 use crate::booking::Place;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
+use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
 
@@ -26,9 +27,12 @@ const SESSIONS_AT_ONCE: u32 = 200;
 const HOLDS_AT_ONCE: u32 = 50;
 const LINES_AT_ONCE: u32 = 200;
 const SETTLED_AT_ONCE: u32 = 20;
+const PASSES_AT_ONCE: u32 = 200;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
+/// Of a day.
+const QUARTER: SignedDuration = SignedDuration::from_hours(6);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// Then once a day is enough, because time alone will not repair it.
 const QUICK_TRIES: u32 = 5;
@@ -57,6 +61,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
             JobName::SettleVisits => {
                 again(settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?, ask)
             }
+            JobName::EndPasses => end_passes(repos, ask)?,
             // Not among those asked for: they wait for others, which no transaction may.
             JobName::BackUp | JobName::TryBackup => after(ask.now, HOUR),
         };
@@ -128,6 +133,20 @@ fn move_waitlists(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault
     Ok(next.map_or(later, |next| {
         next.clamp(after(ask.now, SignedDuration::from_secs(1)), later)
     }))
+}
+
+/// Nothing can be booked with a pass after its last day anyway, so this only keeps the books right.
+fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let job = JobName::EndPasses;
+    let column = "cursor_json";
+    let cursor = repos.jobs().cursor(job)?;
+    let read = |text: String| serde_json::from_str(&text).map_err(|_| DbFault::Corrupt { column });
+    let after_this: Option<Id<Pass>> = cursor.map(read).transpose()?.flatten();
+    let reached = worth::end_passes(after_this.as_ref(), PASSES_AT_ONCE, repos, ask)?;
+    let cursor = serde_json::to_string(&reached).map_err(|_| DbFault::TooLarge)?;
+    repos.jobs().set_cursor(job, &cursor, ask.now)?;
+    let pause = if reached.is_some() { PAUSE } else { QUARTER };
+    Ok(after(ask.now, pause))
 }
 
 /// One minute, two, four and so on.

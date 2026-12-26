@@ -162,6 +162,20 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `use_pass` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
 | `list_client_bookings` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `list_client_passes` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `give_pass` | Money | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
+| `change_pass_visits` | Money | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
+| `set_pass_end` | Money | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
+| `freeze_pass` | ReachesPeople | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
+| `unfreeze_pass` | ReachesPeople | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
+| `end_pass` | Money | `CanSomewhere(PassesAdjust)` | EditPeople | OwnPages |
+| `list_my_orders` | Reads | `SignedIn` | only a person | StudioSites |
+| `list_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
+| `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
+| `start_sale` | Draft | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `pay_sale` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `get_booking_rules` | Reads | `Public` | ReadPublic | StudioSites |
 | `set_booking_rules` | ReachesPeople | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
 | `go_live` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
