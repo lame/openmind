@@ -123,9 +123,10 @@ impl PaymentState {
     }
 }
 
-/// How long a provider surely remembers the key of a request. Within it, a lost request is sent
-/// again with the same key. After it we only look the payment up.
-const KEY_REMEMBERED: SignedDuration = SignedDuration::from_hours(23);
+/// How long a lost request is sent again with the same key. A provider remembers a key for at least
+/// a day, and also repeats its own failures under it. So after two hours, more than the longest
+/// delay of its lists, we look the payment up instead and never send it again.
+const SENT_AGAIN_FOR: SignedDuration = SignedDuration::from_hours(2);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Settle {
@@ -135,7 +136,7 @@ pub enum Settle {
 
 /// How to find out what became of a request whose answer was lost.
 pub fn settle(first_sent: Timestamp, now: Timestamp) -> Settle {
-    if now < after(first_sent, KEY_REMEMBERED) {
+    if now < after(first_sent, SENT_AGAIN_FOR) {
         Settle::SendAgain
     } else {
         Settle::LookUp
@@ -259,11 +260,11 @@ mod tests {
     }
 
     #[test]
-    fn a_lost_request_is_repeated_only_while_its_key_is_remembered() {
+    fn a_lost_request_is_repeated_only_for_a_while() {
         let sent = Timestamp::UNIX_EPOCH;
         let at = |hours| settle(sent, after(sent, SignedDuration::from_hours(hours)));
-        assert_eq!(at(22), Settle::SendAgain);
-        assert_eq!(at(23), Settle::LookUp);
+        assert_eq!(at(1), Settle::SendAgain);
+        assert_eq!(at(2), Settle::LookUp);
     }
 
     #[test]

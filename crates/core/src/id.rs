@@ -45,6 +45,8 @@ kinds! {
     CourseRun = "crn",
     AppointmentOption = "opt",
     Pass = "pas",
+    Payment = "pay",
+    Refund = "rfd",
     JournalEntry = "jrn",
     EffectRow = "eff",
     ApiGrant = "grt",

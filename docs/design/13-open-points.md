@@ -60,7 +60,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Alarms reach the promised pace while requests are busy | Move the effect runner into a second object | M1 |
 | Stripe Connect: direct charges with Stripe setting the processing price and no platform cost; existing accounts can be connected; saved cards stay usable when a studio leaves | Platform costs become a metered cost like any other. The port stays the same | M0, with Stripe |
 | Stripe's approval of the platform; terms and sales tax on our invoice | Managed studios paste a restricted key, as self-hosted ones do | M5 |
-| Stripe: creating webhook endpoints with a restricted key; how long keys are remembered (at least 24 h in the docs) | The person pastes the webhook secret; the look-up rule changes its hour | M3 |
+| Stripe: creating webhook endpoints with a restricted key; the adapter, written from the types of Stripe's own library, against a real test account | The person pastes the webhook secret; the adapter is corrected | M3 |
 | Mindbody: price and daily limit of calls, app approval by the studio, which lists exist, contents and price of the full export | More comes from files; the estimate screen changes | M4 |
 | Arketa: fields and paging of the Partner API; credit and gift cards only in reports; who controls the Stripe account | More comes from files; clients re-enter cards | M4 |
 | Both: whether their terms limit using the API to move away | Use files the studio exports itself | M4 |

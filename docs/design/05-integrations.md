@@ -70,7 +70,7 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 
 | Case | What happens |
 |---|---|
-| Crash or lost answer in step 2 | Resent with the same idempotency key. After 23 hours the key may be forgotten by Stripe, so from then on we only look it up by the payment id in its metadata |
+| Crash or lost answer in step 2 | Resent with the same idempotency key for two hours. Stripe repeats even its own 500 answer under a key, and forgets keys after a day, so from then on we only look the payment up, in the list of that time, by the payment id in its metadata. The search of Stripe is not used, because it can be an hour behind |
 | Paid after the hold ran out, seats left | The booking is confirmed |
 | Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, is told at once, and can take a refund in one tap |
 | Paid, but the webhook never comes | The `SettlePayments` job looks at every payment that is not final after 2 minutes, then less often |

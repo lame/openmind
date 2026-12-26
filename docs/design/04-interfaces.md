@@ -360,19 +360,21 @@ Named for the need. Each has a fake in `testkit` that can also fail in every way
 ```rust
 #[async_trait(?Send)]
 pub trait Payments {
-    async fn start(&self, ask: &PaymentAsk) -> Written<PaymentStart>;
+    async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen>;
     /// Also gives the client secret while the payment still needs the client.
-    async fn look(&self, payment: &PaymentLookup) -> Result<Option<PaymentSeen>, ServiceFault>;
+    async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault>;
+    /// For a payment whose number at the provider we never got.
+    async fn find(&self, payment: &Id<Payment>, first_sent: Timestamp) -> Result<Option<PaymentSeen>, ServiceFault>;
     /// Twice is the same as once. The answer says what is true now: cancelled, or paid just before.
-    async fn cancel(&self, payment: &PaymentLookup) -> Written<PaymentSeen>;
+    async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
+    async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
     async fn save_method_session(&self, ask: &SaveMethodAsk) -> Written<ClientSecret>;
     async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault>;
     async fn remove_method(&self, method: &ProviderMethod) -> Written<()>;
     async fn money_moves(&self, from: MoveCursor) -> Result<Page<MoneyMove, MoveCursor>, ServiceFault>; // fees, payouts
-    fn read_webhook(&self, headers: &WebhookHeaders, body: &[u8], now: Timestamp) -> Result<PaymentNotice, NotGenuine>;
+    fn read_notice(&self, signature: &str, body: &[u8], now: Timestamp) -> Result<PaymentNotice, NotGenuine>;
 }
-pub enum PaymentStart { NeedsClient(ClientSecret), Seen(PaymentSeen) }
 
 /// `SendAccepted` is not "delivered". Delivery arrives later through `read_receipt`.
 #[async_trait(?Send)]
