@@ -2,7 +2,7 @@
 //! by email, with the words ready to copy.
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_core::access::{Actor, JobName, Need, Permission, Strength};
+use openmind_core::access::{Actor, Need, OwnWork, Permission, Strength};
 use openmind_core::id::{Id, Person, SocialPost};
 use openmind_core::posting::{PostState, PostStep};
 use openmind_core::sign_in::after;
@@ -69,7 +69,7 @@ pub(crate) fn come_due(
         post: row.id.clone(),
         state,
     };
-    let job = Actor::Job(JobName::RemindToPost);
+    let job = Actor::Job(OwnWork::RemindToPost);
     repos.events().add(&event, &job, now)?;
     Ok(Some(row))
 }

@@ -1,0 +1,235 @@
+//! What is held when, where and by whom.
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_core::id::{Id, Person, Room, Series, Service, Session, Studio};
+use openmind_core::schedule::{Day, SessionState};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// What a studio holds, by time. At most 62 days at once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetSchedule {
+    pub studio_id: Id<Studio>,
+    /// A day, such as `2027-01-05`.
+    pub from: String,
+    /// The last day, included.
+    pub to: String,
+    #[serde(default)]
+    pub service_id: Option<Id<Service>>,
+    #[serde(default)]
+    pub instructor_id: Option<Id<Person>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Schedule {
+    /// The studio's clock, which `day` and `time` are of.
+    pub time_zone: String,
+    pub items: Vec<SessionInfo>,
+}
+
+/// One time as everyone sees it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionInfo {
+    pub session_id: Id<Session>,
+    pub service_id: Id<Service>,
+    pub when: When,
+    /// Missing while nobody was chosen, or when they do not want to be public.
+    pub instructor_id: Option<Id<Person>>,
+    pub room: Option<String>,
+    pub online: bool,
+    /// Shown, so nobody comes for nothing.
+    pub cancelled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct When {
+    #[schemars(with = "String")]
+    pub starts_at: Timestamp,
+    #[schemars(with = "String")]
+    pub ends_at: Timestamp,
+    #[schemars(with = "String")]
+    pub day: Date,
+    /// Such as `09:30`.
+    pub time: String,
+}
+
+/// The same for staff, with what is not public.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetOfficeSchedule {
+    pub studio_id: Id<Studio>,
+    pub from: String,
+    pub to: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OfficeSchedule {
+    pub time_zone: String,
+    pub items: Vec<OfficeSession>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OfficeSession {
+    pub session_id: Id<Session>,
+    pub service_id: Id<Service>,
+    pub when: When,
+    pub plan: Plan,
+    pub state: SessionState,
+    pub cancelled_reason: Option<String>,
+    pub series_id: Option<Id<Series>>,
+    /// Someone changed it apart from its series.
+    pub changed: bool,
+    /// To send with the next change.
+    pub version: u32,
+}
+
+/// How something is held. A session has it, and so does a series.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    /// On the studio's clock, such as `09:30`.
+    pub time: String,
+    #[schemars(range(min = 5, max = 1440))]
+    pub minutes: u32,
+    /// How many people can come. Never more than fit in the room.
+    #[schemars(range(max = 10_000))]
+    pub capacity: u32,
+    /// How many people can join from elsewhere.
+    #[serde(default)]
+    #[schemars(range(max = 10_000))]
+    pub online_capacity: u32,
+    #[serde(default)]
+    pub room_id: Option<Id<Room>>,
+    #[serde(default)]
+    pub instructor_id: Option<Id<Person>>,
+}
+
+/// Plans one time.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateSession {
+    pub studio_id: Id<Studio>,
+    pub service_id: Id<Service>,
+    pub day: String,
+    pub plan: Plan,
+    /// Only staff see it until it is opened.
+    #[serde(default)]
+    pub draft: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionCreated {
+    pub session_id: Id<Session>,
+}
+
+/// Changes one time. If it belongs to a series, the series leaves alone what was changed here.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeSession {
+    pub studio_id: Id<Studio>,
+    pub session_id: Id<Session>,
+    pub day: String,
+    pub plan: Plan,
+    pub version: u32,
+}
+
+/// Shows a draft to everyone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenSession {
+    pub studio_id: Id<Studio>,
+    pub session_id: Id<Session>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CancelSession {
+    pub studio_id: Id<Studio>,
+    pub session_id: Id<Session>,
+    /// For staff.
+    #[serde(default)]
+    #[schemars(length(max = 300))]
+    pub reason: String,
+}
+
+/// The days of a series.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Repeats {
+    #[schemars(length(min = 1))]
+    pub days: Vec<Day>,
+    /// 1 is every week, 2 is every second week.
+    #[schemars(range(min = 1, max = 8))]
+    pub every_weeks: u8,
+    /// The last day it can be held. Without one, it goes on until someone ends it.
+    #[serde(default)]
+    pub until: Option<String>,
+}
+
+/// Plans something for certain days of the week, from a day on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateSeries {
+    pub studio_id: Id<Studio>,
+    pub service_id: Id<Service>,
+    pub from: String,
+    pub repeats: Repeats,
+    pub plan: Plan,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SeriesCreated {
+    pub series_id: Id<Series>,
+    /// How many times are in the schedule now. More follow as time goes on.
+    pub sessions: u32,
+}
+
+/// Changes a series from a day on. What was before keeps its shape.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeSeries {
+    pub studio_id: Id<Studio>,
+    pub series_id: Id<Series>,
+    /// A day after today.
+    pub from: String,
+    pub repeats: Repeats,
+    pub plan: Plan,
+    pub version: u32,
+}
+
+/// Takes what comes after a day out of the schedule.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EndSeries {
+    pub studio_id: Id<Studio>,
+    pub series_id: Id<Series>,
+    /// The last day it can be held. Today or later.
+    pub last_day: String,
+    pub version: u32,
+}
+
+/// The series of a studio that still go on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListSeries {
+    pub studio_id: Id<Studio>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SeriesList {
+    pub items: Vec<SeriesInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SeriesInfo {
+    pub series_id: Id<Series>,
+    pub service_id: Id<Service>,
+    #[schemars(with = "String")]
+    pub from: Date,
+    pub repeats: Repeats,
+    pub plan: Plan,
+    /// To send with the next change.
+    pub version: u32,
+}

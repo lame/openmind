@@ -64,18 +64,21 @@ pub enum Actor {
         scopes: Vec<ApiScope>,
     },
     /// Openmind itself, when a time has come. It runs no commands.
-    Job(JobName),
+    Job(OwnWork),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum JobName {
+pub enum OwnWork {
     RemindToPost,
+    /// What `openmind_app::jobs` runs.
+    TimedJobs,
 }
 
-impl JobName {
+impl OwnWork {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::RemindToPost => "remind_to_post",
+            Self::TimedJobs => "timed_jobs",
         }
     }
 }
@@ -270,7 +273,7 @@ mod tests {
 
     #[test]
     fn a_job_meets_no_need_but_a_public_one() {
-        let job = Actor::Job(JobName::RemindToPost);
+        let job = Actor::Job(OwnWork::RemindToPost);
         assert_eq!(job.meets(&Need::Public), Ok(()));
         assert_eq!(job.meets(&Need::SignedIn), Err(Denied::NotAllowed));
         assert_eq!(job.meets(&edit(Scope::Company)), Err(Denied::NotAllowed));

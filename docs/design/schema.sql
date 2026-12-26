@@ -384,6 +384,7 @@ CREATE TABLE series (
   local_time TEXT NOT NULL,                 -- HH:MM on the studio's clock
   minutes INTEGER NOT NULL,
   capacity INTEGER NOT NULL,
+  online_capacity INTEGER NOT NULL DEFAULT 0,
   from_on TEXT NOT NULL,
   until_on TEXT,
   made_until_on TEXT NOT NULL,
@@ -421,7 +422,7 @@ CREATE TABLE sessions (
   UNIQUE (series_id, series_on),
   UNIQUE (standing_id, standing_on)
 ) STRICT;
-CREATE INDEX sessions_time ON sessions (studio_id, starts_at);
+CREATE INDEX sessions_day ON sessions (studio_id, local_on, starts_at);
 CREATE INDEX sessions_state ON sessions (state, ends_at);
 
 -- One run of a course or workshop that is sold and joined as a whole.
@@ -467,7 +468,7 @@ CREATE TABLE allocations (
   hold_expires_at INTEGER,
   CHECK (ends_at > starts_at)
 ) STRICT;
-CREATE INDEX allocations_resource ON allocations (resource_kind, resource_id, starts_at);
+CREATE INDEX allocations_resource ON allocations (resource_kind, resource_id, ends_at);
 CREATE INDEX allocations_holder ON allocations (holder_kind, holder_id);
 
 -- When a person can be booked for appointments, or a room rented.

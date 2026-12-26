@@ -1,0 +1,233 @@
+//! What a studio holds, as everyone and as its staff see it.
+
+use std::collections::BTreeMap;
+
+use jiff::civil::Date;
+use openmind_contract::problem::ProblemCode;
+use openmind_contract::schedule::{
+    GetOfficeSchedule, GetSchedule, ListSeries, OfficeSchedule, OfficeSession, Repeats, Schedule,
+    SeriesInfo, SeriesList, SessionInfo,
+};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::id::{Id, Room, Service};
+use openmind_core::schedule::{Changed, SessionState};
+use openmind_core::studio::StudioState;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::schedule::{SeriesRow, SessionRow};
+
+use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
+use crate::form::Form;
+use crate::plan::{setting, told, when};
+
+/// Two months, with a week on each side.
+const MOST_DAYS: i32 = 62;
+
+/// The first and the last day that were asked for.
+fn days(from: &str, to: &str) -> Result<(Date, Date), Refusal> {
+    let mut form = Form::default();
+    let from: Result<Date, _> = form.read("from", from);
+    let to: Result<Date, _> = form.read("to", to);
+    if let (Ok(from), Ok(to)) = (&from, &to) {
+        let long = to.since(*from).map(|span| span.get_days());
+        form.check("to", long.is_ok_and(|days| (0..MOST_DAYS).contains(&days)));
+    }
+    form.finish()?;
+    Ok((from?, to?))
+}
+
+/// What the public may know, to tell a session with.
+struct Public {
+    rooms: BTreeMap<Id<Room>, String>,
+    planned: Vec<Id<Service>>,
+    instructors: Vec<Id<openmind_core::id::Person>>,
+}
+
+impl Public {
+    fn read(repos: &dyn Repos) -> Result<Self, DbFault> {
+        let rooms = repos.places().rooms()?.into_iter();
+        let services = repos.services().all()?.into_iter();
+        let profiles = repos.schedule().profiles()?.into_iter();
+        Ok(Self {
+            rooms: rooms.map(|room| (room.id, room.name)).collect(),
+            planned: services
+                .filter(|service| service.kind.is_planned())
+                .map(|service| service.id)
+                .collect(),
+            instructors: profiles
+                .filter(|profile| profile.published)
+                .map(|profile| profile.person)
+                .collect(),
+        })
+    }
+
+    /// `None` for what is no business of the public.
+    fn tell(&self, row: SessionRow) -> Option<SessionInfo> {
+        let is_public = matches!(row.state, SessionState::Open | SessionState::Cancelled);
+        if !is_public || !self.planned.contains(&row.service) {
+            return None;
+        }
+        let instructor = row.staging.instructor;
+        let room = row.staging.room.and_then(|room| self.rooms.get(&room));
+        Some(SessionInfo {
+            session_id: row.id,
+            service_id: row.service,
+            when: when(&row.slot),
+            instructor_id: instructor.filter(|person| self.instructors.contains(person)),
+            room: room.cloned(),
+            online: row.staging.online_capacity > 0,
+            cancelled: row.state == SessionState::Cancelled,
+        })
+    }
+}
+
+fn is_wanted<T: PartialEq>(wanted: Option<&T>, has: Option<&T>) -> bool {
+    wanted.is_none_or(|wanted| has == Some(wanted))
+}
+
+impl Query for GetSchedule {
+    type Answer = Schedule;
+    const FACTS: Facts = Facts {
+        name: "get_schedule",
+        path: "/api/v1/schedule",
+        title: "The schedule",
+        description: "What a studio holds between two days, by time, with what was cancelled. At most 62 days at once.",
+        from: CalledFrom::StudioSites,
+        scope: Some(ApiScope::ReadPublic),
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            from: "2027-01-04".to_owned(),
+            to: "2027-01-10".to_owned(),
+            service_id: None,
+            instructor_id: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Public
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Schedule, Stop> {
+        let (from, to) = days(&self.from, &self.to)?;
+        let studio = setting(&self.studio_id, repos, ask)?.studio;
+        if studio.state != StudioState::Open {
+            return Err(ProblemCode::NotFound.into());
+        }
+        let public = Public::read(repos)?;
+        let rows = repos.schedule().sessions(&studio.id, from, to)?.into_iter();
+        let items = rows.filter_map(|row| public.tell(row)).filter(|item| {
+            is_wanted(self.service_id.as_ref(), Some(&item.service_id))
+                && is_wanted(self.instructor_id.as_ref(), item.instructor_id.as_ref())
+        });
+        Ok(Schedule {
+            time_zone: studio.time_zone.name().to_owned(),
+            items: items.collect(),
+        })
+    }
+}
+
+fn office(row: SessionRow) -> OfficeSession {
+    let long = row.slot.ends_at.duration_since(row.slot.starts_at);
+    let minutes = u32::try_from(long.as_mins()).unwrap_or(u32::MAX);
+    OfficeSession {
+        session_id: row.id,
+        service_id: row.service,
+        when: when(&row.slot),
+        plan: told(row.slot.time, minutes, row.staging),
+        state: row.state,
+        cancelled_reason: row.cancelled_reason,
+        series_id: row.in_series.map(|place| place.series),
+        changed: row.changed != Changed::default(),
+        version: row.version,
+    }
+}
+
+impl Query for GetOfficeSchedule {
+    type Answer = OfficeSchedule;
+    const FACTS: Facts = Facts {
+        name: "get_office_schedule",
+        path: "/api/v1/schedule/office",
+        title: "The schedule for staff",
+        description: "Everything a studio holds between two days, also drafts, with its places, room and instructor.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadStudio),
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            from: "2027-01-04".to_owned(),
+            to: "2027-01-10".to_owned(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Can(
+            Permission::ScheduleView,
+            Scope::Studio(self.studio_id.clone()),
+        )
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OfficeSchedule, Stop> {
+        let (from, to) = days(&self.from, &self.to)?;
+        let studio = setting(&self.studio_id, repos, ask)?.studio;
+        let rows = repos.schedule().sessions(&studio.id, from, to)?.into_iter();
+        Ok(OfficeSchedule {
+            time_zone: studio.time_zone.name().to_owned(),
+            items: rows.map(office).collect(),
+        })
+    }
+}
+
+fn series(row: SeriesRow) -> SeriesInfo {
+    SeriesInfo {
+        series_id: row.id,
+        service_id: row.service,
+        from: row.rule.from_on,
+        repeats: Repeats {
+            days: row.rule.days.list(),
+            every_weeks: row.rule.every_weeks,
+            until: row.rule.until_on.map(|day| day.to_string()),
+        },
+        plan: told(row.rule.time, row.minutes, row.staging),
+        version: row.version,
+    }
+}
+
+impl Query for ListSeries {
+    type Answer = SeriesList;
+    const FACTS: Facts = Facts {
+        name: "list_series",
+        path: "/api/v1/series",
+        title: "What repeats",
+        description: "What a studio holds every week, or every few weeks, and still goes on.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadStudio),
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Can(
+            Permission::ScheduleView,
+            Scope::Studio(self.studio_id.clone()),
+        )
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SeriesList, Stop> {
+        let setting = setting(&self.studio_id, repos, ask)?;
+        let rows = repos
+            .schedule()
+            .series_after(&self.studio_id, setting.today)?;
+        Ok(SeriesList {
+            items: rows.into_iter().map(series).collect(),
+        })
+    }
+}

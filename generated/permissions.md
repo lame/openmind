@@ -122,3 +122,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `choose_version` | Reads | `Public` | ReadPublic | StudioSites |
 | `note_version_seen` | Draft | `Public` | only a person | StudioSites |
 | `note_goal_reached` | Draft | `Public` | only a person | StudioSites |
+| `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `get_schedule` | Reads | `Public` | ReadPublic | StudioSites |
+| `get_office_schedule` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `create_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `change_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `open_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `cancel_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `list_series` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `create_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |

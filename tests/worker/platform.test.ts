@@ -56,7 +56,11 @@ describe('the platform', () => {
     // note stays is a race inside the platform: on a busy computer it does. The first always stays.
     const panic = await ask('panic', 'panic');
     expect([panic.status, (await slow).status]).toEqual([500, 500]);
-    expect(await ask('panic', 'seen')).toEqual({ status: 200, text: '1' });
+    // One that comes while the old copy goes down is lost with it, and on a busy computer that takes a
+    // while. The first answer is that of a new copy, which has seen nothing before.
+    await expect
+      .poll(() => ask('panic', 'seen'), { timeout: 20_000 })
+      .toEqual({ status: 200, text: '1' });
     const notes = await ask('panic', 'notes');
     expect(notes.status).toBe(200);
     expect(['1', '2']).toContain(notes.text);

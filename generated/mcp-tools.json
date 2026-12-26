@@ -11036,5 +11036,1372 @@
       "type": "object"
     },
     "title": "Which version to show"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The instructors that the company shows, in its order.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListInstructors",
+      "type": "object"
+    },
+    "name": "list_instructors",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "copy": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "default": "",
+                      "maxLength": 5000,
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "As clients know them.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "default": "",
+                      "maxLength": 300,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "description": "By language.",
+                "type": "object"
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "slug": {
+                "description": "Their part of a web address.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "person_id",
+              "slug",
+              "copy"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Instructors",
+      "type": "object"
+    },
+    "title": "Who teaches"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Everyone with a role in a studio, with what clients see about them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Who can be put in front of a class in a studio.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListStaff",
+      "type": "object"
+    },
+    "name": "list_staff",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "copy": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "default": "",
+                      "maxLength": 5000,
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "As clients know them.",
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "default": "",
+                      "maxLength": 300,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "description": "What clients see. Missing until someone writes it.",
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "family_name": {
+                "type": "string"
+              },
+              "given_name": {
+                "type": "string"
+              },
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "position": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "published": {
+                "description": "Clients see them.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "person_id",
+              "given_name",
+              "family_name",
+              "position",
+              "published"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Staff",
+      "type": "object"
+    },
+    "title": "Who can teach here"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Writes what clients see about someone who teaches, and whether they see it at all.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Writes what clients see about someone who teaches.",
+      "properties": {
+        "copy": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "default": "",
+                "maxLength": 5000,
+                "type": "string"
+              },
+              "name": {
+                "description": "As clients know them.",
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "default": "",
+                "maxLength": 300,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "description": "By language. It must have the company's own.",
+          "type": "object"
+        },
+        "person_id": {
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "position": {
+          "description": "The lower, the earlier in the list.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "published": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "person_id",
+        "copy",
+        "position",
+        "published"
+      ],
+      "title": "SetInstructor",
+      "type": "object"
+    },
+    "name": "set_instructor",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Describe an instructor"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What a studio holds between two days, by time, with what was cancelled. At most 62 days at once.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "What a studio holds, by time. At most 62 days at once.",
+      "properties": {
+        "from": {
+          "description": "A day, such as `2027-01-05`.",
+          "type": "string"
+        },
+        "instructor_id": {
+          "default": null,
+          "pattern": "^per_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "service_id": {
+          "default": null,
+          "pattern": "^svc_[0-9a-z]{26}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "to": {
+          "description": "The last day, included.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "from",
+        "to"
+      ],
+      "title": "GetSchedule",
+      "type": "object"
+    },
+    "name": "get_schedule",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "description": "One time as everyone sees it.",
+            "properties": {
+              "cancelled": {
+                "description": "Shown, so nobody comes for nothing.",
+                "type": "boolean"
+              },
+              "instructor_id": {
+                "description": "Missing while nobody was chosen, or when they do not want to be public.",
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "online": {
+                "type": "boolean"
+              },
+              "room": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "when": {
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "description": "Such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "starts_at",
+                  "ends_at",
+                  "day",
+                  "time"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "session_id",
+              "service_id",
+              "when",
+              "online",
+              "cancelled"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "time_zone": {
+          "description": "The studio's clock, which `day` and `time` are of.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time_zone",
+        "items"
+      ],
+      "title": "Schedule",
+      "type": "object"
+    },
+    "title": "The schedule"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Everything a studio holds between two days, also drafts, with its places, room and instructor.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The same for staff, with what is not public.",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "from",
+        "to"
+      ],
+      "title": "GetOfficeSchedule",
+      "type": "object"
+    },
+    "name": "get_office_schedule",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "cancelled_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "changed": {
+                "description": "Someone changed it apart from its series.",
+                "type": "boolean"
+              },
+              "plan": {
+                "additionalProperties": false,
+                "description": "How something is held. A session has it, and so does a series.",
+                "properties": {
+                  "capacity": {
+                    "description": "How many people can come. Never more than fit in the room.",
+                    "format": "uint32",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "instructor_id": {
+                    "default": null,
+                    "pattern": "^per_[0-9a-z]{26}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "minutes": {
+                    "format": "uint32",
+                    "maximum": 1440,
+                    "minimum": 5,
+                    "type": "integer"
+                  },
+                  "online_capacity": {
+                    "default": 0,
+                    "description": "How many people can join from elsewhere.",
+                    "format": "uint32",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "room_id": {
+                    "default": null,
+                    "pattern": "^roo_[0-9a-z]{26}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "time": {
+                    "description": "On the studio's clock, such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "time",
+                  "minutes",
+                  "capacity"
+                ],
+                "type": "object"
+              },
+              "series_id": {
+                "pattern": "^ser_[0-9a-z]{26}$",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "state": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "open",
+                      "cancelled",
+                      "finished"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "const": "draft",
+                    "description": "Only staff see it.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "when": {
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "ends_at": {
+                    "type": "string"
+                  },
+                  "starts_at": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "description": "Such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "starts_at",
+                  "ends_at",
+                  "day",
+                  "time"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "session_id",
+              "service_id",
+              "when",
+              "plan",
+              "state",
+              "changed",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "time_zone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "time_zone",
+        "items"
+      ],
+      "title": "OfficeSchedule",
+      "type": "object"
+    },
+    "title": "The schedule for staff"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Plans a class, workshop or course once. A room and an instructor are never in two places at the same time.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Plans one time.",
+      "properties": {
+        "day": {
+          "type": "string"
+        },
+        "draft": {
+          "default": false,
+          "description": "Only staff see it until it is opened.",
+          "type": "boolean"
+        },
+        "plan": {
+          "additionalProperties": false,
+          "description": "How something is held. A session has it, and so does a series.",
+          "properties": {
+            "capacity": {
+              "description": "How many people can come. Never more than fit in the room.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "instructor_id": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "format": "uint32",
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "online_capacity": {
+              "default": 0,
+              "description": "How many people can join from elsewhere.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "room_id": {
+              "default": null,
+              "pattern": "^roo_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "time": {
+              "description": "On the studio's clock, such as `09:30`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "time",
+            "minutes",
+            "capacity"
+          ],
+          "type": "object"
+        },
+        "service_id": {
+          "pattern": "^svc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "service_id",
+        "day",
+        "plan"
+      ],
+      "title": "CreateSession",
+      "type": "object"
+    },
+    "name": "create_session",
+    "outputSchema": {
+      "properties": {
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "SessionCreated",
+      "type": "object"
+    },
+    "title": "Plan one time"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Replaces the day, time, places, room and instructor of one time. The rest of its series stays as it is.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Changes one time. If it belongs to a series, the series leaves alone what was changed here.",
+      "properties": {
+        "day": {
+          "type": "string"
+        },
+        "plan": {
+          "additionalProperties": false,
+          "description": "How something is held. A session has it, and so does a series.",
+          "properties": {
+            "capacity": {
+              "description": "How many people can come. Never more than fit in the room.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "instructor_id": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "format": "uint32",
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "online_capacity": {
+              "default": 0,
+              "description": "How many people can join from elsewhere.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "room_id": {
+              "default": null,
+              "pattern": "^roo_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "time": {
+              "description": "On the studio's clock, such as `09:30`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "time",
+            "minutes",
+            "capacity"
+          ],
+          "type": "object"
+        },
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "session_id",
+        "day",
+        "plan",
+        "version"
+      ],
+      "title": "ChangeSession",
+      "type": "object"
+    },
+    "name": "change_session",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change one time"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Shows a planned time to everyone.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Shows a draft to everyone.",
+      "properties": {
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "session_id"
+      ],
+      "title": "OpenSession",
+      "type": "object"
+    },
+    "name": "open_session",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Show a draft"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Cancels one time and gives its room and instructor back. It stays in the schedule as cancelled.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "default": "",
+          "description": "For staff.",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "session_id": {
+          "pattern": "^ses_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "session_id"
+      ],
+      "title": "CancelSession",
+      "type": "object"
+    },
+    "name": "cancel_session",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Cancel one time"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "What a studio holds every week, or every few weeks, and still goes on.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "The series of a studio that still go on.",
+      "properties": {
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id"
+      ],
+      "title": "ListSeries",
+      "type": "object"
+    },
+    "name": "list_series",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "plan": {
+                "additionalProperties": false,
+                "description": "How something is held. A session has it, and so does a series.",
+                "properties": {
+                  "capacity": {
+                    "description": "How many people can come. Never more than fit in the room.",
+                    "format": "uint32",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "instructor_id": {
+                    "default": null,
+                    "pattern": "^per_[0-9a-z]{26}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "minutes": {
+                    "format": "uint32",
+                    "maximum": 1440,
+                    "minimum": 5,
+                    "type": "integer"
+                  },
+                  "online_capacity": {
+                    "default": 0,
+                    "description": "How many people can join from elsewhere.",
+                    "format": "uint32",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "room_id": {
+                    "default": null,
+                    "pattern": "^roo_[0-9a-z]{26}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "time": {
+                    "description": "On the studio's clock, such as `09:30`.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "time",
+                  "minutes",
+                  "capacity"
+                ],
+                "type": "object"
+              },
+              "repeats": {
+                "additionalProperties": false,
+                "description": "The days of a series.",
+                "properties": {
+                  "days": {
+                    "items": {
+                      "enum": [
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday",
+                        "sunday"
+                      ],
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "every_weeks": {
+                    "description": "1 is every week, 2 is every second week.",
+                    "format": "uint8",
+                    "maximum": 8,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "until": {
+                    "default": null,
+                    "description": "The last day it can be held. Without one, it goes on until someone ends it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "days",
+                  "every_weeks"
+                ],
+                "type": "object"
+              },
+              "series_id": {
+                "pattern": "^ser_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "service_id": {
+                "pattern": "^svc_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "series_id",
+              "service_id",
+              "from",
+              "repeats",
+              "plan",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "SeriesList",
+      "type": "object"
+    },
+    "title": "What repeats"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Plans something for certain days of the week. It is refused if its room or instructor is taken on any day of the next four months.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Plans something for certain days of the week, from a day on.",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "plan": {
+          "additionalProperties": false,
+          "description": "How something is held. A session has it, and so does a series.",
+          "properties": {
+            "capacity": {
+              "description": "How many people can come. Never more than fit in the room.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "instructor_id": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "format": "uint32",
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "online_capacity": {
+              "default": 0,
+              "description": "How many people can join from elsewhere.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "room_id": {
+              "default": null,
+              "pattern": "^roo_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "time": {
+              "description": "On the studio's clock, such as `09:30`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "time",
+            "minutes",
+            "capacity"
+          ],
+          "type": "object"
+        },
+        "repeats": {
+          "additionalProperties": false,
+          "description": "The days of a series.",
+          "properties": {
+            "days": {
+              "items": {
+                "enum": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday",
+                  "saturday",
+                  "sunday"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "every_weeks": {
+              "description": "1 is every week, 2 is every second week.",
+              "format": "uint8",
+              "maximum": 8,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "until": {
+              "default": null,
+              "description": "The last day it can be held. Without one, it goes on until someone ends it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "days",
+            "every_weeks"
+          ],
+          "type": "object"
+        },
+        "service_id": {
+          "pattern": "^svc_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "studio_id",
+        "service_id",
+        "from",
+        "repeats",
+        "plan"
+      ],
+      "title": "CreateSeries",
+      "type": "object"
+    },
+    "name": "create_series",
+    "outputSchema": {
+      "properties": {
+        "series_id": {
+          "pattern": "^ser_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "sessions": {
+          "description": "How many times are in the schedule now. More follow as time goes on.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "series_id",
+        "sessions"
+      ],
+      "title": "SeriesCreated",
+      "type": "object"
+    },
+    "title": "Plan what repeats"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Changes a series from a day on. It goes on as a new series. What was changed on a single time by hand stays.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Changes a series from a day on. What was before keeps its shape.",
+      "properties": {
+        "from": {
+          "description": "A day after today.",
+          "type": "string"
+        },
+        "plan": {
+          "additionalProperties": false,
+          "description": "How something is held. A session has it, and so does a series.",
+          "properties": {
+            "capacity": {
+              "description": "How many people can come. Never more than fit in the room.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "instructor_id": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "minutes": {
+              "format": "uint32",
+              "maximum": 1440,
+              "minimum": 5,
+              "type": "integer"
+            },
+            "online_capacity": {
+              "default": 0,
+              "description": "How many people can join from elsewhere.",
+              "format": "uint32",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "room_id": {
+              "default": null,
+              "pattern": "^roo_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "time": {
+              "description": "On the studio's clock, such as `09:30`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "time",
+            "minutes",
+            "capacity"
+          ],
+          "type": "object"
+        },
+        "repeats": {
+          "additionalProperties": false,
+          "description": "The days of a series.",
+          "properties": {
+            "days": {
+              "items": {
+                "enum": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday",
+                  "saturday",
+                  "sunday"
+                ],
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "every_weeks": {
+              "description": "1 is every week, 2 is every second week.",
+              "format": "uint8",
+              "maximum": 8,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "until": {
+              "default": null,
+              "description": "The last day it can be held. Without one, it goes on until someone ends it.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "days",
+            "every_weeks"
+          ],
+          "type": "object"
+        },
+        "series_id": {
+          "pattern": "^ser_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "series_id",
+        "from",
+        "repeats",
+        "plan",
+        "version"
+      ],
+      "title": "ChangeSeries",
+      "type": "object"
+    },
+    "name": "change_series",
+    "outputSchema": {
+      "properties": {
+        "series_id": {
+          "pattern": "^ser_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "sessions": {
+          "description": "How many times are in the schedule now. More follow as time goes on.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "series_id",
+        "sessions"
+      ],
+      "title": "SeriesCreated",
+      "type": "object"
+    },
+    "title": "Change what repeats"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Takes every time after a last day out of the schedule.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Takes what comes after a day out of the schedule.",
+      "properties": {
+        "last_day": {
+          "description": "The last day it can be held. Today or later.",
+          "type": "string"
+        },
+        "series_id": {
+          "pattern": "^ser_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "studio_id": {
+          "pattern": "^stu_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "studio_id",
+        "series_id",
+        "last_day",
+        "version"
+      ],
+      "title": "EndSeries",
+      "type": "object"
+    },
+    "name": "end_series",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "End what repeats"
   }
 ]
