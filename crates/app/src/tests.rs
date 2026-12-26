@@ -31,6 +31,7 @@ mod change_sets;
 mod clips;
 mod courses;
 mod desk;
+mod discounts;
 mod experiments;
 mod feeds;
 mod forms;
@@ -408,6 +409,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_product", ProblemCode::NotFound),
     ("set_price", ProblemCode::NotFound),
     ("end_price", ProblemCode::NotFound),
+    ("change_discount", ProblemCode::NotFound),
     ("end_tax_rate", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),

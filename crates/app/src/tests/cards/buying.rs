@@ -62,6 +62,7 @@ impl Shop {
                 quantity: 1,
                 for_person_id: None,
             }],
+            code: None,
         }
     }
 

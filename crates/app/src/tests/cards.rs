@@ -26,6 +26,7 @@ use openmind_testkit::stripe::{FakeStripe, Mishap};
 mod balance;
 mod balance_odd;
 mod buying;
+mod codes;
 mod courses;
 mod failing;
 mod giving_back;

@@ -16,6 +16,7 @@ pub mod checkout;
 pub mod company;
 pub mod contacts;
 mod courses;
+pub mod discounts;
 pub mod effects;
 mod family;
 mod form;

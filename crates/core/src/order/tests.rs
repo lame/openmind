@@ -106,38 +106,6 @@ fn orders_that_make_no_sense_are_refused() {
 }
 
 #[test]
-fn a_code_works_in_its_time_and_up_to_its_limits() {
-    let (start, end) = (Timestamp::constant(10, 0), Timestamp::constant(20, 0));
-    let facts = DiscountFacts {
-        from: start,
-        until: Some(end),
-        most: NonZeroU32::new(5),
-        most_each: NonZeroU32::new(1),
-        used: 4,
-        used_by_buyer: 0,
-    };
-    assert_eq!(check_discount(&facts, start), Ok(()));
-    assert_eq!(
-        check_discount(&facts, Timestamp::UNIX_EPOCH),
-        Err(DiscountProblem::NotYet)
-    );
-    assert_eq!(check_discount(&facts, end), Err(DiscountProblem::Over));
-    let used_up = DiscountFacts { used: 5, ..facts };
-    assert_eq!(
-        check_discount(&used_up, start),
-        Err(DiscountProblem::UsedUp)
-    );
-    let again = DiscountFacts {
-        used_by_buyer: 1,
-        ..facts
-    };
-    assert_eq!(
-        check_discount(&again, start),
-        Err(DiscountProblem::UsedByYou)
-    );
-}
-
-#[test]
 fn an_order_meets_every_event() {
     use OrderState as O;
     let row = |event| {
