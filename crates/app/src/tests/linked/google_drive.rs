@@ -186,6 +186,95 @@ fn a_table_that_is_refused_holds_up_no_other() {
     assert_eq!(rig.how(DRIVE), (LinkState::Working, None));
 }
 
+#[test]
+fn a_month_that_adds_up_to_nothing_says_so() {
+    for is_closed in [false, true] {
+        let rig = with_november();
+        rig.earned("2026-11", -2_000);
+        if is_closed {
+            rig.closes(date(2026, 11, 30));
+        }
+        rig.a_day_later();
+        let table = &rig.tables()[0].content;
+        assert!(table.contains("Income,0.00"), "{table}");
+        assert_eq!(table.contains("This month is closed."), is_closed);
+    }
+}
+
+#[test]
+fn a_no_about_one_file_is_told_from_one_about_the_account() {
+    for (reason, tables) in [
+        ("insufficientFilePermissions", 1),
+        ("storageQuotaExceeded", 0),
+    ] {
+        let rig = Rig::open();
+        let newest = "2026-12 Money report, Harbour.csv";
+        rig.google.refuses_with(newest, (403, reason));
+        rig.earned("2026-11", 2_000);
+        rig.earned("2026-12", 2_000);
+        rig.connects(DRIVE);
+        rig.works();
+        assert_eq!(rig.tables().len(), tables);
+        let refused = (LinkState::Working, Some(LinkTrouble::Refused));
+        assert_eq!(rig.how(DRIVE), refused);
+    }
+}
+
+#[test]
+fn what_was_refused_is_tried_again_after_six_hours() {
+    let rig = Rig::open();
+    rig.google.refuses("2026-11 Money report, Harbour.csv");
+    rig.earned("2026-11", 2_000);
+    rig.connects(DRIVE);
+    rig.works();
+    rig.google.takes_all();
+    rig.clock.pass(SignedDuration::from_hours(5));
+    rig.works();
+    assert_eq!(rig.tables().len(), 0);
+    rig.clock.pass(SignedDuration::from_hours(1));
+    rig.works();
+    assert_eq!(rig.tables().len(), 1);
+}
+
+#[test]
+fn a_month_closed_a_year_later_is_written_a_last_time() {
+    let rig = with_november();
+    rig.clock.pass(SignedDuration::from_hours(24 * 400));
+    rig.works();
+    rig.closes(date(2026, 11, 30));
+    rig.works_later();
+    assert!(rig.tables()[0].content.contains("This month is closed."));
+}
+
+#[test]
+fn many_months_go_there_in_a_few_turns() {
+    let rig = Rig::open();
+    for month in 3..=12 {
+        rig.earned(&format!("2026-{month:02}"), 2_000);
+    }
+    rig.connects(DRIVE);
+    for _ in 0..3 {
+        rig.works_later();
+    }
+    assert_eq!(rig.tables().len(), 10);
+}
+
+#[test]
+fn a_lost_answer_to_the_table_changes_nothing() {
+    let rig = Rig::open();
+    rig.earned("2026-11", 2_000);
+    rig.connects(DRIVE);
+    let mut mishaps = [Mishap::None; 8];
+    mishaps[5..].fill(Mishap::LoseAnswer);
+    rig.google.meets(&mishaps);
+    rig.works();
+    rig.works_later();
+    let tables = rig.tables();
+    assert_eq!(tables.len(), 1);
+    assert!(tables[0].content.contains("Income,20.00"));
+    assert_eq!(rig.how(DRIVE), (LinkState::Working, None));
+}
+
 /// One account, two apps: the right of one must outlast the end of the other.
 #[test]
 fn drive_goes_on_when_the_calendar_is_disconnected() {

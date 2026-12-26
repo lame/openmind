@@ -13,6 +13,8 @@ An app gets a place on the page only when connecting it does something at once. 
 | Google Drive | A folder with the money report of each month that is over | 3 |
 | QuickBooks Online | Each closed month as one journal entry, for the accountant | 4 |
 | Zoom | A meeting for each online class, for studios that stay with Zoom | 5, when live classes are built (M10) |
+| Google Maps, "Book now" | People book a class from the studio's place on Maps | After the website interface (M6), if Google takes us: see below |
+| Wellhub | Members of Wellhub book and check in, and each visit is reported | After Google Maps, if Wellhub takes us: see below |
 | Stripe | Cards. It has a form of its own under Payments, and the page leads there | There already |
 | Instagram, Facebook and other networks | Posting for the marketing hub ([section 14](14-marketing-hub.md)). They use the sign-in of this section | With their adapters |
 
@@ -99,6 +101,28 @@ What the parts do:
 - The job `CompareApps` asks each app every five minutes whether it is behind (`standing`), which only reads our own database. For one that is, the effect `CatchUpApp` takes a turn in the lane of its connection, so one connection never does two things at once.
 - **Keys** are renewed a little before they end, in that lane, and saved before they are used. A provider that gives a new refresh key each time is therefore never asked with an old one.
 
+### Google Maps and Wellhub: others sell our places
+
+These two are another kind of connection. An app above receives what we send. Here an outside company shows our classes and **takes places in them**, and it calls us. Both begin with a yes from that company to us as a booking system, not with a studio pressing a button. Nothing of this is built. Google's and Wellhub's own pages could not be opened while this was written, so every line is from search results and is a **[check]**.
+
+| | What it needs | What stands in the way |
+|---|---|---|
+| A booking link on the studio's Google Business Profile | Nothing from us but an address: the studio pastes its booking page there | Nothing. It works today, but it opens our page, so it is not booking inside Maps |
+| Booking inside Google Maps (Actions Center, "end-to-end") | Google takes us as a partner: an interest form, a contract of ours with each studio, a test phase of about 12 to 16 weeks, a list of studios, classes and free places, and answers to Google's calls within its time limit | **Whether Google still takes new partners for fitness.** Its overview names fitness; other pages of the same guide list only links ("Redirect") and offers, or only health care. Services sold by membership may be left out |
+| Booking on our page from Google ("Redirect") | The same form, about 4 to 8 weeks | Little more than the plain link gives |
+| Wellhub | Wellhub takes us as a booking system: a request form, then its guide and a key it issues. After that each studio that is its partner asks for the connection at Wellhub, for each location | Its terms for booking systems are not public |
+
+Rules for both, whatever the company:
+
+- **A share of each class.** The studio says how many places of a class each of them may sell, none by default. They count against the same places as everyone else's, in the same transaction, so no place is sold twice. A place not taken there goes back to all at a time the studio sets.
+- **The place is ours to give.** A call from outside goes through the same booking rules as our own page, with the name of the company on the booking.
+- **A person from there is not a client who agreed to news.** They get what belongs to the booking and nothing else.
+- **What must be signed** (a waiver) can't be asked inside Google. The studio chooses whether such a class is offered there at all; who comes signs at the desk or by the link in the confirmation.
+- **Money.** Through Wellhub, the check-in is what makes Wellhub pay the studio, so a check-in here is reported there once and never guessed. It goes in the books as income from Wellhub, not as a sale to the client.
+- **In the code:** an app of this kind gets its own port (`Marketplace`: publish places, answer a booking, report a visit) beside `ConnectedApp`, with the same row, versions, page and trial. The calls come in where the webhooks do.
+
+First comes the plain link, with a guide on the page. Asking Google and Wellhub is a decision of the owner of this project, because it is a contract.
+
 ### Mailchimp
 
 - **Which list.** The account's first audience. Mailchimp gives every account one, and most plans no more **[check]**. The right covers the whole account, because Mailchimp knows no single rights.
@@ -121,12 +145,12 @@ What the parts do:
 ### Google Drive
 
 - One folder, made by us, named after the company. The right we ask for (`drive.file`) opens only files that this app made, so nothing else in the account can be read.
-- In it: for each merchant and each of the last 12 months that are over, one table with what came in, what it cost, the result, and what the merchant has and owes at the end of the month. A month without any entry has none.
+- In it: for each merchant and each of the last 12 months that are over, one table with what came in, what it cost, the result, and what the merchant has and owes at the end of the month. A month without any entry has none; one whose entries add up to nothing has a table that says so. The reports of all merchants are in the one folder, and the page says so. Merchants with the same name get files with the same name.
 - **Only sums.** Never a client, or what one of them paid. Lists of clients that a studio exports are left out on purpose: in a shared folder they are open to everyone who can open it, and nobody deletes them there when a client asks us to forget them.
-- **A plain CSV file, not a Google spreadsheet.** Google makes an id beforehand for a file, so adding it twice gives one **[check]**. Turned into a spreadsheet, the numbers would be read by the language of the account. Excel and Google Sheets both open it.
-- **When.** A month appears once it is over by the clock of the merchant. While the books of that month are open it is looked at once a day, and written again if a number changed; the table says that it can still change. Once the month is closed it is written a last time and then left alone.
-- A person can move, rename or share what is there. A single file they delete is not made again. If the folder is deleted or in the bin, the connection stops until a person connects again; then a new folder begins.
-- A table that Google does not take is left alone for six hours, and holds up no other.
+- **A plain CSV file, not a Google spreadsheet.** Google makes an id beforehand for a file, so adding it twice gives one **[check]**. Turned into a spreadsheet, the numbers would be read by the language of the account. Google Sheets and Excel open it; an Excel that writes decimals with a comma may want it imported to see its columns **[check]**.
+- **When.** A month appears once it is over by the clock of the merchant. While the books of that month are open it is looked at once a day, and written again if a number changed; the table says that it can still change. Once the month is closed it is written a last time and then left alone, also if that happens more than 12 months later. In between, an older month that is still open keeps the numbers it had.
+- A person can move, rename or share what is there, also to a shared drive **[check]**. A single file they delete is not made again. If the folder is deleted or in the bin, the connection stops until a person connects again; then a new folder begins.
+- A table that Google does not take is left alone for six hours, and holds up no other. A no that is about the whole account, such as no space left, holds up all of them, and the page says that something was not taken.
 - Unlike the calendar it also works before the studio is live, because nobody but the studio sees it.
 - What was sent is in `folder_files`: the file's id and a hash of the table.
 - Still to come: what each instructor is owed, once pay statements exist (M7).

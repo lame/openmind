@@ -74,7 +74,7 @@ pub struct FakeGoogle {
     access: RefCell<BTreeMap<String, Access>>,
     calendars: RefCell<BTreeMap<String, Calendar>>,
     files: RefCell<BTreeMap<String, DriveFile>>,
-    refuses: RefCell<BTreeSet<String>>,
+    refuses: RefCell<BTreeMap<String, (u16, &'static str)>>,
     is_down: Cell<bool>,
     is_turned_off: Cell<bool>,
     made: Cell<u32>,
@@ -233,7 +233,12 @@ impl FakeGoogle {
 
     /// Never takes an event or a file with this title.
     pub fn refuses(&self, title: &str) {
-        self.refuses.borrow_mut().insert(title.to_owned());
+        self.refuses_with(title, (400, "invalid"));
+    }
+
+    /// The same, with an answer and a reason of its own.
+    pub fn refuses_with(&self, title: &str, answer: (u16, &'static str)) {
+        self.refuses.borrow_mut().insert(title.to_owned(), answer);
     }
 
     /// Takes every title again.
@@ -376,8 +381,8 @@ impl FakeGoogle {
         let calendar = calendar.filter(|calendar| calendar.account == account);
         let calendar = calendar.ok_or_else(|| refusal(404, "notFound"))?;
         let title = word(&sent, "summary");
-        if self.refuses.borrow().contains(title) {
-            return Err(refusal(400, "invalid"));
+        if let Some((status, reason)) = self.refuses.borrow().get(title) {
+            return Err(refusal(*status, reason));
         }
         calendar.change((request.method, rest), sent)
     }
@@ -406,8 +411,8 @@ impl FakeGoogle {
                 if parent.is_some_and(|parent| !files.contains_key(parent)) {
                     return Err(refusal(404, "notFound"));
                 }
-                if self.refuses.borrow().contains(word(&sent, "name")) {
-                    return Err(refusal(400, "invalid"));
+                if let Some((status, reason)) = self.refuses.borrow().get(word(&sent, "name")) {
+                    return Err(refusal(*status, reason));
                 }
                 let id = word(&sent, "id");
                 if files.contains_key(id) {

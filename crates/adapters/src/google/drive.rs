@@ -49,6 +49,11 @@ struct Found {
     trashed: bool,
 }
 
+/// People may move what we made to a shared drive. Unasked, Google says that it is not there.
+fn shared(url: Url) -> Url {
+    url.query("supportsAllDrives", "true")
+}
+
 /// That what we write in is gone is an answer too.
 fn put(written: Written<IgnoredAny>) -> Written<Put> {
     match written {
@@ -72,7 +77,7 @@ impl GoogleDrive {
     }
 
     async fn create(&self, step: Step, access: &Secret, new: &New<'_>) -> Written<Put> {
-        let url = Url::fixed(FILES).query("fields", "id");
+        let url = shared(Url::fixed(FILES).query("fields", "id"));
         let Ok(request) = request(Method::Post, url, access).json(new) else {
             return Written::Not(changed(Service::GoogleDrive, step));
         };
@@ -112,6 +117,7 @@ impl Folder for GoogleDrive {
 
     async fn is_there(&self, folder: OurFolder<'_>) -> Result<bool, ServiceFault> {
         let url = Url::fixed(FILES).step(folder.id).query("fields", "trashed");
+        let url = shared(url);
         let ask = request(Method::Get, url, folder.access);
         match self.0.read::<Found>(LOOK, ask).await {
             Ok(found) => Ok(!found.trashed),
@@ -140,7 +146,7 @@ impl Folder for GoogleDrive {
 
     async fn fill(&self, access: &Secret, file: &str, table: &str) -> Written<Put> {
         let url = Url::fixed(UPLOAD).step(file).query("uploadType", "media");
-        let mut request = request(Method::Patch, url.query("fields", "id"), access);
+        let mut request = request(Method::Patch, shared(url.query("fields", "id")), access);
         request.body = Some(Body {
             content_type: TABLE,
             bytes: table.as_bytes().to_vec(),

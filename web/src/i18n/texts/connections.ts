@@ -59,7 +59,7 @@ export const connections = both<Texts>(
       google_calendar:
         'Your open classes in a Google calendar of their own, kept up to date by itself. Private sessions and names of clients never go there. It fills once your studio is live.',
       google_drive:
-        'A folder in your Google Drive with the money report of each month that is over, as a table that Excel and Google Sheets open. Only sums go there, never a client. Everyone who can open the folder sees them.',
+        'A folder in your Google Drive with the money report of each month that is over, as a table for Google Sheets or Excel. If several companies sell at your studios, the reports of all of them are there. Only sums go there, never a client. Everyone who can open the folder sees them.',
       mailchimp:
         'Clients who agreed to news, in the first audience of your account, with their name and language. Who unsubscribes there gets no more news from here either, and the other way round. It begins once your studio is live.',
     },
@@ -141,7 +141,7 @@ export const connections = both<Texts>(
       google_calendar:
         'Tus clases abiertas en un calendario de Google propio, que se mantiene al día solo. Las sesiones privadas y los nombres de clientes nunca van ahí. Se llena cuando tu estudio está en marcha.',
       google_drive:
-        'Una carpeta en tu Google Drive con el informe de dinero de cada mes terminado, como tabla que abren Excel y Google Sheets. Solo van sumas, nunca un cliente. Quien puede abrir la carpeta las ve.',
+        'Una carpeta en tu Google Drive con el informe de dinero de cada mes terminado, como tabla para Google Sheets o Excel. Si varias empresas venden en tus estudios, están los informes de todas. Solo van sumas, nunca un cliente. Quien puede abrir la carpeta las ve.',
       mailchimp:
         'Clientes que aceptaron recibir noticias, en la primera audiencia de tu cuenta, con su nombre e idioma. Quien se da de baja allí tampoco recibe más noticias desde aquí, y al revés. Empieza cuando tu estudio está en marcha.',
     },

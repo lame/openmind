@@ -1512,7 +1512,7 @@ CREATE TABLE folder_files (
   content_hash TEXT NOT NULL,               -- of what was sent. Empty until we know that it arrived
   is_final INTEGER NOT NULL CHECK (is_final IN (0,1)), -- it never changes again, or a person removed it there
   checked_at INTEGER NOT NULL,              -- when it was last compared with what we have here
-  refused_at INTEGER,                       -- this content was not taken. It is tried again hours later
+  refused_at INTEGER,                       -- it was not taken. It is tried again hours later
   PRIMARY KEY (connection_id, file_key)
 ) STRICT, WITHOUT ROWID;
 

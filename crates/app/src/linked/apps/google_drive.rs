@@ -3,7 +3,7 @@
 //!
 //! Only sums go there: never a client, or what one of them paid.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
 use jiff::civil::Date;
@@ -19,7 +19,7 @@ use openmind_ports::linked::{OurFolder, Put};
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::linked::{FolderFile, LinkRow};
 use openmind_ports::repos::{Ending, Repos};
-use openmind_ports::service::{FaultKind, ServiceFault, Written};
+use openmind_ports::service::{FaultKind, SafeCode, ServiceFault, Written};
 use sha2::{Digest, Sha256};
 
 use super::{ConnectedApp, Reached, Standing, Turn};
@@ -32,8 +32,19 @@ const MONTHS: i32 = 12;
 const FILES_AT_ONCE: usize = 6;
 /// Adding up a month reads all its entries, so one that can still change is looked at once a day.
 const LOOKS_EVERY: SignedDuration = SignedDuration::from_hours(24);
-/// What Google did not take is tried again after this, or when it changes.
+/// What Google did not take is tried again after this.
 const REFUSED_FOR: SignedDuration = SignedDuration::from_hours(6);
+
+/// Google says no with these for the whole account or the registered app. Any other no is about the
+/// one file.
+const ABOUT_ALL: [&str; 6] = [
+    "accessNotConfigured",
+    "accountDisabled",
+    "activeItemCreationLimitExceeded",
+    "dailyLimitExceeded",
+    "domainPolicy",
+    "storageQuotaExceeded",
+];
 
 /// Version 1.
 pub struct First;
@@ -68,14 +79,14 @@ fn need(file: Option<&FolderFile>, is_closed: bool, now: Timestamp) -> Need {
     let Some(file) = file else {
         return Need::Look;
     };
-    let is_refused = file
-        .refused_at
-        .is_some_and(|at| after(at, REFUSED_FOR) > now);
     if file.is_final {
-        Need::Nothing
-    } else if is_refused {
-        Need::Waits
-    } else if is_closed || after(file.checked_at, LOOKS_EVERY) <= now {
+        return Need::Nothing;
+    }
+    if let Some(at) = file.refused_at {
+        let is_over = after(at, REFUSED_FOR) <= now;
+        return if is_over { Need::Look } else { Need::Waits };
+    }
+    if is_closed || after(file.checked_at, LOOKS_EVERY) <= now {
         Need::Look
     } else {
         Need::Nothing
@@ -96,6 +107,23 @@ fn key(merchant: &Id<Merchant>, first: Date) -> String {
     format!("money/{merchant}/{}", first.strftime("%Y-%m"))
 }
 
+/// The months that got a table while they were open, and were closed only after they had left the
+/// last `MONTHS`. Each is written a last time.
+fn closed_late<'a>(
+    merchant: &'a Id<Merchant>,
+    closed: Option<Date>,
+    files: &'a BTreeMap<String, FolderFile>,
+) -> impl Iterator<Item = (Date, Date)> + 'a {
+    let begin = format!("money/{merchant}/");
+    let open = files.values().filter(|file| !file.is_final);
+    open.filter_map(move |file| {
+        let month = file.key.strip_prefix(&begin)?;
+        let first: Date = format!("{month}-01").parse().ok()?;
+        Some((first, first.last_of_month()))
+    })
+    .filter(move |(_, last)| closed.is_some_and(|closed| closed >= *last))
+}
+
 /// Which months to look at. It adds nothing up.
 fn todo(link: &Id<Connection>, repos: &dyn Repos, now: Timestamp) -> Result<Todo, DbFault> {
     let files = repos.folder_files().in_folder(link)?.into_iter();
@@ -103,7 +131,10 @@ fn todo(link: &Id<Connection>, repos: &dyn Repos, now: Timestamp) -> Result<Todo
     let mut todo = Todo::default();
     for merchant in repos.books().merchants()? {
         let closed = repos.books().closed_through(&merchant.id)?;
-        for (first, last) in months(merchant.zone.day(now)) {
+        let wanted: BTreeSet<_> = months(merchant.zone.day(now))
+            .chain(closed_late(&merchant.id, closed, &files))
+            .collect();
+        for (first, last) in wanted {
             let key = key(&merchant.id, first);
             let is_closed = closed.is_some_and(|closed| closed >= last);
             let file = files.remove(&key);
@@ -147,15 +178,18 @@ fn sum(lines: &[(String, Cents)]) -> Result<Cents, DbFault> {
     Cents::sum(lines.iter().map(|(_, amount)| *amount)).map_err(|_| DbFault::TooLarge)
 }
 
-/// The report as a table, and the name of its file. `None` for a month in which nothing happened.
+/// The report as a table, and the name of its file. `None` for a month without any entry.
 fn written(report: &Report, repos: &dyn Repos) -> Result<Option<(String, String)>, DbFault> {
     let books = repos.books();
     let merchant = &report.merchant;
-    let earned = books.totals(&merchant.id, Some(report.first), report.last)?;
-    let company = repos.company().get()?;
-    let Some(company) = company.filter(|_| !earned.is_empty()) else {
+    // Entries that add up to nothing are entries: what stood in the table before is wrong now.
+    if !books.has_entries(&merchant.id, report.first, report.last)? {
+        return Ok(None);
+    }
+    let Some(company) = repos.company().get()? else {
         return Ok(None);
     };
+    let earned = books.totals(&merchant.id, Some(report.first), report.last)?;
     let standing = books.totals(&merchant.id, None, report.last)?;
     let language = language(&company.default_locale);
     let words = books_words(language);
@@ -284,6 +318,11 @@ async fn send(
     })
 }
 
+fn is_about_one(fault: &ServiceFault) -> bool {
+    let code = fault.code.as_ref().map_or("", SafeCode::as_str);
+    fault.kind == FaultKind::Refused && !ABOUT_ALL.contains(&code)
+}
+
 async fn take(
     report: &Report,
     folder: OurFolder<'_>,
@@ -325,7 +364,7 @@ async fn take(
             }
             Ok(Put::PlaceGone) => return Ok(Ok(Put::PlaceGone)),
             // Something about this one file. It must not keep the others waiting.
-            Err(fault) if fault.kind == FaultKind::Refused && fault.status == Some(400) => {
+            Err(fault) if is_about_one(&fault) => {
                 file.file = sent.file;
                 file.is_final = false;
                 file.refused_at = Some(now);
