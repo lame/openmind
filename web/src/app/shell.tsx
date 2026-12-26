@@ -5,6 +5,7 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { can, useMe } from '../parts/me.ts';
 import { Branded } from './branded.tsx';
+import { useLiveUpdates } from './live-updates.ts';
 import style from './shell.module.css';
 
 /** Leads to what someone proposed, while it waits for an answer. */
@@ -36,6 +37,7 @@ function Menu() {
 export function Shell() {
   const messages = useMessages();
   const navigate = useNavigate();
+  useLiveUpdates();
   const { outcome } = useRead('/api/instance');
   return (
     <Branded color={outcome?.type === 'ok' ? outcome.value.brand.color : undefined}>

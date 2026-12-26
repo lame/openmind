@@ -52,6 +52,8 @@ const device: Platform = {
   },
   kept: keeper(),
   leave: () => undefined,
+  listen: () => () => undefined,
+  chance: () => 0,
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };

@@ -379,8 +379,22 @@ impl DomainEvent {
     }
 }
 
+/// A kept event, as far as live updates need it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Happened {
+    pub seq: i64,
+    pub kind: String,
+    pub subject_kind: String,
+    pub subject_id: String,
+    /// The sign-in it is about, if it is about one.
+    pub session: Option<String>,
+}
+
 pub trait EventRepo {
     fn add(&self, event: &DomainEvent, by: &Actor, at: Timestamp) -> Result<(), DbFault>;
+    /// The number of the last one, or 0.
+    fn newest(&self) -> Result<i64, DbFault>;
+    fn since(&self, seq: i64) -> Result<Vec<Happened>, DbFault>;
 }
 
 /// The proof that a command ran, and its answer, for when the same request comes again.

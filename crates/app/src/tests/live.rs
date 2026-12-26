@@ -1,0 +1,76 @@
+//! Who hears that something changed.
+
+use openmind_contract::tags::CreateTag;
+use openmind_core::id::{AuthSession, Person};
+
+use super::office::{ANA, BO, CY, Office};
+use super::*;
+use crate::live::{News, newest, news, topics};
+
+fn heard_by(role: Option<Role>) -> Vec<String> {
+    let roles = role.map(|role| RoleAt {
+        role: HeldRole::Named(role),
+        at: Scope::Company,
+    });
+    let actor = Actor::Person {
+        id: id(BO),
+        roles: roles.into_iter().collect(),
+        strength: Strength::Usual,
+    };
+    let session = id::<AuthSession>(1);
+    let mut heard = topics(&actor, Some(&session)).unwrap();
+    assert_eq!(heard.remove(0), format!("person:{}", id::<Person>(BO)));
+    assert_eq!(heard.remove(0), format!("session:{session}"));
+    heard
+}
+
+fn since(office: &Office, seq: i64) -> News {
+    news(&office.studio.store, seq).unwrap()
+}
+
+#[test]
+fn everyone_hears_only_of_what_they_may_see() {
+    let nothing: [&str; 0] = [];
+    assert_eq!(heard_by(None), nothing);
+    assert_eq!(heard_by(Some(Role::Bookkeeper)), ["office"]);
+    assert_eq!(heard_by(Some(Role::Instructor)), ["office", "schedule"]);
+    let desk = ["office", "schedule", "people"];
+    assert_eq!(heard_by(Some(Role::FrontDesk)), desk);
+    assert_eq!(topics(&Actor::Visitor, None), None);
+}
+
+#[test]
+fn a_change_is_told_once() {
+    let office = Office::open();
+    let before = newest(&office.studio.store).unwrap();
+    assert!(office.act(ANA, &CreateTag::example()).is_ok());
+    let first = since(&office, before);
+    assert_eq!(first.tell, ["office".to_owned()].into());
+    assert_eq!(first.close, [].into());
+    assert_eq!(newest(&office.studio.store), Ok(first.seq));
+    let again = since(&office, first.seq);
+    assert_eq!((again.tell, again.seq), ([].into(), first.seq));
+}
+
+#[test]
+fn who_gets_a_role_comes_in_again() {
+    let office = Office::open();
+    let before = newest(&office.studio.store).unwrap();
+    assert!(office.give(ANA, CY, Role::Manager, None).is_ok());
+    let cy = format!("person:{}", id::<Person>(CY));
+    let news = since(&office, before);
+    assert_eq!(news.close, [cy.clone()].into());
+    assert_eq!(news.tell, [cy, "people".to_owned()].into());
+}
+
+#[test]
+fn a_device_that_is_signed_out_hears_no_more() {
+    let office = Office::open();
+    office.studio.script(
+        "INSERT INTO events (kind, subject_kind, subject_id, actor_kind, event_json, at) VALUES
+           ('SessionEnded', 'person', 'per_1', 'person', '{\"session\":\"aus_1\",\"v\":1}', 0)",
+    );
+    let news = since(&office, 0);
+    assert_eq!(news.close, ["session:aus_1".to_owned()].into());
+    assert_eq!(news.tell, [].into());
+}

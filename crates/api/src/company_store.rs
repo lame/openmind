@@ -1,5 +1,6 @@
 //! The one Durable Object of a company. Its database is the authority for everything.
 
+use std::cell::Cell;
 use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
@@ -11,6 +12,7 @@ use openmind_app::action::{Ask, Secrets};
 use openmind_app::before::Services;
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
+use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
@@ -23,7 +25,8 @@ use openmind_ports::database::DbFault;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use worker::{
-    DurableObject, Env, Method, Request, Response, Result, State, durable_object, wasm_bindgen,
+    DurableObject, Env, Method, Request, Response, Result, State, WebSocket,
+    WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
 };
 
 use crate::caller::{Brought, read};
@@ -32,6 +35,8 @@ use crate::{routes, settings};
 
 /// After a failure that has no better time.
 const TRY_AGAIN: Duration = Duration::from_secs(60);
+/// A code of our own for a closed WebSocket: what this page may hear of has changed.
+const COME_AGAIN: u16 = 4000;
 
 #[durable_object]
 pub struct CompanyStore {
@@ -43,6 +48,9 @@ pub struct CompanyStore {
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
+    /// The last event that the listeners know of. Every change goes through this object, so what
+    /// is there when it wakes was told before it slept.
+    told: Cell<i64>,
 }
 
 impl fmt::Debug for CompanyStore {
@@ -56,7 +64,10 @@ impl DurableObject for CompanyStore {
         let database = DurableDatabase::of(&state);
         let store = migrations::migrate(&database, migrations::ALL, WorkerClock.now())
             .map(|_| SqlStore(database));
+        let newest = store.as_ref().ok().map(|store| live::newest(store));
+        let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
+            told,
             state,
             store,
             secrets: settings::secrets(&env),
@@ -100,12 +111,74 @@ impl DurableObject for CompanyStore {
                 worker::console_error!("{part}: {fault}");
             }
         }
+        self.tell(store);
         self.wake_at(later.and_then(|later| Ok(next?.min(later))))
             .await
+    }
+
+    /// Nobody has anything to say here. Without this, the platform would log a fault.
+    async fn websocket_message(
+        &self,
+        _socket: WebSocket,
+        _message: WebSocketIncomingMessage,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    async fn websocket_close(
+        &self,
+        _socket: WebSocket,
+        _code: usize,
+        _reason: String,
+        _was_clean: bool,
+    ) -> Result<()> {
+        Ok(())
     }
 }
 
 impl CompanyStore {
+    /// Tells whoever listens that something changed. A listener that is gone hears nothing, and
+    /// reads again when it comes back.
+    fn tell(&self, store: &SqlStore<DurableDatabase>) {
+        let news = match live::news(store, self.told.get()) {
+            Ok(news) => news,
+            Err(fault) => {
+                worker::console_error!("live updates: {fault}");
+                return;
+            }
+        };
+        self.told.set(news.seq);
+        for socket in self.state.get_websockets() {
+            let tags = self.state.get_tags(&socket);
+            if tags.iter().any(|tag| news.close.contains(tag)) {
+                socket.close(Some(COME_AGAIN), Some("come in again")).ok();
+            } else if tags.iter().any(|tag| news.tell.contains(tag)) {
+                socket.send_with_str(news.seq.to_string()).ok();
+            }
+        }
+    }
+
+    /// Lets a page of ours listen. Its first message is where things stand, so a page that comes
+    /// back knows whether it missed something.
+    fn listen(&self, ask: &Ask<'_>, request: &Request, origin: &str) -> Result<Response> {
+        let headers = request.headers();
+        // A page of another site could open this with the reader's cookie.
+        if headers.get("Origin")?.as_deref() != Some(origin) {
+            return routes::problem(ProblemCode::NotAllowed);
+        }
+        let Some(topics) = live::topics(ask.actor, ask.session) else {
+            return routes::problem(ProblemCode::NeedsSignIn);
+        };
+        if headers.get("Upgrade")?.as_deref() != Some("websocket") {
+            return routes::problem(ProblemCode::UnreadableRequest);
+        }
+        let pair = WebSocketPair::new()?;
+        let topics: Vec<_> = topics.iter().map(String::as_str).collect();
+        self.state.accept_websocket_with_tags(&pair.server, &topics);
+        pair.server.send_with_str(self.told.get().to_string())?;
+        Response::from_websocket(pair.client)
+    }
+
     async fn answer(
         &self,
         store: &SqlStore<DurableDatabase>,
@@ -132,6 +205,9 @@ impl CompanyStore {
             }
         };
         let ask = ask(&who, now, &origin, secrets);
+        if request.path() == "/api/v1/live-updates" {
+            return self.listen(&ask, &request, &origin);
+        }
         let changes = request.method() == Method::Post;
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
@@ -145,6 +221,7 @@ impl CompanyStore {
             routes::act(store, services, &ask, request).await
         };
         if changes {
+            self.tell(store);
             self.wake_at(effects::due(self.outside(store, secrets)))
                 .await?;
         }

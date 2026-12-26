@@ -75,7 +75,7 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 | Settings | company S company.edit! · connections: start, finish, test, switch on, remove S connections.edit! |
 | Import | runs, mappings, rows, apply, cut over, undo S import.run! |
 | Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · backups S upkeep.act! |
-| Live updates | `POST /live-updates/ticket` C · `GET /live-updates` (WebSocket) C, S |
+| Live updates | `GET /live-updates` (WebSocket) C, S · `POST /live-updates/ticket` C, with the phone apps |
 | Webhooks in | `POST /hooks/{connection_id}` checked by signature, outside `/api/v1` |
 
 ## Roles

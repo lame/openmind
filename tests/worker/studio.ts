@@ -31,6 +31,8 @@ function codeNow(secret: string): string {
 
 export interface Owner {
   readonly origin: string;
+  /** That of the owner's browser. */
+  readonly cookie: () => string;
   /** Reads as the owner does in a browser. */
   readonly get: (path: string) => Promise<unknown>;
   readonly post: (path: string, input: object) => Promise<unknown>;
@@ -69,5 +71,5 @@ export async function openStudio(server: TestHarness): Promise<Owner> {
   });
   const app = await post('/api/v1/auth/authenticator/start', {});
   await post('/api/v1/auth/authenticator/confirm', { code: codeNow(textAt(app, 'secret')) });
-  return { origin, get, post };
+  return { origin, cookie: () => cookie, get, post };
 }

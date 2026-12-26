@@ -1,5 +1,6 @@
 import type { Schemas } from '../api/client.ts';
 import { toBytes, toText } from '../domain/bytes.ts';
+import { listen } from './listen.ts';
 import type { NewPasskey, Platform } from './platform.ts';
 
 const known = (ids: readonly string[]): PublicKeyCredentialDescriptor[] =>
@@ -68,6 +69,9 @@ async function make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | nu
       };
 }
 
+// eslint-disable-next-line no-restricted-syntax -- the one place where chance comes in
+const chance = () => Math.random();
+
 export const browser: Platform = {
   passkeys: { works: 'PublicKeyCredential' in window, use, make },
   kept: {
@@ -83,6 +87,8 @@ export const browser: Platform = {
   leave: (address) => {
     window.location.assign(address);
   },
+  listen: (onChange) => listen(onChange, chance),
+  chance,
   // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in
   now: () => new Date(),
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

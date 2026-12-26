@@ -14,6 +14,7 @@ mod form;
 pub mod instructors;
 pub mod jobs;
 pub mod levels;
+pub mod live;
 pub mod marketing;
 pub mod mcp;
 pub mod me;
