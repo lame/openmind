@@ -8,7 +8,8 @@ import { ChoicesField } from '../../parts/form.tsx';
 import { canFor, type Me, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { type Channel, channelName } from './facts.ts';
-import { KINDS, PostFields, readBody, readKind } from './post-fields.tsx';
+import { PostFields } from './post-fields.tsx';
+import { KINDS, readBody, readKind } from './said.ts';
 
 interface WriteFacts {
   /** What it is made from. Its note is where the text begins. */

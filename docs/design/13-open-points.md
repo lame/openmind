@@ -75,6 +75,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | TikTok, YouTube, Threads, Pinterest, LinkedIn, Google Business: access, audits | The hub plans and reminds; a person posts | M8 |
 | Cloudflare R2 keeps and gives pictures. Tried with Cloudflare's own local program, not at Cloudflare | An S3 bucket behind the same port | M8 |
 | The limits in `core::social`: length of texts, seconds of video, number of pictures, posts in a day. They come from search summaries of 2026-12-26; where two pages differ, the smaller one is used | One table changes | Before each network's adapter |
+| How each network shows a post, `Look` in `core::social`: the letters before "more", and the shapes of pictures. They come from guides by others of 2026, as the networks publish little. Least sure: 80 letters at Google Business (one source), how Pinterest and YouTube show a text in the feed, and the shapes at Threads and LinkedIn | One table changes; the preview says that it is only rough | When a real account exists: post once at each network and compare |
 | Whether keeping the campaign tags in a browser tab until sign-in needs consent somewhere, such as in the EU. They hold no id, and are gone with the tab | They are kept only after consent there | Before the first studio in the EU |
 | Meta: scopes, daily limit of posts, reel rules, comments | Fewer post kinds | M8 |
 | Resend and Twilio: terms, prices, sender registration | Another provider behind the same port | M2, M8 |

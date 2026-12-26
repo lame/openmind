@@ -86,6 +86,10 @@ export const idea: Schemas['IdeaInfo'] = {
 
 const limit = (most: number, counting: Schemas['Counting']) => ({ most, counting });
 
+const LOOKS: Readonly<Partial<Record<Schemas['Network'], Schemas['Look']>>> = {
+  tiktok: { letters_shown: null, frame: { type: 'screen', width: 56 } },
+};
+
 const network = (name: Schemas['Network'], most: number): Schemas['NetworkInfo'] => ({
   network: name,
   rules: {
@@ -95,6 +99,10 @@ const network = (name: Schemas['Network'], most: number): Schemas['NetworkInfo']
         title: { optional: limit(10, 'characters') },
         text: limit(most, 'emoji_as_bytes'),
         media: { kinds: 'pictures', least: 1, most: 1, least_seconds: 0, most_seconds: 0 },
+        look: LOOKS[name] ?? {
+          letters_shown: 12,
+          frame: { type: 'feed', narrowest: 80, widest: 100 },
+        },
       },
     ],
     links: 'only_in_profile',

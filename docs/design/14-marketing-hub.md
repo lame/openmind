@@ -24,7 +24,7 @@ One place to plan, make, approve, publish and measure. It does the work of Buffe
 ```rust
 /// Data, not code: the composer, the check before a post is planned and the agent tools all read it.
 pub struct NetworkRules {
-    pub kinds: &'static [KindRule],            // for each kind: title, length of the text, number and seconds of media
+    pub kinds: &'static [KindRule],            // for each kind: title, length of the text, number and seconds of media, look
     pub links: LinkRule,                       // clickable, or only in the profile
     pub most_hashtags: Option<u8>, pub most_mentions: Option<u8>,
     pub posts_in_24h: Option<u16>,
@@ -75,12 +75,13 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **A plan** has a page of its own: its result beside its goal, by where its links stand; the links, each with a QR code; and its posts.
 - **Plans** and **Ideas** are lists. A post can be written straight from an idea: it begins with the note, and keeps the plan.
 - While someone writes, the letters, hashtags and mentions are counted for each network that was picked. `web/src/domain/letters.ts` counts as `core::social` does, and the server checks again.
+- **How it will look** opens under a post, while it is written and when it is read: for each place it goes to, the text up to "more", and the pictures in the shape that network gives them. It says when a picture is cut at the edges, and when an address cannot be tapped. What each network shows is data beside its limits (`Look` in `core::social`), so agents read it too. Nothing is refused because of it.
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
 Removing a channel cancels its drafts and what did not go out. Its posting times count as a change of the channel, so two people can't overwrite each other's.
 
-Still to come: a preview of each network, and a picture of a QR code to download.
+Still to come: a picture of a QR code to download.
 
 ## Pictures
 
