@@ -12,11 +12,13 @@ function Step({
   work,
   label,
   why,
+  more,
 }: {
   known: Import;
   work: Schemas['ImportWork'];
   label: string;
   why: string;
+  more?: string | undefined;
 }) {
   return (
     <OpenForm label={label}>
@@ -29,6 +31,11 @@ function Step({
           more={cancel}
         >
           <Note>{why}</Note>
+          {more !== undefined && (
+            <Note>
+              <strong>{more}</strong>
+            </Note>
+          )}
         </ActForm>
       )}
     </OpenForm>
@@ -38,10 +45,15 @@ function Step({
 /** What can be done with what was read. */
 export function GoOn({ known }: { known: Import }) {
   const texts = useMessages().importPage;
+  const undo = <Step known={known} work="undo" label={texts.undo} why={texts.undoWhy} />;
   if (known.busy != null) {
-    return null;
+    // A step that does not work must not keep anyone here.
+    const isStuck = known.fault != null && known.busy !== 'undoing';
+    return isStuck && <Section title={texts.next}>{undo}</Section>;
   }
   const isHere = known.state === 'applied';
+  const gone = known.counts.filter(({ verdict }) => verdict === 'gone');
+  const goes = gone.reduce((sum, { rows }) => sum + rows, 0);
   return (
     <Section title={texts.next}>
       <Row>
@@ -51,10 +63,11 @@ export function GoOn({ known }: { known: Import }) {
             work="apply"
             label={isHere ? texts.applyAgain : texts.apply}
             why={texts.applyWhy}
+            more={goes > 0 ? texts.applyTakes(goes) : undefined}
           />
         )}
         {isHere && <ChangeOver known={known} />}
-        <Step known={known} work="undo" label={texts.undo} why={texts.undoWhy} />
+        {undo}
       </Row>
     </Section>
   );

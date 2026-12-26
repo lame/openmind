@@ -149,10 +149,11 @@ impl Record {
     }
 
     /// What the other system calls it, or a name made of what does not change about it. Such a name
-    /// begins with `~`, and two rows can have the same.
+    /// begins with `~`, and two rows can have the same. The code of a gift card is money, so its row
+    /// is called by a hash of it.
     pub fn outside_id(&self, part: ImportPart) -> String {
         let (own, about) = identity(part);
-        if let Some(id) = self.text(own) {
+        if let Some(id) = self.text(own).filter(|_| part != ImportPart::GiftCards) {
             return id.to_owned();
         }
         let about = about
@@ -271,7 +272,7 @@ fn identity(part: ImportPart) -> (Field, &'static [Field]) {
             &[F::Email, F::FullName, F::GivenName, F::FamilyName],
         ),
         ImportPart::Credit | ImportPart::SavedCards => (F::PersonId, &[F::Email]),
-        ImportPart::GiftCards => (F::GiftCode, &[]),
+        ImportPart::GiftCards => (F::GiftCode, &[F::GiftCode]),
         ImportPart::Passes => (
             F::PassId,
             &[F::PersonId, F::Email, F::Product, F::BoughtOn, F::StartsOn],

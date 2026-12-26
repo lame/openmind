@@ -144,10 +144,19 @@ impl Reader<'_> {
     }
 }
 
-/// Files from Windows are often not UTF-8. Its own signs stand for the same in Latin-1.
+/// Where Windows-1252 has signs of its own, from 0x80 on. The five that it leaves out stay blank.
+const OF_WINDOWS: &str = "\u{20ac}\u{fffd}\u{201a}\u{192}\u{201e}\u{2026}\u{2020}\u{2021}\u{2c6}\u{2030}\u{160}\u{2039}\u{152}\u{fffd}\u{17d}\u{fffd}\u{fffd}\u{2018}\u{2019}\u{201c}\u{201d}\u{2022}\u{2013}\u{2014}\u{2dc}\u{2122}\u{161}\u{203a}\u{153}\u{fffd}\u{17e}\u{178}";
+
+fn of_windows(byte: u8) -> char {
+    let own = byte.checked_sub(0x80).map(usize::from);
+    let own = own.and_then(|place| OF_WINDOWS.chars().nth(place));
+    own.unwrap_or(char::from(byte))
+}
+
+/// Files from Windows are often not UTF-8.
 fn text(cell: Vec<u8>) -> String {
     let text = String::from_utf8(cell)
-        .unwrap_or_else(|wrong| wrong.as_bytes().iter().copied().map(char::from).collect());
+        .unwrap_or_else(|wrong| wrong.as_bytes().iter().copied().map(of_windows).collect());
     text.trim().to_owned()
 }
 
@@ -247,6 +256,13 @@ mod tests {
                 vec!["Bo", ""],
             ]
         );
+    }
+
+    #[test]
+    fn a_file_from_windows_keeps_its_signs() {
+        let bytes = b"Name,Price\nZo\xeb O\x92Hara,\x8020\n";
+        let read = rows(bytes, b',', 10, Rest::None).unwrap().rows;
+        assert_eq!(read[1], ["Zo\u{eb} O\u{2019}Hara", "\u{20ac}20"]);
     }
 
     #[test]

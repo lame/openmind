@@ -33,7 +33,7 @@ A third reader takes our own CSV templates. It is the way in for every other pla
 
 **A verdict** says what becomes of a row: it is made, linked, changed, the same, gone, left out, over, or a problem.
 
-`import_rows` holds the translated record. The files stay in the private bucket and are deleted 60 days after cut-over, and what the rows say with them. A round without a file about something leaves the rows about it as they were.
+`import_rows` holds the translated record. The files stay in the private bucket and are deleted 60 days after cut-over, and what the rows say with them, but not before a person let the first bills go out. A round without a file about something leaves the rows about it as they were.
 
 ## Two kinds of data
 
@@ -45,8 +45,8 @@ First-visit, last-visit and visit counts look at both, so "new client" offers ar
 
 ## Matching
 
-- The number of the old system is the first test: a record seen before is updated, never doubled. A file without numbers gets a name made of what does not change about the row, so the same row read again is found again. Two equal rows are one, but for passes and past sales, where someone can have two of the same.
-- A new person is linked to an existing one only on a verified same email **and** a matching name. Same email with another name is usually a family, so it becomes a second person who shares the address. The one with the most recent visit gets the sign-in; staff can change it.
+- The number of the old system is the first test: a record seen before is updated, never doubled. A file without numbers gets a name made of what does not change about the row, so the same row read again is found again. Two equal rows are one, but for passes and past sales, where someone can have two of the same. More than 200 of them are a mistake for a person to look at. A gift card is called by a hash of its code, because the code is money.
+- A new person is linked to an existing one only on a verified same email **and** a matching name. Same email with another name is usually a family, so it becomes a second person who shares the address. The one with the most recent visit gets the sign-in: each is added a moment after the one before, in that order. Staff can change it. A past visit that names only the shared address goes to nobody.
 - Someone who may be the same but has another email is never joined automatically.
 - Old staff names map to people, old pricing options to products, and old class types to services in `import_names`. We suggest matches by name. A person decides each one.
 - A Mindbody pricing option with no match can be turned into a product that is not on sale, so an old pass keeps working exactly as sold.
@@ -62,22 +62,24 @@ A merchant has one import, from before it takes bookings until it is live. It go
 | **The next round** | Reads newer files, as often as wanted. In `shadow` the old system is right: balances and new bookings replace ours, and what is no longer there is taken away | Overwrite what staff changed here; such a row says so and ours stays |
 | **Change over** | In one transaction: the merchant becomes `live`, and the opening entry is posted | Start while something differs that nobody signed for |
 
+**What a newer file does to the older.** A row that is not there any more, a class that is called off and the bookings of that class are taken away. The report counts them on their own, and the button says so before it does it. A column that is missing says nothing, so a list of clients without phone numbers takes no number away; an empty cell does. A row that has a problem now leaves what came over before as it was, and so does a private session whose new time is taken.
+
 What an import made stays marked as made. A second round over the same files changes nothing, and a test holds it to that.
 
 **Nobody gets a message by accident.** Before the switch, `shadow` blocks it. After the switch, `due_messages` looks only at things that happened after `live_from_at`: an imported booking gets its reminder, but no confirmation, welcome or "we miss you" is sent for the past. The studio sends the "we have moved" message itself.
 
-**Imported bookings know what paid for them.** For each pass, the new entitlement gets `uses_granted` = uses left plus the future bookings it already paid for, and one use row for each of those bookings. So a later cancel gives the use back to the right pass. Whether the old system had already taken those uses off is a fact of each source, `FutureUses::AlreadyTaken` or `NotYet`, suggested by the source and confirmed by a person, until real samples prove it **[check]**. If the source does not say which pass paid, our own choice rule picks one, and the report lists the row as `assumed`. A visit that no pass pays for is listed too, because nobody can tell from a file whether it was paid in another way. A private session of that kind gets a bill afterwards, if its option is paid that way (section 18), so staff look at the list before the change.
+**Imported bookings know what paid for them.** For each pass, the new entitlement gets `uses_granted` = uses left plus the future bookings it already paid for, and one use row for each of those bookings. So a later cancel gives the use back to the right pass. Whether the old system had already taken those uses off is a fact of each source, `FutureUses::AlreadyTaken` or `NotYet`, suggested by the source and confirmed by a person, until real samples prove it **[check]**. Visits are given back only to a pass that the import made, or to the paid month of a membership that it made: a pass that staff made here, or a month to come, had nothing taken off. If the source does not say which pass paid, our own choice rule picks one, and the report lists the row as `assumed`. A visit that no pass pays for is listed too, because nobody can tell from a file whether it was paid in another way. A private session of that kind gets a bill afterwards, if its option is paid that way (section 18), so staff look at the list before the change.
 
 **The books open at the switch,** not at Apply. So catch-up can change balances freely without correcting entries. Before the switch there are none.
 
 **Nobody is charged twice.** At cut-over:
 
-1. The studio turns off autopay in the old system and confirms it here, with the date. We cannot see or do this for them. Without that date, nobody with members changes over.
+1. The studio turns off autopay in the old system and confirms it here, with the first day on which nobody is charged there. That is today, or tomorrow when it charged this morning. We cannot see or do this for them. Without that date, nobody with members changes over.
 2. Every membership comes over on hold, so nothing is charged by itself.
 3. The first Openmind period starts at the old next billing day. A day that has passed already is a problem on that row, for a person to look at.
 4. On the first billing morning, the owner lets the bills go out. Until then all wait. After that it runs by itself.
 
-A member on a break comes over on that break, with the days they have paid for already. If no paid day is left, the first bill is on the day the break ends, and that day becomes the billing day. A member who has not paid comes over as past due and is never charged by itself.
+A member on a break comes over on that break, with the days they have paid for already. If no paid day is left, the first bill is on the day the break ends, and that day becomes the billing day. A member who has not paid comes over as past due, without paid days, and is never charged by itself. A member who ended with days left but without a last day is a problem for a person to look at.
 
 **Money a client owes** does not come over. The row says `owed`, and the report shows the difference.
 
@@ -111,7 +113,9 @@ Not in it yet: the value of passes by product, and each full class compared by n
 
 ## Going back
 
-Until cut-over, one button removes what the import made, with its files, and puts the merchant back to `setup`. What staff made stays. Someone who was brought over but is needed meanwhile, such as for a form they signed, is archived. Tags, and details added to a client who was here before, stay too. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
+A step is saved together with what comes after it, so one that was cut short is done again and never twice. If a step never works, the page says so and the button to go back still does.
+
+Until cut-over, one button removes what the import made, with its files, and puts the merchant back to `setup`. What staff made stays. A class that staff put a client in stays too. Someone who was brought over but is needed meanwhile, such as for a form they signed, is archived. Tags, and details added to a client who was here before, stay too. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
 
 ## Size and pace
 

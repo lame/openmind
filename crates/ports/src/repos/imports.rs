@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::contact::Email;
-use openmind_core::id::{Id, Import, Membership, Merchant, Person, StoredFile, Studio};
+use openmind_core::id::{Id, Import, Membership, Merchant, Pass, Person, StoredFile, Studio};
 use openmind_core::import::plan::{Compared, Count, Head, ImportState, Layout, SignedOff, Step};
 use openmind_core::import::record::Record;
 use openmind_core::import::{
@@ -226,6 +226,11 @@ pub trait ImportRepo {
 
     /// Whoever has this address and still comes.
     fn who_has(&self, email: &Email) -> Result<Vec<Known>, DbFault>;
+    /// When the last of them was added.
+    fn last_with(&self, email: &Email) -> Result<Option<Timestamp>, DbFault>;
+    /// Whether the visits of this pass are those that the old system says are left: the import made
+    /// it, or it is of the paid days of a membership that the import made.
+    fn is_as_said(&self, import: &Id<Import>, pass: &Id<Pass>) -> Result<bool, DbFault>;
     /// Removes what the import made of a row. Fails when something of ours needs it.
     fn remove_ours(&self, part: ImportPart, our_id: &str) -> Result<(), DbFault>;
     /// Removes what was made for a name. Fails when something of ours needs it.

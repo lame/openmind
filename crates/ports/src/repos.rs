@@ -26,6 +26,7 @@ use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
 use openmind_core::time_card::WeekState;
+use openmind_core::variable::Variable;
 use openmind_core::zone::Zone;
 use serde::Serialize;
 
@@ -56,6 +57,8 @@ pub mod discounts;
 pub mod experiments;
 pub mod factors;
 pub mod feeds;
+pub mod flag_plans;
+pub mod flags;
 pub mod forms;
 pub mod gift_cards;
 pub mod homes;
@@ -83,6 +86,7 @@ pub mod standing;
 pub mod tags;
 pub mod team;
 pub mod time_cards;
+pub mod variables;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
@@ -106,6 +110,8 @@ use discounts::DiscountRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
+use flag_plans::FlagPlanRepo;
+use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
 use homes::HomeRepo;
@@ -133,6 +139,7 @@ use standing::StandingRepo;
 use tags::TagRepo;
 use team::TeamRepo;
 use time_cards::TimeCardRepo;
+use variables::VariableRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -189,6 +196,8 @@ pub trait Repos {
     fn levels(&self) -> &dyn LevelRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
+    fn flags(&self) -> &dyn FlagRepo;
+    fn flag_plans(&self) -> &dyn FlagPlanRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -211,6 +220,7 @@ pub trait Repos {
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
+    fn variables(&self) -> &dyn VariableRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
     fn aside(&self, work: Work<'_, ()>) -> Result<(), DbFault>;
@@ -290,6 +300,14 @@ pub enum DomainEvent {
     SignInProviderRemoved {
         provider: Provider,
     },
+    /// Set or removed. The value itself stands nowhere here.
+    VariableChanged {
+        variable: Variable,
+        /// Such as `test/pr-12`.
+        place: String,
+    },
+    /// Made or taken away.
+    TestKeyChanged,
     CardAccountMoved {
         merchant: Id<Merchant>,
         to: AccountState,
@@ -543,6 +561,13 @@ pub enum DomainEvent {
     SiteRemoved {
         site: Id<Site>,
     },
+    /// The flag itself, or how it decides somewhere.
+    FlagChanged {
+        flag: String,
+    },
+    FlagSegmentChanged {
+        segment: String,
+    },
     ExperimentChanged {
         experiment: Id<Experiment>,
         state: ExperimentState,
@@ -679,6 +704,8 @@ impl DomainEvent {
             short_link code: ShortLinkChanged;
             feed feed: FeedChanged;
             site site: SiteChanged | SiteRemoved;
+            flag flag: FlagChanged;
+            flag_segment segment: FlagSegmentChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;
@@ -693,7 +720,8 @@ impl DomainEvent {
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
-            | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)
+            | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
+            | VariableChanged | TestKeyChanged)
     }
 }
 

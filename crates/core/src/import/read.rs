@@ -44,6 +44,8 @@ pub struct Moment {
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
+/// Such as `USD`.
+const LONGEST_CURRENCY: usize = 3;
 /// Two digits below this are of our century.
 const CENTURY: i16 = 2000;
 
@@ -163,6 +165,31 @@ pub fn moment(text: &str, order: DayOrder, zone: &Zone) -> Option<Moment> {
     })
 }
 
+/// A day that has no time of its own. Written as midnight it is the day it names, wherever that
+/// midnight was.
+pub fn day(text: &str, order: DayOrder, zone: &Zone) -> Option<Date> {
+    let moment = moment(text, order, zone)?;
+    let named = split_day(text, order).filter(|(_, rest)| {
+        let clock = rest.trim_start_matches(['T', ' ']);
+        clock.starts_with("00:00")
+    });
+    Some(named.map_or(moment.day, |(day, _)| day))
+}
+
+/// Nobody is born in the future: `3/14/90` is of the century before. A year of four digits that
+/// has not come yet is a mistake.
+pub fn birthday(text: &str, day: Date, today: Date) -> Option<Date> {
+    if day <= today {
+        return Some(day);
+    }
+    let mut numbers = text.split(|letter: char| !letter.is_ascii_digit());
+    if numbers.any(|number| number.len() == 4) {
+        return None;
+    }
+    let year = day.year().checked_sub(100)?;
+    Date::new(year, day.month(), day.day()).ok()
+}
+
 /// The order that all of these days can be read in. `None` when none of them tells.
 pub fn day_order<'a>(texts: impl IntoIterator<Item = &'a str>) -> Option<DayOrder> {
     let can = |text: &str, order| split_day(text, order).is_some();
@@ -213,38 +240,44 @@ pub fn amount(text: &str, decimals: DecimalSign) -> Option<Cents> {
     };
     let plain = digits(text, decimals)?;
     let plain = plain.strip_suffix('.').unwrap_or(&plain);
-    let padded = if plain.starts_with('.') {
-        format!("0{plain}")
-    } else {
-        plain.to_owned()
+    let padded = match plain.strip_prefix("-.").or(plain.strip_prefix('.')) {
+        Some(rest) if plain.starts_with('-') => format!("-0.{rest}"),
+        Some(rest) => format!("0.{rest}"),
+        None => plain.to_owned(),
     };
     let cents: Cents = padded.parse().ok()?;
     Some(if is_negative { cents.negated() } else { cents })
 }
 
-/// The digits, with a point before the decimals and without all other signs of an amount.
+/// The digits, with a point before the decimals. The currency may stand before or after them, and
+/// nothing else between them: `2 for 50` and `1e5` are no amounts.
 fn digits(text: &str, decimals: DecimalSign) -> Option<String> {
     let (decimal, group) = match decimals {
         DecimalSign::Point => ('.', ','),
         DecimalSign::Comma => (',', '.'),
     };
-    let is_passed_over = |letter: char| {
-        letter == group
-            || letter.is_whitespace()
-            || letter.is_alphabetic()
-            || "'$€£¥".contains(letter)
-    };
-    let mut plain = String::new();
-    for letter in text.chars() {
-        if letter == decimal {
-            plain.push('.');
-        } else if letter.is_ascii_digit() || letter == '-' {
-            plain.push(letter);
-        } else if !is_passed_over(letter) {
-            return None;
+    let letters = text.chars().filter(|letter| letter.is_alphabetic());
+    let is_around =
+        |letter: char| letter.is_alphabetic() || letter.is_whitespace() || "$€£¥".contains(letter);
+    let is_below_zero = text.trim_start_matches(is_around).starts_with('-');
+    let text = text.trim_matches(|letter: char| is_around(letter) || letter == '-');
+    // Some write `1 234` or `1'234`.
+    let is_group = |letter: char| letter == '\'' || letter.is_whitespace();
+    let text = text.replace(is_group, &group.to_string());
+    let mut plain = String::from(if is_below_zero { "-" } else { "" });
+    for letter in text.chars().filter(|letter| *letter != group) {
+        match letter {
+            _ if letter == decimal => plain.push('.'),
+            '0'..='9' => plain.push(letter),
+            _ => return None,
         }
     }
-    (!has_wrong_groups(text, decimal, group)).then_some(plain)
+    // `1.500` may be one and a half or fifteen hundred.
+    let is_unclear = plain
+        .split_once('.')
+        .is_some_and(|(_, rest)| rest.len() == 3);
+    let is_clear = !is_unclear && !has_wrong_groups(&text, decimal, group);
+    (is_clear && letters.count() <= LONGEST_CURRENCY).then_some(plain)
 }
 
 /// `12,5` with a point for decimals is no 125. After each sign for thousands come three digits.
@@ -357,6 +390,34 @@ mod tests {
     }
 
     #[test]
+    fn a_day_without_a_time_is_the_day_that_was_written() {
+        let zone = "America/New_York".parse().unwrap();
+        let read = |text| day(text, DayOrder::MonthFirst, &zone);
+        for text in [
+            "2026-12-25T00:00:00Z",
+            "2026-12-25 00:00:00+00:00",
+            "2026-12-25T00:00:00.000Z",
+            "2026-12-25T18:30:00Z",
+            "12/25/2026",
+        ] {
+            assert_eq!(read(text), Some(date(2026, 12, 25)), "{text}");
+        }
+    }
+
+    #[test]
+    fn nobody_is_born_in_the_future() {
+        let zone = "America/New_York".parse().unwrap();
+        let read = |text| {
+            let day = day(text, DayOrder::MonthFirst, &zone)?;
+            birthday(text, day, date(2027, 1, 5))
+        };
+        assert_eq!(read("3/14/90"), Some(date(1990, 3, 14)));
+        assert_eq!(read("3/14/19"), Some(date(2019, 3, 14)));
+        assert_eq!(read("1990-03-14T00:00:00Z"), Some(date(1990, 3, 14)));
+        assert_eq!(read("3/14/2090"), None);
+    }
+
+    #[test]
     fn times_are_whole_minutes_of_a_day() {
         let shown = |text| time(text).map(|time| time.to_string());
         assert_eq!(shown("12:05 a.m.").as_deref(), Some("00:05:00"));
@@ -391,6 +452,10 @@ mod tests {
             (".5", Point, 50),
             ("1,234", Point, 123_400),
             ("12,5", Comma, 1250),
+            ("1 234,50 kr", Comma, 123_450),
+            ("1'234.50", Point, 123_450),
+            ("$-.50", Point, -50),
+            ("25.0000", Point, 2500),
         ] {
             assert_eq!(cents(text, sign), Some(expected), "{text}");
         }
@@ -402,6 +467,12 @@ mod tests {
             ("1.23", Comma),
             ("10%", Point),
             ("1.005", Point),
+            ("1.500", Point),
+            ("1e5", Point),
+            ("2 for 50", Point),
+            ("5 classes", Point),
+            ("5 10", Point),
+            ("5-10", Point),
         ] {
             assert_eq!(cents(text, sign), None, "{text}");
         }

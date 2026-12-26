@@ -99,7 +99,7 @@ async fn one_step(
     let Some((import, step)) = busy else {
         return change(store, |repos| clean_up(&all, repos, ask));
     };
-    let went = match &step {
+    match &step {
         Step::Read { file, at } => reading::read((store, files), import, (file, *at), ask).await?,
         Step::Apply => apply(store, import, ask)?,
         Step::Sweep
@@ -108,14 +108,34 @@ async fn one_step(
         | Step::Lay { .. }
         | Step::Pay { .. }
         | Step::Switch
-        | Step::Undo => change(store, |repos| {
+        | Step::Undo => in_step((store, import), ask, |repos| {
             inside(&step, &Round::new(import, repos, ask)?)
         })?,
-    };
-    if let Went::To(new) = went {
-        change(store, |repos| settle_down(import, &new, repos, ask))?;
     }
     Ok(true)
+}
+
+/// Does some work, and notes what comes next with it, so that nothing is ever done twice.
+pub(super) fn in_step(
+    (store, import): (&dyn Store, &ImportRow),
+    ask: &Ask<'_>,
+    mut work: impl FnMut(&dyn Repos) -> Result<Went, DbFault>,
+) -> Result<(), DbFault> {
+    change(store, |repos| {
+        let now = repos.imports().get(&import.id)?;
+        if now.is_none_or(|now| now.step != import.step) {
+            // A person took it back meanwhile.
+            return Ok(());
+        }
+        match work(repos)? {
+            Went::To(new) => settle_down(import, &new, repos, ask),
+            Went::On if import.fault.is_some() => repos.imports().change(&ImportRow {
+                fault: None,
+                ..import.clone()
+            }),
+            Went::On => Ok(()),
+        }
+    })
 }
 
 fn settle_down(
@@ -232,9 +252,9 @@ fn bring_some(round: &Round<'_>, most: u32) -> Result<Went, DbFault> {
 
 /// Brings the next rows over together. If the database refuses one of them, each goes alone, so
 /// only that one is a problem.
-fn apply(store: &dyn Store, import: &ImportRow, ask: &Ask<'_>) -> Result<Went, DbFault> {
+fn apply(store: &dyn Store, import: &ImportRow, ask: &Ask<'_>) -> Result<(), DbFault> {
     for most in [BROUGHT_AT_ONCE, 1] {
-        let went = change(store, |repos| {
+        let went = in_step((store, import), ask, |repos| {
             bring_some(&Round::new(import, repos, ask)?, most)
         });
         match went {
@@ -242,7 +262,7 @@ fn apply(store: &dyn Store, import: &ImportRow, ask: &Ask<'_>) -> Result<Went, D
             went => return went,
         }
     }
-    change(store, |repos| {
+    in_step((store, import), ask, |repos| {
         let round = Round::new(import, repos, ask)?;
         for mut row in next_rows(&round, 1)? {
             let field = Record::name_field(row.part);
@@ -266,12 +286,19 @@ fn undo_some(round: &Round<'_>) -> Result<Went, DbFault> {
             continue;
         }
         for row in rows {
+            // A class that someone uses here stays, and is one of ours from now on.
             undo::remove(&row, round)?;
             imports.drop_row(id, part, &row.outside_id)?;
         }
         return Ok(Went::On);
     }
     Ok(Went::from(undo::finish(round)?))
+}
+
+/// Who was behind with paying is known only from what the old system said, and is not billed.
+fn waits_for_bills(import: &ImportRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let is_waiting = import.state == ImportState::Moved && import.bills_from.is_none();
+    Ok(is_waiting && !repos.imports().memberships(&import.id, None, 1)?.is_empty())
 }
 
 /// Deletes what the old system said: at once after all was undone, and long after a move. The files
@@ -283,7 +310,7 @@ fn clean_up(all: &[ImportRow], repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool,
             ImportState::Moved => import.moved_at.map(|moved| after(moved, KEPT)),
             ImportState::Open | ImportState::Applied => None,
         };
-        if since.is_none_or(|since| since > ask.now) {
+        if since.is_none_or(|since| since > ask.now) || waits_for_bills(import, repos)? {
             continue;
         }
         let files = repos.imports().files(&import.id)?;

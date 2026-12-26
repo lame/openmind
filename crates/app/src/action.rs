@@ -13,6 +13,7 @@ use openmind_core::id::{AuthSession, Id, Kind, Person, Site};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
+use openmind_core::variable::Values;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::{MethodSeen, PaymentSeen};
@@ -27,6 +28,12 @@ pub struct Secrets {
     pub root: RootKey,
     /// Opens the first set-up. Never used again afterwards.
     pub set_up_code: Option<Secret>,
+    /// What counts in this deployment now: what was set in the app, or else what was given.
+    pub variables: Values,
+    /// What the installer gave.
+    pub given: Values,
+    /// It gets its variables from the live deployment, and changes none.
+    pub is_test: bool,
 }
 
 /// What another service said, asked before the change began.
@@ -257,6 +264,10 @@ pub trait Command: Serialize + DeserializeOwned {
     fn example() -> Self;
     /// Asked before `run`. There is no default, so a command that forgets it does not compile.
     fn needs(&self) -> Need;
+    /// For a command whose risk depends on what it is given. `RISK` is then the highest.
+    fn risk(&self) -> Risk {
+        Self::RISK
+    }
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop>;
     fn session(_done: &Self::Done) -> SessionChange {
         SessionChange::None

@@ -207,6 +207,13 @@ agents: with ReadPeople
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
+agents: proposes with EditSite
+  save_flag_segment
+  list_in_segment *
+  remove_flag_segment *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
 agents: proposes with Publish
   move_post *
   change_short_link *
@@ -246,9 +253,22 @@ agents: with Draft
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
+agents: with EditSite
+  change_flag *
+  plan_flag_change *
+  cancel_flag_plan *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
 agents: with ReadMoney
   plan_result *
   code_results
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with ReadPeople
+  try_flags
+  get_segment_keys
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -268,6 +288,11 @@ agents: with ReadStudio
   list_feed_posts *
   list_experiments
   foresee_experiment
+  list_flags
+  get_flag_history
+  list_flag_segments
+  list_flag_plans
+  list_flag_triggers
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
 sign-in: usual
@@ -282,6 +307,9 @@ agents: with Draft
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
 agents: never
+  approve_flag_plan *
+  create_flag_trigger *
+  remove_flag_trigger *
   freeze_membership *
   unfreeze_membership *
   end_membership *
@@ -299,6 +327,13 @@ agents: proposes with EditPeople
   freeze_pass *
   unfreeze_pass *
   end_pass *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: proposes with EditSite
+  create_flag
+  set_flag *
+  set_flag_state *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -426,6 +461,11 @@ agents: never
   add_program
   make_backup
   try_backup *
+  save_variable
+  remove_variable *
+  forget_deployment *
+  make_test_key
+  remove_test_key
   start_import
   start_import_file *
   set_import_file *
@@ -451,6 +491,7 @@ agents: never
   remove_program *
   list_backups
   compare_backup *
+  list_variables
   get_import
   list_import_rows *
 
@@ -508,6 +549,7 @@ agents: with ReadPublic
   list_for_sale
   show_feed *
   choose_version
+  evaluate_flags
   list_instructors
   get_schedule
   list_courses
@@ -609,4 +651,9 @@ agents: with MySchedule
   list_my_passes
   list_my_requests
   list_my_standing_times
+
+people: nobody; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: never
+  read_test_variables
 

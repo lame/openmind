@@ -142,6 +142,11 @@ pub const NAMED: &[(&str, &str)] = &[
     ),
     ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
     (
+        "fpl",
+        "SELECT f.name || rtrim(': ' || p.note, ': ') AS name
+         FROM flag_plans AS p JOIN flags AS f USING (flag_key) WHERE p.flag_plan_id = ?",
+    ),
+    (
         "mer",
         "SELECT name FROM merchants WHERE merchant_id = ?",
     ),

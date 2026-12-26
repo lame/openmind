@@ -115,10 +115,10 @@ impl TrialDatabase {
     }
 
     async fn run(&self, manifest: &Manifest) -> std::result::Result<Vec<TableSum>, Trouble> {
-        let secrets = settings::secrets(&self.env)
+        let root = settings::root(&self.env)
             .ok_or_else(|| Trouble::Unreachable("no root key".to_owned()))?;
         let seal = Seal {
-            root: &secrets.root,
+            root: &root,
             backup: &manifest.backup_id,
         };
         let archive: BucketArchive = settings::archive(&self.env);

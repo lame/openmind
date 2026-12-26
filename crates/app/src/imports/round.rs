@@ -134,20 +134,23 @@ impl<'a> Round<'a> {
         Ok(id.ok_or(Trouble::unknown(Field::PersonId))?)
     }
 
-    /// The class that a booking is for.
-    pub fn class(&self, record: &Record) -> Looked<StagedRow> {
+    pub fn class_row(&self, record: &Record) -> Looked<StagedRow> {
         let key = record.class_key();
         let names = (record.text(Field::SessionId), key.as_deref());
-        let class = self.row(ImportPart::Sessions, names, Field::SessionId)?;
+        self.row(ImportPart::Sessions, names, Field::SessionId)
+    }
+
+    /// The class that a booking is for.
+    pub fn class(&self, record: &Record) -> Looked<StagedRow> {
+        let class = self.class_row(record)?;
         match class.verdict {
-            Verdict::Problem => Err(Trouble::unknown(Field::SessionId).into()),
+            Verdict::Problem | Verdict::Gone => Err(Trouble::unknown(Field::SessionId).into()),
             not @ (Verdict::LeftOut | Verdict::Over) => Err(Not::Now(not)),
             Verdict::Unchecked
             | Verdict::Create
             | Verdict::Link
             | Verdict::Update
-            | Verdict::Same
-            | Verdict::Gone => Ok(class),
+            | Verdict::Same => Ok(class),
         }
     }
 

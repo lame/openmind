@@ -235,7 +235,7 @@ impl Trouble {
         matches!(
             self.kind,
             TroubleKind::Unreadable | TroubleKind::NotSupported | TroubleKind::Repeated
-        )
+        ) || self == Self::of(TroubleKind::Assumed, columns::Field::ExpiresOn)
     }
 
     /// Whether the row cannot come over at all. Otherwise only this value is left out.

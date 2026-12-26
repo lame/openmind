@@ -118,6 +118,8 @@ pub struct Reading<'a> {
     pub columns: &'a Columns,
     pub writing: &'a Writing,
     pub zone: &'a Zone,
+    /// Where the studio is. Nobody was born after it.
+    pub today: Date,
 }
 
 /// What a row became.
@@ -162,6 +164,10 @@ pub fn translate(row: &[String], reading: Reading<'_>) -> Option<Translated> {
             field: Field::Amount,
         });
     }
+    // An empty cell says that it never ends. Without the column, nobody said so.
+    if reading.part == ImportPart::Passes && !reading.columns.contains_key(&Field::ExpiresOn) {
+        troubles.push(Trouble::of(TroubleKind::Assumed, Field::ExpiresOn));
+    }
     set_minutes(&mut record);
     split_name(&mut record);
     add_missing(&record, reading.part, &mut troubles);
@@ -179,7 +185,10 @@ enum Kind {
     Email,
     Phone,
     Answer,
+    /// Of a class, which may have its time with it.
+    When,
     Day,
+    Birthday,
     Time,
     Money,
     Uses,
@@ -213,12 +222,12 @@ fn kind(field: Field) -> Kind {
         F::Email => Kind::Email,
         F::Phone => Kind::Phone,
         F::Marketing => Kind::Answer,
-        F::BornOn
-        | F::LastVisitOn
+        F::BornOn => Kind::Birthday,
+        F::Day => Kind::When,
+        F::LastVisitOn
         | F::BoughtOn
         | F::StartsOn
         | F::ExpiresOn
-        | F::Day
         | F::NextBillOn
         | F::CommittedUntil
         | F::EndsOn
@@ -241,7 +250,12 @@ fn value(kind: Kind, text: &str, reading: Reading<'_>) -> Option<String> {
         Kind::Email => text.parse::<Email>().ok().map(|it| it.as_str().to_owned()),
         Kind::Phone => phone(text, writing).map(|it| it.as_str().to_owned()),
         Kind::Answer => read::answer(text).map(|yes| if yes { YES } else { NO }.to_owned()),
-        Kind::Day => moment(text, reading).map(|moment| moment.day.to_string()),
+        Kind::When => moment(text, reading).map(|moment| moment.day.to_string()),
+        Kind::Day => read::day(text, writing.days, reading.zone).map(|day| day.to_string()),
+        Kind::Birthday => {
+            let day = read::day(text, writing.days, reading.zone)?;
+            read::birthday(text, day, reading.today).map(|day| day.to_string())
+        }
         Kind::Time => read::time(text)
             .or_else(|| moment(text, reading)?.time)
             .map(clock),
@@ -395,8 +409,11 @@ pub fn is_over(part: ImportPart, record: &Record, today: Date) -> bool {
     match part {
         ImportPart::Passes | ImportPart::GiftCards => is_before(Field::ExpiresOn),
         // Some call it ended as soon as someone ends it, though it is paid until a later day.
-        ImportPart::Memberships => record.day(Field::EndsOn).map_or(
-            record.membership_state() == Some(OutsideMembership::Ended),
+        ImportPart::Memberships => record.day(Field::EndsOn).map_or_else(
+            || {
+                let is_paid = record.day(Field::NextBillOn).is_some_and(|day| day > today);
+                record.membership_state() == Some(OutsideMembership::Ended) && !is_paid
+            },
             |day| day <= today,
         ),
         ImportPart::Sessions | ImportPart::Bookings | ImportPart::Appointments => {
@@ -420,12 +437,22 @@ fn is_settled(state: OutsideBooking) -> bool {
     }
 }
 
-/// Whether nothing is left of it. A pass without visits still matters when a class to come was
-/// booked with it.
-pub fn is_used_up(record: &Record) -> bool {
-    [Field::VisitsLeft, Field::Amount]
-        .into_iter()
-        .any(|field| record.count(field) == Some(0))
+/// Whether nothing is left of it, for good. A pass without visits still matters when a class to
+/// come was booked with it, and a member without visits gets new ones with the next bill.
+pub fn is_used_up(part: ImportPart, record: &Record) -> bool {
+    let left = match part {
+        ImportPart::Passes => Field::VisitsLeft,
+        ImportPart::Credit | ImportPart::GiftCards => Field::Amount,
+        ImportPart::People
+        | ImportPart::Memberships
+        | ImportPart::Sessions
+        | ImportPart::Bookings
+        | ImportPart::Appointments
+        | ImportPart::PastVisits
+        | ImportPart::PastSales
+        | ImportPart::SavedCards => return false,
+    };
+    record.count(left) == Some(0)
 }
 
 #[cfg(test)]
@@ -451,6 +478,7 @@ mod tests {
             columns: &columns,
             writing: &writing,
             zone: &"America/New_York".parse().unwrap(),
+            today: Date::constant(2027, 1, 5),
         };
         translate(&cells(row), reading)
     }
@@ -522,7 +550,24 @@ mod tests {
         assert_ne!(before.hash(), after.hash());
         assert_eq!(before.cents(Field::Price), Cents::new(15_000).ok());
         assert_eq!(before.uses(Field::VisitsLeft), Some(UsesLeft::Count(4)));
-        assert!(!is_used_up(&before));
+        assert!(!is_used_up(ImportPart::Passes, &before));
+        // This report has no column for it.
+        let headers = "Email|Pricing Option|Remaining";
+        let found = troubles(ImportPart::Passes, headers, "ana@example.com|10 classes|4");
+        assert_eq!(found, [(TroubleKind::Assumed, Field::ExpiresOn)]);
+    }
+
+    #[test]
+    fn a_member_without_visits_or_with_paid_days_is_not_over() {
+        let headers = "Client ID|Membership|Price|Next billing date|Status|Remaining";
+        let read = |row: &str| read(ImportPart::Memberships, headers, row).unwrap().record;
+        let today = Date::constant(2027, 1, 5);
+        let used = read("77|Four a month|60|1/20/2027|Active|0");
+        assert!(!is_used_up(ImportPart::Memberships, &used));
+        let is_over = |row| is_over(ImportPart::Memberships, &read(row), today);
+        assert!(!is_over("77|Four a month|60|1/20/2027|Cancelled|2"));
+        assert!(is_over("77|Four a month|60|1/5/2027|Cancelled|2"));
+        assert!(is_over("77|Four a month|60||Cancelled|2"));
     }
 
     #[test]

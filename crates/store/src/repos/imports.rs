@@ -2,9 +2,9 @@
 
 use jiff::Timestamp;
 use openmind_core::contact::Email;
-use openmind_core::id::{Id, Import, Membership, Person, StoredFile};
+use openmind_core::id::{Id, Import, Membership, Pass, Person, StoredFile};
 use openmind_core::import::plan::{Compared, Count, Measure};
-use openmind_core::import::{ImportPart, NameKind, Trouble, Verdict, columns::Field};
+use openmind_core::import::{ImportPart, NameKind, Trouble, TroubleKind, Verdict, columns::Field};
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::imports::{
@@ -273,8 +273,9 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                verdict = iif(record_hash = excluded.record_hash AND verdict = 'same', 'same',
                  excluded.verdict),
                other_name = excluded.other_name, who = excluded.who,
-               record_json = excluded.record_json, record_hash = excluded.record_hash,
-               troubles_json = excluded.troubles_json, sort = excluded.sort,
+               troubles_json = iif(record_hash = excluded.record_hash, troubles_json,
+                 excluded.troubles_json),
+               record_json = excluded.record_json, record_hash = excluded.record_hash, sort = excluded.sort,
                round = excluded.round",
             &[
                 import,
@@ -419,6 +420,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
 
     fn check_past(&self, id: &Id<Import>, part: ImportPart, most: u32) -> Result<u64, DbFault> {
         let unknown = as_json(&[Trouble::unknown(Field::PersonId)])?;
+        // Two clients have this address, and the row does not say which of them came.
+        let shared = as_json(&[Trouble::of(TroubleKind::Conflict, Field::PersonId)])?;
         let checked = self.0.run(
             "UPDATE import_rows AS r SET
                verdict = CASE
@@ -428,9 +431,11 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                    AND outside_id = r.outside_id AND r.part = 'past_sales') THEN 'same'
                  WHEN EXISTS (SELECT 1 FROM import_rows WHERE import_id = r.import_id
                    AND part = 'people' AND verdict <> 'problem' AND outside_id = r.who)
-                   OR EXISTS (SELECT 1 FROM import_rows WHERE import_id = r.import_id
-                   AND part = 'people' AND verdict <> 'problem' AND other_name = r.who)
-                 THEN 'create' ELSE 'problem' END
+                   OR 1 = (SELECT count(*) FROM (SELECT 1 FROM import_rows
+                     WHERE import_id = r.import_id AND part = 'people' AND verdict <> 'problem'
+                       AND other_name = r.who LIMIT 2))
+                 THEN 'create' ELSE 'problem' END,
+               troubles_json = iif(troubles_json IN (?4, ?5), '[]', troubles_json)
              WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                SELECT outside_id FROM import_rows
                WHERE import_id = ?1 AND part = ?2 AND verdict = 'unchecked' ORDER BY sort LIMIT ?3)",
@@ -438,6 +443,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 id.as_str().into(),
                 word(&part)?,
                 i64::from(most).into(),
+                unknown.clone(),
+                shared.clone(),
             ],
         )?;
         // What is here already is not kept twice.
@@ -446,9 +453,11 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
             &[id.as_str().into(), word(&part)?],
         )?;
         self.0.run(
-            "UPDATE import_rows SET troubles_json = ?
-             WHERE import_id = ? AND part = ? AND verdict = 'problem' AND troubles_json = '[]'",
-            &[unknown, id.as_str().into(), word(&part)?],
+            "UPDATE import_rows AS r SET troubles_json = iif(EXISTS (SELECT 1 FROM import_rows
+               WHERE import_id = r.import_id AND part = 'people' AND verdict <> 'problem'
+                 AND other_name = r.who), ?4, ?3)
+             WHERE import_id = ?1 AND part = ?2 AND verdict = 'problem' AND troubles_json = '[]'",
+            &[id.as_str().into(), word(&part)?, unknown, shared],
         )?;
         Ok(checked)
     }
@@ -633,6 +642,31 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 Ok((parsed(row, "person_id")?, name))
             },
         )
+    }
+
+    fn last_with(&self, email: &Email) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows(
+            "SELECT created_at FROM contact_points JOIN people USING (person_id)
+             WHERE kind = 'email' AND value = ? ORDER BY created_at DESC LIMIT 1",
+            &[email.as_str().into()],
+            |row| time(row, "created_at"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn is_as_said(&self, id: &Id<Import>, pass: &Id<Pass>) -> Result<bool, DbFault> {
+        // The source of the first pass of a membership is its id and `/1`.
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM entitlements AS e JOIN import_rows AS r ON r.our_id = CASE
+                 WHEN e.source = 'import' THEN e.entitlement_id
+                 WHEN e.source = 'membership' AND e.source_id LIKE '%/1'
+                   THEN substr(e.source_id, 1, length(e.source_id) - 2) END
+             WHERE e.entitlement_id = ? AND r.import_id = ? AND r.made = 1 AND (e.source = 'import'
+               OR EXISTS (SELECT 1 FROM billing_periods WHERE membership_id = r.our_id AND number = 1))",
+            &[pass.as_str().into(), id.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
     }
 
     fn remove_ours(&self, part: ImportPart, our_id: &str) -> Result<(), DbFault> {

@@ -4,6 +4,7 @@ use openmind_core::id::{AppointmentOption, Id, Person};
 use openmind_core::import::columns::Field;
 use openmind_core::import::matching::is_same_name;
 use openmind_core::import::plan::value_left;
+use openmind_core::import::read::is_unlimited;
 use openmind_core::import::record::{OutsideMembership, Record};
 use openmind_core::import::translate::{add_missing, is_over, is_used_up};
 use openmind_core::import::{
@@ -29,10 +30,13 @@ pub(super) fn check(row: StagedRow, round: &Round<'_>) -> Result<StagedRow, DbFa
         // It was only planned to be the same as one of ours.
         row.our_id = None;
     }
-    row.troubles.retain(|trouble| trouble.is_own());
-    let mut notes = row.troubles.clone();
+    let (mut notes, before): (Vec<_>, Vec<_>) =
+        row.troubles.iter().partition(|trouble| trouble.is_own());
     add_missing(&row.record, row.part, &mut notes);
+    let is_here = row.applied.is_some();
     row.verdict = match look(&mut row, round, &mut notes) {
+        // It was here, and does not come over any more.
+        Err(Not::Now(Verdict::LeftOut | Verdict::Over)) if is_here => Verdict::Gone,
         Ok(verdict) | Err(Not::Now(verdict)) => verdict,
         Err(Not::Because(trouble)) => {
             notes.push(trouble);
@@ -40,6 +44,12 @@ pub(super) fn check(row: StagedRow, round: &Round<'_>) -> Result<StagedRow, DbFa
         }
         Err(Not::Db(fault)) => return Err(fault),
     };
+    if row.verdict == Verdict::Same {
+        // It is not brought over again, so what was found out then still counts.
+        let mut still = before;
+        still.retain(|trouble| is_of_bringing(row.part, *trouble) && !notes.contains(trouble));
+        notes.extend(still);
+    }
     // Of what does not come over anyway, nothing is wrong.
     if matches!(
         row.verdict,
@@ -51,8 +61,34 @@ pub(super) fn check(row: StagedRow, round: &Round<'_>) -> Result<StagedRow, DbFa
     Ok(row)
 }
 
+/// Whether it is said when a row is brought over, and nothing stops the row because of it.
+fn is_of_bringing(part: ImportPart, trouble: Trouble) -> bool {
+    match trouble.kind {
+        TroubleKind::Assumed | TroubleKind::ChangedHere => true,
+        TroubleKind::Conflict => part == ImportPart::Sessions && trouble.field == Field::Staff,
+        TroubleKind::Missing
+        | TroubleKind::Unreadable
+        | TroubleKind::Unknown
+        | TroubleKind::Repeated
+        | TroubleKind::NotSupported
+        | TroubleKind::Owed => false,
+    }
+}
+
+/// A class that is not in the old system any more, or called off there, takes its bookings along.
+fn went_with_class(row: &StagedRow, round: &Round<'_>) -> Looked<bool> {
+    if row.part != ImportPart::Bookings || row.applied.is_none() {
+        return Ok(false);
+    }
+    match round.class_row(&row.record) {
+        Ok(class) => Ok(class.verdict == Verdict::Gone),
+        Err(Not::Because(_) | Not::Now(_)) => Ok(false),
+        Err(fault @ Not::Db(_)) => Err(fault),
+    }
+}
+
 fn look(row: &mut StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>) -> Looked<Verdict> {
-    if is_done(row, round)? {
+    if is_done(row, round)? || went_with_class(row, round)? {
         let was_here = row.applied.is_some();
         return Ok(if was_here {
             Verdict::Gone
@@ -88,7 +124,7 @@ fn is_done(row: &StagedRow, round: &Round<'_>) -> Looked<bool> {
     if is_over(row.part, &row.record, round.today) {
         return Ok(true);
     }
-    if !is_used_up(&row.record) {
+    if !is_used_up(row.part, &row.record) {
         return Ok(false);
     }
     let may_pay =
@@ -171,6 +207,9 @@ fn look_closely(row: &StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>) ->
         ImportPart::Memberships => {
             round.client(row)?;
             terms(record, round)?;
+            if is_unlimited_by_us(record, round)? {
+                notes.push(Trouble::of(TroubleKind::Assumed, Field::VisitsTotal));
+            }
             notes.extend(check_membership(record, round)?);
         }
         ImportPart::Sessions => {
@@ -214,7 +253,10 @@ fn check_membership(record: &Record, round: &Round<'_>) -> Looked<Option<Trouble
         Some(OutsideMembership::Frozen) if !record.has(Field::FrozenUntil) => {
             return Err(Trouble::missing(Field::FrozenUntil).into());
         }
-        Some(OutsideMembership::Ending) if !record.has(Field::EndsOn) => {
+        // One that ended without a day to it is here only because it is paid beyond today.
+        Some(OutsideMembership::Ending | OutsideMembership::Ended)
+            if !record.has(Field::EndsOn) =>
+        {
             return Err(Trouble::missing(Field::EndsOn).into());
         }
         Some(OutsideMembership::PastDue) => return Ok(owed(Field::MembershipState)),
@@ -230,6 +272,14 @@ fn check_membership(record: &Record, round: &Round<'_>) -> Looked<Option<Trouble
     let every = terms(record, round)?.every;
     let is_late = Rhythm::from_day(every, next).period(next).until <= round.today;
     Ok(owed(Field::NextBillOn).filter(|_| is_late))
+}
+
+/// Whether nothing says how many visits it has, neither the row, nor a membership of ours, nor its
+/// name.
+fn is_unlimited_by_us(record: &Record, round: &Round<'_>) -> Looked<bool> {
+    let is_said = record.has(Field::VisitsTotal) || record.has(Field::VisitsLeft);
+    let name = record.text(Field::Product).unwrap_or_default();
+    Ok(!is_said && !is_unlimited(name) && terms_of(record, round)?.is_none())
 }
 
 /// What a member agreed to: what the row says, and the rest from the membership of ours.

@@ -79,13 +79,14 @@ fn lay_one(id: &Id<Membership>, row: &StagedRow, round: &Round<'_>) -> Result<()
     repos.imports().clear_membership(id)?;
     let known = repos.memberships().get(id)?;
     let mut membership = known.ok_or_else(not_there)?;
-    let record = &row.record;
+    // What the row says now may have a problem, and then the membership stays as it came.
+    let record = row.applied.as_ref().ok_or_else(not_there)?;
     let said = record.day(Field::NextBillOn).ok_or_else(not_there)?;
     let from = ours_from(round);
     // A break may have moved it at an earlier time.
     membership.anchor = Rhythm::from_day(membership.agreement.terms.every, said).anchor;
-    let is_running = record.membership_state() != Some(OutsideMembership::PastDue)
-        && membership.state != MembershipState::Frozen;
+    let is_behind = record.membership_state() == Some(OutsideMembership::PastDue);
+    let is_running = !is_behind && membership.state != MembershipState::Frozen;
     membership.next_bill_on = if is_running {
         after_theirs(rhythm(&membership), said, from)
     } else {
@@ -94,6 +95,9 @@ fn lay_one(id: &Id<Membership>, row: &StagedRow, round: &Round<'_>) -> Result<()
     membership.not_before = Some(from);
     if membership.state == MembershipState::Frozen {
         lay_break(&mut membership, record.day(Field::FrozenUntil), round)?;
+    } else if is_behind || membership.next_bill_on <= round.today {
+        // It was not paid, so all there is, is the period that will be billed.
+        give_next_pass(&membership, 0, repos, round.ask)?;
     } else {
         lay_days(&membership, round)?;
         use_up(&membership, record.count(Field::VisitsLeft), round)?;
@@ -107,10 +111,6 @@ fn lay_one(id: &Id<Membership>, row: &StagedRow, round: &Round<'_>) -> Result<()
 /// From today to the next bill, with the share of the price that is still to be earned.
 fn lay_days(membership: &MembershipRow, round: &Round<'_>) -> Result<(), DbFault> {
     let (repos, ask) = (round.repos, round.ask);
-    if membership.next_bill_on <= round.today {
-        // It was not paid, so all there is, is the period that will be billed.
-        return give_next_pass(membership, 0, repos, ask);
-    }
     let left = Days {
         from: round.today,
         until: membership.next_bill_on,
@@ -142,8 +142,7 @@ fn use_up(membership: &MembershipRow, left: Option<u32>, round: &Round<'_>) -> R
     let used = i64::from(all.get()).saturating_sub(i64::from(left));
     let passes = round.repos.memberships().passes(&membership.id)?;
     let this = passes.into_iter().find(|(_, number)| *number == 1);
-    let is_paid = membership.next_bill_on > round.today;
-    let Some((pass, _)) = this.filter(|_| used != 0 && is_paid) else {
+    let Some((pass, _)) = this.filter(|_| used != 0) else {
         return Ok(());
     };
     let line = UseRow {
@@ -236,10 +235,15 @@ fn pay_one(row: &StagedRow, round: &Round<'_>) -> Result<Option<Trouble>, DbFaul
             held.push(pass.facts);
         }
     }
-    let is_taken = round.import.future_uses == FutureUses::AlreadyTaken;
+    // The visit is off already where the old system counted, and not on a pass that staff made here
+    // or of a period to come.
+    let is_taken = |pass: &Id<Pass>| {
+        let is_taken = round.import.future_uses == FutureUses::AlreadyTaken;
+        Ok::<_, DbFault>(is_taken && repos.imports().is_as_said(&round.import.id, pass)?)
+    };
     let mut open = held.clone();
-    if is_taken {
-        for pass in &mut open {
+    for pass in &mut open {
+        if is_taken(&pass.id)? {
             *pass = with_visit_back(pass, session.uses.get(), round)?;
         }
     }
@@ -248,7 +252,7 @@ fn pay_one(row: &StagedRow, round: &Round<'_>) -> Result<Option<Trouble>, DbFaul
     let Ok(used) = choose(&open, &session.cover, session.uses, &wish) else {
         return Ok(Some(Trouble::missing(Field::PassId)));
     };
-    if is_taken {
+    if is_taken(&used.pass)? {
         give_visit_back(&used, &held, round)?;
     }
     passes::take(&used, &booking.id, repos, round.ask)?;

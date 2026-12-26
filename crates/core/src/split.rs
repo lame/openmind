@@ -3,11 +3,30 @@
 use std::cmp::Reverse;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use crate::money::Cents;
 
 /// Hundredths of a percent, from 0 to 10,000.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(try_from = "u16", into = "u16")]
 pub struct Bps(u16);
+
+impl TryFrom<u16> for Bps {
+    type Error = ShareError;
+
+    fn try_from(bps: u16) -> Result<Self, ShareError> {
+        Self::new(bps)
+    }
+}
+
+impl From<Bps> for u16 {
+    fn from(bps: Bps) -> Self {
+        bps.get()
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShareError {

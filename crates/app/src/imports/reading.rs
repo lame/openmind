@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use openmind_core::id::{Id, StoredFile};
+use openmind_core::import::columns::{Columns, Field, fields_of};
 use openmind_core::import::csv::{Rest, Rows, rows};
 use openmind_core::import::plan::{Head, Layout, Step};
 use openmind_core::import::record::Record;
@@ -14,7 +15,7 @@ use openmind_ports::repos::imports::{Again, ImportFileRow, ImportRow, KeptRow, O
 use openmind_ports::repos::{Repos, Store};
 
 use super::files::parts;
-use super::job::{Went, change};
+use super::job::{Went, change, in_step};
 use super::round::Round;
 use crate::action::Ask;
 
@@ -90,13 +91,13 @@ pub(super) async fn read(
     import: &ImportRow,
     (file, at): (&Id<StoredFile>, u64),
     ask: &Ask<'_>,
-) -> Result<Went, DbFault> {
+) -> Result<(), DbFault> {
     let row = change(store, |repos| repos.imports().file(file))?;
     let row = row.ok_or(DbFault::Corrupt {
         column: "step_json",
     })?;
     let piece = piece((row, at), files).await?;
-    change(store, |repos| match &piece {
+    in_step((store, import), ask, |repos| match &piece {
         Some(piece) => keep(piece, import, repos, ask),
         None => stop(import, repos),
     })
@@ -133,10 +134,14 @@ fn keep(
         columns: &piece.layout.columns,
         writing: &piece.layout.writing,
         zone: &round.studio.time_zone,
+        today: round.today,
     };
     let mut count = 0_u32;
     for cells in &piece.rows.rows {
-        if let Some(row) = translate(cells, reading) {
+        if let Some(mut row) = translate(cells, reading) {
+            if reading.part == ImportPart::People && import.round > 1 {
+                add_said_before(&mut row.record, &piece.layout.columns, &round)?;
+            }
             keep_row(reading.part, row, &round)?;
             count = count.saturating_add(1);
         }
@@ -163,6 +168,35 @@ fn keep(
         step: Some(step),
         ..import.clone()
     }))
+}
+
+/// What a file about clients has no column for, it does not say. So what an earlier one said about
+/// that still counts, and an empty cell takes it away.
+fn add_said_before(
+    record: &mut Record,
+    columns: &Columns,
+    round: &Round<'_>,
+) -> Result<(), DbFault> {
+    let (part, id) = (ImportPart::People, record.outside_id(ImportPart::People));
+    let imports = round.repos.imports();
+    let before = imports.find(&round.import.id, part, Outside::Id(&id))?;
+    let Some(before) = before.into_iter().next() else {
+        return Ok(());
+    };
+    for (field, _) in fields_of(part).iter().copied() {
+        // The whole name makes the two others, or is not there because of them.
+        let is_name = matches!(
+            field,
+            Field::GivenName | Field::FamilyName | Field::FullName
+        );
+        if is_name || columns.contains_key(&field) {
+            continue;
+        }
+        if let Some(value) = before.record.text(field) {
+            record.set(field, value.to_owned());
+        }
+    }
+    Ok(())
 }
 
 fn after_file(import: &ImportRow, repos: &dyn Repos) -> Result<Step, DbFault> {
@@ -215,7 +249,9 @@ fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), 
         }
         new.outside_id = format!("{first}#{number}");
     }
-    Ok(())
+    // So many of one kind are a mistake in the report. A person looks at it.
+    new.outside_id = first;
+    not_the_same(&new, round)
 }
 
 /// The row that came first says that there is another.

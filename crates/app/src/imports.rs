@@ -63,6 +63,24 @@ fn waiting(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
     }
 }
 
+/// One that can still be taken back. Also in the middle of a step, if that step does not work.
+fn undoable(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
+    let import = found(id, repos)?;
+    let is_stuck = import.fault.is_some() && import.step != Some(Step::Undo);
+    if is_stuck && matches!(import.state, ImportState::Open | ImportState::Applied) {
+        return Ok(import);
+    }
+    waiting(id, repos)
+}
+
+/// A studio that takes bookings by now is no longer moved, nor taken back.
+fn is_not_live(import: &ImportRow, repos: &dyn Repos) -> Result<(), Stop> {
+    match merchant(repos, Some(&import.merchant))?.state {
+        MerchantState::Setup | MerchantState::Shadow => Ok(()),
+        MerchantState::Live | MerchantState::Paused => Err(ProblemCode::NotOpen.into()),
+    }
+}
+
 fn note(import: &Id<Import>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     let import = import.clone();
     let event = DomainEvent::ImportMoved { import };
@@ -170,6 +188,7 @@ fn apply(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, St
     if import.round == 0 {
         return Err(Refusal::fields(&[("files", FieldCode::Missing)]).into());
     }
+    is_not_live(&import, repos)?;
     // From here on the studio follows the old system, so nobody can book or sell anything.
     repos
         .books()
@@ -219,6 +238,11 @@ impl Command for RunImport {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         if self.work == ImportWork::StartBilling {
             return start_billing(&found(&self.import_id, repos)?, repos, ask);
+        }
+        if self.work == ImportWork::Undo {
+            let import = undoable(&self.import_id, repos)?;
+            is_not_live(&import, repos)?;
+            return begin(import, Step::Undo, repos, ask);
         }
         let mut import = waiting(&self.import_id, repos)?;
         match self.visits_taken_when_booked {
@@ -331,6 +355,11 @@ fn is_waiting(verdict: Verdict) -> bool {
     }
 }
 
+/// A row that has a problem now may have come over before.
+fn is_maybe_here(verdict: Verdict) -> bool {
+    matches!(verdict, Verdict::Same | Verdict::Problem)
+}
+
 /// Whether someone has to say why it may stay as it is.
 fn is_unclear(counts: &[Count], compared: &[Compared]) -> bool {
     let has_problem = |count: &Count| count.troubled > 0 || count.verdict == Verdict::LeftOut;
@@ -371,13 +400,16 @@ impl Command for CutOver {
         let today = merchant(repos, Some(&import.merchant))?.zone.day(ask.now);
         let has_members = counts
             .iter()
-            .any(|one| one.part == ImportPart::Memberships && one.verdict == Verdict::Same);
+            .any(|one| one.part == ImportPart::Memberships && is_maybe_here(one.verdict));
         let compared = repos.imports().compare(&import.id)?;
         let mut form = Form::default();
         let note = self.note.as_deref().unwrap_or_default();
         let note = form.lines("note", note, LONGEST_NOTE);
         form.check("note", !note.is_empty() || !is_unclear(&counts, &compared));
-        let is_off = self.autopay_off_on.map_or(!has_members, |day| day <= today);
+        // Tomorrow, when the old system charged this morning.
+        let tomorrow = today.tomorrow().unwrap_or(today);
+        let is_off = self.autopay_off_on;
+        let is_off = is_off.map_or(!has_members, |day| day <= tomorrow);
         form.check("autopay_off_on", is_off);
         form.finish()?;
         let signed = SignedOff {

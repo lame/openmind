@@ -14,7 +14,8 @@ type Verdict = Schemas['Verdict'];
 
 /** The columns of the report, and which verdicts each counts. */
 const COLUMNS: readonly (readonly Verdict[])[] = [
-  ['unchecked', 'create', 'link', 'update', 'gone'],
+  ['unchecked', 'create', 'link', 'update'],
+  ['gone'],
   ['same'],
   ['over'],
   ['left_out'],
@@ -30,14 +31,14 @@ export function Report({ known }: { known: Import }) {
   if (known.counts.length === 0) {
     return null;
   }
-  const { what, comes, same, over, leftOut, problem } = texts.heads;
+  const { what, comes, gone, same, over, leftOut, problem } = texts.heads;
   const troubled = partsOf(known).filter((part) =>
     known.counts.some((one) => one.part === part && one.troubled > 0),
   );
   return (
     <Section title={texts.report}>
       <Table
-        heads={[what, comes, same, over, leftOut, problem]}
+        heads={[what, comes, gone, same, over, leftOut, problem]}
         rows={partsOf(known).map((part) => ({
           id: part,
           cells: [texts.parts[part], ...COLUMNS.map((verdicts) => countOf(known, part, verdicts))],
@@ -139,6 +140,7 @@ const TELLING = [
   'product',
   'service',
   'day',
+  'gift_code',
 ];
 
 function OneRow({ row }: { row: Schemas['ImportRowInfo'] }) {

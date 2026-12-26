@@ -1,11 +1,13 @@
 //! Clients, as they come over: what the old system says is taken, unless staff changed it here too.
 
+use jiff::SignedDuration;
 use openmind_core::consent::{Consent, ConsentState, Evidence, staff_may_note};
 use openmind_core::id::{Id, Person, Tag};
 use openmind_core::import::columns::Field;
 use openmind_core::import::matching::{Merged, merge};
 use openmind_core::import::record::Record;
 use openmind_core::import::{Trouble, TroubleKind};
+use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::directory::{ContactRow, Details, DirectoryRow, Reach};
 use openmind_ports::repos::people::PersonName;
@@ -51,11 +53,18 @@ fn merged<T: PartialEq>(
     }
 }
 
-/// Makes a client who is not here yet.
+/// Makes a client who is not here yet. Of those who share an address, the one who was added first
+/// signs in with it, so each comes a moment after the one before.
 pub(super) fn make(record: &Record, round: &Round<'_>) -> Looked<Id<Person>> {
     let person: Id<Person> = round.ask.new_id()?;
+    let mut added_at = round.ask.now;
+    if let Some(email) = record.email() {
+        let last = round.repos.imports().last_with(&email)?;
+        let next = last.map(|last| after(last, SignedDuration::from_millis(1)));
+        added_at = next.map_or(added_at, |next| next.max(added_at));
+    }
     let directory = round.repos.directory();
-    directory.add(&person, &details(record), round.ask.now)?;
+    directory.add(&person, &details(record), added_at)?;
     Ok(person)
 }
 

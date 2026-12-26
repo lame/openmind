@@ -32,13 +32,20 @@ use crate::plan::check_free;
 
 /// Brings a row over that was checked, and answers with how it stands then.
 pub(super) fn bring(row: StagedRow, round: &Round<'_>) -> Result<Option<StagedRow>, DbFault> {
-    if row.verdict == Verdict::Gone {
-        undo::remove(&row, round)?;
-        return Ok(None);
-    }
     let mut row = row;
+    if row.verdict == Verdict::Gone {
+        if undo::remove(&row, round)? {
+            return Ok(None);
+        }
+        // Someone here put a client in this class, so a person decides what becomes of it.
+        row.verdict = Verdict::Problem;
+        let field = Record::name_field(row.part);
+        row.troubles = vec![Trouble::of(TroubleKind::Conflict, field)];
+        return Ok(Some(row));
+    }
     let mut notes = row.troubles.clone();
-    match made_or_changed(&row, round, &mut notes) {
+    let went = fits(&row, round).and_then(|()| made_or_changed(&row, round, &mut notes));
+    match went {
         Ok(our_id) => {
             row.made |= row.verdict == Verdict::Create;
             row.our_id = Some(our_id);
@@ -54,6 +61,29 @@ pub(super) fn bring(row: StagedRow, round: &Round<'_>) -> Result<Option<StagedRo
     }
     row.troubles = notes;
     Ok(Some(row))
+}
+
+/// Whether a row that changed can come over. It is made anew, and if that cannot be, the one that is
+/// here stays.
+fn fits(row: &StagedRow, round: &Round<'_>) -> Looked<()> {
+    if row.verdict != Verdict::Update
+        || matches!(row.part, ImportPart::People | ImportPart::Sessions)
+    {
+        return Ok(());
+    }
+    let mut went = Ok(String::new());
+    round.repos.aside(&mut |repos| {
+        let round = Round::new(round.import, repos, round.ask)?;
+        went = made_or_changed(row, &round, &mut Vec::new());
+        Ok(())
+    })?;
+    match went {
+        Err(Not::Db(DbFault::Constraint(_))) => {
+            let field = Record::name_field(row.part);
+            Err(Trouble::of(TroubleKind::Conflict, field).into())
+        }
+        went => went.map(drop),
+    }
 }
 
 /// The id of ours.

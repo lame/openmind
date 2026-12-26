@@ -66,6 +66,8 @@ const ALL: &[(ImportPart, &str)] = &[
     (ImportPart::PastSales, SALES),
 ];
 
+mod edges;
+
 struct Moving {
     office: Office,
     files: MemoryFiles,
@@ -408,8 +410,8 @@ fn the_move_needs_a_reason_for_what_differs_and_the_end_of_the_old_bills() {
     let missing = |field: &str| (field.to_owned(), FieldCode::WrongForm);
     let both = [missing("note"), missing("autopay_off_on")];
     assert_eq!(wrong(moving.cuts_over(None, None)), both);
-    // Not before it is so.
-    let early = moving.cuts_over(Some("Gus pays."), Some("2027-01-06"));
+    // Tomorrow is right when the old system charged this morning, and later it still charges.
+    let early = moving.cuts_over(Some("Gus pays."), Some("2027-01-07"));
     assert_eq!(wrong(early), [missing("autopay_off_on")]);
     assert_eq!(moving.holds("client_credit"), 0);
 }
@@ -751,18 +753,7 @@ fn private_sessions_need_a_kind_of_ours() {
             .collect(),
     };
     assert_eq!(wrong(moving.office.act(ANA, &made)).len(), 1);
-    moving.office.studio.script(
-        r#"INSERT INTO services VALUES ('svc_00000000090000000000000000', 'appointment', 'private',
-             '{"en":{"name":"Private","summary":"","description":""}}', 60, 1, 'in_person', NULL,
-             NULL, 1);
-           INSERT INTO products VALUES ('prd_00000000090000000000000000',
-             'mer_00000000010000000000000000', 'drop_in', '{"en":{"name":"Private"}}',
-             '{"type":"drop_in","valid":{"starts":"purchase","lasts":{"type":"forever"}}}', 'none', NULL, NULL, 1, 1, NULL);
-           INSERT INTO appointment_options VALUES ('opt_00000000090000000000000000',
-             'svc_00000000090000000000000000', 'prd_00000000090000000000000000',
-             '{"en":{"name":"Private"}}', 60, 1, 'studio', 0, 0, 'staff_only', 'after', NULL, 'never',
-             1, 1, NULL);"#,
-    );
+    moving.has_private_sessions();
     let view = moving.decides();
     assert_eq!(counted(&view), "People Create 3, Appointments Create 2");
     let view = moving.does(ImportWork::Apply);
@@ -777,6 +768,23 @@ fn private_sessions_need_a_kind_of_ours() {
     assert_eq!(moving.counts(private), 1);
     assert!(moving.does_undo());
     assert_eq!(moving.counts(private), 0);
+}
+
+impl Moving {
+    fn has_private_sessions(&self) {
+        self.office.studio.script(
+        r#"INSERT INTO services VALUES ('svc_00000000090000000000000000', 'appointment', 'private',
+             '{"en":{"name":"Private","summary":"","description":""}}', 60, 1, 'in_person', NULL,
+             NULL, 1);
+           INSERT INTO products VALUES ('prd_00000000090000000000000000',
+             'mer_00000000010000000000000000', 'drop_in', '{"en":{"name":"Private"}}',
+             '{"type":"drop_in","valid":{"starts":"purchase","lasts":{"type":"forever"}}}', 'none', NULL, NULL, 1, 1, NULL);
+           INSERT INTO appointment_options VALUES ('opt_00000000090000000000000000',
+             'svc_00000000090000000000000000', 'prd_00000000090000000000000000',
+             '{"en":{"name":"Private"}}', 60, 1, 'studio', 0, 0, 'staff_only', 'after', NULL, 'never',
+             1, 1, NULL);"#,
+    );
+    }
 }
 
 #[test]
@@ -824,7 +832,7 @@ fn a_gift_card_of_the_old_system_works_at_the_desk() {
 
 #[test]
 fn what_the_old_system_said_is_forgotten_two_months_after_the_move() {
-    let files = [(ImportPart::People, PEOPLE)];
+    let files = [(ImportPart::People, PEOPLE), (ImportPart::GiftCards, GIFTS)];
     let (mut moving, _) = Moving::with(&files);
     moving.does(ImportWork::Apply);
     assert!(moving.cuts_over(None, None).is_ok());
@@ -835,6 +843,8 @@ fn what_the_old_system_said_is_forgotten_two_months_after_the_move() {
     let rows = moving.words("import_rows");
     // Which client was which stays known.
     assert!(rows.contains("\"100\"") && !rows.contains("eve@example.com"));
+    // The code of a gift card is as good as money.
+    assert!(!rows.contains("ABC"));
     assert_eq!(moving.words("import_files"), "");
 }
 

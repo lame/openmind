@@ -263,7 +263,7 @@ it('decides about names, and sends only what is new', async () => {
 
 it('shows what comes over, and what both systems say', async () => {
   shows(applied);
-  const people = await screen.findByRole('row', { name: /^Clients 7 90 0 0 2$/ });
+  const people = await screen.findByRole('row', { name: /^Clients 7 0 90 0 0 2$/ });
   expect(people).toBeTruthy();
   expect(screen.getByRole('row', { name: 'Clients 99 90 -9' })).toBeTruthy();
   expect(screen.getByRole('row', { name: 'Credit $125.50 $125.50 0' })).toBeTruthy();
@@ -297,6 +297,23 @@ it('brings it over, and takes it back, after it said what that does', async () =
   expect(await screen.findByText(/Nobody is charged or gets an email/)).toBeTruthy();
   await pressLast('Bring it over');
   await isSent(sent, 'run', { work: 'apply', visits_taken_when_booked: null });
+  await press('Take all of it back');
+  await pressLast('Take all of it back');
+  await isSent(sent, 'run', { work: 'undo' });
+});
+
+it('says how much will be taken away before it does it', async () => {
+  const gone = { part: 'bookings' as const, verdict: 'gone' as const, rows: 3, troubled: 0 };
+  shows({ state: 'applied', counts: [gone] });
+  expect(await screen.findByRole('row', { name: 'Bookings to come 0 3 0 0 0 0' })).toBeTruthy();
+  await press('Bring the changes over');
+  expect(await screen.findByText(/^3 rows are not in the new files any more/)).toBeTruthy();
+});
+
+it('can be taken back while a step does not work', async () => {
+  const sent = shows({ busy: 'applying', fault: 'a stored value is wrong' });
+  expect(await screen.findByText(/The last step did not work/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Bring it over' })).toBeNull();
   await press('Take all of it back');
   await pressLast('Take all of it back');
   await isSent(sent, 'run', { work: 'undo' });

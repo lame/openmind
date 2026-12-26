@@ -24,27 +24,33 @@ fn try_it(
     }
 }
 
-/// Removes what a row stands for, if the import made it.
-pub(super) fn remove(row: &StagedRow, round: &Round<'_>) -> Result<(), DbFault> {
+/// Removes what a row stands for, if the import made it. `false`: something here needs it, so it
+/// stays.
+pub(super) fn remove(row: &StagedRow, round: &Round<'_>) -> Result<bool, DbFault> {
     let Some(our_id) = row.our_id.as_deref().filter(|_| row.made) else {
-        return Ok(());
+        return Ok(true);
     };
+    if row.part == ImportPart::Sessions {
+        let session = ours(Some(our_id))?;
+        return try_it(round.repos, |repos| {
+            repos.schedule().remove_session(&session)
+        });
+    }
+    remove_wholly(row.part, our_id, round).map(|()| true)
+}
+
+fn remove_wholly(part: ImportPart, our_id: &str, round: &Round<'_>) -> Result<(), DbFault> {
     let repos = round.repos;
-    match row.part {
+    match part {
         ImportPart::People => remove_person(our_id, round),
-        ImportPart::Sessions => {
-            let session = ours(Some(our_id))?;
-            // Someone here put a client in it, so it stays.
-            try_it(repos, |repos| repos.schedule().remove_session(&session)).map(|_| ())
-        }
         ImportPart::Memberships => {
             let id: Id<Membership> = ours(Some(our_id))?;
             repos.imports().clear_membership(&id)?;
-            repos.imports().remove_ours(row.part, our_id)
+            repos.imports().remove_ours(part, our_id)
         }
         ImportPart::Appointments => {
             let session = session_of(Some(our_id), round)?;
-            repos.imports().remove_ours(row.part, our_id)?;
+            repos.imports().remove_ours(part, our_id)?;
             match session {
                 Some(session) => repos.schedule().remove_session(&session),
                 None => Ok(()),
@@ -56,7 +62,8 @@ pub(super) fn remove(row: &StagedRow, round: &Round<'_>) -> Result<(), DbFault> 
         | ImportPart::Bookings
         | ImportPart::PastVisits
         | ImportPart::PastSales
-        | ImportPart::SavedCards => repos.imports().remove_ours(row.part, our_id),
+        | ImportPart::Sessions
+        | ImportPart::SavedCards => repos.imports().remove_ours(part, our_id),
     }
 }
 

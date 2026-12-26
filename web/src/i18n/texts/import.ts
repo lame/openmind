@@ -106,6 +106,7 @@ export const imports = both(
     heads: {
       what: 'What',
       comes: 'To bring over',
+      gone: 'Will be taken away',
       same: 'Here',
       over: 'Over or used up',
       leftOut: 'Left out',
@@ -199,6 +200,10 @@ export const imports = both(
     applyAgain: 'Bring the changes over',
     applyWhy:
       'It makes the clients, passes, memberships and classes here. Nobody is charged or gets an email. From then on the studio only follows the old system, until you change over.',
+    applyTakes: (rows: number) =>
+      rows === 1
+        ? 'One row is not in the new files any more, and is taken away here. Look at the report first.'
+        : `${rows} rows are not in the new files any more, and are taken away here. Look at the report first.`,
     undo: 'Take all of it back',
     undoWhy:
       'Everything that was brought over is removed, with the files. What you made here yourself stays. Clients whom someone needs meanwhile are archived.',
@@ -206,7 +211,8 @@ export const imports = both(
     cutOverWhy:
       'Do this after the last class of a day, and after you read fresh files. First turn off autopay in the old system, or members pay twice. From then on clients can book here, and the books begin with what they still have to get. It cannot be undone.',
     autopayOff: 'Since when the old system charges nobody',
-    autopayOffHint: 'Needed when you have members.',
+    autopayOffHint:
+      'Needed when you have members. The first day on which it charges nobody: today, or tomorrow if it charged already this morning.',
     note: 'Why what differs may stay so',
     noteHint: 'Needed when the numbers differ, or something was left out or has a problem.',
     bills: 'The first bills',
@@ -326,6 +332,7 @@ export const imports = both(
     heads: {
       what: 'Qué',
       comes: 'Por traer',
+      gone: 'Se va a quitar',
       same: 'Aquí',
       over: 'Terminado o usado',
       leftOut: 'No se trae',
@@ -419,6 +426,10 @@ export const imports = both(
     applyAgain: 'Traer los cambios',
     applyWhy:
       'Crea aquí los clientes, pases, membresías y clases. A nadie se le cobra ni se le escribe. Desde entonces el estudio solo sigue al sistema anterior, hasta que hagas el cambio.',
+    applyTakes: (rows) =>
+      rows === 1
+        ? 'Una fila ya no está en los archivos nuevos y se quita aquí. Mira primero el informe.'
+        : `${rows} filas ya no están en los archivos nuevos y se quitan aquí. Mira primero el informe.`,
     undo: 'Deshacerlo todo',
     undoWhy:
       'Se quita todo lo que se trajo, y también los archivos. Lo que tú hiciste aquí se queda. Los clientes que alguien ya necesita se archivan.',
@@ -426,7 +437,8 @@ export const imports = both(
     cutOverWhy:
       'Hazlo después de la última clase del día, y después de leer archivos recientes. Primero apaga el cobro automático en el sistema anterior, o tus miembros pagan dos veces. Desde entonces los clientes pueden reservar aquí, y los libros empiezan con lo que todavía se les debe. No se puede deshacer.',
     autopayOff: 'Desde cuándo el sistema anterior no le cobra a nadie',
-    autopayOffHint: 'Hace falta si tienes miembros.',
+    autopayOffHint:
+      'Hace falta si tienes miembros. El primer día en que no le cobra a nadie: hoy, o mañana si esta mañana ya cobró.',
     note: 'Por qué puede quedar así lo que no coincide',
     noteHint: 'Hace falta si los números no coinciden, o si algo no se trae o tiene un problema.',
     bills: 'Los primeros cobros',

@@ -14,7 +14,8 @@ pub fn is_same_name(one: &str, other: &str) -> bool {
 }
 
 /// The one of ours that an outside name most likely means, for a person to confirm: the one with
-/// the same words, or the only one that shares at least half of all their words.
+/// the same words, or the only one that shares at least half of all their words. A pass for ten
+/// classes is never one for five.
 pub fn suggest<'a, T>(name: &str, ours: &'a [(T, Vec<String>)]) -> Option<&'a T> {
     let mut best: Option<(usize, &T)> = None;
     let mut is_shared = false;
@@ -40,6 +41,14 @@ const HALF: usize = 50;
 /// How many of all the words of two names are in both, in a hundred.
 fn likeness(one: &str, other: &str) -> usize {
     let (one, other) = (words_of_name(one), words_of_name(other));
+    let numbers = |words: &[String]| -> Vec<String> {
+        let is_number = |word: &&String| word.starts_with(|sign: char| sign.is_ascii_digit());
+        words.iter().filter(is_number).cloned().collect()
+    };
+    let (mine, others) = (numbers(&one), numbers(&other));
+    if !mine.is_empty() && !others.is_empty() && mine != others {
+        return 0;
+    }
     let shared = one.iter().filter(|word| other.contains(word)).count();
     let all = one.len().saturating_add(other.len()).saturating_sub(shared);
     shared.saturating_mul(100).checked_div(all).unwrap_or(0)
@@ -91,6 +100,9 @@ mod tests {
         // As near to one as to the other.
         assert_eq!(suggest("Yoga", &ours), None);
         assert_eq!(suggest("Barre", &ours), None);
+        let passes = [("five", vec!["5 class pass".to_owned()])];
+        assert_eq!(suggest("10 class pass", &passes), None);
+        assert_eq!(suggest("5 classes pass", &passes), Some(&"five"));
     }
 
     #[test]
