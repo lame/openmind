@@ -11,6 +11,7 @@ use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Booking, Id, Person};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassUse, UsesLeft, Window, end_after_cancelled_class};
+use openmind_core::product::{ProductTerms, Validity};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::passes::{HeldUse, NamedPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -22,6 +23,21 @@ use worth::{bring_up_to_date, earliest_today, state_shown, visit_is_not_worth, v
 
 fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     repos.events().add(event, ask.actor, ask.now)
+}
+
+/// How many visits a pass has and how long it is good for. `None`: it is sold in another way than
+/// a visit or a pack.
+pub fn right_of(terms: &ProductTerms) -> Option<(u32, Validity)> {
+    match terms {
+        ProductTerms::DropIn { valid } => Some((1, *valid)),
+        ProductTerms::Pack { uses, valid } => Some((u32::from(uses.get()), *valid)),
+        ProductTerms::Membership(_)
+        | ProductTerms::Course { .. }
+        | ProductTerms::GiftCard(_)
+        | ProductTerms::Retail
+        | ProductTerms::Fee
+        | ProductTerms::Rental { .. } => None,
+    }
 }
 
 /// A booking uses a pass.

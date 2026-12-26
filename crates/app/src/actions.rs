@@ -49,6 +49,9 @@ use openmind_contract::problem::Problem;
 use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
+use openmind_contract::sales::{
+    DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales, PaySale, RefundOrder, StartSale,
+};
 use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries,
     GetOfficeSchedule, GetSchedule, ListSeries, OpenSession,
@@ -143,6 +146,14 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.command::<FreezePass>();
     visitor.command::<UnfreezePass>();
     visitor.command::<EndPass>();
+    visitor.query::<ListMyOrders>();
+    visitor.query::<ListSales>();
+    visitor.query::<GetOrder>();
+    visitor.query::<ListClientOrders>();
+    visitor.command::<StartSale>();
+    visitor.command::<PaySale>();
+    visitor.command::<DropSale>();
+    visitor.command::<RefundOrder>();
     visitor.query::<GetBookingRules>();
     visitor.command::<SetBookingRules>();
     visitor.command::<GoLive>();

@@ -946,6 +946,19 @@ CREATE TRIGGER refund_of_paid BEFORE INSERT ON refunds
 WHEN (SELECT state FROM payments WHERE payment_id = NEW.payment_id) <> 'succeeded'
 BEGIN SELECT raise(ABORT, 'only a paid payment can be refunded'); END;
 
+-- What each refund took, so that the next one of the same line takes only what is left. Without a
+-- line it is the tip that went back.
+CREATE TABLE refund_parts (
+  refund_id TEXT PRIMARY KEY REFERENCES refunds,
+  order_line_id TEXT REFERENCES order_lines,
+  tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0),
+  unearned_cents INTEGER NOT NULL CHECK (unearned_cents >= 0), -- from what the client had still to get
+  earned_cents INTEGER NOT NULL CHECK (earned_cents >= 0),
+  forfeited_cents INTEGER NOT NULL CHECK (forfeited_cents >= 0) -- given up with the pass
+) STRICT;
+CREATE INDEX refund_parts_line ON refund_parts (order_line_id);
+CREATE INDEX refunds_payment ON refunds (payment_id);
+
 CREATE TABLE disputes (
   dispute_id TEXT PRIMARY KEY,
   payment_id TEXT NOT NULL REFERENCES payments,

@@ -8,8 +8,9 @@ use jiff::Timestamp;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::books::{RefundParts, SoldAs};
+use crate::books::{RefundParts, SoldAs, Tender};
 use crate::money::{AmountError, Cents};
+use crate::product::ProductKind;
 use crate::split::{Bps, Rounding};
 
 /// How prices are shown. It is one choice for each merchant.
@@ -329,6 +330,31 @@ pub struct RefundableLine {
     pub unearned: Cents,
 }
 
+impl RefundableLine {
+    /// What can still be paid back, with tax.
+    pub fn most(&self) -> Result<Cents, AmountError> {
+        self.paid.minus(self.refunded)
+    }
+}
+
+/// How money goes back to the client.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BackTo {
+    /// The way it came.
+    Original,
+    Cash,
+}
+
+impl BackTo {
+    pub fn tender(self, paid_with: Tender) -> Tender {
+        match self {
+            Self::Original => paid_with,
+            Self::Cash => Tender::Cash,
+        }
+    }
+}
+
 /// What happens to the pass, the place or the gift card that the line gave.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -363,7 +389,7 @@ pub fn refund_line(
     amount: Cents,
     after: AfterRefund,
 ) -> Result<RefundParts, RefundRefusal> {
-    let most = line.paid.minus(line.refunded)?;
+    let most = line.most()?;
     if amount <= Cents::ZERO {
         return Err(RefundRefusal::NotAboveZero);
     }
@@ -390,6 +416,30 @@ pub fn refund_line(
             AfterRefund::Ends => line.unearned.minus(unearned)?,
         },
     })
+}
+
+/// What the buyer gets once a line is paid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Fulfilment {
+    /// A visit or a pack, for the person the line is for.
+    Pass,
+    /// It is handed over, or it is a fee. Nothing is left to give.
+    Nothing,
+}
+
+/// How a product is sold at the desk. `None`: it is sold in another way, because more is needed
+/// than money, such as a place in a course.
+pub fn sold_at_desk(kind: ProductKind) -> Option<(SoldAs, Fulfilment)> {
+    match kind {
+        ProductKind::DropIn | ProductKind::Pack => Some((SoldAs::Classes, Fulfilment::Pass)),
+        ProductKind::Retail => Some((SoldAs::Retail, Fulfilment::Nothing)),
+        ProductKind::Fee => Some((SoldAs::Fee, Fulfilment::Nothing)),
+        ProductKind::Membership
+        | ProductKind::Course
+        | ProductKind::GiftCard
+        | ProductKind::Rental => None,
+    }
 }
 
 #[cfg(test)]

@@ -14,11 +14,11 @@ use openmind_core::money::Cents;
 use openmind_core::pass::{
     PassSource, PassState, Window, can_change_visits, days_after_freeze, first_days,
 };
-use openmind_core::product::{ProductTerms, Validity};
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::passes::{NamedPass, NewPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 
+use super::right_of;
 use super::worth::{bring_up_to_date, earliest_today, state_shown};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::form::Form;
@@ -78,20 +78,6 @@ fn changed(
     Ok(Done {})
 }
 
-/// How many visits it has and how long it is good for. `None`: only a sale gives it.
-fn given(terms: &ProductTerms) -> Option<(u32, Validity)> {
-    match terms {
-        ProductTerms::DropIn { valid } => Some((1, *valid)),
-        ProductTerms::Pack { uses, valid } => Some((u32::from(uses.get()), *valid)),
-        ProductTerms::Membership(_)
-        | ProductTerms::Course { .. }
-        | ProductTerms::GiftCard(_)
-        | ProductTerms::Retail
-        | ProductTerms::Fee
-        | ProductTerms::Rental { .. } => None,
-    }
-}
-
 impl Command for GivePass {
     type Done = PassGiven;
     const FACTS: Facts = Facts {
@@ -122,7 +108,7 @@ impl Command for GivePass {
         let person = person.ok_or(ProblemCode::NotFound)?;
         let mut form = Form::default();
         form.check("person_id", person.presence == Presence::Active);
-        let given = given(&product.terms);
+        let given = right_of(&product.terms);
         form.check("product_id", given.is_some());
         form.finish()?;
         let (uses, valid) = given.ok_or(ProblemCode::NotFound)?;

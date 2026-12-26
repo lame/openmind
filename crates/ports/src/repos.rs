@@ -9,8 +9,8 @@ use openmind_core::booking::BookingState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AuthSession, Booking, ChangeSet, Channel, ClientLevel, Company as CompanyKind,
-    CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Pass, Person,
-    PersonLevel, Product, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
+    CustomRole, Experiment, Id, Idea, MarketingPlan, MediaItem, Merchant, Order, Pass, Person,
+    PersonLevel, Product, Refund, RoleGrant, Series, Service, Session, SocialPost, Studio, Tag,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -37,6 +37,7 @@ pub mod jobs;
 pub mod levels;
 pub mod marketing;
 pub mod media;
+pub mod orders;
 pub mod outside;
 pub mod passes;
 pub mod people;
@@ -59,6 +60,7 @@ use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
+use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
 use people::PeopleRepo;
@@ -106,6 +108,7 @@ pub trait Repos {
     fn links(&self) -> &dyn LinkRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
+    fn orders(&self) -> &dyn OrderRepo;
     fn outside(&self) -> &dyn OutsideRepo;
     fn passes(&self) -> &dyn PassRepo;
     fn people(&self) -> &dyn PeopleRepo;
@@ -308,6 +311,14 @@ pub enum DomainEvent {
         pass: Id<Pass>,
         until: Date,
     },
+    OrderPaid {
+        order: Id<Order>,
+    },
+    /// Some or all of the money went back.
+    OrderRefunded {
+        order: Id<Order>,
+        refund: Id<Refund>,
+    },
     /// What it is, or what it costs.
     ProductChanged {
         product: Id<Product>,
@@ -411,6 +422,7 @@ impl DomainEvent {
             merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
+            order order: OrderPaid | OrderRefunded;
             pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
                 | PassChanged;
             series series: SeriesStarted | SeriesEnded | SessionNotMade;

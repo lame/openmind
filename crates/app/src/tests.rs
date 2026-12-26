@@ -39,6 +39,7 @@ mod people;
 mod places;
 mod products;
 mod roles;
+mod sales;
 mod schedule;
 mod second_factor;
 mod series;
@@ -443,6 +444,11 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("freeze_pass", ProblemCode::NotFound),
     ("unfreeze_pass", ProblemCode::NotFound),
     ("end_pass", ProblemCode::NotFound),
+    ("start_sale", ProblemCode::NotFound),
+    ("pay_sale", ProblemCode::NotFound),
+    ("drop_sale", ProblemCode::NotFound),
+    ("get_order", ProblemCode::NotFound),
+    ("refund_order", ProblemCode::NotFound),
     ("get_booking_rules", ProblemCode::NotFound),
     ("set_booking_rules", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),

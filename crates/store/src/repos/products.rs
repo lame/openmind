@@ -5,7 +5,7 @@ use jiff::civil::Date;
 use openmind_contract::products::CoverageLine;
 use openmind_core::id::{Id, Price as PriceKind, Product, TaxRate as TaxRateKind};
 use openmind_core::order::TaxRate;
-use openmind_core::product::{Audience, Price};
+use openmind_core::product::{Audience, Price, ProductTerms};
 use openmind_core::tax::RateDays;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
@@ -13,8 +13,8 @@ use openmind_ports::repos::products::{Named, PriceRow, ProductRepo, ProductRow, 
 
 use super::SqlRepos;
 use crate::columns::{
-    as_json, at, cents, chosen, json, maybe_at, maybe_parsed, maybe_time, number, parsed, saved,
-    time, word,
+    as_json, at, cents, chosen, first, json, maybe_at, maybe_parsed, maybe_time, number, parsed,
+    saved, time, word,
 };
 
 fn product(row: &dyn Row) -> Result<ProductRow, DbFault> {
@@ -134,6 +134,15 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
         Ok(products)
     }
 
+    fn terms(&self, product: &Id<Product>) -> Result<Option<ProductTerms>, DbFault> {
+        let terms = self.0.rows(
+            "SELECT terms_json FROM products WHERE product_id = ?",
+            &[product.as_str().into()],
+            |row| json(row, "terms_json"),
+        )?;
+        Ok(first(terms))
+    }
+
     fn add(&self, product: &ProductRow) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO products
@@ -194,7 +203,8 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
     fn is_sold(&self, product: &Id<Product>) -> Result<bool, DbFault> {
         self.finds(
             "SELECT EXISTS (SELECT 1 FROM entitlements WHERE product_id = ?1)
-               OR EXISTS (SELECT 1 FROM order_lines WHERE product_id = ?1) AS found",
+               OR EXISTS (SELECT 1 FROM order_lines JOIN orders USING (order_id)
+                 WHERE product_id = ?1 AND state <> 'void') AS found",
             &[product.as_str().into()],
         )
     }

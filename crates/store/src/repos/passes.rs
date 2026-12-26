@@ -263,6 +263,14 @@ impl<S: Sql> PassRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn lower_value(&self, pass: &Id<Pass>, by: Cents) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE entitlements SET value_cents = value_cents - ? WHERE entitlement_id = ?",
+            &[by.get().into(), pass.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn set_state(&self, pass: &Id<Pass>, state: PassState) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE entitlements SET state = ? WHERE entitlement_id = ?",

@@ -81,6 +81,8 @@ pub struct NewPass {
 
 pub trait PassRepo {
     fn add(&self, pass: &NewPass, at: Timestamp) -> Result<(), DbFault>;
+    /// It cost less after all, or part of its price went back.
+    fn lower_value(&self, pass: &Id<Pass>, by: Cents) -> Result<(), DbFault>;
     fn set_state(&self, pass: &Id<Pass>, state: PassState) -> Result<(), DbFault>;
     /// Whether a booking of a session that is not over yet uses it.
     fn is_held(&self, pass: &Id<Pass>, now: Timestamp) -> Result<bool, DbFault>;

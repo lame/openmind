@@ -79,6 +79,10 @@ pub const ALL: &[Migration] = &[
         name: "pass_freezes",
         sql: include_str!("../migrations/0022_pass_freezes.sql"),
     },
+    Migration {
+        name: "payments",
+        sql: include_str!("../migrations/0023_payments.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "

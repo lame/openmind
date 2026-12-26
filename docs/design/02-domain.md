@@ -199,6 +199,16 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **A period that is over before it was billed is not charged by itself,** such as after a long pause. A person decides, so nobody finds three months on one card statement.
 - An imported membership is never billed for a period that starts before `not_before_on` (section 8).
 
+### Sales at the desk
+
+- **A sale is worked out first and paid then.** The prices, the discount and the tax hold for half an hour. An order nobody paid by then is given up, and it stops nothing.
+- **Cash, a check, or paid elsewhere,** such as with the studio's own card machine. Together the payments are the whole total, to the cent.
+- **Each pack is a line of its own,** also when someone buys three. So each pass can be paid back by itself.
+- The price is the one for the person who gets the pass. For someone without a name it is the one everybody pays.
+- Courses, memberships, gift cards and rentals are sold in their own way, because they need more than money.
+- **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it.
+- A visit that is booked and not over yet counts as used. A refund takes its share from income, and the visit is income again when it is settled.
+
 ### Money and the books
 
 Amounts are integers in the currency's minor unit. One order is in one currency, the merchant's.
