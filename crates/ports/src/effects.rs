@@ -21,7 +21,12 @@ pub enum Effect {
         notice: Notice,
     },
     /// Deletes the bytes of a file that nothing shows any more.
-    DeleteFile(Id<StoredFile>),
+    DeleteFile {
+        file: Id<StoredFile>,
+        parts: u32,
+    },
+    /// Deletes what came of a clip, if the rest never did.
+    GiveUpClip(Id<StoredFile>),
     /// Deletes the marks of the visitors of a test that has ended.
     ForgetVisitors(Id<Experiment>),
     /// Tells a person that it is time to post by hand, if this is still the time of the post.
@@ -47,7 +52,8 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendNotice { .. } => "SendNotice",
-            Self::DeleteFile(_) => "DeleteFile",
+            Self::DeleteFile { .. } => "DeleteFile",
+            Self::GiveUpClip(_) => "GiveUpClip",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
         }

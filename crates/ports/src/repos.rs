@@ -51,7 +51,7 @@ use factors::FactorRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
 use marketing::{MarketingRepo, PostRepo};
-use media::MediaRepo;
+use media::{MediaRepo, UploadRepo};
 use outside::OutsideRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
@@ -105,6 +105,7 @@ pub trait Repos {
     fn sign_in(&self) -> &dyn SignInRepo;
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
+    fn uploads(&self) -> &dyn UploadRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
     fn aside(&self, work: Work<'_, ()>) -> Result<(), DbFault>;

@@ -1,6 +1,7 @@
 //! The one Durable Object of a company. Its database is the authority for everything.
 
 use std::fmt;
+use std::rc::Rc;
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -11,7 +12,6 @@ use openmind_app::before::Services;
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
 use openmind_app::marketing::links::FOLDER;
-use openmind_app::marketing::media;
 use openmind_app::sign_in::{Caller, caller};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
@@ -27,6 +27,7 @@ use worker::{
 };
 
 use crate::caller::{Brought, read};
+use crate::files;
 use crate::{routes, settings};
 
 /// After a failure that has no better time.
@@ -39,7 +40,7 @@ pub struct CompanyStore {
     store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
     secrets: Option<Secrets>,
     messages: CloudflareEmail,
-    files: BucketFiles,
+    files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
 }
@@ -60,7 +61,7 @@ impl DurableObject for CompanyStore {
             store,
             secrets: settings::secrets(&env),
             messages: settings::messages(&env),
-            files: settings::files(&env),
+            files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
         }
@@ -134,8 +135,8 @@ impl CompanyStore {
         let changes = request.method() == Method::Post;
         let response = if request.path() == "/mcp" {
             routes::agent(store, &ask, request).await
-        } else if request.path() == media::ADDRESS {
-            routes::picture(store, &self.files, &ask, request).await
+        } else if files::is_about_bytes(&request.path()) {
+            files::answer(store, &self.files, &ask, request).await
         } else {
             let services = Services {
                 sign_in: &self.outside_sign_in,
@@ -160,7 +161,7 @@ impl CompanyStore {
             clock: &WorkerClock,
             root: &secrets.root,
             messages: &self.messages,
-            files: &self.files,
+            files: &*self.files,
         }
     }
 

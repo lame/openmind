@@ -24,7 +24,7 @@ use openmind_contract::marketing::{
     CreateMarketingPlan, CreatePosts, MarkPosted, MovePost, SendPostBack, SetPostingTimes,
 };
 use openmind_contract::me::{EndSession, SignOut, UpdateMe};
-use openmind_contract::media::{ChangeMedia, RemoveMedia};
+use openmind_contract::media::{ChangeMedia, RemoveMedia, StartClip};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -210,6 +210,7 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<ListMedia>();
     visitor.command::<ChangeMedia>();
     visitor.command::<RemoveMedia>();
+    visitor.command::<StartClip>();
     visitor.query::<ListShortLinks>();
     visitor.command::<CreateShortLink>();
     visitor.command::<ChangeShortLink>();

@@ -22,6 +22,7 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
 mod agents;
 mod change_sets;
+mod clips;
 mod experiments;
 mod levels;
 mod links;
