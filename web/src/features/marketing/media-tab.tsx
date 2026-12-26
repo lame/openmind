@@ -59,9 +59,19 @@ const isRefused = (failure: Failure | undefined): boolean =>
   (failure.problem.fields ?? []).some(({ field }) => ['picture', 'clip', 'bytes'].includes(field));
 
 /** The server has the same limits. */
-const mostBytes = ({ type }: File): number => (type.startsWith('video/') ? 500 : 10) * 1024 * 1024;
+const mostBytes = ({ type }: File): number =>
+  type.startsWith('video/') ? 500_000_000 : 10 * 1024 * 1024;
 
 const withoutEnding = (name: string): string => name.replace(/\.[^.]*$/, '').slice(0, 80);
+
+function NotSent({ failure }: { failure: Failure | undefined }) {
+  const texts = useMessages().marketingPage;
+  if (isRefused(failure)) {
+    return <Alert>{texts.notTaken}</Alert>;
+  }
+  const isStoring = failure?.type === 'problem' && failure.problem.code === 'wrong_moment';
+  return isStoring ? <Alert>{texts.stillStoring}</Alert> : <Failed failure={failure} />;
+}
 
 function AddFile({ close }: { close: () => void }) {
   const messages = useMessages();
@@ -103,7 +113,7 @@ function AddFile({ close }: { close: () => void }) {
           />
         </FormBody>
         {sent !== null && <p role="status">{texts.sent(Math.round(sent * 100))}</p>}
-        {isRefused(failure) ? <Alert>{texts.notTaken}</Alert> : <Failed failure={failure} />}
+        <NotSent failure={failure} />
         <Row>
           <Button busy={busy}>{texts.send}</Button>
           {!busy && (

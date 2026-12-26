@@ -79,4 +79,9 @@ it('stays open while a file is on its way', async () => {
   expect(await screen.findByRole('status')).toBeTruthy();
   fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
   expect(screen.getByRole('dialog')).toBeTruthy();
+  // Pressed often enough, a browser closes it by itself.
+  screen.getByRole<HTMLDialogElement>('dialog').close();
+  await waitFor(() => {
+    expect(screen.getByRole<HTMLDialogElement>('dialog').open).toBe(true);
+  });
 });

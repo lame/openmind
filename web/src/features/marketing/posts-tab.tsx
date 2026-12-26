@@ -74,12 +74,10 @@ function Posts({
   const { marketingPage: texts, schedulePage: schedule } = useMessages();
   const language = useLanguage();
   const { timeZone } = usePlatform();
-  const [opened, setOpened] = useState<string>();
-  const channels = useChannels();
+  const [opened, setOpened] = useState<Post>();
   const waiting = useWaiting();
   const toCard = useCard(zone);
   const all = [...calendar.posts, ...waiting.flatMap(({ reading }) => known(reading) ?? [])];
-  const post = all.find(({ post_id }) => post_id === opened);
   return (
     <>
       {zone !== undefined && zone !== timeZone && <Note>{schedule.clock(zone)}</Note>}
@@ -109,11 +107,11 @@ function Posts({
             onOpen={setOpened}
           />
         ))}
-      {post !== undefined && channels !== undefined && zone !== undefined && (
-        <PostDialog
-          key={post.post_id}
-          post={post}
-          channel={channels.find(({ channel_id }) => channel_id === post.channel_id)}
+      {opened !== undefined && zone !== undefined && (
+        <Opened
+          key={opened.post_id}
+          seen={opened}
+          all={all}
           zone={zone}
           onClose={() => {
             setOpened(undefined);
@@ -121,6 +119,36 @@ function Posts({
         />
       )}
     </>
+  );
+}
+
+/** It stays open with what was typed, also when a colleague moved the post out of every list here. */
+function Opened({
+  seen,
+  all,
+  zone,
+  onClose,
+}: {
+  /** The post as it was when it was opened. */
+  seen: Post;
+  all: readonly Post[];
+  zone: string;
+  onClose: () => void;
+}) {
+  const channels = useChannels();
+  const latest = all.find(({ post_id }) => post_id === seen.post_id);
+  const post = latest ?? seen;
+  if (channels === undefined) {
+    return null;
+  }
+  return (
+    <PostDialog
+      post={post}
+      isGone={latest === undefined}
+      channel={channels.find(({ channel_id }) => channel_id === post.channel_id)}
+      zone={zone}
+      onClose={onClose}
+    />
   );
 }
 
@@ -162,7 +190,7 @@ function useNames(): (post: Post) => string {
 }
 
 /** None for a post without a time. */
-function useCard(zone: string | undefined): (post: Post, onOpen: (id: string) => void) => Card[] {
+function useCard(zone: string | undefined): (post: Post, onOpen: (post: Post) => void) => Card[] {
   const texts = useMessages().marketingPage;
   const language = useLanguage();
   const nameOf = useNames();
@@ -179,7 +207,7 @@ function useCard(zone: string | undefined): (post: Post, onOpen: (id: string) =>
       lines: [texts.states[post.state], wordsOf(post)],
       isOff: false,
       onOpen: () => {
-        onOpen(post.post_id);
+        onOpen(post);
       },
     };
     return [card];
@@ -195,7 +223,7 @@ function Waiting({
   title: string;
   reading: Reading<readonly Post[]>;
   zone: string;
-  onOpen: (id: string) => void;
+  onOpen: (post: Post) => void;
 }) {
   const texts = useMessages().marketingPage;
   const nameOf = useNames();
@@ -231,7 +259,7 @@ function Waiting({
               <Button
                 quiet
                 onPress={() => {
-                  onOpen(post.post_id);
+                  onOpen(post);
                 }}
               >
                 {wordsOf(post)}

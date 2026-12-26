@@ -18,6 +18,8 @@ import { type FileToSend, sendFile } from './send-file.ts';
 export interface Reading<T> {
   /** Missing until the first answer. */
   readonly outcome: Outcome<T> | undefined;
+  /** The last try to read it again did not reach the server. */
+  readonly isOld: boolean;
   readonly again: () => void;
 }
 
@@ -43,9 +45,9 @@ function forget(queries: QueryClient): void {
 }
 
 /** Never what was read before a sign-in, because that may have been someone else. */
-function readBefore<T>(queries: QueryClient, key: readonly unknown[]): Outcome<T> | undefined {
-  const outcome = queries.getQueryData<Outcome<T>>(key);
-  return outcome?.type === 'ok' && !fromBefore.has(outcome) ? outcome : undefined;
+function canStay(queries: QueryClient, key: readonly unknown[]): boolean {
+  const outcome = queries.getQueryData<Outcome<unknown>>(key);
+  return outcome?.type === 'ok' && !fromBefore.has(outcome);
 }
 
 /**
@@ -54,14 +56,20 @@ function readBefore<T>(queries: QueryClient, key: readonly unknown[]): Outcome<T
  */
 function useKept<T>(key: readonly unknown[], read: () => Promise<Outcome<T>>): Reading<T> {
   const queries = useQueryClient();
-  const { data, refetch } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: key,
+    // Each answer is a new object, so that `fromBefore` knows which came after a sign-in.
+    structuralSharing: false,
     queryFn: async () => {
       const outcome = await read();
-      return isPassing(outcome) ? (readBefore<T>(queries, key) ?? outcome) : outcome;
+      if (isPassing(outcome) && canStay(queries, key)) {
+        // A failed query keeps its data, and is read again at the next chance.
+        throw new Error('The server was not reached');
+      }
+      return outcome;
     },
   });
-  return { outcome: data, again: () => void refetch() };
+  return { outcome: data, isOld: isError, again: () => void refetch() };
 }
 
 type Post = Schemas['PostInfo'];

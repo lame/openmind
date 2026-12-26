@@ -52,6 +52,9 @@ async function sendParts(api: Api, { title, file }: FileToSend, way: Way): Promi
     return started;
   }
   const upload = started.value;
+  if (before !== undefined) {
+    way.onProgress(before.next / upload.parts);
+  }
   const { upload_id, part_bytes, parts } = upload;
   for (let number = before?.next ?? 0; number < parts; number += 1) {
     begun.set(file, { upload, next: number });

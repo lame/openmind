@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { hub } from '../../testing/harbour-posts.ts';
-import { ana, open, press, type } from '../../testing/screen.tsx';
+import { hub, instagram } from '../../testing/harbour-posts.ts';
+import { ana, harbour, LOST, open, press, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -88,5 +88,28 @@ it('takes posting times for every day where none is picked', async () => {
   await press('Save');
   await waitFor(() => {
     expect(sent.at(-1)?.input).toMatchObject({ posting_times: { length: 8 } });
+  });
+});
+
+it('does not bring back a posting time when the channel can not be read again', async () => {
+  const times = (['monday', 'tuesday', 'friday'] as const).map((weekday) => ({
+    weekday,
+    time: '09:00',
+  }));
+  const channels = { items: [{ ...instagram, posting_times: times }] };
+  const sent = open('/marketing/channels', {
+    ...hub([]),
+    '/api/instance': [harbour, LOST],
+    '/api/v1/marketing/channels': [channels, LOST],
+    [at('set-posting-times')]: {},
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Remove Monday/ }));
+  expect(await screen.findByText(/may be out of date/)).toBeTruthy();
+  await waitFor(() => {
+    expect(screen.queryByText(/Monday, 9:00/)).toBeNull();
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Remove Tuesday/ }));
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ posting_times: [{ weekday: 'friday' }] });
   });
 });

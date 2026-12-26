@@ -160,6 +160,8 @@ export const marketing = both(
     sent: (part: number) => `${part}% is there`,
     notTaken:
       'We cannot take this file. It may be another kind, broken, or a video that notes where it was filmed.',
+    stillStoring:
+      'A part of it is still being stored. Wait ten minutes, then add it again. It goes on from there.',
     reallyRemove: 'It will be deleted for good.',
     noFile: 'Please pick a file.',
     describe: 'Describe it',
@@ -276,6 +278,8 @@ export const marketing = both(
     sent: (part) => `Ya está el ${part}%`,
     notTaken:
       'No podemos aceptar este archivo. Puede ser de otro tipo, estar dañado o ser un video que anota dónde se filmó.',
+    stillStoring:
+      'Una parte todavía se está guardando. Espera diez minutos y agrégalo de nuevo. Sigue desde ahí.',
     reallyRemove: 'Se borrará para siempre.',
     noFile: 'Elige un archivo.',
     describe: 'Describirlo',

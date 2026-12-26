@@ -37,7 +37,8 @@ function Menu() {
 export function Shell() {
   const messages = useMessages();
   const navigate = useNavigate();
-  const { outcome } = useRead('/api/instance');
+  // It is read again with everything else, so it speaks for all.
+  const { outcome, isOld } = useRead('/api/instance');
   return (
     <Branded color={outcome?.type === 'ok' ? outcome.value.brand.color : undefined}>
       <AskAgain toAccount={() => void navigate({ to: '/account' })}>
@@ -49,6 +50,7 @@ export function Shell() {
             <Menu />
           </nav>
         )}
+        {isOld && <p role="status">{messages.outOfDate}</p>}
         <Outlet />
       </AskAgain>
     </Branded>

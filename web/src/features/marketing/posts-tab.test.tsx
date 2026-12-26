@@ -253,3 +253,22 @@ it('speaks Spanish', async () => {
   expect(await screen.findByText('Borrador · Una imagen')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Pedir aprobación' })).toBeTruthy();
 });
+
+it('keeps a form open when a colleague has moved the post out of sight', async () => {
+  open('/marketing', {
+    ...hub([]),
+    [drafts]: [{ items: [draft] }, { items: [] }],
+    [change]: refused('changed_meanwhile'),
+  });
+  await press('Good morning');
+  await press('Change it');
+  await type('Text', 'Mine');
+  await press('Save');
+  expect(await alertText()).toContain('Someone else changed this');
+  await waitFor(() => {
+    expect(screen.queryByRole('heading', { name: 'Draft', hidden: true })).toBeNull();
+  });
+  expect(screen.getByDisplayValue('Mine')).toBeTruthy();
+  await press('Back');
+  await isClosed();
+});

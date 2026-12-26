@@ -144,6 +144,18 @@ export function Dialog({
         event.preventDefault();
         onClose();
       }}
+      onClose={(event) => {
+        // Browsers close it without asking when Escape is pressed often enough.
+        if (place.current === null || event.currentTarget.open) {
+          return;
+        }
+        onClose();
+        setTimeout(() => {
+          if (place.current?.open === false) {
+            place.current.showModal();
+          }
+        });
+      }}
     >
       <h2 id={id}>{title}</h2>
       {children}

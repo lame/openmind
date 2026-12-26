@@ -36,12 +36,23 @@ interface About {
 }
 
 /** One post, and what can be done with it. */
-export function PostDialog({ onClose, ...about }: About & { onClose: () => void }) {
+export function PostDialog({
+  isGone,
+  onClose,
+  ...about
+}: About & {
+  /** It is in no list on the page any more, as a colleague moved it on. */
+  isGone: boolean;
+  onClose: () => void;
+}) {
   const texts = useMessages().marketingPage;
   // The post as it was when they began: what they approve or change is what they saw.
   const [doing, setDoing] = useState<{ deed: Deed; post: Post }>();
   const { channel, post } = about;
   const goBack = () => {
+    if (isGone) {
+      onClose();
+    }
     setDoing(undefined);
   };
   const back = (
@@ -160,9 +171,10 @@ function Content({ post }: { post: Post }) {
         ))}
       </Thumbs>
       {first_comment && (
-        <Note>
-          {texts.firstComment}: {first_comment}
-        </Note>
+        <>
+          <Note>{texts.firstComment}</Note>
+          <Words>{first_comment}</Words>
+        </>
       )}
       {isDue && text && <CopyText text={text} />}
       {isDue &&

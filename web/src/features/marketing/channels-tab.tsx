@@ -169,9 +169,18 @@ function Times({ channel, canEdit }: { channel: Channel; canEdit: boolean }) {
   const messages = useMessages();
   const texts = messages.marketingPage;
   const language = useLanguage();
-  const { channel_id, posting_times: times } = channel;
+  const { channel_id } = channel;
+  // What was last sent counts until the channel is read again, which may fail.
+  const [left, setLeft] = useState<{ after: Channel; times: readonly Time[] }>();
+  const times = left?.after === channel ? left.times : channel.posting_times;
   // One for all, as each sends every time that stays.
   const removing = useAct('/api/v1/marketing/channels/set-posting-times');
+  const leave = async (others: readonly Time[]) => {
+    const outcome = await removing.act({ channel_id, posting_times: others });
+    if (outcome.type === 'ok') {
+      setLeft({ after: channel, times: others });
+    }
+  };
   if (times.length === 0) {
     return (
       <Note>
@@ -197,7 +206,7 @@ function Times({ channel, canEdit }: { channel: Channel; canEdit: boolean }) {
                   quiet
                   busy={removing.busy}
                   said={texts.removeTime(text)}
-                  onPress={() => void removing.act({ channel_id, posting_times: others })}
+                  onPress={() => void leave(others)}
                 >
                   {messages.remove}
                 </Button>
