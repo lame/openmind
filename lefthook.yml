@@ -1,4 +1,5 @@
 # The gates of docs/design/11-quality-gates.md. By hand: npm run gate
+# CI leaves out the jobs with the tag `tests` in `lint` and runs them as checks of their own.
 assert_lefthook_installed: true
 output: [failure, summary]
 pre-commit:
@@ -19,6 +20,7 @@ pre-commit:
       glob: "**/*.{ts,tsx,js,json}"
       run: npx --no-install eslint --max-warnings 0 .
     - name: tests web
+      tags: [tests]
       run: npx --no-install vitest run --project unit --project web
     - name: borders web
       glob: "**/*.{ts,tsx,js,json}"
@@ -45,8 +47,10 @@ pre-commit:
           - name: generated files
             run: node tools/gates/generate.ts --check
           - name: tests rust
+            tags: [tests]
             run: cargo test --locked -q
           - name: tests in the Workers runtime
+            tags: [tests]
             glob:
               ["**/*.{rs,toml,sql}", "Cargo.lock", "tests/worker/**", "web/**", "**/wrangler.jsonc"]
             run: npx --no-install vitest run --project worker
