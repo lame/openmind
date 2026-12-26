@@ -5968,6 +5968,24 @@
           }
         ]
       },
+      "DeploymentInfo": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "seen_at": {
+            "description": "When it last asked for its values. `None`: never yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "Deposit": {
         "additionalProperties": false,
         "description": "What is paid when it is booked. Whoever cancels in time gets it back.",
@@ -7210,6 +7228,19 @@
         ],
         "type": "object"
       },
+      "ForgetDeployment": {
+        "additionalProperties": false,
+        "description": "Takes a test deployment off the list, with the values that are its own.",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "ForgiveBooking": {
         "additionalProperties": false,
         "description": "Lets a late cancel or a no-show pass, and gives the visit back.",
@@ -8043,6 +8074,18 @@
           "role_grant_id",
           "held"
         ],
+        "type": "object"
+      },
+      "GivenVariable": {
+        "properties": {
+          "value": {
+            "description": "`None` for a secret.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "GoLive": {
@@ -9008,6 +9051,10 @@
           "person_id",
           "contact_point_id"
         ],
+        "type": "object"
+      },
+      "MakeTestKey": {
+        "additionalProperties": false,
         "type": "object"
       },
       "MarkNoShow": {
@@ -14326,6 +14373,26 @@
           }
         ]
       },
+      "ReadTestVariables": {
+        "additionalProperties": false,
+        "description": "Sent by a test deployment itself.",
+        "properties": {
+          "deployment": {
+            "description": "The name of the one that asks. Without one, it gets what counts for all.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
         "properties": {
@@ -14653,6 +14720,10 @@
         ],
         "type": "object"
       },
+      "RemoveTestKey": {
+        "additionalProperties": false,
+        "type": "object"
+      },
       "RemoveTimeLine": {
         "additionalProperties": false,
         "properties": {
@@ -14663,6 +14734,22 @@
         },
         "required": [
           "time_line_id"
+        ],
+        "type": "object"
+      },
+      "RemoveVariable": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Variable"
+          },
+          "place": {
+            "$ref": "#/components/schemas/VariablePlace"
+          }
+        },
+        "required": [
+          "name",
+          "place"
         ],
         "type": "object"
       },
@@ -15564,6 +15651,27 @@
           "studio_id",
           "person_id",
           "plan"
+        ],
+        "type": "object"
+      },
+      "SaveVariable": {
+        "additionalProperties": false,
+        "description": "Sets a value, or puts a new one in its place.",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Variable"
+          },
+          "place": {
+            "$ref": "#/components/schemas/VariablePlace"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "place",
+          "value"
         ],
         "type": "object"
       },
@@ -18530,6 +18638,48 @@
           }
         ]
       },
+      "TestKey": {
+        "properties": {
+          "key": {
+            "description": "Shown only now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "TestVariable": {
+        "properties": {
+          "name": {
+            "description": "Text, because the one that asks can be of another release and know fewer.",
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "TestVariables": {
+        "properties": {
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/TestVariable"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "type": "object"
+      },
       "TextLimit": {
         "properties": {
           "counting": {
@@ -19213,6 +19363,177 @@
         "required": [
           "starts",
           "lasts"
+        ],
+        "type": "object"
+      },
+      "Variable": {
+        "description": "Closed, because a value that nothing reads would only look as if it did something. A new one is\na line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.",
+        "oneOf": [
+          {
+            "const": "EMAIL_FROM",
+            "description": "Where codes, bookings and receipts come from.",
+            "type": "string"
+          },
+          {
+            "const": "MARKETING_FROM",
+            "description": "Where news and offers come from.",
+            "type": "string"
+          },
+          {
+            "const": "RESEND_KEY",
+            "description": "Opens the account at Resend that sends news and offers.",
+            "type": "string"
+          }
+        ]
+      },
+      "VariableInfo": {
+        "properties": {
+          "given": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GivenVariable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What this deployment was given at Cloudflare. It counts where no value is set."
+          },
+          "is_secret": {
+            "description": "Its values are never shown.",
+            "type": "boolean"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Variable"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/VariableValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "is_secret",
+          "values"
+        ],
+        "type": "object"
+      },
+      "VariablePlace": {
+        "description": "For whom a value counts.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "What visitors see.",
+            "properties": {
+              "of": {
+                "const": "live",
+                "type": "string"
+              }
+            },
+            "required": [
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Every test deployment that has no value of its own.",
+            "properties": {
+              "of": {
+                "const": "test",
+                "type": "string"
+              }
+            },
+            "required": [
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "One test deployment, by its name, such as `pr-12`.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "of": {
+                "const": "deployment",
+                "type": "string"
+              }
+            },
+            "required": [
+              "of",
+              "name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "VariableValue": {
+        "properties": {
+          "changed_at": {
+            "type": "string"
+          },
+          "changed_by": {
+            "type": "string"
+          },
+          "place": {
+            "$ref": "#/components/schemas/VariablePlace"
+          },
+          "value": {
+            "description": "`None` for a secret.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "works": {
+            "description": "`false`: the root key is another one now, so it has to be set again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "place",
+          "works",
+          "changed_at",
+          "changed_by"
+        ],
+        "type": "object"
+      },
+      "Variables": {
+        "properties": {
+          "deployments": {
+            "description": "Those that asked for their values, or have one of their own.",
+            "items": {
+              "$ref": "#/components/schemas/DeploymentInfo"
+            },
+            "type": "array"
+          },
+          "is_test": {
+            "description": "This is a test deployment. It gets its values from the live one, and nothing can be changed\nhere.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Every one there is, also without a value.",
+            "items": {
+              "$ref": "#/components/schemas/VariableInfo"
+            },
+            "type": "array"
+          },
+          "test_key_made_at": {
+            "description": "When the key was made with which test deployments ask. `None`: none can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "is_test",
+          "items",
+          "deployments"
         ],
         "type": "object"
       },
@@ -38367,6 +38688,369 @@
           }
         },
         "summary": "Try a backup"
+      }
+    },
+    "/api/v1/variables": {
+      "get": {
+        "description": "The variables of this instance, and what is set for what is live, for tests and for single test deployments. A secret is never shown, only that it is set, when and by whom.",
+        "operationId": "list_variables",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Variables"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Variables and secrets"
+      }
+    },
+    "/api/v1/variables/deployments/forget": {
+      "post": {
+        "description": "Takes a test deployment off the list, with the values that are its own. If it still runs, it comes back when it asks for its values again, and gets those for all tests.",
+        "operationId": "forget_deployment",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "pr-12"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ForgetDeployment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Forget a test deployment"
+      }
+    },
+    "/api/v1/variables/for-test": {
+      "post": {
+        "description": "Asked by a test deployment itself, with the key for tests. It gets the values for tests, with its own in their place where it has some, and never one that is live.",
+        "operationId": "read_test_variables",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "deployment": "pr-12",
+                "key": "the-key-for-tests"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReadTestVariables"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestVariables"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Values for a test deployment"
+      }
+    },
+    "/api/v1/variables/remove": {
+      "post": {
+        "description": "Forgets a value that was set. Then the next one counts: that of all tests for a test deployment, or what was given at Cloudflare.",
+        "operationId": "remove_variable",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "EMAIL_FROM",
+                "place": {
+                  "of": "live"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveVariable"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a variable"
+      }
+    },
+    "/api/v1/variables/save": {
+      "post": {
+        "description": "Sets a variable or secret for what is live, for all tests, or for one test deployment. It is sealed. What is live uses it at once, a test deployment within five minutes.",
+        "operationId": "save_variable",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "name": "EMAIL_FROM",
+                "place": {
+                  "of": "live"
+                },
+                "value": "studio@example.com"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SaveVariable"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set a variable"
+      }
+    },
+    "/api/v1/variables/test-key/make": {
+      "post": {
+        "description": "Makes the key with which test deployments ask for their values. It opens nothing that is live. It is shown once, and the one before stops working.",
+        "operationId": "make_test_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/MakeTestKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestKey"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make the key for test deployments"
+      }
+    },
+    "/api/v1/variables/test-key/remove": {
+      "post": {
+        "description": "From now on no test deployment gets a value from here. One that runs keeps what it has until it sleeps.",
+        "operationId": "remove_test_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/RemoveTestKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take back the key for test deployments"
       }
     }
   }

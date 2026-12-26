@@ -12,7 +12,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 async-trait.workspace = true
-futures-util.workspace = true
+futures-util = { workspace = true, features = ["std"] }
 jiff.workspace = true
 openmind-adapters.workspace = true
 openmind-app.workspace = true

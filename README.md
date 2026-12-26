@@ -62,6 +62,8 @@ echo "EMAIL_FROM=studio@example.com" >> crates/api/.dev.vars
 
 Emails are not sent there: Wrangler writes each to a file and prints its path. News and offers need
 `RESEND_KEY` and `MARKETING_FROM` too. They would really go out, so leave them away unless you mean it.
+All but the first two can also be set in the app, under Settings, Variables and secrets. What is set
+there counts first: `docs/design/22-variables.md`.
 
 How a change gets from a draft to `main`: `docs/ci-and-releases.md`.
 
