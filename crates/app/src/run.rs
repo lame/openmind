@@ -73,6 +73,8 @@ pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Out
 pub struct Stepped {
     /// JSON.
     pub answer: String,
+    /// What was understood, as JSON: with what was left out, and without what means nothing.
+    pub understood: String,
     /// An agent may not make it alone.
     pub needs_person: bool,
 }
@@ -82,6 +84,7 @@ pub fn step<C: Command>(repos: &dyn Repos, ask: &Ask<'_>, input: &str) -> Result
     let command: C = read(Input::Json(input))?;
     Ok(Stepped {
         answer: json(&permitted(&command, repos, ask)?)?,
+        understood: json(&command)?,
         needs_person: reaches_people::<C>() || command.needs().asks_for_a_sign_in(),
     })
 }

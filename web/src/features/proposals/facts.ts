@@ -26,6 +26,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const textIn = (texts: Readonly<Record<string, string>>, key: string): string =>
   Object.hasOwn(texts, key) ? (texts[key] ?? key) : key.replaceAll('_', ' ');
 
+const nameIn = (names: Names, key: string): string | undefined =>
+  Object.hasOwn(names, key) ? names[key] : undefined;
+
 export const actionText = (action: string, { messages }: Reader): string =>
   textIn(messages.proposalsPage.actions, action);
 
@@ -47,7 +50,7 @@ function plain(value: unknown, field: string, reader: Reader): string {
   }
   return field === 'time'
     ? timeText(value, language)
-    : (names[value] ?? (ID.test(value) ? texts.nameless : word(value, field, messages)));
+    : (nameIn(names, value) ?? (ID.test(value) ? texts.nameless : word(value, field, messages)));
 }
 
 /** A word from one of our own lists, in the reader's language. */
@@ -64,8 +67,9 @@ function word(value: string, field: string, { schedulePage, settingsPage }: Mess
 /** What an earlier change makes, instead of an id. */
 function madeText(value: Record<string, unknown>, { messages, names }: Reader): string | undefined {
   const { made_by: number, field } = value;
-  return typeof number === 'number' && typeof field === 'string'
-    ? (names[`${String(number)}.${field}`] ?? messages.proposalsPage.madeBy(number))
+  // The server sees it so too: with anything more it is something else.
+  return Object.keys(value).length === 2 && typeof number === 'number' && typeof field === 'string'
+    ? (nameIn(names, `${String(number)}.${field}`) ?? messages.proposalsPage.madeBy(number))
     : undefined;
 }
 
@@ -110,4 +114,14 @@ function inside(field: string, part: Record<string, unknown>, reader: Reader, mo
   });
 }
 
-export const factsOf = (change: Change, reader: Reader): Fact[] => inside('', change.input, reader);
+export function factsOf({ action, input }: Change, reader: Reader): Fact[] {
+  const { fields, askedTime } = reader.messages.proposalsPage;
+  const facts = inside('', input, reader);
+  // Without a time it is the one in the name of the post.
+  return action === 'approve_post' && input['when'] == null
+    ? [
+        ...facts.filter(([label]) => label !== textIn(fields, 'when')),
+        [textIn(fields, 'when'), askedTime],
+      ]
+    : facts;
+}

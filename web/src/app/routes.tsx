@@ -18,7 +18,7 @@ import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
-import { GO_ON, SignIn } from '../features/sign-in/sign-in.tsx';
+import { GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
@@ -163,7 +163,13 @@ const consent = createRoute({
     };
   },
   component: function ConsentRoute() {
-    return <Consent asked={consent.useSearch()} signIn={(onDone) => <SignIn onDone={onDone} />} />;
+    return (
+      <Consent
+        asked={consent.useSearch()}
+        signIn={<SignIn onDone={() => undefined} />}
+        name={<NameStep onDone={() => undefined} />}
+      />
+    );
   },
 });
 

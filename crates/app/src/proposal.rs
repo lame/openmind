@@ -1,13 +1,13 @@
 //! Tries several changes one after the other, and tells what they do.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use openmind_contract::change_sets::{ChangePreview, ProposedChange};
 use openmind_core::access::{Actor, Strength};
 use openmind_core::keys::Purpose;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::action::{Ask, Refusal, Stop};
 use crate::actions::{Action, all};
@@ -18,12 +18,17 @@ const OWN_PATH: &str = "/api/v1/change-sets";
 /// The letters of an id after its kind.
 const ID_BODY: usize = 26;
 
+/// People, how to reach them, and their levels.
+const ABOUT_PEOPLE: [&str; 3] = ["per_", "cnt_", "ple_"];
+
 /// What the changes did, up to the first that was refused.
 #[derive(Debug, Default)]
 pub struct Tried {
     pub previews: Vec<ChangePreview>,
     pub answers: Vec<Value>,
     pub names: BTreeMap<String, String>,
+    /// Which of the names tell something about people.
+    pub about_people: BTreeSet<String>,
     /// Something they speak of has no name, so nobody could see what they are about.
     pub has_nameless: bool,
     pub needs_person: bool,
@@ -32,6 +37,13 @@ pub struct Tried {
 }
 
 impl Tried {
+    fn name(&mut self, key: String, id: &str, name: String) {
+        if ABOUT_PEOPLE.iter().any(|kind| id.starts_with(kind)) {
+            self.about_people.insert(key.clone());
+        }
+        self.names.insert(key, name);
+    }
+
     /// Stands for what a person saw, with the names. New ids are not part of it, so it stays the
     /// same until the meaning changes. `None` if there is nothing to agree to.
     pub fn hash(&self, ask: &Ask<'_>) -> Result<Option<String>, DbFault> {
@@ -121,9 +133,13 @@ fn one(
     let done = step(repos, ask, &input.to_string())?;
     let after = repos.change_sets().mark()?;
     let answer = serde_json::from_str(&done.answer).map_err(|_| DbFault::TooLarge)?;
+    let understood = serde_json::from_str(&done.understood).map_err(|_| DbFault::TooLarge)?;
+    let understood = unfilled(understood, &made(&tried.answers));
     tried.answers.push(answer);
     tried.needs_person |= done.needs_person;
     Ok(ChangePreview {
+        // Not what was sent: that may leave out what the change clears, or say what is ignored.
+        input: understood.as_object().cloned().unwrap_or_default(),
         happens: repos.change_sets().happened_since(before)?,
         sessions: after
             .planned_sessions
@@ -138,6 +154,42 @@ fn made_by(object: &Map<String, Value>) -> Option<(usize, &str)> {
     let field = object.get("field")?.as_str()?;
     let number = usize::try_from(number).ok()?;
     (object.len() == 2).then_some((number, field))
+}
+
+/// The ids in the answers, with the number of the change and the field.
+fn made(answers: &[Value]) -> BTreeMap<String, (usize, String)> {
+    let numbered = (1_usize..).zip(answers);
+    let fields = numbered.flat_map(|(number, answer)| {
+        let fields = answer.as_object().into_iter().flatten();
+        fields.map(move |(field, value)| (number, field, value))
+    });
+    let ids = fields.filter_map(|(number, field, value)| {
+        let id = value.as_str().filter(|id| is_id(id))?;
+        Some((id.to_owned(), (number, field.clone())))
+    });
+    ids.collect()
+}
+
+/// The opposite of [`filled`]. A new id is another one at each try, so nobody is shown one.
+fn unfilled(value: Value, made: &BTreeMap<String, (usize, String)>) -> Value {
+    match value {
+        Value::String(text) => match made.get(&text) {
+            Some((number, field)) => json!({ "made_by": number, "field": field }),
+            None => Value::String(text),
+        },
+        Value::Object(object) => {
+            let fields = object.into_iter();
+            Value::Object(
+                fields
+                    .map(|(name, it)| (name, unfilled(it, made)))
+                    .collect(),
+            )
+        }
+        Value::Array(items) => {
+            Value::Array(items.into_iter().map(|it| unfilled(it, made)).collect())
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) => value,
+    }
 }
 
 /// The input with the ids that earlier changes made.
@@ -174,7 +226,7 @@ fn name_known(
     for id in texts.into_iter().filter(|text| is_id(text)) {
         match repos.change_sets().name_of(id)? {
             Some(name) => {
-                tried.names.insert(id.to_owned(), name);
+                tried.name(id.to_owned(), id, name);
             }
             None => tried.has_nameless = true,
         }
@@ -184,13 +236,9 @@ fn name_known(
 
 /// And those that the changes make, by the number of the change and the field.
 fn name_made(tried: &mut Tried, repos: &dyn Repos) -> Result<(), DbFault> {
-    for (number, answer) in (1_usize..).zip(&tried.answers) {
-        for (field, id) in answer.as_object().into_iter().flatten() {
-            if let Some(id) = id.as_str().filter(|id| is_id(id))
-                && let Some(name) = repos.change_sets().name_of(id)?
-            {
-                tried.names.insert(format!("{number}.{field}"), name);
-            }
+    for (id, (number, field)) in made(&tried.answers) {
+        if let Some(name) = repos.change_sets().name_of(&id)? {
+            tried.name(format!("{number}.{field}"), &id, name);
         }
     }
     Ok(())
