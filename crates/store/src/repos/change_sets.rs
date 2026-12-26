@@ -213,6 +213,10 @@ pub const NAMED: &[(&str, &str)] = &[
     ("chn", "SELECT name FROM channels WHERE channel_id = ?"),
     ("mpl", "SELECT name FROM marketing_plans WHERE plan_id = ?"),
     ("cmp", "SELECT name FROM campaigns WHERE campaign_id = ?"),
+    ("tsk", "SELECT title AS name FROM tasks WHERE task_id = ?"),
+    ("tln", "SELECT name FROM task_lanes WHERE task_lane_id = ?"),
+    ("tkd", "SELECT name FROM task_kinds WHERE task_kind_id = ?"),
+    ("prj", "SELECT name FROM projects WHERE project_id = ?"),
     ("fed", "SELECT name FROM social_feeds WHERE feed_id = ?"),
     ("ide", "SELECT title AS name FROM ideas WHERE idea_id = ?"),
     (

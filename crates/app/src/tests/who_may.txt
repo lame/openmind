@@ -46,8 +46,29 @@ agents: with ReadMoney
 
 people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
 sign-in: usual
+agents: with Draft
+  change_task *
+  move_task *
+  comment_on_task *
+  change_project *
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
+sign-in: usual
 agents: with ReadStudio
   list_places
+  get_task *
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: nobody
+sign-in: usual
+agents: with Draft
+  create_task
+  create_project
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  get_board
+  list_closed_tasks
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual
@@ -324,6 +345,11 @@ agents: proposes with EditOffer
   create_appointment_option
   change_appointment_option *
   archive_appointment_option *
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with Draft
+  set_up_board
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual

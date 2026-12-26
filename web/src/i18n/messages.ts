@@ -1,5 +1,6 @@
 import { account } from './texts/account.ts';
 import { backups } from './texts/backups.ts';
+import { board } from './texts/board.ts';
 import { booking } from './texts/booking.ts';
 import { clients } from './texts/clients.ts';
 import { courses } from './texts/courses.ts';
@@ -38,6 +39,7 @@ const inOne = (language: AppLanguage) => ({
   backupsPage: backups[language],
   programsPage: programs[language],
   proposalsPage: proposals[language],
+  boardPage: board[language],
   bookingPage: booking[language],
   deskPage: desk[language],
   coursesPage: courses[language],

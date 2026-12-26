@@ -23,7 +23,8 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Sites | sites, site_sessions, site_challenges, site_orders, box_payments, card_declines, try_out, site_pages, site_releases, site_redirects, inquiries |
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
-| Growth and tracking | visits_web, plan_arrivals, attributions, referrals, tasks, daily_measures |
+| Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
+| Growth and tracking | visits_web, plan_arrivals, attributions, referrals, daily_measures |
 | Import | import_runs, import_rows, import_mappings, outside_refs, past_visits, past_sales |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 

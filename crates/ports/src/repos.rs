@@ -6,6 +6,7 @@ use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
+use openmind_core::board::TaskState;
 use openmind_core::booking::BookingState;
 use openmind_core::campaign::CampaignState;
 use openmind_core::card_account::AccountState;
@@ -15,8 +16,8 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
     Experiment, Id, Idea, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, Person,
-    PersonLevel, Product, Refund, RoleGrant, Series, Service, Session, SocialFeed, SocialPost,
-    StandingTime, Studio, Tag,
+    PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, SocialFeed,
+    SocialPost, StandingTime, Studio, Tag, Task,
 };
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
@@ -37,6 +38,7 @@ pub mod appointments;
 pub mod arrivals;
 pub mod backups;
 pub mod balance;
+pub mod board;
 pub mod bookings;
 pub mod books;
 pub mod campaigns;
@@ -79,6 +81,7 @@ use appointments::AppointmentRepo;
 use arrivals::ArrivalRepo;
 use backups::BackupRepo;
 use balance::BalanceRepo;
+use board::BoardRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
 use campaigns::CampaignRepo;
@@ -146,6 +149,7 @@ pub trait Repos {
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
+    fn board(&self) -> &dyn BoardRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
@@ -352,6 +356,17 @@ pub enum DomainEvent {
         person: Id<Person>,
     },
     TagsChanged,
+    /// Its lanes, or its kinds of task.
+    BoardChanged,
+    /// Also when it is new.
+    ProjectChanged {
+        project: Id<Project>,
+    },
+    /// Also when it is new, or when someone said something about it.
+    TaskChanged {
+        task: Id<Task>,
+        state: TaskState,
+    },
     PersonTagged {
         person: Id<Person>,
         tag: Id<Tag>,
@@ -604,13 +619,15 @@ impl DomainEvent {
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;
+            project project: ProjectChanged;
+            task task: TaskChanged;
             post post: PostChanged;
             campaign campaign: CampaignChanged;
             person person: PersonJoined | PersonChanged | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged;
-        }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged
+        }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved)
     }
 }

@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
+import { readBoardPlace } from '../features/board/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
@@ -512,6 +513,22 @@ const settingsParts = [
   }),
 ] as const;
 
+const Board = lazyRouteComponent(() => import('../features/board/board-page.tsx'), 'BoardPage');
+const board = createRoute({
+  getParentRoute: () => root,
+  path: '/board',
+  validateSearch: readBoardPlace,
+  component: function BoardRoute() {
+    const navigate = useNavigate();
+    return (
+      <Board
+        place={board.useSearch()}
+        onGo={(place) => void navigate({ to: '/board', search: place })}
+      />
+    );
+  },
+});
+
 const Marketing = lazyRouteComponent(
   () => import('../features/marketing/marketing-page.tsx'),
   'MarketingPage',
@@ -714,6 +731,7 @@ const routeTree = root.addChildren([
   proposal,
   consent,
   settings.addChildren(settingsParts),
+  board,
   marketing.addChildren(marketingParts),
   stop,
   setUp,

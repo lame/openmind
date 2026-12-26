@@ -1,0 +1,298 @@
+//! The board of a studio: its tasks, the projects they belong to, and what was said about them.
+
+use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_core::board::{Priority, ProjectState, Review, TaskState};
+use openmind_core::id::{Id, Person, Project, Studio, Task, TaskKind, TaskLane};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Everything that is still to do in a studio, also what is in the backlog, and what was finished or
+/// given up in the last two weeks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetBoard {
+    pub studio_id: Id<Studio>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Board {
+    /// The day it is in the studio.
+    #[schemars(with = "String")]
+    pub today: Date,
+    /// In their order.
+    pub lanes: Vec<LaneInfo>,
+    /// In their order.
+    pub kinds: Vec<KindInfo>,
+    /// The open ones by their last day, then the others.
+    pub projects: Vec<ProjectInfo>,
+    /// Those who can have a task here.
+    pub people: Vec<TaskPerson>,
+    /// In the order of their column. Closed ones begin with the newest.
+    pub tasks: Vec<TaskInfo>,
+    /// Of the lanes and kinds. To send with their next change.
+    pub version: u32,
+}
+
+/// A row of the board.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LaneInfo {
+    pub task_lane_id: Id<TaskLane>,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct KindInfo {
+    pub task_kind_id: Id<TaskKind>,
+    pub name: String,
+    /// What one usually takes.
+    pub minutes: u16,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TaskPerson {
+    pub person_id: Id<Person>,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ProjectInfo {
+    pub project_id: Id<Project>,
+    pub plan: ProjectPlan,
+    /// Its tasks, without those that were given up.
+    pub tasks: u32,
+    pub tasks_done: u32,
+    /// To send with the next change.
+    pub version: u32,
+}
+
+/// Something larger, which takes several tasks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectPlan {
+    #[schemars(length(min = 1, max = 80))]
+    pub name: String,
+    /// Who leads it.
+    #[serde(default)]
+    pub led_by: Option<Id<Person>>,
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub starts_on: Option<Date>,
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub due_on: Option<Date>,
+    pub state: ProjectState,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TaskInfo {
+    pub task_id: Id<Task>,
+    pub plan: TaskPlan,
+    pub state: TaskState,
+    /// What it is planned to take: its own minutes, or what its kind usually takes.
+    pub planned_minutes: Option<u16>,
+    pub comments: u32,
+    /// When it was finished or given up.
+    #[schemars(with = "Option<String>")]
+    pub closed_at: Option<Timestamp>,
+    /// To send with the next change.
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TaskPlan {
+    #[schemars(length(min = 1, max = 200))]
+    pub title: String,
+    #[serde(default)]
+    #[schemars(length(max = 5000))]
+    pub notes: String,
+    /// In which row of the board. A task may be in none.
+    #[serde(default)]
+    pub task_lane_id: Option<Id<TaskLane>>,
+    #[serde(default)]
+    pub task_kind_id: Option<Id<TaskKind>>,
+    #[serde(default)]
+    pub project_id: Option<Id<Project>>,
+    /// Who does it. Nothing means nobody yet.
+    #[serde(default)]
+    pub person_id: Option<Id<Person>>,
+    pub priority: Priority,
+    /// Where it is needed, only someone who may look over the work of others can finish the task.
+    pub review: Review,
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub starts_on: Option<Date>,
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub due_on: Option<Date>,
+    /// What it is planned to take. Nothing means what its kind usually takes.
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 12000))]
+    pub minutes: Option<u16>,
+}
+
+/// One task, with all that was said and changed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetTask {
+    pub task_id: Id<Task>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TaskDetail {
+    pub studio_id: Id<Studio>,
+    pub task: TaskInfo,
+    /// The oldest first.
+    pub log: Vec<TaskLogLine>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TaskLogLine {
+    #[schemars(with = "String")]
+    pub at: Timestamp,
+    /// Who did it.
+    pub person: String,
+    pub what: TaskLogKind,
+    /// What it was before. Of a lane, a kind, a project or a person, this is the name.
+    pub was: Option<String>,
+    /// What it became, or the words of a comment.
+    pub is_now: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskLogKind {
+    Comment,
+    Made,
+    State,
+    Title,
+    /// Its text is not repeated.
+    Notes,
+    Lane,
+    Kind,
+    Project,
+    Person,
+    Priority,
+    Review,
+    StartsOn,
+    DueOn,
+    Minutes,
+}
+
+/// What was finished or given up, the newest first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListClosedTasks {
+    pub studio_id: Id<Studio>,
+    /// The last task of the page before.
+    #[serde(default)]
+    pub after: Option<Id<Task>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ClosedTasks {
+    pub items: Vec<TaskInfo>,
+    /// To ask for the next page with. Missing on the last one.
+    pub next: Option<Id<Task>>,
+}
+
+/// It comes last in its column.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateTask {
+    pub studio_id: Id<Studio>,
+    pub state: TaskState,
+    pub plan: TaskPlan,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TaskCreated {
+    pub task_id: Id<Task>,
+}
+
+/// Replaces everything about a task but where it stands.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeTask {
+    pub task_id: Id<Task>,
+    pub plan: TaskPlan,
+    pub version: u32,
+}
+
+/// Brings a task to a column, a row and a place there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveTask {
+    pub task_id: Id<Task>,
+    pub state: TaskState,
+    /// Nothing means in no row.
+    #[serde(default)]
+    pub task_lane_id: Option<Id<TaskLane>>,
+    /// The task that comes right after it. Nothing means the end of the column.
+    #[serde(default)]
+    pub before: Option<Id<Task>>,
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CommentOnTask {
+    pub task_id: Id<Task>,
+    #[schemars(length(min = 1, max = 2000))]
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateProject {
+    pub studio_id: Id<Studio>,
+    pub plan: ProjectPlan,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ProjectCreated {
+    pub project_id: Id<Project>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeProject {
+    pub project_id: Id<Project>,
+    pub plan: ProjectPlan,
+    pub version: u32,
+}
+
+/// Replaces the rows of the board and the kinds of task, for all studios. One that is left out is put
+/// away: open tasks in that row go into none, and open tasks of that kind keep its minutes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetUpBoard {
+    #[schemars(length(max = 20))]
+    pub lanes: Vec<LanePlan>,
+    #[schemars(length(max = 50))]
+    pub kinds: Vec<KindPlan>,
+    /// That of the board.
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LanePlan {
+    /// Missing for a new one.
+    #[serde(default)]
+    pub task_lane_id: Option<Id<TaskLane>>,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct KindPlan {
+    /// Missing for a new one.
+    #[serde(default)]
+    pub task_kind_id: Option<Id<TaskKind>>,
+    pub name: String,
+    /// What one usually takes.
+    #[schemars(range(min = 1, max = 12000))]
+    pub minutes: u16,
+}

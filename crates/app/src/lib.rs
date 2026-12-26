@@ -7,6 +7,7 @@ pub mod agents;
 pub mod appointments;
 pub mod backups;
 pub mod before;
+pub mod board;
 pub mod booking;
 pub mod books;
 pub mod card_accounts;

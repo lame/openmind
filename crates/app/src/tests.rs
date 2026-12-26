@@ -23,6 +23,7 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 mod agents;
 mod arrivals;
 mod backups;
+mod board;
 mod booking;
 mod books;
 mod campaigns;
@@ -419,6 +420,15 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("end_price", ProblemCode::NotFound),
     ("change_discount", ProblemCode::NotFound),
     ("end_tax_rate", ProblemCode::NotFound),
+    ("get_board", ProblemCode::NotFound),
+    ("get_task", ProblemCode::NotFound),
+    ("list_closed_tasks", ProblemCode::NotFound),
+    ("create_task", ProblemCode::NotFound),
+    ("change_task", ProblemCode::NotFound),
+    ("move_task", ProblemCode::NotFound),
+    ("comment_on_task", ProblemCode::NotFound),
+    ("create_project", ProblemCode::NotFound),
+    ("change_project", ProblemCode::NotFound),
     ("change_service", ProblemCode::NotFound),
     ("archive_service", ProblemCode::NotFound),
     ("change_form", ProblemCode::NotFound),

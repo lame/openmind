@@ -92,6 +92,7 @@ Each is an enum with one function, `next(state, event) -> Result<State, NotAllow
 **Membership**: pending → active ⇄ frozen; active ⇄ past_due; active or frozen → ending → ended; ending → active when the member stays after all; pending or past_due → ended, since nothing is paid ahead.
 **Pay statement**: draft ⇄ held; draft → released → sent → paid; draft → dismissed.
 **Session**: draft → open → finished; draft or open → cancelled.
+**Task**: any state to any other, but to done only as [section 20](20-board-and-time.md) says. **Week of a time card**: open ⇄ sent → approved; approved → open.
 **Merchant**: setup → shadow → live ⇄ paused; setup → live; shadow → setup (undo of an import).
 **Effect**: section 4.
 
@@ -311,7 +312,7 @@ pub enum PayTerms {
 pub enum PayResult { Computed(PayCalculation), CannotCompute(PayGap) }
 ```
 
-A statement keeps to these rules: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one.
+A statement keeps to these rules: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one. Where the hours of `Hourly` come from: [section 20](20-board-and-time.md).
 
 ### Segments and tags
 

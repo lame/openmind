@@ -140,6 +140,8 @@ pub enum ProblemCode {
     DiscountUsed,
     /// Without anyone at the desk, the code does not work for what was picked.
     DiscountNotForThis,
+    /// A colleague who may has to look at it first.
+    NeedsReview,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -157,6 +159,7 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
+            | Self::NeedsReview
             | Self::NeedsPerson => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,

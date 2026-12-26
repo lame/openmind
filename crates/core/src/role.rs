@@ -64,10 +64,16 @@ pub enum Permission {
     MarketingEdit,
     #[serde(rename = "marketing.approve")]
     MarketingApprove,
+    /// See the board of a studio, and work with its tasks.
+    #[serde(rename = "tasks.edit")]
+    TasksEdit,
+    /// Finish what someone has to look at first, and choose the lanes and kinds of task.
+    #[serde(rename = "tasks.approve")]
+    TasksApprove,
 }
 
 impl Permission {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -86,6 +92,8 @@ impl Permission {
         Self::MoneyEdit,
         Self::MarketingEdit,
         Self::MarketingApprove,
+        Self::TasksEdit,
+        Self::TasksApprove,
     ];
 
     /// Only for owners and admins, because whoever holds it could soon hold all the others.
@@ -105,7 +113,9 @@ impl Permission {
             | Self::MoneyView
             | Self::MoneyEdit
             | Self::MarketingEdit
-            | Self::MarketingApprove => false,
+            | Self::MarketingApprove
+            | Self::TasksEdit
+            | Self::TasksApprove => false,
         }
     }
 }
@@ -128,6 +138,8 @@ impl Role {
             | Permission::ConnectionsEdit
             | Permission::RolesEdit
             | Permission::UpkeepAct => self.is_administrator(),
+            // Everyone who works here has something to do.
+            Permission::TasksEdit => true,
             Permission::ScheduleView => !matches!(self, Self::Bookkeeper),
             Permission::MarketingEdit => {
                 self.is_administrator() || matches!(self, Self::Manager | Self::Marketer)
@@ -136,7 +148,8 @@ impl Role {
             | Permission::OfferEdit
             | Permission::PassesAdjust
             | Permission::PeopleSensitive
-            | Permission::MarketingApprove => self.is_administrator() || self == Self::Manager,
+            | Permission::MarketingApprove
+            | Permission::TasksApprove => self.is_administrator() || self == Self::Manager,
             Permission::PeopleView
             | Permission::PeopleEdit
             | Permission::BookingsEdit

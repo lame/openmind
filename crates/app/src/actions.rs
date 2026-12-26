@@ -10,6 +10,10 @@ use openmind_contract::appointments::{
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
+use openmind_contract::board::{
+    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
+    ListClosedTasks, MoveTask, SetUpBoard,
+};
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
     GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
@@ -164,6 +168,7 @@ pub fn visit(visitor: &mut impl Visit) {
     offer(visitor);
     people(visitor);
     visit_marketing(visitor);
+    board(visitor);
     schedule(visitor);
     bookings(visitor);
     appointments(visitor);
@@ -416,6 +421,19 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.command::<ChangeCampaign>();
     visitor.command::<ScheduleCampaign>();
     visitor.command::<CancelCampaign>();
+}
+
+fn board(visitor: &mut impl Visit) {
+    visitor.query::<GetBoard>();
+    visitor.query::<GetTask>();
+    visitor.query::<ListClosedTasks>();
+    visitor.command::<CreateTask>();
+    visitor.command::<ChangeTask>();
+    visitor.command::<MoveTask>();
+    visitor.command::<CommentOnTask>();
+    visitor.command::<CreateProject>();
+    visitor.command::<ChangeProject>();
+    visitor.command::<SetUpBoard>();
 }
 
 fn visit_marketing(visitor: &mut impl Visit) {

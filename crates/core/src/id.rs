@@ -94,6 +94,10 @@ kinds! {
     Membership = "mbr",
     PaymentMethod = "pmt",
     Connection = "con",
+    Task = "tsk",
+    TaskLane = "tln",
+    TaskKind = "tkd",
+    Project = "prj",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the

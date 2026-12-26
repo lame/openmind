@@ -171,6 +171,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `choose_version` | Reads | `Public` | ReadPublic | StudioSites |
 | `note_version_seen` | Draft | `Public` | only a person | StudioSites |
 | `note_goal_reached` | Draft | `Public` | only a person | StudioSites |
+| `get_board` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `get_task` | Reads | `CanSomewhere(TasksEdit)` | ReadStudio | OwnPages |
+| `list_closed_tasks` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `create_task` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
+| `change_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `move_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `comment_on_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `create_project` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
+| `change_project` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `set_up_board` | Draft | `Can(TasksApprove, Company)` | Draft | OwnPages |
 | `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
