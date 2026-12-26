@@ -84,6 +84,7 @@ use openmind_contract::outside::{
 use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
 };
+use openmind_contract::payment_box::{GoOnInBox, PayInBox};
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
     MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
@@ -149,6 +150,7 @@ use crate::backups::{CompareBackup, ListBackups};
 use crate::books::GetMoneyStatement;
 use crate::card_accounts::ListCardAccounts;
 use crate::cash::GetCashDrawer;
+use crate::checkout::in_box::ShowBox;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
@@ -282,6 +284,9 @@ fn sales(visitor: &mut impl Visit) {
     visitor.command::<PaySale>();
     visitor.command::<StartCheckout>();
     visitor.query::<GetCardForm>();
+    visitor.query::<ShowBox>();
+    visitor.command::<PayInBox>();
+    visitor.command::<GoOnInBox>();
     visitor.command::<CheckCheckout>();
     visitor.command::<LeaveCheckout>();
     visitor.query::<ListMyCards>();

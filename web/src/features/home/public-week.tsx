@@ -133,6 +133,7 @@ function OneWeek({
       />
       {session !== undefined && (
         <BookDialog
+          studioId={studio.studio_id}
           session={session}
           timeZone={studio.time_zone}
           facts={facts(session)}

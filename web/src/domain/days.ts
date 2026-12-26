@@ -102,3 +102,7 @@ export function clockText(zone: string, moment: string, language: string): strin
   const { day, time } = onClock(zone, moment);
   return `${dayText(day, language)}, ${timeText(time, language)}`;
 }
+
+/** The time on the reader's own clock, for what ends within the hour. */
+export const hereText = (at: string, language: string): string =>
+  new Intl.DateTimeFormat(language, { timeStyle: 'short' }).format(new Date(at));

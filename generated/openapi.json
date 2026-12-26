@@ -1886,6 +1886,14 @@
             "description": "Whether a later cancel still uses up the visit.",
             "type": "boolean"
           },
+          "offers": {
+            "description": "Whoever has to pay now, or has a place kept until they do: what is for sale that gives a\npass for it. Their prices are in the list of products.",
+            "items": {
+              "pattern": "^prd_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "opens_at": {
             "description": "The first moment to book, when it is too early now.",
             "type": [
@@ -1941,7 +1949,8 @@
           "passes",
           "cancel_until",
           "late_cancel_costs_visit",
-          "waitlist_books"
+          "waitlist_books",
+          "offers"
         ],
         "type": "object"
       },
@@ -2032,6 +2041,212 @@
         "required": [
           "at",
           "off"
+        ],
+        "type": "object"
+      },
+      "BoxAnswer": {
+        "properties": {
+          "now": {
+            "$ref": "#/components/schemas/BoxNow"
+          }
+        },
+        "required": [
+          "now"
+        ],
+        "type": "object"
+      },
+      "BoxBuyer": {
+        "description": "Shortened, because a script of the website can read it too.",
+        "properties": {
+          "email": {
+            "description": "Such as \"a…@example.com\".",
+            "type": "string"
+          },
+          "name": {
+            "description": "Such as \"Ana D.\"",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "BoxNow": {
+        "description": "Where the payment stands.",
+        "oneOf": [
+          {
+            "description": "A card can be typed.",
+            "properties": {
+              "type": {
+                "const": "ready",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Stripe or a bank is at work. Ask again in a moment.",
+            "properties": {
+              "type": {
+                "const": "working",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The bank wants to check the person. The secret opens that, and can't take money.",
+            "properties": {
+              "client_secret": {
+                "type": "string"
+              },
+              "type": {
+                "const": "bank_check",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "client_secret"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The card was refused.",
+            "properties": {
+              "try_again": {
+                "type": "boolean"
+              },
+              "type": {
+                "const": "declined",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "try_again"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "paid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It was paid, but what it was for is gone. The money is on its way back.",
+            "properties": {
+              "type": {
+                "const": "sent_back",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The time is over, or the person left.",
+            "properties": {
+              "type": {
+                "const": "over",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BoxShown": {
+        "properties": {
+          "buyer": {
+            "$ref": "#/components/schemas/BoxBuyer",
+            "description": "Whose account it is, so that nobody pays for someone else without knowing."
+          },
+          "by_card": {
+            "description": "What is paid here. Credit pays the rest of the order, once this is paid.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "ends_at": {
+            "description": "Until then the price holds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keeps_card": {
+            "description": "The card is kept, and memberships are charged to it from now on. Then the email address has\nto be typed.",
+            "type": "boolean"
+          },
+          "now": {
+            "$ref": "#/components/schemas/BoxNow"
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "page": {
+            "description": "The one address of a page that this box speaks with.",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "Names the studio's account to Stripe. Missing if there is none any more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio": {
+            "description": "Where it is sold.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio",
+          "page",
+          "order",
+          "by_card",
+          "buyer",
+          "keeps_card",
+          "now"
+        ],
+        "type": "object"
+      },
+      "BoxTicket": {
+        "description": "Opens our payment box in a frame of the website.",
+        "properties": {
+          "ends_at": {
+            "description": "The price and the ticket hold until then.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The address of the frame. What stands after `#` is the ticket for this one order.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "ends_at"
         ],
         "type": "object"
       },
@@ -2508,6 +2723,17 @@
           "order": {
             "$ref": "#/components/schemas/OrderInfo",
             "description": "What is paid for, so that the page can say how much before the card is filled in."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaidPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place that the order is for, if there is one."
           },
           "public_key": {
             "description": "Names the studio's account to Stripe. Missing if there is none any more.",
@@ -4134,6 +4360,17 @@
       },
       "Checkout": {
         "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoxTicket"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From a website, while something is left to pay by card. No payment has begun yet."
+          },
           "order": {
             "$ref": "#/components/schemas/OrderInfo"
           },
@@ -4147,6 +4384,17 @@
               }
             ],
             "description": "Nothing for an order without a rest to pay by card. It is paid at once."
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaidPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place that the order is for, if there is one."
           }
         },
         "required": [
@@ -9385,6 +9633,11 @@
         },
         "type": "object"
       },
+      "GoOnInBox": {
+        "additionalProperties": false,
+        "description": "The bank has checked the person, or they gave up.",
+        "type": "object"
+      },
       "GrantInfo": {
         "properties": {
           "api_grant_id": {
@@ -12484,6 +12737,17 @@
               "null"
             ]
           },
+          "site": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderSite"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when it began on a website of the studio."
+          },
           "state": {
             "$ref": "#/components/schemas/OrderState"
           },
@@ -12641,6 +12905,26 @@
           "tax",
           "total",
           "refunded"
+        ],
+        "type": "object"
+      },
+      "OrderSite": {
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the website wrote with it, for itself.",
+            "type": "object"
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "data"
         ],
         "type": "object"
       },
@@ -12803,6 +13087,35 @@
           "given_name",
           "family_name",
           "email"
+        ],
+        "type": "object"
+      },
+      "PaidPlace": {
+        "description": "A place in a class that an order is for, as it is now. An order can be paid and the place be\ngone: then they have the pass, and the page must say so.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kept_until": {
+            "description": "While it is only kept. The order itself can be paid for longer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BookingState"
+          }
+        },
+        "required": [
+          "booking_id",
+          "session_id",
+          "state"
         ],
         "type": "object"
       },
@@ -13262,6 +13575,31 @@
           "from",
           "until",
           "lines"
+        ],
+        "type": "object"
+      },
+      "PayInBox": {
+        "additionalProperties": false,
+        "description": "Takes the money of what was typed into the form of Stripe.",
+        "properties": {
+          "confirmation_token": {
+            "description": "Stripe's name for it, which only our key can use.",
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "default": null,
+            "description": "Where the card is kept, the buyer types their email address. It shows that they pay into\ntheir own account.",
+            "maxLength": 254,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "confirmation_token"
         ],
         "type": "object"
       },
@@ -14860,6 +15198,11 @@
           {
             "const": "wrong_moment",
             "description": "What was asked for does not fit the state it is in now, such as a post that is already out.",
+            "type": "string"
+          },
+          {
+            "const": "does_not_fit",
+            "description": "What is bought does not pay for the place that is kept, or that place is not the caller's.",
             "type": "string"
           },
           {
@@ -19823,6 +20166,15 @@
         "additionalProperties": false,
         "description": "Works out what the caller has to pay, and begins a payment for it. It holds for half an hour.",
         "properties": {
+          "booking_id": {
+            "default": null,
+            "description": "A place that is kept for the caller, or for someone they look after. One of the lines has to\ngive a pass for it. Once the order is paid, the pass is used and the place is booked.",
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "code": {
             "default": null,
             "description": "A discount code of the studio.",
@@ -19839,6 +20191,14 @@
             "maxItems": 50,
             "minItems": 1,
             "type": "array"
+          },
+          "site_data": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "From a website only: up to 10 short texts of its own, such as a campaign. They come back\nwith the order, and nothing here acts on them. Nothing personal belongs in them.",
+            "type": "object"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -26053,6 +26413,144 @@
         "summary": "Drop the proposed changes"
       }
     },
+    "/api/v1/checkout/box/go-on": {
+      "post": {
+        "description": "For our payment box only, with its ticket: the bank has checked the person, or they gave up. We ask Stripe, and confirm the payment once more if it is our turn.",
+        "operationId": "go_on_in_box",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/GoOnInBox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Go on after the bank's check"
+      }
+    },
+    "/api/v1/checkout/box/pay": {
+      "post": {
+        "description": "For our payment box only, with its ticket: begins to take the money from the card that was typed.",
+        "operationId": "pay_in_box",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "confirmation_token": "ctoken_1Example",
+                "email": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PayInBox"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Pay in the payment box"
+      }
+    },
+    "/api/v1/checkout/box/show": {
+      "get": {
+        "description": "For our payment box only, with its ticket: what is paid, for whose account, whether the card is kept, and where the payment stands.",
+        "operationId": "show_payment_box",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoxShown"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What the payment box shows"
+      }
+    },
     "/api/v1/checkout/card-form": {
       "get": {
         "description": "What a page needs to show the card form of Stripe for an order of the caller. It comes from Stripe each time and is stored nowhere. For a membership the form also keeps the card, as `start_checkout` says.",
@@ -26224,6 +26722,7 @@
           "content": {
             "application/json": {
               "example": {
+                "booking_id": null,
                 "code": null,
                 "lines": [
                   {
@@ -26233,6 +26732,7 @@
                     "quantity": 1
                   }
                 ],
+                "site_data": {},
                 "studio_id": "stu_00000000010000000000000000",
                 "use_credit": false
               },

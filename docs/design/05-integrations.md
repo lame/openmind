@@ -79,8 +79,8 @@ By its price page, Stripe charges the platform nothing extra when Stripe sets th
 1. `StartCheckout` from a site writes the order alone. No payment and no PaymentIntent.
 2. The box shows Stripe's form without a PaymentIntent. When the visitor presses "Pay", Stripe's script turns what was typed into a ConfirmationToken. For a saved card there is none, but the secret of the code.
 3. `PayInBox` (one transaction): writes the payment in `starting`, what it is paid with (`box_payments`), and `FollowPayment`. So `one_open_payment` stops a second press, or a saved card and a new one at once.
-4. The effect makes the PaymentIntent and confirms it in one request with our secret key: `confirmation_method: manual`, never `off_session`, the idempotency key from the payment id. By Stripe's own description, with `manual` every attempt has to be made with the secret key. Before that, the token is read at Stripe. One that names a card already kept for someone, and not a card just typed, is refused, so it is no way around the code. The rest is **[check]** with a real account.
-5. If the bank wants to check, the box gets the client secret for that alone (`handleNextAction`). Then we confirm once more, with our key and another idempotency key made from the same payment.
+4. The effect makes the PaymentIntent, notes its id, and then confirms it in a second request, both with our secret key: `confirmation_method: manual`, never `off_session`, idempotency keys from the payment id. By Stripe's own description, with `manual` every attempt has to be made with the secret key. Between the two it looks once more whether the person has left or the time is over, and then cancels it. If the card was not asked within two minutes, whichever step was stuck, it ends too, and the person can try again. Someone who leaves in the seconds in which the card is already being asked still pays, and gets what they bought. Before the card is asked, the token is read at Stripe. One that names a card already kept for someone, and not a card just typed, is refused, so it is no way around the code. The rest is **[check]** with a real account.
+5. If the bank wants to check, the box gets the client secret for that alone (`handleNextAction`). Then we confirm once more, with our key and a new idempotency key for each try, because Stripe repeats its own 500 under an old one. A payment succeeds only once, so that takes nothing twice.
 6. Declined: that payment is cancelled at Stripe, read back, and `failed`. The next press is a new payment with the next `attempt`.
 
 A lost answer, a crash or a closed tab is mended by `FollowPayment` as above: same request with the same key, or a look at Stripe. What Stripe says means something else here than for a form:
@@ -102,7 +102,7 @@ In the port this is `PayHow::Here { with: Typed(token) | Saved(method), keep, cu
 |---|---|
 | Crash or lost answer in step 2 | Resent with the same idempotency key for two hours. Stripe repeats even its own 500 answer under a key, and forgets keys after a day, so from then on we only look the payment up, in the list of that time, by the payment id in its metadata. The search of Stripe is not used, because it can be an hour behind |
 | Paid after the hold ran out, seats left | The booking is confirmed |
-| Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, is told at once, and can take a refund in one tap |
+| Paid after the hold ran out, class full | The pass is still given. The person goes to the front of the waitlist, and staff can give the money back. *New:* they are told at once, and can take it back in one tap |
 | Paid, but the webhook never comes | `FollowPayment` looks after 2 minutes, then less often |
 | The person leaves, or the hold runs out | `FollowPayment` cancels it at Stripe, so the old form can no longer take money. Only when Stripe says cancelled does the order become void. If Stripe says paid, the order is paid, and the two rows above apply |
 | Cancelled while the bank is still working on it | It cannot be cancelled now. The order waits for the final answer, and is refunded if it was paid |
@@ -122,7 +122,10 @@ The same account may take money that was not paid here, such as on an old websit
 
 A dispute, a refund that somebody made at Stripe itself, and a kind of line that we do not know are shown to staff with the sale they belong to. A refund made at Stripe is a cost, because the client still has what they bought. A person decides whether to end it.
 
-**In person:** cash, check and "paid elsewhere" from the first release. Card readers come later, as a second implementation of `start`. Tap to Pay needs Stripe's native SDK, so it needs a small native plugin **[check]**.
+**In person:** cash, check and "paid elsewhere" from the first release. Card readers are part of the staff's own screens, as a second implementation of `start`:
+
+- **A reader on the counter** (M7). Staff build the sale and send its amount to the reader, and nobody types it twice. Our server asks Stripe, and Stripe asks the reader, so it works from the web app on any device **[check]**. The sale counts as paid only when Stripe says so, as with a card on the web. Staff can call it off, and a reader that is off or busy says so at once. Each reader belongs to one studio.
+- **Tap to Pay on the staff's phone, and pocket readers** (M9). They need Stripe's native SDK, so a small native plugin in the phone app **[check]**.
 
 ## Email → `MessageSender`
 
@@ -130,8 +133,11 @@ A dispute, a refund that somebody made at Stripe itself, and a kind of line that
 |---|---|---|
 | Cloudflare Email | yes | **no: its terms allow only transactional mail** |
 | Resend | yes | yes **[check]** |
+| Amazon SES (M7) | yes | yes, once Amazon has approved the account **[check]** |
 
 Built so far: Cloudflare Email for all that people asked for, and Resend for news and offers alone, so a complaint about an offer never stops a code to sign in with. The two settings are in `crates/api/wrangler.jsonc`.
+
+The studio picks Resend or Amazon SES for news and offers. SES costs least for each email. In return the studio needs an account at Amazon, which must approve it first, and SES takes no idempotency key **[check]**. So a lost answer there means that the email is not sent again, by the rule below.
 
 A company needs at least one. Marketing stays switched off until a sender that allows it is connected. If an answer is lost, a sender with idempotency keys is asked again with the same key. Without one, service mail is sent once more (two reminders are better than none) and marketing mail is not. Each marketing email has a one-click unsubscribe header and link, the postal address, and goes out only to people with a `granted` consent.
 
@@ -184,7 +190,11 @@ For companies that want to keep it. One way only: people with consent, their nam
 
 ## SMS → `MessageSender` (Twilio)
 
-Designed for, built after launch. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default.
+An option, built in M7: the studio connects its own Twilio account and pays for it. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default. What is sent and when: [section 24](24-everyday-needs.md).
+
+## Text models → `TextModel` (OpenRouter)
+
+An option, built after M8: the studio pastes its own key and picks a model. It serves the front desk that answers and the help with writing. What may be sent there: [section 24](24-everyday-needs.md).
 
 ## Mindbody and Arketa → `SourceReader`
 

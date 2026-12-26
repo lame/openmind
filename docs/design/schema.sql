@@ -1919,6 +1919,13 @@ CREATE TABLE try_out (
   made_at INTEGER NOT NULL
 ) STRICT;
 
+-- An order of a site that is paid in the payment box, and what credit pays of it. The rest is for a card.
+CREATE TABLE box_orders (
+  order_id TEXT PRIMARY KEY REFERENCES orders,
+  credit_cents INTEGER NOT NULL CHECK (credit_cents >= 0),
+  left_at INTEGER                           -- the person gave it up. No other card is tried
+) STRICT, WITHOUT ROWID;
+
 -- What a payment in the box is made with, so that a lost request can be sent again just the same.
 CREATE TABLE box_payments (
   payment_id TEXT PRIMARY KEY REFERENCES payments,

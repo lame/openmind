@@ -5,13 +5,14 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
-use openmind_core::id::Id;
+use openmind_core::id::{Id, Merchant};
 use openmind_core::merchant::MerchantState;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::books::merchant;
+use crate::card_accounts::takes_cards;
 use crate::places::kept;
 use crate::plan::setting;
 
@@ -75,12 +76,15 @@ impl Command for SetBookingRules {
         setting(&self.studio_id, repos, ask)?;
         let rules = BookingPolicy::from(self.rules);
         let wrong = rules.wrong_field();
-        // Nobody can pay online yet, so a place would be kept in vain.
-        let wrong =
-            wrong.or((rules.without_pass == WithoutPass::PayOnline).then_some("without_pass"));
         if let Some(field) = wrong {
             let field = format!("rules.{field}");
             return Err(Refusal::fields(&[(&field, FieldCode::WrongForm)]).into());
+        }
+        let before = repos.places().rules(&self.studio_id)?;
+        let before = before.ok_or(ProblemCode::NotFound)?;
+        let is_new = before.booking.without_pass != rules.without_pass;
+        if is_new && rules.without_pass == WithoutPass::PayOnline {
+            check_takes_cards(&before.merchant, repos)?;
         }
         let places = repos.places();
         kept(places.set_booking_policy(&self.studio_id, &rules, self.version)?)?;
@@ -90,6 +94,15 @@ impl Command for SetBookingRules {
         let event = DomainEvent::StudioChanged { studio };
         repos.events().add(&event, ask.actor, ask.now)?;
         Ok(Done {})
+    }
+}
+
+/// Without a card nobody could pay, and a place would be kept in vain.
+fn check_takes_cards(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<(), Stop> {
+    if takes_cards(merchant, repos)? {
+        Ok(())
+    } else {
+        Err(ProblemCode::NoCards.into())
     }
 }
 
