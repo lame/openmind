@@ -260,6 +260,9 @@ pub struct FakeStripe {
     customers: RefCell<Vec<String>>,
     cards: RefCell<Vec<Card>>,
     answers: RefCell<BTreeMap<String, Answer>>,
+    /// What the key has no right to.
+    closed: RefCell<Vec<String>>,
+    webhooks: RefCell<Vec<String>>,
 }
 
 impl FakeStripe {
@@ -274,7 +277,36 @@ impl FakeStripe {
             customers: RefCell::default(),
             cards: RefCell::default(),
             answers: RefCell::default(),
+            closed: RefCell::default(),
+            webhooks: RefCell::default(),
         }
+    }
+
+    /// From now on the key has no right to this, such as `refunds`.
+    pub fn closes(&self, name: &str) {
+        self.closed.borrow_mut().push(name.to_owned());
+    }
+
+    /// The key has every right again.
+    pub fn opens(&self) {
+        self.closed.borrow_mut().clear();
+    }
+
+    /// Where Stripe sends its news.
+    pub fn webhooks(&self) -> Vec<String> {
+        self.webhooks.borrow().clone()
+    }
+
+    /// Stripe can only reach an address that is open to everyone.
+    fn add_webhook(&self, form: &Fields) -> Outcome {
+        let address: String = form.need("url")?;
+        if !address.starts_with("https://") {
+            return Err(refusal(400, "url_invalid"));
+        }
+        let mut webhooks = self.webhooks.borrow_mut();
+        webhooks.push(address);
+        let number = webhooks.len();
+        Ok(json!({ "id": numbered("we", number), "secret": format!("whsec_example_{number}") }))
     }
 
     /// How many payments took money.
@@ -513,6 +545,7 @@ impl FakeStripe {
             ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
             ["customers"] => &["metadata[openmind_person]"],
             ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],
+            ["webhook_endpoints"] => &["url", "api_version", "enabled_events[]"],
             _ => &[],
         })?;
         match steps {
@@ -523,12 +556,18 @@ impl FakeStripe {
             ["customers"] => Ok(self.make_customer()),
             ["setup_intents"] => self.open_card_form(form),
             ["payment_methods", id, "detach"] => self.detach(id),
+            ["webhook_endpoints"] => self.add_webhook(form),
             _ => Err(missing()),
         }
     }
 
     fn get(&self, steps: &[&str], query: &Fields) -> Outcome {
         match steps {
+            ["payment_intents" | "refunds" | "customers" | "balance_transactions"]
+                if query.get("limit").as_deref() == Some("1") =>
+            {
+                Ok(json!({ "object": "list", "data": [{}], "has_more": true }))
+            }
             ["payment_intents"] => self.list_sales(query),
             ["payment_intents", id] => self.with_sale(id, |sale| Ok(sale.shown())),
             ["refunds", id] => self.look_refund(id),
@@ -546,6 +585,10 @@ impl FakeStripe {
         let address = address.ok_or_else(missing)?;
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
         let steps: Vec<_> = path.split('/').collect();
+        let named = |name: &String| steps.first() == Some(&name.as_str());
+        if self.closed.borrow().iter().any(named) {
+            return Err(refusal(403, "more_permissions_required"));
+        }
         let form = request.body.as_ref().map_or(&[][..], |body| &body.bytes);
         let form = std::str::from_utf8(form).ok().and_then(Fields::read);
         let form = form.ok_or_else(unreadable)?;

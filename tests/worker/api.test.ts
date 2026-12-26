@@ -76,6 +76,8 @@ it("runs every action's example on the platform's database", async () => {
     'remove_authenticator failed: NotFound',
     'end_session failed: NotFound',
     'sign_out failed: NotFound',
+    'connect_card_account failed: ServiceUnavailable',
+    'disconnect_card_account failed: NotFound',
     'change_role failed: NotFound',
     'archive_role failed: NotFound',
     'take_role failed: NotFound',

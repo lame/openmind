@@ -26,8 +26,11 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   'worker-tests': ['core', 'ports', 'store', 'app', 'platform', 'testkit'],
 };
 
-/** Every crate's tests may use the fakes. The tests of commands also run on the real SQL. */
-const TESTS_USE: Readonly<Record<string, readonly string[]>> = { app: ['store'] };
+/**
+ * Every crate's tests may use the fakes. The tests of commands also run on the real SQL, and ask
+ * the made-up services through the real adapters.
+ */
+const TESTS_USE: Readonly<Record<string, readonly string[]>> = { app: ['store', 'adapters'] };
 
 /** Outside crates that tie code to one place, and who may name them. */
 const ONLY_IN: Readonly<Record<string, readonly string[]>> = {

@@ -9,6 +9,7 @@ pub mod backups;
 pub mod before;
 pub mod booking;
 pub mod books;
+pub mod card_accounts;
 pub mod change_sets;
 pub mod company;
 pub mod contacts;

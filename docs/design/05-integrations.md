@@ -54,7 +54,12 @@ This is Stripe Connect with *direct charges*: the sale is made on the studio's a
 
 By its price page, Stripe charges the platform nothing extra when Stripe sets the processing price with the studio ("Stripe handles pricing"), and otherwise $2 a month for each account and 0.25% + 25 cents a payout. We use the first. That it can be combined with an application fee on direct charges is a **[check]** in M0 (section 13).
 
-**Set-up, self-hosted.** The person pastes a restricted key. The adapter checks each permission it needs with a harmless read, creates the webhook endpoint `/hooks/<connection id>` **[check]** (all services use this one address form), and stores the key and the webhook secret sealed. A key that can do more than needed is reported.
+**Set-up, self-hosted.** The person pastes a restricted key and the public key that belongs to it. The adapter tries the key with a harmless read of each thing it needs, before anything is stored. Then an effect creates the webhook endpoint `/hooks/<connection id>` **[check]** (all services use this one address form). The key and the webhook secret are stored sealed.
+
+- A key that opens the whole account (`sk_`) is refused. We never need it, and it does the most harm when it is lost.
+- The two keys must be of the same world. With test keys nobody pays, and what they buy is given all the same, so the settings say it clearly.
+- Until the endpoint is there, the account is `connecting`. Cards already work then, and we ask Stripe what became of each payment. On an address that Stripe cannot reach, it stays so.
+- A new key of the same account takes the place of the old one, and the news keep coming. Another account comes only after the first is disconnected, because an open payment can only be found in the account it was made in.
 
 **In the style of Stripe's API.** Our own API borrows what makes theirs pleasant: idempotency keys, clear object ids, a test studio, signed webhooks with a list to catch up from, and errors with a code (sections 6 and 15).
 

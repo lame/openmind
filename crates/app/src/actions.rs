@@ -15,6 +15,7 @@ use openmind_contract::bookings::{
     ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
 };
 use openmind_contract::books::CloseMonth;
+use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::change_sets::{
     ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
 };
@@ -92,6 +93,7 @@ use crate::agents::{ListGrants, ListPrograms};
 use crate::appointments::options::{ListAppointmentOptions, ListOfficeOptions};
 use crate::backups::{CompareBackup, ListBackups};
 use crate::books::GetMoneyStatement;
+use crate::card_accounts::ListCardAccounts;
 use crate::company::{GetCompany, GetInstance};
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -264,6 +266,8 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetCompany>();
     visitor.command::<ChangeCompany>();
     visitor.query::<ListSignInProviders>();
+    visitor.command::<ConnectCardAccount>();
+    visitor.command::<DisconnectCardAccount>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
 }
@@ -316,6 +320,7 @@ fn money(visitor: &mut impl Visit) {
     visitor.query::<ListTaxRates>();
     visitor.command::<AddTaxRate>();
     visitor.command::<EndTaxRate>();
+    visitor.query::<ListCardAccounts>();
     visitor.query::<GetMoneyStatement>();
     visitor.command::<CloseMonth>();
 }

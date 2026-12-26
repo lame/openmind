@@ -3,15 +3,17 @@
 //! Written from the types of Stripe's own library, `stripe` 23.4.0 for Node, which are made from
 //! its API description. Not tried against Stripe itself yet: docs/design/13-open-points.md.
 
+use std::rc::Rc;
+
 use async_trait::async_trait;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::id::{Id, Payment, Person};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
 use openmind_ports::payments::{
-    MethodSeen, MovesAsk, MovesPage, NotGenuine, PayHow, PaymentAsk, PaymentNotice, PaymentSeen,
-    Payments, ProviderCustomer, ProviderMethod, ProviderPayment, ProviderRefund, RefundAsk,
-    RefundSeen,
+    AccountAccess, MethodSeen, MovesAsk, MovesPage, NotGenuine, PayHow, PaymentAccounts,
+    PaymentAsk, PaymentNotice, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
+    ProviderPayment, ProviderRefund, RefundAsk, RefundSeen,
 };
 use openmind_ports::service::{
     FaultKind, IdempotencyKey, Resend, SafeCode, Service, ServiceFault, Step, Written,
@@ -21,6 +23,7 @@ use serde::Deserialize;
 use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
 mod cards;
+mod connect;
 mod moves;
 mod notice;
 mod wire;
@@ -48,8 +51,14 @@ const LOOK_REFUND: Step = Step("stripe.look_refund");
 pub struct Stripe {
     client: ServiceClient,
     address: Url,
-    key: Secret,
-    webhook_secret: Secret,
+    access: AccountAccess,
+}
+
+/// Stripe, for every merchant that brings a key of its own.
+#[derive(Clone, Debug)]
+pub struct StripeAccounts {
+    client: ServiceClient,
+    address: Url,
 }
 
 #[derive(Deserialize)]
@@ -95,24 +104,33 @@ const PAGE: &str = "100";
 /// A guard against a list that never ends.
 const MOST_PAGES: u8 = 100;
 
-impl Stripe {
-    /// `None` if the address of Stripe is not one, which only a test could bring about.
-    pub fn new(outside: Outside, key: Secret, webhook_secret: Secret) -> Option<Self> {
+impl StripeAccounts {
+    pub fn new(outside: Outside) -> Self {
         let profile = Profile {
             read_kind: kind,
             read_code: code,
             ..Profile::of(Service::Stripe)
         };
-        Some(Self {
+        Self {
             client: ServiceClient::new(outside, profile),
-            address: Url::parse(LIVE)?,
-            key,
-            webhook_secret,
+            address: Url::fixed(LIVE),
+        }
+    }
+}
+
+impl PaymentAccounts for StripeAccounts {
+    fn open(&self, access: AccountAccess) -> Rc<dyn Payments> {
+        Rc::new(Stripe {
+            client: self.client.clone(),
+            address: self.address.clone(),
+            access,
         })
     }
+}
 
+impl Stripe {
     fn request(&self, method: Method, url: Url) -> Request {
-        let key = Secret::new(format!("Bearer {}", self.key.reveal()));
+        let key = Secret::new(format!("Bearer {}", self.access.key.reveal()));
         Request::new(method, url)
             .header("authorization", HeaderText::Secret(key))
             .header("stripe-version", HeaderText::Plain(VERSION.to_owned()))
@@ -207,6 +225,14 @@ fn refund_seen(refund: Written<StripeRefund>) -> Written<RefundSeen> {
 
 #[async_trait(?Send)]
 impl Payments for Stripe {
+    async fn try_out(&self) -> Result<(), ServiceFault> {
+        self.read_a_little().await
+    }
+
+    async fn send_news_to(&self, address: &str, once: &str) -> Written<Secret> {
+        self.add_webhook(address, once).await
+    }
+
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen> {
         let created = match seen(CREATE, self.create(ask).await) {
             Written::Done(created) => created,
@@ -319,7 +345,8 @@ impl Payments for Stripe {
         body: &[u8],
         now: Timestamp,
     ) -> Result<PaymentNotice, NotGenuine> {
-        notice::read(&self.webhook_secret, signature, body, now)
+        let secret = self.access.news_secret.as_ref().ok_or(NotGenuine)?;
+        notice::read(secret, signature, body, now)
     }
 }
 

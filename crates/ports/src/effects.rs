@@ -3,7 +3,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    Challenge, EffectRow, Experiment, Id, Merchant, Person, SocialPost, StoredFile,
+    Challenge, Connection, EffectRow, Experiment, Id, Merchant, Person, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,11 @@ pub enum Effect {
         post: Id<SocialPost>,
         at: Timestamp,
     },
+    /// Asks a provider to send its news of payments to this address of ours.
+    SetUpCardAccount {
+        connection: Id<Connection>,
+        address: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +61,7 @@ impl Effect {
             Self::GiveUpClip(_) => "GiveUpClip",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
+            Self::SetUpCardAccount { .. } => "SetUpCardAccount",
         }
     }
 }

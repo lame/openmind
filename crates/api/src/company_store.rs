@@ -9,6 +9,7 @@ use futures_util::future::join;
 use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
@@ -58,6 +59,7 @@ pub struct CompanyStore {
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
+    accounts: StripeAccounts,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -87,6 +89,7 @@ impl DurableObject for CompanyStore {
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
+            accounts: settings::card_accounts(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -269,6 +272,7 @@ impl CompanyStore {
             let services = Services {
                 sign_in: &self.outside_sign_in,
                 programs: &self.programs,
+                accounts: &self.accounts,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -293,6 +297,8 @@ impl CompanyStore {
             root: &secrets.root,
             messages: &self.messages,
             files: &*self.files,
+            accounts: &self.accounts,
+            entropy: &WorkerEntropy,
         }
     }
 

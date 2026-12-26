@@ -5,6 +5,7 @@ pub mod agents;
 pub mod appointments;
 pub mod bookings;
 pub mod books;
+pub mod card_accounts;
 pub mod change_sets;
 pub mod company;
 pub mod experiments;

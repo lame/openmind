@@ -108,6 +108,28 @@
         ],
         "type": "object"
       },
+      "AccountState": {
+        "oneOf": [
+          {
+            "enum": [
+              "working",
+              "paused",
+              "removed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "connecting",
+            "description": "It works. Stripe does not tell us its news yet, so we ask for them.",
+            "type": "string"
+          },
+          {
+            "const": "needs_sign_in",
+            "description": "Stripe refuses the key. Until there is a new one, nobody pays by card.",
+            "type": "string"
+          }
+        ]
+      },
       "AddContact": {
         "additionalProperties": false,
         "properties": {
@@ -1501,6 +1523,42 @@
         ],
         "type": "object"
       },
+      "CardAccount": {
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "money": {
+            "$ref": "#/components/schemas/MoneyKind",
+            "description": "With `test`, cards are only played with: nobody pays, and what they buy is given all the\nsame."
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccountState"
+          }
+        },
+        "required": [
+          "connection_id",
+          "state",
+          "money"
+        ],
+        "type": "object"
+      },
+      "CardAccounts": {
+        "properties": {
+          "items": {
+            "description": "Every merchant, also one without an account.",
+            "items": {
+              "$ref": "#/components/schemas/MerchantCards"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ChangeAppointmentOption": {
         "additionalProperties": false,
         "description": "Replaces all of it. What is booked stays as it was booked.",
@@ -2749,6 +2807,30 @@
         ],
         "type": "object"
       },
+      "ConnectCardAccount": {
+        "additionalProperties": false,
+        "description": "Connects an account, or brings new keys for the one that is there.",
+        "properties": {
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "The publishable key of the same account, which begins with `pk_`.",
+            "type": "string"
+          },
+          "secret_key": {
+            "description": "A restricted key, which begins with `rk_`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "secret_key",
+          "public_key"
+        ],
+        "type": "object"
+      },
       "Contact": {
         "properties": {
           "address": {
@@ -3638,6 +3720,19 @@
           "mixed"
         ],
         "type": "string"
+      },
+      "DisconnectCardAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "type": "object"
       },
       "Done": {
         "description": "Nothing more to say.",
@@ -5679,6 +5774,32 @@
         ],
         "type": "object"
       },
+      "MerchantCards": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "merchant_name"
+        ],
+        "type": "object"
+      },
       "MissedRule": {
         "description": "When someone does not come.",
         "oneOf": [
@@ -5698,6 +5819,14 @@
             "type": "string"
           }
         ]
+      },
+      "MoneyKind": {
+        "description": "Whether real money moves. Stripe has a separate world to try things in.",
+        "enum": [
+          "real",
+          "test"
+        ],
+        "type": "string"
       },
       "MoneyStatement": {
         "properties": {
@@ -15543,6 +15672,147 @@
           }
         },
         "summary": "Can I book this?"
+      }
+    },
+    "/api/v1/card-accounts": {
+      "get": {
+        "description": "Which account at Stripe takes the cards of each merchant, and whether it works. No key is ever shown.",
+        "operationId": "list_card_accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardAccounts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Accounts that take cards"
+      }
+    },
+    "/api/v1/card-accounts/connect": {
+      "post": {
+        "description": "Keeps the keys of a merchant's own Stripe account, after they were tried there. The secret one is sealed and never shown again.",
+        "operationId": "connect_card_account",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "merchant_id": "mer_00000000010000000000000000",
+                "public_key": "pk_test_from_stripe",
+                "secret_key": "rk_test_from_stripe"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectCardAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardAccount"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an account that takes cards"
+      }
+    },
+    "/api/v1/card-accounts/disconnect": {
+      "post": {
+        "description": "Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account and its money stay as they are.",
+        "operationId": "disconnect_card_account",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "connection_id": "con_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectCardAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Disconnect an account that takes cards"
       }
     },
     "/api/v1/change-sets": {

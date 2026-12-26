@@ -827,6 +827,7 @@ dependencies = [
  "base64",
  "futures-util",
  "jiff",
+ "openmind-adapters",
  "openmind-contract",
  "openmind-core",
  "openmind-ports",

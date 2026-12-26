@@ -8,6 +8,7 @@ use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
+use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
@@ -38,6 +39,7 @@ mod bookings;
 mod books;
 pub mod change_sets;
 mod company;
+mod connections;
 mod directory;
 mod effects;
 mod events;
@@ -129,6 +131,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn company(&self) -> &dyn CompanyRepo {
+        self
+    }
+    fn connections(&self) -> &dyn ConnectionRepo {
         self
     }
     fn effects(&self) -> &dyn EffectRepo {

@@ -6,15 +6,17 @@ use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
-use openmind_ports::ambient::Clock;
+use openmind_ports::ambient::{Clock, Entropy};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
+use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
+use crate::card_accounts;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::words;
@@ -36,6 +38,8 @@ pub struct Outside<'a> {
     pub root: &'a RootKey,
     pub messages: &'a dyn MessageSender,
     pub files: &'a dyn Files,
+    pub accounts: &'a dyn PaymentAccounts,
+    pub entropy: &'a dyn Entropy,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -105,6 +109,17 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         let given_up = clips::give_up((outside.store, outside.files), file).await?;
         return Ok(result(given_up, outside.clock.now(), claimed.attempt));
     }
+    if let Effect::SetUpCardAccount {
+        connection,
+        address,
+    } = &claimed.effect
+    {
+        let once = claimed.id.as_str();
+        let set_up = card_accounts::set_up(outside, (connection, address), once).await?;
+        return Ok(set_up.map_or(EffectResult::Dropped, |written| {
+            result(written, outside.clock.now(), claimed.attempt)
+        }));
+    }
     let mut message = None;
     // What it came to when there is nothing to send.
     let mut without = EffectResult::Dropped;
@@ -113,7 +128,9 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
             Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge)?,
             Effect::SendNotice { person, notice } => notice_to(repos, person, *notice)?,
             Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at)?,
-            Effect::DeleteFile { .. } | Effect::GiveUpClip(_) => None,
+            Effect::DeleteFile { .. } | Effect::GiveUpClip(_) | Effect::SetUpCardAccount { .. } => {
+                None
+            }
             Effect::ForgetVisitors(experiment) => {
                 repos.experiments().forget_units(experiment)?;
                 without = EffectResult::Done;

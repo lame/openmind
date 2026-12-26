@@ -24,6 +24,7 @@ mod agents;
 mod backups;
 mod booking;
 mod books;
+mod cards;
 mod change_sets;
 mod clips;
 mod desk;
@@ -389,6 +390,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_service", ProblemCode::NotFound),
     // Its month is not over yet in 1970.
     ("close_month", ProblemCode::WrongFields),
+    // Nobody asked Stripe about the keys.
+    ("connect_card_account", ProblemCode::ServiceUnavailable),
+    ("disconnect_card_account", ProblemCode::NotFound),
     ("remove_contact", ProblemCode::NotFound),
     ("make_main_contact", ProblemCode::NotFound),
     ("set_guardian", ProblemCode::NotFound),

@@ -1,0 +1,235 @@
+//! Taking cards, with a made-up Stripe behind the real adapter.
+
+use std::rc::Rc;
+
+use async_trait::async_trait;
+use futures_util::FutureExt;
+use openmind_adapters::client;
+use openmind_adapters::stripe::StripeAccounts;
+use openmind_contract::card_accounts::{
+    CardAccount, CardAccounts, ConnectCardAccount, DisconnectCardAccount,
+};
+use openmind_contract::sign_in::Token;
+use openmind_core::agent::Program;
+use openmind_core::card_account::{AccountState, MoneyKind};
+use openmind_ports::ambient::Clock;
+use openmind_ports::http::{Http, Url};
+use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
+use openmind_ports::programs::Programs;
+use openmind_ports::service::ServiceFault;
+use openmind_testkit::ambient::SetClock;
+use openmind_testkit::files::MemoryFiles;
+use openmind_testkit::http::{Reports, SameByte};
+use openmind_testkit::messages::Mailbox;
+use openmind_testkit::stripe::{FakeStripe, Mishap};
+
+use super::office::{ANA, BO, Office, wrong};
+use super::second_factor::read;
+use super::*;
+use crate::before::{Services, before};
+use crate::card_accounts::ListCardAccounts;
+use crate::effects::{Outside, run_due};
+
+fn through(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> StripeAccounts {
+    StripeAccounts::new(client::Outside {
+        http,
+        clock: Rc::<SetClock>::clone(clock),
+        pause: Rc::<SetClock>::clone(clock),
+        entropy: Rc::new(SameByte(0)),
+        watch: Rc::new(Reports::default()),
+    })
+}
+
+/// For what has nothing to do with cards.
+pub fn no_cards() -> StripeAccounts {
+    let clock = Rc::new(SetClock::at(Timestamp::UNIX_EPOCH));
+    through(Rc::new(FakeStripe::new(Rc::clone(&clock), [])), &clock)
+}
+
+struct Nobody;
+
+#[async_trait(?Send)]
+impl OutsideSignIn for Nobody {
+    async fn exchange(&self, _: &CodeExchange) -> Result<Secret, ServiceFault> {
+        unreachable!("nobody signs in here")
+    }
+}
+
+#[async_trait(?Send)]
+impl Programs for Nobody {
+    async fn describe(&self, _: Url) -> Result<Program, ServiceFault> {
+        unreachable!("no program comes here")
+    }
+}
+
+/// An office with a Stripe around the corner.
+pub struct Till {
+    pub office: Office,
+    pub clock: Rc<SetClock>,
+    pub stripe: Rc<FakeStripe>,
+    accounts: StripeAccounts,
+}
+
+const KEYS: (&str, &str) = ("rk_live_51Example", "pk_live_51Example");
+
+impl Till {
+    pub fn open(mishaps: &[Mishap]) -> Self {
+        let office = Office::open();
+        let clock = Rc::new(SetClock::at(office.now));
+        let stripe = FakeStripe::new(Rc::clone(&clock), mishaps.iter().copied());
+        let stripe = Rc::new(stripe);
+        Self {
+            accounts: through(Rc::<FakeStripe>::clone(&stripe), &clock),
+            office,
+            clock,
+            stripe,
+        }
+    }
+
+    /// As the web does it: what another service must say is asked first.
+    pub fn act<C: Command>(&self, person: u8, command: &C) -> Outcome {
+        let services = Services {
+            sign_in: &Nobody,
+            programs: &Nobody,
+            accounts: &self.accounts,
+        };
+        let actor = self.office.person(person);
+        let input = serde_json::to_string(command).unwrap();
+        let store = &self.office.studio.store;
+        let ask = Ask {
+            now: self.clock.now(),
+            ..self.office.studio.ask(&actor)
+        };
+        let said = before(services, store, &ask, (C::FACTS.path, &input));
+        let said = said.now_or_never().unwrap()?;
+        let ask = Ask {
+            outside: said.as_ref(),
+            ..ask
+        };
+        let key = self.office.studio.ids.next("press-of-a-button");
+        let sent = Sent {
+            input: Input::Json(&input),
+            idempotency_key: Some(&key),
+        };
+        execute::<C>(store, &ask, sent)
+    }
+
+    /// Does what is due now.
+    pub fn works(&self) {
+        let outside = Outside {
+            store: &self.office.studio.store,
+            clock: &*self.clock,
+            root: &self.office.studio.secrets.root,
+            messages: &Mailbox::default(),
+            files: &MemoryFiles::default(),
+            accounts: &self.accounts,
+            entropy: &self.office.studio.bytes,
+        };
+        run_due(outside).now_or_never().unwrap().unwrap();
+    }
+
+    fn connects(&self, person: u8, (secret, public): (&str, &str)) -> Outcome {
+        let wanted = ConnectCardAccount {
+            merchant_id: id(1),
+            secret_key: Token(Secret::new(secret.to_owned())),
+            public_key: public.to_owned(),
+        };
+        self.act(person, &wanted)
+    }
+
+    fn account(&self) -> Option<CardAccount> {
+        let accounts: CardAccounts = read(self.office.look::<ListCardAccounts>(ANA));
+        accounts.items.into_iter().next().unwrap().account
+    }
+}
+
+fn refused(outcome: Outcome) -> ProblemCode {
+    outcome.unwrap_err().problem.code
+}
+
+#[test]
+fn a_key_is_tried_kept_and_never_shown() {
+    let till = Till::open(&[]);
+    assert_eq!(till.account(), None);
+    let answer = body(till.connects(ANA, KEYS)).unwrap();
+    assert!(!answer.contains("51Example"), "{answer}");
+    let account = till.account().unwrap();
+    assert_eq!(account.state, AccountState::Connecting);
+    assert_eq!(account.money, MoneyKind::Real);
+    till.works();
+    let origin = "https://studio.example";
+    let hook = format!("{origin}/hooks/{}", account.connection_id);
+    assert_eq!(till.stripe.webhooks(), [hook]);
+    assert_eq!(till.account().unwrap().state, AccountState::Working);
+    let open = "SELECT count(*) AS n FROM connections WHERE credentials_sealed LIKE '%51Ex%'";
+    assert_eq!(till.office.studio.count(open), 0);
+}
+
+#[test]
+fn keys_that_do_not_fit_or_do_not_open_are_wrong_fields() {
+    let till = Till::open(&[]);
+    for (keys, field) in [
+        (("sk_live_51Example", KEYS.1), "secret_key"),
+        ((KEYS.0, "pk_test_51Example"), "public_key"),
+    ] {
+        assert_eq!(wrong(till.connects(ANA, keys))[0].0, field);
+    }
+    till.stripe.closes("refunds");
+    assert_eq!(wrong(till.connects(ANA, KEYS))[0].0, "secret_key");
+    assert_eq!(till.account(), None);
+}
+
+#[test]
+fn when_stripe_is_down_nothing_is_kept() {
+    let till = Till::open(&[Mishap::Fail; 9]);
+    let outcome = till.connects(ANA, KEYS);
+    assert_eq!(refused(outcome), ProblemCode::ServiceUnavailable);
+    assert_eq!(till.account(), None);
+}
+
+#[test]
+fn who_may_not_connect_an_account_does_not_make_us_ask_stripe() {
+    // Stripe would only fail, so this answer came without asking it.
+    let till = Till::open(&[Mishap::Fail; 9]);
+    assert_eq!(refused(till.connects(BO, KEYS)), ProblemCode::NotAllowed);
+}
+
+#[test]
+fn a_new_key_of_the_same_account_keeps_the_news_coming() {
+    let till = Till::open(&[]);
+    till.connects(ANA, KEYS).unwrap();
+    till.works();
+    let before = till.account();
+    till.connects(ANA, ("rk_live_52Another", KEYS.1)).unwrap();
+    till.works();
+    assert_eq!(till.account(), before);
+    assert_eq!(till.stripe.webhooks().len(), 1);
+    // Another account has to wait until this one is gone.
+    let other = ("rk_live_53Another", "pk_live_53Another");
+    assert_eq!(
+        refused(till.connects(ANA, other)),
+        ProblemCode::AlreadyThere
+    );
+    let gone = DisconnectCardAccount {
+        connection_id: before.unwrap().connection_id,
+    };
+    assert!(till.act(ANA, &gone).is_ok());
+    assert_eq!(till.account(), None);
+    assert_eq!(refused(till.act(ANA, &gone)), ProblemCode::NotFound);
+    assert!(till.connects(ANA, other).is_ok());
+    let kept = "SELECT count(*) AS n FROM connections WHERE credentials_sealed IS NOT NULL";
+    assert_eq!(till.office.studio.count(kept), 1);
+}
+
+#[test]
+fn an_account_that_is_gone_is_not_set_up() {
+    let till = Till::open(&[]);
+    till.connects(ANA, KEYS).unwrap();
+    let connection_id = till.account().unwrap().connection_id;
+    till.act(ANA, &DisconnectCardAccount { connection_id })
+        .unwrap();
+    till.works();
+    assert_eq!(till.stripe.webhooks().len(), 0);
+    let dropped = "SELECT count(*) AS n FROM effects WHERE state = 'dropped'";
+    assert_eq!(till.office.studio.count(dropped), 1);
+}

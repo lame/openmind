@@ -1100,6 +1100,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/card-accounts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Accounts that take cards
+         * @description Which account at Stripe takes the cards of each merchant, and whether it works. No key is ever shown.
+         */
+        readonly get: operations["list_card_accounts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-accounts/connect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Connect an account that takes cards
+         * @description Keeps the keys of a merchant's own Stripe account, after they were tried there. The secret one is sealed and never shown again.
+         */
+        readonly post: operations["connect_card_account"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-accounts/disconnect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Disconnect an account that takes cards
+         * @description Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account and its money stay as they are.
+         */
+        readonly post: operations["disconnect_card_account"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/change-sets": {
         readonly parameters: {
             readonly query?: never;
@@ -4620,6 +4680,7 @@ export interface components {
             /** @description The site that describes it. `None` for one that the company wrote down. */
             readonly site?: string | null;
         };
+        readonly AccountState: ("working" | "paused" | "removed") | "connecting" | "needs_sign_in";
         readonly AddContact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly person_id: string;
@@ -5038,6 +5099,19 @@ export interface components {
             readonly session_id: string;
             readonly studio_id: string;
         };
+        readonly CardAccount: {
+            readonly connection_id: string;
+            /**
+             * @description With `test`, cards are only played with: nobody pays, and what they buy is given all the
+             *     same.
+             */
+            readonly money: components["schemas"]["MoneyKind"];
+            readonly state: components["schemas"]["AccountState"];
+        };
+        readonly CardAccounts: {
+            /** @description Every merchant, also one without an account. */
+            readonly items: readonly components["schemas"]["MerchantCards"][];
+        };
         /** @description Replaces all of it. What is booked stays as it was booked. */
         readonly ChangeAppointmentOption: {
             readonly appointment_option_id: string;
@@ -5416,6 +5490,14 @@ export interface components {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
         };
+        /** @description Connects an account, or brings new keys for the one that is there. */
+        readonly ConnectCardAccount: {
+            readonly merchant_id: string;
+            /** @description The publishable key of the same account, which begins with `pk_`. */
+            readonly public_key: string;
+            /** @description A restricted key, which begins with `rk_`. */
+            readonly secret_key: string;
+        };
         readonly Contact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly contact_point_id: string;
@@ -5691,6 +5773,9 @@ export interface components {
          * @enum {string}
          */
         readonly Digital: "none" | "one_to_one" | "group" | "recorded" | "mixed";
+        readonly DisconnectCardAccount: {
+            readonly connection_id: string;
+        };
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
         /** @description Gives up a sale that was not paid. */
@@ -6247,8 +6332,18 @@ export interface components {
             readonly items: readonly components["schemas"]["MembershipInfo"][];
         };
         readonly MembershipState: ("active" | "frozen" | "ended") | "pending" | "past_due" | "ending";
+        readonly MerchantCards: {
+            readonly account?: components["schemas"]["CardAccount"] | null;
+            readonly merchant_id: string;
+            readonly merchant_name: string;
+        };
         /** @description When someone does not come. */
         readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
+        /**
+         * @description Whether real money moves. Stripe has a separate world to try things in.
+         * @enum {string}
+         */
+        readonly MoneyKind: "real" | "test";
         readonly MoneyStatement: {
             /** @description The last day of the last closed month. */
             readonly closed_through?: string | null;
@@ -10410,6 +10505,119 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingOptions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_card_accounts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardAccounts"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly connect_card_account: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "merchant_id": "mer_00000000010000000000000000",
+                 *       "public_key": "pk_test_from_stripe",
+                 *       "secret_key": "rk_test_from_stripe"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ConnectCardAccount"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardAccount"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly disconnect_card_account: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "connection_id": "con_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DisconnectCardAccount"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

@@ -22,6 +22,7 @@ serde_urlencoded = "0.7"
 async-trait.workspace = true
 p256 = { version = "0.14", default-features = false, features = ["alloc", "ecdsa", "pkcs8"] }
 futures-util = { workspace = true, features = ["std"] }
+openmind-adapters.workspace = true
 openmind-store.workspace = true
 openmind-testkit.workspace = true
 sha2.workspace = true

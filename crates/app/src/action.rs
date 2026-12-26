@@ -7,6 +7,7 @@ use jiff::Timestamp;
 use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::agent::Program;
+use openmind_core::card_account::AccountKeys;
 use openmind_core::id::{AuthSession, Id, Kind, Person};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
@@ -32,6 +33,8 @@ pub enum Said {
     Identity(Identity),
     /// What a program is.
     Program(Program),
+    /// These keys open an account that takes cards.
+    CardAccount(AccountKeys),
 }
 
 /// Who asks, and when.

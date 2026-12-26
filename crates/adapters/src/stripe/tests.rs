@@ -20,10 +20,10 @@ const SECRET: &str = "whsec_example";
 struct Scene {
     clock: Rc<SetClock>,
     fake: Rc<FakeStripe>,
-    stripe: Stripe,
+    stripe: Rc<dyn Payments>,
 }
 
-fn connect(clock: &Rc<SetClock>, http: Rc<dyn openmind_ports::http::Http>) -> Stripe {
+fn connect(clock: &Rc<SetClock>, http: Rc<dyn openmind_ports::http::Http>) -> Rc<dyn Payments> {
     let outside = Outside {
         http,
         clock: Rc::<SetClock>::clone(clock),
@@ -32,7 +32,10 @@ fn connect(clock: &Rc<SetClock>, http: Rc<dyn openmind_ports::http::Http>) -> St
         watch: Rc::new(Reports::default()),
     };
     let secret = |text: &str| Secret::new(text.to_owned());
-    Stripe::new(outside, secret("rk_test_example"), secret(SECRET)).unwrap()
+    StripeAccounts::new(outside).open(AccountAccess {
+        key: secret("rk_test_example"),
+        news_secret: Some(secret(SECRET)),
+    })
 }
 
 fn clock() -> Rc<SetClock> {
@@ -374,7 +377,11 @@ fn a_request_carries_the_key_the_version_and_our_own_number() {
         form().payment
     );
     assert_eq!(body, expected);
-    assert!(!format!("{stripe:?}").contains("rk_test"));
+    let access = AccountAccess {
+        key: Secret::new("rk_test_example".to_owned()),
+        news_secret: None,
+    };
+    assert!(!format!("{access:?}").contains("rk_test"));
 }
 
 const BODY: &str = r#"{"type":"payment_intent.succeeded","data":{"object":{"id":"pi_1"}}}"#;
@@ -401,4 +408,39 @@ fn news_counts_only_when_stripe_signed_it_a_moment_ago() {
     ] {
         assert_eq!(read(header, body, late), Err(NotGenuine));
     }
+}
+
+#[test]
+fn a_key_is_tried_for_every_right_we_need() {
+    for name in [
+        "payment_intents",
+        "refunds",
+        "customers",
+        "balance_transactions",
+    ] {
+        let Scene { fake, stripe, .. } = scene(&[]);
+        assert_eq!(block_on(stripe.try_out()), Ok(()));
+        fake.closes(name);
+        let fault = block_on(stripe.try_out()).unwrap_err();
+        assert_eq!(fault.kind, FaultKind::SignIn, "{name}");
+    }
+}
+
+#[test]
+fn the_news_are_asked_for_once_though_the_answer_was_lost() {
+    let Scene { fake, stripe, .. } = scene(&[Mishap::LoseAnswer]);
+    let address = "https://studio.example/hooks/con_1";
+    let asked = block_on(stripe.send_news_to(address, "eff_1"));
+    assert_eq!(
+        asked,
+        Written::Done(Secret::new("whsec_example_1".to_owned()))
+    );
+    assert_eq!(fake.webhooks(), [address]);
+    let near = block_on(stripe.send_news_to("http://localhost:8787/hooks/con_1", "eff_2"));
+    assert!(matches!(near, Written::Not(fault) if fault.kind == FaultKind::Refused));
+}
+
+#[test]
+fn the_address_of_stripe_is_one() {
+    assert_eq!(Url::parse(LIVE), Some(Url::fixed(LIVE)));
 }

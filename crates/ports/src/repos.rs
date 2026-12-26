@@ -7,6 +7,7 @@ use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
 use openmind_core::booking::BookingState;
+use openmind_core::card_account::AccountState;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, ChangeSet, Channel,
@@ -34,6 +35,7 @@ pub mod backups;
 pub mod bookings;
 pub mod books;
 pub mod change_sets;
+pub mod connections;
 pub mod directory;
 pub mod experiments;
 pub mod factors;
@@ -62,6 +64,7 @@ use backups::BackupRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
 use change_sets::ChangeSetRepo;
+use connections::ConnectionRepo;
 use directory::DirectoryRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
@@ -114,6 +117,7 @@ pub trait Repos {
     fn bookings(&self) -> &dyn BookingRepo;
     fn books(&self) -> &dyn BookRepo;
     fn company(&self) -> &dyn CompanyRepo;
+    fn connections(&self) -> &dyn ConnectionRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
@@ -217,6 +221,10 @@ pub enum DomainEvent {
     },
     SignInProviderRemoved {
         provider: Provider,
+    },
+    CardAccountMoved {
+        merchant: Id<Merchant>,
+        to: AccountState,
     },
     CustomRoleSaved {
         role: Id<CustomRole>,
@@ -489,7 +497,7 @@ impl DomainEvent {
             appointment_request request: RequestMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | WentLive;
+            merchant merchant: BooksClosed | TaxRatesChanged | WentLive | CardAccountMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
             order order: OrderPaid | OrderRefunded;
