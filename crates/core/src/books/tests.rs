@@ -177,17 +177,26 @@ fn a_visit_at_another_studio_of_the_franchise_is_owed_to_it() {
 
 #[test]
 fn a_dispute_that_is_won_leaves_nothing() {
-    let both = vec![dispute_opened(cents(500)), dispute_won(cents(500))];
+    let both = vec![dispute_opened(cents(500)), dispute_opened(cents(-500))];
     assert_eq!(balances(both), BTreeMap::new());
 }
 
 #[test]
 fn a_drawer_with_too_little_is_a_cost() {
     assert_eq!(
-        lines(cash_counted(cents(10_000), cents(9_950))),
+        lines(cash_counted(cents(10_000), cents(9_950), Cents::ZERO)),
         [("cash_on_hand", -50), ("other_expense", 50)]
     );
-    assert_eq!(cash_counted(cents(10_000), cents(10_000)), Ok(None));
+    let right = cash_counted(cents(10_000), cents(10_000), Cents::ZERO);
+    assert_eq!(right, Ok(None));
+    assert_eq!(
+        lines(cash_counted(cents(10_000), cents(10_050), cents(8_000))),
+        [
+            ("cash_on_hand", -7_950),
+            ("bank", 8_000),
+            ("other_expense", -50)
+        ]
+    );
     assert_eq!(
         lines(credit_given(cents(500))),
         [("client_credit", -500), ("other_expense", 500)]

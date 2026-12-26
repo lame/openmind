@@ -3780,6 +3780,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/money/cash": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The cash drawer
+         * @description What should be in the cash drawer of a studio by the books, and the last times it was counted.
+         */
+        readonly get: operations["get_cash_drawer"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/cash/count": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Count the cash drawer
+         * @description Says how much is in the cash drawer of a studio, and how much of it was then taken to the bank. The books follow the count. What is missing is a cost.
+         */
+        readonly post: operations["count_cash"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/money/close-month": {
         readonly parameters: {
             readonly query?: never;
@@ -3794,6 +3834,26 @@ export interface paths {
          * @description Closes the books up to the last day of a month that is over. Nothing can be written there afterwards: a later correction is dated on the day it is made. It cannot be undone.
          */
         readonly post: operations["close_month"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/payouts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What Stripe paid out
+         * @description What the Stripe account of a merchant sent to its bank, what is still in it, and what a person has to look at there: disputes, refunds that were made at Stripe itself, and what we do not know.
+         */
+        readonly get: operations["list_payouts"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6224,6 +6284,10 @@ export interface components {
             readonly past: readonly components["schemas"]["Visit"][];
         };
         readonly BookingState: ("waitlisted" | "booked" | "cancelled" | "attended" | "no_show") | "held" | "offered" | "late_cancelled";
+        readonly BookOwner: {
+            readonly merchant_id: string;
+            readonly name: string;
+        };
         /** @description Books a place, or takes one that was offered. Doing it twice books it once. */
         readonly BookSession: {
             /**
@@ -6341,6 +6405,25 @@ export interface components {
             readonly money_back?: components["schemas"]["RefundState"] | null;
             readonly payment_id: string;
             readonly state: components["schemas"]["PaymentState"];
+        };
+        readonly CashCounted: {
+            readonly at: string;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly banked: number;
+            readonly by_name: string;
+            readonly cash_count_id: string;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly counted: number;
+            /** @description What should have been in it. */
+            readonly expected: number;
+            readonly note?: string | null;
+        };
+        readonly CashDrawer: {
+            readonly currency: string;
+            /** @description What should be in it now. */
+            readonly expected: number;
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["CashCounted"][];
         };
         /** @description Replaces all of it. What is booked stays as it was booked. */
         readonly ChangeAppointmentOption: {
@@ -6824,6 +6907,27 @@ export interface components {
             readonly phone: string;
             /** @constant */
             readonly type: "phone";
+        };
+        /**
+         * @description Says what is in the drawer of a studio. The books follow it, and a difference is a cost, or takes
+         *     one away.
+         */
+        readonly CountCash: {
+            /**
+             * @description What was then taken out for the bank.
+             * @default 0
+             */
+            readonly banked: number;
+            /** @description All the money that was in it. */
+            readonly counted: number;
+            /**
+             * @description What should have been in it when it was counted, as `get_cash_drawer` said. If something was
+             *     sold since, the count is refused.
+             */
+            readonly expected: number;
+            /** @default null */
+            readonly note: string | null;
+            readonly studio_id: string;
         };
         /** @description How a network counts the length of a text. */
         readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
@@ -7825,6 +7929,8 @@ export interface components {
             readonly last_day?: string | null;
             readonly name: string;
         };
+        /** @description What a line is about, once it was compared with what we know. */
+        readonly LineKind: "payout" | "payment" | "refund" | "unused" | "paid_back_there" | "dispute" | "provider_fee" | "elsewhere" | "unknown";
         /** @description What happens to an address in the text. */
         readonly LinkRule: "clickable" | "only_in_profile";
         readonly LocationCreated: {
@@ -8041,6 +8147,8 @@ export interface components {
             readonly income: number;
             readonly merchant_id: string;
             readonly merchant_name: string;
+            /** @description All merchants of the company, whose books can be asked for in the same way. */
+            readonly merchants: readonly components["schemas"]["BookOwner"][];
             /** @description Income less costs. */
             readonly result: number;
             /** @description What the studio has and owes at the end of the last day. */
@@ -8157,6 +8265,22 @@ export interface components {
             readonly version_id: string | null;
             /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
             readonly visitor: string;
+        };
+        /** @description Something in the account that the books cannot tell the whole of. */
+        readonly OddMove: {
+            /** @description Below zero, it left the account. */
+            readonly amount: number;
+            readonly at: string;
+            readonly currency: string;
+            /**
+             * @description A `dispute`, a refund that was made at Stripe itself (`paid_back_there`), or something
+             *     `unknown`.
+             */
+            readonly kind: components["schemas"]["LineKind"];
+            /** @description The sale that it is about. */
+            readonly order_id?: string | null;
+            /** @description Its number at Stripe. */
+            readonly reference: string;
         };
         readonly Offer: {
             readonly copy: {
@@ -8582,6 +8706,39 @@ export interface components {
         readonly PayMyBill: {
             readonly order_id: string;
         };
+        readonly PayoutInfo: {
+            /** @description Below zero, Stripe took it from the bank. */
+            readonly amount: number;
+            readonly arrives_on: string;
+            /** @description The part of it that was not paid here. */
+            readonly elsewhere: number;
+            readonly payout_id: string;
+            readonly state: components["schemas"]["PayoutState"];
+        };
+        /**
+         * @description What Stripe has for a merchant, and what it sent to the bank. The same account may take money
+         *     that was not paid here, such as on an old website. The books do not have that.
+         */
+        readonly Payouts: {
+            readonly currency: string;
+            /**
+             * @description It should have been read again since then. The account is disconnected, or something is in the
+             *     way.
+             */
+            readonly is_behind: boolean;
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["PayoutInfo"][];
+            readonly merchant_id: string;
+            /** @description Until when the account was read. Nothing when the merchant takes no cards. */
+            readonly read_until?: string | null;
+            /** @description Of the last 90 days, what a person has to look at in Stripe. */
+            readonly to_look_at: readonly components["schemas"]["OddMove"][];
+            /** @description What was in the account then, and is on the way to the bank next. */
+            readonly waiting: number;
+            /** @description The part of it that was not paid here. */
+            readonly waiting_elsewhere: number;
+        };
+        readonly PayoutState: ("on_the_way" | "arrived") | "failed";
         /** @description Takes the money, and gives what was bought. Together the payments must be the whole total. */
         readonly PaySale: {
             readonly order_id: string;
@@ -18011,6 +18168,82 @@ export interface operations {
             };
         };
     };
+    readonly get_cash_drawer: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CashDrawer"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly count_cash: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "banked": 0,
+                 *       "counted": 0,
+                 *       "expected": 0,
+                 *       "note": null,
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CountCash"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CashDrawer"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly close_month: {
         readonly parameters: {
             readonly query?: never;
@@ -18040,6 +18273,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_payouts: {
+        readonly parameters: {
+            readonly query?: {
+                readonly merchant_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Payouts"];
                 };
             };
             /** @description A problem */

@@ -6,6 +6,7 @@ use openmind_ports::repos::agents::AgentRepo;
 use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::arrivals::ArrivalRepo;
 use openmind_ports::repos::backups::BackupRepo;
+use openmind_ports::repos::balance::BalanceRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::card_payments::CardPaymentRepo;
@@ -45,6 +46,7 @@ mod agents;
 mod appointments;
 mod arrivals;
 mod backups;
+mod balance;
 mod bookings;
 mod books;
 mod card_payments;
@@ -147,6 +149,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn bookings(&self) -> &dyn BookingRepo {
+        self
+    }
+    fn balance(&self) -> &dyn BalanceRepo {
         self
     }
     fn books(&self) -> &dyn BookRepo {

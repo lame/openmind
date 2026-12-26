@@ -19,7 +19,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 
 use crate::action::Secrets;
 use crate::card_accounts;
-use crate::checkout::{follow, give_back};
+use crate::checkout::{balance, follow, give_back};
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::saved_cards;
@@ -178,6 +178,7 @@ fn write(
         | Effect::SetUpCardAccount { .. }
         | Effect::FollowPayment { .. }
         | Effect::FollowRefund { .. }
+        | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_) => Ok(None),
     }
@@ -198,6 +199,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::SetUpCardAccount { .. }
         | Effect::FollowPayment { .. }
         | Effect::FollowRefund { .. }
+        | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
         | Effect::RemindToPost { .. } => false,
@@ -235,6 +237,7 @@ async fn act_outside(
             };
             saved_cards::read_cards(outside, &payer).await?
         }
+        Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
         Effect::SendSignInCode(_)
         | Effect::SendNotice { .. }

@@ -3,12 +3,17 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{Account, BalancedEntry, EntryKind, Line};
-use openmind_core::id::{Id, JournalEntry, Merchant, Person};
+use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
+use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
-use openmind_ports::repos::books::{BookRepo, EntryRow, LastEntry, MerchantRow, Source, Standing};
+use openmind_ports::repos::books::{
+    BookRepo, CashCountRow, EntryRow, LastEntry, MerchantRow, Source, Standing,
+};
 
 use super::SqlRepos;
-use crate::columns::{at, cents, chosen, first, maybe_parsed, maybe_time, number, parsed, word};
+use crate::columns::{
+    at, cents, chosen, first, maybe_parsed, maybe_time, number, parsed, time, word,
+};
 
 fn day(day: Date) -> SqlValue {
     day.to_string().as_str().into()
@@ -75,6 +80,70 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
                     state: chosen(row, "state")?,
                     live_from: maybe_time(row, "live_from_at")?,
                 })
+            },
+        )
+    }
+
+    fn cash_in(&self, studio: &Id<Studio>) -> Result<Cents, DbFault> {
+        let found = self.0.rows(
+            "SELECT coalesce(sum(amount_cents), 0) AS amount_cents
+             FROM journal_lines JOIN journal_entries USING (entry_id)
+             WHERE account = 'cash_on_hand' AND studio_id = ?",
+            &[studio.as_str().into()],
+            |row| cents(row, "amount_cents"),
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
+    fn add_cash_count(&self, row: &CashCountRow) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO cash_counts (cash_count_id, merchant_id, studio_id, counted_by,
+               counted_cents, expected_cents, note, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            &[
+                row.id.as_str().into(),
+                row.merchant.as_str().into(),
+                row.studio.as_str().into(),
+                row.by.as_str().into(),
+                row.counted.get().into(),
+                row.expected.get().into(),
+                row.note.as_deref().into(),
+                at(row.at),
+            ],
+        )?;
+        if row.banked > Cents::ZERO {
+            self.0.run(
+                "INSERT INTO cash_banked (cash_count_id, banked_cents) VALUES (?, ?)",
+                &[row.id.as_str().into(), row.banked.get().into()],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn cash_counts(
+        &self,
+        studio: &Id<Studio>,
+        most: u32,
+    ) -> Result<Vec<(CashCountRow, String)>, DbFault> {
+        self.0.rows(
+            "SELECT c.*, coalesce(b.banked_cents, 0) AS banked_cents,
+               trim(p.given_name || ' ' || p.family_name) AS name
+             FROM cash_counts AS c JOIN people AS p ON p.person_id = c.counted_by
+             LEFT JOIN cash_banked AS b USING (cash_count_id)
+             WHERE c.studio_id = ? ORDER BY c.at DESC, c.cash_count_id DESC LIMIT ?",
+            &[studio.as_str().into(), i64::from(most).into()],
+            |row| {
+                let count = CashCountRow {
+                    id: parsed(row, "cash_count_id")?,
+                    merchant: parsed(row, "merchant_id")?,
+                    studio: parsed(row, "studio_id")?,
+                    by: parsed(row, "counted_by")?,
+                    expected: cents(row, "expected_cents")?,
+                    counted: cents(row, "counted_cents")?,
+                    banked: cents(row, "banked_cents")?,
+                    note: row.maybe_text("note")?,
+                    at: time(row, "at")?,
+                };
+                Ok((count, row.text("name")?))
             },
         )
     }

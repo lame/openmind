@@ -12,12 +12,14 @@ import {
 } from '@tanstack/react-router';
 import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
+import { isMonth } from '../domain/months.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
+import type { BooksPlace } from '../features/books/books-page.tsx';
 import type { SalesPlace } from '../features/sales/sales-page.tsx';
 import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
@@ -259,6 +261,40 @@ const sale = createRoute({
   component: function SaleRoute() {
     const { order } = sale.useParams();
     return <Sale key={order} orderId={order} />;
+  },
+});
+
+const Books = lazyRouteComponent(() => import('../features/books/books-page.tsx'), 'BooksPage');
+const books = createRoute({
+  getParentRoute: () => root,
+  path: '/books',
+  validateSearch: (search: Record<string, unknown>): BooksPlace => {
+    const [merchant, month] = [text(search['merchant']), text(search['month'])];
+    return { ...(merchant !== '' && { merchant }), ...(isMonth(month) && { month }) };
+  },
+  component: function BooksRoute() {
+    const navigate = useNavigate();
+    return (
+      <Books
+        place={books.useSearch()}
+        onGo={(place) => void navigate({ to: '/books', search: place })}
+      />
+    );
+  },
+});
+const Cash = lazyRouteComponent(() => import('../features/books/cash-page.tsx'), 'CashPage');
+const cash = createRoute({
+  getParentRoute: () => root,
+  path: '/cash',
+  validateSearch: readPlace,
+  component: function CashRoute() {
+    const navigate = useNavigate();
+    return (
+      <Cash
+        studio={cash.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/cash', search: { studio } })}
+      />
+    );
   },
 });
 
@@ -650,6 +686,8 @@ const routeTree = root.addChildren([
   client,
   sell,
   sales,
+  books,
+  cash,
   sale,
   prices,
   saveCard,

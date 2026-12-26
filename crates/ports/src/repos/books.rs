@@ -3,9 +3,9 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{BalancedEntry, EntryKind, Line, SourceKind};
-use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
+use openmind_core::id::{CashCount, Id, JournalEntry, Merchant, Person, Studio};
 use openmind_core::merchant::MerchantState;
-use openmind_core::money::Currency;
+use openmind_core::money::{Cents, Currency};
 use openmind_core::order::TaxMode;
 use openmind_core::zone::Zone;
 
@@ -57,7 +57,31 @@ pub enum Standing {
     TakenBack,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CashCountRow {
+    pub id: Id<CashCount>,
+    pub merchant: Id<Merchant>,
+    pub studio: Id<Studio>,
+    pub by: Id<Person>,
+    /// What the books said.
+    pub expected: Cents,
+    pub counted: Cents,
+    /// Taken out for the bank after that.
+    pub banked: Cents,
+    pub note: Option<String>,
+    pub at: Timestamp,
+}
+
 pub trait BookRepo {
+    /// What should be in the drawer of a studio.
+    fn cash_in(&self, studio: &Id<Studio>) -> Result<Cents, DbFault>;
+    fn add_cash_count(&self, row: &CashCountRow) -> Result<(), DbFault>;
+    /// The newest first, each with the name of who counted.
+    fn cash_counts(
+        &self,
+        studio: &Id<Studio>,
+        most: u32,
+    ) -> Result<Vec<(CashCountRow, String)>, DbFault>;
     /// The oldest first.
     fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault>;
     /// From now on it runs on Openmind.

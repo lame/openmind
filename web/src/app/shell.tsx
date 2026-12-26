@@ -5,7 +5,7 @@ import { AskAgain } from '../features/sign-in/confirm.tsx';
 import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
-import { can, useMe } from '../parts/me.ts';
+import { can, canFor, useMe } from '../parts/me.ts';
 import { useArrival } from './arrival.ts';
 import { Branded } from './branded.tsx';
 import { useLiveUpdates } from './live-updates.ts';
@@ -38,12 +38,14 @@ function ToCourses() {
 
 /** Selling at the desk, and what was sold. */
 function ToSales() {
-  const texts = useMessages().salesPage;
+  const messages = useMessages();
+  const texts = messages.salesPage;
   const me = useMe();
   return (
     <>
       {can(me, 'sales.create') && <Link to="/sell">{texts.sell}</Link>}
       {SEES_SALES.some((one) => can(me, one)) && <Link to="/sales">{texts.title}</Link>}
+      {canFor(me, 'money.view', null) && <Link to="/books">{messages.booksPage.title}</Link>}
     </>
   );
 }

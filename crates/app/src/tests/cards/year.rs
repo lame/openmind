@@ -25,7 +25,8 @@ const BOOKS: [(&str, &str); 3] = [
     ),
     (
         "provider_clearing",
-        "SELECT sum(amount_cents) AS n FROM payments WHERE state = 'succeeded'",
+        "SELECT sum(amount_cents - fee_cents - platform_fee_cents)
+           - (SELECT sum(amount_cents) FROM payouts) AS n FROM payments WHERE state = 'succeeded'",
     ),
     (
         "deferred_revenue",
@@ -109,14 +110,23 @@ fn day_passes(shop: &Shop, dice: &mut Dice) {
     }
 }
 
+/// Stripe sends all it has to the bank once a week.
+fn year_passes(shop: &Shop) {
+    let stripe = &shop.till.stripe;
+    let mut dice = Dice(7);
+    for day in 0..365 {
+        day_passes(shop, &mut dice);
+        if day % 7 == 0 {
+            stripe.pays_out(stripe.balance(), shop.till.clock.now().as_second());
+        }
+    }
+}
+
 #[test]
 fn no_month_is_left_out_and_none_is_paid_twice() {
     let shop = club();
     let count = |sql| shop.till.office.studio.count(sql);
-    let mut dice = Dice(7);
-    for _ in 0..365 {
-        day_passes(&shop, &mut dice);
-    }
+    year_passes(&shop);
     // A week without trouble, so that whatever was under way ends.
     shop.till.stripe.turns(GOOD_CARD);
     shop.till.stripe.meets(&[]);
@@ -133,6 +143,8 @@ fn no_month_is_left_out_and_none_is_paid_twice() {
     // It was no quiet year.
     let tries = count("SELECT count(*) AS n FROM payments");
     assert!(tries > paid + 50, "{tries} tries for {paid} months");
+    assert_eq!(shop.holds("provider_clearing"), stripe.balance());
+    assert!(shop.holds("bank") > 0);
     assert_eq!(
         BOOKS.map(|(account, _)| shop.holds(account)),
         BOOKS.map(|(_, sql)| count(sql))

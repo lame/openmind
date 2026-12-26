@@ -26,6 +26,7 @@ mod backups;
 mod booking;
 mod books;
 mod cards;
+mod cash;
 mod change_sets;
 mod clips;
 mod courses;
@@ -416,6 +417,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("archive_form", ProblemCode::NotFound),
     // Its month is not over yet in 1970.
     ("close_month", ProblemCode::WrongFields),
+    ("get_cash_drawer", ProblemCode::NotFound),
+    ("count_cash", ProblemCode::NotFound),
     // Nobody asked Stripe about the keys.
     ("connect_card_account", ProblemCode::ServiceUnavailable),
     ("disconnect_card_account", ProblemCode::NotFound),
