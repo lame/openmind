@@ -102,7 +102,7 @@ pub(super) fn full_name(name: &PersonName, locale: &Locale) -> String {
 }
 
 /// The text in their language, or else in that of the studio, or else in any.
-pub(super) fn copy_in<'a, T>(
+pub(crate) fn copy_in<'a, T>(
     copy: &'a BTreeMap<String, T>,
     locale: &Locale,
     studio: &Locale,
@@ -119,7 +119,7 @@ pub(super) fn copy_in<'a, T>(
 }
 
 /// As clients know them. `None` for someone whom the studio does not show.
-pub(super) fn instructor_name(
+pub(crate) fn instructor_name(
     person: &Id<Person>,
     (locale, studio): (&Locale, &Locale),
     repos: &dyn Repos,
@@ -156,7 +156,7 @@ fn one_line(address: &Address) -> String {
 }
 
 /// The room, and the address of the house it is in. Without a room, the studio's only address.
-fn room_and_address(
+pub(crate) fn room_and_address(
     (room, studio): (Option<&Id<Room>>, &Id<Studio>),
     repos: &dyn Repos,
 ) -> Result<(Option<String>, Option<String>), DbFault> {

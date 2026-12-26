@@ -449,6 +449,9 @@ agents: never
   change_company
   connect_card_account
   disconnect_card_account *
+  start_connection
+  connect_with_key
+  disconnect_app *
   set_sign_in_provider
   remove_sign_in_provider *
   create_site
@@ -493,9 +496,11 @@ agents: never
   get_card_readers
   place_card_reader
   remove_card_reader *
+  finish_connection
   list_team
   list_roles
   list_card_accounts
+  list_connections
   list_programs
   remove_program *
   list_backups

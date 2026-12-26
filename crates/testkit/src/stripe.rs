@@ -229,10 +229,10 @@ fn reply(outcome: Outcome) -> Reply {
 
 /// The names and values of a form, or of the question in an address.
 #[derive(Default)]
-struct Fields(BTreeMap<String, String>);
+pub(crate) struct Fields(BTreeMap<String, String>);
 
 impl Fields {
-    fn read(text: &str) -> Option<Self> {
+    pub(crate) fn read(text: &str) -> Option<Self> {
         let pairs = text.split('&').filter(|pair| !pair.is_empty());
         let read = |pair: &str| {
             let (name, value) = pair.split_once('=')?;
@@ -241,7 +241,7 @@ impl Fields {
         pairs.map(read).collect::<Option<_>>().map(Self)
     }
 
-    fn get(&self, name: &str) -> Option<String> {
+    pub(crate) fn get(&self, name: &str) -> Option<String> {
         self.0.get(name).cloned()
     }
 

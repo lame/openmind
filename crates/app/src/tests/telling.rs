@@ -13,6 +13,7 @@ use openmind_contract::telling::{GetMyReminders, Reminders, SetMyReminders};
 use openmind_core::access::OwnWork;
 use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule, WithoutPass};
 use openmind_core::id::{Booking, Session};
+use openmind_ports::effects::Lanes;
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::FaultKind;
@@ -21,7 +22,7 @@ use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
 
 use super::booking::{Desk, EVE, FLO, GUS};
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::courses::Course;
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::private::{ELEVEN, NINE, Private};
@@ -68,6 +69,7 @@ fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
         messages: mail,
         files: &MemoryFiles::default(),
         accounts: &no_cards(),
+        apps: &no_apps(),
         entropy: &CountedBytes::default(),
     };
     effects::run_due(outside).now_or_never().unwrap().unwrap();
@@ -914,7 +916,10 @@ fn a_notice_that_a_crash_left_behind_and_older_news_do_not_wait_for_each_other()
     let after = |seconds: i64| begun.checked_add(seconds.seconds()).unwrap();
     let mut claimed = 0;
     let claim = &mut |repos: &dyn Repos| {
-        claimed = repos.effects().claim_due(after(6), after(66), 5)?.len();
+        claimed = repos
+            .effects()
+            .claim_due(after(6), after(66), 5, Lanes::AllOthers)?
+            .len();
         Ok(Ending::Keep)
     };
     desk.classes.office.studio.store.change(claim).unwrap();
