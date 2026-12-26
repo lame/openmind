@@ -41,6 +41,10 @@ use openmind_contract::experiments::{
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
+use openmind_contract::flags::{
+    ChangeFlag, CreateFlag, GetFlagHistory, GetSegmentKeys, ListInSegment, RemoveFlagSegment,
+    SaveFlagSegment, SetFlag, SetFlagState,
+};
 use openmind_contract::forms::{
     ArchiveForm, ChangeForm, CreateForm, GetClientForm, GetMyForm, ListClientForms, ListMyForms,
     NotePaperForm, PublishForm, SetFormServices, SignForm,
@@ -128,6 +132,9 @@ use crate::cash::GetCashDrawer;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
+use crate::flags::ListFlags;
+use crate::flags::asking::{EvaluateFlags, TryFlags};
+use crate::flags::segments::ListFlagSegments;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -487,6 +494,23 @@ fn visit_marketing(visitor: &mut impl Visit) {
     visitor.query::<ChooseVersion>();
     visitor.command::<NoteVersionSeen>();
     visitor.command::<NoteGoalReached>();
+    flags(visitor);
+}
+
+fn flags(visitor: &mut impl Visit) {
+    visitor.query::<ListFlags>();
+    visitor.command::<CreateFlag>();
+    visitor.command::<ChangeFlag>();
+    visitor.command::<SetFlag>();
+    visitor.command::<SetFlagState>();
+    visitor.query::<GetFlagHistory>();
+    visitor.query::<TryFlags>();
+    visitor.query::<ListFlagSegments>();
+    visitor.command::<SaveFlagSegment>();
+    visitor.command::<ListInSegment>();
+    visitor.query::<GetSegmentKeys>();
+    visitor.command::<RemoveFlagSegment>();
+    visitor.query::<EvaluateFlags>();
 }
 
 fn people(visitor: &mut impl Visit) {

@@ -36,6 +36,7 @@ mod desk;
 mod discounts;
 mod experiments;
 mod feeds;
+mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
@@ -577,6 +578,11 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
     ("remove_program", ProblemCode::NotFound),
+    ("change_flag", ProblemCode::NotFound),
+    ("set_flag_state", ProblemCode::NotFound),
+    ("set_flag", ProblemCode::NotFound),
+    ("remove_flag_segment", ProblemCode::NotFound),
+    ("list_in_segment", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);

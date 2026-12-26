@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { report } from './files.ts';
 
-// Cloudflare takes 3 MB after compression on its free plan, which a self-hosted studio may use.
-// Staying far below it keeps the start fast too.
-const LIMIT_KB = 2_000;
+// Our own limit. Cloudflare has had none after compression since 2026-09-04, and takes 64 MiB before
+// it on every plan. A small program starts fast, and a jump in size should be a decision.
+const LIMIT_KB = 3_000;
 const BUILT = 'crates/api/build';
 
 const bytes = readdirSync(BUILT)

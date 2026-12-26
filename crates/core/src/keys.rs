@@ -50,6 +50,8 @@ pub enum Purpose {
     Backup,
     /// Which version of a test a visitor sees.
     ExperimentDraw,
+    /// Which variation of a flag someone gets.
+    FlagDraw,
     /// Where a client lives.
     HomeAddress,
     /// What a client answered in a form.
@@ -81,6 +83,7 @@ impl Purpose {
             Self::SecondStep => "second step",
             Self::Backup => "backup",
             Self::ExperimentDraw => "experiment draw",
+            Self::FlagDraw => "flag draw",
             Self::HomeAddress => "home address",
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",

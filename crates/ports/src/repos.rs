@@ -52,6 +52,7 @@ pub mod discounts;
 pub mod experiments;
 pub mod factors;
 pub mod feeds;
+pub mod flags;
 pub mod forms;
 pub mod gift_cards;
 pub mod homes;
@@ -96,6 +97,7 @@ use discounts::DiscountRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
+use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
 use homes::HomeRepo;
@@ -171,6 +173,7 @@ pub trait Repos {
     fn levels(&self) -> &dyn LevelRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
+    fn flags(&self) -> &dyn FlagRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -477,6 +480,13 @@ pub enum DomainEvent {
     FeedChanged {
         feed: Id<SocialFeed>,
     },
+    /// The flag itself, or how it decides somewhere.
+    FlagChanged {
+        flag: String,
+    },
+    FlagSegmentChanged {
+        segment: String,
+    },
     ExperimentChanged {
         experiment: Id<Experiment>,
         state: ExperimentState,
@@ -611,6 +621,8 @@ impl DomainEvent {
             marketing_plan plan: MarketingPlanChanged;
             short_link code: ShortLinkChanged;
             feed feed: FeedChanged;
+            flag flag: FlagChanged;
+            flag_segment segment: FlagSegmentChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;

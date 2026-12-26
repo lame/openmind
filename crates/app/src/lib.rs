@@ -21,6 +21,7 @@ pub mod credit;
 pub mod discounts;
 pub mod effects;
 mod family;
+pub mod flags;
 mod form;
 mod forms;
 mod gift_cards;

@@ -17,6 +17,7 @@ pub mod credit;
 pub mod discounts;
 pub mod experiments;
 pub mod feeds;
+pub mod flags;
 pub mod forms;
 pub mod gift_cards;
 pub mod homes;

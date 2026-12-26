@@ -53,7 +53,7 @@ function plain(value: unknown, field: string, reader: Reader): string {
   }
   if (typeof value === 'number') {
     // Hundredths of a percent are nothing that anyone reads.
-    const plainly = field === 'bps' ? `${value / 100}%` : String(value);
+    const plainly = field === 'bps' || field === 'share_bps' ? `${value / 100}%` : String(value);
     return MONEY.has(field) ? moneyText(value, currency, language) : plainly;
   }
   if (typeof value === 'string') {
@@ -80,12 +80,17 @@ function written(value: string, field: string, { messages, language, names }: Re
 function word(
   value: string,
   field: string,
-  { emailsPage, proposalsPage, schedulePage, settingsPage }: Messages,
+  { emailsPage, flagsPage, proposalsPage, schedulePage, settingsPage }: Messages,
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    ...flagsPage.proposed.words,
     of: emailsPage.ofs,
     days: schedulePage.weekdays,
-    kind: { ...settingsPage.kinds, ...proposalsPage.formKinds },
+    kind: {
+      ...settingsPage.kinds,
+      ...proposalsPage.formKinds,
+      ...flagsPage.proposed.words.kind,
+    },
     sign_again: proposalsPage.signAgain,
     delivery: settingsPage.deliveries,
     starts: proposalsPage.starts,
@@ -207,11 +212,26 @@ function forHours(reader: Reader): Reader {
   return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields } } };
 }
 
+/** Flags and segments have words of their own. */
+function forFlags(reader: Reader): Reader {
+  const { messages } = reader;
+  const { proposalsPage: page, flagsPage } = messages;
+  const fields = { ...page.fields, ...flagsPage.proposed.fields };
+  const kinds = { ...page.kinds, ...flagsPage.proposed.kinds };
+  return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields, kinds } } };
+}
+
 const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   set_price: forPrices,
   create_discount: forDiscounts,
   change_discount: forDiscounts,
   set_bookable_hours: forHours,
+  create_flag: forFlags,
+  change_flag: forFlags,
+  set_flag_state: forFlags,
+  set_flag: forFlags,
+  save_flag_segment: forFlags,
+  list_in_segment: forFlags,
 };
 
 export function factsOf({ action, input }: Change, asked: Reader): Fact[] {

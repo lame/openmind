@@ -68,7 +68,7 @@ impl<C: Command> Ready for C {
     fn about(&self) -> About {
         About {
             facts: C::FACTS,
-            risk: C::RISK,
+            risk: self.risk(),
             is_secret: C::SHOWN_ONCE,
         }
     }

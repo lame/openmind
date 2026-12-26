@@ -303,6 +303,29 @@ it('says what a form asks, in each language', async () => {
   });
 });
 
+it('says what becomes of a flag', async () => {
+  const steps = [
+    { type: 'turn_on' },
+    {
+      type: 'set_otherwise',
+      serve: { type: 'split', shares: [{ variation: 'on', share_bps: 2_500 }] },
+    },
+  ];
+  const changes = [change('set_flag', { key: 'new-heading', environment: 'live', steps })];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  await screen.findByRole('button', { name: 'Make these changes' });
+  const facts = screen.getAllByRole('definition').map((fact) => fact.textContent);
+  expect(facts).toEqual([
+    'new-heading',
+    'On the live site',
+    'Turn it on',
+    'What those get whom no rule fits',
+    'A split',
+    'on',
+    '25%',
+  ]);
+});
+
 it('has words for every change that can be proposed', () => {
   const named = Object.keys(messagesIn('en').proposalsPage.actions);
   const own = ['propose_changes', 'apply_changes', 'refuse_changes'];

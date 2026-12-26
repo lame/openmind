@@ -2120,6 +2120,246 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/flags": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Feature flags
+         * @description The feature flags with their variations and how each decides, live and in the test environment. Says of each whether it can be taken out of the code.
+         */
+        readonly get: operations["list_flags"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a feature flag
+         * @description Changes the name, the purpose and the variations of a flag, not who gets what. A variation that visitors can get now keeps its value: add another one and set it.
+         */
+        readonly post: operations["change_flag"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a feature flag
+         * @description Makes a flag that decides which variation of something each visitor gets. Until it is set for the first time it decides nothing, and pages show what they have.
+         */
+        readonly post: operations["create_flag"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/history": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How a flag was set before
+         * @description Every setting a flag had in one environment, the newest first, with who changed it and why.
+         */
+        readonly get: operations["get_flag_history"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/segments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Segments of visitors
+         * @description The groups of visitors that flags can use, with their rules, how many they name, and what uses them.
+         */
+        readonly get: operations["list_flag_segments"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/segments/name": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Name visitors in a segment
+         * @description Puts named visitors or people in a segment or keeps them out of it, whatever its rules say, until a time if one is given. Up to 1,000 at once.
+         */
+        readonly post: operations["list_in_segment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/segments/named": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who is named in a segment
+         * @description The visitors and people that a segment names, 200 at a time.
+         */
+        readonly get: operations["get_segment_keys"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/segments/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a segment of visitors
+         * @description Removes a group of visitors for good, with everyone it names. One that a flag or another segment uses can't be removed.
+         */
+        readonly post: operations["remove_flag_segment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/segments/save": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Save a segment of visitors
+         * @description Makes or changes a group of visitors by rules, such as everyone from one country. It is the same in both environments. A change reaches visitors at once where a live flag uses it.
+         */
+        readonly post: operations["save_flag_segment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set who gets what from a flag
+         * @description Turns a flag on or off in one environment, and says who gets which variation: named visitors, rules, a split, or a change that grows step by step. Try it in the test environment first. In the live one it reaches visitors at once.
+         */
+        readonly post: operations["set_flag"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/state": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Archive a feature flag, or bring it back
+         * @description Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived.
+         */
+        readonly post: operations["set_flag_state"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/try": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Try the flags for someone
+         * @description What each flag gives the visitor or person that is described, and why. Nobody sees it and nothing is counted.
+         */
+        readonly get: operations["try_flags"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/forms/archive": {
         readonly parameters: {
             readonly query?: never;
@@ -5280,6 +5520,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/public/flags/evaluate": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What the flags give a visitor
+         * @description The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.
+         */
+        readonly get: operations["evaluate_flags"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -6760,6 +7020,15 @@ export interface components {
             /** @description The main colour, such as `#336699`. */
             readonly color?: string | null;
         };
+        /** @description What stays together in a draw. */
+        readonly By: {
+            /**
+             * @description Everyone with the same value gets the same. Without it each key is drawn by itself.
+             * @default null
+             */
+            readonly attribute: string | null;
+            readonly kind: string;
+        };
         /** @description How many people it went to so far. All 0 before its time. */
         readonly CampaignCounts: {
             /** Format: uint32 */
@@ -7040,6 +7309,25 @@ export interface components {
             /** Format: uint8 */
             readonly most: number;
             readonly name: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @description Everything about a flag but its settings. Its variations are the same in both environments. */
+        readonly ChangeFlag: {
+            /** @default  */
+            readonly description: string;
+            /**
+             * @description Whom to ask about it.
+             * @default null
+             */
+            readonly keeper_id: string | null;
+            readonly key: string;
+            readonly name: string;
+            readonly purpose: components["schemas"]["Purpose"];
+            /** @default [] */
+            readonly tags: readonly string[];
+            /** @description One that a setting uses can't be taken away. */
+            readonly variations: readonly components["schemas"]["Variation"][];
             /** Format: uint32 */
             readonly version: number;
         };
@@ -7335,6 +7623,17 @@ export interface components {
             /** @description Nothing for an order without a rest to pay by card. It is paid at once. */
             readonly payment?: components["schemas"]["CardPayment"] | null;
         };
+        readonly Chosen: {
+            readonly key: string;
+            /** @description The kind of thing the keys name, such as `visitor` or `person`. */
+            readonly kind: string;
+            /**
+             * @description From then on they are treated like everyone else.
+             * @default null
+             */
+            readonly until: string | null;
+            readonly variation: string;
+        };
         readonly ChosenVersion: {
             readonly content: components["schemas"]["VersionContent"];
             readonly experiment_id: string;
@@ -7342,6 +7641,25 @@ export interface components {
             readonly is_counted: boolean;
             readonly name: string;
             readonly version_id: string;
+        };
+        /** @description One question about the visitor. */
+        readonly Clause: {
+            /**
+             * @description Such as `country`, or `/address/city` for something inside. `key`, `name` and `anonymous`
+             *     are always there. Not used by `in_segment`.
+             * @default
+             */
+            readonly attribute: string;
+            readonly is: components["schemas"]["Test"];
+            /** @default visitor */
+            readonly kind: string;
+            /**
+             * @description Turns the answer around. Someone without the attribute never fits, either way.
+             * @default false
+             */
+            readonly not: boolean;
+            /** @description One of them is enough. */
+            readonly values: readonly unknown[];
         };
         /**
          * @description The program a person signed in with.
@@ -7712,6 +8030,24 @@ export interface components {
             /** @description For staff. Visitors do not see it. */
             readonly name: string;
         };
+        readonly CreateFlag: {
+            /** @default  */
+            readonly description: string;
+            /** @description Whether a web page may ask for it. Then anyone can see its values. */
+            readonly for_sites: boolean;
+            /** @description Its name in code, such as `new-heading`. Small letters, digits and dashes. It never changes. */
+            readonly key: string;
+            readonly name: string;
+            readonly purpose: components["schemas"]["Purpose"];
+            /** @default [] */
+            readonly tags: readonly string[];
+            readonly value_kind: components["schemas"]["ValueKind"];
+            /**
+             * @description 2 to 20. A switch may leave them out, and then has `on` and `off`.
+             * @default []
+             */
+            readonly variations: readonly components["schemas"]["Variation"][];
+        };
         /** @description Makes a form, not yet published and asked of nobody. */
         readonly CreateForm: {
             readonly content: components["schemas"]["FormBody"];
@@ -8060,6 +8396,8 @@ export interface components {
             readonly tax_rate_id: string;
             readonly until: string;
         };
+        /** @description Where a flag is set. What is tried out in one never shows in the other. */
+        readonly Environment: "live" | "test";
         /** @description How we know. */
         readonly Evidence: ("sign_up" | "import") | "settings" | "unsubscribe_link" | "staff" | "provider_complaint";
         readonly ExperimentCreated: {
@@ -8250,6 +8588,182 @@ export interface components {
             readonly challenge_id: string;
             readonly client: components["schemas"]["Client"];
             readonly proof: components["schemas"]["SecondProof"];
+        };
+        readonly FlagChange: {
+            readonly changed_at: string;
+            /** @description Missing when Openmind did it itself. */
+            readonly changed_by?: string | null;
+            readonly changed_by_name?: string | null;
+            readonly note: string;
+            readonly setting: components["schemas"]["Setting"];
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly FlagCreated: {
+            readonly key: string;
+        };
+        readonly FlagHistory: {
+            /** @description The newest first, 50 at most. To go back to one, send it with the step `replace`. */
+            readonly items: readonly components["schemas"]["FlagChange"][];
+        };
+        readonly FlagInfo: {
+            /**
+             * @description It was for a while only, and everyone has had the same for a week or longer. The code can go
+             *     on without it, and then it can be archived.
+             */
+            readonly can_go: boolean;
+            readonly created_at: string;
+            readonly description: string;
+            readonly for_sites: boolean;
+            readonly keeper_id?: string | null;
+            readonly key: string;
+            readonly live: components["schemas"]["SettingInfo"];
+            readonly name: string;
+            readonly purpose: components["schemas"]["Purpose"];
+            readonly state: components["schemas"]["FlagState"];
+            readonly tags: readonly string[];
+            readonly test: components["schemas"]["SettingInfo"];
+            readonly value_kind: components["schemas"]["ValueKind"];
+            readonly variations: readonly components["schemas"]["Variation"][];
+            /**
+             * Format: uint32
+             * @description To send with the next change of the flag itself.
+             */
+            readonly version: number;
+        };
+        readonly FlagReason: {
+            /** @constant */
+            readonly type: "off";
+        } | {
+            readonly flag: string;
+            /** @constant */
+            readonly type: "needs";
+        } | {
+            /** @constant */
+            readonly type: "chosen";
+        } | {
+            readonly id: string;
+            /** @constant */
+            readonly type: "rule";
+        } | {
+            /** @constant */
+            readonly type: "otherwise";
+        };
+        readonly Flags: {
+            readonly items: readonly components["schemas"]["FlagInfo"][];
+        };
+        readonly FlagSegmentInfo: {
+            readonly description: string;
+            /** Format: uint32 */
+            readonly excluded: number;
+            /**
+             * Format: uint32
+             * @description How many are named in it, and how many are named as not in it.
+             */
+            readonly included: number;
+            readonly key: string;
+            readonly name: string;
+            readonly rules: readonly components["schemas"]["SegmentRule"][];
+            /** @description The flags and segments that ask for it. */
+            readonly used_by: readonly string[];
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly FlagSegments: {
+            readonly items: readonly components["schemas"]["FlagSegmentInfo"][];
+        };
+        readonly FlagState: "active" | "deprecated" | "archived";
+        readonly FlagStep: {
+            /** @constant */
+            readonly type: "turn_on";
+        } | {
+            /** @constant */
+            readonly type: "turn_off";
+        } | {
+            /** @constant */
+            readonly type: "set_off";
+            readonly variation: string;
+        } | {
+            readonly serve: components["schemas"]["Serve"];
+            /** @constant */
+            readonly type: "set_otherwise";
+        } | {
+            /**
+             * Format: uint
+             * @description Its place, from 0. Without it, the last.
+             * @default null
+             */
+            readonly place: number | null;
+            readonly rule: components["schemas"]["Rule"];
+            /** @constant */
+            readonly type: "add_rule";
+        } | {
+            readonly rule: components["schemas"]["Rule"];
+            /** @constant */
+            readonly type: "change_rule";
+        } | {
+            readonly rule_id: string;
+            /** @constant */
+            readonly type: "remove_rule";
+        } | {
+            /** Format: uint */
+            readonly place: number;
+            readonly rule_id: string;
+            /** @constant */
+            readonly type: "move_rule";
+        } | {
+            readonly chosen: components["schemas"]["Chosen"];
+            /** @constant */
+            readonly type: "choose";
+        } | {
+            readonly key: string;
+            readonly kind: string;
+            /** @constant */
+            readonly type: "unchoose";
+        } | {
+            readonly needs: readonly components["schemas"]["Needed"][];
+            /** @constant */
+            readonly type: "set_needs";
+        } | {
+            /** @constant */
+            readonly type: "draw_again";
+        } | {
+            /** @default null */
+            readonly rule_id: string | null;
+            /** @constant */
+            readonly type: "go_back";
+        } | {
+            /** @default null */
+            readonly rule_id: string | null;
+            /** @constant */
+            readonly type: "hold";
+        } | {
+            readonly setting: components["schemas"]["Setting"];
+            /** @constant */
+            readonly type: "replace";
+        };
+        /** @description What the flags would give someone, and why. */
+        readonly FlagsTried: {
+            readonly items: readonly components["schemas"]["FlagTried"][];
+            /** @description The segments they are in. */
+            readonly segments: readonly string[];
+        };
+        readonly FlagTried: {
+            readonly key: string;
+            readonly value: unknown;
+            readonly variation: string;
+            readonly why: components["schemas"]["FlagReason"];
+        };
+        readonly FlagValue: {
+            readonly value: unknown;
+            readonly variation: string;
+        };
+        /** @description What the flags give someone, for a page or an app that shows it. */
+        readonly FlagValues: {
+            /** @description By the key of the flag. One that is missing decides nothing: use what the page has. */
+            readonly flags: {
+                readonly [key: string]: components["schemas"]["FlagValue"];
+            };
         };
         /** @description Lets a late cancel or a no-show pass, and gives the visit back. */
         readonly ForgiveBooking: {
@@ -8637,6 +9151,19 @@ export interface components {
         readonly LineKind: "payout" | "payment" | "refund" | "unused" | "paid_back_there" | "dispute" | "provider_fee" | "elsewhere" | "unknown";
         /** @description What happens to an address in the text. */
         readonly LinkRule: "clickable" | "only_in_profile";
+        /** @description Names people or visitors in a segment, up to 1,000 at once. */
+        readonly ListInSegment: {
+            readonly keys: readonly string[];
+            /** @description What the keys name, such as `visitor` or `person`. */
+            readonly kind: string;
+            readonly place: components["schemas"]["SegmentPlace"];
+            readonly segment: string;
+            /**
+             * @description From then on only the rules count for them again.
+             * @default null
+             */
+            readonly until: string | null;
+        };
         readonly LocationCreated: {
             readonly location_id: string;
         };
@@ -8904,6 +9431,10 @@ export interface components {
         readonly NamedRole: {
             readonly permissions: readonly components["schemas"]["Permission"][];
             readonly role: components["schemas"]["Role"];
+        };
+        readonly Needed: {
+            readonly flag: string;
+            readonly variation: string;
         };
         /** @enum {string} */
         readonly Network: "instagram" | "facebook" | "google_business" | "tiktok" | "youtube" | "threads" | "pinterest" | "linkedin";
@@ -9946,6 +10477,11 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /**
+         * @description What a flag is there for. It changes nothing about who gets what, only when we advise to take it
+         *     out again.
+         */
+        readonly Purpose: "other" | "release" | "kill_switch" | "experiment" | "access";
         readonly Question: {
             /** @description By language, the same ones as the form. */
             readonly ask: {
@@ -10040,6 +10576,11 @@ export interface components {
         };
         readonly RemoveFeed: {
             readonly feed_id: string;
+        };
+        readonly RemoveFlagSegment: {
+            readonly key: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         readonly RemoveGuardian: {
             readonly dependent_id: string;
@@ -10254,6 +10795,18 @@ export interface components {
             readonly person_id: string;
             readonly state: components["schemas"]["BookingState"];
         };
+        readonly Rule: {
+            /** @description All of them must be true. */
+            readonly all: readonly components["schemas"]["Clause"][];
+            /** @description Made up by whoever adds it, and different from the others of this flag. */
+            readonly id: string;
+            /**
+             * @description For staff.
+             * @default
+             */
+            readonly name: string;
+            readonly serve: components["schemas"]["Serve"];
+        };
         /** @description Every rule of a studio about bookings. */
         readonly RuleSet: {
             /**
@@ -10360,6 +10913,23 @@ export interface components {
             /** @description The newest first. */
             readonly items: readonly components["schemas"]["SavedCard"][];
         };
+        readonly SaveFlagSegment: {
+            /** @default  */
+            readonly description: string;
+            /** @description Small letters, digits and dashes. It never changes. */
+            readonly key: string;
+            readonly name: string;
+            /**
+             * @description Whoever fits one of them is in it.
+             * @default []
+             */
+            readonly rules: readonly components["schemas"]["SegmentRule"][];
+            /**
+             * Format: uint32
+             * @description 0 for a new one.
+             */
+            readonly version: number;
+        };
         readonly Schedule: {
             readonly items: readonly components["schemas"]["PublicSession"][];
             /** @description The studio's clock, which `day` and `time` are of. */
@@ -10400,6 +10970,34 @@ export interface components {
         };
         /** @enum {string} */
         readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
+        readonly SegmentKey: {
+            readonly is_in: boolean;
+            readonly key: string;
+            readonly kind: string;
+            readonly until?: string | null;
+        };
+        readonly SegmentKeys: {
+            readonly items: readonly components["schemas"]["SegmentKey"][];
+            /** @description To send as `after` for the next page. */
+            readonly next?: string | null;
+        };
+        readonly SegmentPlace: "included" | "excluded" | "by_rules";
+        readonly SegmentRule: {
+            readonly all: readonly components["schemas"]["Clause"][];
+            /**
+             * @default {
+             *       "attribute": null,
+             *       "kind": "visitor"
+             *     }
+             */
+            readonly by: components["schemas"]["By"];
+            /**
+             * Format: uint16
+             * @description Only this part of those who fit, in hundredths of a percent.
+             * @default null
+             */
+            readonly share_bps: number | null;
+        };
         readonly Seller: {
             /** @description Three letters, such as `USD`. All that they sell is in it. */
             readonly currency: string;
@@ -10437,6 +11035,40 @@ export interface components {
         };
         readonly SeriesList: {
             readonly items: readonly components["schemas"]["SeriesInfo"][];
+        };
+        /** @description What those get whom a rule fits. */
+        readonly Serve: {
+            /** @constant */
+            readonly type: "one";
+            readonly variation: string;
+        } | {
+            /**
+             * @default {
+             *       "attribute": null,
+             *       "kind": "visitor"
+             *     }
+             */
+            readonly by: components["schemas"]["By"];
+            /** @description Together exactly 10,000. */
+            readonly shares: readonly components["schemas"]["Share"][];
+            /** @constant */
+            readonly type: "split";
+        } | {
+            /**
+             * @default {
+             *       "attribute": null,
+             *       "kind": "visitor"
+             *     }
+             */
+            readonly by: components["schemas"]["By"];
+            readonly from: string;
+            /** @description Before it, everyone gets `from`. */
+            readonly starts_at: string;
+            /** @description One after the other. After the last one, everyone gets `to`. */
+            readonly steps: readonly components["schemas"]["Step"][];
+            readonly to: string;
+            /** @constant */
+            readonly type: "gradual";
         };
         readonly ServiceCopy: {
             /** @default  */
@@ -10519,6 +11151,30 @@ export interface components {
         readonly SetBookingRules: {
             readonly rules: components["schemas"]["RuleSet"];
             readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly SetFlag: {
+            readonly environment: components["schemas"]["Environment"];
+            readonly key: string;
+            /**
+             * @description Why. It stays in the history.
+             * @default
+             */
+            readonly note: string;
+            /** @description All of them are made, or none. */
+            readonly steps: readonly components["schemas"]["FlagStep"][];
+            /**
+             * Format: uint32
+             * @description The version of the setting that was seen.
+             */
+            readonly version: number;
+        };
+        readonly SetFlagState: {
+            /** @description Whether a web page may ask for it. Then anyone can see its values. */
+            readonly for_sites: boolean;
+            readonly key: string;
+            readonly state: components["schemas"]["FlagState"];
             /** Format: uint32 */
             readonly version: number;
         };
@@ -10635,6 +11291,46 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @description How a flag decides in one environment. */
+        readonly Setting: {
+            /**
+             * @description Named visitors, before any rule.
+             * @default []
+             */
+            readonly chosen: readonly components["schemas"]["Chosen"][];
+            /**
+             * Format: uint32
+             * @description Goes up to draw everyone anew.
+             * @default 0
+             */
+            readonly draw: number;
+            readonly is_on: boolean;
+            /**
+             * @description Other flags that must be on and give this variation first.
+             * @default []
+             */
+            readonly needs: readonly components["schemas"]["Needed"][];
+            /** @description What everyone gets while it is off, and when another flag that it needs says no. */
+            readonly off: string;
+            /** @description For everyone whom no rule fits. */
+            readonly otherwise: components["schemas"]["Serve"];
+            /**
+             * @description The first one that fits decides.
+             * @default []
+             */
+            readonly rules: readonly components["schemas"]["Rule"][];
+        };
+        readonly SettingInfo: {
+            readonly changed_at: string;
+            /** @description The variation that everyone gets, if there is one. */
+            readonly same_for_all?: string | null;
+            readonly setting: components["schemas"]["Setting"];
+            /**
+             * Format: uint32
+             * @description To send with the next change of this setting.
+             */
+            readonly version: number;
+        };
         /** @description How long the way to a client takes, from now on. What is booked keeps the time it has. */
         readonly SetTravelTime: {
             readonly client_place_id: string;
@@ -10657,6 +11353,14 @@ export interface components {
             readonly studio_style: components["schemas"]["StudioStyle"];
             /** @description By its IANA name, such as `America/New_York`. */
             readonly time_zone: string;
+        };
+        readonly Share: {
+            /**
+             * Format: uint16
+             * @description In hundredths of a percent.
+             */
+            readonly share_bps: number;
+            readonly variation: string;
         };
         readonly ShortLinkInfo: {
             /**
@@ -10887,6 +11591,15 @@ export interface components {
             /** @description Another merchant of the franchise, when this is owed by it, or to it when below zero. */
             readonly other_merchant_id?: string | null;
         };
+        readonly Step: {
+            /** Format: uint32 */
+            readonly minutes: number;
+            /**
+             * Format: uint16
+             * @description The part that gets `to` during this step, in hundredths of a percent.
+             */
+            readonly share_bps: number;
+        };
         /** @description Ends all grants at once. */
         readonly StopAgents: {
             /** @description Those of everyone, not only one's own. */
@@ -10989,6 +11702,7 @@ export interface components {
         };
         /** @description How money comes in. */
         readonly Tender: ("card" | "cash" | "check" | "gift_card" | "credit") | "bank" | "external";
+        readonly Test: ("one_of" | "starts_with" | "ends_with" | "contains" | "less" | "at_most" | "greater" | "at_least" | "after" | "version_below" | "version_above") | "matches" | "before" | "version_is" | "in_segment";
         readonly TextLimit: {
             readonly counting: components["schemas"]["Counting"];
             /** Format: uint32 */
@@ -11112,6 +11826,18 @@ export interface components {
         readonly Validity: {
             readonly lasts: components["schemas"]["Lasts"];
             readonly starts: components["schemas"]["StartsOn"];
+        };
+        /** @description What the values of a flag are. */
+        readonly ValueKind: ("text" | "number") | "switch" | "data";
+        readonly Variation: {
+            /** @description Its name in rules, such as `new-heading`. Small letters, digits and dashes. */
+            readonly key: string;
+            /**
+             * @description For staff.
+             * @default
+             */
+            readonly name: string;
+            readonly value: unknown;
         };
         readonly VersionChance: {
             /**
@@ -15551,6 +16277,517 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DiscountCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_flags: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Flags"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_flag: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "description": "Asked for by the team at the front desk.",
+                 *       "keeper_id": null,
+                 *       "key": "new-heading",
+                 *       "name": "The new heading",
+                 *       "purpose": "release",
+                 *       "tags": [],
+                 *       "variations": [
+                 *         {
+                 *           "key": "on",
+                 *           "name": "",
+                 *           "value": true
+                 *         },
+                 *         {
+                 *           "key": "off",
+                 *           "name": "",
+                 *           "value": false
+                 *         }
+                 *       ],
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeFlag"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_flag: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "description": "",
+                 *       "for_sites": true,
+                 *       "key": "new-heading",
+                 *       "name": "New heading",
+                 *       "purpose": "release",
+                 *       "tags": [
+                 *         "home"
+                 *       ],
+                 *       "value_kind": "switch",
+                 *       "variations": []
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateFlag"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_flag_history: {
+        readonly parameters: {
+            readonly query: {
+                readonly before?: number | null;
+                readonly environment: components["schemas"]["Environment"];
+                readonly key: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagHistory"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_flag_segments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagSegments"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_in_segment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "keys": [
+                 *         "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                 *       ],
+                 *       "kind": "visitor",
+                 *       "place": "included",
+                 *       "segment": "from-the-us",
+                 *       "until": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ListInSegment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_segment_keys: {
+        readonly parameters: {
+            readonly query: {
+                readonly after?: string | null;
+                readonly segment: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SegmentKeys"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_flag_segment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "key": "from-the-us",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveFlagSegment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly save_flag_segment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "description": "",
+                 *       "key": "from-the-us",
+                 *       "name": "From the US",
+                 *       "rules": [
+                 *         {
+                 *           "all": [
+                 *             {
+                 *               "attribute": "country",
+                 *               "is": "one_of",
+                 *               "kind": "visitor",
+                 *               "not": false,
+                 *               "values": [
+                 *                 "US"
+                 *               ]
+                 *             }
+                 *           ],
+                 *           "by": {
+                 *             "attribute": null,
+                 *             "kind": "visitor"
+                 *           },
+                 *           "share_bps": null
+                 *         }
+                 *       ],
+                 *       "version": 0
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SaveFlagSegment"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_flag: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "environment": "live",
+                 *       "key": "new-heading",
+                 *       "note": "The front desk has seen it.",
+                 *       "steps": [
+                 *         {
+                 *           "type": "turn_on"
+                 *         }
+                 *       ],
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetFlag"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_flag_state: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "for_sites": true,
+                 *       "key": "new-heading",
+                 *       "state": "archived",
+                 *       "version": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetFlagState"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly try_flags: {
+        readonly parameters: {
+            readonly query: {
+                readonly environment: components["schemas"]["Environment"];
+                readonly flags?: string | null;
+                readonly who: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagsTried"];
                 };
             };
             /** @description A problem */
@@ -21902,6 +23139,40 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["FeedShown"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly evaluate_flags: {
+        readonly parameters: {
+            readonly query?: {
+                readonly environment?: components["schemas"]["Environment"];
+                readonly flags?: string | null;
+                readonly visitor?: string | null;
+                readonly who?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagValues"];
                 };
             };
             /** @description A problem */

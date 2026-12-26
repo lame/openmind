@@ -212,6 +212,10 @@ pub trait Command: Serialize + DeserializeOwned {
     fn example() -> Self;
     /// Asked before `run`. There is no default, so a command that forgets it does not compile.
     fn needs(&self) -> Need;
+    /// For a command whose risk depends on what it is given.
+    fn risk(&self) -> Risk {
+        Self::RISK
+    }
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop>;
     fn session(_done: &Self::Done) -> SessionChange {
         SessionChange::None
