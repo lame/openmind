@@ -9,6 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::id::{CourseRun, Id, Pass};
+use crate::membership::Days;
 use crate::money::Cents;
 use crate::product::{Coverage, Lasts, SessionToCover, StartsOn, Validity};
 
@@ -113,6 +114,8 @@ pub struct PassFacts {
     /// A course pass is for the sessions of its own run and needs no coverage.
     pub course: Option<Id<CourseRun>>,
     pub covers: Vec<Coverage>,
+    /// The days of a freeze that its membership has or will have.
+    pub away: Option<Days>,
     pub created_at: Timestamp,
 }
 
@@ -149,6 +152,10 @@ impl PassFacts {
     ) -> Result<PassUse, PassProblem> {
         if self.state != PassState::Active {
             return Err(PassProblem::NotActive(self.state));
+        }
+        let is_away = |days: Days| days.from <= session.local_on && session.local_on < days.until;
+        if self.away.is_some_and(is_away) {
+            return Err(PassProblem::NotActive(PassState::Paused));
         }
         if !self.is_for(session) {
             return Err(PassProblem::NotForThis);
@@ -291,12 +298,6 @@ pub fn end_after_cancelled_class(
     let until = until?;
     let near = cancelled_on.saturating_add(Span::new().days(NEAR_THE_END));
     (until <= near).then(|| until.saturating_add(Span::new().days(extra_days.get())))
-}
-
-/// Visits for the next period of a membership: its own, and those that move on.
-pub fn granted_for_period(own: NonZeroU16, rollover: Option<NonZeroU16>, left_before: u32) -> u32 {
-    let most = rollover.map_or(0, |most| u32::from(most.get()));
-    u32::from(own.get()).saturating_add(left_before.min(most))
 }
 
 /// The first and the last day of a new pass, as far as they are known. One that starts with its

@@ -16,6 +16,7 @@ use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
+use openmind_ports::repos::memberships::MembershipRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
@@ -49,6 +50,7 @@ mod levels;
 mod links;
 mod marketing;
 mod media;
+mod memberships;
 mod orders;
 mod outside;
 mod passes;
@@ -177,6 +179,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn schedule(&self) -> &dyn ScheduleRepo {
+        self
+    }
+    fn memberships(&self) -> &dyn MembershipRepo {
         self
     }
     fn orders(&self) -> &dyn OrderRepo {

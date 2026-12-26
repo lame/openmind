@@ -5,14 +5,17 @@ use std::num::NonZeroU32;
 
 use jiff::Timestamp;
 use openmind_contract::sales::StartSale;
+use openmind_core::books::SoldAs;
 use openmind_core::id::{Id, Person, Price as PriceKind, Product};
+use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, TaxRate, sold_at_desk};
-use openmind_core::product::{Audience, Buyer, History, price_now};
+use openmind_core::product::{Audience, Buyer, History, ProductTerms, price_now};
 use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::directory::Presence;
+use openmind_ports::repos::orders::OrderLineRow;
 use openmind_ports::repos::products::{PriceRow, ProductRow, TaxRateRow};
 
 use crate::action::Stop;
@@ -33,7 +36,8 @@ pub struct Shelf {
 /// One thing with its price, before discount and tax.
 pub struct Picked {
     pub product: ProductRow,
-    pub price: Id<PriceKind>,
+    /// `None` for what is not in the list of prices, such as signing up.
+    pub price: Option<Id<PriceKind>>,
     pub gives: Fulfilment,
     pub for_person: Option<Id<Person>>,
     pub ask: LineAsk,
@@ -92,7 +96,7 @@ impl Shelf {
         let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&self.rates, id), day));
         Some(Picked {
             product: product.clone(),
-            price: row.id.clone(),
+            price: Some(row.id.clone()),
             gives,
             for_person: wish.person.cloned(),
             ask: LineAsk {
@@ -116,9 +120,10 @@ struct Basket {
 impl Basket {
     /// A pass is one line each, so that each can be refunded by itself.
     fn put(&mut self, picked: Picked) {
-        if picked.gives == Fulfilment::Nothing {
-            self.picked.push(picked);
-            return;
+        match picked.gives {
+            Fulfilment::Pass => {}
+            Fulfilment::Membership => return self.put_membership(picked),
+            Fulfilment::SignUpFee | Fulfilment::Nothing => return self.picked.push(picked),
         }
         for _ in 0..picked.ask.quantity.get() {
             self.picked.push(Picked {
@@ -133,6 +138,52 @@ impl Basket {
                 is_for_new_clients: picked.is_for_new_clients,
             });
         }
+    }
+
+    /// Signing up is a line of its own, because it is paid once and is income at once.
+    fn put_membership(&mut self, picked: Picked) {
+        let fee = match &picked.product.terms {
+            ProductTerms::Membership(terms) => terms.sign_up_fee,
+            ProductTerms::DropIn { .. }
+            | ProductTerms::Pack { .. }
+            | ProductTerms::Course { .. }
+            | ProductTerms::GiftCard(_)
+            | ProductTerms::Retail
+            | ProductTerms::Fee
+            | ProductTerms::Rental { .. } => Cents::ZERO,
+        };
+        let signing_up = (fee > Cents::ZERO).then(|| Picked {
+            product: picked.product.clone(),
+            price: None,
+            gives: Fulfilment::SignUpFee,
+            for_person: picked.for_person.clone(),
+            ask: LineAsk {
+                sold: SoldAs::Fee,
+                unit: fee,
+                ..picked.ask
+            },
+            is_for_new_clients: false,
+        });
+        self.picked.push(picked);
+        self.picked.extend(signing_up);
+    }
+
+    /// Whether someone can have what a line gives. Nobody is a member of the same thing twice.
+    fn fits(&self, gives: Fulfilment, wish: &Wish<'_>, repos: &dyn Repos) -> Result<bool, DbFault> {
+        let Some(person) = wish.person else {
+            return Ok(gives == Fulfilment::Nothing);
+        };
+        if gives == Fulfilment::Membership {
+            let same = self.picked.iter().filter(|one| {
+                one.gives == gives
+                    && one.product.id == *wish.product
+                    && one.for_person.as_ref() == Some(person)
+            });
+            if same.count() > 1 || repos.memberships().has(person, wish.product)? {
+                return Ok(false);
+            }
+        }
+        is_here(person, repos)
     }
 
     /// Says what it gives, or `None` if it cannot be sold. Someone new pays the price for new
@@ -170,6 +221,23 @@ impl Basket {
     }
 }
 
+/// What each period of a membership costs after the first. A price for new clients is only for the
+/// first one.
+pub fn price_later(
+    line: &OrderLineRow,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Cents, DbFault> {
+    let buyer = Buyer {
+        history: History::Known,
+        ..buyer(line.for_person.as_ref(), repos)?
+    };
+    let prices = repos.products().prices(now)?.into_iter();
+    let own = prices.filter(|row| row.product == line.product);
+    let own: Vec<_> = own.map(|row| row.price).collect();
+    Ok(price_now(&own, &buyer, now).map_or(line.unit, |price| price.amount))
+}
+
 pub fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
     let person = repos.directory().get(person)?;
     Ok(person.is_some_and(|one| one.presence == Presence::Active))
@@ -193,12 +261,9 @@ pub fn pick_all(wanted: &StartSale, shelf: &Shelf, repos: &dyn Repos) -> Result<
             form.check("lines.product_id", false);
             continue;
         };
-        let fits = match (gives, person) {
-            (Fulfilment::Nothing, None) => true,
-            (Fulfilment::Pass, None) => false,
-            (_, Some(person)) => is_here(person, repos)?,
-        };
-        form.check("lines.for_person_id", fits);
+        let is_one = gives != Fulfilment::Membership || line.quantity == 1;
+        form.check("lines.quantity", is_one);
+        form.check("lines.for_person_id", basket.fits(gives, &wish, repos)?);
     }
     form.check("lines", basket.picked.len() <= MOST_LINES);
     if let Some(buyer) = &wanted.buyer_id {

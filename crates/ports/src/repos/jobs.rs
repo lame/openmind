@@ -26,10 +26,14 @@ pub enum JobName {
     PayStandingTimes,
     /// Ends the passes whose last day is over.
     EndPasses,
+    /// Bills the periods of memberships, and begins and ends their freezes.
+    BillMemberships,
+    /// Writes what memberships earned until today.
+    EarnMemberships,
 }
 
 impl JobName {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -37,11 +41,13 @@ impl JobName {
         Self::KeepStandingTimes,
         Self::PayStandingTimes,
         Self::EndPasses,
+        Self::BillMemberships,
+        Self::EarnMemberships,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 7] = [
+    pub const INSIDE: [Self; 9] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -49,6 +55,8 @@ impl JobName {
         Self::KeepStandingTimes,
         Self::PayStandingTimes,
         Self::EndPasses,
+        Self::BillMemberships,
+        Self::EarnMemberships,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

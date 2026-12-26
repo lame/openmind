@@ -1520,6 +1520,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/desk/owed": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What members owe
+         * @description The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.
+         */
+        readonly get: operations["list_owed"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/desk/roster": {
         readonly parameters: {
             readonly query?: never;
@@ -1611,7 +1631,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start a sale
-         * @description Works out what someone pays for visits, packs, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
+         * @description Works out what someone pays for visits, packs, memberships, things and fees, with today's prices, a discount and tax. It holds for half an hour. Nothing is paid or given yet.
          */
         readonly post: operations["start_sale"];
         readonly delete?: never;
@@ -2600,6 +2620,106 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/memberships": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My memberships
+         * @description What the person who asks is a member of or pays for, or someone they look after. Only who pays sees what it costs.
+         */
+        readonly get: operations["list_my_memberships"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/memberships/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Leave
+         * @description Ends a membership of the caller after the days that are paid for, and after the months they agreed to stay. While they are past due, they pay first or ask the studio.
+         */
+        readonly post: operations["end_my_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/memberships/freeze": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Freeze my membership
+         * @description Stops a membership of the caller for some days, as far as its rules allow.
+         */
+        readonly post: operations["freeze_my_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/memberships/keep": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stay after all
+         * @description Takes back that a membership of the caller ends, before its last day.
+         */
+        readonly post: operations["keep_my_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/memberships/unfreeze": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End the freeze of my membership
+         * @description A membership of the caller goes on today. A freeze that is only planned is called off.
+         */
+        readonly post: operations["unfreeze_my_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/orders": {
         readonly parameters: {
             readonly query?: never;
@@ -2754,6 +2874,126 @@ export interface paths {
          * @description Replaces the name of the person who asks.
          */
         readonly post: operations["update_me"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/memberships/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End a membership
+         * @description Ends a membership as agreed, after the days that are paid for, or today. Nothing is paid back. If it ends today, what is still owed for it is let go.
+         */
+        readonly post: operations["end_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/memberships/freeze": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Freeze a membership
+         * @description Stops a membership for some days. Its passes cannot be used in that time and nothing is billed. The paid days it takes are given back after it.
+         */
+        readonly post: operations["freeze_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/memberships/keep": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep a membership after all
+         * @description Takes back that a membership ends, before its last day.
+         */
+        readonly post: operations["keep_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/memberships/resume-billing": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Go on billing
+         * @description Goes on billing a membership after it stood still. The periods that are over are not charged.
+         */
+        readonly post: operations["resume_billing"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/memberships/unfreeze": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End the freeze of a membership
+         * @description The membership goes on today. A freeze that is only planned is called off.
+         */
+        readonly post: operations["unfreeze_membership"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/memberships/waive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let go of what a member owes
+         * @description Nobody has to pay for this period of a membership any more. It is no income. If nothing else is owed for too long, the member can use the membership again.
+         */
+        readonly post: operations["waive_period"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3134,6 +3374,26 @@ export interface paths {
          * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.
          */
         readonly post: operations["set_guardian"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/memberships": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The memberships of a client
+         * @description What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.
+         */
+        readonly get: operations["list_client_memberships"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5645,6 +5905,15 @@ export interface components {
         readonly EndGrant: {
             readonly api_grant_id: string;
         };
+        /** @description Ends a membership. */
+        readonly EndMembership: {
+            readonly membership_id: string;
+            readonly when: components["schemas"]["LeaveWhen"];
+        };
+        /** @description Leaves, as agreed: after what is paid for and after the months the member agreed to stay. */
+        readonly EndMyMembership: {
+            readonly membership_id: string;
+        };
         /** @description Takes a pass away for good, without paying anything back. */
         readonly EndPass: {
             readonly pass_id: string;
@@ -5793,6 +6062,24 @@ export interface components {
             readonly items: readonly components["schemas"]["FreeTimeInfo"][];
             /** @description The studio's clock, which every `when` is of. */
             readonly time_zone: string;
+        };
+        readonly FreezeInfo: {
+            readonly from: string;
+            readonly until: string;
+        };
+        /** @description Stops a membership for some days. The paid days it takes are given back after it. */
+        readonly FreezeMembership: {
+            /** @description Today, or a later day that is paid for already. */
+            readonly from: string;
+            readonly membership_id: string;
+            /** @description The first day it goes on. */
+            readonly until: string;
+        };
+        /** @description The same, by the member. */
+        readonly FreezeMyMembership: {
+            readonly from: string;
+            readonly membership_id: string;
+            readonly until: string;
         };
         /** @description Nobody can use it for now. What is booked already stays. */
         readonly FreezePass: {
@@ -5962,6 +6249,14 @@ export interface components {
         readonly Instructors: {
             readonly items: readonly components["schemas"]["InstructorInfo"][];
         };
+        /** @description The member stays after all. */
+        readonly KeepMembership: {
+            readonly membership_id: string;
+        };
+        /** @description The same, by the member. */
+        readonly KeepMyMembership: {
+            readonly membership_id: string;
+        };
         readonly KindRule: {
             readonly kind: components["schemas"]["PostKind"];
             readonly media: components["schemas"]["MediaRule"];
@@ -5985,6 +6280,8 @@ export interface components {
         };
         /** @description After a late cancel. */
         readonly LateRule: "give_back" | "keep_use";
+        /** @description When a membership is over. */
+        readonly LeaveWhen: "today" | "as_agreed" | "paid_days_over";
         /** @description The level that counts for someone today. */
         readonly LevelNow: {
             readonly client_level_id: string;
@@ -6118,6 +6415,37 @@ export interface components {
             /** Format: uint32 */
             readonly most_seconds: number;
         };
+        readonly MembershipInfo: {
+            /** @description The member agreed to stay until this day. */
+            readonly committed_until?: string | null;
+            /** @description The first day without it. */
+            readonly end_on?: string | null;
+            readonly every: components["schemas"]["BillingInterval"];
+            /** @description A freeze that runs or is planned. */
+            readonly freeze?: components["schemas"]["FreezeInfo"] | null;
+            readonly freeze_policy: components["schemas"]["FreezePolicy"];
+            /** @description Billing waits until someone looks at it. */
+            readonly is_on_hold: boolean;
+            readonly membership_id: string;
+            /** @description By language. */
+            readonly name: {
+                readonly [key: string]: string;
+            };
+            /** @description The first day that is not paid for. */
+            readonly next_bill_on: string;
+            readonly owed: readonly components["schemas"]["OwedPeriod"][];
+            readonly payer_id: string;
+            readonly person_id: string;
+            /** @description For each period, before tax that is added. Missing for who may not see it. */
+            readonly price?: number | null;
+            readonly product_id: string;
+            readonly started_on: string;
+            readonly state: components["schemas"]["MembershipState"];
+        };
+        readonly Memberships: {
+            readonly items: readonly components["schemas"]["MembershipInfo"][];
+        };
+        readonly MembershipState: ("active" | "frozen" | "ended") | "pending" | "past_due" | "ending";
         /** @description When someone does not come. */
         readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
         readonly MoneyStatement: {
@@ -6476,6 +6804,13 @@ export interface components {
             readonly browser_secret: string;
             /** @description The service sends the same text back as `state`. */
             readonly challenge_id: string;
+        };
+        /** @description A period that is not paid. */
+        readonly OwedPeriod: {
+            readonly from: string;
+            readonly order_id: string;
+            /** @description With tax. */
+            readonly total: number;
         };
         /** @description The person who may do everything. More owners can be added later. */
         readonly Owner: {
@@ -7201,6 +7536,10 @@ export interface components {
         readonly RestorePerson: {
             readonly person_id: string;
         };
+        /** @description Goes on billing after it stood still. The periods that are over are not charged. */
+        readonly ResumeBilling: {
+            readonly membership_id: string;
+        };
         readonly ReturnPlace: {
             readonly host: string;
             /** @constant */
@@ -7903,6 +8242,14 @@ export interface components {
             readonly booking_id: string;
             readonly studio_id: string;
         };
+        /** @description Ends a freeze today, or calls off one that is planned. */
+        readonly UnfreezeMembership: {
+            readonly membership_id: string;
+        };
+        /** @description The same, by the member. */
+        readonly UnfreezeMyMembership: {
+            readonly membership_id: string;
+        };
         /** @description It can be used again, and lasts longer by the days it was frozen. */
         readonly UnfreezePass: {
             readonly pass_id: string;
@@ -8037,6 +8384,10 @@ export interface components {
             readonly label: string;
         };
         readonly WaitlistRule: "off" | "book_them" | "ask_them";
+        /** @description Lets go of a period that nobody paid. */
+        readonly WaivePeriod: {
+            readonly order_id: string;
+        };
         /** @description How a client gets a time. */
         readonly Way: "at_once" | "ask_first" | "staff_only";
         readonly When: {
@@ -11164,6 +11515,37 @@ export interface operations {
             };
         };
     };
+    readonly list_owed: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Orders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly get_roster: {
         readonly parameters: {
             readonly query: {
@@ -13400,6 +13782,203 @@ export interface operations {
             };
         };
     };
+    readonly list_my_memberships: {
+        readonly parameters: {
+            readonly query?: {
+                readonly person_id?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Memberships"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_my_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "membership_id": "mbr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndMyMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly freeze_my_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "from": "2027-01-05",
+                 *       "membership_id": "mbr_00000000010000000000000000",
+                 *       "until": "2027-01-19"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FreezeMyMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly keep_my_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "membership_id": "mbr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["KeepMyMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly unfreeze_my_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "membership_id": "mbr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UnfreezeMyMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_orders: {
         readonly parameters: {
             readonly query?: {
@@ -13658,6 +14237,255 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["UpdateMe"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "membership_id": "mbr_00000000010000000000000000",
+                 *       "when": "as_agreed"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly freeze_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "from": "2027-01-05",
+                 *       "membership_id": "mbr_00000000010000000000000000",
+                 *       "until": "2027-01-19"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FreezeMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly keep_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "membership_id": "mbr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["KeepMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly resume_billing: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "membership_id": "mbr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ResumeBilling"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly unfreeze_membership: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "membership_id": "mbr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UnfreezeMembership"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly waive_period: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["WaivePeriod"];
             };
         };
         readonly responses: {
@@ -14458,6 +15286,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_client_memberships: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Memberships"];
                 };
             };
             /** @description A problem */
