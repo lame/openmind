@@ -4552,7 +4552,10 @@ export interface components {
         };
         /** @description How a network counts the length of a text. */
         readonly Counting: ("characters" | "bytes") | "utf16" | "emoji_as_bytes";
-        /** @description Sessions it can be used for. What is left out means any, and all that is named must fit. */
+        /**
+         * @description Sessions it can be used for. What is left out means any, and all that is named must fit.
+         *     A private session is covered only by a line that names its service, a tag of it, or its option.
+         */
         readonly CoverageLine: {
             /**
              * @description Only this option of a private service, such as 60 minutes alone.

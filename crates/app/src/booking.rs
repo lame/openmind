@@ -249,7 +249,18 @@ fn late_use(
     person: &Id<Person>,
     repos: &dyn Repos,
 ) -> Result<Option<LateUse>, DbFault> {
-    for row in repos.bookings().late(&place.session.id, Some(person))? {
+    let session = &place.session;
+    let rows = match &session.private {
+        None => repos.bookings().late(&session.id, Some(person))?,
+        // Its session went with the booking, so the same time is another session now.
+        Some(private) => {
+            let starts_at = session.slot.starts_at;
+            repos
+                .bookings()
+                .late_at(&private.option, starts_at, person)?
+        }
+    };
+    for row in rows {
         if let Some(held) = repos.passes().used_by(&row.id)? {
             return Ok(Some((row.id, held)));
         }

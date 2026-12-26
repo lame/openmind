@@ -4,6 +4,7 @@ use openmind_contract::appointments::{MoveAppointment, MoveAppointmentForClient}
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::appointment::HeldAt;
 use openmind_core::booking::BookingState;
 use openmind_core::id::{Id, Person};
 use openmind_core::schedule::{SessionState, Slot};
@@ -36,6 +37,15 @@ fn coming(row: &BookingRow, repos: &dyn Repos) -> Result<(Place, OptionRow), Sto
 fn instructor<'a>(named: Option<&'a Id<Person>>, place: &'a Place) -> Result<&'a Id<Person>, Stop> {
     let now = place.session.staging.instructor.as_ref();
     named.or(now).ok_or_else(|| ProblemCode::NotFound.into())
+}
+
+/// It stays where it was booked to be, whatever the option says by now.
+fn held_at(session: &SessionRow) -> HeldAt {
+    if session.staging.capacity > 0 {
+        HeldAt::Studio
+    } else {
+        HeldAt::Online
+    }
 }
 
 fn move_to(
@@ -123,12 +133,12 @@ impl Command for MoveAppointment {
             studio: &place.studio,
             with: Some(with),
             client: Some(&row.person),
-            own: Some(&old.id),
+            own: Some(old),
         };
         let time = pick(&search, self.starts_at, repos, ask.now)?;
         let new = SessionRow {
             slot: time.slot,
-            staging: staging(option.held_at, time.staff, time.room),
+            staging: staging(held_at(old), time.staff, time.room),
             ..old.clone()
         };
         move_to(new, &row, &place, repos, ask)
@@ -179,13 +189,16 @@ impl Command for MoveAppointmentForClient {
             studio: &place.studio,
             with: Some(with),
             client: Some(&row.person),
-            own: Some(&place.session.id),
+            own: Some(&place.session),
         };
         let new = SessionRow {
             slot: Slot::at(&place.studio.time_zone, self.starts_at, option.minutes),
-            staging: staging(option.held_at, with.clone(), None),
+            staging: staging(held_at(&place.session), with.clone(), None),
             ..place.session.clone()
         };
+        if new.slot.ends_at <= ask.now {
+            return Err(ProblemCode::BookingClosed.into());
+        }
         let new = at_any_time(&search, new, repos)?;
         move_to(new, &row, &place, repos, ask)
     }

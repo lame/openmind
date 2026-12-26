@@ -66,6 +66,10 @@ impl Command for BookForClient {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {
         let place = Place::in_studio(&self.session_id, &self.studio_id, repos)?;
         place.check_ours()?;
+        if place.option.is_some() {
+            // It belongs to the client who booked it.
+            return Err(ProblemCode::NotFound.into());
+        }
         let wish = BookingAsk {
             by: AskedBy::Staff,
             mode: self.attendance.unwrap_or(place.usual_mode()),

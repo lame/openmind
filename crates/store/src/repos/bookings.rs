@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::{Attendance, PayWish, Places};
-use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::id::{AppointmentOption, Booking, Id, Person, Session, Studio};
 use openmind_core::pass::Wish;
 use openmind_core::schedule::Slot;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
@@ -158,6 +158,30 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
                   ORDER BY b.created_at, b.booking_id"
             ),
             &[session.as_str().into(), person.map(Id::as_str).into()],
+            booking,
+        )
+    }
+
+    fn late_at(
+        &self,
+        option: &Id<AppointmentOption>,
+        starts_at: Timestamp,
+        person: &Id<Person>,
+    ) -> Result<Vec<BookingRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT ",
+                booking_columns!(),
+                " FROM bookings AS b JOIN sessions AS s USING (session_id)
+                  WHERE b.person_id = ? AND b.state = 'late_cancelled' AND s.starts_at = ?
+                    AND s.appointment_option_id = ?
+                  ORDER BY b.created_at, b.booking_id"
+            ),
+            &[
+                person.as_str().into(),
+                at(starts_at),
+                option.as_str().into(),
+            ],
             booking,
         )
     }

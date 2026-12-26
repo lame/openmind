@@ -209,6 +209,21 @@ fn a_time_that_the_clock_skips_or_shows_twice_is_not_offered() {
     };
     assert_eq!(on_day(date(2027, 3, 14)), [0, 1, 3, 4]);
     assert_eq!(on_day(date(2027, 11, 7)), [0, 2, 3, 4]);
+    // The night is an hour short, so two hours from one o'clock end at four, after closing.
+    let short = StaffTimes {
+        open: every_day(hours(0, 3)),
+        ..night
+    };
+    let long = FreeTimeFacts {
+        minutes: 120,
+        ..facts(vec![short])
+    };
+    let march = |day| {
+        let mut long = long.clone();
+        long.staff[0].rules.days_ahead = 365;
+        free_times(&long, on(date(2027, 3, day)), at(NOW)).len()
+    };
+    assert_eq!([march(13), march(14)], [2, 1]);
 }
 
 #[test]

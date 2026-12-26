@@ -15,7 +15,7 @@ A private session, once booked, is an ordinary row in `sessions` with one or mor
 - **Options:** each private service has options, such as 60 or 90 minutes, alone, as a pair, or a small group the client brings. Each has its own price. An instructor can have their own price.
 - **Place:** at the studio, online, at the client's home, or somewhere else. A home visit adds travel time before and after in the instructor's calendar. The address is sealed and is shown only to the staff of that session.
 - **How it is agreed:** booked at once, asked for first, or only by staff. An instructor can want a request from new clients and let known ones book at once.
-- **How it is paid:** at booking, with a deposit, after the session, or by invoice with a pay-by day. Packs and memberships cover private sessions like classes, for one option or for the whole service ("10 sessions of 60 minutes").
+- **How it is paid:** at booking, with a deposit, after the session, or by invoice with a pay-by day. Packs and memberships cover private sessions like classes, for one option or for the whole service ("10 sessions of 60 minutes"). A pass for "any class" does not pay for them: its coverage must name the service, a tag of it, or the option.
 - **More than one person:** the price and the pass uses are for the session, not for each person. The client who books is the payer. Guests can be added by name with their own waiver link, up to the option's limit.
 - **Standing times:** "every Tuesday at 10", for as long as it lasts. One can be moved or skipped without touching the others.
 

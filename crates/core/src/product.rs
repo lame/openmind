@@ -245,6 +245,13 @@ impl Coverage {
             && self.tag.as_ref().is_none_or(|id| session.tags.contains(id))
             && self.studio.as_ref().is_none_or(|id| *id == session.studio)
             && (self.option.is_none() || self.option == session.option)
+            && (session.option.is_none() || self.names_something())
+    }
+
+    /// A pass for "any class" is no pass for a private hour, which costs much more. So a private
+    /// session wants to be named, by itself or with its service.
+    fn names_something(&self) -> bool {
+        self.service.is_some() || self.tag.is_some() || self.option.is_some()
     }
 
     /// Whether the other one lets into at least the same sessions.

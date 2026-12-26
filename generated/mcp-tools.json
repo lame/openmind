@@ -1575,7 +1575,7 @@
               "coverage": {
                 "items": {
                   "additionalProperties": false,
-                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.\nA private session is covered only by a line that names its service, a tag of it, or its option.",
                   "properties": {
                     "appointment_option_id": {
                       "default": null,
@@ -2300,7 +2300,7 @@
               "coverage": {
                 "items": {
                   "additionalProperties": false,
-                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+                  "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.\nA private session is covered only by a line that names its service, a tag of it, or its option.",
                   "properties": {
                     "appointment_option_id": {
                       "default": null,
@@ -3094,7 +3094,7 @@
           "description": "Only for visits, packs and memberships, which need at least one line.",
           "items": {
             "additionalProperties": false,
-            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.\nA private session is covered only by a line that names its service, a tag of it, or its option.",
             "properties": {
               "appointment_option_id": {
                 "default": null,
@@ -3804,7 +3804,7 @@
           "default": [],
           "items": {
             "additionalProperties": false,
-            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.",
+            "description": "Sessions it can be used for. What is left out means any, and all that is named must fit.\nA private session is covered only by a line that names its service, a tag of it, or its option.",
             "properties": {
               "appointment_option_id": {
                 "default": null,

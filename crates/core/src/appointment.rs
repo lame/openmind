@@ -266,6 +266,10 @@ fn starts(facts: &FreeTimeFacts, one: &StaffTimes, days: DayRange, now: Timestam
                     .starts(facts.minutes, rules.start_every_minutes)
                     // A time that the clock skips or shows twice is not offered.
                     .filter_map(|time| slot(&facts.zone, day, time, facts.minutes).ok())
+                    .filter(|slot| {
+                        let end = (facts.zone.day(slot.ends_at), facts.zone.time(slot.ends_at));
+                        hours.hold(day, end)
+                    })
                     .filter(|slot| slot.starts_at >= earliest)
                     .filter(|slot| is_free(&taken, with_gap(facts.around.taken(slot), rules))),
             );

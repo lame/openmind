@@ -6,11 +6,13 @@ use openmind_contract::appointments::{
     FreeTimes, GetBookableHours, ListFreeTimes, MoveAppointment, MoveAppointmentForClient, OnDays,
     OpenHours, OptionPlan, OptionStaff, SetBookableHours, SetTimeRules,
 };
-use openmind_contract::bookings::{BookingMade, GetBookingOptions, Payment};
+use openmind_contract::bookings::{
+    BookForClient, BookingMade, GetBookingOptions, Payment, WhenFull,
+};
 use openmind_contract::instructors::SetInstructor;
 use openmind_contract::problem::Param;
 use openmind_contract::schedule::{CreateSeries, Repeats};
-use openmind_contract::services::{CreateService, ServiceCreated};
+use openmind_contract::services::{ArchiveService, CreateService, ServiceCreated};
 use openmind_core::appointment::{NewClients, PaidWhen, TimeRules, Way};
 use openmind_core::booking::BookingState;
 use openmind_core::id::{AppointmentOption, Booking, Person, Studio as StudioKind};
@@ -60,6 +62,15 @@ impl Private {
             ..CreateService::example()
         };
         let service: ServiceCreated = read(desk.act(ANA, &service));
+        // The pack is for any class, and for this service too.
+        let covered = desk.classes.office.studio.store.0.transact(|tx| {
+            tx.run(
+                "INSERT INTO product_coverage (product_id, line, service_id)
+                 VALUES ('prd_00000000010000000000000000', 2, ?)",
+                &[service.service_id.as_str().into()],
+            )
+        });
+        assert_eq!(covered, Ok(1));
         let plan = OptionPlan {
             service_id: service.service_id,
             product_id: id(2),
@@ -246,8 +257,15 @@ fn a_late_cancel_costs_the_visit_and_still_gives_the_time_back() {
     let over = private.desk.cancel(EVE, &made.booking_id);
     assert_eq!(over.state, BookingState::LateCancelled);
     assert_eq!(private.desk.left(EVE), Some(0));
-    let again = private.for_client(FLO, ELEVEN);
-    assert!(private.desk.act(CY, &again).is_ok());
+    // Whoever takes the same time again after all pays once.
+    let again = private.for_client(EVE, ELEVEN);
+    let again: BookingMade = read(private.desk.act(CY, &again));
+    let mine = &private.desk.bookings(EVE).coming[0];
+    assert_eq!(mine.payment, Payment::Pass);
+    assert_eq!(private.desk.left(EVE), Some(0));
+    private.desk.cancel(EVE, &again.booking_id);
+    let other = private.for_client(FLO, ELEVEN);
+    assert!(private.desk.act(CY, &other).is_ok());
 }
 
 #[test]
@@ -510,4 +528,118 @@ fn hours_are_ones_own_or_the_planners_and_only_for_who_works_there() {
         .map(|(field, _)| field)
         .collect();
     assert_eq!(fields, ["hours.open", "hours.until"]);
+}
+
+#[test]
+fn a_pack_for_any_class_does_not_pay_for_a_private_hour() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    let office = &private.desk.classes.office;
+    office
+        .studio
+        .script("DELETE FROM product_coverage WHERE line = 2");
+    let refused = private.book(EVE, NINE);
+    assert_eq!(code(refused), Some(ProblemCode::NoUsablePass));
+    let class = private.desk.class(FRIDAY, 3);
+    assert!(private.desk.book(EVE, &class).is_ok());
+}
+
+#[test]
+fn a_session_stays_with_its_client_and_is_never_moved_into_the_past() {
+    let mut private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    private.desk.give_pass(FLO, 5);
+    let made: BookingMade = read(private.book(EVE, NINE));
+    let session_id = private.desk.bookings(EVE).coming[0].session_id.clone();
+    let squeezed = BookForClient {
+        session_id,
+        person_id: id(FLO),
+        when_full: WhenFull::AddPlace,
+        ..BookForClient::example()
+    };
+    let refused = private.desk.act(CY, &squeezed);
+    assert_eq!(code(refused), Some(ProblemCode::NotFound));
+    private.desk.at("2027-01-07T20:00:00Z");
+    let back = MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: made.booking_id,
+        starts_at: "2027-01-06T14:00:00Z".parse().unwrap(),
+        instructor_id: None,
+    };
+    let refused = private.desk.act(CY, &back);
+    assert_eq!(code(refused), Some(ProblemCode::BookingClosed));
+}
+
+#[test]
+fn a_client_moves_what_staff_booked_though_the_instructor_takes_nobody_new() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    private.rules(TimeRules {
+        new_clients: NewClients::Closed,
+        ..TimeRules::default()
+    });
+    let made: BookingMade = read(private.desk.act(CY, &private.for_client(EVE, NINE)));
+    let moved = private.desk.act(EVE, &to(&made.booking_id, ELEVEN));
+    assert!(moved.is_ok());
+}
+
+#[test]
+fn a_day_far_away_costs_no_work_and_has_no_times() {
+    let private = Private::open();
+    assert_eq!(private.free(EVE, "9990-01-01").items, []);
+    assert_eq!(private.free(EVE, "2020-01-01").items, []);
+}
+
+#[test]
+fn an_option_can_go_after_its_service() {
+    let private = Private::open();
+    let service = ArchiveService {
+        service_id: private.plan.service_id.clone(),
+    };
+    assert!(private.desk.act(ANA, &service).is_ok());
+    let option = ArchiveAppointmentOption {
+        appointment_option_id: private.option.clone(),
+    };
+    assert!(private.desk.act(ANA, &option).is_ok());
+}
+
+#[test]
+fn the_same_time_with_someone_else_is_not_the_same_booking() {
+    let private = Private::open();
+    let cy = OptionStaff {
+        person_id: id(CY),
+        own_product_id: None,
+    };
+    let mut both = OptionPlan {
+        room_ids: Vec::new(),
+        ..private.plan.clone()
+    };
+    both.staff.push(cy);
+    assert!(private.change(both).is_ok());
+    for person in [BO, CY] {
+        let shown = SetInstructor {
+            person_id: id(person),
+            ..SetInstructor::example()
+        };
+        assert!(private.desk.act(ANA, &shown).is_ok());
+    }
+    private.desk.give_pass(EVE, 5);
+    let with = |person| BookAppointment {
+        instructor_id: Some(id(person)),
+        ..private.asks(NINE)
+    };
+    let first: BookingMade = read(private.desk.act(EVE, &with(BO)));
+    let again: BookingMade = read(private.desk.act(EVE, &with(BO)));
+    assert_eq!(first.booking_id, again.booking_id);
+    let all_day = OpenHours {
+        on: OnDays::Only {
+            day: FRIDAY.to_owned(),
+        },
+        from: "00:00".to_owned(),
+        until: "00:00".to_owned(),
+        open: true,
+    };
+    private.hours(CY, vec![all_day]);
+    let refused = private.desk.act(EVE, &with(CY));
+    assert_eq!(code(refused), Some(ProblemCode::BookedElsewhere));
 }

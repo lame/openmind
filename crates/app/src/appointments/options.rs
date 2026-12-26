@@ -403,7 +403,9 @@ impl Command for ArchiveAppointmentOption {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let id = option(&self.appointment_option_id, repos)?.id;
+        // Also one whose service is gone.
+        let row = repos.appointments().option(&self.appointment_option_id)?;
+        let id = row.ok_or(ProblemCode::NotFound)?.id;
         repos.appointments().archive_option(&id, ask.now)?;
         note(id, repos, ask)
     }

@@ -216,9 +216,13 @@ impl Command for OpenSession {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let row = coming(&self.session_id, &self.studio_id, repos)?;
+        if row.state == SessionState::Open {
+            return Ok(Done {});
+        }
         let row = SessionRow {
             state: SessionState::Open,
-            ..coming(&self.session_id, &self.studio_id, repos)?
+            ..row
         };
         kept(repos.schedule().change_session(&row)?)?;
         note(&DomainEvent::SessionOpened { session: row.id }, repos, ask)

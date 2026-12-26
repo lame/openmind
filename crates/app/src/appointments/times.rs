@@ -1,6 +1,7 @@
 //! The times that are free for a private session. The list that a client sees and the booking ask
 //! the same function.
 
+use jiff::civil::Date;
 use jiff::{Timestamp, ToSpan};
 use openmind_contract::appointments::{FreeTimeInfo, FreeTimes, ListFreeTimes};
 use openmind_contract::problem::{Param, ProblemCode};
@@ -13,11 +14,12 @@ use openmind_core::busy::Interval;
 use openmind_core::id::{Id, Person, Room, Session, Studio};
 use openmind_core::schedule::slot;
 use openmind_core::studio::StudioState;
+use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::places::StudioRow;
-use openmind_ports::repos::schedule::Resource;
+use openmind_ports::repos::schedule::{Resource, SeriesRow, SessionRow};
 
 use super::option;
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
@@ -27,6 +29,8 @@ use crate::plan::{room_for, setting, when};
 use crate::schedule::days;
 
 const MOST_DAYS: i32 = 31;
+/// Nobody can be booked further ahead.
+const MOST_AHEAD: i32 = 365;
 /// Around a day that was asked for, to tell what is close.
 const DAYS_NEAR: i32 = 7;
 const MOST_CLOSE: usize = 3;
@@ -42,7 +46,19 @@ pub struct Search<'a> {
     /// `None`: someone we do not know.
     pub client: Option<&'a Id<Person>>,
     /// One that is moved, so its own time is free.
-    pub own: Option<&'a Id<Session>>,
+    pub own: Option<&'a SessionRow>,
+}
+
+impl Search<'_> {
+    fn own_id(&self) -> Option<&Id<Session>> {
+        self.own.map(|own| &own.id)
+    }
+
+    /// Whether it is moved, and stays with this person. They agreed to have this client.
+    fn stays_with(&self, person: &Id<Person>) -> bool {
+        let own = self.own.and_then(|own| own.staging.instructor.as_ref());
+        own == Some(person)
+    }
 }
 
 /// An open studio, as clients see it.
@@ -66,14 +82,27 @@ pub fn rooms_here(search: &Search<'_>, repos: &dyn Repos) -> Result<Vec<Id<Room>
     Ok(here)
 }
 
-/// Days on which something is looked up, and all of that time with some more on both sides.
+/// Days on which something is looked up, all of that time with some more on both sides, and the
+/// series that are not made for all of it yet.
 struct Span {
     days: DayRange,
     within: Interval,
+    series: Vec<(SeriesRow, Zone)>,
+}
+
+/// No day that is over, and none that nobody can book yet. Anyone can ask for any day, so this comes
+/// before all work.
+fn bookable(days: DayRange, today: Date) -> Option<DayRange> {
+    let last = today.saturating_add(MOST_AHEAD.days());
+    let days = DayRange {
+        from: days.from.max(today),
+        to: days.to.min(last),
+    };
+    (days.from <= days.to).then_some(days)
 }
 
 impl Span {
-    fn of(days: DayRange, studio: &StudioRow) -> Self {
+    fn read(days: DayRange, studio: &StudioRow, repos: &dyn Repos) -> Result<Self, DbFault> {
         let zone = &studio.time_zone;
         let start = zone.start_of(days.from.saturating_sub(1.days()));
         let end = zone.start_of(days.to.saturating_add(3.days()));
@@ -81,7 +110,18 @@ impl Span {
             start: start.unwrap_or(Timestamp::MIN),
             end: end.unwrap_or(Timestamp::MAX),
         };
-        Self { days, within }
+        let studios = repos.places().studios()?;
+        let last = days.to.saturating_add(2.days());
+        let series = repos.schedule().series_to_make(last, EVERY_SERIES)?;
+        let series = series.into_iter().filter_map(|series| {
+            let studio = studios.iter().find(|studio| studio.id == series.studio)?;
+            Some((series, studio.time_zone.clone()))
+        });
+        Ok(Self {
+            days,
+            within,
+            series: series.collect(),
+        })
     }
 }
 
@@ -95,20 +135,18 @@ fn taken(
 ) -> Result<Vec<Interval>, DbFault> {
     let mut taken = repos.appointments().taken(resource, span.within, own)?;
     let last = span.days.to.saturating_add(2.days());
-    let studios = repos.places().studios()?;
-    for series in repos.schedule().series_to_make(last, EVERY_SERIES)? {
+    for (series, zone) in &span.series {
         let uses_it = match resource {
             Resource::Room(room) => series.staging.room.as_ref() == Some(room),
             Resource::Person(person) => series.staging.instructor.as_ref() == Some(person),
         };
-        let studio = studios.iter().find(|studio| studio.id == series.studio);
-        let Some(studio) = studio.filter(|_| uses_it) else {
+        if !uses_it {
             continue;
-        };
+        }
         let first = series.made_until.saturating_add(1.days());
+        let first = first.max(span.days.from.saturating_sub(2.days()));
         let days = series.rule.days_between(first, last).into_iter();
-        let slots = days
-            .filter_map(|day| slot(&studio.time_zone, day, series.rule.time, series.minutes).ok());
+        let slots = days.filter_map(|day| slot(zone, day, series.rule.time, series.minutes).ok());
         taken.extend(slots.map(|slot| Interval {
             start: slot.starts_at,
             end: slot.ends_at,
@@ -125,15 +163,19 @@ fn staff_times(
     now: Timestamp,
 ) -> Result<StaffTimes, DbFault> {
     let rules = repos.appointments().time_rules(person)?;
-    let client = search.client.map_or(Ok(Known::New), |client| {
-        repos.appointments().knows(person, client, now)
-    });
+    let client = match search.client {
+        _ if search.stays_with(person) => Ok(Known::Before),
+        Some(client) => repos.appointments().knows(person, client, now),
+        None => Ok(Known::New),
+    };
     Ok(StaffTimes {
         person: person.clone(),
         open: repos.appointments().hours(person, &search.studio.id)?,
         rules: rules.unwrap_or_default(),
-        taken: taken(Resource::Person(person), span, search.own, repos)?,
-        booked: repos.appointments().given(person, span.days, search.own)?,
+        taken: taken(Resource::Person(person), span, search.own_id(), repos)?,
+        booked: repos
+            .appointments()
+            .given(person, span.days, search.own_id())?,
         client: client?,
     })
 }
@@ -156,20 +198,31 @@ pub fn find(
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<Vec<FreeTime>, DbFault> {
-    let span = Span::of(days, search.studio);
+    let today = search.studio.time_zone.day(now);
+    let Some(days) = bookable(days, today) else {
+        return Ok(Vec::new());
+    };
+    let span = Span::read(days, search.studio, repos)?;
     let mut staff = Vec::new();
-    for person in staff_here(search, repos)? {
+    let people = staff_here(search, repos)?;
+    let stays = people.iter().any(|person| search.stays_with(person));
+    for person in people {
         staff.push(staff_times(&person, search, &span, repos, now)?);
     }
     let mut rooms = Vec::new();
     for room in rooms_here(search, repos)? {
-        let taken = taken(Resource::Room(&room), &span, search.own, repos)?;
+        let taken = taken(Resource::Room(&room), &span, search.own_id(), repos)?;
         rooms.push(RoomTimes { room, taken });
     }
     let facts = FreeTimeFacts {
         minutes: search.option.minutes,
         around: search.option.around,
-        way: search.option.way,
+        // A move needs no new yes.
+        way: if stays {
+            Way::AtOnce
+        } else {
+            search.option.way
+        },
         staff,
         rooms: if search.option.rooms.is_empty() {
             RoomNeed::None
@@ -199,7 +252,8 @@ pub fn pick(
                 from: day.saturating_sub(DAYS_NEAR.days()),
                 to: day.saturating_add(DAYS_NEAR.days()),
             };
-            let times = find(search, near, repos, now)?;
+            let mut times = find(search, near, repos, now)?;
+            times.retain(|time| time.way == Way::AtOnce);
             Err(time_taken(closest(times, starts_at, MOST_CLOSE)).into())
         }
     }
