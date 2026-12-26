@@ -5,12 +5,13 @@
 
 use async_trait::async_trait;
 use jiff::{SignedDuration, Timestamp};
-use openmind_core::id::{Id, Payment};
+use openmind_core::id::{Id, Payment, Person};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
 use openmind_ports::payments::{
-    NotGenuine, PayHow, PaymentAsk, PaymentNotice, PaymentSeen, Payments, ProviderPayment,
-    ProviderRefund, RefundAsk, RefundSeen,
+    MethodSeen, MovesAsk, MovesPage, NotGenuine, PayHow, PaymentAsk, PaymentNotice, PaymentSeen,
+    Payments, ProviderCustomer, ProviderMethod, ProviderPayment, ProviderRefund, RefundAsk,
+    RefundSeen,
 };
 use openmind_ports::service::{
     FaultKind, IdempotencyKey, Resend, SafeCode, Service, ServiceFault, Step, Written,
@@ -19,6 +20,8 @@ use serde::Deserialize;
 
 use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
+mod cards;
+mod moves;
 mod notice;
 mod wire;
 
@@ -27,11 +30,11 @@ use wire::{Intent, List, StripeRefund};
 /// The version whose types this file knows. Stripe keeps answering in it.
 const VERSION: &str = "2026-12-16.endive";
 const LIVE: &str = "https://api.stripe.com/v1";
+/// Which kinds of payment may be used, where not all of them can.
+const ONLY_KINDS: &str = "allowed_payment_method_types[]";
 /// The names of our own ids in Stripe's metadata.
 const OUR_PAYMENT: &str = "metadata[openmind_payment]";
 const OUR_REFUND: &str = "metadata[openmind_refund]";
-/// Brings the fee along with a payment.
-const WITH_FEE: (&str, &str) = ("expand[]", "latest_charge.balance_transaction");
 
 const CREATE: Step = Step("stripe.create_payment");
 const CONFIRM: Step = Step("stripe.confirm_payment");
@@ -132,10 +135,15 @@ impl Stripe {
                 form.push(("automatic_payment_methods[enabled]", "true"));
                 form.extend(customer.iter().map(|id| ("customer", id.as_str())));
             }
+            PayHow::FormAndKeep { customer } => form.extend([
+                ("automatic_payment_methods[enabled]", "true"),
+                ("customer", customer.as_str()),
+                ("setup_future_usage", "off_session"),
+            ]),
             PayHow::Saved { customer, method } => form.extend([
                 ("customer", customer.as_str()),
                 ("payment_method", method.as_str()),
-                ("payment_method_types[]", "card"),
+                (ONLY_KINDS, "card"),
             ]),
         }
         let request = self.request(Method::Post, self.intents()).form(&form);
@@ -151,7 +159,7 @@ impl Stripe {
         let url = self.intents().step(payment).step("confirm");
         let request = self
             .request(Method::Post, url)
-            .form(&[("off_session", "true"), WITH_FEE]);
+            .form(&[("off_session", "true")]);
         let key = IdempotencyKey(format!("{}-confirm", ask.payment));
         self.client
             .write(CONFIRM, request, Resend::WithKey(key))
@@ -205,7 +213,7 @@ impl Payments for Stripe {
             other @ (Written::Maybe(_) | Written::Not(_)) => return other,
         };
         match ask.how {
-            PayHow::Form { .. } => Written::Done(created),
+            PayHow::Form { .. } | PayHow::FormAndKeep { .. } => Written::Done(created),
             PayHow::Saved { .. } => {
                 let confirmed = self.confirm(ask, created.payment.as_str()).await;
                 match seen(CONFIRM, confirmed) {
@@ -217,8 +225,7 @@ impl Payments for Stripe {
     }
 
     async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault> {
-        let (name, value) = WITH_FEE;
-        let url = self.intents().step(payment.as_str()).query(name, value);
+        let url = self.intents().step(payment.as_str());
         let request = self.request(Method::Get, url);
         let intent: Intent = self.client.read(LOOK, request).await?;
         intent.seen().ok_or_else(|| changed(LOOK))
@@ -258,7 +265,7 @@ impl Payments for Stripe {
 
     async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen> {
         let url = self.intents().step(payment.as_str()).step("cancel");
-        let request = self.request(Method::Post, url).form(&[WITH_FEE]);
+        let request = self.request(Method::Post, url);
         let cancelled = self.client.write(CANCEL, request, Resend::SameResult).await;
         match seen(CANCEL, cancelled) {
             Written::Not(fault) => self.after_refusal(payment, fault).await,
@@ -284,6 +291,26 @@ impl Payments for Stripe {
         let request = self.request(Method::Get, url);
         let refund: StripeRefund = self.client.read(LOOK_REFUND, request).await?;
         refund.seen().ok_or_else(|| changed(LOOK_REFUND))
+    }
+
+    async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer> {
+        self.make_customer(person).await
+    }
+
+    async fn save_method(&self, customer: &ProviderCustomer) -> Written<Secret> {
+        self.open_card_form(customer).await
+    }
+
+    async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault> {
+        self.saved_methods(customer).await
+    }
+
+    async fn remove_method(&self, method: &ProviderMethod) -> Written<()> {
+        self.detach(method).await
+    }
+
+    async fn moves(&self, ask: &MovesAsk) -> Result<MovesPage, ServiceFault> {
+        self.balance_lines(ask).await
     }
 
     fn read_notice(

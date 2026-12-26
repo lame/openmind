@@ -369,10 +369,11 @@ pub trait Payments {
     async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
-    async fn save_method_session(&self, ask: &SaveMethodAsk) -> Written<ClientSecret>;
+    async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer>;
+    async fn save_method(&self, customer: &ProviderCustomer) -> Written<ClientSecret>;
     async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault>;
     async fn remove_method(&self, method: &ProviderMethod) -> Written<()>;
-    async fn money_moves(&self, from: MoveCursor) -> Result<Page<MoneyMove, MoveCursor>, ServiceFault>; // fees, payouts
+    async fn moves(&self, ask: &MovesAsk) -> Result<MovesPage, ServiceFault>; // fees, refunds, disputes, payouts
     fn read_notice(&self, signature: &str, body: &[u8], now: Timestamp) -> Result<PaymentNotice, NotGenuine>;
 }
 

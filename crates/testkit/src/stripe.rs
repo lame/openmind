@@ -29,6 +29,9 @@ pub enum Mishap {
     Fail,
 }
 
+/// What each payment costs: 50 for Stripe and 9 for the platform.
+const FEES: [(&str, i64); 2] = [("stripe_fee", 50), ("application_fee", 9)];
+
 pub const GOOD_CARD: &str = "pm_good";
 /// Declined today, and perhaps not tomorrow.
 pub const EMPTY_CARD: &str = "pm_empty";
@@ -68,10 +71,6 @@ struct Sale {
 
 impl Sale {
     fn shown(&self) -> Value {
-        let charge = (self.status == Status::Paid).then(|| {
-            let line = json!({ "id": "txn_1", "fee": 59, "currency": self.currency });
-            json!({ "id": "ch_1", "balance_transaction": line })
-        });
         json!({
             "id": self.id,
             "object": "payment_intent",
@@ -81,7 +80,6 @@ impl Sale {
             "client_secret": format!("{}_secret", self.id),
             "created": self.created,
             "last_payment_error": self.decline,
-            "latest_charge": charge,
             "payment_method": self.card,
             "metadata": metadata("openmind_payment", self.ours.as_deref()),
         })
@@ -103,6 +101,27 @@ impl Sale {
         self.status = Status::Paid;
         self.decline = None;
         Ok(self.shown())
+    }
+}
+
+/// A line of the balance.
+#[derive(Debug)]
+struct Line {
+    id: String,
+    created: i64,
+    shown: Value,
+}
+
+#[derive(Debug)]
+struct Card {
+    id: String,
+    customer: Option<String>,
+}
+
+impl Card {
+    fn shown(&self) -> Value {
+        let card = json!({ "brand": "visa", "last4": "4242", "exp_month": 12, "exp_year": 2030 });
+        json!({ "id": self.id, "type": "card", "customer": self.customer, "card": card })
     }
 }
 
@@ -170,6 +189,15 @@ impl Fields {
         self.0.get(name).cloned()
     }
 
+    /// Stripe refuses a name that it does not know, such as one of an older version.
+    fn only(&self, known: &[&str]) -> Result<(), Refusal> {
+        let strange = self.0.keys().any(|name| !known.contains(&name.as_str()));
+        if strange {
+            return Err(refusal(400, "parameter_unknown"));
+        }
+        Ok(())
+    }
+
     fn need<T: FromStr>(&self, name: &str) -> Result<T, Refusal> {
         let value = self.0.get(name).and_then(|value| value.parse().ok());
         value.ok_or_else(|| refusal(400, "parameter_invalid"))
@@ -191,6 +219,32 @@ fn decode(text: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
+/// The newest first, two to a page, so that a reader has to turn it.
+fn page(all: Vec<(&str, i64, Value)>, query: &Fields, until: i64) -> Outcome {
+    let within = query.need("created[gte]")?..=until;
+    let after = query.get("starting_after");
+    let newest = all.into_iter().rev();
+    let newest = newest.filter(|(_, created, _)| within.contains(created));
+    let mut rest = newest.skip_while(|(id, ..)| after.as_ref().is_some_and(|after| id != after));
+    if after.is_some() {
+        rest.next();
+    }
+    let page: Vec<_> = rest.by_ref().take(2).map(|(.., shown)| shown).collect();
+    Ok(json!({ "object": "list", "data": page, "has_more": rest.next().is_some() }))
+}
+
+/// The names that a new payment may carry, of those we use.
+const CREATE: &[&str] = &[
+    "amount",
+    "currency",
+    "customer",
+    "payment_method",
+    "setup_future_usage",
+    "allowed_payment_method_types[]",
+    "automatic_payment_methods[enabled]",
+    "metadata[openmind_payment]",
+];
+
 /// The next number in a list, which starts at 0.
 fn numbered(kind: &str, number: impl Display) -> String {
     format!("{kind}_{number:0>3}")
@@ -202,6 +256,9 @@ pub struct FakeStripe {
     mishaps: RefCell<VecDeque<Mishap>>,
     sales: RefCell<Vec<Sale>>,
     refunds: RefCell<Vec<GivenBack>>,
+    lines: RefCell<Vec<Line>>,
+    customers: RefCell<Vec<String>>,
+    cards: RefCell<Vec<Card>>,
     answers: RefCell<BTreeMap<String, Answer>>,
 }
 
@@ -213,6 +270,9 @@ impl FakeStripe {
             mishaps: RefCell::new(mishaps.into_iter().collect()),
             sales: RefCell::default(),
             refunds: RefCell::default(),
+            lines: RefCell::default(),
+            customers: RefCell::default(),
+            cards: RefCell::default(),
             answers: RefCell::default(),
         }
     }
@@ -243,7 +303,70 @@ impl FakeStripe {
 
     /// The person fills in the form with this card. Whether the card was taken.
     pub fn fills_in(&self, payment: &str, card: &str) -> bool {
-        self.with_sale(payment, |sale| sale.charge(card)).is_ok()
+        self.charge(payment, |_| Some(card.to_owned())).is_ok()
+    }
+
+    /// The person saves a card in the form for that. Its number.
+    pub fn saves_card(&self, customer: &str) -> String {
+        let mut cards = self.cards.borrow_mut();
+        let id = numbered("pm", cards.len());
+        cards.push(Card {
+            id: id.clone(),
+            customer: Some(customer.to_owned()),
+        });
+        id
+    }
+
+    /// The balance goes to the bank, where it arrives on the day of this second.
+    pub fn pays_out(&self, amount: i64, arrives: i64) {
+        let source = json!({ "id": "po_1", "object": "payout", "arrival_date": arrives });
+        self.moves("payout", amount.saturating_neg(), &[], &source);
+    }
+
+    /// The bank of a client takes a payment back, or gives it back above zero.
+    pub fn disputes(&self, payment: &str, amount: i64) {
+        let source = json!({ "id": "du_1", "object": "dispute", "payment_intent": payment });
+        self.moves("adjustment", amount, &[("stripe_fee", 1_500)], &source);
+    }
+
+    /// Stripe begins to do something that we have never heard of.
+    pub fn invents(&self, kind: &str) {
+        self.moves(kind, -1, &[], &Value::Null);
+    }
+
+    fn moves(&self, kind: &str, amount: i64, fees: &[(&str, i64)], source: &Value) {
+        let mut lines = self.lines.borrow_mut();
+        let id = numbered("txn", lines.len());
+        let created = self.clock.now().as_second();
+        let parts = fees.iter();
+        let parts: Vec<_> = parts
+            .map(|(kind, amount)| json!({ "type": kind, "amount": amount }))
+            .collect();
+        let shown = json!({
+            "id": id,
+            "object": "balance_transaction",
+            "amount": amount,
+            "created": created,
+            "currency": "usd",
+            "fee": fees.iter().map(|(_, amount)| amount).sum::<i64>(),
+            "fee_details": parts,
+            "type": kind,
+            "source": source,
+        });
+        lines.push(Line { id, created, shown });
+    }
+
+    fn charge(&self, id: &str, card: impl FnOnce(&Sale) -> Option<String>) -> Outcome {
+        let wrong = || refusal(400, "payment_intent_unexpected_state");
+        let mut paid = 0;
+        let outcome = self.with_sale(id, |sale| {
+            let card = card(sale).ok_or_else(wrong)?;
+            paid = sale.amount;
+            sale.charge(&card)
+        })?;
+        let source = json!({ "id": "ch_1", "object": "charge", "payment_intent": id });
+        self.moves("charge", paid, &FEES, &source);
+        Ok(outcome)
     }
 
     /// Someone starts to pay for a thing that has nothing to do with us.
@@ -294,9 +417,9 @@ impl FakeStripe {
     }
 
     fn confirm(&self, id: &str) -> Outcome {
-        self.with_sale(id, |sale| match (sale.status, sale.card.clone()) {
-            (Status::NeedsConfirmation, Some(card)) => sale.charge(&card),
-            _ => Err(refusal(400, "payment_intent_unexpected_state")),
+        self.charge(id, |sale| {
+            let waits = sale.status == Status::NeedsConfirmation;
+            sale.card.clone().filter(|_| waits)
         })
     }
 
@@ -321,6 +444,7 @@ impl FakeStripe {
             ours: form.get("metadata[openmind_refund]"),
         };
         let shown = refund.shown();
+        self.moves("refund", refund.amount.saturating_neg(), &[], &shown);
         refunds.push(refund);
         Ok(shown)
     }
@@ -331,21 +455,88 @@ impl FakeStripe {
         found.map(GivenBack::shown).ok_or_else(missing)
     }
 
-    /// The newest first, two to a page, so that a reader has to turn it.
-    fn list(&self, query: &Fields) -> Outcome {
+    fn list_sales(&self, query: &Fields) -> Outcome {
         let sales = self.sales.borrow();
-        let within = query.need("created[gte]")?..=query.need("created[lte]")?;
-        let after = query.get("starting_after");
-        let newest = sales
-            .iter()
-            .rev()
-            .filter(|sale| within.contains(&sale.created));
-        let mut rest = newest.skip_while(|sale| after.as_ref().is_some_and(|id| sale.id != *id));
-        if after.is_some() {
-            rest.next();
+        let all = sales.iter();
+        let all = all.map(|sale| (sale.id.as_str(), sale.created, sale.shown()));
+        page(all.collect(), query, query.need("created[lte]")?)
+    }
+
+    fn list_lines(&self, query: &Fields) -> Outcome {
+        let lines = self.lines.borrow();
+        let all = lines.iter();
+        let all = all.map(|line| (line.id.as_str(), line.created, line.shown.clone()));
+        let before: i64 = query.need("created[lt]")?;
+        page(all.collect(), query, before.saturating_sub(1))
+    }
+
+    fn make_customer(&self) -> Value {
+        let mut customers = self.customers.borrow_mut();
+        let id = numbered("cus", customers.len());
+        customers.push(id.clone());
+        json!({ "id": id, "object": "customer" })
+    }
+
+    fn open_card_form(&self, form: &Fields) -> Outcome {
+        let customer: String = form.need("customer")?;
+        let known = self.customers.borrow().contains(&customer);
+        let opened = json!({ "id": "seti_1", "client_secret": "seti_1_secret" });
+        known.then_some(opened).ok_or_else(missing)
+    }
+
+    fn cards_of(&self, customer: &str) -> Value {
+        let cards = self.cards.borrow();
+        let theirs = cards.iter();
+        let theirs = theirs.filter(|card| card.customer.as_deref() == Some(customer));
+        let theirs: Vec<_> = theirs.map(Card::shown).collect();
+        json!({ "object": "list", "data": theirs, "has_more": false })
+    }
+
+    fn with_card(&self, id: &str, act: impl FnOnce(&mut Card) -> Outcome) -> Outcome {
+        let mut cards = self.cards.borrow_mut();
+        let card = cards.iter_mut().find(|card| card.id == id);
+        act(card.ok_or_else(missing)?)
+    }
+
+    fn detach(&self, id: &str) -> Outcome {
+        self.with_card(id, |card| {
+            let whose = card.customer.take();
+            whose.ok_or_else(|| refusal(400, "payment_method_unexpected_state"))?;
+            Ok(card.shown())
+        })
+    }
+
+    fn post(&self, steps: &[&str], form: &Fields) -> Outcome {
+        form.only(match steps {
+            ["payment_intents"] => CREATE,
+            ["payment_intents", _, "confirm"] => &["off_session"],
+            ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
+            ["customers"] => &["metadata[openmind_person]"],
+            ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],
+            _ => &[],
+        })?;
+        match steps {
+            ["payment_intents"] => self.create(form),
+            ["payment_intents", id, "confirm"] => self.confirm(id),
+            ["payment_intents", id, "cancel"] => self.cancel(id),
+            ["refunds"] => self.refund(form),
+            ["customers"] => Ok(self.make_customer()),
+            ["setup_intents"] => self.open_card_form(form),
+            ["payment_methods", id, "detach"] => self.detach(id),
+            _ => Err(missing()),
         }
-        let page: Vec<_> = rest.by_ref().take(2).map(Sale::shown).collect();
-        Ok(json!({ "object": "list", "data": page, "has_more": rest.next().is_some() }))
+    }
+
+    fn get(&self, steps: &[&str], query: &Fields) -> Outcome {
+        match steps {
+            ["payment_intents"] => self.list_sales(query),
+            ["payment_intents", id] => self.with_sale(id, |sale| Ok(sale.shown())),
+            ["refunds", id] => self.look_refund(id),
+            ["customers", id, "payment_methods"] => Ok(self.cards_of(id)),
+            ["payment_methods", id] => self.with_card(id, |card| Ok(card.shown())),
+            ["balance_transactions"] => self.list_lines(query),
+            _ => Err(missing()),
+        }
     }
 
     fn carry_out(&self, request: &Request) -> Outcome {
@@ -358,17 +549,10 @@ impl FakeStripe {
         let form = request.body.as_ref().map_or(&[][..], |body| &body.bytes);
         let form = std::str::from_utf8(form).ok().and_then(Fields::read);
         let form = form.ok_or_else(unreadable)?;
-        match (request.method, &steps[..]) {
-            (Method::Post, ["payment_intents"]) => self.create(&form),
-            (Method::Post, ["payment_intents", id, "confirm"]) => self.confirm(id),
-            (Method::Post, ["payment_intents", id, "cancel"]) => self.cancel(id),
-            (Method::Post, ["refunds"]) => self.refund(&form),
-            (Method::Get, ["payment_intents"]) => {
-                self.list(&Fields::read(query).ok_or_else(unreadable)?)
-            }
-            (Method::Get, ["payment_intents", id]) => self.with_sale(id, |sale| Ok(sale.shown())),
-            (Method::Get, ["refunds", id]) => self.look_refund(id),
-            _ => Err(missing()),
+        match request.method {
+            Method::Post => self.post(&steps, &form),
+            Method::Get => self.get(&steps, &Fields::read(query).ok_or_else(unreadable)?),
+            Method::Put | Method::Patch | Method::Delete => Err(missing()),
         }
     }
 

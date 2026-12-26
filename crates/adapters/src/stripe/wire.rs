@@ -10,7 +10,6 @@ use openmind_core::secret::Secret;
 use openmind_ports::payments::{Decline, DeclineReason, PaymentSeen, RefundSeen};
 use openmind_ports::service::SafeCode;
 use serde::Deserialize;
-use serde_json::Value;
 
 #[derive(Deserialize)]
 pub struct List<T> {
@@ -40,8 +39,6 @@ pub struct Intent {
     status: String,
     client_secret: Option<String>,
     last_payment_error: Option<LastError>,
-    /// Only an id until the payment is paid and its fee was asked for.
-    latest_charge: Option<Value>,
     #[serde(default)]
     metadata: Metadata,
 }
@@ -51,12 +48,6 @@ struct LastError {
     code: Option<String>,
     decline_code: Option<String>,
     advice_code: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct BalanceLine {
-    fee: Cents,
-    currency: String,
 }
 
 /// The reasons that no other day will change.
@@ -112,13 +103,6 @@ impl Intent {
         }
     }
 
-    /// Only a fee in the currency of the sale can be written in the merchant's books.
-    fn fee(&self) -> Option<Cents> {
-        let line = self.latest_charge.as_ref()?.get("balance_transaction")?;
-        let line = BalanceLine::deserialize(line).ok()?;
-        (line.currency == self.currency).then_some(line.fee)
-    }
-
     pub fn seen(&self) -> Option<PaymentSeen> {
         let shown = self.shown()?;
         let open = shown == Shown::NeedsClient;
@@ -137,12 +121,11 @@ impl Intent {
                 .filter(|_| shown != Shown::Succeeded)
                 .map(LastError::decline),
             client_secret: secret.map(Secret::new),
-            fee: self.fee(),
         })
     }
 }
 
-fn currency(text: &str) -> Option<Currency> {
+pub fn currency(text: &str) -> Option<Currency> {
     text.to_ascii_uppercase().parse().ok()
 }
 

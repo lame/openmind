@@ -4,7 +4,8 @@ use std::str::FromStr;
 
 use async_trait::async_trait;
 use jiff::Timestamp;
-use openmind_core::id::{Id, Payment, Refund};
+use jiff::civil::Date;
+use openmind_core::id::{Id, Payment, Person, Refund};
 use openmind_core::membership::ChargeFailure;
 use openmind_core::money::{Cents, Money};
 use openmind_core::payment::{RefundState, Shown};
@@ -55,6 +56,9 @@ provider_ids! {
     ProviderCustomer,
     /// A saved card or bank account.
     ProviderMethod,
+    /// One line of the balance that the provider keeps for a merchant.
+    ProviderMove,
+    ProviderPayout,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +73,8 @@ pub struct PaymentAsk {
 pub enum PayHow {
     /// The person fills in a card in the provider's own form.
     Form { customer: Option<ProviderCustomer> },
+    /// The same, and the card is kept for later payments. The page says so.
+    FormAndKeep { customer: ProviderCustomer },
     /// A saved card, while the person is not there. They agreed to it before.
     Saved {
         customer: ProviderCustomer,
@@ -88,8 +94,6 @@ pub struct PaymentSeen {
     pub decline: Option<Decline>,
     /// Opens the provider's form. It is there only while the person has something to do.
     pub client_secret: Option<Secret>,
-    /// What the provider kept, once it knows.
-    pub fee: Option<Cents>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,6 +136,73 @@ pub struct RefundSeen {
     pub state: RefundState,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MethodSeen {
+    pub method: ProviderMethod,
+    pub kind: MethodKind,
+    /// Such as "visa", or the name of the bank.
+    pub brand: String,
+    pub last4: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MethodKind {
+    /// Good through the last day of this month.
+    Card {
+        year: i16,
+        month: i8,
+    },
+    Bank,
+}
+
+/// The movements of a stretch of time. Ask again for a stretch that overlaps the last one, and drop
+/// the numbers already known: a provider may show a movement a little late.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovesAsk {
+    pub from: Timestamp,
+    pub until: Timestamp,
+    /// Where the page before this one ended.
+    pub after: Option<ProviderMove>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovesPage {
+    pub moves: Vec<MoneyMove>,
+    pub next: Option<ProviderMove>,
+}
+
+/// Money that came into the merchant's balance at the provider, or below zero, left it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MoneyMove {
+    pub id: ProviderMove,
+    pub at: Timestamp,
+    pub what: Moved,
+    /// Before the fees, which are taken from it.
+    pub money: Money,
+    pub processing_fee: Cents,
+    /// What Openmind Cloud took.
+    pub platform_fee: Cents,
+}
+
+/// What a movement is about. The payment is `None` for what was not paid in the usual way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Moved {
+    Payment(Option<ProviderPayment>),
+    /// Above zero, a refund that did not arrive came back.
+    Refund(Option<ProviderPayment>),
+    /// Above zero, the merchant won.
+    Dispute(Option<ProviderPayment>),
+    /// To the bank. Above zero, the bank sent it back.
+    Payout {
+        payout: ProviderPayout,
+        arrives_on: Date,
+    },
+    /// A bill of the provider itself, such as for a dispute.
+    ProviderFee,
+    /// Not known to us. A person looks at it, because the books would miss it.
+    Other(Option<SafeCode>),
+}
+
 /// A hint to look. What it says about money is not believed: the provider is asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PaymentNotice {
@@ -163,6 +234,13 @@ pub trait Payments {
     async fn cancel(&self, payment: &ProviderPayment) -> Written<PaymentSeen>;
     async fn refund(&self, ask: &RefundAsk) -> Written<RefundSeen>;
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
+    /// Makes the person known, by our number only. A second one for the same person does no harm.
+    async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer>;
+    /// Opens the provider's form to save a card without paying.
+    async fn save_method(&self, customer: &ProviderCustomer) -> Written<Secret>;
+    async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault>;
+    async fn remove_method(&self, method: &ProviderMethod) -> Written<()>;
+    async fn moves(&self, ask: &MovesAsk) -> Result<MovesPage, ServiceFault>;
     /// `signature` is the header that the provider signs with.
     fn read_notice(
         &self,

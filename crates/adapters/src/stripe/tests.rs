@@ -6,7 +6,7 @@ use openmind_core::payment::{
     Closed, PaymentEvent, PaymentState, PaymentStep, RefundState, Settle, Shown, settle,
 };
 use openmind_ports::ambient::Clock;
-use openmind_ports::payments::{DeclineReason, PayHow};
+use openmind_ports::payments::{DeclineReason, MethodKind, MoneyMove, Moved, PayHow};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
 use openmind_testkit::stripe::{
@@ -81,7 +81,7 @@ fn done<T: std::fmt::Debug>(written: Written<T>) -> T {
 }
 
 #[test]
-fn a_person_pays_in_the_form_and_the_fee_comes_along() {
+fn a_person_pays_in_the_form() {
     let scene = scene(&[]);
     let started = done(block_on(scene.stripe.start(&form())));
     assert_eq!(started.shown, Shown::NeedsClient);
@@ -91,10 +91,7 @@ fn a_person_pays_in_the_form_and_the_fee_comes_along() {
     assert_eq!((paid.shown, paid.decline), (Shown::Succeeded, None));
     assert_eq!(paid.client_secret, None);
     assert_eq!(paid.ours, Some(Id::example(1)));
-    assert_eq!(
-        (paid.money, paid.fee.map(Cents::get)),
-        (form().money, Some(59))
-    );
+    assert_eq!(paid.money, form().money);
 }
 
 #[test]
@@ -246,6 +243,90 @@ fn a_refund_whose_answer_is_lost_is_paid_back_once() {
         block_on(scene.stripe.look_refund(&refund.refund)),
         Ok(refund)
     );
+}
+
+#[test]
+fn a_card_is_saved_seen_and_removed() {
+    let Scene { fake, stripe, .. } = scene(&[]);
+    let customer = done(block_on(stripe.customer(&Id::example(1))));
+    assert_eq!(done(block_on(stripe.customer(&Id::example(1)))), customer);
+    let secret = done(block_on(stripe.save_method(&customer)));
+    assert_eq!(secret.reveal(), "seti_1_secret");
+    fake.saves_card(customer.as_str());
+    let methods = block_on(stripe.methods(&customer)).unwrap();
+    let kind = MethodKind::Card {
+        year: 2030,
+        month: 12,
+    };
+    assert_eq!((methods[0].kind, methods[0].last4.as_str()), (kind, "4242"));
+    let card = &methods[0].method;
+    // The second time it is gone already, which is as good.
+    done(block_on(stripe.remove_method(card)));
+    done(block_on(stripe.remove_method(card)));
+    assert_eq!(block_on(stripe.methods(&customer)), Ok(Vec::new()));
+    let unknown = "pm_9".parse().unwrap();
+    let answer = block_on(stripe.remove_method(&unknown));
+    assert!(matches!(answer, Written::Not(fault) if fault.kind == FaultKind::NotFound));
+}
+
+#[test]
+fn a_first_payment_can_keep_the_card() {
+    let stripe = scene(&[]).stripe;
+    let customer = done(block_on(stripe.customer(&Id::example(1))));
+    let ask = ask(PayHow::FormAndKeep { customer });
+    assert_eq!(done(block_on(stripe.start(&ask))).shown, Shown::NeedsClient);
+}
+
+/// Turns every page of the balance.
+fn all_moves(scene: &Scene) -> Vec<MoneyMove> {
+    let now = scene.clock.now();
+    let mut ask = MovesAsk {
+        from: now.saturating_sub(SignedDuration::from_hours(1)).unwrap(),
+        until: now.saturating_add(SignedDuration::from_hours(1)).unwrap(),
+        after: None,
+    };
+    let mut all = Vec::new();
+    loop {
+        let page = block_on(scene.stripe.moves(&ask)).unwrap();
+        all.extend(page.moves);
+        match page.next {
+            Some(next) => ask.after = Some(next),
+            None => return all,
+        }
+    }
+}
+
+#[test]
+fn everything_that_moved_in_the_balance_is_read_once() {
+    let scene = scene(&[]);
+    let paid = done(block_on(scene.stripe.start(&saved(GOOD_CARD)))).payment;
+    let refund = RefundAsk {
+        refund: Id::example(1),
+        payment: paid.clone(),
+        amount: Cents::new(500).unwrap(),
+    };
+    done(block_on(scene.stripe.refund(&refund)));
+    scene.fake.disputes("pi_000", -2_000);
+    // The first second of 8 January 2027.
+    scene.fake.pays_out(1_000, 1_799_366_400);
+    scene.fake.invents("moon_tax");
+    let seen = all_moves(&scene);
+    let facts = seen.iter().map(|one| {
+        let fees = (one.processing_fee.get(), one.platform_fee.get());
+        (one.what.clone(), one.money.amount.get(), fees)
+    });
+    let payout = Moved::Payout {
+        payout: "po_1".parse().unwrap(),
+        arrives_on: "2027-01-08".parse().unwrap(),
+    };
+    let expected = [
+        (Moved::Other(SafeCode::read("moon_tax")), -1, (0, 0)),
+        (payout, -1_000, (0, 0)),
+        (Moved::Dispute(Some(paid.clone())), -2_000, (1_500, 0)),
+        (Moved::Refund(Some(paid.clone())), -500, (0, 0)),
+        (Moved::Payment(Some(paid)), 2_500, (50, 9)),
+    ];
+    assert_eq!(facts.collect::<Vec<_>>(), expected);
 }
 
 fn look(reply: Reply) -> Result<PaymentSeen, ServiceFault> {
