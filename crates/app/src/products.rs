@@ -8,7 +8,7 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::products::{
     ArchiveProduct, ChangeProduct, CoverageLine, CreateProduct, ForSale, Offer, PriceInfo,
-    ProductCopy, ProductCreated, ProductInfo, Products,
+    ProductCopy, ProductCreated, ProductInfo, Products, Seller,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{CourseRun, Id, Merchant, Product, Studio, TaxRate as TaxRateKind};
@@ -80,7 +80,15 @@ impl Query for ListProducts {
         for row in repos.products().all()? {
             items.push(info(row, &merchants, &prices, ask.now)?);
         }
-        Ok(Products { items })
+        let sellers = merchants.into_iter().map(|one| Seller {
+            merchant_id: one.id,
+            name: one.name,
+            currency: one.currency.to_string(),
+        });
+        Ok(Products {
+            items,
+            sellers: sellers.collect(),
+        })
     }
 }
 

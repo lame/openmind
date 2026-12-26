@@ -7,15 +7,18 @@ import { Failed } from './form.tsx';
 /** What was read, or why it is not there yet. */
 export function Shown<T>({
   reading,
+  isQuiet = false,
   children,
 }: {
   reading: Reading<T>;
+  /** For what is often empty: nothing is shown until it is there. */
+  isQuiet?: boolean;
   children: (value: T) => ReactNode;
 }) {
   const messages = useMessages();
   const { outcome, again } = reading;
   if (outcome === undefined) {
-    return <p role="status">{messages.loading}</p>;
+    return isQuiet ? null : <p role="status">{messages.loading}</p>;
   }
   if (outcome.type === 'ok') {
     return children(outcome.value);

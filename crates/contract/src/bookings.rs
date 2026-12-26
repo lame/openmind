@@ -91,6 +91,9 @@ pub struct BookingOptions {
     pub cancel_until: Timestamp,
     /// Whether a later cancel still uses up the visit.
     pub late_cancel_costs_visit: bool,
+    /// Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the
+    /// time in which a cancel is not free any more, they are asked first.
+    pub waitlist_books: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -174,10 +177,15 @@ pub struct Visit {
     #[schemars(with = "Option<String>")]
     pub kept_until: Option<Timestamp>,
     pub payment: Payment,
-    /// The studio cancelled it.
+    /// Set while a visit of a standing time is not due yet: from then on it is taken from a pass.
+    #[schemars(with = "Option<String>")]
+    pub paid_from: Option<Timestamp>,
+    /// The studio cancelled it. A private session that the client cancelled is not.
     pub session_cancelled: bool,
     #[schemars(with = "String")]
     pub cancel_until: Timestamp,
+    /// It is a private session that the client can still take to another free time.
+    pub can_move: bool,
     /// Set when it is at the client's place.
     pub client_place_id: Option<Id<ClientPlace>>,
 }
@@ -278,6 +286,9 @@ pub struct RosterLine {
     pub attendance: Attendance,
     pub state: BookingState,
     pub payment: Payment,
+    /// Set while a visit of a standing time is not due yet: from then on it is taken from a pass.
+    #[schemars(with = "Option<String>")]
+    pub paid_from: Option<Timestamp>,
     /// They have been to nothing here before.
     pub first_visit: bool,
     /// They have yet to fill in a form, such as the waiver. Said of nobody once the session is over.

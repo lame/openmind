@@ -1,0 +1,195 @@
+import { Link } from '@tanstack/react-router';
+import type { Schemas } from '../../api/client.ts';
+import { useRead } from '../../api/hooks.ts';
+import { useMessages } from '../../i18n/context.ts';
+import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { useClock } from '../../parts/clock.ts';
+import { type Entry, Known } from '../../parts/known.tsx';
+import { Shown } from '../../parts/shown.tsx';
+import { usePlatform } from '../../platform/platform.ts';
+import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
+import { ForWhom } from '../../parts/for-whom.tsx';
+import { FormsOf } from './forms.tsx';
+import { MoveIt } from './move-it.tsx';
+import { useOptionNames } from './options.ts';
+import { usePassText } from '../../parts/passes.ts';
+import { RemindersOf } from './reminders.tsx';
+import { RequestsOf } from './requests.tsx';
+import { StandingOf } from './standing.tsx';
+import { useInstructors } from '../../parts/instructors.ts';
+
+type Visit = Schemas['Visit'];
+
+/** All that someone has booked, and what they can still do about it. */
+export function VisitsPage({ entry }: { entry: Entry }) {
+  const texts = useMessages().bookingPage;
+  return (
+    <Page title={texts.title}>
+      <Known entry={entry} why={texts.signInToSee}>
+        {(me) => (
+          <ForWhom me={me}>
+            {(person) => (
+              <div key={person}>
+                <FormsOf person={person} />
+                <RequestsOf person={person} />
+                <VisitsOf person={person} />
+                <StandingOf person={person} />
+                <PassesOf person={person} />
+                <RemindersOf person={person} />
+              </div>
+            )}
+          </ForWhom>
+        )}
+      </Known>
+    </Page>
+  );
+}
+
+function VisitsOf({ person }: { person: string }) {
+  const texts = useMessages().bookingPage;
+  return (
+    <Shown reading={useRead('/api/v1/me/bookings', { person_id: person })}>
+      {({ coming, past }) => (
+        <>
+          <Section title={texts.coming}>
+            <List>
+              {coming.map((visit) => (
+                <Coming key={visit.booking_id} visit={visit} person={person} />
+              ))}
+            </List>
+            {coming.length === 0 && (
+              <p>
+                {texts.nothingComing} <Link to="/">{texts.toSchedule}</Link>
+              </p>
+            )}
+          </Section>
+          {past.length > 0 && (
+            <Section title={texts.past}>
+              <List>
+                {past.map((visit) => (
+                  <Item key={visit.booking_id}>
+                    <About visit={visit} />
+                  </Item>
+                ))}
+              </List>
+            </Section>
+          )}
+        </>
+      )}
+    </Shown>
+  );
+}
+
+function About({ visit }: { visit: Visit }) {
+  const texts = useMessages().bookingPage;
+  const { momentIn } = useClock();
+  const nameOf = useOptionNames();
+  const instructor = useInstructors()(visit.instructor_id);
+  const { state, kept_until, paid_from, time_zone } = visit;
+  const facts = [
+    visit.session_cancelled ? texts.offByStudio : texts.states[state],
+    instructor && texts.withName(instructor),
+    visit.attendance === 'online' && texts.online,
+    visit.payment === 'open' && paid_from == null && texts.toPay,
+  ];
+  return (
+    <>
+      <strong>{nameOf(visit)}</strong>
+      <div>{momentIn(time_zone, visit.when.starts_at)}</div>
+      <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      {paid_from != null && <Note>{texts.paidFrom(momentIn(time_zone, paid_from))}</Note>}
+      {kept_until != null && state === 'offered' && (
+        <Note>{texts.keptUntil(momentIn(time_zone, kept_until))}</Note>
+      )}
+    </>
+  );
+}
+
+function Coming({ visit, person }: { visit: Visit; person: string }) {
+  const texts = useMessages().bookingPage;
+  const { state, session_id, attendance } = visit;
+  return (
+    <Item
+      actions={
+        !visit.session_cancelled && (
+          <>
+            {state === 'offered' && (
+              <ActButton
+                path="/api/v1/bookings/create"
+                input={{ session_id, person_id: person, attendance, pass_id: null, wait: false }}
+              >
+                {texts.takePlace}
+              </ActButton>
+            )}
+            {visit.can_move && <MoveIt visit={visit} />}
+            <Cancel visit={visit} />
+          </>
+        )
+      }
+    >
+      <About visit={visit} />
+    </Item>
+  );
+}
+
+function Cancel({ visit }: { visit: Visit }) {
+  const messages = useMessages();
+  const texts = messages.bookingPage;
+  const nameOf = useOptionNames();
+  const { now } = usePlatform();
+  const { momentIn } = useClock();
+  const { booking_id, state } = visit;
+  const label =
+    state === 'waitlisted' ? texts.leaveLine : state === 'offered' ? texts.sayNo : texts.cancelIt;
+  const isFree = now() <= new Date(visit.cancel_until);
+  return (
+    <OpenForm label={label} said={`${label}: ${nameOf(visit)}`} title={nameOf(visit)}>
+      {(close) => (
+        <ActForm
+          path="/api/v1/bookings/cancel"
+          submit={label}
+          read={() => ({ booking_id })}
+          onDone={close}
+          more={
+            <Button quiet onPress={close}>
+              {messages.close}
+            </Button>
+          }
+        >
+          {state === 'booked' && (
+            <p>
+              {isFree
+                ? texts.freeNow(momentIn(visit.time_zone, visit.cancel_until))
+                : texts.lateNow}
+            </p>
+          )}
+        </ActForm>
+      )}
+    </OpenForm>
+  );
+}
+
+function PassesOf({ person }: { person: string }) {
+  const texts = useMessages().bookingPage;
+  const passText = usePassText();
+  return (
+    <Section title={texts.passes}>
+      <Shown reading={useRead('/api/v1/me/passes', { person_id: person })}>
+        {({ items }) =>
+          items.length === 0 ? (
+            <p>{texts.noPasses}</p>
+          ) : (
+            <List>
+              {items.map((pass) => (
+                <Item key={pass.pass_id}>
+                  {passText(pass)}
+                  {pass.state !== 'active' && <Note>{texts.passStates[pass.state]}</Note>}
+                </Item>
+              ))}
+            </List>
+          )
+        }
+      </Shown>
+    </Section>
+  );
+}

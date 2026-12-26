@@ -16,6 +16,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::plan::{clock, setting};
+use crate::version::{check_unchanged, version_of};
 
 const MOST_LINES: usize = 500;
 
@@ -56,6 +57,19 @@ fn told(line: &OpenLine) -> OpenHours {
     }
 }
 
+fn hours_now(
+    person: &Id<Person>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+) -> Result<Vec<OpenHours>, Stop> {
+    let hours = repos.appointments().hours(person, studio)?;
+    Ok(hours.0.iter().map(told).collect())
+}
+
+fn rules_now(person: &Id<Person>, repos: &dyn Repos) -> Result<TimeRules, Stop> {
+    Ok(repos.appointments().time_rules(person)?.unwrap_or_default())
+}
+
 impl Query for GetBookableHours {
     type Answer = BookableHours;
     const FACTS: Facts = Facts {
@@ -81,13 +95,13 @@ impl Query for GetBookableHours {
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<BookableHours, Stop> {
         check_works_there(&self.studio_id, &self.person_id, repos)?;
-        let hours = repos
-            .appointments()
-            .hours(&self.person_id, &self.studio_id)?;
-        let rules = repos.appointments().time_rules(&self.person_id)?;
+        let hours = hours_now(&self.person_id, &self.studio_id, repos)?;
+        let rules = rules_now(&self.person_id, repos)?;
         Ok(BookableHours {
-            hours: hours.0.iter().map(told).collect(),
-            rules: rules.unwrap_or_default(),
+            hours_version: version_of(&hours)?,
+            hours,
+            rules_version: version_of(&rules)?,
+            rules,
         })
     }
 }
@@ -148,6 +162,7 @@ impl Command for SetBookableHours {
             studio_id: Id::example(1),
             person_id: Id::example(1),
             hours: vec![hours],
+            version: 1,
         }
     }
 
@@ -169,6 +184,8 @@ impl Command for SetBookableHours {
         });
         let hours = OpenTimes(lines.collect());
         form.finish()?;
+        let now = hours_now(&self.person_id, &self.studio_id, repos)?;
+        check_unchanged(&now, self.version)?;
         repos
             .appointments()
             .set_hours(&self.person_id, &self.studio_id, &hours)?;
@@ -193,6 +210,7 @@ impl Command for SetTimeRules {
             studio_id: Id::example(1),
             person_id: Id::example(1),
             rules: TimeRules::default(),
+            version: 1,
         }
     }
 
@@ -205,6 +223,7 @@ impl Command for SetTimeRules {
         if let Some(field) = self.rules.wrong_field() {
             return Err(Refusal::wrong(&format!("rules.{field}")).into());
         }
+        check_unchanged(&rules_now(&self.person_id, repos)?, self.version)?;
         repos
             .appointments()
             .set_time_rules(&self.person_id, &self.rules)?;

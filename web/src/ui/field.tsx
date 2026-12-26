@@ -158,11 +158,13 @@ export function Choices({
   kind,
   chosen,
   choices,
+  onPick,
   ...facts
 }: FieldFacts & {
   readonly kind: 'one' | 'any';
   readonly chosen: readonly string[];
   readonly choices: readonly Choice[];
+  readonly onPick?: (value: string) => void;
 }) {
   return (
     <fieldset className={style['field']}>
@@ -176,6 +178,7 @@ export function Choices({
               name={facts.name}
               value={value}
               defaultChecked={chosen.includes(value)}
+              onChange={() => onPick?.(value)}
             />
             {label}
           </label>

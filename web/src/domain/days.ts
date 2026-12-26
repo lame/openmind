@@ -95,3 +95,9 @@ export const momentText = (moment: string, language: string): string =>
   new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(moment),
   );
+
+/** Day and time on the clock of the studio, such as "Friday, January 8, 6:00 AM". */
+export function clockText(zone: string, moment: string, language: string): string {
+  const { day, time } = onClock(zone, moment);
+  return `${dayText(day, language)}, ${timeText(time, language)}`;
+}

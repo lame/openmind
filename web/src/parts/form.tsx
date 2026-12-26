@@ -16,16 +16,23 @@ export function Failed({ failure }: { failure: Failure | undefined }) {
   return failure === undefined ? null : <Alert>{explain(failure, language)}</Alert>;
 }
 
-function useWrong(failure: Failure | undefined): ReadonlyMap<string, string> {
+type Marks = Readonly<Record<string, readonly string[]>>;
+
+function useWrong(failure: Failure | undefined, marks: Marks): ReadonlyMap<string, string> {
   const messages = useMessages();
   const fields = failure?.type === 'problem' ? (failure.problem.fields ?? []) : [];
-  return new Map(fields.map(({ field, code }) => [field, messages.wrongFields[code]]));
+  return new Map(
+    fields.flatMap(({ field, code }) =>
+      (marks[field] ?? [field]).map((name) => [name, messages.wrongFields[code]] as const),
+    ),
+  );
 }
 
 /** A form that sends one action. Its fields have the names that the server uses. */
 export function Form({
   acting,
   submit,
+  marks = {},
   onSend,
   onTyped,
   more,
@@ -33,6 +40,8 @@ export function Form({
 }: {
   acting: Pick<Acting<ActPath>, 'busy' | 'failure'>;
   submit: string;
+  /** The fields that stand for one of the server's, where the names differ. */
+  marks?: Marks | undefined;
   onSend: (typed: Typed) => void;
   /** Someone began to change it. */
   onTyped?: (() => void) | undefined;
@@ -40,7 +49,7 @@ export function Form({
   more?: ReactNode;
   children: ReactNode;
 }) {
-  const wrong = useWrong(acting.failure);
+  const wrong = useWrong(acting.failure, marks);
   return (
     <form
       noValidate

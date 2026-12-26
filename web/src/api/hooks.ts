@@ -31,6 +31,16 @@ export function useRead<Path extends ReadPath>(
   return useKept([path, ...input], () => api.read(path, ...input));
 }
 
+/** The same, but only while it is wanted, such as once someone has signed in. */
+export function useReadIf<Path extends ReadPath>(
+  isWanted: boolean,
+  path: Path,
+  ...input: ReadInput<Path>
+): Reading<ReadAnswer<Path>> {
+  const api = useApi();
+  return useKept([path, ...input], () => api.read(path, ...input), isWanted);
+}
+
 /** What was read before someone came in or went out. */
 const fromBefore = new WeakSet<object>();
 
@@ -54,10 +64,15 @@ function canStay(queries: QueryClient, key: readonly unknown[]): boolean {
  * What was read stays while the server can't be reached. An open form would close otherwise, with
  * all that was typed.
  */
-function useKept<T>(key: readonly unknown[], read: () => Promise<Outcome<T>>): Reading<T> {
+function useKept<T>(
+  key: readonly unknown[],
+  read: () => Promise<Outcome<T>>,
+  isWanted = true,
+): Reading<T> {
   const queries = useQueryClient();
   const { data, isError, refetch } = useQuery({
     queryKey: key,
+    enabled: isWanted,
     // Each answer is a new object, so that `fromBefore` knows which came after a sign-in.
     structuralSharing: false,
     queryFn: async () => {

@@ -148,7 +148,7 @@ fn contact(row: ContactRow) -> Contact {
     }
 }
 
-fn guardianship(row: GuardianRow, of: &Id<Person>) -> Guardianship {
+pub(crate) fn guardianship(row: GuardianRow, of: &Id<Person>) -> Guardianship {
     Guardianship {
         person_id: if row.guardian == *of {
             row.dependent

@@ -92,6 +92,8 @@ pub struct AppointmentOptionCreated {
 pub struct ChangeAppointmentOption {
     pub appointment_option_id: Id<AppointmentOption>,
     pub option: OptionPlan,
+    /// As it was read. A change by someone else meanwhile is refused, not undone.
+    pub version: u32,
 }
 
 /// It can no longer be booked. What is booked stays.
@@ -110,6 +112,8 @@ pub struct OfficeOptions {
 pub struct OfficeOption {
     pub appointment_option_id: Id<AppointmentOption>,
     pub option: OptionPlan,
+    /// To send with the next change. It differs once anything in it does.
+    pub version: u32,
 }
 
 /// What clients can book or ask for.
@@ -182,7 +186,11 @@ pub struct GetBookableHours {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BookableHours {
     pub hours: Vec<OpenHours>,
+    /// To send when the hours are set. It differs once any of them does.
+    pub hours_version: u32,
     pub rules: TimeRules,
+    /// To send when the rules are set.
+    pub rules_version: u32,
 }
 
 /// Replaces all hours of one person in one studio.
@@ -193,6 +201,8 @@ pub struct SetBookableHours {
     pub person_id: Id<Person>,
     #[schemars(length(max = 500))]
     pub hours: Vec<OpenHours>,
+    /// The `hours_version` as it was read. A change by someone else meanwhile is refused, not undone.
+    pub version: u32,
 }
 
 /// Replaces how one person wants to be booked. It counts in every studio.
@@ -202,6 +212,8 @@ pub struct SetTimeRules {
     pub studio_id: Id<Studio>,
     pub person_id: Id<Person>,
     pub rules: TimeRules,
+    /// The `rules_version` as it was read.
+    pub version: u32,
 }
 
 /// The times that are free for a private session.
@@ -223,6 +235,10 @@ pub struct ListFreeTimes {
     /// Where, if the option is held at the client's place. One of the client's own places.
     #[serde(default)]
     pub client_place_id: Option<Id<ClientPlace>>,
+    /// A private session of theirs that is to be moved. It stays with whoever it is with, and where
+    /// it is, and its own time counts as free.
+    #[serde(default)]
+    pub moving: Option<Id<Booking>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
