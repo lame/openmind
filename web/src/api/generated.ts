@@ -1800,6 +1800,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/desk/bill/let-go": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let go of a bill
+         * @description Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.
+         */
+        readonly post: operations["let_bill_go"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/desk/book": {
         readonly parameters: {
             readonly query?: never;
@@ -1928,8 +1948,8 @@ export interface paths {
             readonly cookie?: never;
         };
         /**
-         * What members owe
-         * @description The bills of memberships of a studio that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.
+         * Open bills
+         * @description The bills of a studio for memberships and private sessions that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.
          */
         readonly get: operations["list_owed"];
         readonly put?: never;
@@ -2111,7 +2131,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay with a pass
-         * @description Takes the visit of a booking that is still to be paid from a pass of the client.
+         * @description Takes the visit of a booking that is still to be paid from a pass of the client. If there is a bill for it, nobody has to pay that any more, and a deposit goes back.
          */
         readonly post: operations["use_pass"];
         readonly delete?: never;
@@ -3780,6 +3800,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/bills": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My open bills
+         * @description What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
+         */
+        readonly get: operations["list_my_bills"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/bookings": {
         readonly parameters: {
             readonly query?: never;
@@ -4030,8 +4070,8 @@ export interface paths {
         readonly get?: never;
         readonly put?: never;
         /**
-         * Pay a bill of a membership
-         * @description Begins to pay what the caller owes for a period of a membership, by card. Go on with it as with a checkout. The page must say that the card is kept, and that the membership is charged to it from now on.
+         * Pay a bill
+         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
          */
         readonly post: operations["pay_my_bill"];
         readonly delete?: never;
@@ -7290,12 +7330,19 @@ export interface components {
             };
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
+            /** @description For `deposit`: what is paid when it is booked, and when it is lost. */
+            readonly deposit?: components["schemas"]["Deposit"] | null;
             readonly held_at: components["schemas"]["HeldAt"];
             /** @description Those that the company shows. */
             readonly instructors: readonly components["schemas"]["OptionInstructor"][];
             /** Format: uint32 */
             readonly minutes: number;
             readonly paid: components["schemas"]["PaidWhen"];
+            /**
+             * Format: uint16
+             * @description For `invoice`: how many days there are to pay the bill.
+             */
+            readonly pay_days?: number | null;
             /** Format: uint16 */
             readonly people_max: number;
             /** @description What everyone pays now for the whole session. */
@@ -7495,6 +7542,11 @@ export interface components {
             readonly items: readonly components["schemas"]["BackupInfo"][];
         };
         readonly BackupState: ("copying" | "failed") | "checked" | "expired";
+        readonly Bill: {
+            /** @description Whether it can be paid by card now. Otherwise at the studio. */
+            readonly by_card: boolean;
+            readonly order: components["schemas"]["OrderInfo"];
+        };
         readonly BillingInterval: {
             /** Format: uint8 */
             readonly count: number;
@@ -7510,6 +7562,9 @@ export interface components {
             readonly count: number;
             /** @constant */
             readonly type: "years";
+        };
+        readonly Bills: {
+            readonly items: readonly components["schemas"]["Bill"][];
         };
         readonly Board: {
             /** @description In their order. */
@@ -9036,6 +9091,14 @@ export interface components {
         readonly DecimalSign: "point" | "comma";
         /** @description Where people take part. */
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
+        /** @description What is paid when it is booked. Whoever cancels in time gets it back. */
+        readonly Deposit: {
+            /** @description If the session costs less, that is all there is to pay. */
+            readonly amount: number;
+            readonly kept: components["schemas"]["DepositKept"];
+        };
+        /** @description What happens to a deposit when the client cancels late or does not come. */
+        readonly DepositKept: "late_or_no_show" | "never";
         readonly DeskPayment: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -9959,6 +10022,10 @@ export interface components {
         };
         /** @description When a membership is over. */
         readonly LeaveWhen: "today" | "as_agreed" | "paid_days_over";
+        /** @description Lets go of the bill of a private session that nobody paid. */
+        readonly LetBillGo: {
+            readonly order_id: string;
+        };
         /** @description The level that counts for someone today. */
         readonly LevelNow: {
             readonly client_level_id: string;
@@ -10524,10 +10591,21 @@ export interface components {
             readonly copy: {
                 readonly [key: string]: components["schemas"]["OptionCopy"];
             };
+            /**
+             * @description Only for `deposit`, and needed there.
+             * @default null
+             */
+            readonly deposit: components["schemas"]["Deposit"] | null;
             readonly held_at: components["schemas"]["HeldAt"];
             /** Format: uint32 */
             readonly minutes: number;
             readonly paid: components["schemas"]["PaidWhen"];
+            /**
+             * Format: uint16
+             * @description How many days someone has to pay the bill. Only for `invoice`, and needed there.
+             * @default null
+             */
+            readonly pay_days: number | null;
             /**
              * Format: uint16
              * @description How many the client can bring, and the client too.
@@ -10588,8 +10666,12 @@ export interface components {
             readonly number: number;
             readonly order_id: string;
             readonly paid_at?: string | null;
+            /** @description The last day to pay a bill. */
+            readonly pay_by?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
             readonly refunds: readonly components["schemas"]["RefundInfo"][];
+            /** @description When the private session begins that it is the bill of. */
+            readonly session_at?: string | null;
             readonly state: components["schemas"]["OrderState"];
             readonly studio_id: string;
             /** @description Whole cents: 1999 is 19.99 */
@@ -10674,7 +10756,7 @@ export interface components {
             readonly given_name: string;
         };
         /** @description When it is paid. */
-        readonly PaidWhen: "at_booking" | "after";
+        readonly PaidWhen: "at_booking" | "deposit" | "after" | "invoice";
         readonly Param: number | string;
         readonly PassChoice: {
             readonly pass: components["schemas"]["PassInfo"];
@@ -10812,7 +10894,7 @@ export interface components {
             readonly state: components["schemas"]["WeekState"];
             readonly task?: string | null;
         };
-        readonly Payment: ("pass" | "order") | "open" | "not_needed";
+        readonly Payment: ("pass" | "order") | "deposit" | "bill" | "open" | "not_needed";
         /** @description Why no money came. */
         readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back";
         readonly PaymentInfo: {
@@ -13924,9 +14006,11 @@ export interface operations {
                  *             "summary": "One hour, just for you."
                  *           }
                  *         },
+                 *         "deposit": null,
                  *         "held_at": "studio",
                  *         "minutes": 60,
                  *         "paid": "at_booking",
+                 *         "pay_days": null,
                  *         "people_max": 1,
                  *         "position": 1,
                  *         "product_id": "prd_00000000010000000000000000",
@@ -13991,9 +14075,11 @@ export interface operations {
                  *             "summary": "One hour, just for you."
                  *           }
                  *         },
+                 *         "deposit": null,
                  *         "held_at": "studio",
                  *         "minutes": 60,
                  *         "paid": "at_booking",
+                 *         "pay_days": null,
                  *         "people_max": 1,
                  *         "position": 1,
                  *         "product_id": "prd_00000000010000000000000000",
@@ -16795,6 +16881,47 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CourseSessionAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly let_bill_go: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LetBillGo"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -20910,6 +21037,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_my_bills: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Bills"];
                 };
             };
             /** @description A problem */

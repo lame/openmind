@@ -2,6 +2,7 @@
 //! for free. So a pack is not used up in advance.
 
 use jiff::SignedDuration;
+use openmind_core::appointment::PaidWhen;
 use openmind_core::pass::Wish;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -18,8 +19,9 @@ const JOB: JobName = JobName::PayStandingTimes;
 /// Until its visit is final, it can still be paid.
 const LOOKS_BACK: SignedDuration = SignedDuration::from_hours(24);
 
-/// Takes the visit from the best pass, if this one waited for that and is not paid. Without a pass
-/// it stays as it is, and the desk sees that it is still to be paid.
+/// Takes the visit from the best pass, if this one waited for that and is not paid. That is so for a
+/// standing time, and for what is paid afterwards. Without a pass it stays as it is, and the desk
+/// sees that it is still to be paid.
 pub fn pay_now(
     row: &BookingRow,
     place: &Place,
@@ -27,7 +29,9 @@ pub fn pay_now(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let private = place.session.private.as_ref();
-    let waited = private.is_some_and(|private| private.standing.is_some());
+    let option = place.option.as_ref();
+    let waited = private.is_some_and(|private| private.standing.is_some())
+        || option.is_some_and(|option| option.paid != PaidWhen::AtBooking);
     if !waited || is_paid(row, repos)? {
         return Ok(());
     }

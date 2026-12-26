@@ -49,7 +49,25 @@ pub struct FreeTime { pub slot: Slot, pub staff: Id<Person>, pub room: Option<Id
 
 **A standing time** is made four weeks ahead. For each session, the pass use or the charge happens when the cancel limit passes, not when the session is made, so a pack is not emptied in advance. The client agrees to that when the standing time starts. If no pass is left and no card may be charged, the session stays, both sides are told, and it shows as "to be paid". If a new session would meet something else, it is not made, and a task offers other times. The usual room is taken first, and another when it is not free. Whoever starts one hears on which days of the next four months it cannot be. From then on neither clients nor classes get the time, also on the days that are not made yet. Its day, time or instructor is not edited: it ends after a last day, and a new one begins. An option or a client with a standing time that goes on is not archived. A class series that was there before keeps its time, so those days are among the ones it cannot be. A new or changed series is refused if it would ever meet a standing time, however late. If the option changes its rooms, the usual room is chosen again, in the same studio. Ending one also cancels a later session that a colleague was to give. Built later: the task that offers other times, and telling both sides that nothing pays; until then a day that is not made is in the event log.
 
-**A deposit** is its own order, and the rest is a second order, made at the same time and due on the day of the session. `booking_orders` ties both to the booking. Each is paid and refunded by the normal rules. Until the session, what was paid is deferred revenue. If the client cancels late or does not come, the option says whether the deposit is kept; then the rest is void. An order with a pay-by day never runs out by itself. **After the session** and **invoice** make the order when the session is finished. A saved card is charged only if the client agreed to that when booking. An unpaid invoice gets reminders, and policy says whether more can be booked.
+**A deposit** is its own order, for the amount that the option says, or for the price if that is less. `booking_orders` ties it to the booking. It is owed from the booking on, and an email asks for it. Like a bill, it gives a pass that the booking uses, so what was paid is deferred revenue until the session.
+
+- **The rest** is a second order, made when the client is checked in, or when the visit is settled if nobody marked them as missing. The desk can take it at once. The email waits until the day after. It is income at once, because the session took place. If the check-in is undone, it is no longer owed.
+- **A deposit that nobody paid** becomes one bill for the whole price once they came.
+- **Cancelled in time, or by the studio:** the deposit goes back by itself, to the card, or as credit if it was paid in another way.
+- **Cancelled late, or missed:** the option says whether the deposit is kept. That decides, and not the studio's rule for passes. There is no rest then. When the desk lets it pass, the deposit goes back after all.
+- **A pass can still pay.** Then the deposit goes back. Whoever booked with a pass owes none, and a standing time asks for none: each of its sessions is billed after it.
+- **For now only staff can book with a deposit.** A client who books needs the time to be kept while they pay, which comes with the website part.
+
+**After the session** and **invoice** make a bill, which is an order with a pay-by day. It is made when the visit is settled, a day after the session, if the price is above zero and no pass can pay. A pass that came after the booking is used first, so nobody who has one gets a bill. "After" is to be paid on that same day, an invoice up to 90 days later, as the option says.
+
+- The bill gives a pass with the session's visits, and the booking uses it at once. So the income, the tax, the instructor's pay and the count of the books follow the same rules as everything else, and what is open is in `receivable`.
+- The price is that of the moment of booking, with the instructor's own if there is one. If it had no price then, that of the day of the bill counts. The desk can take the client's credit for it.
+- Whoever pays for a child gets the bill. The person who came gets it otherwise.
+- A session that nobody came to, or that was cancelled late, is billed if the studio's rules keep the visit. After a late cancel the first email waits a day, so the desk can let it pass before anybody hears of it.
+- An email goes out with the bill, then one and eight days after its last day, until it is paid. The client pays by card on their own page, or at the desk.
+- Staff who may change passes can let go of a bill: nobody has to pay it, and it is no income. The same happens by itself when the visit is given back, because the desk forgave it or the session was cancelled. A pass can also pay for it afterwards; then the bill goes away.
+
+Built later: charging a saved card by itself, once the client can agree to that when booking, and a rule for whether someone who owes can book more.
 
 ## Moving and cancelling
 

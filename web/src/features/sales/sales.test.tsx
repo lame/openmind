@@ -372,3 +372,27 @@ it('still shows the sales of a studio that has closed, and sells nothing there',
   open('/sell', closed);
   expect(await screen.findByText(/no open studio where you can do this/)).toBeTruthy();
 });
+
+it('lets go of the bill of a session, for who may', async () => {
+  const bill: Schemas['OrderInfo'] = {
+    ...started,
+    at_desk: false,
+    state: 'awaiting_payment',
+    session_at: '2027-01-08T14:00:00Z',
+    pay_by: '2027-01-23',
+  };
+  const path = '/api/v1/desk/bill/let-go';
+  const answers = { ...counter, [ONE]: bill, [path]: {} };
+  open('/sales/ord_1', answers);
+  expect(await screen.findByText('to be paid by January 23, 2027')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Let go of it' })).toBeNull();
+  cleanup();
+
+  const may = [...seller.permissions, { permission: 'passes.adjust' }];
+  const sent = open('/sales/ord_1', { ...answers, '/api/v1/me': { ...seller, permissions: may } });
+  await press('Let go of it');
+  await pressLast('Let go of it');
+  await waitFor(() => {
+    expect(inputs(sent, path)).toEqual([{ order_id: 'ord_1' }]);
+  });
+});
