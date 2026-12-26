@@ -99,10 +99,11 @@ pub fn let_go(mut row: CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Resul
         RefundState::Failed
     };
     repos.card_refunds().change(&row)?;
-    if is_sent || row.is_unused {
-        return Ok(());
+    match (row.is_unused, is_sent) {
+        (true, _) => Ok(()),
+        (false, true) => tell(&row, repos, ask),
+        (false, false) => undo(&row, repos, ask),
     }
-    undo(&row, repos, ask)
 }
 
 /// Something about the refunds of this payment changed. A bank may send one back long after it was

@@ -19,7 +19,7 @@ use crate::booking::Place;
 use crate::booking::later::pay_due;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
-use crate::books::check_all;
+use crate::books::check_next;
 use crate::checkout::balance::read_all;
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
@@ -101,10 +101,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     read_all(repos, ask)?;
                     after(ask.now, QUARTER)
                 }
-                JobName::CheckBooks => {
-                    check_all(repos, ask)?;
-                    after(ask.now, DAY)
-                }
+                JobName::CheckBooks => check_books(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.
@@ -199,6 +196,22 @@ fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
         QUARTER
     };
     Ok(after(ask.now, pause))
+}
+
+/// Merchant by merchant, and again the next night.
+fn check_books(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let job = JobName::CheckBooks;
+    let last = repos.jobs().cursor(job)?.filter(|last| !last.is_empty());
+    let done = check_next(last.as_deref(), repos, ask)?;
+    let cursor = done.as_ref().map_or("", Id::as_str);
+    repos.jobs().set_cursor(job, cursor, ask.now)?;
+    if done.is_some() {
+        return Ok(after(ask.now, PAUSE));
+    }
+    let company = repos.company().get()?;
+    let zone = company.map(|_| repos.company().time_zone()).transpose()?;
+    let night = zone.and_then(|zone| zone.next_night(ask.now));
+    Ok(night.unwrap_or_else(|| after(ask.now, DAY)))
 }
 
 /// Nobody's health is kept on file for longer than it is of use to them.

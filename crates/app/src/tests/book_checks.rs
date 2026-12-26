@@ -20,6 +20,18 @@ const NEVER_SOLD: &str = "SELECT coalesce(sum(value_cents), 0) AS n
     FROM entitlements JOIN merchants USING (merchant_id)
     WHERE source = 'order' AND source_id IS NULL AND merchants.state IN ('live', 'paused')";
 
+impl Office {
+    /// Also in the middle of a test.
+    pub fn books_agree(&self) {
+        let mut found = Vec::new();
+        let read = self.studio.store.look(&mut |repos| {
+            found = off(repos)?;
+            Ok(())
+        });
+        assert_eq!((read, found), (Ok(()), vec![]));
+    }
+}
+
 fn off(repos: &dyn Repos) -> Result<Vec<Mismatch>, DbFault> {
     let mut found = Vec::new();
     for row in repos.books().merchants()? {
@@ -96,4 +108,33 @@ fn what_differs_is_shown_and_left_as_it_is() {
         let over = Cents::new(300).unwrap();
         assert_eq!(checked(&office).unwrap().off, [Mismatch { part, over }]);
     }
+}
+
+#[test]
+fn each_owner_has_a_turn_and_then_the_next_night_comes() {
+    let mut office = shop();
+    office.studio.script(
+        "INSERT INTO merchants VALUES ('mer_00000000020000000000000000', 'Bay',
+           'USD', 'America/New_York', 'none', 'live', 1, 1);",
+    );
+    let counted = "SELECT count(*) AS n FROM book_checks";
+    let turn = |office: &Office| {
+        let ask = Ask {
+            now: office.now,
+            ..office.studio.ask(&Actor::Job(OwnWork::TimedJobs))
+        };
+        assert!(run_due(&office.studio.store, &ask).is_ok());
+        office.studio.count(counted)
+    };
+    let mut seen = Vec::new();
+    for _ in 0..2 {
+        seen.push(turn(&office));
+        let later = jiff::SignedDuration::from_secs(5);
+        office.now = office.now.checked_add(later).unwrap();
+    }
+    assert_eq!(seen, [1, 2]);
+    // Three at night in New York.
+    let night: jiff::Timestamp = "2027-01-06T08:00:00Z".parse().unwrap();
+    let next = "SELECT next_at AS n FROM jobs WHERE job = 'check_books'";
+    assert_eq!(office.studio.count(next), night.as_millisecond());
 }

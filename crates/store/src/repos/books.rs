@@ -77,7 +77,8 @@ impl<S: Sql> SqlRepos<'_, S> {
 }
 
 /// What each part of the books should say. A pass that is over has nothing left but the visits that
-/// are not final yet. The price of a membership is with its periods.
+/// are not final yet. The price of a membership is with its periods. A gift card that several
+/// payments paid is void once the first of them goes back, and the rest is still owed.
 const COUNTED: [(CheckedPart, &str); 5] = [
     (CheckedPart::Entries, "SELECT 0 AS n WHERE ?1 IS NOT NULL"),
     (
@@ -88,9 +89,11 @@ const COUNTED: [(CheckedPart, &str); 5] = [
     (
         CheckedPart::DeferredRevenue,
         "WITH used AS (
-           SELECT entitlement_id, sum(uses) AS uses, sum(value_cents) AS value_cents,
-             sum(iif(earned_uses.use_id IS NULL, value_cents, 0)) AS waiting_cents
-           FROM entitlement_uses LEFT JOIN earned_uses USING (use_id) GROUP BY entitlement_id)
+           SELECT entitlement_id, sum(u.uses) AS uses, sum(u.value_cents) AS value_cents,
+             sum(iif(earned_uses.use_id IS NULL, u.value_cents, 0)) AS waiting_cents
+           FROM entitlements JOIN entitlement_uses u USING (entitlement_id)
+             LEFT JOIN earned_uses USING (use_id)
+           WHERE merchant_id = ?1 AND source <> 'membership' GROUP BY entitlement_id)
          SELECT (SELECT coalesce(sum(earned_cents - amount_cents), 0)
              FROM billing_periods JOIN memberships USING (membership_id) WHERE merchant_id = ?1)
            - (SELECT coalesce(sum(coalesce(used.waiting_cents, 0)
@@ -101,8 +104,11 @@ const COUNTED: [(CheckedPart, &str); 5] = [
     ),
     (
         CheckedPart::GiftCardLiability,
-        "SELECT -coalesce(sum(amount_cents), 0) AS n FROM gift_cards
-         WHERE merchant_id = ?1 AND state = 'active'",
+        "SELECT -coalesce(sum(amount_cents - iif(state = 'void', (
+             SELECT coalesce(sum(r.amount_cents), 0)
+             FROM refund_parts JOIN refunds r USING (refund_id)
+             WHERE order_line_id = c.order_line_id AND r.state <> 'failed'), 0)), 0) AS n
+         FROM gift_cards c WHERE merchant_id = ?1 AND state IN ('active', 'void')",
     ),
     (
         CheckedPart::ClientCredit,

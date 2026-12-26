@@ -5,7 +5,7 @@ use openmind_core::books::Tender;
 use openmind_core::id::{Id, Order, Refund, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::money::{Cents, Currency};
-use openmind_core::order::{BackTo, OrderState};
+use openmind_core::order::{BackTo, Fulfilment, OrderState};
 use openmind_core::payment::RefundState;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
@@ -17,7 +17,7 @@ use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine, S
 use super::dates::day_of_year;
 use super::letters::Header;
 use super::sending::recipient;
-use super::visit::copy_in;
+use super::visit::{copy_in, full_name};
 use crate::action::Ask;
 use crate::words::Letter;
 
@@ -32,17 +32,15 @@ pub(crate) fn plan(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
-    let Some(buyer) = &order.buyer else {
-        return Ok(());
-    };
-    if order.through == SoldThrough::Import {
+    if order.buyer.is_none() || order.through == SoldThrough::Import {
         return Ok(());
     }
     let about = refund.map_or_else(|| order.id.as_str(), Id::as_str);
     let effect = NewEffect {
         id: ask.new_id()?,
         once_key: format!("receipt:{about}"),
-        lane: format!("person:{buyer}"),
+        // Of its own, so that one that fails holds up no news about a visit.
+        lane: format!("receipt:{}", order.id),
         effect: Effect::SendReceipt {
             order: order.id.clone(),
             refund: refund.cloned(),
@@ -61,6 +59,8 @@ struct Paper<'a> {
     /// Who sold it, as the studio is known and as the one who takes the money is.
     seller: String,
     day: String,
+    /// Who bought it, if that is not who reads this.
+    who: Option<String>,
 }
 
 impl Paper<'_> {
@@ -79,6 +79,15 @@ impl Paper<'_> {
     fn number(&self) -> String {
         let number = self.header.say("Number", "Número");
         format!("{number} {}", self.order.number)
+    }
+
+    /// Whose purchase it is, from whom and when.
+    fn head(&self) -> String {
+        let who = self.who.as_ref();
+        let who = who.map(|who| format!("{} {who}", self.header.say("For", "Para")));
+        let day = format!("{}, {}", self.number(), self.day);
+        let lines = who.into_iter().chain([self.seller.clone(), day]);
+        lines.collect::<Vec<_>>().join("\n")
     }
 }
 
@@ -109,6 +118,17 @@ fn sold(one: &SoldLine, paper: &Paper<'_>, studio: &Locale) -> Result<String, Db
     let line = &one.line;
     let name = copy_in(&one.name, paper.header.locale, studio);
     let name = name.map(String::as_str).unwrap_or_default();
+    let name = match line.gives {
+        Fulfilment::SignUpFee => paper.header.say(
+            &format!("Joining {name}, once"),
+            &format!("Inscripción en {name}, una sola vez"),
+        ),
+        Fulfilment::Pass
+        | Fulfilment::Membership
+        | Fulfilment::Course
+        | Fulfilment::GiftCard
+        | Fulfilment::Nothing => name.to_owned(),
+    };
     let count = match line.quantity {
         1 => String::new(),
         more => format!("{more} × "),
@@ -150,11 +170,6 @@ fn receipt(
 ) -> Result<Letter, DbFault> {
     let header = &paper.header;
     let title = header.say("Your receipt", "Tu recibo");
-    let head = [
-        title.clone(),
-        paper.seller.clone(),
-        format!("{}, {}", paper.number(), paper.day),
-    ];
     let lines = lines.iter().map(|line| sold(line, paper, studio));
     let lines: Vec<_> = lines.collect::<Result<_, _>>()?;
     let payments = payments.iter();
@@ -166,7 +181,7 @@ fn receipt(
         "En tu cuenta encuentras todo lo que compraste.",
     );
     let parts = [
-        head.join("\n"),
+        format!("{title}\n{}", paper.head()),
         lines.join("\n"),
         sums(paper)?.join("\n"),
         payments.join("\n"),
@@ -187,8 +202,8 @@ fn arrives(back: &GivenBack, tender: Tender, header: &Header<'_>) -> String {
             "Va en camino a la tarjeta con la que pagaste. Los bancos pueden tardar hasta diez días hábiles en mostrarlo.",
         ),
         Tender::Credit | Tender::GiftCard => header.say(
-            "It is your credit now, and you can spend it on whatever you buy next.",
-            "Ahora es tu crédito, y lo puedes gastar en lo próximo que compres.",
+            "It is credit now, for whatever is bought next.",
+            "Ahora es crédito para la próxima compra.",
         ),
         Tender::Cash => header.say("You got it in cash.", "Lo recibiste en efectivo."),
         Tender::Check | Tender::External => header.say(
@@ -208,7 +223,7 @@ fn given_back(paper: &Paper<'_>, back: &GivenBack, tender: Tender) -> Letter {
     let of = header.say("Of your purchase:", "De tu compra:");
     let parts = [
         format!("{title}: {amount}"),
-        format!("{of}\n{}\n{}, {}", paper.seller, paper.number(), paper.day),
+        format!("{of}\n{}", paper.head()),
         arrives(back, tender, header),
     ];
     header.letter(format!("{}: {title}, {amount}", header.company), &parts)
@@ -260,11 +275,18 @@ pub(crate) fn letter(
     let Some((seller, studio, day)) = place(&order, &reader.locale, at, repos)? else {
         return Ok(None);
     };
+    let who = if reader.person == *buyer {
+        None
+    } else {
+        let name = repos.people().name(buyer)?;
+        name.map(|name| full_name(&name, &reader.locale))
+    };
     let paper = Paper {
         order: &order,
         header: reader.header(now),
         seller,
         day,
+        who,
     };
     let payments = repos.orders().payments(&order.id)?;
     let letter = match refund {

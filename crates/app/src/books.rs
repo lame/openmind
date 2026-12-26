@@ -167,17 +167,26 @@ pub fn sums<T>(made: Result<T, BooksError>) -> Result<T, DbFault> {
     made.map_err(|_| DbFault::TooLarge)
 }
 
-/// Counts the books of everyone a second time, and keeps what differs for a person to look at.
-pub fn check_all(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+/// Counts the books of the next merchant a second time, and keeps what differs for a person to look
+/// at. One at a time, because nobody else is served meanwhile. Answers whose turn it was, or `None`
+/// if nobody comes after them.
+pub fn check_next(
+    after: Option<&str>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<Id<Merchant>>, DbFault> {
     let books = repos.books();
-    for row in books.merchants()? {
-        let Some(merchant) = KeepsBooks::check(row.id, row.zone, row.state) else {
-            continue;
-        };
-        let off = mismatches(&books.compare(merchant.id())?).map_err(|_| DbFault::TooLarge)?;
-        books.keep_check(merchant.id(), &Checked { at: ask.now, off })?;
+    let mut all = books.merchants()?.into_iter();
+    if let Some(after) = after {
+        all.by_ref().find(|row| row.id.as_str() == after);
     }
-    Ok(())
+    let mut left = all.filter_map(|row| KeepsBooks::check(row.id, row.zone, row.state));
+    let Some(merchant) = left.next() else {
+        return Ok(None);
+    };
+    let off = mismatches(&books.compare(merchant.id())?).map_err(|_| DbFault::TooLarge)?;
+    books.keep_check(merchant.id(), &Checked { at: ask.now, off })?;
+    Ok(left.next().map(|_| merchant.id().clone()))
 }
 
 /// The day to write something on: its own, or today when that month is closed.

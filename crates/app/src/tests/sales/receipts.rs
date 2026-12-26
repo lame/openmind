@@ -83,11 +83,7 @@ fn a_refund_says_where_the_money_goes() {
             "Te devolvimos dinero",
             "Lo recibiste en efectivo.",
         ),
-        (
-            BackTo::Credit,
-            "Tienes crédito nuevo",
-            "Ahora es tu crédito",
-        ),
+        (BackTo::Credit, "Tienes crédito nuevo", "Ahora es crédito"),
     ] {
         let mut till = Till::writes_to_bo("es");
         let order = till.sells(vec![line(&till.pack, 1)]);
@@ -101,6 +97,24 @@ fn a_refund_says_where_the_money_goes() {
         assert_eq!(letter.subject, format!("Harbour Yoga: {title}, $55.00"));
         assert!(letter.text.contains(end), "{}", letter.text);
     }
+}
+
+#[test]
+fn a_guardian_reads_whose_purchase_it_was() {
+    let mut till = Till::writes_to_bo("en");
+    till.office.studio.script(
+        "INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay)
+         VALUES ('per_00000000020000000000000000', 'per_00000000030000000000000000', 1, 1);",
+    );
+    let order = till.starts(&StartSale {
+        buyer_id: Some(id(CY)),
+        ..cart(vec![line(&till.mat, 1)])
+    });
+    let paid = vec![cash(order.total.get())];
+    assert!(till.pays(&order.order_id, paid).is_ok());
+    let letter = only(till.mail());
+    let head = "Hi Bo,\n\nYour receipt\nFor Cy";
+    assert!(letter.text.starts_with(head), "{}", letter.text);
 }
 
 #[test]
