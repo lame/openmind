@@ -5,9 +5,9 @@ use std::num::NonZeroU16;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{Booking, Id, Merchant, Pass, PassUse, Person};
+use openmind_core::id::{Booking, Id, Merchant, Pass, PassUse, Person, Product};
 use openmind_core::money::Cents;
-use openmind_core::pass::PassFacts;
+use openmind_core::pass::{PassFacts, PassSource, PassState};
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -51,13 +51,52 @@ pub struct UseRow {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NamedPass {
     pub facts: PassFacts,
+    pub person: Id<Person>,
+    /// Who sold it.
+    pub merchant: Id<Merchant>,
     /// By language.
     pub name: BTreeMap<String, String>,
     /// Uses it had at first. `None`: no limit.
     pub granted: Option<u32>,
 }
 
+/// A pass that begins.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewPass {
+    pub id: Id<Pass>,
+    pub person: Id<Person>,
+    pub product: Id<Product>,
+    pub merchant: Id<Merchant>,
+    pub source: PassSource,
+    /// What it comes from, such as a line of an order. One source gives one pass.
+    pub source_id: Option<String>,
+    /// `None`: no limit.
+    pub uses: Option<u32>,
+    /// What was paid for it, without tax.
+    pub value: Cents,
+    /// Both missing when it starts with its first use.
+    pub from: Option<Date>,
+    pub until: Option<Date>,
+}
+
 pub trait PassRepo {
+    fn add(&self, pass: &NewPass, at: Timestamp) -> Result<(), DbFault>;
+    /// It cost less after all, or part of its price went back.
+    fn lower_value(&self, pass: &Id<Pass>, by: Cents) -> Result<(), DbFault>;
+    fn set_state(&self, pass: &Id<Pass>, state: PassState) -> Result<(), DbFault>;
+    /// Whether a booking of a session that is not over yet uses it.
+    fn is_held(&self, pass: &Id<Pass>, now: Timestamp) -> Result<bool, DbFault>;
+    fn freeze(&self, pass: &Id<Pass>, from: Date) -> Result<(), DbFault>;
+    /// Ends the freeze that lasts, and says when it began.
+    fn unfreeze(&self, pass: &Id<Pass>, until: Date) -> Result<Option<Date>, DbFault>;
+    /// Active passes whose last day may be over: the known one, or the one that follows from the
+    /// first use. Only of merchants whose passes are ours to end.
+    fn may_be_over(
+        &self,
+        today: Date,
+        after: Option<&Id<Pass>>,
+        most: u32,
+    ) -> Result<Vec<Id<Pass>>, DbFault>;
     /// All but those that were taken back.
     fn of(&self, person: &Id<Person>) -> Result<Vec<NamedPass>, DbFault>;
     fn get(&self, pass: &Id<Pass>) -> Result<Option<NamedPass>, DbFault>;

@@ -113,8 +113,12 @@ fn a_sold_line_of_an_order_counts_too() {
            100, 0, 0, 100, '{}', 0 FROM products;",
     );
     let sold = office.studio.store.look(&mut |repos| {
-        assert!(repos.products().is_sold(&product_id)?);
-        assert!(!repos.products().is_sold(&id(9))?);
+        assert!(
+            repos
+                .products()
+                .is_sold(&product_id, Timestamp::UNIX_EPOCH)?
+        );
+        assert!(!repos.products().is_sold(&id(9), Timestamp::UNIX_EPOCH)?);
         Ok(())
     });
     assert!(sold.is_ok());

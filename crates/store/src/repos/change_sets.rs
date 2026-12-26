@@ -281,8 +281,9 @@ pub const NAMED: &[(&str, &str)] = &[
     ),
     (
         "pas",
+        // The last day tells two passes of the same kind apart.
         "SELECT trim(given_name || ' ' || family_name) || ', '
-           || json_extract(said.value, '$.name') AS name
+           || json_extract(said.value, '$.name') || coalesce(', ' || expires_on, '') AS name
          FROM entitlements JOIN people USING (person_id) JOIN products USING (product_id),
            json_each(products.copy_json) AS said
          LEFT JOIN company ON company.default_locale = said.key

@@ -59,13 +59,15 @@ pub enum Named<'a> {
 pub trait ProductRepo {
     /// In the order they were made, without the archived ones.
     fn all(&self) -> Result<Vec<ProductRow>, DbFault>;
+    /// Also of one that is archived, for what was sold before.
+    fn terms(&self, product: &Id<Product>) -> Result<Option<ProductTerms>, DbFault>;
     fn add(&self, product: &ProductRow) -> Result<(), DbFault>;
     /// Everything but the merchant and the kind. Writes only if the version is still that of the
     /// row, and adds one to it.
     fn change(&self, product: &ProductRow) -> Result<Saved, DbFault>;
     fn archive(&self, product: &Id<Product>, at: Timestamp) -> Result<(), DbFault>;
     /// Whether anyone has it.
-    fn is_sold(&self, product: &Id<Product>) -> Result<bool, DbFault>;
+    fn is_sold(&self, product: &Id<Product>, now: Timestamp) -> Result<bool, DbFault>;
     /// Whether a private service is still paid for with it.
     fn is_asked_for(&self, product: &Id<Product>) -> Result<bool, DbFault>;
     fn is_there(&self, named: Named<'_>) -> Result<bool, DbFault>;

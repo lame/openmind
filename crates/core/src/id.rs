@@ -50,6 +50,8 @@ kinds! {
     Product = "prd",
     Price = "prc",
     TaxRate = "tax",
+    Order = "ord",
+    OrderLine = "oln",
     Payment = "pay",
     Refund = "rfd",
     JournalEntry = "jrn",

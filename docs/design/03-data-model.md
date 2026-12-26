@@ -12,8 +12,8 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
-| Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses |
-| Money | orders, order_lines, payments, refunds, disputes, payouts, payment_customers, payment_methods, gift_cards, stored_value_moves |
+| Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
+| Money | orders, order_lines, payments, refunds, refund_parts, disputes, payouts, payment_customers, payment_methods, gift_cards, stored_value_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, cash_counts, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, suppressions, message_wishes, templates, campaigns, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |

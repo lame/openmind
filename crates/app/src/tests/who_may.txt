@@ -1,6 +1,11 @@
 * It is not there in this test. Some of these look at whose it is only then, so the list may
   show more here than they allow. Tests of their own cover that.
 
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: Owner Admin Manager Bookkeeper
+sign-in: again, with all factors
+agents: never
+  refund_order *
+
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
@@ -17,6 +22,17 @@ people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobod
 sign-in: usual
 agents: with ReadStudio
   list_tax_rates
+
+people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Manager FrontDesk Bookkeeper; of another: Owner Admin Manager FrontDesk Bookkeeper
+sign-in: usual
+agents: with ReadMoney
+  get_order *
+  list_client_orders
+
+people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Manager FrontDesk Bookkeeper; of another: nobody
+sign-in: usual
+agents: with ReadMoney
+  list_sales
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual
@@ -55,6 +71,12 @@ agents: with ReadStudio
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
+agents: never
+  pay_sale *
+  drop_sale *
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: usual
 agents: proposes with EditPeople
   give_client_level *
   end_client_level *
@@ -88,6 +110,11 @@ people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontD
 sign-in: usual
 agents: with more than one scope
   propose_changes
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
+sign-in: usual
+agents: never
+  start_sale
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
@@ -148,6 +175,16 @@ people: Owner Admin Manager Marketer; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with Draft
   create_channel
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: proposes with EditPeople
+  give_pass *
+  change_pass_visits *
+  set_pass_end *
+  freeze_pass *
+  unfreeze_pass *
+  end_pass *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -330,6 +367,7 @@ agents: never
   list_sessions
   end_session *
   sign_out *
+  list_my_orders
   get_access_asked
   list_grants
   end_grant *

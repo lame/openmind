@@ -854,6 +854,14 @@ CREATE TABLE earned_uses (
   at INTEGER NOT NULL
 ) STRICT;
 
+-- A pass that nobody can use for a while. It then lasts longer by these days.
+CREATE TABLE entitlement_freezes (
+  entitlement_id TEXT NOT NULL REFERENCES entitlements,
+  from_on TEXT NOT NULL,
+  until_on TEXT,                            -- NULL while it lasts
+  PRIMARY KEY (entitlement_id, from_on)
+) STRICT, WITHOUT ROWID;
+
 -- Every order that belongs to a booking: the deposit, the rest, a late fee.
 CREATE TABLE booking_orders (
   booking_id TEXT NOT NULL REFERENCES bookings,
@@ -949,6 +957,23 @@ BEGIN SELECT raise(ABORT, 'refund is more than the payment'); END;
 CREATE TRIGGER refund_of_paid BEFORE INSERT ON refunds
 WHEN (SELECT state FROM payments WHERE payment_id = NEW.payment_id) <> 'succeeded'
 BEGIN SELECT raise(ABORT, 'only a paid payment can be refunded'); END;
+
+-- What each refund took, so that the next one of the same line takes only what is left. Without a
+-- line it is the tip that went back.
+CREATE TABLE refund_parts (
+  refund_id TEXT PRIMARY KEY REFERENCES refunds,
+  order_line_id TEXT REFERENCES order_lines,
+  tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0),
+  unearned_cents INTEGER NOT NULL CHECK (unearned_cents >= 0), -- from what the client had still to get
+  earned_cents INTEGER NOT NULL CHECK (earned_cents >= 0)
+) STRICT;
+CREATE INDEX refund_parts_line ON refund_parts (order_line_id);
+CREATE INDEX refunds_payment ON refunds (payment_id);
+
+-- The desk gives up what nobody paid, lists its sales, and finds what a client got.
+CREATE INDEX orders_waiting ON orders (expires_at) WHERE state = 'open';
+CREATE INDEX orders_studio ON orders (studio_id, number) WHERE paid_at IS NOT NULL;
+CREATE INDEX order_lines_person ON order_lines (for_person_id);
 
 CREATE TABLE disputes (
   dispute_id TEXT PRIMARY KEY,
