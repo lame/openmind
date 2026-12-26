@@ -5,6 +5,7 @@ use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
 use openmind_app::agents::oauth;
 use openmind_app::before::{Services, before};
+use openmind_app::checkout::box_page;
 use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
 use openmind_app::flags::triggers;
@@ -237,6 +238,27 @@ pub fn pull(store: &dyn Store, ask: &Ask<'_>, secret: &str) -> Result<Response> 
         Ok(()) => Response::empty(),
         Err(stop) => respond(Err(failed(stop, ask))),
     }
+}
+
+/// The headers of the payment box, without the page.
+pub fn box_rules(store: &dyn Store) -> Result<Response> {
+    let policy = match box_page::content_policy(store) {
+        Ok(policy) => policy,
+        Err(fault) => {
+            worker::console_error!("payment box: {fault}");
+            return problem(ProblemCode::Unavailable);
+        }
+    };
+    let headers = Headers::new();
+    headers.set("Content-Type", "text/html; charset=utf-8")?;
+    headers.set("Content-Security-Policy", &policy)?;
+    headers.set("Permissions-Policy", box_page::PERMISSIONS)?;
+    // The website around it needs no address of ours, and Stripe wants to know the site.
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin")?;
+    headers.set("X-Content-Type-Options", "nosniff")?;
+    // A website that was taken off the list must not show it from a copy.
+    headers.set("Cache-Control", "no-store")?;
+    Ok(Response::empty()?.with_headers(headers))
 }
 
 /// Hears what another service tells us by itself. It only wants to know whether to send it again.

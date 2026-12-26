@@ -1,8 +1,9 @@
 //! How a request says who it is from, and how a browser is told to remember it.
 
-use openmind_app::action::SessionChange;
+use openmind_app::action::{AtBox, SessionChange};
 use openmind_app::sign_in::on_site;
 use openmind_core::id::{Id, Site};
+use openmind_core::secret::Secret;
 use openmind_core::site_session::RENEWED_FOR;
 use worker::{Method, Request, Result};
 
@@ -69,6 +70,23 @@ pub fn read(request: &Request) -> Result<Brought> {
     } else {
         Ok(Brought::FromElsewhere)
     }
+}
+
+/// What our payment box brings. It counts only from our own page, and only at the actions of the
+/// box, which take nothing else.
+pub fn at_box(request: &Request) -> Result<Option<AtBox>> {
+    let headers = request.headers();
+    let own = request.url()?.origin().ascii_serialization();
+    if headers.get("Origin")?.is_some_and(|origin| origin != own) {
+        return Ok(None);
+    }
+    let sent = headers.get("Authorization")?;
+    let ticket = sent.and_then(|sent| sent.strip_prefix("Ticket ").map(str::to_owned));
+    let network = headers.get("CF-Connecting-IP")?.unwrap_or_default();
+    Ok(ticket.map(|ticket| AtBox {
+        ticket: Secret::new(ticket),
+        network,
+    }))
 }
 
 fn ours(cookie: &str) -> Option<String> {

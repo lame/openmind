@@ -25,6 +25,7 @@ use openmind_testkit::stripe::{FakeStripe, Mishap};
 
 mod balance;
 mod balance_odd;
+mod boxed;
 pub mod buying;
 mod codes;
 mod courses;
@@ -32,6 +33,7 @@ mod credit;
 mod failing;
 mod gifts;
 mod giving_back;
+mod keeping;
 mod saved;
 mod unused;
 mod year;
@@ -108,22 +110,31 @@ impl Till {
         (path, input): (&str, &str),
         then: impl FnOnce(&Ask<'_>) -> Outcome,
     ) -> Outcome {
+        let actor = self.office.person(person);
+        let ask = Ask {
+            now: self.clock.now(),
+            ..self.office.studio.ask(&actor)
+        };
+        self.first_as(&ask, (path, input), then)
+    }
+
+    fn first_as(
+        &self,
+        ask: &Ask<'_>,
+        (path, input): (&str, &str),
+        then: impl FnOnce(&Ask<'_>) -> Outcome,
+    ) -> Outcome {
         let services = Services {
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &self.accounts,
         };
-        let actor = self.office.person(person);
         let store = &self.office.studio.store;
-        let ask = Ask {
-            now: self.clock.now(),
-            ..self.office.studio.ask(&actor)
-        };
-        let said = before(services, store, &ask, (path, input));
+        let said = before(services, store, ask, (path, input));
         let said = said.now_or_never().unwrap()?;
         let ask = Ask {
             outside: said.as_ref(),
-            ..ask
+            ..*ask
         };
         then(&ask)
     }

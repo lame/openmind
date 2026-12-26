@@ -40,6 +40,7 @@ export const usesPass: Schemas['BookingOptions'] = {
   cancel_until: '2027-01-05T02:30:00Z',
   late_cancel_costs_visit: true,
   waitlist_books: true,
+  offers: [],
 };
 
 export const visit: Schemas['Visit'] = {

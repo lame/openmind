@@ -15,6 +15,7 @@ import { usePlatform } from '../platform/platform.ts';
 import { Choices } from '../ui/field.tsx';
 import { Button, Dialog, Note, Row, Stack } from '../ui/page.tsx';
 import { ForWhom } from './for-whom.tsx';
+import { PayForPlace } from './offers.tsx';
 import { usePassText } from './passes.ts';
 
 type Session = Schemas['PublicSession'];
@@ -23,12 +24,14 @@ type Attendance = Schemas['Attendance'];
 
 /** One class, and how to get a place in it. */
 export function BookDialog({
+  studioId,
   session,
   timeZone,
   facts,
   entry,
   onClose,
 }: {
+  studioId: string;
   session: Session;
   timeZone: string;
   facts: readonly string[];
@@ -52,6 +55,7 @@ export function BookDialog({
                   {(attendance) => (
                     <Booking
                       key={`${person} ${attendance ?? ''}`}
+                      studioId={studioId}
                       session={session}
                       person={person}
                       attendance={attendance}
@@ -105,6 +109,7 @@ function HowToAttend({
 }
 
 interface About {
+  readonly studioId: string;
   readonly session: Session;
   readonly person: string;
   readonly attendance: Attendance | null;
@@ -141,7 +146,13 @@ function Outlook({ options, ...about }: About & { options: Options }) {
         </Place>
       );
     case 'pay_now':
-      return <p>{texts.payFirst}</p>;
+      return options.offers.length === 0 ? (
+        <p>{texts.payFirst}</p>
+      ) : (
+        <Place {...about} options={options} submit={texts.keepPlace}>
+          <p>{texts.keepWhilePaying}</p>
+        </Place>
+      );
     case 'booked':
       return <Booked {...about} options={options} />;
     case 'not_possible':
@@ -206,11 +217,19 @@ function Place({
 
 function Booked({ options, ...about }: About & { options: Options }) {
   const texts = useMessages().bookingPage;
-  const { state } = options;
+  const { state, booking_id, offers } = options;
   return (
     <>
       {state != null && <p role="status">{texts.states[state]}</p>}
       {state === 'offered' && <Place {...about} options={options} submit={texts.takePlace} />}
+      {state === 'held' && booking_id != null && (
+        <PayForPlace
+          studioId={about.studioId}
+          bookingId={booking_id}
+          person={about.person}
+          offers={offers}
+        />
+      )}
       <p>
         <Link to="/bookings">{texts.toBookings}</Link>
       </p>
