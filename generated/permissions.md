@@ -8,6 +8,14 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `set_up` | Access | `Public` | only a person | OwnPages |
 | `start_email_sign_in` | ReachesPeople | `Public` | only a person | StudioSites |
 | `finish_email_sign_in` | Change | `Public` | only a person | StudioSites |
+| `sign_in_with_password` | Change | `Public` | only a person | StudioSites |
+| `start_confirm` | Change | `SignedIn` | only a person | OwnPages |
+| `finish_second_step` | Change | `Public` | only a person | StudioSites |
+| `set_password` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `start_authenticator` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `confirm_authenticator` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `renew_recovery_codes` | Access | `Strong(SignedIn)` | only a person | OwnPages |
+| `remove_authenticator` | Access | `Strong(SignedIn)` | only a person | OwnPages |
 | `get_me` | Reads | `SignedIn` | only a person | StudioSites |
 | `update_me` | Change | `SignedIn` | only a person | StudioSites |
 | `list_sessions` | Reads | `SignedIn` | only a person | OwnPages |

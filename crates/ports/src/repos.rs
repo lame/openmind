@@ -14,11 +14,13 @@ use openmind_core::zone::Zone;
 use serde::Serialize;
 
 use crate::database::DbFault;
-use crate::effects::EffectRepo;
+use crate::effects::{EffectRepo, Notice};
 
+pub mod factors;
 pub mod people;
 pub mod sign_in;
 
+use factors::FactorRepo;
 use people::PeopleRepo;
 use sign_in::SignInRepo;
 
@@ -46,6 +48,7 @@ pub trait Repos {
     fn company(&self) -> &dyn CompanyRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
+    fn factors(&self) -> &dyn FactorRepo;
     fn people(&self) -> &dyn PeopleRepo;
     fn receipts(&self) -> &dyn ReceiptRepo;
     fn sign_in(&self) -> &dyn SignInRepo;
@@ -116,6 +119,10 @@ pub enum DomainEvent {
         person: Id<Person>,
         session: Id<AuthSession>,
     },
+    SignInWaysChanged {
+        person: Id<Person>,
+        notice: Notice,
+    },
 }
 
 impl DomainEvent {
@@ -126,7 +133,8 @@ impl DomainEvent {
             Self::PersonJoined { person }
             | Self::PersonChanged { person }
             | Self::SignedIn { person, .. }
-            | Self::SessionEnded { person, .. } => ("person", person.as_str()),
+            | Self::SessionEnded { person, .. }
+            | Self::SignInWaysChanged { person, .. } => ("person", person.as_str()),
         }
     }
 }

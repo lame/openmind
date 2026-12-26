@@ -173,6 +173,8 @@ pub trait Command: Serialize + DeserializeOwned {
     type Done: Serialize;
     const FACTS: Facts;
     const RISK: Risk;
+    /// The answer holds a secret, so no copy is kept to answer the same request a second time.
+    const SHOWN_ONCE: bool = false;
 
     /// Shown in the API description, and run by a test.
     fn example() -> Self;

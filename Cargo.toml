@@ -62,3 +62,9 @@ allow_attributes_without_reason = "deny"
 [profile.release]
 lto = true
 codegen-units = 1
+
+# A password takes real work on purpose. Without this, each one takes a second in tests.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

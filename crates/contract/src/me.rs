@@ -1,5 +1,6 @@
 //! What a person sees and changes about themselves.
 
+use crate::sign_in::SecondWay;
 use jiff::Timestamp;
 use openmind_core::access::Role;
 use openmind_core::id::{AuthSession, Id, Person, Studio};
@@ -14,6 +15,9 @@ pub struct Me {
     pub family_name: String,
     /// Empty for a client.
     pub roles: Vec<HeldRole>,
+    pub has_password: bool,
+    /// The second factors that would be asked for at the next sign-in.
+    pub second_ways: Vec<SecondWay>,
     /// Whether they may take serious steps now, such as a refund, without signing in again.
     pub strong: bool,
 }

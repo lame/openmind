@@ -19,6 +19,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod second_factor;
 mod sign_in;
 
 const KEY: &str = "a-key-of-one-press";
@@ -312,6 +313,12 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 const REFUSED: &[(&str, ProblemCode)] = &[
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
+    ("sign_in_with_password", ProblemCode::WrongPassword),
+    ("start_confirm", ProblemCode::NotFound),
+    ("finish_second_step", ProblemCode::CodeOver),
+    ("confirm_authenticator", ProblemCode::NotFound),
+    ("renew_recovery_codes", ProblemCode::NotFound),
+    ("remove_authenticator", ProblemCode::NotFound),
     ("end_session", ProblemCode::NotFound),
     ("sign_out", ProblemCode::NotFound),
 ];

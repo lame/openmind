@@ -88,6 +88,25 @@ it('sends the code by email, and the code signs in on a phone', async () => {
   expect(me.status).toBe(200);
 });
 
+it('signs in with a password, which is hashed inside the studio itself', async () => {
+  const since = performance.timeOrigin + performance.now();
+  const email = 'bea@example.com';
+  const started = await post('/auth/email/start', { email, language: 'en' });
+  const challenge_id = await textOf(started, 'challenge_id');
+  await expect.poll(() => mailSince(since)).toContain('Your code for');
+  const code = /\d{4} \d{4}/.exec(mailSince(since))?.[0];
+  const done = await post('/auth/email/finish', { challenge_id, code, client: 'ios' });
+  const token = await textOf(done, 'token');
+  const password = 'three blue teapots';
+  const bearer = { Authorization: `Bearer ${token}` };
+  expect((await post('/auth/password/set', { password }, bearer)).status).toBe(200);
+  const wrong = { email, password: 'three red teapots', client: 'web' };
+  expect((await post('/auth/password/sign-in', wrong)).status).toBe(422);
+  const right = await post('/auth/password/sign-in', { ...wrong, password });
+  expect(await right.json()).toMatchObject({ type: 'signed_in', token: null });
+  expect(right.headers.get('Set-Cookie')).toContain('__Host-openmind=');
+});
+
 it('stops a network that tries too often', async () => {
   const from = { 'CF-Connecting-IP': '192.0.2.7' };
   const tries = Array.from({ length: 40 }, () => post('/auth/email/finish', {}, from));

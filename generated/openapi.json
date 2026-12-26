@@ -23,6 +23,24 @@
         ],
         "type": "object"
       },
+      "AuthenticatorStarted": {
+        "description": "For the app. It is shown once.",
+        "properties": {
+          "address": {
+            "description": "To show as a QR code.",
+            "type": "string"
+          },
+          "secret": {
+            "description": "To type into the app by hand.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "address"
+        ],
+        "type": "object"
+      },
       "Brand": {
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
@@ -113,6 +131,19 @@
         ],
         "type": "object"
       },
+      "ConfirmAuthenticator": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "The six digits the app shows now, as proof that it works.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
       "Done": {
         "description": "Nothing more to say.",
         "type": "object"
@@ -132,12 +163,22 @@
         "type": "object"
       },
       "FieldCode": {
-        "enum": [
-          "missing",
-          "too_long",
-          "wrong_form"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "missing",
+              "too_short",
+              "too_long",
+              "wrong_form"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "well_known",
+            "description": "Among the first anyone would guess.",
+            "type": "string"
+          }
+        ]
       },
       "FieldProblem": {
         "properties": {
@@ -172,6 +213,27 @@
         "required": [
           "challenge_id",
           "code",
+          "client"
+        ],
+        "type": "object"
+      },
+      "FinishSecondStep": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/SecondProof"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "proof",
           "client"
         ],
         "type": "object"
@@ -239,6 +301,9 @@
           "given_name": {
             "type": "string"
           },
+          "has_password": {
+            "type": "boolean"
+          },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
             "type": "string"
@@ -247,6 +312,13 @@
             "description": "Empty for a client.",
             "items": {
               "$ref": "#/components/schemas/HeldRole"
+            },
+            "type": "array"
+          },
+          "second_ways": {
+            "description": "The second factors that would be asked for at the next sign-in.",
+            "items": {
+              "$ref": "#/components/schemas/SecondWay"
             },
             "type": "array"
           },
@@ -260,6 +332,8 @@
           "given_name",
           "family_name",
           "roles",
+          "has_password",
+          "second_ways",
           "strong"
         ],
         "type": "object"
@@ -298,6 +372,26 @@
             "type": "string"
           }
         ]
+      },
+      "PasswordSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/Client"
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "client"
+        ],
+        "type": "object"
       },
       "Problem": {
         "properties": {
@@ -347,7 +441,6 @@
               "wrong_fields",
               "needs_idempotency_key",
               "needs_sign_in",
-              "needs_strong_sign_in",
               "not_allowed",
               "not_found",
               "changed_meanwhile",
@@ -359,6 +452,16 @@
           {
             "const": "key_used_before",
             "description": "The key was used before, for another request.",
+            "type": "string"
+          },
+          {
+            "const": "needs_fresh_sign_in",
+            "description": "Sign in again first, because the last time is too long ago.",
+            "type": "string"
+          },
+          {
+            "const": "needs_strong_sign_in",
+            "description": "A second factor is needed, or the last time is too long ago.",
             "type": "string"
           },
           {
@@ -377,6 +480,21 @@
             "type": "string"
           },
           {
+            "const": "wrong_password",
+            "description": "The address or the password is wrong. It does not say which.",
+            "type": "string"
+          },
+          {
+            "const": "shown_once",
+            "description": "The command ran before, and its answer was shown only then.",
+            "type": "string"
+          },
+          {
+            "const": "already_there",
+            "description": "It has to be removed first.",
+            "type": "string"
+          },
+          {
             "const": "already_set_up",
             "description": "The set-up was done before, so it is closed for good.",
             "type": "string"
@@ -390,12 +508,46 @@
       },
       "Proof": {
         "description": "How a person proved who they are.",
-        "enum": [
-          "email_code",
-          "passkey",
-          "authenticator"
+        "oneOf": [
+          {
+            "enum": [
+              "email_code",
+              "password",
+              "passkey",
+              "authenticator",
+              "recovery_code"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "outside",
+            "description": "Another service, such as Google, said who they are.",
+            "type": "string"
+          }
+        ]
+      },
+      "RecoveryCodes": {
+        "description": "For the day the phone is lost. They are shown once, and each works once.",
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "codes"
         ],
-        "type": "string"
+        "type": "object"
+      },
+      "RemoveAuthenticator": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "RenewRecoveryCodes": {
+        "additionalProperties": false,
+        "type": "object"
       },
       "Role": {
         "enum": [
@@ -406,6 +558,71 @@
           "instructor",
           "bookkeeper",
           "marketer"
+        ],
+        "type": "string"
+      },
+      "SecondProof": {
+        "oneOf": [
+          {
+            "description": "The six digits the app shows now.",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "type": {
+                "const": "authenticator",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "code"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "One of the ten codes that were shown once.",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "type": {
+                "const": "recovery_code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SecondStep": {
+        "properties": {
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "ways": {
+            "description": "Any one of these will do.",
+            "items": {
+              "$ref": "#/components/schemas/SecondWay"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "ways"
+        ],
+        "type": "object"
+      },
+      "SecondWay": {
+        "enum": [
+          "authenticator",
+          "recovery_code"
         ],
         "type": "string"
       },
@@ -454,6 +671,20 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "SetPassword": {
+        "additionalProperties": false,
+        "description": "Replaces the password, or sets the first one.",
+        "properties": {
+          "password": {
+            "description": "Between 10 and 128 letters. No rules about signs, but not only digits.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
         ],
         "type": "object"
       },
@@ -507,6 +738,38 @@
         ],
         "type": "object"
       },
+      "SignInAnswer": {
+        "description": "What a right first step leads to.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SignedIn",
+            "properties": {
+              "type": {
+                "const": "signed_in",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/SecondStep",
+            "description": "The person has a second factor, and is not signed in before it was shown.",
+            "properties": {
+              "type": {
+                "const": "second_step",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "SignOut": {
         "additionalProperties": false,
         "type": "object"
@@ -533,6 +796,15 @@
           "person_id",
           "needs_name"
         ],
+        "type": "object"
+      },
+      "StartAuthenticator": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "StartConfirm": {
+        "additionalProperties": false,
+        "description": "Asks someone who is signed in for their second factor again, before a serious step.",
         "type": "object"
       },
       "StartEmailSignIn": {
@@ -632,9 +904,170 @@
         "summary": "About this instance"
       }
     },
+    "/api/v1/auth/authenticator/confirm": {
+      "post": {
+        "description": "Turns the authenticator app on as a second factor, and answers the recovery codes. Every other browser and phone is signed out.",
+        "operationId": "confirm_authenticator",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "code": "123456"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAuthenticator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Confirm my authenticator app"
+      }
+    },
+    "/api/v1/auth/authenticator/remove": {
+      "post": {
+        "description": "Turns the authenticator app off, with its recovery codes. It needs the second factor of the last 10 minutes.",
+        "operationId": "remove_authenticator",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/RemoveAuthenticator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove my authenticator app"
+      }
+    },
+    "/api/v1/auth/authenticator/start": {
+      "post": {
+        "description": "Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent.",
+        "operationId": "start_authenticator",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/StartAuthenticator"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add an authenticator app"
+      }
+    },
     "/api/v1/auth/email/finish": {
       "post": {
-        "description": "Signs in the person whose email address the code was sent to. Someone new becomes a client.",
+        "description": "Signs in the person whose email address the code was sent to. Someone new becomes a client. Someone with a second factor has to show it next.",
         "operationId": "finish_email_sign_in",
         "parameters": [
           {
@@ -669,7 +1102,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SignedIn"
+                  "$ref": "#/components/schemas/SignInAnswer"
                 }
               }
             },
@@ -743,6 +1176,284 @@
           }
         },
         "summary": "Ask for a sign-in code"
+      }
+    },
+    "/api/v1/auth/password/set": {
+      "post": {
+        "description": "Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out.",
+        "operationId": "set_password",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "password": "three blue teapots"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set my password"
+      }
+    },
+    "/api/v1/auth/password/sign-in": {
+      "post": {
+        "description": "Signs a person in. The answer does not tell whether the address or the password was wrong. Someone with a second factor has to show it next.",
+        "operationId": "sign_in_with_password",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "client": "web",
+                "email": "ana@example.com",
+                "password": "three blue teapots"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInAnswer"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign in with a password"
+      }
+    },
+    "/api/v1/auth/recovery-codes/renew": {
+      "post": {
+        "description": "Makes ten new recovery codes. The old ones no longer work.",
+        "operationId": "renew_recovery_codes",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/RenewRecoveryCodes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make new recovery codes"
+      }
+    },
+    "/api/v1/auth/second-step/finish": {
+      "post": {
+        "description": "Ends a sign-in that asked for a second step, or makes a sign-in strong again for 10 minutes.",
+        "operationId": "finish_second_step",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "challenge_id": "cha_00000000010000000000000000",
+                "client": "web",
+                "proof": {
+                  "code": "123456",
+                  "type": "authenticator"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishSecondStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Show the second factor"
+      }
+    },
+    "/api/v1/auth/second-step/start": {
+      "post": {
+        "description": "Begins the second step again for someone who is signed in, before something that needs a strong sign-in.",
+        "operationId": "start_confirm",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/StartConfirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondStep"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Show my second factor again"
       }
     },
     "/api/v1/auth/sessions": {

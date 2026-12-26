@@ -44,11 +44,19 @@ pub struct NewEmail {
     pub verified_at: Option<Timestamp>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mailbox {
+    pub email: Email,
+    /// The language they chose, if they did.
+    pub language: Option<Locale>,
+}
+
 pub trait PeopleRepo {
     fn add(&self, person: &NewPerson, at: Timestamp) -> Result<(), DbFault>;
     fn name(&self, person: &Id<Person>) -> Result<Option<PersonName>, DbFault>;
     fn rename(&self, person: &Id<Person>, name: &PersonName, at: Timestamp) -> Result<(), DbFault>;
 
+    fn mailbox(&self, person: &Id<Person>) -> Result<Option<Mailbox>, DbFault>;
     /// Its first email becomes the person's main one.
     fn add_email(&self, email: &NewEmail) -> Result<(), DbFault>;
     /// Who an address signs in: its owner, or else the first active adult who has it.

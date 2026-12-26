@@ -2,31 +2,20 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{AuthSession, Challenge, Id, Person};
-use openmind_core::sign_in::{ChallengeFacts, Used};
+use openmind_core::sign_in::{ChallengeFacts, Proof, TRIES, Used};
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::sign_in::{
     ChallengeKind, ChallengeRow, NewChallenge, NewSession, SessionRow, SignInRepo,
 };
-use serde::{Deserialize, Serialize};
 
 use super::SqlRepos;
 use crate::columns::{at, chosen, first, json, maybe_at, maybe_time, number, parsed, time, word};
 
-/// `data_json`.
-#[derive(Serialize, Deserialize)]
-struct ChallengeData {
-    v: u8,
-    sealed: Option<String>,
-    language: Option<String>,
-}
-
 fn challenge(row: &dyn Row) -> Result<ChallengeRow, DbFault> {
-    let data: ChallengeData = json(row, "data_json")?;
     let used = maybe_time(row, "used_at")?;
     Ok(ChallengeRow {
         id: parsed(row, "challenge_id")?,
-        sealed: data.sealed,
-        language: data.language,
+        data: json(row, "data_json")?,
         facts: ChallengeFacts {
             tries_left: number(row, "attempts_left")?,
             expires_at: time(row, "expires_at")?,
@@ -49,12 +38,7 @@ fn session(row: &dyn Row) -> Result<SessionRow, DbFault> {
 
 impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
     fn add_challenge(&self, new: &NewChallenge) -> Result<(), DbFault> {
-        let data = ChallengeData {
-            v: 1,
-            sealed: new.sealed.clone(),
-            language: new.language.clone(),
-        };
-        let data = serde_json::to_string(&data).map_err(|_| DbFault::TooLarge)?;
+        let data = serde_json::to_string(&new.data).map_err(|_| DbFault::TooLarge)?;
         self.0.run(
             "INSERT INTO auth_challenges
              (challenge_id, kind, subject_hash, data_json, attempts_left, expires_at)
@@ -110,6 +94,27 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
             "SELECT count(*) AS n FROM auth_challenges
              WHERE subject_hash = ? AND kind = ? AND expires_at > ?",
             &[subject_hash.into(), word(&kind)?, at(ending_after)],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
+    fn count_failed(
+        &self,
+        kind: ChallengeKind,
+        subject_hash: &str,
+        ending_after: Timestamp,
+    ) -> Result<u32, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(*) AS n FROM auth_challenges
+             WHERE subject_hash = ? AND kind = ? AND expires_at > ? AND used_at IS NULL
+               AND attempts_left < ?",
+            &[
+                subject_hash.into(),
+                word(&kind)?,
+                at(ending_after),
+                i64::from(TRIES).into(),
+            ],
             |row| number(row, "n"),
         )?;
         Ok(first(found).unwrap_or_default())
@@ -194,6 +199,33 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
         self.0.run(
             "UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE auth_session_id = ?",
             &[at(now), at(expires_at), id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn strengthen(
+        &self,
+        id: &Id<AuthSession>,
+        proof: Proof,
+        strong_until: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE auth_sessions SET strength = ?, strong_until = ? WHERE auth_session_id = ?",
+            &[word(&proof)?, at(strong_until), id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn end_other_sessions(
+        &self,
+        person: &Id<Person>,
+        keep: Option<&Id<AuthSession>>,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE auth_sessions SET revoked_at = ?
+             WHERE person_id = ? AND revoked_at IS NULL AND auth_session_id IS NOT ?",
+            &[at(now), person.as_str().into(), keep.map(Id::as_str).into()],
         )?;
         Ok(())
     }

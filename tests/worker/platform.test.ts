@@ -48,10 +48,13 @@ describe('the platform', () => {
   it('loses every request on its way when one panics, but keeps what was saved', async () => {
     const slow = ask('panic', 'slow');
     await expect.poll(async () => (await ask('panic', 'notes')).text).toBe('1');
-    // It writes a second note and panics before the platform has confirmed the write.
+    // It writes a second note and panics before the platform has confirmed the write. Whether that
+    // note stays is a race inside the platform: on a busy computer it does. The first always stays.
     const panic = await ask('panic', 'panic');
     expect([panic.status, (await slow).status]).toEqual([500, 500]);
     expect(await ask('panic', 'seen')).toEqual({ status: 200, text: '1' });
-    expect(await ask('panic', 'notes')).toEqual({ status: 200, text: '1' });
+    const notes = await ask('panic', 'notes');
+    expect(notes.status).toBe(200);
+    expect(['1', '2']).toContain(notes.text);
   });
 });

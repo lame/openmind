@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use openmind_core::id::{AuthSession, Challenge, Id, Person};
 use openmind_core::sign_in::{ChallengeFacts, Client, Proof};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
 
@@ -12,6 +12,22 @@ use crate::database::DbFault;
 pub enum ChallengeKind {
     SetUp,
     EmailCode,
+    /// Counts wrong passwords.
+    Password,
+    SecondStep,
+}
+
+/// What is needed to go on.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChallengeData {
+    /// The address a code goes to.
+    pub sealed: Option<String>,
+    pub language: Option<String>,
+    /// Who got the first step right.
+    pub person: Option<Id<Person>>,
+    /// Someone who is signed in already, and shows a second factor again.
+    pub session: Option<Id<AuthSession>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,9 +36,7 @@ pub struct NewChallenge {
     pub kind: ChallengeKind,
     /// A keyed hash of what it is about, such as an address.
     pub subject_hash: String,
-    /// Sealed. What is needed to go on.
-    pub sealed: Option<String>,
-    pub language: Option<String>,
+    pub data: ChallengeData,
     pub tries_left: u8,
     pub expires_at: Timestamp,
 }
@@ -30,8 +44,7 @@ pub struct NewChallenge {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChallengeRow {
     pub id: Id<Challenge>,
-    pub sealed: Option<String>,
-    pub language: Option<String>,
+    pub data: ChallengeData,
     pub facts: ChallengeFacts,
 }
 
@@ -77,6 +90,13 @@ pub trait SignInRepo {
         subject_hash: &str,
         ending_after: Timestamp,
     ) -> Result<u32, DbFault>;
+    /// The same, but only those with a wrong try that never ended well.
+    fn count_failed(
+        &self,
+        kind: ChallengeKind,
+        subject_hash: &str,
+        ending_after: Timestamp,
+    ) -> Result<u32, DbFault>;
     fn spend_try(&self, id: &Id<Challenge>) -> Result<(), DbFault>;
     fn use_up(&self, id: &Id<Challenge>, at: Timestamp) -> Result<(), DbFault>;
     fn forget_challenges(&self, ended_before: Timestamp) -> Result<(), DbFault>;
@@ -90,6 +110,18 @@ pub trait SignInRepo {
         id: &Id<AuthSession>,
         at: Timestamp,
         expires_at: Timestamp,
+    ) -> Result<(), DbFault>;
+    fn strengthen(
+        &self,
+        id: &Id<AuthSession>,
+        proof: Proof,
+        strong_until: Timestamp,
+    ) -> Result<(), DbFault>;
+    fn end_other_sessions(
+        &self,
+        person: &Id<Person>,
+        keep: Option<&Id<AuthSession>>,
+        at: Timestamp,
     ) -> Result<(), DbFault>;
     /// Ends a session of this person. Answers how many: none if it is not theirs.
     fn end_session(

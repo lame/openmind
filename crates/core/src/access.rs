@@ -52,10 +52,12 @@ pub struct RoleAt {
     pub at: Scope,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Strength {
     Usual,
-    /// A passkey or a code, a short time ago.
+    /// Signed in a short time ago, by one factor.
+    Fresh,
+    /// A short time ago, by all that this person must show before a serious step.
     Strong,
 }
 
@@ -107,6 +109,8 @@ pub enum Need {
     Own(Id<Person>),
     Can(Permission, Scope),
     AnyOf(Vec<Self>),
+    /// The same, and a sign-in of a short time ago. For changing how one signs in.
+    Fresh(Box<Self>),
     /// The same, and a strong sign-in. An agent can never meet it.
     Strong(Box<Self>),
 }
@@ -114,6 +118,7 @@ pub enum Need {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Denied {
     SignIn,
+    FreshSignIn,
     StrongSignIn,
     NotAllowed,
     /// The person could do it, but not through an agent.
@@ -132,7 +137,12 @@ impl Actor {
                     .any(|held| held.role.holds(*permission) && held.at.covers(scope))
             }),
             Need::AnyOf(needs) => self.meets_one(needs),
-            Need::Strong(need) => self.meets(need).and_then(|()| self.is_strong()),
+            Need::Fresh(need) => self
+                .meets(need)
+                .and_then(|()| self.is_at_least(Strength::Fresh, Denied::FreshSignIn)),
+            Need::Strong(need) => self
+                .meets(need)
+                .and_then(|()| self.is_at_least(Strength::Strong, Denied::StrongSignIn)),
         }
     }
 
@@ -160,14 +170,12 @@ impl Actor {
         Err(first.unwrap_or(Denied::NotAllowed))
     }
 
-    fn is_strong(&self) -> Result<(), Denied> {
+    fn is_at_least(&self, least: Strength, denied: Denied) -> Result<(), Denied> {
         match self {
             Self::Visitor => Err(Denied::SignIn),
             Self::Agent { .. } => Err(Denied::PersonOnly),
-            Self::Person { strength, .. } => match strength {
-                Strength::Strong => Ok(()),
-                Strength::Usual => Err(Denied::StrongSignIn),
-            },
+            Self::Person { strength, .. } if *strength >= least => Ok(()),
+            Self::Person { .. } => Err(denied),
         }
     }
 }
@@ -243,6 +251,25 @@ mod tests {
             Err(Denied::StrongSignIn)
         );
         assert_eq!(person(1, &owner, Strength::Strong).meets(&need), Ok(()));
+    }
+
+    #[test]
+    fn a_fresh_sign_in_is_less_than_a_strong_one() {
+        let fresh = Need::Fresh(Box::new(Need::SignedIn));
+        let strong = Need::Strong(Box::new(Need::SignedIn));
+        for (strength, is_fresh, is_strong) in [
+            (
+                Strength::Usual,
+                Err(Denied::FreshSignIn),
+                Err(Denied::StrongSignIn),
+            ),
+            (Strength::Fresh, Ok(()), Err(Denied::StrongSignIn)),
+            (Strength::Strong, Ok(()), Ok(())),
+        ] {
+            let person = person(1, &[], strength);
+            assert_eq!(person.meets(&fresh), is_fresh);
+            assert_eq!(person.meets(&strong), is_strong);
+        }
     }
 
     #[test]

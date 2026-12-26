@@ -1,7 +1,9 @@
 use futures_util::FutureExt;
 use jiff::SignedDuration;
 use openmind_contract::me::{Me, Sessions, SignOut};
-use openmind_contract::sign_in::{CodeSent, FinishEmailSignIn, SetUp, SignedIn, StartEmailSignIn};
+use openmind_contract::sign_in::{
+    CodeSent, FinishEmailSignIn, SetUp, SignInAnswer, StartEmailSignIn,
+};
 use openmind_core::sign_in::Client;
 use openmind_ports::ambient::Clock;
 use openmind_ports::service::FaultKind;
@@ -15,15 +17,15 @@ use crate::me::{GetMe, ListSessions};
 use crate::sign_in::caller;
 
 /// A studio with a clock and a mailbox, used only as the outside can: by requests.
-struct Desk {
-    studio: Studio,
-    clock: SetClock,
-    mail: Mailbox,
+pub struct Desk {
+    pub studio: Studio,
+    pub clock: SetClock,
+    pub mail: Mailbox,
     presses: std::cell::Cell<u32>,
 }
 
 impl Desk {
-    fn of(studio: Studio) -> Self {
+    pub fn of(studio: Studio) -> Self {
         Self {
             studio,
             clock: SetClock::at("2027-01-05T14:00:00Z".parse().unwrap()),
@@ -32,11 +34,11 @@ impl Desk {
         }
     }
 
-    fn open() -> Self {
+    pub fn open() -> Self {
         Self::of(Studio::set_up())
     }
 
-    fn with<T>(&self, token: Option<&str>, work: impl FnOnce(&Ask<'_>) -> T) -> T {
+    pub fn with<T>(&self, token: Option<&str>, work: impl FnOnce(&Ask<'_>) -> T) -> T {
         let caller = caller(&self.studio.store, token, self.clock.now()).unwrap();
         let ask = Ask {
             session: caller.session.as_ref(),
@@ -46,7 +48,7 @@ impl Desk {
         work(&ask)
     }
 
-    fn act<C: Command>(&self, token: Option<&str>, command: &C) -> Outcome {
+    pub fn act<C: Command>(&self, token: Option<&str>, command: &C) -> Outcome {
         self.presses.set(self.presses.get().saturating_add(1));
         let key = format!("press-number-{:05}", self.presses.get());
         let sent = Sent {
@@ -56,16 +58,16 @@ impl Desk {
         self.with(token, |ask| execute::<C>(&self.studio.store, ask, sent))
     }
 
-    fn read<Q: Query>(&self, token: Option<&str>) -> Outcome {
+    pub fn read<Q: Query>(&self, token: Option<&str>) -> Outcome {
         self.with(token, |ask| answer::<Q>(&self.studio.store, ask, NOTHING))
     }
 
-    fn me(&self, token: &str) -> Result<Me, Failed> {
+    pub fn me(&self, token: &str) -> Result<Me, Failed> {
         let answer = self.read::<GetMe>(Some(token))?;
         Ok(serde_json::from_str(&answer.body).unwrap())
     }
 
-    fn deliver(&self) -> Timestamp {
+    pub fn deliver(&self) -> Timestamp {
         let outside = Outside {
             store: &self.studio.store,
             clock: &self.clock,
@@ -75,7 +77,7 @@ impl Desk {
         run_due(outside).now_or_never().unwrap().unwrap()
     }
 
-    fn start(&self, email: &str) -> Result<CodeSent, Failed> {
+    pub fn start(&self, email: &str) -> Result<CodeSent, Failed> {
         let start = StartEmailSignIn {
             email: email.to_owned(),
             language: None,
@@ -85,13 +87,13 @@ impl Desk {
     }
 
     /// The code of the last email.
-    fn code(&self) -> String {
+    pub fn code(&self) -> String {
         self.deliver();
         let sent = self.mail.sent.borrow();
         sent.last().unwrap().subject.chars().take(9).collect()
     }
 
-    fn finish(&self, sent: &CodeSent, code: &str, client: Client) -> Outcome {
+    pub fn finish(&self, sent: &CodeSent, code: &str, client: Client) -> Outcome {
         let finish = FinishEmailSignIn {
             challenge_id: sent.challenge_id.clone(),
             code: code.to_owned(),
@@ -101,19 +103,22 @@ impl Desk {
     }
 
     /// Signs in on a phone and gives the token.
-    fn sign_in(&self, email: &str) -> String {
+    pub fn sign_in(&self, email: &str) -> String {
         let sent = self.start(email).unwrap();
         let answer = self.finish(&sent, &self.code(), Client::Ios).unwrap();
-        let done: SignedIn = serde_json::from_str(&answer.body).unwrap();
+        let done: SignInAnswer = serde_json::from_str(&answer.body).unwrap();
+        let SignInAnswer::SignedIn(done) = done else {
+            panic!("asked for a second step");
+        };
         done.token.unwrap().0.reveal().to_owned()
     }
 
-    fn pass(&self, minutes: i64) {
+    pub fn pass(&self, minutes: i64) {
         self.clock.pass(SignedDuration::from_mins(minutes));
     }
 }
 
-fn cookie(outcome: Outcome) -> String {
+pub fn cookie(outcome: Outcome) -> String {
     match outcome.unwrap().session {
         SessionChange::Start(secret) => secret.reveal().to_owned(),
         SessionChange::None | SessionChange::End => panic!("no cookie"),

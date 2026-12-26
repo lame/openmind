@@ -55,6 +55,12 @@ it("runs every action's example on the platform's database", async () => {
   expect(lines.filter((line) => !/^\w+ \{/.test(line))).toEqual([
     'set_up failed: AlreadySetUp',
     'finish_email_sign_in failed: CodeOver',
+    'sign_in_with_password failed: WrongPassword',
+    'start_confirm failed: NotFound',
+    'finish_second_step failed: CodeOver',
+    'confirm_authenticator failed: WrongCode',
+    'renew_recovery_codes failed: NotFound',
+    'remove_authenticator failed: NotFound',
     'end_session failed: NotFound',
     'sign_out failed: NotFound',
   ]);

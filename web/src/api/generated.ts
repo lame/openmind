@@ -20,6 +20,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/auth/authenticator/confirm": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm my authenticator app
+         * @description Turns the authenticator app on as a second factor, and answers the recovery codes. Every other browser and phone is signed out.
+         */
+        readonly post: operations["confirm_authenticator"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/authenticator/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove my authenticator app
+         * @description Turns the authenticator app off, with its recovery codes. It needs the second factor of the last 10 minutes.
+         */
+        readonly post: operations["remove_authenticator"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/authenticator/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add an authenticator app
+         * @description Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent.
+         */
+        readonly post: operations["start_authenticator"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/auth/email/finish": {
         readonly parameters: {
             readonly query?: never;
@@ -31,7 +91,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Sign in with a code
-         * @description Signs in the person whose email address the code was sent to. Someone new becomes a client.
+         * @description Signs in the person whose email address the code was sent to. Someone new becomes a client. Someone with a second factor has to show it next.
          */
         readonly post: operations["finish_email_sign_in"];
         readonly delete?: never;
@@ -54,6 +114,106 @@ export interface paths {
          * @description Sends a code to an email address. The answer does not tell whether anyone has that address.
          */
         readonly post: operations["start_email_sign_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/password/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set my password
+         * @description Sets or replaces the password of the person who asks, who must have signed in within the last 10 minutes. Every other browser and phone is signed out.
+         */
+        readonly post: operations["set_password"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/password/sign-in": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign in with a password
+         * @description Signs a person in. The answer does not tell whether the address or the password was wrong. Someone with a second factor has to show it next.
+         */
+        readonly post: operations["sign_in_with_password"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/recovery-codes/renew": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make new recovery codes
+         * @description Makes ten new recovery codes. The old ones no longer work.
+         */
+        readonly post: operations["renew_recovery_codes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/second-step/finish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Show the second factor
+         * @description Ends a sign-in that asked for a second step, or makes a sign-in strong again for 10 minutes.
+         */
+        readonly post: operations["finish_second_step"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/second-step/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Show my second factor again
+         * @description Begins the second step again for someone who is signed in, before something that needs a strong sign-in.
+         */
+        readonly post: operations["start_confirm"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -211,6 +371,13 @@ export interface components {
             /** Format: uint16 */
             readonly oldest: number;
         };
+        /** @description For the app. It is shown once. */
+        readonly AuthenticatorStarted: {
+            /** @description To show as a QR code. */
+            readonly address: string;
+            /** @description To type into the app by hand. */
+            readonly secret: string;
+        };
         /** @description How the company looks. Everything may be missing: the app has its own look. */
         readonly Brand: {
             /** @description The main colour, such as `#336699`. */
@@ -248,14 +415,17 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly ConfirmAuthenticator: {
+            /** @description The six digits the app shows now, as proof that it works. */
+            readonly code: string;
+        };
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
         /** @description Signs another browser or phone out. */
         readonly EndSession: {
             readonly session_id: string;
         };
-        /** @enum {string} */
-        readonly FieldCode: "missing" | "too_long" | "wrong_form";
+        readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known";
         readonly FieldProblem: {
             readonly code: components["schemas"]["FieldCode"];
             readonly field: string;
@@ -265,6 +435,11 @@ export interface components {
             readonly client: components["schemas"]["Client"];
             /** @description The eight digits of the email. Spaces do not matter. */
             readonly code: string;
+        };
+        readonly FinishSecondStep: {
+            readonly challenge_id: string;
+            readonly client: components["schemas"]["Client"];
+            readonly proof: components["schemas"]["SecondProof"];
         };
         readonly HeldRole: {
             readonly role: components["schemas"]["Role"];
@@ -287,9 +462,12 @@ export interface components {
         readonly Me: {
             readonly family_name: string;
             readonly given_name: string;
+            readonly has_password: boolean;
             readonly person_id: string;
             /** @description Empty for a client. */
             readonly roles: readonly components["schemas"]["HeldRole"][];
+            /** @description The second factors that would be asked for at the next sign-in. */
+            readonly second_ways: readonly components["schemas"]["SecondWay"][];
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
         };
@@ -300,6 +478,11 @@ export interface components {
             readonly given_name: string;
         };
         readonly Param: number | string;
+        readonly PasswordSignIn: {
+            readonly client: components["schemas"]["Client"];
+            readonly email: string;
+            readonly password: string;
+        };
         readonly Problem: {
             readonly code: components["schemas"]["ProblemCode"];
             /** @description For a form: which fields are wrong, and why. */
@@ -317,14 +500,33 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "needs_strong_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_person" | "wrong_code" | "code_over" | "already_set_up" | "not_set_up";
-        /**
-         * @description How a person proved who they are.
-         * @enum {string}
-         */
-        readonly Proof: "email_code" | "passkey" | "authenticator";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "already_there" | "already_set_up" | "not_set_up";
+        /** @description How a person proved who they are. */
+        readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
+        /** @description For the day the phone is lost. They are shown once, and each works once. */
+        readonly RecoveryCodes: {
+            readonly codes: readonly string[];
+        };
+        readonly RemoveAuthenticator: Record<string, never>;
+        readonly RenewRecoveryCodes: Record<string, never>;
         /** @enum {string} */
         readonly Role: "owner" | "admin" | "manager" | "front_desk" | "instructor" | "bookkeeper" | "marketer";
+        readonly SecondProof: {
+            readonly code: string;
+            /** @constant */
+            readonly type: "authenticator";
+        } | {
+            readonly code: string;
+            /** @constant */
+            readonly type: "recovery_code";
+        };
+        readonly SecondStep: {
+            readonly challenge_id: string;
+            /** @description Any one of these will do. */
+            readonly ways: readonly components["schemas"]["SecondWay"][];
+        };
+        /** @enum {string} */
+        readonly SecondWay: "authenticator" | "recovery_code";
         /** @description One place where the person is signed in. */
         readonly SessionInfo: {
             readonly client: components["schemas"]["Client"];
@@ -337,6 +539,11 @@ export interface components {
         };
         readonly Sessions: {
             readonly items: readonly components["schemas"]["SessionInfo"][];
+        };
+        /** @description Replaces the password, or sets the first one. */
+        readonly SetPassword: {
+            /** @description Between 10 and 128 letters. No rules about signs, but not only digits. */
+            readonly password: string;
         };
         /** @description Everything a new instance needs to know. All of it can be changed later. */
         readonly SetUp: {
@@ -361,7 +568,12 @@ export interface components {
             /** @description For phones, to send as `Authorization: Bearer`. A browser gets a cookie in its place. */
             readonly token?: string | null;
         };
+        /** @description What a right first step leads to. */
+        readonly SignInAnswer: components["schemas"]["SignedIn"] | components["schemas"]["SecondStep"];
         readonly SignOut: Record<string, never>;
+        readonly StartAuthenticator: Record<string, never>;
+        /** @description Asks someone who is signed in for their second factor again, before a serious step. */
+        readonly StartConfirm: Record<string, never>;
         readonly StartEmailSignIn: {
             readonly email: string;
             /** @description For the email, such as `es`. Without it, the company's language is used. */
@@ -415,6 +627,121 @@ export interface operations {
             };
         };
     };
+    readonly confirm_authenticator: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ConfirmAuthenticator"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_authenticator: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["RemoveAuthenticator"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_authenticator: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StartAuthenticator"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AuthenticatorStarted"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly finish_email_sign_in: {
         readonly parameters: {
             readonly query?: never;
@@ -444,7 +771,7 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content: {
-                    readonly "application/json": components["schemas"]["SignedIn"];
+                    readonly "application/json": components["schemas"]["SignInAnswer"];
                 };
             };
             /** @description A problem */
@@ -487,6 +814,210 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_password: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "password": "three blue teapots"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetPassword"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly sign_in_with_password: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client": "web",
+                 *       "email": "ana@example.com",
+                 *       "password": "three blue teapots"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PasswordSignIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignInAnswer"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly renew_recovery_codes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["RenewRecoveryCodes"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly finish_second_step: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "challenge_id": "cha_00000000010000000000000000",
+                 *       "client": "web",
+                 *       "proof": {
+                 *         "code": "123456",
+                 *         "type": "authenticator"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FinishSecondStep"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignedIn"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_confirm: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StartConfirm"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SecondStep"];
                 };
             };
             /** @description A problem */
