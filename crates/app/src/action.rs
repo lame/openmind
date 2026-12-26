@@ -13,6 +13,7 @@ use openmind_core::id::{AuthSession, Id, Kind, Person, Site};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
+use openmind_core::variable::Values;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::{MethodSeen, PaymentSeen};
@@ -27,6 +28,12 @@ pub struct Secrets {
     pub root: RootKey,
     /// Opens the first set-up. Never used again afterwards.
     pub set_up_code: Option<Secret>,
+    /// What counts in this deployment now: what was set in the app, or else what was given.
+    pub variables: Values,
+    /// What the installer gave.
+    pub given: Values,
+    /// It gets its variables from the live deployment, and changes none.
+    pub is_test: bool,
 }
 
 /// What another service said, asked before the change began.

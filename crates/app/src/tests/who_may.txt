@@ -460,6 +460,11 @@ agents: never
   add_program
   make_backup
   try_backup *
+  save_variable
+  remove_variable *
+  forget_deployment *
+  make_test_key
+  remove_test_key
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
@@ -479,6 +484,7 @@ agents: never
   remove_program *
   list_backups
   compare_backup *
+  list_variables
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -636,4 +642,9 @@ agents: with MySchedule
   list_my_passes
   list_my_requests
   list_my_standing_times
+
+people: nobody; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: never
+  read_test_variables
 

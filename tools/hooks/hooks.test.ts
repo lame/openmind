@@ -81,8 +81,11 @@ const refused: readonly Refused[] = [
   ['a key', { 'docs/bad.md': `aws_secret_access_key = "${madeUpKey}"\n` }, /AWSSecretAccessKey/],
 ];
 
-/** Only these need the whole test suite to run. */
-const refusedByTests: readonly Refused[] = [
+/**
+ * Only these need tests to run. The last word names the gates that are left out: those that this
+ * bad commit has nothing to do with, and that take minutes.
+ */
+const refusedByTests: readonly (readonly [...Refused, string])[] = [
   [
     'a failing Rust test',
     inCore(
@@ -90,6 +93,7 @@ const refusedByTests: readonly Refused[] = [
       '//! Test.\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sums() {\n        assert_eq!(1 + 1, 3);\n    }\n}\n',
     ),
     /tests::sums/,
+    'tests web',
   ],
   [
     'a failing TypeScript test',
@@ -98,6 +102,7 @@ const refusedByTests: readonly Refused[] = [
         "import { expect, it } from 'vitest';\n\nit('sums', () => {\n  expect(1 + 1).toBe(3);\n});\n",
     },
     /expected 2 to be 3/,
+    'tests rust,tests in the Workers runtime',
   ],
 ];
 
@@ -125,8 +130,8 @@ describe('the commit hooks', () => {
     expect(attempt.made).toBe(false);
   });
 
-  it.each(refusedByTests)('refuse %s', (_, files, reason) => {
-    const attempt = copy.commit(files);
+  it.each(refusedByTests)('refuse %s', (_, files, reason, without) => {
+    const attempt = copy.commit(files, without);
     expect(attempt.output).toMatch(reason);
     expect(attempt.made).toBe(false);
   });

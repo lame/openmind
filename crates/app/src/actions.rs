@@ -133,6 +133,9 @@ use openmind_contract::time_card::{
     SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod,
 };
 use openmind_contract::upkeep::{MakeBackup, TryBackup};
+use openmind_contract::variables::{
+    ForgetDeployment, MakeTestKey, ReadTestVariables, RemoveTestKey, RemoveVariable, SaveVariable,
+};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
@@ -180,6 +183,7 @@ use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::sites::ListSites;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
+use crate::variables::ListVariables;
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -211,6 +215,13 @@ fn upkeep(visitor: &mut impl Visit) {
     visitor.query::<CompareBackup>();
     visitor.command::<MakeBackup>();
     visitor.command::<TryBackup>();
+    visitor.query::<ListVariables>();
+    visitor.command::<SaveVariable>();
+    visitor.command::<RemoveVariable>();
+    visitor.command::<ForgetDeployment>();
+    visitor.command::<MakeTestKey>();
+    visitor.command::<RemoveTestKey>();
+    visitor.command::<ReadTestVariables>();
 }
 
 fn agents(visitor: &mut impl Visit) {
