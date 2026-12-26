@@ -1,9 +1,11 @@
 //! Short links: `/l/<code>` leads to a page, and tells that page where the visitor came from.
 
+use jiff::Timestamp;
 use openmind_contract::links::{ChangeShortLink, CreateShortLink, ShortLinkInfo, ShortLinks};
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
+use openmind_core::discount::check_discount;
 use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::experiments::LinkRow;
@@ -11,6 +13,7 @@ use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::codes::own_code;
 use super::{check_plan, makes};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::form::Form;
@@ -19,6 +22,8 @@ use crate::form::Form;
 pub const FOLDER: &str = "/l/";
 /// Without the letters that look like others in print: i, l, o and u.
 const LETTERS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
+/// The source and medium of a sale with a discount code of the plan, but no link of it.
+const BY_CODE: &str = "code";
 const LETTERS_IN_A_CODE: usize = 7;
 
 fn new_code(ask: &Ask<'_>) -> String {
@@ -38,12 +43,14 @@ fn info(row: LinkRow, ask: &Ask<'_>) -> ShortLinkInfo {
         source: row.source.as_str().to_owned(),
         medium: row.medium.as_str().to_owned(),
         plan_id: row.plan,
+        discount_code: row.discount.map(|(_, code)| code.as_str().to_owned()),
         clicks: row.clicks,
     }
 }
 
-/// The page of a short link with its campaign tags, and one click more. `None` for no such link.
-pub fn follow(store: &dyn Store, code: &str) -> Result<Option<String>, DbFault> {
+/// The page of a short link with its campaign tags, and one click more. `None` for no such link. A
+/// discount code that does not work any more, or not yet, stays behind.
+pub fn follow(store: &dyn Store, code: &str, now: Timestamp) -> Result<Option<String>, DbFault> {
     let mut address = None;
     store.change(&mut |repos| {
         if let Some(link) = repos.links().get(code)? {
@@ -52,24 +59,42 @@ pub fn follow(store: &dyn Store, code: &str) -> Result<Option<String>, DbFault> 
                 Some(plan) => repos.marketing().plan_tag(plan)?,
                 None => None,
             };
-            address = Some(tagged(&link, tag.as_ref()));
+            let discount = working_code(&link, repos, now)?;
+            address = Some(tagged(&link, tag.as_ref(), discount));
         }
         Ok(Ending::Keep)
     })?;
     Ok(address)
 }
 
-/// Adds the tags that analytics everywhere know. One that the page already has stays.
-fn tagged(link: &LinkRow, campaign: Option<&Slug>) -> String {
+/// The code that the link brings along, if anyone can still use it.
+fn working_code<'link>(
+    link: &'link LinkRow,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Option<&'link str>, DbFault> {
+    let Some((id, code)) = &link.discount else {
+        return Ok(None);
+    };
+    let row = repos.discounts().get(id)?;
+    let (used, _) = repos.discounts().uses(id, None)?;
+    let works = row.is_some_and(|row| check_discount(&row.facts((used, 0)), now).is_ok());
+    Ok(works.then_some(code.as_str()))
+}
+
+/// Adds the tags that analytics everywhere know, and the discount code. One that the page already has
+/// stays.
+fn tagged(link: &LinkRow, campaign: Option<&Slug>, discount: Option<&str>) -> String {
     let (page, part) = match link.target.split_once('#') {
         Some((page, part)) => (page, Some(part)),
         None => (link.target.as_str(), None),
     };
     let mut address = page.to_owned();
     let tags = [
-        ("utm_source", Some(&link.source)),
-        ("utm_medium", Some(&link.medium)),
-        ("utm_campaign", campaign),
+        ("utm_source", Some(link.source.as_str())),
+        ("utm_medium", Some(link.medium.as_str())),
+        ("utm_campaign", campaign.map(Slug::as_str)),
+        ("discount", discount),
     ];
     for (name, value) in tags {
         let has = |sign: char| page.contains(&format!("{sign}{name}="));
@@ -77,7 +102,7 @@ fn tagged(link: &LinkRow, campaign: Option<&Slug>) -> String {
             continue;
         };
         let sign = if address.contains('?') { '&' } else { '?' };
-        address = format!("{address}{sign}{name}={}", value.as_str());
+        address = format!("{address}{sign}{name}={value}");
     }
     match part {
         Some(part) => format!("{address}#{part}"),
@@ -145,6 +170,7 @@ impl Command for CreateShortLink {
             source: "instagram".to_owned(),
             medium: "social".to_owned(),
             plan_id: None,
+            discount_id: None,
         }
     }
 
@@ -157,14 +183,19 @@ impl Command for CreateShortLink {
         let target = read_target(&mut form, &self.target);
         let source = form.read::<Slug>("source", &self.source);
         let medium = form.read::<Slug>("medium", &self.medium);
+        // Those words stand for sales that no link brought.
+        form.check("source", self.source != BY_CODE || self.medium != BY_CODE);
         form.finish()?;
         check_plan(self.plan_id.as_ref(), repos)?;
+        let brings = self.discount_id.as_ref();
+        let discount = brings.map(|id| own_code(id, repos, ask)).transpose()?;
         let row = LinkRow {
             code: new_code(ask),
             target,
             plan: self.plan_id.clone(),
             source: source?,
             medium: medium?,
+            discount: discount.map(|row| (row.id, row.code)),
             clicks: 0,
         };
         repos.links().add(&row, ask.now)?;

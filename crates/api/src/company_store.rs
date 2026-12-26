@@ -110,7 +110,7 @@ impl DurableObject for CompanyStore {
             return Response::ok("ok");
         }
         if let Some(code) = request.path().strip_prefix(FOLDER) {
-            return routes::follow(store, code, &request);
+            return routes::follow(store, code, WorkerClock.now(), &request);
         }
         self.in_use.opened_at(&request).await;
         let with = match self.in_use.now(store).await {
