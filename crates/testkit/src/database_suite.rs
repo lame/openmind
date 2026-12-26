@@ -34,6 +34,8 @@ pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
         ("a wrong column or type is named", names_a_wrong_column),
         ("a list goes in as one JSON array", takes_a_list),
         ("a failed script leaves nothing", failed_script),
+        ("whole tables come out and go in again", whole_tables),
+        ("rows that are long together come one by one", long_rows),
     ]
 }
 
@@ -43,6 +45,95 @@ CREATE TABLE children (parent TEXT NOT NULL REFERENCES parents) STRICT;
 CREATE INDEX parents_by_amount ON parents (amount);
 CREATE TABLE numbers (n INTEGER) STRICT;
 ";
+
+fn long_rows<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let pages = settle(db.look(|tx| {
+        let long = "x".repeat(900_000);
+        for start in ["a", "b", "c"] {
+            let name = format!("{start}{long}");
+            tx.run("INSERT INTO parents VALUES (?, 1)", &[name.as_str().into()])?;
+        }
+        let tables = tx.tables()?;
+        let parents = tables.iter().find(|table| table.name() == "parents");
+        let parents = parents.ok_or(DbFault::Unavailable)?;
+        let first = tx.page(parents, None, 1)?.ok_or(DbFault::Unavailable)?;
+        Ok::<_, DbFault>((
+            // Where the limit lies differs. But too long a page fails, and is never cut short.
+            tx.page(parents, None, 3)
+                .map_or(3, |page| page.map_or(0, |page| page.rows.lines().count())),
+            tx.page(parents, Some(&first.last), 1)?
+                .map(|page| page.rows.starts_with("[\"b")),
+        ))
+    }))?;
+    expect("pages", &pages, &(3, Some(true)))
+}
+
+/// Odd names and texts, a row before its parent, and an index that holds every column.
+fn whole_tables<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let odd = "CREATE TABLE \"order\" (\"group\" TEXT, b INTEGER, PRIMARY KEY (b, \"group\"))
+               STRICT, WITHOUT ROWID;
+               CREATE INDEX backwards ON \"order\" (\"group\", b);
+               INSERT INTO \"order\" VALUES ('z', 1), ('\"a\"', 2), ('é\n', 9007199254740991);
+               CREATE TABLE lines (of TEXT, line INTEGER, place TEXT, PRIMARY KEY (of, line)) STRICT;
+               INSERT INTO lines VALUES ('x', 1, 'b'), ('x', 2, 'a'), ('x', 10, 'c'), ('x', 11, 'a');
+               INSERT INTO parents VALUES ('ana', 1), ('bo', NULL);
+               INSERT INTO children VALUES ('bo'), ('ana');";
+    let copy = |tx: &D::Tx| {
+        let mut rows = Vec::new();
+        for table in tx.tables()? {
+            let mut after = None;
+            // Two at once, so that a table takes more than one page.
+            while let Some(page) = tx.page(&table, after.as_deref(), 2)? {
+                let lines = page.rows.lines();
+                rows.extend(lines.map(|row| (table.name().to_owned(), row.to_owned())));
+                after = Some(page.last);
+            }
+        }
+        Ok::<_, DbFault>(rows)
+    };
+    let before = settle(db.look(|tx| {
+        tx.script(odd)?;
+        copy(tx)
+    }))?;
+    let wanted = [
+        ("children", r#"["bo"]"#),
+        ("children", r#"["ana"]"#),
+        // In the order of the numbers, though the columns have the names that the reading uses.
+        ("lines", r#"["x",1,"b"]"#),
+        ("lines", r#"["x",2,"a"]"#),
+        ("lines", r#"["x",10,"c"]"#),
+        ("lines", r#"["x",11,"a"]"#),
+        ("order", r#"["z",1]"#),
+        ("order", r#"["\"a\"",2]"#),
+        ("order", r#"["é\n",9007199254740991]"#),
+        ("parents", r#"["ana",1]"#),
+        ("parents", r#"["bo",null]"#),
+    ];
+    let wanted: Vec<_> = wanted
+        .map(|(name, row)| (name.to_owned(), row.to_owned()))
+        .into();
+    expect("copied", &before, &wanted)?;
+    let after = settle(db.look(|tx| {
+        tx.script(odd)?;
+        tx.script(
+            "DELETE FROM children; DELETE FROM parents; DELETE FROM lines; DELETE FROM \"order\"",
+        )?;
+        tx.script("PRAGMA defer_foreign_keys = ON")?;
+        for table in tx.tables()? {
+            let rows = before.iter().filter(|(name, _)| name == table.name());
+            let rows: Vec<_> = rows.map(|(_, row)| row.as_str()).collect();
+            tx.fill(&table, &format!("[{}]", rows.join(",")))?;
+            let count = u64::try_from(rows.len()).unwrap_or_default();
+            if tx.count(&table)? != count {
+                return Err(DbFault::Unavailable);
+            }
+        }
+        copy(tx)
+    }))?;
+    expect("filled again", &after, &before)
+}
 
 fn set_up<D: Database>(db: &D) -> Outcome {
     settle(db.transact(|tx| tx.script(TABLES)))

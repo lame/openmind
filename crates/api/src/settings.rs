@@ -9,6 +9,7 @@ use openmind_app::action::Secrets;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
+use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
@@ -64,5 +65,11 @@ pub fn messages(env: &Env) -> CloudflareEmail {
     let from = env.var("EMAIL_FROM").ok().map(|from| from.to_string());
     CloudflareEmail {
         sender: service.zip(from.filter(|from| !from.is_empty())),
+    }
+}
+
+pub fn archive(env: &Env) -> BucketArchive {
+    BucketArchive {
+        bucket: env.bucket("FILES").ok(),
     }
 }

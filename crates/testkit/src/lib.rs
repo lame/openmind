@@ -5,6 +5,7 @@
 pub mod sqlite;
 
 pub mod ambient;
+pub mod archive;
 pub mod database_suite;
 pub mod files;
 pub mod http;

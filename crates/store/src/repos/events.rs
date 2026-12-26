@@ -3,9 +3,10 @@
 use jiff::Timestamp;
 use openmind_core::access::Actor;
 use openmind_ports::database::{DbFault, Sql};
-use openmind_ports::repos::{DomainEvent, EventRepo};
+use openmind_ports::repos::{DomainEvent, EventRepo, Happened};
 
 use super::SqlRepos;
+use crate::columns::first;
 
 impl<S: Sql> EventRepo for SqlRepos<'_, S> {
     fn add(&self, event: &DomainEvent, by: &Actor, at: Timestamp) -> Result<(), DbFault> {
@@ -34,5 +35,35 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(())
+    }
+
+    fn newest(&self) -> Result<i64, DbFault> {
+        let newest = "SELECT coalesce(max(seq), 0) AS seq FROM events";
+        let found = self.0.rows(newest, &[], |row| row.int("seq"))?;
+        Ok(first(found).unwrap_or_default())
+    }
+
+    fn since(&self, seq: i64) -> Result<Vec<Happened>, DbFault> {
+        self.0.rows(
+            "SELECT seq, kind, subject_kind, subject_id,
+               CASE kind WHEN 'SessionEnded' THEN event_json ->> '$.session' END AS session,
+               CASE subject_kind
+                 WHEN 'booking' THEN (SELECT person_id FROM bookings WHERE booking_id = subject_id)
+                 WHEN 'pass' THEN (SELECT person_id FROM entitlements
+                   WHERE entitlement_id = subject_id)
+               END AS owner
+             FROM events WHERE seq > ? ORDER BY seq",
+            &[seq.into()],
+            |row| {
+                Ok(Happened {
+                    seq: row.int("seq")?,
+                    kind: row.text("kind")?,
+                    subject_kind: row.text("subject_kind")?,
+                    subject_id: row.text("subject_id")?,
+                    session: row.maybe_text("session")?,
+                    owner: row.maybe_text("owner")?,
+                })
+            },
+        )
     }
 }

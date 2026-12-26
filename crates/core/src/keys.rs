@@ -44,6 +44,8 @@ pub enum Purpose {
     AgentRefresh,
     /// Counts the failed second steps of a person.
     SecondStep,
+    /// Whole backups.
+    Backup,
     /// Which version of a test a visitor sees.
     ExperimentDraw,
 }
@@ -66,6 +68,7 @@ impl Purpose {
             Self::RecoveryCode => "recovery code",
             Self::AgentRefresh => "agent refresh",
             Self::SecondStep => "second step",
+            Self::Backup => "backup",
             Self::ExperimentDraw => "experiment draw",
         }
     }
@@ -129,16 +132,27 @@ impl RootKey {
         plain: &Secret,
         nonce: [u8; NONCE_BYTES],
     ) -> Result<String, CannotOpen> {
+        let whole = self.seal_bytes(purpose, about, plain.reveal().as_bytes(), nonce)?;
+        Ok(format!("{KEY_NUMBER}.{}", URL_SAFE_NO_PAD.encode(whole)))
+    }
+
+    /// The nonce, then what is hidden.
+    pub fn seal_bytes(
+        &self,
+        purpose: Purpose,
+        about: &str,
+        plain: &[u8],
+        nonce: [u8; NONCE_BYTES],
+    ) -> Result<Vec<u8>, CannotOpen> {
         let payload = Payload {
-            msg: plain.reveal().as_bytes(),
+            msg: plain,
             aad: about.as_bytes(),
         };
         let hidden = self
             .cipher(purpose)
             .encrypt(&XNonce::from(nonce), payload)
             .map_err(|_| CannotOpen)?;
-        let whole = [nonce.as_slice(), &hidden].concat();
-        Ok(format!("{KEY_NUMBER}.{}", URL_SAFE_NO_PAD.encode(whole)))
+        Ok([nonce.as_slice(), &hidden].concat())
     }
 
     pub fn open(&self, purpose: Purpose, about: &str, sealed: &str) -> Result<Secret, CannotOpen> {
@@ -147,17 +161,24 @@ impl RootKey {
             .and_then(|rest| rest.strip_prefix('.'))
             .ok_or(CannotOpen)?;
         let whole = URL_SAFE_NO_PAD.decode(text).map_err(|_| CannotOpen)?;
+        String::from_utf8(self.open_bytes(purpose, about, &whole)?)
+            .map(Secret::new)
+            .map_err(|_| CannotOpen)
+    }
+
+    pub fn open_bytes(
+        &self,
+        purpose: Purpose,
+        about: &str,
+        whole: &[u8],
+    ) -> Result<Vec<u8>, CannotOpen> {
         let (nonce, hidden) = whole.split_first_chunk::<NONCE_BYTES>().ok_or(CannotOpen)?;
         let payload = Payload {
             msg: hidden,
             aad: about.as_bytes(),
         };
-        let plain = self
-            .cipher(purpose)
+        self.cipher(purpose)
             .decrypt(&XNonce::from(*nonce), payload)
-            .map_err(|_| CannotOpen)?;
-        String::from_utf8(plain)
-            .map(Secret::new)
             .map_err(|_| CannotOpen)
     }
 }
@@ -171,6 +192,13 @@ pub fn token(random: [u8; 32]) -> Secret {
 /// code needs [`RootKey::mark`].
 pub fn token_hash(token: &str) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(token.as_bytes()))
+}
+
+/// Bytes as text that other tools show too, such as `sha256sum`.
+pub fn hex(bytes: &[u8]) -> String {
+    let digit = |half: u8| char::from_digit(u32::from(half), 16).unwrap_or('0');
+    let digits = bytes.iter().flat_map(|byte| [byte >> 4, byte & 15]);
+    digits.map(digit).collect()
 }
 
 /// Compares without telling by its time how much was right.

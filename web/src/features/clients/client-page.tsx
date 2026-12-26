@@ -60,7 +60,12 @@ function Details({ person, canEdit }: About) {
           {(close, cancel) => (
             <ActForm
               path="/api/v1/people/change"
-              read={(typed) => ({ person_id, version, details: readDetails(typed) })}
+              version={version}
+              read={(typed, opened) => ({
+                person_id,
+                version: opened,
+                details: readDetails(typed),
+              })}
               onDone={close}
               more={cancel}
             >

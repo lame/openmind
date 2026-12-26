@@ -9,20 +9,29 @@ import { Failed, Form } from './form.tsx';
 /** A form that is one action, and nothing more. */
 export function ActForm<Path extends ActPath>({
   path,
+  version = 0,
   read,
   submit,
   onDone,
+  onTyped,
   more,
   children,
 }: {
   path: Path;
-  read: (typed: Typed) => ActInput<Path>;
+  /**
+   * Of what the form changes. It stays the one of when the form opened, also when a colleague changes
+   * the same thing meanwhile. So the server refuses, and nobody undoes what they did not see.
+   */
+  version?: number;
+  read: (typed: Typed, version: number) => ActInput<Path>;
   submit?: string;
   onDone?: (answer: ActAnswer<Path>) => void;
+  onTyped?: () => void;
   more?: ReactNode;
   children: ReactNode;
 }) {
   const messages = useMessages();
+  const [opened] = useState(version);
   const acting = useAct(path);
   const send = async (input: ActInput<Path>) => {
     const outcome = await acting.act(input);
@@ -34,7 +43,8 @@ export function ActForm<Path extends ActPath>({
     <Form
       acting={acting}
       submit={submit ?? messages.save}
-      onSend={(typed) => void send(read(typed))}
+      onSend={(typed) => void send(read(typed, opened))}
+      onTyped={onTyped}
       more={more}
     >
       {children}

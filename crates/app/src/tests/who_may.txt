@@ -1,0 +1,338 @@
+* It is not there in this test. Some of these look at whose it is only then, so the list may
+  show more here than they allow. Tests of their own cover that.
+
+people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: never
+  add_tax_rate
+  end_tax_rate *
+  close_month
+
+people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadMoney
+  money_statement
+
+people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  list_tax_rates
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
+sign-in: usual
+agents: with ReadStudio
+  list_places
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
+agents: with BookForPeople
+  check_in *
+  undo_check_in *
+  mark_no_show *
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
+agents: with ReadPeople
+  get_roster *
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  list_staff
+  get_office_schedule
+  list_series
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: usual
+agents: proposes with EditPeople
+  give_client_level *
+  end_client_level *
+  archive_person
+  set_guardian
+  remove_guardian *
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: usual
+agents: with EditPeople
+  create_person
+  change_person
+  restore_person
+  create_tag
+  change_tag *
+  archive_tag *
+  tag_person *
+  untag_person
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: usual
+agents: with ReadPeople
+  list_client_levels
+  list_people
+  get_person
+  list_tags
+  list_client_bookings
+  list_client_passes
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: usual
+agents: with more than one scope
+  propose_changes
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
+sign-in: usual
+agents: proposes with BookForPeople
+  book_for_client *
+  cancel_for_client *
+  forgive_booking *
+  use_pass *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: proposes with Publish
+  move_post *
+  change_short_link *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with Draft
+  change_channel *
+  set_posting_times *
+  archive_channel *
+  create_marketing_plan
+  change_marketing_plan *
+  archive_marketing_plan *
+  create_idea
+  change_idea *
+  archive_idea *
+  create_posts *
+  change_post *
+  ask_post_approval *
+  cancel_post *
+  mark_posted *
+  change_media *
+  remove_media *
+  start_clip
+  create_short_link
+  create_experiment
+  change_experiment *
+  pause_experiment *
+  cancel_experiment *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
+agents: with ReadStudio
+  marketing_calendar
+  list_networks
+  list_channels
+  list_marketing_plans
+  list_ideas
+  list_posts
+  list_media
+  list_short_links
+  list_experiments
+
+people: Owner Admin Manager Marketer; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with Draft
+  create_channel
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: proposes with Publish
+  approve_post *
+  start_experiment *
+  decide_experiment *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: with Draft
+  send_post_back *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: proposes with EditOffer
+  change_location *
+  archive_location *
+  set_booking_rules
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: proposes with EditSchedule
+  create_session
+  change_session *
+  open_session *
+  cancel_session *
+  create_series
+  change_series *
+  end_series *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: with EditOffer
+  create_location
+  create_room *
+  change_room *
+  archive_room *
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: proposes with EditOffer
+  change_service *
+  archive_service *
+  create_product
+  change_product *
+  archive_product *
+  set_price *
+  end_price *
+  set_instructor
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with EditOffer
+  create_service
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  list_products
+
+people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: again, with all factors
+agents: never
+  change_company
+  set_sign_in_provider
+  remove_sign_in_provider *
+  create_role
+  change_role *
+  archive_role *
+  give_role
+  create_studio
+  change_studio
+  open_studio
+  close_studio
+  go_live
+  create_api_key
+  add_program
+  make_backup
+  try_backup *
+
+people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: again, with all factors
+agents: proposes with EditPeople
+  add_contact
+  remove_contact *
+  make_main_contact *
+
+people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: never
+  list_sign_in_providers
+  list_team
+  list_roles
+  list_programs
+  remove_program *
+  list_backups
+  compare_backup *
+
+people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: proposes with EditPeople
+  archive_client_level *
+
+people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with EditPeople
+  create_client_level
+  rename_client_level *
+  order_client_levels
+
+people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  get_company
+
+people: Owner; of the studio: nobody; of another: nobody
+sign-in: again, with all factors
+agents: never
+  take_role
+
+people: anyone
+sign-in: usual
+agents: never
+  set_up
+  start_email_sign_in
+  finish_email_sign_in
+  sign_in_with_password
+  start_passkey_sign_in
+  finish_passkey_sign_in
+  start_outside_sign_in *
+  finish_outside_sign_in
+  finish_second_step
+  note_version_seen
+  note_goal_reached
+
+people: anyone
+sign-in: usual
+agents: with ReadPublic
+  get_instance
+  list_studios
+  list_services
+  list_for_sale
+  choose_version
+  list_instructors
+  get_schedule
+  get_booking_rules
+
+people: anyone signed in
+sign-in: again
+agents: never
+  set_password
+  start_authenticator
+  confirm_authenticator *
+  start_passkey *
+  finish_passkey
+  allow_agent
+
+people: anyone signed in
+sign-in: again, with all factors
+agents: never
+  remove_passkey *
+  renew_recovery_codes *
+  remove_authenticator *
+
+people: anyone signed in
+sign-in: usual
+agents: never
+  start_confirm *
+  list_passkeys
+  get_me *
+  update_me
+  list_sessions
+  end_session *
+  sign_out *
+  get_access_asked
+  list_grants
+  end_grant *
+  stop_agents
+
+people: anyone signed in
+sign-in: usual
+agents: with BookForMe
+  book_session *
+  cancel_booking *
+
+people: anyone signed in
+sign-in: usual
+agents: with Draft
+  list_change_sets
+  get_change_set *
+  apply_changes *
+  refuse_changes *
+
+people: anyone signed in
+sign-in: usual
+agents: with MySchedule
+  get_booking_options *
+  list_my_bookings
+  list_my_passes
+
