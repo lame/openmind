@@ -25,7 +25,7 @@ packages/
 
 Booking is not built twice. Its steps and states are a small package without a screen (`packages/booking-flow`), used by the React app and by the SDK, so a studio's own site gets the same steps and draws them itself. A card is always filled in on a page of the instance: `/pay/`, or the payment box that a site shows in a frame (section 16).
 
-A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
+A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The payment box, `/pay/box`, is a small page of its own (`web/pay-box.html`, `web/src/box`), which the Worker sends with the list of the websites that may show it. The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
 
 `features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
 

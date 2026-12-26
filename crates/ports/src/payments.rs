@@ -57,6 +57,8 @@ provider_ids! {
     ProviderCustomer,
     /// A saved card or bank account.
     ProviderMethod,
+    /// What a person typed into the provider's form, without its use yet.
+    ConfirmationToken,
     /// One line of the balance that the provider keeps for a merchant.
     ProviderMove,
     ProviderPayout,
@@ -81,6 +83,24 @@ pub enum PayHow {
         customer: ProviderCustomer,
         method: ProviderMethod,
     },
+    /// What the person has just typed into the payment box on a website. Only our own key can
+    /// confirm it, because a script of that website may get hold of what the browser has.
+    Here {
+        typed: ConfirmationToken,
+        /// The card is kept for this person.
+        keep_for: Option<ProviderCustomer>,
+    },
+}
+
+/// Whose turn it is with a payment that waits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WaitsFor {
+    /// It has no card, or the last one was declined.
+    Card,
+    /// The bank wants to check the person.
+    Bank,
+    /// The bank has checked them, and we confirm it once more.
+    Us,
 }
 
 /// What the provider says about a payment now.
@@ -91,6 +111,8 @@ pub struct PaymentSeen {
     pub ours: Option<Id<Payment>>,
     pub money: Money,
     pub shown: Shown,
+    /// While it is shown as `NeedsClient`.
+    pub waits_for: Option<WaitsFor>,
     /// Why the last card was refused. Until it is cancelled, the payment can still take another.
     pub decline: Option<Decline>,
     /// Opens the provider's form. It is there only while the person has something to do.
@@ -256,6 +278,13 @@ pub trait Payments {
     async fn send_news_to(&self, address: &str, once: &str) -> Written<Secret>;
     /// Sent again with the same payment, it is the same payment.
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen>;
+    /// After the bank has checked the person: takes the money of a payment made with
+    /// [`PayHow::Here`].
+    async fn confirm_again(
+        &self,
+        ours: &Id<Payment>,
+        payment: &ProviderPayment,
+    ) -> Written<PaymentSeen>;
     async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault>;
     /// Looks for a payment whose number we never got. `None` is sure only a while after it was
     /// sent, as `core::payment::settle` says.

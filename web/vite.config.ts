@@ -10,6 +10,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         app: fileURLToPath(new URL('index.html', import.meta.url)),
+        box: fileURLToPath(new URL('pay-box.html', import.meta.url)),
         elements: fileURLToPath(new URL('src/elements/v1.ts', import.meta.url)),
       },
       output: {

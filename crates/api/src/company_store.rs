@@ -13,7 +13,7 @@ use openmind_adapters::stripe::StripeAccounts;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
-use openmind_app::checkout::news;
+use openmind_app::checkout::{box_page, news};
 use openmind_app::effects::{self, Outside};
 use openmind_app::jobs;
 use openmind_app::live;
@@ -112,6 +112,9 @@ impl DurableObject for CompanyStore {
         }
         if let Some(code) = request.path().strip_prefix(FOLDER) {
             return routes::follow(store, code, &request);
+        }
+        if request.path() == box_page::PAGE {
+            return routes::box_rules(store);
         }
         if let Some(token) = request.path().strip_prefix(STOP_AT_ONCE) {
             return self.stop_marketing(store, token);
@@ -363,6 +366,7 @@ impl CompanyStore {
         Ask {
             actor: &who.actor,
             page: who.page.as_ref(),
+            at_box: who.at_box.as_ref(),
             session: who.session.as_ref(),
             now,
             origin,
@@ -411,6 +415,8 @@ fn who_asks(
             Brought::Token(token) => caller(store, Some(&token), (now, origin)),
         },
     };
+    let at_box = caller::at_box(request)?;
+    let who = who.map(|who| Caller { at_box, ..who });
     Ok(who.map_err(|fault| {
         worker::console_error!("sign-in: {fault}");
         ProblemCode::Unavailable

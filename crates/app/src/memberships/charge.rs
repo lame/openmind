@@ -25,7 +25,7 @@ use openmind_ports::repos::saved_cards::Payer;
 use super::job::hold;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::card_accounts::account_of;
-use crate::checkout::{begin, shown};
+use crate::checkout::{With, begin, shown};
 use crate::sales::seller;
 use crate::saved_cards::{in_use, plan_to_read};
 use crate::sign_in::tell;
@@ -125,7 +125,7 @@ pub fn charge(
             begin(
                 (&order, Cents::ZERO),
                 number_after(last.as_ref()),
-                Some(card),
+                With::Saved(card),
                 repos,
                 ask,
             )?;
@@ -351,6 +351,9 @@ impl Command for PayMyBill {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
         ask.check_may_pay_here()?;
+        if ask.is_from_elsewhere() {
+            return Err(ask.on_our_pages("/account"));
+        }
         let caller = ask.person()?;
         let order = repos.orders().get(&self.order_id)?;
         let order = order.filter(|order| {
@@ -379,12 +382,12 @@ impl Command for PayMyBill {
                 begin(
                     (&order, Cents::ZERO),
                     number_after(last.as_ref()),
-                    None,
+                    With::Form,
                     repos,
                     ask,
                 )?;
             }
         }
-        shown(&order.id, repos, ask.now)
+        shown(&order.id, repos, ask)
     }
 }

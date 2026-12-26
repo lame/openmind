@@ -11,9 +11,9 @@ use openmind_core::id::{Id, Payment, Person};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
 use openmind_ports::payments::{
-    AccountAccess, MethodSeen, MovesAsk, MovesPage, NotGenuine, PayHow, PaymentAccounts,
-    PaymentAsk, PaymentNotice, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
-    ProviderPayment, ProviderRefund, RefundAsk, RefundSeen,
+    AccountAccess, ConfirmationToken, MethodSeen, MovesAsk, MovesPage, NotGenuine, PayHow,
+    PaymentAccounts, PaymentAsk, PaymentNotice, PaymentSeen, Payments, ProviderCustomer,
+    ProviderMethod, ProviderPayment, ProviderRefund, RefundAsk, RefundSeen,
 };
 use openmind_ports::service::{
     FaultKind, IdempotencyKey, Resend, SafeCode, Service, ServiceFault, Step, Written,
@@ -28,7 +28,7 @@ mod moves;
 mod notice;
 mod wire;
 
-use wire::{Intent, List, StripeRefund};
+use wire::{Intent, List, StripeRefund, Typed};
 
 /// The version whose types this file knows. Stripe keeps answering in it.
 const VERSION: &str = "2026-12-16.endive";
@@ -41,6 +41,7 @@ const OUR_REFUND: &str = "metadata[openmind_refund]";
 
 const CREATE: Step = Step("stripe.create_payment");
 const CONFIRM: Step = Step("stripe.confirm_payment");
+const READ_TYPED: Step = Step("stripe.read_confirmation_token");
 const LOOK: Step = Step("stripe.look_payment");
 const FIND: Step = Step("stripe.find_payment");
 const CANCEL: Step = Step("stripe.cancel_payment");
@@ -165,6 +166,16 @@ impl Stripe {
                 ("payment_method", method.as_str()),
                 (ONLY_KINDS, "card"),
             ]),
+            PayHow::Here { keep_for, .. } => {
+                // With `manual`, only our secret key can confirm it, each time.
+                form.extend([(ONLY_KINDS, "card"), ("confirmation_method", "manual")]);
+                if let Some(customer) = keep_for {
+                    form.extend([
+                        ("customer", customer.as_str()),
+                        ("setup_future_usage", "off_session"),
+                    ]);
+                }
+            }
         }
         let request = self.request(Method::Post, self.intents()).form(&form);
         let key = IdempotencyKey(ask.payment.as_str().to_owned());
@@ -173,17 +184,38 @@ impl Stripe {
             .await
     }
 
-    /// Takes the money of a saved card. This is a step of its own, so that a declined payment has
-    /// a number by which it can be cancelled.
-    async fn confirm(&self, ask: &PaymentAsk, payment: &str) -> Written<Intent> {
-        let url = self.intents().step(payment).step("confirm");
-        let request = self
-            .request(Method::Post, url)
-            .form(&[("off_session", "true")]);
-        let key = IdempotencyKey(format!("{}-confirm", ask.payment));
-        self.client
-            .write(CONFIRM, request, Resend::WithKey(key))
-            .await
+    /// Takes the money. This is a step of its own, so that a declined payment has a number by which
+    /// it can be cancelled.
+    async fn confirm(
+        &self,
+        payment: &ProviderPayment,
+        key: String,
+        form: &[(&str, &str)],
+    ) -> Written<PaymentSeen> {
+        let url = self.intents().step(payment.as_str()).step("confirm");
+        let request = self.request(Method::Post, url).form(form);
+        let resend = Resend::WithKey(IdempotencyKey(key));
+        let confirmed = self.client.write(CONFIRM, request, resend).await;
+        match seen(CONFIRM, confirmed) {
+            Written::Not(fault) => self.after_refusal(payment, fault).await,
+            other @ (Written::Done(_) | Written::Maybe(_)) => other,
+        }
+    }
+
+    /// Refuses what a browser may have slipped in: a saved card without its code, or a card to be
+    /// kept without a word about it.
+    async fn check_typed(
+        &self,
+        typed: &ConfirmationToken,
+        keeps: bool,
+    ) -> Result<(), ServiceFault> {
+        let url = self.address.clone().step("confirmation_tokens");
+        let request = self.request(Method::Get, url.step(typed.as_str()));
+        let read: Typed = self.client.read(READ_TYPED, request).await?;
+        read.may_be_used(keeps).then_some(()).ok_or(ServiceFault {
+            kind: FaultKind::Refused,
+            ..changed(READ_TYPED)
+        })
     }
 
     /// What is true after a clear no. Stripe refuses a declined card, and refuses to cancel what
@@ -236,20 +268,31 @@ impl Payments for Stripe {
     }
 
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen> {
+        if let PayHow::Here { typed, keep_for } = &ask.how
+            && let Err(fault) = self.check_typed(typed, keep_for.is_some()).await
+        {
+            return Written::Not(fault);
+        }
         let created = match seen(CREATE, self.create(ask).await) {
             Written::Done(created) => created,
             other @ (Written::Maybe(_) | Written::Not(_)) => return other,
         };
-        match ask.how {
-            PayHow::Form { .. } | PayHow::FormAndKeep { .. } => Written::Done(created),
-            PayHow::Saved { .. } => {
-                let confirmed = self.confirm(ask, created.payment.as_str()).await;
-                match seen(CONFIRM, confirmed) {
-                    Written::Not(fault) => self.after_refusal(&created.payment, fault).await,
-                    other @ (Written::Done(_) | Written::Maybe(_)) => other,
-                }
-            }
-        }
+        let form = match &ask.how {
+            PayHow::Form { .. } | PayHow::FormAndKeep { .. } => return Written::Done(created),
+            PayHow::Saved { .. } => ("off_session", "true"),
+            PayHow::Here { typed, .. } => ("confirmation_token", typed.as_str()),
+        };
+        let key = format!("{}-confirm", ask.payment);
+        self.confirm(&created.payment, key, &[form]).await
+    }
+
+    async fn confirm_again(
+        &self,
+        ours: &Id<Payment>,
+        payment: &ProviderPayment,
+    ) -> Written<PaymentSeen> {
+        self.confirm(payment, format!("{ours}-confirm-again"), &[])
+            .await
     }
 
     async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault> {

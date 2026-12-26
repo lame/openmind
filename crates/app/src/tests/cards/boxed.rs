@@ -1,0 +1,333 @@
+//! Paying in our payment box, on a website of the studio.
+
+use openmind_contract::checkout::{CheckCheckout, Checkout, LeaveCheckout, StartCheckout};
+use openmind_contract::payment_box::{BoxAnswer, BoxNow, BoxShown, GoOnInBox, PayInBox};
+use openmind_contract::products::CreateProduct;
+use openmind_core::id::Order;
+use openmind_core::order::OrderState;
+use openmind_testkit::stripe::GOOD_CARD;
+
+use super::super::office::on_website;
+use super::super::products::{on_sale, shop};
+use super::buying::{Shop, membership, minutes};
+use super::*;
+use crate::action::AtBox;
+use crate::checkout::in_box::ShowBox;
+
+/// Bo on the studio's website, with an order for the pack.
+struct Frame {
+    shop: Shop,
+    order: Id<Order>,
+    at_box: AtBox,
+}
+
+pub fn at_box(begun: &Checkout) -> AtBox {
+    let ticket = begun.payment_box.as_ref().unwrap();
+    let url = ticket.url.0.reveal();
+    let ticket = url.strip_prefix("https://studio.example/pay/box#");
+    AtBox {
+        ticket: Secret::new(ticket.unwrap().to_owned()),
+        network: "192.0.2.1".to_owned(),
+    }
+}
+
+fn starts(shop: &Shop, wanted: &StartCheckout) -> Checkout {
+    read(on_site(shop, wanted))
+}
+
+/// Bo does this on the website, now.
+pub fn on_site<C: Command>(shop: &Shop, command: &C) -> Outcome {
+    let input = serde_json::to_string(command).unwrap();
+    let (actor, page) = on_website(BO);
+    let ask = Ask {
+        now: shop.till.clock.now(),
+        page: Some(&page),
+        ..shop.till.office.studio.ask(&actor)
+    };
+    let key = shop.till.office.studio.ids.next("press-of-a-button");
+    let sent = Sent {
+        input: Input::Json(&input),
+        idempotency_key: Some(&key),
+    };
+    shop.till.first_as(&ask, (C::FACTS.path, &input), |ask| {
+        execute::<C>(&shop.till.office.studio.store, ask, sent)
+    })
+}
+
+impl Frame {
+    fn open() -> Self {
+        Self::with(&on_sale(10_000))
+    }
+
+    fn with(product: &CreateProduct) -> Self {
+        let office = shop();
+        office.lists_the_website();
+        office.studio.script(
+            "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+             VALUES ('cpt_00000000090000000000000000', 'per_00000000020000000000000000', 'email',
+               'bo@example.com', 1)",
+        );
+        let product = office.sells(product);
+        let shop = Shop::of(office, product);
+        let wanted = shop.wants();
+        Self::of(shop, &wanted)
+    }
+
+    fn of(shop: Shop, wanted: &StartCheckout) -> Self {
+        let begun = starts(&shop, wanted);
+        assert_eq!(begun.order.state, OrderState::AwaitingPayment);
+        assert_eq!(begun.payment, None);
+        Self {
+            at_box: at_box(&begun),
+            order: begun.order.order_id,
+            shop,
+        }
+    }
+
+    fn ask<'a>(&'a self, actor: &'a Actor) -> Ask<'a> {
+        Ask {
+            now: self.shop.till.clock.now(),
+            at_box: Some(&self.at_box),
+            ..self.shop.till.office.studio.ask(actor)
+        }
+    }
+
+    fn sends<C: Command>(&self, command: &C) -> Outcome {
+        let input = serde_json::to_string(command).unwrap();
+        let key = self.shop.till.office.studio.ids.next("press-of-a-button");
+        let sent = Sent {
+            input: Input::Json(&input),
+            idempotency_key: Some(&key),
+        };
+        let store = &self.shop.till.office.studio.store;
+        let ask = self.ask(&Actor::Visitor);
+        self.shop
+            .till
+            .first_as(&ask, (C::FACTS.path, &input), |ask| {
+                execute::<C>(store, ask, sent)
+            })
+    }
+
+    fn pays(&self, token: &str) -> Outcome {
+        self.sends(&PayInBox {
+            confirmation_token: token.to_owned(),
+            email: None,
+        })
+    }
+
+    fn tries(&self, token: &str) -> BoxNow {
+        let answer: BoxAnswer = read(self.pays(token));
+        assert_eq!(answer.now, BoxNow::Working);
+        self.shop.till.works();
+        self.now()
+    }
+
+    fn looks(&self) -> Outcome {
+        let store = &self.shop.till.office.studio.store;
+        let sent = Sent {
+            input: Input::Pairs(""),
+            idempotency_key: None,
+        };
+        let ask = self.ask(&Actor::Visitor);
+        self.shop
+            .till
+            .first_as(&ask, (ShowBox::FACTS.path, ""), |ask| {
+                answer::<ShowBox>(store, ask, sent)
+            })
+    }
+
+    fn shows(&self) -> BoxShown {
+        read(self.looks())
+    }
+
+    fn now(&self) -> BoxNow {
+        self.shows().now
+    }
+
+    fn goes_on(&self) -> BoxNow {
+        let answer: BoxAnswer = read(self.sends(&GoOnInBox {}));
+        answer.now
+    }
+
+    fn checks(&self) -> Checkout {
+        let order_id = self.order.clone();
+        read(on_site(&self.shop, &CheckCheckout { order_id }))
+    }
+}
+
+const REFUSED: BoxNow = BoxNow::Declined { try_again: true };
+
+#[test]
+fn the_box_shows_what_is_paid_and_for_whom() {
+    let shown = Frame::open().shows();
+    assert_eq!(shown.now, BoxNow::Ready);
+    assert_eq!(shown.page, "https://www.example.com");
+    assert_eq!(shown.by_card, shown.order.total);
+    assert_eq!((shown.keeps_card, shown.order.buyer_name), (false, None));
+    assert_eq!(shown.buyer.email, "b…@example.com");
+}
+
+#[test]
+fn a_good_card_pays_and_the_website_hears_it() {
+    let frame = Frame::open();
+    assert_eq!(frame.tries("ctoken_good"), BoxNow::Paid);
+    let paid = frame.checks();
+    assert_eq!(paid.order.state, OrderState::Paid);
+    assert_eq!(paid.payment_box, None);
+    assert_eq!(frame.shop.passes(), 1);
+    assert_eq!(frame.shop.taken(), 10_000);
+    // Nothing more can be paid with the same ticket.
+    let again = frame.pays("ctoken_good");
+    assert_eq!(code(again), Some(ProblemCode::WrongMoment));
+}
+
+#[test]
+fn a_refused_card_leaves_room_for_another() {
+    let frame = Frame::open();
+    assert_eq!(frame.tries("ctoken_empty"), REFUSED);
+    assert_eq!(frame.shop.till.stripe.open(), 0);
+    assert_eq!(frame.tries("ctoken_good"), BoxNow::Paid);
+    assert_eq!(frame.shop.till.stripe.paid(), 1);
+    assert_eq!(frame.shop.passes(), 1);
+}
+
+#[test]
+fn after_five_cards_the_order_is_over() {
+    let frame = Frame::open();
+    for _ in 0..4 {
+        assert_eq!(frame.tries("ctoken_empty"), REFUSED);
+    }
+    let last = BoxNow::Declined { try_again: false };
+    assert_eq!(frame.tries("ctoken_empty"), last);
+    assert_eq!(frame.checks().order.state, OrderState::Void);
+}
+
+#[test]
+fn whoever_tries_out_cards_is_stopped() {
+    let mut frame = Frame::open();
+    for order in 0..2 {
+        for _ in 0..5 {
+            frame.tries("ctoken_stolen");
+        }
+        if order == 0 {
+            let begun = starts(&frame.shop, &frame.shop.wants());
+            frame.at_box = at_box(&begun);
+        }
+    }
+    frame.at_box = at_box(&starts(&frame.shop, &frame.shop.wants()));
+    let stopped = frame.pays("ctoken_good");
+    assert_eq!(code(stopped), Some(ProblemCode::TooManyRequests));
+    let open = "SELECT count(*) AS n FROM card_declines WHERE network_hash LIKE '%192%'";
+    assert_eq!(frame.shop.till.office.studio.count(open), 0);
+}
+
+#[test]
+fn the_bank_asks_in_the_box_and_our_server_takes_the_money() {
+    for (is_good, end) in [(true, BoxNow::Paid), (false, REFUSED)] {
+        let frame = Frame::open();
+        let asked = frame.tries("ctoken_careful");
+        assert!(matches!(asked, BoxNow::BankCheck { .. }), "{asked:?}");
+        frame.shop.till.stripe.bank_checks("pi_000", is_good);
+        // What the bank said is no payment yet.
+        assert_eq!(frame.shop.till.stripe.paid(), 0);
+        let now = frame.goes_on();
+        assert!(!matches!(now, BoxNow::BankCheck { .. }), "{now:?}");
+        frame.shop.till.works();
+        assert_eq!(frame.now(), end);
+        assert_eq!(frame.shop.taken(), if is_good { 10_000 } else { 0 });
+    }
+}
+
+#[test]
+fn a_page_that_is_closed_after_the_banks_check_still_pays() {
+    let frame = Frame::open();
+    frame.tries("ctoken_careful");
+    frame.shop.till.stripe.bank_checks("pi_000", true);
+    frame.shop.waits(minutes(20));
+    assert_eq!(frame.now(), BoxNow::Paid);
+}
+
+#[test]
+fn a_script_of_the_website_can_take_no_money_with_what_it_sees() {
+    let frame = Frame::open();
+    frame.tries("ctoken_careful");
+    // A browser with the secret of the payment gets nothing done.
+    assert!(!frame.shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    // Nor does a card that is kept at Stripe, or one that would be kept without a word.
+    for token in ["ctoken_saved", "ctoken_keep"] {
+        let frame = Frame::open();
+        assert_eq!(frame.tries(token), REFUSED, "{token}");
+        assert_eq!(frame.shop.till.stripe.paid(), 0);
+    }
+    let odd = frame.pays("pm_good");
+    assert!(odd.is_err());
+}
+
+#[test]
+fn a_card_is_kept_only_when_the_person_types_their_own_email() {
+    let frame = Frame::with(&membership());
+    assert!(frame.shows().keeps_card);
+    let with = |email: Option<&str>| {
+        frame.sends(&PayInBox {
+            confirmation_token: "ctoken_keep".to_owned(),
+            email: email.map(str::to_owned),
+        })
+    };
+    for other in [None, Some("someone@example.com")] {
+        assert_eq!(wrong(with(other))[0].0, "email");
+    }
+    assert!(with(Some(" Bo@Example.com ")).is_ok());
+    frame.shop.till.works();
+    assert_eq!(frame.now(), BoxNow::Paid);
+    frame.shop.waits(minutes(1));
+    assert_eq!(frame.shop.cards().len(), 1);
+    assert_eq!(frame.shop.passes(), 2);
+}
+
+#[test]
+fn a_ticket_opens_one_order_until_its_time_is_over() {
+    let mut frame = Frame::open();
+    frame.shop.waits(minutes(31));
+    assert_eq!(code(frame.looks()), Some(ProblemCode::NeedsSignIn));
+    let refused = frame.pays("ctoken_good");
+    assert_eq!(code(refused), Some(ProblemCode::NeedsSignIn));
+    assert_eq!(frame.checks().payment_box, None);
+    let begun = starts(&frame.shop, &frame.shop.wants());
+    frame.at_box = at_box(&begun);
+    assert_eq!(frame.checks().order.state, OrderState::Void);
+    frame.at_box.ticket = Secret::new(format!("{}0", frame.at_box.ticket.reveal()));
+    assert_eq!(code(frame.looks()), Some(ProblemCode::NeedsSignIn));
+}
+
+#[test]
+fn what_was_left_can_not_be_paid() {
+    let frame = Frame::open();
+    let order_id = frame.order.clone();
+    let left: Checkout = read(on_site(&frame.shop, &LeaveCheckout { order_id }));
+    assert_eq!(left.order.state, OrderState::Void);
+    assert_eq!(frame.now(), BoxNow::Over);
+    let refused = frame.pays("ctoken_good");
+    assert_eq!(code(refused), Some(ProblemCode::WrongMoment));
+}
+
+#[test]
+fn leaving_while_the_bank_asks_takes_no_money() {
+    let frame = Frame::open();
+    frame.tries("ctoken_careful");
+    let order_id = frame.order.clone();
+    assert!(on_site(&frame.shop, &LeaveCheckout { order_id }).is_ok());
+    frame.shop.till.stripe.bank_checks("pi_000", true);
+    frame.shop.till.works();
+    assert_eq!(frame.now(), BoxNow::Over);
+    assert_eq!(frame.shop.till.stripe.paid(), 0);
+}
+
+#[test]
+fn the_box_closes_when_the_owner_turns_payment_off() {
+    let frame = Frame::open();
+    let studio = &frame.shop.till.office.studio;
+    studio.script(r#"UPDATE sites SET allows_json = '{"sign_in":true,"payment":false}'"#);
+    assert_eq!(code(frame.looks()), Some(ProblemCode::TurnedOffHere));
+    let refused = frame.pays("ctoken_good");
+    assert_eq!(code(refused), Some(ProblemCode::TurnedOffHere));
+}

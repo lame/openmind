@@ -31,6 +31,7 @@ pub mod media;
 pub mod memberships;
 pub mod outside;
 pub mod passes;
+pub mod payment_box;
 pub mod people;
 pub mod places;
 pub mod problem;

@@ -592,3 +592,10 @@ agents: with MySchedule
   list_my_requests
   list_my_standing_times
 
+people: nobody; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: never
+  show_payment_box
+  pay_in_box
+  go_on_in_box
+

@@ -15,7 +15,8 @@ use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::payments::{
-    PayHow, PaymentAsk, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
+    ConfirmationToken, PayHow, PaymentAsk, PaymentSeen, Payments, ProviderCustomer, ProviderMethod,
+    ProviderPayment, WaitsFor,
 };
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::connections::AccountRow;
@@ -105,6 +106,8 @@ enum From {
     /// The form also saves the card, for memberships.
     FormToKeep(Payer),
     Saved(ProviderCustomer, ProviderMethod),
+    /// It was typed into the payment box. With a payer, the card is kept.
+    Here(ConfirmationToken, Option<Payer>),
     /// The saved card belongs to an account that the merchant no longer has.
     Gone,
 }
@@ -112,7 +115,11 @@ enum From {
 fn from(row: &CardPaymentRow, order: &OrderRow, repos: &dyn Repos) -> Result<From, DbFault> {
     let Some(card) = &row.card else {
         let lines = repos.orders().lines(&order.id)?;
-        return Ok(kept_for(row, order, &lines).map_or(From::Form, From::FormToKeep));
+        let keep = kept_for(row, order, &lines);
+        return Ok(match &row.here {
+            Some(here) => From::Here(here.typed.clone(), keep),
+            None => keep.map_or(From::Form, From::FormToKeep),
+        });
     };
     let Some(card) = repos.saved_cards().get(card)? else {
         return Ok(From::Gone);
@@ -217,6 +224,18 @@ async fn way(facts: &Facts, store: &dyn Store) -> Result<Written<PayHow>, DbFaul
             Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
             Written::Not(fault) => return Ok(Written::Not(fault)),
         },
+        From::Here(typed, None) => PayHow::Here {
+            typed: typed.clone(),
+            keep_for: None,
+        },
+        From::Here(typed, Some(payer)) => match customer(&*facts.account, store, payer).await? {
+            Written::Done(customer) => PayHow::Here {
+                typed: typed.clone(),
+                keep_for: Some(customer),
+            },
+            Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
+            Written::Not(fault) => return Ok(Written::Not(fault)),
+        },
         From::Saved(customer, method) => PayHow::Saved {
             customer: customer.clone(),
             method: method.clone(),
@@ -272,6 +291,27 @@ fn is_wanted(row: &CardPaymentRow, order: &OrderRow, now: Timestamp) -> bool {
         && !is_declined
 }
 
+async fn look(
+    account: &dyn Payments,
+    row: &CardPaymentRow,
+    known_as: &ProviderPayment,
+    is_wanted: bool,
+) -> Heard {
+    match account.look(known_as).await {
+        Ok(seen) if is_wanted && is_our_turn(row, &seen) => {
+            Heard::written(account.confirm_again(&row.id, known_as).await)
+        }
+        Ok(seen) => Heard::seen(seen),
+        Err(fault) => Heard::nothing(fault),
+    }
+}
+
+/// In the payment box the bank is done with the person, also if they closed the page since. Only we
+/// can go on from there.
+fn is_our_turn(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
+    row.here.is_some() && seen.waits_for == Some(WaitsFor::Us)
+}
+
 async fn ask_provider(facts: &Facts, store: &dyn Store, now: Timestamp) -> Result<Heard, DbFault> {
     let Facts {
         row,
@@ -283,14 +323,10 @@ async fn ask_provider(facts: &Facts, store: &dyn Store, now: Timestamp) -> Resul
         first_sent: row.created_at,
         now,
     };
-    let looked = |looked: Result<PaymentSeen, ServiceFault>| match looked {
-        Ok(seen) => Heard::seen(seen),
-        Err(fault) => Heard::nothing(fault),
-    };
     let is_wanted = is_wanted(row, order, now);
     let next = next_move(row.state, row.provider.is_some(), is_wanted, times);
     Ok(match (next, &row.provider) {
-        (Move::Look, Some(known_as)) => looked(account.look(known_as).await),
+        (Move::Look, Some(known_as)) => look(&**account, row, known_as, is_wanted).await,
         (Move::Cancel, Some(known_as)) => Heard::written(account.cancel(known_as).await),
         (Move::Find, _) => match account.find(&row.id, row.created_at).await {
             Ok(Some(seen)) => Heard::seen(seen),
@@ -344,6 +380,7 @@ pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
     Ask {
         actor: &Actor::Job(OwnWork::FollowPayments),
         page: None,
+        at_box: None,
         session: None,
         now: outside.clock.now(),
         origin: "",

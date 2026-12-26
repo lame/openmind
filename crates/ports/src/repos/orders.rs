@@ -140,7 +140,7 @@ pub trait OrderRepo {
         at: Timestamp,
     ) -> Result<(), DbFault>;
     fn add_refund(&self, refund: &RefundRow, at: Timestamp) -> Result<(), DbFault>;
-    /// Gives up the orders at a desk that nobody paid in time.
+    /// Gives up the orders at a desk, and those of a payment box, that nobody paid in time.
     fn drop_old(&self, now: Timestamp) -> Result<(), DbFault>;
 
     /// Whether this person ever paid for something or came to a session.

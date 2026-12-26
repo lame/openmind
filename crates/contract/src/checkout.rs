@@ -65,6 +65,19 @@ pub struct Checkout {
     pub payment: Option<CardPayment>,
     /// The place that the order is for, if there is one.
     pub place: Option<PaidPlace>,
+    /// From a website, while something is left to pay by card. No payment has begun yet.
+    #[serde(rename = "box")]
+    pub payment_box: Option<BoxTicket>,
+}
+
+/// Opens our payment box in a frame of the website.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BoxTicket {
+    /// The address of the frame. What stands after `#` is the ticket for this one order.
+    pub url: Token,
+    /// The price and the ticket hold until then.
+    #[schemars(with = "String")]
+    pub ends_at: Timestamp,
 }
 
 /// A place in a class that an order is for, as it is now. An order can be paid and the place be
