@@ -1,6 +1,6 @@
 # Openmind: design and implementation plan
 
-Status: **accepted by independent review on 2026-12-25, merged at Ryan's request.** Three rounds by separate Fable 5.2 reviewers: round 1 refused it with five gaps, round 2 accepted it, and round 3 accepted the payment and price change. Afterwards the default price became cost plus, with the share turned off. A fourth review accepted the final price and section 18. Smaller findings of rounds 2 to 4 were settled after each round; the last ones were checked by the author, not reviewed again.
+Status: **accepted by independent review on 2026-12-25, merged at Ryan's request.** Three rounds by separate Fable 5.2 reviewers: round 1 refused it with five gaps, round 2 accepted it, and round 3 accepted the payment change. A fourth review accepted section 18. Smaller findings of rounds 2 to 4 were settled after each round; the last ones were checked by the author, not reviewed again.
 
 Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, instructors, payments, statements, messages, video, marketing and the website. It replaces Mindbody or Arketa, and tools such as Buffer beside them. The back end is Rust on Cloudflare. One TypeScript app serves web, iPhone and Android. Everything a person can do, their agent can do through the API and MCP.
 
@@ -10,7 +10,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 |---|---|
 | Rust back end; one portable front end for web and phones; Cloudflare | [1](01-architecture.md), [7](07-frontend.md) |
 | One instance for one studio or a franchise; separate companies apart | [1](01-architecture.md), [3](03-data-model.md) |
-| Easy self-hosting, or a managed version at our cost plus a small margin | [9](09-hosting.md), [5](05-integrations.md) |
+| Easy self-hosting, or a managed version | [9](09-hosting.md), [5](05-integrations.md) |
 | Bring data from Mindbody and Arketa | [8](08-import.md) |
 | Class and instructor scheduling, management | [2](02-domain.md), [6](06-api.md) |
 | Communication, tagging, tracking, basic analytics | [2](02-domain.md), [3](03-data-model.md), [5](05-integrations.md) |
@@ -18,11 +18,11 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Own video hosting and streaming, social media | [5](05-integrations.md) |
 | What Buffer does, an Instagram feed, A/B tests, one marketing hub | [14](14-marketing-hub.md) |
 | Full API and MCP server; agents create and manage sites | [15](15-agents-api-mcp.md), [6](06-api.md) |
-| Usable by static and dynamic sites; replaces Mindbody on the Mat & Maternity site | [16](16-sites-and-embeds.md) |
+| Usable by static and dynamic sites; replaces Mindbody on a studio's present site | [16](16-sites-and-embeds.md) |
 | Businesses with only private sessions, or a mix | [18](18-private-sessions.md) |
 | One journey for owners, employees and clients, with administration | [17](17-journeys.md) |
 | Specific interfaces, abstractions and data model | [2](02-domain.md), [3](03-data-model.md), [4](04-interfaces.md), [schema.sql](schema.sql) |
-| Connection patterns inspired by Mat & Maternity | [4](04-interfaces.md), [5](05-integrations.md) |
+| Connection patterns proven in an earlier project | [4](04-interfaces.md), [5](05-integrations.md) |
 | Strict types, complexity cap, lint, unit and integration tests in commit hooks | [11](11-quality-gates.md) |
 | Build order | [12](12-build-plan.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
@@ -37,7 +37,7 @@ Also: [security and privacy](10-security-privacy.md).
 4. **Rules are pure Rust** that take facts and return a plan or a named refusal.
 5. **Every outside write is a row in `effects`**, saved with the change that needs it. A lost answer becomes "maybe" and is settled by reading.
 6. **One client makes every outside call**, behind small ports named for the need.
-7. **Each company uses its own Stripe account,** and is the seller. We never hold a studio's money and take no share of sales. The managed service is priced at cost plus a margin; a share can be turned on later without a new design.
+7. **Each company uses its own Stripe account,** and is the seller. We never hold a studio's money.
 8. **We run the membership calendar; Stripe only charges.** Unique periods, and one open payment for each order, prevent double billing.
 9. **Imports are rehearsed**, balance to the cent before the switch, and charge or message nobody, because a merchant that is not live cannot.
 10. **The hooks run everything**: types, lints, a complexity cap of 10, unit and integration tests.

@@ -40,7 +40,7 @@ Four Workers in `crates/cloud`, in our account:
 | **Relay** | Push, broker, directory, email delivery news |
 | **Payment relay** | The only holder of our Stripe platform key (section 5). No public address except Stripe's events |
 
-Each company is one Worker with its own Durable Object, bucket and secrets. The first studios run as ordinary Workers. From about 10 on they are in a **Workers for Platforms** namespace, for the reasons under *What we charge*. That plan costs $25 a month and includes 1,000 Workers, then $0.02 each. Ordinary Workers stop at 500 per account.
+Each company is one Worker with its own Durable Object, bucket and secrets. The first studios run as ordinary Workers. From about 10 on they are in a **Workers for Platforms** namespace. Ordinary Workers stop at 500 per account.
 
 What this gives: a company's Worker can reach only what is bound to it. A bug in one query cannot show another company's clients, because they are not in that database.
 
@@ -81,54 +81,18 @@ An operation (create, upgrade, roll back, suspend, export, delete) is a list of 
 
 Cards do not move, because they are in the company's own Stripe account. Leaving Openmind Cloud means pasting a restricted key of that account and disconnecting our platform; the customers and saved cards stay **[check]**. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.
 
-## What it costs to run
+## Use and price
 
-For one studio with 1,000 clients and 200 classes a month, requests and storage are expected to stay within the $5 Workers plan. Video is the real cost: Stream charges by minutes stored and watched. Milestone 1 measures a simulated month.
+Self-hosting is free. What the managed service charges is decided outside this repository. What the code needs:
 
-## What we charge
-
-**Cost plus: each studio pays what it costs us, plus a small margin, and never less than a minimum.** The aim, set by Ryan, is to never run at a loss, not to earn much. Self-hosting is free.
-
-```
-month = the larger of   minimum
-                        share of fixed costs + sum of (what was used × its unit cost × (1 + margin))
-```
-
-| Part | Default in the plan | Why |
-|---|---|---|
-| Minimum | $25 a month | One studio alone covers all fixed costs |
-| Share of fixed costs | $15 a month | Used in the sum above when a studio uses a lot |
-| Margin on use | 30% | Covers card fees on our invoice, rounding and a price rise that we notice late |
-| Share of card sales | **None** (`fee_bps = 0`) | Not needed to cover costs. It can be turned on later, for new accounts or with notice (section 5) |
-| Features | All of them | One plan |
-
-**Fixed costs** are what we pay however few studios there are. The rule from Ryan: **one studio must already cover them.** So the managed service starts small:
-
-| | From the first studio | From about 10 studios |
-|---|---|---|
-| Studios run as | Ordinary Workers, one for each, on the $5 plan | Workers for Platforms, $25 |
-| Apple developer account, $99 a year **[check]** | $8.25 | $8.25 |
-| A domain | about $1 | about $1 |
-| Fixed, a month | **about $14** | **about $34** |
-
-Each company still has its own Worker, database and bucket in both, so nothing changes for a studio. Only the `Host` adapter differs. The move to the bigger plan is made when it is needed, and only if the studios of that month already pay for it, which a test checks. Whether the $25 comes on top of the $5 plan is a **[check]**; at 10 studios it holds either way.
-
-With one studio, the worst case is a studio that uses about $7.70 a month: it pays $25, and about $1.80 is left after its use, all fixed costs and card fees (3.6% + 30 cents assumed). With less or more use, more is left. A test runs this sum for every use from $0 to $2,000 and fails if the result is ever below zero.
-
-**What keeps it from going below:**
-
-- **Everything that costs us money has a meter** (`usage_days`), counted per studio. A type of use without a meter and a unit cost cannot be turned on in the managed service.
-- **Unit costs are dated data** (`unit_costs`). Each month a job compares the sum of all meters with the providers' real bills. A difference above 5% opens a task before invoices go out. Invoices use the higher of the two for each meter.
-- **The minimum is paid in advance,** at the start of each month. There is no free trial that costs us money: a try-out studio (section 15) has no video, no mail and no payments, and ends after 14 days.
+- **Everything that costs us money has a meter** (`usage_days`), counted per studio. A type of use without a meter and a unit cost cannot be turned on in the managed service. Video is the largest: it is counted by minutes stored and watched. Milestone 1 measures a simulated month.
+- **Prices and unit costs are dated data,** in the control database, never constants in code. Each month a job compares the sum of all meters with the providers' real bills, and a difference opens a task before invoices go out.
 - **Amounts round up** to the next cent.
-- **Large use is paid as it happens.** When a studio's open use passes $25, or the limit its owner set, it is charged then, not at the end of the month. If that charge fails, new video, live and bulk mail pause. Booking never does.
-- A price rise by a provider is passed on from the next month, as the terms say. A higher margin or minimum needs 60 days' notice.
+- **Large use is paid as it happens.** When a studio's open use passes a limit, or the limit its owner set, it is charged then, not at the end of the month. If that charge fails, new video, live and bulk mail pause. Booking never does.
+- A try-out studio (section 15) has no video, no mail and no payments, and ends after 14 days.
+- Whether studios run as ordinary Workers or in a namespace is only a different `Host` adapter. Nothing changes for a studio.
 
-*Examples:* a studio without video is expected to use a few dollars a month, so it pays $25. One with 6,000 minutes of video, watched for 60,000 minutes a month, costs $30 + $60 = $90 at Cloudflare Stream's prices (its page, 2026-12-25), so it pays $15 + $117 = $132, and its other small use.
-
-The owner sees the use, the cost and the expected invoice on one page, every day.
-
-*What this does not cover:* Ryan's own time for support. If that grows, the minimum is the number to raise.
+The owner sees the use and the expected invoice on one page, every day.
 
 ## Backups
 

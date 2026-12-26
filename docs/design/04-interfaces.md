@@ -2,16 +2,16 @@
 
 These are the seams of the system. The blocks marked `rust` on this page are compiled together as one file when this page is checked, with small stand-ins for the types from section 2.
 
-Six habits come from Mat & Maternity, where they held up across Mindbody, Google, Mailchimp, Behold and Cloudflare:
+Six habits come from an earlier project, where they held up across several outside services:
 
 | Habit there | Here |
 |---|---|
-| One function makes every outside call (`service_request.mjs`) | One `ServiceClient` makes every outside call |
+| One function makes every outside call | One `ServiceClient` makes every outside call |
 | Reads are retried, a write is never sent twice | `Resend` must be named for each write; the compiler asks for it |
 | An error names service, step and kind, never a value or address | `ServiceFault` has no field that could hold one |
 | One connection class per provider knows its addresses and sign-in | One adapter module per provider |
-| Narrow seams with only the allowed operations (`clients/seams/mailchimp.mjs`) | Small ports, named for what we need, not for the provider |
-| One place wires the real parts (`deps.js`), tests pass fakes | One composition root in `api`, fakes in `testkit` |
+| Narrow seams with only the allowed operations | Small ports, named for what we need, not for the provider |
+| One place wires the real parts, tests pass fakes | One composition root in `api`, fakes in `testkit` |
 
 ## 4.1 Outside calls
 
@@ -325,7 +325,7 @@ waiting ──claim──► running ──► done
 
 `failed`, `uncertain` for more than an hour, and `needs_person` each open a task for staff and show on the health page.
 
-A connection's write is dropped with the reason "switched off" until its switch is on. This is Mat & Maternity's `..._PROVEN` habit, moved from code to `connections.switches_json`: a new connection reads first, shows what it would do, and a person turns the writes on.
+A connection's write is dropped with the reason "switched off" until its switch is on. This is a habit of the earlier project, moved from code to `connections.switches_json`: a new connection reads first, shows what it would do, and a person turns the writes on.
 
 ## 4.5 Jobs
 
@@ -353,7 +353,7 @@ pub trait Job {
 
 `LiveOnly`: MoveWaitlists, MarkNoShows, BillMemberships, EarnRevenue, ExpirePasses, DueMessages, CheckBooks, FillQueues, WebhookFanOut. For each of them a named test runs a week over a `shadow` merchant and expects no change, no effect and no journal entry.
 
-A job only changes our own tables and adds effects, so it needs no network. `Preview` runs the same step and rolls it back, which gives every job the dry run that Mat & Maternity's have. After every step the alarm is set to the earliest `jobs.next_at` or due effect. A job that fails five times in a row is paused and opens a task; the other jobs go on.
+A job only changes our own tables and adds effects, so it needs no network. `Preview` runs the same step and rolls it back, which gives every job a dry run. After every step the alarm is set to the earliest `jobs.next_at` or due effect. A job that fails five times in a row is paused and opens a task; the other jobs go on.
 
 ## 4.6 Ports to the outside
 
@@ -408,7 +408,7 @@ pub trait VideoHost {
 }
 
 #[async_trait(?Send)]
-pub trait LiveRooms { // the shape Mat & Maternity uses for workshops
+pub trait LiveRooms { // a shape proven in live workshops
     async fn create(&self, ask: &RoomAsk) -> Written<HostRoom>;
     async fn admit(&self, room: &HostRoom, guest: &RoomGuest) -> Written<RoomPass>;
     async fn close(&self, room: &HostRoom) -> Written<()>;

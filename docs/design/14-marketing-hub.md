@@ -76,7 +76,7 @@ draft ──ask──► waiting_approval ──approve──► scheduled ─�
 
 **What can be tested:** a named slot on any site is built. A page, a block on a page, an email's subject or text and the words of an offer follow with the site editor, the messages and the offers. **Not prices:** two people seeing two prices for the same class harms trust, and in some places is regulated.
 
-This keeps what worked in Mat & Maternity's home page test, and goes one step further: the goal can be a real booking or sale, since those happen in the same system. Until those are built, the page itself says when a goal was reached: a click, or a look at the schedule.
+The goal can be a real booking or sale, since those happen in the same system. Until those are built, the page itself says when a goal was reached: a click, or a look at the schedule.
 
 ```rust
 /// The same visitor always gets the same answer. A stored answer wins over a new draw.
