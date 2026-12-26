@@ -1536,6 +1536,963 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "The waivers and questions that clients are asked for before a visit, with what is published and what is still a draft.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "ListForms",
+      "type": "object"
+    },
+    "name": "list_forms",
+    "outputSchema": {
+      "properties": {
+        "items": {
+          "items": {
+            "properties": {
+              "asked_for": {
+                "description": "Before a visit of what a form is asked.",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "description": "Also of what is offered later.",
+                    "properties": {
+                      "type": {
+                        "const": "everything",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "With none it is asked of nobody.",
+                    "properties": {
+                      "service_ids": {
+                        "items": {
+                          "pattern": "^svc_[0-9a-z]{26}$",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "type": {
+                        "const": "services",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "service_ids"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "draft": {
+                "description": "Newer than what is published.",
+                "properties": {
+                  "content": {
+                    "additionalProperties": false,
+                    "description": "A form in all its languages, as it was put before people.",
+                    "properties": {
+                      "copy": {
+                        "additionalProperties": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "text": {
+                              "default": "",
+                              "description": "What is agreed to, or why it is asked.",
+                              "maxLength": 20000,
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ],
+                          "type": "object"
+                        },
+                        "description": "By language. It must have the company's own.",
+                        "type": "object"
+                      },
+                      "questions": {
+                        "default": [],
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "ask": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "By language, the same ones as the form.",
+                              "type": "object"
+                            },
+                            "key": {
+                              "description": "What the answer is kept under: small letters, digits and `_`.",
+                              "maxLength": 40,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "kind": {
+                              "oneOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "type": {
+                                      "const": "text",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "type": {
+                                      "const": "yes_no",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "options": {
+                                      "description": "Each by language.",
+                                      "items": {
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        },
+                                        "type": "object"
+                                      },
+                                      "maxItems": 20,
+                                      "minItems": 2,
+                                      "type": "array"
+                                    },
+                                    "type": {
+                                      "const": "one_of",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "options"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            "required": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "sensitive": {
+                              "default": false,
+                              "description": "Only for those who may see what is sensitive, and the instructor. Not for the front desk.",
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "ask",
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 40,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "copy"
+                    ],
+                    "type": "object"
+                  },
+                  "edition": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "valid_days": {
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "edition",
+                  "content"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "form_id": {
+                "pattern": "^frm_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "kind": {
+                "oneOf": [
+                  {
+                    "const": "waiver",
+                    "description": "Signed with a name.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "intake",
+                    "description": "Questions before a visit.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "published": {
+                "properties": {
+                  "content": {
+                    "additionalProperties": false,
+                    "description": "A form in all its languages, as it was put before people.",
+                    "properties": {
+                      "copy": {
+                        "additionalProperties": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "text": {
+                              "default": "",
+                              "description": "What is agreed to, or why it is asked.",
+                              "maxLength": 20000,
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ],
+                          "type": "object"
+                        },
+                        "description": "By language. It must have the company's own.",
+                        "type": "object"
+                      },
+                      "questions": {
+                        "default": [],
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "ask": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "By language, the same ones as the form.",
+                              "type": "object"
+                            },
+                            "key": {
+                              "description": "What the answer is kept under: small letters, digits and `_`.",
+                              "maxLength": 40,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "kind": {
+                              "oneOf": [
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "type": {
+                                      "const": "text",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "type": {
+                                      "const": "yes_no",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "options": {
+                                      "description": "Each by language.",
+                                      "items": {
+                                        "additionalProperties": {
+                                          "type": "string"
+                                        },
+                                        "type": "object"
+                                      },
+                                      "maxItems": 20,
+                                      "minItems": 2,
+                                      "type": "array"
+                                    },
+                                    "type": {
+                                      "const": "one_of",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "options"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            "required": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "sensitive": {
+                              "default": false,
+                              "description": "Only for those who may see what is sensitive, and the instructor. Not for the front desk.",
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "ask",
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 40,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "copy"
+                    ],
+                    "type": "object"
+                  },
+                  "edition": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "valid_days": {
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "edition",
+                  "content"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "version": {
+                "description": "To send with the next change.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "form_id",
+              "kind",
+              "name",
+              "asked_for",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "Forms",
+      "type": "object"
+    },
+    "title": "The forms for clients"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Adds a waiver or questions for clients, as a draft. Nobody sees it until it is published and asked for.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Makes a form, not yet published and asked of nobody.",
+      "properties": {
+        "content": {
+          "additionalProperties": false,
+          "description": "A form in all its languages, as it was put before people.",
+          "properties": {
+            "copy": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "default": "",
+                    "description": "What is agreed to, or why it is asked.",
+                    "maxLength": 20000,
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "type": "object"
+              },
+              "description": "By language. It must have the company's own.",
+              "type": "object"
+            },
+            "questions": {
+              "default": [],
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "ask": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "By language, the same ones as the form.",
+                    "type": "object"
+                  },
+                  "key": {
+                    "description": "What the answer is kept under: small letters, digits and `_`.",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "text",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "yes_no",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "options": {
+                            "description": "Each by language.",
+                            "items": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "type": {
+                            "const": "one_of",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "options"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "required": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "sensitive": {
+                    "default": false,
+                    "description": "Only for those who may see what is sensitive, and the instructor. Not for the front desk.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "key",
+                  "ask",
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "maxItems": 40,
+              "type": "array"
+            }
+          },
+          "required": [
+            "copy"
+          ],
+          "type": "object"
+        },
+        "kind": {
+          "oneOf": [
+            {
+              "const": "waiver",
+              "description": "Signed with a name.",
+              "type": "string"
+            },
+            {
+              "const": "intake",
+              "description": "Questions before a visit.",
+              "type": "string"
+            }
+          ]
+        },
+        "name": {
+          "description": "What staff call it.",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "valid_days": {
+          "default": null,
+          "description": "After so many days it has to be filled in again. Without it, never.",
+          "format": "uint16",
+          "maximum": 3650,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "content"
+      ],
+      "title": "CreateForm",
+      "type": "object"
+    },
+    "name": "create_form",
+    "outputSchema": {
+      "properties": {
+        "form_id": {
+          "pattern": "^frm_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "form_id"
+      ],
+      "title": "FormCreated",
+      "type": "object"
+    },
+    "title": "Add a form"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Replaces the name of a form and its draft. Clients go on seeing what was published last, until the draft is published too.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Replaces the name and the draft. What is published stays as it is until the draft is.",
+      "properties": {
+        "content": {
+          "additionalProperties": false,
+          "description": "A form in all its languages, as it was put before people.",
+          "properties": {
+            "copy": {
+              "additionalProperties": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "default": "",
+                    "description": "What is agreed to, or why it is asked.",
+                    "maxLength": 20000,
+                    "type": "string"
+                  },
+                  "title": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "type": "object"
+              },
+              "description": "By language. It must have the company's own.",
+              "type": "object"
+            },
+            "questions": {
+              "default": [],
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "ask": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "By language, the same ones as the form.",
+                    "type": "object"
+                  },
+                  "key": {
+                    "description": "What the answer is kept under: small letters, digits and `_`.",
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "text",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "type": {
+                            "const": "yes_no",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "options": {
+                            "description": "Each by language.",
+                            "items": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "type": "object"
+                            },
+                            "maxItems": 20,
+                            "minItems": 2,
+                            "type": "array"
+                          },
+                          "type": {
+                            "const": "one_of",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "options"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "required": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "sensitive": {
+                    "default": false,
+                    "description": "Only for those who may see what is sensitive, and the instructor. Not for the front desk.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "key",
+                  "ask",
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "maxItems": 40,
+              "type": "array"
+            }
+          },
+          "required": [
+            "copy"
+          ],
+          "type": "object"
+        },
+        "form_id": {
+          "pattern": "^frm_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "valid_days": {
+          "default": null,
+          "format": "uint16",
+          "maximum": 3650,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "form_id",
+        "name",
+        "content",
+        "version"
+      ],
+      "title": "ChangeForm",
+      "type": "object"
+    },
+    "name": "change_form",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Change a form"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Puts the draft before people.",
+      "properties": {
+        "form_id": {
+          "pattern": "^frm_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "sign_again": {
+          "description": "Whether those who filled in an earlier edition do it again.",
+          "oneOf": [
+            {
+              "enum": [
+                "everyone"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "nobody",
+              "description": "The change means nothing new, such as a corrected word.",
+              "type": "string"
+            }
+          ]
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "form_id",
+        "sign_again",
+        "version"
+      ],
+      "title": "PublishForm",
+      "type": "object"
+    },
+    "name": "publish_form",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Publish a form"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Asks clients for a form before every visit, before visits of some services, or not at all.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "Says before which visits a form is asked.",
+      "properties": {
+        "asked_for": {
+          "description": "Before a visit of what a form is asked.",
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "Also of what is offered later.",
+              "properties": {
+                "type": {
+                  "const": "everything",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "With none it is asked of nobody.",
+              "properties": {
+                "service_ids": {
+                  "items": {
+                    "pattern": "^svc_[0-9a-z]{26}$",
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "type": {
+                  "const": "services",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "service_ids"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "form_id": {
+          "pattern": "^frm_[0-9a-z]{26}$",
+          "type": "string"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "form_id",
+        "asked_for",
+        "version"
+      ],
+      "title": "SetFormServices",
+      "type": "object"
+    },
+    "name": "set_form_services",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Say when a form is asked"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Asks nobody for this form any longer. What was signed stays.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "description": "It is asked no longer. What was signed stays.",
+      "properties": {
+        "form_id": {
+          "pattern": "^frm_[0-9a-z]{26}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "form_id"
+      ],
+      "title": "ArchiveForm",
+      "type": "object"
+    },
+    "name": "archive_form",
+    "outputSchema": {
+      "description": "Nothing more to say.",
+      "title": "Done",
+      "type": "object"
+    },
+    "title": "Remove a form"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "What clients can buy now, with today's price for everyone and for someone new. `tax_mode` says whether tax comes on top: `exclusive` adds it to the price, `inclusive` has it in the price.",
     "inputSchema": {
       "additionalProperties": false,
@@ -16966,6 +17923,10 @@
                 "description": "They have been to nothing here before.",
                 "type": "boolean"
               },
+              "form_missing": {
+                "description": "They have yet to fill in a form, such as the waiver.",
+                "type": "boolean"
+              },
               "given_name": {
                 "type": "string"
               },
@@ -17032,7 +17993,8 @@
               "attendance",
               "state",
               "payment",
-              "first_visit"
+              "first_visit",
+              "form_missing"
             ],
             "type": "object"
           },

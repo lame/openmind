@@ -44,6 +44,8 @@ people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner 
 sign-in: usual
 agents: never
   get_visit_address *
+  list_client_forms *
+  get_client_form *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -124,6 +126,7 @@ agents: never
   start_sale
   add_client_place
   remove_client_place *
+  note_paper_form *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
@@ -240,6 +243,9 @@ sign-in: usual
 agents: proposes with EditOffer
   change_service *
   archive_service *
+  publish_form *
+  set_form_services *
+  archive_form *
   create_product
   change_product *
   archive_product *
@@ -254,10 +260,13 @@ people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with EditOffer
   create_service
+  create_form
+  change_form *
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
+  list_forms
   list_products
 
 people: Owner Admin; of the studio: nobody; of another: nobody
@@ -380,6 +389,9 @@ agents: never
   list_my_places
   add_my_place *
   remove_my_place *
+  list_my_forms
+  get_my_form *
+  sign_form *
   get_access_asked
   list_grants
   end_grant *

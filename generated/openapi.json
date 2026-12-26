@@ -339,6 +339,66 @@
         ],
         "type": "object"
       },
+      "Answer": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "type": {
+                "const": "text",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "yes_no",
+                "type": "string"
+              },
+              "yes": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "yes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The place of the option in the list, from 0.",
+            "properties": {
+              "option": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "one_of",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "option"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "AnswerRequest": {
         "additionalProperties": false,
         "description": "Answers a request. A new answer replaces the last one, until the client has taken it.",
@@ -366,6 +426,13 @@
           "request_id",
           "answer"
         ],
+        "type": "object"
+      },
+      "Answers": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/Answer"
+        },
+        "description": "By the key of the question. It may tell something about someone's health, so it is never\nprinted, and stored only sealed.",
         "type": "object"
       },
       "ApiKeyMade": {
@@ -645,6 +712,20 @@
         ],
         "type": "object"
       },
+      "ArchiveForm": {
+        "additionalProperties": false,
+        "description": "It is asked no longer. What was signed stays.",
+        "properties": {
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_id"
+        ],
+        "type": "object"
+      },
       "ArchiveIdea": {
         "additionalProperties": false,
         "properties": {
@@ -807,6 +888,47 @@
           "version"
         ],
         "type": "object"
+      },
+      "AskedFor": {
+        "description": "Before a visit of what a form is asked.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Also of what is offered later.",
+            "properties": {
+              "type": {
+                "const": "everything",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "With none it is asked of nobody.",
+            "properties": {
+              "service_ids": {
+                "items": {
+                  "pattern": "^svc_[0-9a-z]{26}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "services",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "service_ids"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Attendance": {
         "description": "How someone takes part.",
@@ -1708,6 +1830,46 @@
           "goal",
           "goal_days",
           "versions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeForm": {
+        "additionalProperties": false,
+        "description": "Replaces the name and the draft. What is published stays as it is until the draft is.",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/FormBody"
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "valid_days": {
+            "default": null,
+            "format": "uint16",
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "form_id",
+          "name",
+          "content",
           "version"
         ],
         "type": "object"
@@ -2638,6 +2800,28 @@
         ],
         "type": "string"
       },
+      "ClientForms": {
+        "properties": {
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingForm"
+            },
+            "type": "array"
+          },
+          "signed": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/SignedForm"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "missing",
+          "signed"
+        ],
+        "type": "object"
+      },
       "ClientLevelCreated": {
         "properties": {
           "client_level_id": {
@@ -3138,6 +3322,41 @@
           "goal",
           "goal_days",
           "versions"
+        ],
+        "type": "object"
+      },
+      "CreateForm": {
+        "additionalProperties": false,
+        "description": "Makes a form, not yet published and asked of nobody.",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/FormBody"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FormKind"
+          },
+          "name": {
+            "description": "What staff call it.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "valid_days": {
+            "default": null,
+            "description": "After so many days it has to be filled in again. Without it, never.",
+            "format": "uint16",
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "content"
         ],
         "type": "object"
       },
@@ -4170,6 +4389,60 @@
         ],
         "type": "object"
       },
+      "FilledForm": {
+        "description": "A form as it was signed.",
+        "properties": {
+          "answers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Answers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None` if it was on paper, or if they are kept no longer."
+          },
+          "by_guardian": {
+            "description": "Someone who looks after them signed.",
+            "type": "boolean"
+          },
+          "content": {
+            "$ref": "#/components/schemas/FormBody"
+          },
+          "hidden": {
+            "description": "Questions that were answered, but whoever asks may not see how.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FormKind"
+          },
+          "on_paper": {
+            "type": "boolean"
+          },
+          "signed_at": {
+            "type": "string"
+          },
+          "signed_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "content",
+          "hidden",
+          "by_guardian",
+          "on_paper",
+          "signed_at"
+        ],
+        "type": "object"
+      },
       "FinishEmailSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -4322,6 +4595,212 @@
         "required": [
           "studio_id",
           "booking_id"
+        ],
+        "type": "object"
+      },
+      "FormBody": {
+        "additionalProperties": false,
+        "description": "A form in all its languages, as it was put before people.",
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FormCopy"
+            },
+            "description": "By language. It must have the company's own.",
+            "type": "object"
+          },
+          "questions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "maxItems": 40,
+            "type": "array"
+          }
+        },
+        "required": [
+          "copy"
+        ],
+        "type": "object"
+      },
+      "FormCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "default": "",
+            "description": "What is agreed to, or why it is asked.",
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "FormCreated": {
+        "properties": {
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_id"
+        ],
+        "type": "object"
+      },
+      "FormEdition": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/FormBody"
+          },
+          "edition": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "valid_days": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "edition",
+          "content"
+        ],
+        "type": "object"
+      },
+      "FormInfo": {
+        "properties": {
+          "asked_for": {
+            "$ref": "#/components/schemas/AskedFor"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormEdition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Newer than what is published."
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FormKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormEdition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "form_id",
+          "kind",
+          "name",
+          "asked_for",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FormKind": {
+        "oneOf": [
+          {
+            "const": "waiver",
+            "description": "Signed with a name.",
+            "type": "string"
+          },
+          {
+            "const": "intake",
+            "description": "Questions before a visit.",
+            "type": "string"
+          }
+        ]
+      },
+      "FormSigned": {
+        "properties": {
+          "form_answer_id": {
+            "pattern": "^fan_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_answer_id"
+        ],
+        "type": "object"
+      },
+      "FormToSign": {
+        "properties": {
+          "before": {
+            "description": "The start of the first visit it is asked for.",
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/FormBody"
+          },
+          "edition": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FormKind"
+          }
+        },
+        "required": [
+          "form_id",
+          "edition",
+          "kind",
+          "content",
+          "before"
+        ],
+        "type": "object"
+      },
+      "Forms": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FormInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -5543,6 +6022,40 @@
           }
         ]
       },
+      "MissingForm": {
+        "properties": {
+          "before": {
+            "type": "string"
+          },
+          "edition": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FormKind"
+          },
+          "title": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "form_id",
+          "edition",
+          "kind",
+          "title",
+          "before"
+        ],
+        "type": "object"
+      },
       "MoneyStatement": {
         "properties": {
           "closed_through": {
@@ -5687,6 +6200,28 @@
           "post_id",
           "when",
           "version"
+        ],
+        "type": "object"
+      },
+      "MyForms": {
+        "properties": {
+          "signed": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/SignedForm"
+            },
+            "type": "array"
+          },
+          "to_sign": {
+            "items": {
+              "$ref": "#/components/schemas/FormToSign"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "to_sign",
+          "signed"
         ],
         "type": "object"
       },
@@ -5870,6 +6405,37 @@
         "required": [
           "goal",
           "visitor"
+        ],
+        "type": "object"
+      },
+      "NotePaperForm": {
+        "additionalProperties": false,
+        "description": "The desk saw the form signed on paper.",
+        "properties": {
+          "edition": {
+            "description": "The one on the paper.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "form_id",
+          "edition"
         ],
         "type": "object"
       },
@@ -7295,6 +7861,11 @@
           {
             "const": "upkeep.act",
             "description": "Backups.",
+            "type": "string"
+          },
+          {
+            "const": "people.sensitive",
+            "description": "Read what clients said about their health.",
             "type": "string"
           },
           {
@@ -9013,6 +9584,122 @@
         ],
         "type": "object"
       },
+      "PublishForm": {
+        "additionalProperties": false,
+        "description": "Puts the draft before people.",
+        "properties": {
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "sign_again": {
+            "$ref": "#/components/schemas/SignAgain"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "form_id",
+          "sign_again",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Question": {
+        "additionalProperties": false,
+        "properties": {
+          "ask": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language, the same ones as the form.",
+            "type": "object"
+          },
+          "key": {
+            "description": "What the answer is kept under: small letters, digits and `_`.",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuestionKind"
+          },
+          "required": {
+            "default": false,
+            "type": "boolean"
+          },
+          "sensitive": {
+            "default": false,
+            "description": "Only for those who may see what is sensitive, and the instructor. Not for the front desk.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "ask",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "QuestionKind": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "text",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "yes_no",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "options": {
+                "description": "Each by language.",
+                "items": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "maxItems": 20,
+                "minItems": 2,
+                "type": "array"
+              },
+              "type": {
+                "const": "one_of",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "options"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
         "properties": {
@@ -9768,6 +10455,10 @@
             "description": "They have been to nothing here before.",
             "type": "boolean"
           },
+          "form_missing": {
+            "description": "They have yet to fill in a form, such as the waiver.",
+            "type": "boolean"
+          },
           "given_name": {
             "type": "string"
           },
@@ -9790,7 +10481,8 @@
           "attendance",
           "state",
           "payment",
-          "first_visit"
+          "first_visit",
+          "form_missing"
         ],
         "type": "object"
       },
@@ -10475,6 +11167,30 @@
         ],
         "type": "object"
       },
+      "SetFormServices": {
+        "additionalProperties": false,
+        "description": "Says before which visits a form is asked.",
+        "properties": {
+          "asked_for": {
+            "$ref": "#/components/schemas/AskedFor"
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "form_id",
+          "asked_for",
+          "version"
+        ],
+        "type": "object"
+      },
       "SetGuardian": {
         "additionalProperties": false,
         "description": "Lets one person look after another, such as a parent and a child, or changes what they may do.",
@@ -10818,6 +11534,61 @@
         ],
         "type": "object"
       },
+      "SignAgain": {
+        "description": "Whether those who filled in an earlier edition do it again.",
+        "oneOf": [
+          {
+            "enum": [
+              "everyone"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "nobody",
+            "description": "The change means nothing new, such as a corrected word.",
+            "type": "string"
+          }
+        ]
+      },
+      "SignForm": {
+        "additionalProperties": false,
+        "description": "Fills in a form for the caller, or for someone they look after.",
+        "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/Answers",
+            "default": {}
+          },
+          "edition": {
+            "description": "The one they read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "default": null,
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "signed_name": {
+            "default": "",
+            "description": "The full name of whoever signs. A waiver needs it.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "form_id",
+          "edition"
+        ],
+        "type": "object"
+      },
       "SignInAnswer": {
         "description": "What a right first step leads to.",
         "oneOf": [
@@ -10879,6 +11650,55 @@
       },
       "SignOut": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "SignedForm": {
+        "properties": {
+          "counts": {
+            "description": "If not, it is over, or there is a newer edition that everyone signs again.",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "form_answer_id": {
+            "pattern": "^fan_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "form_id": {
+            "pattern": "^frm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FormKind"
+          },
+          "on_paper": {
+            "description": "On paper, which staff saw.",
+            "type": "boolean"
+          },
+          "signed_at": {
+            "type": "string"
+          },
+          "title": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "form_answer_id",
+          "form_id",
+          "kind",
+          "title",
+          "signed_at",
+          "on_paper",
+          "counts"
+        ],
         "type": "object"
       },
       "SignedIn": {
@@ -17034,6 +17854,363 @@
         "summary": "Pay with a pass"
       }
     },
+    "/api/v1/forms/archive": {
+      "post": {
+        "description": "Asks nobody for this form any longer. What was signed stays.",
+        "operationId": "archive_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "form_id": "frm_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a form"
+      }
+    },
+    "/api/v1/forms/change": {
+      "post": {
+        "description": "Replaces the name of a form and its draft. Clients go on seeing what was published last, until the draft is published too.",
+        "operationId": "change_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "content": {
+                  "copy": {
+                    "en": {
+                      "text": "It helps your instructor to know.",
+                      "title": "Before your first visit"
+                    }
+                  },
+                  "questions": [
+                    {
+                      "ask": {
+                        "en": "Is there anything we should be careful with?"
+                      },
+                      "key": "injuries",
+                      "kind": {
+                        "type": "text"
+                      },
+                      "required": false,
+                      "sensitive": true
+                    }
+                  ]
+                },
+                "form_id": "frm_00000000010000000000000000",
+                "name": "Health questions",
+                "valid_days": 365,
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a form"
+      }
+    },
+    "/api/v1/forms/create": {
+      "post": {
+        "description": "Adds a waiver or questions for clients, as a draft. Nobody sees it until it is published and asked for.",
+        "operationId": "create_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "content": {
+                  "copy": {
+                    "en": {
+                      "text": "It helps your instructor to know.",
+                      "title": "Before your first visit"
+                    }
+                  },
+                  "questions": [
+                    {
+                      "ask": {
+                        "en": "Is there anything we should be careful with?"
+                      },
+                      "key": "injuries",
+                      "kind": {
+                        "type": "text"
+                      },
+                      "required": false,
+                      "sensitive": true
+                    }
+                  ]
+                },
+                "kind": "intake",
+                "name": "Health questions",
+                "valid_days": 365
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a form"
+      }
+    },
+    "/api/v1/forms/office": {
+      "get": {
+        "description": "The waivers and questions that clients are asked for before a visit, with what is published and what is still a draft.",
+        "operationId": "list_forms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The forms for clients"
+      }
+    },
+    "/api/v1/forms/publish": {
+      "post": {
+        "description": "Puts the draft of a form before clients from now on. If its meaning changed, everyone fills it in again before their next visit.",
+        "operationId": "publish_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "form_id": "frm_00000000010000000000000000",
+                "sign_again": "everyone",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PublishForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Publish a form"
+      }
+    },
+    "/api/v1/forms/services/set": {
+      "post": {
+        "description": "Asks clients for a form before every visit, before visits of some services, or not at all.",
+        "operationId": "set_form_services",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "asked_for": {
+                  "type": "everything"
+                },
+                "form_id": "frm_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetFormServices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say when a form is asked"
+      }
+    },
     "/api/v1/instructors": {
       "get": {
         "description": "The instructors that the company shows, in its order.",
@@ -19506,6 +20683,150 @@
         "summary": "My bookings"
       }
     },
+    "/api/v1/me/forms": {
+      "get": {
+        "description": "What the person who asks, or someone they look after, still has to fill in before what they have booked, and what they have signed.",
+        "operationId": "list_my_forms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Someone they look after.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyForms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My forms"
+      }
+    },
+    "/api/v1/me/forms/one": {
+      "get": {
+        "description": "A form as the person who asks, or someone they look after, filled it in.",
+        "operationId": "get_my_form",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "form_answer_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fan_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilledForm"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A form I signed"
+      }
+    },
+    "/api/v1/me/forms/sign": {
+      "post": {
+        "description": "Keeps the answers of the person who asks, or of someone they look after, and their name under a waiver. Sensitive answers are only for the instructor and for staff who may see them.",
+        "operationId": "sign_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "answers": {},
+                "edition": 1,
+                "form_id": "frm_00000000010000000000000000",
+                "person_id": null,
+                "signed_name": "Alex Example"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SignForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSigned"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Fill in a form"
+      }
+    },
     "/api/v1/me/orders": {
       "get": {
         "description": "The last 50 orders of the person who asks, or of someone they look after.",
@@ -20885,6 +22206,162 @@
           }
         },
         "summary": "Add a person"
+      }
+    },
+    "/api/v1/people/forms": {
+      "get": {
+        "description": "Which forms a client has signed, and which are missing for what they have booked. Without the answers. Instructors see those of the people in their own sessions.",
+        "operationId": "list_client_forms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientForms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The forms of a client"
+      }
+    },
+    "/api/v1/people/forms/on-paper": {
+      "post": {
+        "description": "Notes that the desk saw this form signed on paper, so the client is not asked for it again.",
+        "operationId": "note_paper_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "edition": 1,
+                "form_id": "frm_00000000010000000000000000",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NotePaperForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSigned"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Note a form signed on paper"
+      }
+    },
+    "/api/v1/people/forms/one": {
+      "get": {
+        "description": "A form as a client filled it in. Sensitive answers are only for the instructor of what they booked, and for staff who may see them.",
+        "operationId": "get_client_form",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "form_answer_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fan_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilledForm"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A form a client signed"
       }
     },
     "/api/v1/people/guardians/remove": {

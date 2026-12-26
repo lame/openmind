@@ -47,6 +47,8 @@ kinds! {
     AppointmentRequest = "req",
     StandingTime = "std",
     ClientPlace = "plc",
+    ClientForm = "frm",
+    FormAnswer = "fan",
     Pass = "pas",
     Product = "prd",
     Price = "prc",
