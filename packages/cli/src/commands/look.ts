@@ -1,4 +1,4 @@
-import { type Call, type Command, instanceOf, only, print } from '../command.ts';
+import { type Call, type Command, instanceOf, note, only, print } from '../command.ts';
 import { EXIT, type Exit, usage } from '../failure.ts';
 import { waitFor } from '../follow.ts';
 import { GUIDE } from '../guide.ts';
@@ -13,7 +13,7 @@ async function search(call: Call): Promise<Exit> {
   const items = all.filter(({ name }) => names.has(name)).map((action) => ({ ...action }));
   print(call, { items });
   if (items.length === 0) {
-    call.world.err('Nothing has all of these words. Try fewer, or none to see everything.');
+    note(call, 'Nothing has all of these words. Try fewer, or none to see everything.');
   }
   return EXIT.done;
 }

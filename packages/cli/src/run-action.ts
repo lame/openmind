@@ -1,15 +1,21 @@
-import { type Common, print } from './command.ts';
+import { type Common, note, print } from './command.ts';
 import { EXIT, type Exit, Failure, usage } from './failure.ts';
 import { stillOpen, waitFor } from './follow.ts';
 import { actionHelp } from './help.ts';
 import { build, type Flag, readFlags } from './input.ts';
 import type { Action, Instance } from './instance.ts';
 import { type Fields, fieldsOf, isFields, type Json, parse, textOf } from './json.ts';
+import { loginAt } from './profiles.ts';
 import type { World } from './world.ts';
 
 /** Flags that every action takes, beside its own fields. None of them is the name of a field. */
 export const OWN = ['input', 'dry-run', 'wait-for-yes', 'idempotency-key'] as const;
 type Own = (typeof OWN)[number];
+
+/** The action behind a dry run. */
+const PREVIEW = 'preview_changes';
+/** The right to propose, and to try. */
+const DRAFT = 'draft';
 
 const isOwn = (name: string): name is Own => OWN.some((own) => own === name);
 
@@ -73,6 +79,9 @@ function sort(flags: readonly Flag[]): {
     if (isOwn(name)) {
       own.set(name, value ?? '');
     }
+    if ((name === 'dry-run' || name === 'wait-for-yes') && value === 'false') {
+      own.delete(name);
+    }
   }
   return { own, fields: flags.filter(({ name }) => !isOwn(name)) };
 }
@@ -93,11 +102,12 @@ async function dryRun(use: Use, action: Action, input: Fields): Promise<Exit> {
   }
   const changes = action.name === 'propose_changes' ? input['changes'] : null;
   const all: Json = changes ?? [{ action: action.name, input }];
-  const ran = await run(use, { ...action, name: 'preview_changes' }, { changes: all }, undefined);
+  const ran = await run(use, { ...action, name: PREVIEW }, { changes: all }, undefined);
   const answer = ran.type === 'done' ? ran.answer : ran.set;
   print(use, answer);
   const waits = fieldsOf(answer)['needs_person'] === true;
-  use.world.err(
+  note(
+    use,
     `A dry run: nothing is changed. ${waits ? 'A person would have to agree to this.' : 'It could be made at once.'}`,
   );
   return EXIT.done;
@@ -109,7 +119,7 @@ function withKey(failure: unknown, key: string): unknown {
     ? new Failure(failure.exit, failure.code, failure.message, {
         next: [
           ...failure.next,
-          `Whether the change was made is not known. Run the same again with --idempotency-key ${key}, and it is made once.`,
+          `Whether the change was made is not known. Run the same again with --idempotency-key=${key}, and it is made once.`,
         ],
         more: { ...failure.more, idempotency_key: key },
       })
@@ -119,12 +129,18 @@ function withKey(failure: unknown, key: string): unknown {
 /** Says when it was the sign-in that is too narrow, and not the person. */
 function narrow(failure: unknown, action: Action, { profile }: Instance): unknown {
   const isRefused = failure instanceof Failure && failure.code === 'not_allowed';
-  const { way, address } = profile;
-  if (!isRefused || way.type !== 'sign_in' || way.scopes.includes(action.scope)) {
+  const { name, way, address } = profile;
+  if (!isRefused || way.type !== 'sign_in') {
     return failure;
   }
-  return new Failure(failure.exit, failure.code, `This sign-in was not given "${action.scope}".`, {
-    next: [`Sign in again and allow it: openmind auth login ${address}`],
+  const needed = action.changes ? [action.scope, DRAFT] : [action.scope];
+  const lacks = needed.find((scope) => !way.scopes.includes(scope));
+  if (lacks === undefined) {
+    return failure;
+  }
+  const why = lacks === DRAFT ? ', which dry runs and proposals need' : '';
+  return new Failure(failure.exit, failure.code, `This sign-in was not given "${lacks}"${why}.`, {
+    next: [`Sign in again and allow it: ${loginAt(name, address)}`],
     more: failure.more,
   });
 }
@@ -135,7 +151,7 @@ async function run(use: Use, action: Action, input: Fields, given: string | unde
     return await use.instance.run(action.name, input, key);
   } catch (failure) {
     const clear = narrow(failure, action, use.instance);
-    throw action.changes && action.name !== 'preview_changes' ? withKey(clear, key) : clear;
+    throw action.changes && action.name !== PREVIEW ? withKey(clear, key) : clear;
   }
 }
 
@@ -154,13 +170,12 @@ export async function runAction(use: Use, action: Action, words: readonly string
   }
   const id = textOf(ran.set['change_set_id']);
   if (own.has('wait-for-yes')) {
-    world.err(
-      `A person has to agree at ${textOf(ran.set['address'])}. Waiting for up to 10 minutes.`,
-    );
+    const at = textOf(ran.set['address']);
+    note(use, `Proposed as ${id}. A person has to agree at ${at}. Waiting for up to 10 minutes.`);
     return waitFor(use, use.instance, id, 10);
   }
   print(use, { type: 'proposed', ...ran.set });
-  world.err(stillOpen(id));
+  note(use, stillOpen(use, id));
   return EXIT.waits;
 }
 

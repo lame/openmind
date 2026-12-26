@@ -79,7 +79,7 @@ function flags(schema: Fields, start: string): readonly (readonly [string, strin
   });
 }
 
-/** In quotes that every shell takes the same way, so that it can be copied. */
+/** In quotes that the shells of Linux and macOS take. For Windows there is `--input @file`. */
 const quoted = (text: string) =>
   /^[\w./:@-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
 

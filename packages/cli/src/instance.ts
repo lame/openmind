@@ -3,7 +3,7 @@ import { type Fields, fieldsOf, isFields, type Json, listOf, parse, textOf } fro
 import { ask } from './net.ts';
 import { refresh } from './oauth.ts';
 import { explain } from './problems.ts';
-import { load, type Profile, save } from './profiles.ts';
+import { load, type Profile, save, type Way } from './profiles.ts';
 import { MINUTE } from './time.ts';
 import type { Answer, World } from './world.ts';
 
@@ -57,6 +57,18 @@ export class Instance {
     return this.#profile;
   }
 
+  /** The sign-in as it stands on the disk now. A token goes only to the address it is for. */
+  #kept(): Extract<Way, { type: 'sign_in' }> {
+    const { name, address } = this.#profile;
+    const kept = load(this.#world, name);
+    if (kept?.address !== address || kept.way.type !== 'sign_in') {
+      throw new Failure(EXIT.signIn, 'profile_changed', `Someone changed "${name}" meanwhile.`, {
+        next: ['See: openmind auth list'],
+      });
+    }
+    return kept.way;
+  }
+
   async #token(isStale: boolean): Promise<string> {
     const { name, address, way } = this.#profile;
     if (way.type === 'key') {
@@ -66,12 +78,12 @@ export class Instance {
       return way.access;
     }
     // Another command may have got a newer one since.
-    const kept = load(this.#world, name)?.way;
-    const newest = kept?.type === 'sign_in' ? kept : way;
+    const newest = this.#kept();
     const isNewer = newest.access !== way.access;
-    const next = isNewer ? newest : await refresh(this.#world, address, newest);
+    const next = isNewer ? newest : await refresh(this.#world, this.#profile, newest);
     this.#profile = { name, address, way: next };
-    if (!isNewer) {
+    // Meanwhile someone may have signed in anew under this name, or signed out. That stays.
+    if (!isNewer && this.#kept().refresh === newest.refresh) {
       save(this.#world, this.#profile);
     }
     return next.access;
@@ -119,7 +131,11 @@ export class Instance {
       return kept['said'];
     }
     const said = fieldsOf(await this.#call(tool, input));
-    this.#world.keep(path, JSON.stringify({ until: now + KEEP, said }));
+    try {
+      this.#world.keep(path, JSON.stringify({ until: now + KEEP, said }));
+    } catch {
+      // Then it is asked again next time.
+    }
     return said;
   }
 

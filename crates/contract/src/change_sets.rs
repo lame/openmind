@@ -105,7 +105,7 @@ pub struct ChangePreview {
     pub problem: Option<Problem>,
 }
 
-/// Tries up to 50 changes and keeps nothing: neither the changes nor a proposal.
+/// Tries up to 50 changes together. It makes neither the changes nor a proposal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PreviewChanges {

@@ -1,7 +1,7 @@
 import { EXIT, Failure } from './failure.ts';
 import { type Fields, fieldsOf, parse, textOf } from './json.ts';
 import { ask } from './net.ts';
-import type { Way } from './profiles.ts';
+import { loginAt, type Profile, type Way } from './profiles.ts';
 import { SECOND } from './time.ts';
 import type { World } from './world.ts';
 
@@ -49,12 +49,15 @@ export function question(
   return `${begun.address}/oauth/authorize?${query.toString()}`;
 }
 
-async function post(world: World, address: string, form: Readonly<Record<string, string>>) {
-  const answer = await ask(world, address, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString(),
-  });
+async function post(
+  world: World,
+  address: string,
+  form: Readonly<Record<string, string>>,
+  tries: number,
+) {
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+  const body = new URLSearchParams(form).toString();
+  const answer = await ask(world, address, { method: 'POST', headers, body }, tries);
   return { status: answer.status, fields: fieldsOf(parse(answer.body)) };
 }
 
@@ -79,30 +82,35 @@ function trouble(status: number, fields: Fields, message: string, next: string):
 }
 
 export async function finish(world: World, begun: Begun, code: string): Promise<SignedIn> {
-  const { status, fields } = await post(world, `${begun.address}/oauth/token`, {
+  const form = {
     grant_type: 'authorization_code',
     client_id: CLIENT,
     redirect_uri: begun.returns_to,
     code_verifier: begun.verifier,
     resource: `${begun.address}/mcp`,
     code,
-  });
+  };
+  // Once: a code that comes twice ends the sign-in.
+  const { status, fields } = await post(world, `${begun.address}/oauth/token`, form, 1);
   if (status !== 200) {
-    const message = 'This code is wrong, too old, or was used before.';
-    throw trouble(status, fields, message, `Begin again: openmind auth login ${begun.address}`);
+    const message = 'This code is wrong, too old, was used before, or is from an earlier link.';
+    throw trouble(status, fields, message, `Begin again: ${loginAt(begun.profile, begun.address)}`);
   }
   return read(world, fields);
 }
 
-export async function refresh(world: World, address: string, way: SignedIn): Promise<SignedIn> {
-  const { status, fields } = await post(world, `${address}/oauth/token`, {
+export async function refresh(world: World, profile: Profile, way: SignedIn): Promise<SignedIn> {
+  const { address, name } = profile;
+  const form = {
     grant_type: 'refresh_token',
     client_id: CLIENT,
     refresh_token: way.refresh,
-  });
+  };
+  // Openmind takes the same one again for a minute, and later ends the sign-in. Two tries fit.
+  const { status, fields } = await post(world, `${address}/oauth/token`, form, 2);
   if (status !== 200) {
     const message = `The sign-in at ${address} has ended, or someone stopped it.`;
-    throw trouble(status, fields, message, `Sign in again: openmind auth login ${address}`);
+    throw trouble(status, fields, message, `Sign in again: ${loginAt(name, address)}`);
   }
   return read(world, fields, way);
 }
@@ -110,7 +118,8 @@ export async function refresh(world: World, address: string, way: SignedIn): Pro
 /** Ends it at the instance too. Whether that worked is said, and stops nothing. */
 export async function revoke(world: World, address: string, way: SignedIn): Promise<boolean> {
   try {
-    return (await post(world, `${address}/oauth/revoke`, { token: way.refresh })).status === 200;
+    const form = { token: way.refresh };
+    return (await post(world, `${address}/oauth/revoke`, form, 2)).status === 200;
   } catch {
     return false;
   }

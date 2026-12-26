@@ -404,7 +404,8 @@ const Code = lazyRouteComponent(() => import('../features/consent/consent-page.t
 const programCode = createRoute({
   getParentRoute: () => root,
   path: '/oauth/code',
-  validateSearch: (search) => ({ code: text(search['code']) }),
+  // Only what looks like a code of ours, so that nobody can put words of their own on this page.
+  validateSearch: (search) => ({ code: /^[\w-]{43}$/.exec(text(search['code']))?.[0] ?? '' }),
   component: function CodeRoute() {
     return <Code {...programCode.useSearch()} />;
   },

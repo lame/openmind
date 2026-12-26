@@ -60,3 +60,10 @@ function field(name: string, value: Json): readonly string[] {
 
 /** For a person. Programs get JSON. */
 export const readable = (value: Json): string => lines(value).join('\n');
+
+/** The same text for a program, but nothing in it can move the cursor of a terminal. */
+export const asJson = (value: Json): string =>
+  JSON.stringify(value).replace(
+    /[\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,
+    (one) => `\\u${one.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );

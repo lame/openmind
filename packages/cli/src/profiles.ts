@@ -24,12 +24,22 @@ export type Way =
 
 const NAME = /^[a-z0-9][a-z0-9.-]{0,99}$/;
 
+/** What a sign-in with a key from the environment is called. */
+const ENVIRONMENT = 'environment';
+
 export function checkName(name: string): string {
+  if (name === ENVIRONMENT) {
+    throw usage(`"${name}" stands for OPENMIND_KEY. Take another name.`);
+  }
   if (!NAME.test(name)) {
     throw usage(`"${name}" can't name a profile.`, 'Use small letters, digits, dots and dashes.');
   }
   return name;
 }
+
+/** The command that signs in again under the same name. */
+export const loginAt = (name: string, address: string) =>
+  `openmind auth login ${address}${name === nameFor(address) || name === ENVIRONMENT ? '' : ` --as ${name}`}`;
 
 /** Such as `studio.example`. */
 export const nameFor = (address: string) =>
@@ -64,38 +74,36 @@ export function load(world: World, name: string): Profile | null {
   return way === null ? null : { name, address: textOf(fieldsOf(kept)['address']), way };
 }
 
-const LIST = 'profiles.json';
+const CURRENT = 'current.json';
+const END = '.json';
 
 /** The names of all profiles, and which one counts when none is named. */
 export function known(world: World): {
   readonly names: readonly string[];
   readonly current: string;
 } {
-  const list = fieldsOf(parse(world.read(file(world, LIST)) ?? ''));
-  return { names: textsOf(list['names']), current: textOf(list['current']) };
+  const names = world
+    .list(file(world, 'profiles'))
+    .filter((name) => name.endsWith(END))
+    .map((name) => name.slice(0, -END.length));
+  const current = textOf(fieldsOf(parse(world.read(file(world, CURRENT)) ?? ''))['current']);
+  return { names: names.toSorted(), current };
 }
 
 export function setCurrent(world: World, current: string): void {
-  const { names } = known(world);
-  world.keep(file(world, LIST), JSON.stringify({ names, current }));
+  world.keep(file(world, CURRENT), JSON.stringify({ current }));
 }
 
 export function save(world: World, { name, address, way }: Profile): void {
   world.keep(place(world, name), JSON.stringify({ address, way }));
-  const { names, current } = known(world);
-  if (!names.includes(name)) {
-    const all = [...names, name].toSorted();
-    world.keep(file(world, LIST), JSON.stringify({ names: all, current }));
-  }
 }
 
 export function forget(world: World, name: string): void {
   world.keep(place(world, name), null);
-  const { names, current } = known(world);
-  const left = names.filter((one) => one !== name);
-  // Never another one by itself: a change could then reach the wrong studio.
-  const next = current === name ? '' : current;
-  world.keep(file(world, LIST), JSON.stringify({ names: left, current: next }));
+  if (known(world).current === name) {
+    // Never another one by itself: a change could then reach the wrong studio.
+    setCurrent(world, '');
+  }
 }
 
 const SIGN_IN = 'Sign in with: openmind auth login <address of the studio>';
@@ -128,7 +136,10 @@ function keyInEnvironment(world: World): Profile | null {
   if (key === '' || address === '') {
     throw usage('OPENMIND_KEY and OPENMIND_ADDRESS belong together. Set both, or none.');
   }
-  return { name: 'environment', address: addressOf(address), way: { type: 'key', key } };
+  if ((world.env['OPENMIND_PROFILE'] ?? '') !== '') {
+    throw usage('OPENMIND_KEY and OPENMIND_PROFILE name two sign-ins. Unset one of them.');
+  }
+  return { name: ENVIRONMENT, address: addressOf(address), way: { type: 'key', key } };
 }
 
 const HERE = ['localhost', '127.0.0.1', '[::1]'];
@@ -136,7 +147,7 @@ const HERE = ['localhost', '127.0.0.1', '[::1]'];
 /** `studio.example`, or anything that begins so, becomes `https://studio.example`. */
 export function addressOf(typed: string): string {
   const isHere = HERE.some((host) => typed === host || typed.startsWith(`${host}:`));
-  const whole = /^https?:\/\//.test(typed) ? typed : `${isHere ? 'http' : 'https'}://${typed}`;
+  const whole = /^https?:\/\//i.test(typed) ? typed : `${isHere ? 'http' : 'https'}://${typed}`;
   if (!URL.canParse(whole)) {
     throw usage(`"${typed}" is no address.`, 'It looks like studio.example.');
   }

@@ -12454,7 +12454,7 @@ export interface components {
             /** @constant */
             readonly type: "at";
         };
-        /** @description Tries up to 50 changes and keeps nothing: neither the changes nor a proposal. */
+        /** @description Tries up to 50 changes together. It makes neither the changes nor a proposal. */
         readonly PreviewChanges: {
             readonly changes: readonly components["schemas"]["ProposedChange"][];
         };

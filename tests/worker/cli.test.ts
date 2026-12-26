@@ -136,7 +136,7 @@ it('signs in through the browser of this computer', async () => {
     // It believes there is a screen, and finds no browser to open.
     env: { DISPLAY: ':99', PATH: '' },
     onErr: (err) => {
-      const link = /^http\S+$/m.exec(err)?.[0];
+      const link = /http[^\s"\\]+/.exec(err)?.[0];
       if (link !== undefined && err.endsWith('\n') && !isAsked) {
         isAsked = true;
         void agree(link, ['read_studio'])

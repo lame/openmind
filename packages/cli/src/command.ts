@@ -2,7 +2,7 @@ import { usage } from './failure.ts';
 import type { Exit } from './failure.ts';
 import { Instance } from './instance.ts';
 import type { Json } from './json.ts';
-import { readable } from './output.ts';
+import { asJson, plain, readable } from './output.ts';
 import { chosen } from './profiles.ts';
 import type { World } from './world.ts';
 
@@ -39,17 +39,33 @@ export interface Command {
   readonly takes?: string;
   readonly about: string;
   readonly options?: readonly Option[];
+  /** What it takes may begin with two dashes, as one code in some thousands does. */
+  readonly takesAny?: boolean;
   readonly run: (call: Call) => Promise<Exit>;
 }
 
 export const instanceOf = ({ world, common }: Pick<Call, 'world' | 'common'>) =>
   new Instance(world, chosen(world, common.profile));
 
+type Teller = Pick<Call, 'world' | 'common'>;
+
+export const isForPerson = ({ world, common }: Teller) => world.isWatched && !common.json;
+
 /** The answer goes to where another program reads it. Everything else goes to the errors. */
-export function print({ world, common }: Pick<Call, 'world' | 'common'>, value: Json): void {
-  const isForPerson = world.isWatched && !common.json;
-  world.out(isForPerson ? readable(value) : JSON.stringify(value));
+export function print(call: Teller, value: Json): void {
+  call.world.out(isForPerson(call) ? readable(value) : asJson(value));
 }
+
+/** Something to know beside the answer. For a program each one is a line of JSON. */
+export function note(call: Teller, text: string): void {
+  call.world.err(
+    isForPerson(call) ? text.split('\n').map(plain).join('\n') : asJson({ note: text }),
+  );
+}
+
+/** Names the profile in a command to run next, if it was named in this one. */
+export const same = ({ common }: Pick<Call, 'common'>) =>
+  common.profile === undefined ? '' : ` --profile ${common.profile}`;
 
 export function only(call: Call, what: string): string {
   const [word, ...more] = call.words;

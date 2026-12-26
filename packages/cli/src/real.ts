@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,11 +16,29 @@ const isTerminal = ({ isTTY }: { readonly isTTY?: boolean }) => isTTY === true;
 
 const TIMEOUT = 30_000;
 
+async function reach(address: string, rules: RequestInit): Promise<Response> {
+  try {
+    // eslint-disable-next-line no-restricted-globals -- the one place that reaches the network
+    return await fetch(address, rules);
+  } catch (failure) {
+    throw new Error(reason(failure), { cause: failure });
+  }
+}
+
+/** Such as `ENOTFOUND` or `SELF_SIGNED_CERT_IN_CHAIN`, which `fetch` hides one level below. */
+function reason(failure: unknown): string {
+  const inner =
+    failure instanceof Error && failure.cause instanceof Error ? failure.cause : failure;
+  if (!(inner instanceof Error)) {
+    return String(inner);
+  }
+  return 'code' in inner && typeof inner.code === 'string' ? inner.code : inner.message;
+}
+
 async function ask(address: string, asked: Asked): Promise<Answer> {
   // An instance never sends a program elsewhere, and a token must not go there.
   const rules: RequestInit = { ...asked, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) };
-  // eslint-disable-next-line no-restricted-globals -- the one place that reaches the network
-  const response = await fetch(address, rules);
+  const response = await reach(address, rules);
   const retry = Number(response.headers.get('Retry-After') ?? Number.NaN);
   return {
     status: response.status,
@@ -44,9 +62,37 @@ function keep(path: string, content: string | null): void {
   }
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   // Whole or not at all, also when two commands write at once.
-  const draft = `${path}.${randomBytes(6).toString('hex')}`;
-  writeFileSync(draft, content, { mode: 0o600 });
-  renameSync(draft, path);
+  const draft = `${path}.${randomBytes(6).toString('hex')}.draft`;
+  try {
+    writeFileSync(draft, content, { mode: 0o600 });
+    replace(draft, path);
+  } finally {
+    // Only there if something went wrong. It can hold a token.
+    rmSync(draft, { force: true });
+  }
+}
+
+/** Windows refuses for a moment while another command reads the file. */
+function replace(draft: string, path: string): void {
+  for (let left = 5; ; left -= 1) {
+    try {
+      renameSync(draft, path);
+      return;
+    } catch (failure) {
+      if (left === 0 || platform !== 'win32') {
+        throw failure;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
+function list(folder: string): readonly string[] {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
+  }
 }
 
 const given = (value: string | undefined) => (value === undefined || value === '' ? null : value);
@@ -82,7 +128,7 @@ function browse(address: string): void {
 const DONE = `<!doctype html><meta charset="utf-8"><title>Openmind</title>
 <p>You can close this page and go back to the program.</p>`;
 
-function listen(milliseconds: number): Promise<Listening> {
+function listen(state: string, milliseconds: number): Promise<Listening> {
   return new Promise((resolve, reject) => {
     let answered: (said: URLSearchParams | null) => void = () => undefined;
     const answer = new Promise<URLSearchParams | null>((done) => {
@@ -93,7 +139,7 @@ function listen(milliseconds: number): Promise<Listening> {
     }, milliseconds);
     const server = createServer((asked, reply) => {
       const url = new URL(asked.url ?? '/', 'http://127.0.0.1');
-      const isBack = url.pathname === '/back';
+      const isBack = url.pathname === '/back' && url.searchParams.get('state') === state;
       reply.writeHead(isBack ? 200 : 404, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': "default-src 'none'",
@@ -113,6 +159,8 @@ function listen(milliseconds: number): Promise<Listening> {
       const close = () => {
         clearTimeout(timer);
         server.close();
+        // A browser may hold one open that it never used.
+        server.closeAllConnections();
       };
       resolve({ address: `http://127.0.0.1:${port}/back`, answer, close });
     });
@@ -142,6 +190,7 @@ export const real: World = {
   question,
   read,
   keep,
+  list,
   folders: folders(),
   join,
   ask,

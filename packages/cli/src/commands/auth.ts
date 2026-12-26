@@ -1,4 +1,4 @@
-import { type Call, type Command, instanceOf, only, print } from '../command.ts';
+import { type Call, type Command, instanceOf, note, only, print } from '../command.ts';
 import { EXIT, type Exit, Failure, usage } from '../failure.ts';
 import { Instance } from '../instance.ts';
 import { type Fields, fieldsOf, parse, textOf } from '../json.ts';
@@ -58,8 +58,8 @@ const late = () =>
     ],
   });
 
-function codeIn(answer: URLSearchParams, state: string, address: string): string {
-  if (answer.get('state') !== state || answer.get('iss') !== address) {
+function codeIn(answer: URLSearchParams, address: string): string {
+  if (answer.get('iss') !== address) {
     throw new Failure(EXIT.signIn, 'not_signed_in', 'The browser came back with another sign-in.');
   }
   const code = answer.get('code');
@@ -70,25 +70,28 @@ function codeIn(answer: URLSearchParams, state: string, address: string): string
   return code;
 }
 
-async function inBrowser(world: World, begun: Begun, more: Readonly<Record<string, string>>) {
-  const listening = await world.listen(LOGIN_WAITS);
+async function inBrowser(call: Call, begun: Begun, more: Readonly<Record<string, string>>) {
+  const { world } = call;
+  const state = world.random();
+  const listening = await world.listen(state, LOGIN_WAITS);
   try {
-    const state = world.random();
     const here = { ...begun, returns_to: listening.address };
     const page = question(world, here, { ...more, state });
-    world.err(`Opening your browser. If it does not open, go to:\n${page}`);
+    note(call, `Opening your browser. If it does not open, go to:\n${page}`);
     world.browse(page);
     const answer = await listening.answer;
     if (answer === null) {
       throw late();
     }
-    return await finish(world, here, codeIn(answer, state, begun.address));
+    return await finish(world, here, codeIn(answer, begun.address));
   } finally {
     listening.close();
   }
 }
 
-const pending = (world: World) => world.join(world.folders.settings, 'begun.json');
+/** One file for each, so that two sign-ins can be under way at once. */
+const pending = (world: World, name: string) =>
+  world.join(world.folders.settings, 'begun', `${name}.json`);
 
 async function byHand(call: Call, begun: Begun, more: Readonly<Record<string, string>>) {
   const { world } = call;
@@ -99,10 +102,10 @@ async function byHand(call: Call, begun: Begun, more: Readonly<Record<string, st
     return finish(world, begun, code.trim());
   }
   // An assistant can't wait for a person here. It hands over the link, and comes back later.
-  world.keep(pending(world), JSON.stringify(begun));
-  const next = 'openmind auth finish <code>';
+  world.keep(pending(world, begun.profile), JSON.stringify(begun));
+  const next = `openmind auth finish <code> --as ${begun.profile}`;
   print(call, { type: 'open_this', address: page, next });
-  world.err(`Give the person this link. It shows them a code. Then run: ${next}`);
+  note(call, `Give the person this link. It shows them a code. Then run: ${next}`);
   return null;
 }
 
@@ -123,7 +126,7 @@ async function withKey(call: Call, address: string, profile: string): Promise<Ex
 async function login(call: Call): Promise<Exit> {
   const { world, options } = call;
   const address = addressOf(only(call, 'address, such as studio.example'));
-  const profile = checkName(options.get('as') ?? nameFor(address));
+  const profile = checkName(options.get('as') ?? call.common.profile ?? nameFor(address));
   await checkInstance(world, address);
   if (options.has('with-key')) {
     return withKey(call, address, profile);
@@ -133,14 +136,31 @@ async function login(call: Call): Promise<Exit> {
   const scopes = options.get('scopes');
   const more = scopes === undefined ? {} : { scope: scopes.replaceAll(',', ' ') };
   const isByHand = options.has('no-browser') || !hasBrowser(world);
-  const way = await (isByHand ? byHand(call, begun, more) : inBrowser(world, begun, more));
+  const way = await (isByHand ? byHand(call, begun, more) : inBrowser(call, begun, more));
   return way === null ? EXIT.waits : keep(call, { name: profile, address, way });
+}
+
+/** Which sign-in the code is for. It never goes to a studio that it might not be from. */
+function begunAs({ world, options, common }: Call): string {
+  const named = options.get('as') ?? common.profile;
+  if (named !== undefined) {
+    return checkName(named);
+  }
+  const all = world
+    .list(world.join(world.folders.settings, 'begun'))
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => name.slice(0, -'.json'.length));
+  if (all.length > 1) {
+    throw usage(`Several sign-ins have begun: ${all.join(', ')}.`, 'Say which one with --as.');
+  }
+  return all[0] ?? 'none';
 }
 
 async function finishLogin(call: Call): Promise<Exit> {
   const { world } = call;
   const code = only(call, 'code, from the page');
-  const kept = fieldsOf(parse(world.read(pending(world)) ?? ''));
+  const name = begunAs(call);
+  const kept = fieldsOf(parse(world.read(pending(world, name)) ?? ''));
   const begun = {
     address: textOf(kept['address']),
     profile: textOf(kept['profile']),
@@ -151,7 +171,7 @@ async function finishLogin(call: Call): Promise<Exit> {
     throw usage('No sign-in has begun here.', 'Begin with: openmind auth login <address>');
   }
   const way = await finish(world, begun, code);
-  world.keep(pending(world), null);
+  world.keep(pending(world, name), null);
   return keep(call, { name: begun.profile, address: begun.address, way });
 }
 
@@ -189,7 +209,7 @@ async function logout(call: Call): Promise<Exit> {
   forget(world, name);
   if (!isEnded) {
     const what = way.type === 'key' ? 'The key still works' : 'It may still be allowed there';
-    world.err(`${what}. End it in Openmind, in your account under assistants and programs.`);
+    note(call, `${what}. End it in Openmind, in your account under assistants and programs.`);
   }
   print(call, { type: 'signed_out', profile: name, address, ended_there: isEnded });
   return EXIT.done;
@@ -212,6 +232,8 @@ export const auth: readonly Command[] = [
     name: 'auth finish',
     takes: '<code>',
     about: 'Ends a sign-in that began without a browser.',
+    takesAny: true,
+    options: [{ name: 'as', value: '<profile>', about: 'Which one, if several have begun' }],
     run: finishLogin,
   },
   { name: 'auth status', about: 'Says as whom you act, where, and what you may do.', run: status },

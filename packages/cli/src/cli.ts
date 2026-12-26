@@ -1,9 +1,9 @@
-import { type Command, type Common, instanceOf } from './command.ts';
+import { type Call, type Command, type Common, instanceOf, isForPerson, print } from './command.ts';
 import { COMMANDS } from './commands/index.ts';
 import { EXIT, type Exit, Failure, usage } from './failure.ts';
 import { commandHelp, mainHelp, topicHelp } from './help.ts';
 import type { Instance } from './instance.ts';
-import { plain } from './output.ts';
+import { asJson, plain } from './output.ts';
 import { notThere, runAction, showAction } from './run-action.ts';
 import type { World } from './world.ts';
 
@@ -46,15 +46,21 @@ function commandOf(words: readonly string[]): Command | undefined {
   return COMMANDS.find(({ name }) => name.split(' ').every((part, at) => words[at] === part));
 }
 
+/** A code may begin with `--`, so a command that takes one takes it as a word. */
+function notOurs(command: Command, flag: string): null {
+  if (command.takesAny === true) {
+    return null;
+  }
+  const { name } = command;
+  throw usage(`openmind ${name} has no --${flag}.`, `See: openmind ${name} --help`);
+}
+
 /** The value of a flag of ours, and how many words it took. */
 function valueOf(command: Command, word: string, next: string | undefined) {
   const [flag = '', ...rest] = word.slice(2).split('=');
   const option = command.options?.find(({ name }) => name === flag);
   if (option === undefined) {
-    throw usage(
-      `openmind ${command.name} has no --${flag}.`,
-      `See: openmind ${command.name} --help`,
-    );
+    return notOurs(command, flag);
   }
   const isNext = option.value !== undefined && rest.length === 0;
   const value = isNext ? (next ?? '') : rest.join('=');
@@ -72,10 +78,10 @@ function readOwn(command: Command, all: readonly string[]) {
   let at = 0;
   while (at < typed.length) {
     const word = typed[at] ?? '';
-    if (word.startsWith('--')) {
-      const { flag, value, took } = valueOf(command, word, typed[at + 1]);
-      options.set(flag, value);
-      at += took;
+    const flag = word.startsWith('--') ? valueOf(command, word, typed[at + 1]) : null;
+    if (flag !== null) {
+      options.set(flag.flag, flag.value);
+      at += flag.took;
     } else {
       words.push(word);
       at += 1;
@@ -93,13 +99,21 @@ async function own(world: World, command: Command, typed: Typed): Promise<Exit> 
 }
 
 /** `tags`, or `tags list`, which other tools would call it. */
-async function topic(world: World, instance: Instance, words: readonly string[]): Promise<Exit> {
+async function topic(
+  { world, common }: Pick<Call, 'world' | 'common'>,
+  instance: Instance,
+  words: readonly string[],
+): Promise<Exit> {
   const [name = ''] = words;
   const about = (await instance.actions()).filter((action) => action.topic === name);
   if (about.length === 0 || !(words[1] ?? '--').startsWith('--')) {
     throw await notThere(instance, words.filter((word) => !word.startsWith('--')).join(' '));
   }
-  world.out(topicHelp(name, about));
+  if (isForPerson({ world, common })) {
+    world.out(topicHelp(name, about));
+  } else {
+    print({ world, common }, { items: about.map((one) => ({ ...one })) });
+  }
   return EXIT.done;
 }
 
@@ -109,7 +123,7 @@ async function action(world: World, typed: Typed): Promise<Exit> {
   const known = name.replaceAll('-', '_');
   const found = /^[a-z0-9_]+$/.test(known) ? await instance.describe(known) : null;
   if (found === null) {
-    return topic(world, instance, typed.words);
+    return topic({ world, common: typed.common }, instance, typed.words);
   }
   const use = { world, common: typed.common, instance };
   return typed.isHelp ? showAction(use, found) : runAction(use, found, rest);
@@ -122,6 +136,9 @@ async function dispatch(world: World, version: string, given: readonly string[])
     return EXIT.done;
   }
   const [first] = typed.words;
+  if (first === 'help' && typed.words.length > 1) {
+    return dispatch(world, version, [...given.filter((word) => word !== 'help'), '--help']);
+  }
   if (first === undefined || first === 'help') {
     world.out(mainHelp(COMMANDS));
     return EXIT.done;
@@ -141,7 +158,7 @@ async function dispatch(world: World, version: string, given: readonly string[])
 function tell(world: World, failure: Failure, isJson: boolean): void {
   const { code, message, next, more } = failure;
   if (isJson || !world.isWatched) {
-    world.err(JSON.stringify({ error: { ...more, code, message, next } }));
+    world.err(asJson({ error: { ...more, code, message, next } }));
     return;
   }
   world.err([plain(message), ...next.map((one) => `  ${plain(one)}`)].join('\n'));

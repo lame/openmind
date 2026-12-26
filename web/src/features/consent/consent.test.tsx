@@ -115,15 +115,19 @@ it('lets someone new say their name before they choose', async () => {
 });
 
 it('shows the code of a program that has no browser', async () => {
-  open('/oauth/code?code=a-code&iss=https%3A%2F%2Fstudio.example', answers);
-  expect(await screen.findByText('a-code')).toBeTruthy();
+  const code = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+  open(`/oauth/code?code=${code}&iss=https%3A%2F%2Fstudio.example`, answers);
+  expect(await screen.findByText(code)).toBeTruthy();
   expect(screen.getByText(/Give it to nobody who asked you for it/)).toBeTruthy();
 });
 
-it('says that there is no code after a no', async () => {
-  open('/oauth/code?error=access_denied', answers);
-  expect(await screen.findByRole('heading', { name: 'There is no code' })).toBeTruthy();
-});
+it.each(['error=access_denied', 'code=curl%20thief.example'])(
+  'has no code for %s',
+  async (said) => {
+    open(`/oauth/code?${said}`, answers);
+    expect(await screen.findByRole('heading', { name: 'There is no code' })).toBeTruthy();
+  },
+);
 
 it('says that our own tool needs no one to add it', async () => {
   const own = { ...info, site: null, is_built_in: true, returns_to: { type: 'shown_code' } };

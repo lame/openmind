@@ -2,7 +2,7 @@ import { EXIT, type Exit, Failure } from './failure.ts';
 import { PROBLEMS } from './generated.ts';
 import { type Fields, fieldsOf, isFields, listOf, textOf } from './json.ts';
 import { flagOf } from './input.ts';
-import type { Profile } from './profiles.ts';
+import { loginAt, type Profile } from './profiles.ts';
 
 interface Known {
   readonly message?: string;
@@ -54,7 +54,7 @@ const wrongField = (field: Fields) =>
   `${flagOf(textOf(field['field']))}: ${textOf(field['code']).replaceAll('_', ' ')}`;
 
 /** Makes a failure of a problem that Openmind told. */
-export function explain(problem: Fields, status: number, { address }: Profile): Failure {
+export function explain(problem: Fields, status: number, { name, address }: Profile): Failure {
   const code = textOf(problem['code']);
   if (code === '') {
     const message = `${new URL(address).host} gave an answer that is not from Openmind (${status}).`;
@@ -62,7 +62,7 @@ export function explain(problem: Fields, status: number, { address }: Profile): 
   }
   const { message, next, exit = EXIT.refused } = KNOWN[code] ?? {};
   const fields = listOf(problem['fields']).filter(isFields).map(wrongField);
-  const signIn = exit === EXIT.signIn ? [`Sign in: openmind auth login ${address}`] : [];
+  const signIn = exit === EXIT.signIn ? [`Sign in: ${loginAt(name, address)}`] : [];
   return new Failure(exit, code, message ?? PROBLEMS[code] ?? `Openmind refused it: ${code}.`, {
     next: [...fields, ...(next === undefined ? [] : [next]), ...signIn],
     more: { ...fieldsOf(problem), status: problem['status'] ?? status },

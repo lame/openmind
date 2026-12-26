@@ -8,32 +8,45 @@ const LONGEST_WAIT = 30 * SECOND;
 
 const isPassing = ({ status }: Answer) => [429, 502, 503, 504].includes(status);
 
-async function once(world: World, address: string, asked: Asked): Promise<Answer | null> {
+type Tried = { readonly answer: Answer } | { readonly answer: null; readonly why: string };
+
+async function once(world: World, address: string, asked: Asked): Promise<Tried> {
   try {
-    return await world.ask(address, asked);
-  } catch {
-    return null;
+    return { answer: await world.ask(address, asked) };
+  } catch (failure) {
+    return { answer: null, why: failure instanceof Error ? failure.message : String(failure) };
   }
 }
 
 /**
- * Asks, and tries again when there was no answer. Only for what may arrive twice: reading, a change
- * with a key of its own, and a refresh token, which Openmind takes twice within a minute.
+ * Asks, and tries again when there was no answer. `tries` is 1 for what must not arrive twice. A
+ * change has a key of its own, so it may.
  */
-export async function ask(world: World, address: string, asked: Asked): Promise<Answer> {
-  let answer: Answer | null = null;
-  for (let tried = 1; tried <= TRIES; tried += 1) {
-    answer = await once(world, address, asked);
+export async function ask(
+  world: World,
+  address: string,
+  asked: Asked,
+  tries = TRIES,
+): Promise<Answer> {
+  let last: Tried = { answer: null, why: '' };
+  for (let tried = 1; tried <= tries; tried += 1) {
+    last = await once(world, address, asked);
+    const { answer } = last;
     if (answer !== null && !isPassing(answer)) {
       return answer;
     }
-    if (tried < TRIES) {
+    if (tried < tries) {
       const said = (answer?.retryAfter ?? 0) * SECOND;
       await world.wait(Math.min(Math.max(said, tried * SECOND), LONGEST_WAIT));
     }
   }
-  if (answer === null) {
-    throw new Failure(EXIT.unreachable, 'no_answer', `${new URL(address).host} does not answer.`);
+  if (last.answer === null) {
+    const { host } = new URL(address);
+    throw new Failure(
+      EXIT.unreachable,
+      'no_answer',
+      `${host} does not answer: ${last.why.replace(/\.+$/, '')}.`,
+    );
   }
-  return answer;
+  return last.answer;
 }

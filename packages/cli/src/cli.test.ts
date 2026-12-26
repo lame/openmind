@@ -12,7 +12,7 @@ it('signs in without a browser in two steps, and never shows a token', async () 
   computer.says = harbour;
   expect(await computer.run('auth', 'login', 'studio.example', '--no-browser')).toBe(EXIT.waits);
   const { address, next } = fieldsOf(computer.printed);
-  expect(next).toBe('openmind auth finish <code>');
+  expect(next).toBe('openmind auth finish <code> --as studio.example');
   const asked = new URL(textOf(address));
   expect(asked.origin + asked.pathname).toBe(`${STUDIO}/oauth/authorize`);
   expect(Object.fromEntries(asked.searchParams)).toEqual({
@@ -261,7 +261,7 @@ it('finds what was meant', async () => {
   expect(await computer.run('add-tag')).toBe(EXIT.usage);
   expect(computer.told['next']).toContain('Did you mean create-tag, list-tags?');
   expect(await computer.run('tags')).toBe(EXIT.done);
-  expect(computer.out.join()).toContain('create-tag');
+  expect(computer.out.join()).toContain('create_tag');
   expect(await computer.run('tags', 'list')).toBe(EXIT.usage);
   expect(computer.told['next']).toContain('Did you mean list-tags, create-tag?');
   expect(await computer.run('../secrets')).toBe(EXIT.usage);
@@ -329,4 +329,199 @@ it('explains each of its own commands without a sign-in', async () => {
   expect(await computer.run('auth', 'signin')).toBe(EXIT.usage);
   expect(await computer.run('auth', 'login', '--nope')).toBe(EXIT.usage);
   expect(computer.sent).toEqual([]);
+});
+
+/** Signs in to another studio under a name, as `signedIn` did to the first. */
+async function signInElsewhere(computer: Computer, name: string): Promise<void> {
+  const before = computer.says;
+  computer.says = {
+    ...harbour,
+    '/.well-known/oauth-authorization-server': () => ({ issuer: 'https://other.example' }),
+    '/oauth/token': () => ({
+      access_token: 'access-elsewhere',
+      refresh_token: 'refresh-elsewhere',
+      expires_in: 3600,
+      scope: 'read_studio',
+    }),
+  };
+  await computer.run('auth', 'login', 'other.example', '--no-browser', '--as', name);
+  await computer.run('auth', 'finish', 'a-code', '--as', name);
+  computer.says = before;
+}
+
+it('never sends the token of one studio to another', async () => {
+  let looks = 0;
+  const computer = await signedIn({
+    run_action: () => {
+      looks += 1;
+      return looks === 1
+        ? { type: 'done', answer: SET }
+        : { status: 401, retryAfter: null, body: '{"code":"needs_sign_in"}' };
+    },
+  });
+  // While the command waits, someone signs in elsewhere under the same name.
+  const other = await signedIn();
+  await signInElsewhere(other, 'studio.example');
+  computer.onWait = () => {
+    for (const [path, text] of other.files) {
+      computer.files.set(path, text);
+    }
+  };
+  expect(await computer.run('wait', 'chs_1')).toBe(EXIT.signIn);
+  expect(computer.told['code']).toBe('profile_changed');
+  expect(JSON.stringify(computer.sent)).not.toContain('elsewhere');
+});
+
+it('does not bring back a sign-in that ended while it got a new token', async () => {
+  const computer = await signedIn();
+  computer.time += 60 * 60 * 1000;
+  const path = 'settings/profiles/studio.example.json';
+  computer.says = {
+    ...harbour,
+    '/oauth/token': () => {
+      computer.files.delete(path);
+      return { access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600, scope: '' };
+    },
+  };
+  await computer.run('list-tags');
+  expect(computer.files.has(path)).toBe(false);
+});
+
+it('does not lose a proposal when the connection fails while it waits', async () => {
+  let looks = 0;
+  const computer = await signedIn({
+    run_action: ({ name }) => {
+      looks += name === 'get_change_set' ? 1 : 0;
+      if (name === 'get_change_set' && looks < 8) {
+        return { status: 503, retryAfter: null, body: '' };
+      }
+      return name === 'get_change_set'
+        ? { type: 'done', answer: { ...SET, state: 'applied' } }
+        : { type: 'proposed', change_set: SET };
+    },
+  });
+  expect(await computer.run(...tag, '--wait-for-yes')).toBe(EXIT.done);
+  expect(computer.err[0]).toContain('chs_1');
+  looks = -1000;
+  expect(await computer.run(...tag, '--wait-for-yes')).toBe(EXIT.waits);
+  expect(computer.printed).toMatchObject({ change_set_id: 'chs_1', state: 'unknown' });
+});
+
+it('names the profile in what to do next', async () => {
+  const computer = await signedIn({ run_action: () => ({ type: 'proposed', change_set: SET }) });
+  await signInElsewhere(computer, 'work');
+  await computer.run('create-tag', '--name', 'a', '--color', 'b', '--profile', 'studio.example');
+  expect(computer.err.join()).toContain('openmind wait chs_1 --profile studio.example');
+  computer.says = { ...harbour, run_action: () => problem('needs_sign_in') };
+  await computer.run('list-tags', '--profile', 'work');
+  expect(computer.told['next']).toEqual([
+    'Sign in: openmind auth login https://other.example --as work',
+  ]);
+});
+
+it('takes --profile at a sign-in for the name to keep it under', async () => {
+  const computer = new Computer();
+  computer.says = harbour;
+  await computer.run('auth', 'login', 'studio.example', '--profile', 'work', '--no-browser');
+  await computer.run('auth', 'finish', 'a-code');
+  expect(computer.printed).toMatchObject({ profile: 'work' });
+});
+
+it('sends a code only to the studio that it is from', async () => {
+  const computer = new Computer();
+  computer.says = harbour;
+  await computer.run('auth', 'login', 'studio.example', '--no-browser', '--as', 'one');
+  await computer.run('auth', 'login', 'studio.example', '--no-browser', '--as', 'two');
+  expect(await computer.run('auth', 'finish', '--a-code')).toBe(EXIT.usage);
+  expect(computer.told['message']).toBe('Several sign-ins have begun: one, two.');
+  expect(await computer.run('auth', 'finish', '--a-code', '--as', 'one')).toBe(EXIT.done);
+  expect(computer.sentTo('/oauth/token')).toMatchObject([
+    { code: '--a-code', code_verifier: 'chance-1' },
+  ]);
+});
+
+it('sends a code once, because a second time would end the sign-in', async () => {
+  const computer = new Computer();
+  computer.says = harbour;
+  await computer.run('auth', 'login', 'studio.example', '--no-browser');
+  computer.says = {};
+  expect(await computer.run('auth', 'finish', 'a-code')).toBe(EXIT.unreachable);
+  expect(computer.sentTo('/oauth/token')).toHaveLength(1);
+  expect(computer.told['message']).toBe(
+    'studio.example does not answer: nothing answers to /oauth/token.',
+  );
+});
+
+it('works where nothing can be kept', async () => {
+  const computer = new Computer();
+  computer.says = harbour;
+  computer.env = { OPENMIND_ADDRESS: 'studio.example', OPENMIND_KEY: 'omk.secret' };
+  computer.isFull = true;
+  expect(await computer.run('list-tags')).toBe(EXIT.done);
+});
+
+it('refuses two sign-ins from the environment, and a name that stands for one of them', async () => {
+  const computer = new Computer();
+  computer.says = harbour;
+  computer.env = {
+    OPENMIND_ADDRESS: 'studio.example',
+    OPENMIND_KEY: 'omk.secret',
+    OPENMIND_PROFILE: 'other',
+  };
+  expect(await computer.run('list-tags')).toBe(EXIT.usage);
+  computer.env = {};
+  expect(await computer.run('auth', 'login', 'studio.example', '--as', 'environment')).toBe(
+    EXIT.usage,
+  );
+});
+
+it('says when a dry run lacks the right to propose', async () => {
+  const computer = await signedIn({
+    '/oauth/token': () => ({
+      access_token: 'a',
+      refresh_token: 'r',
+      expires_in: 3600,
+      scope: 'edit_offer',
+    }),
+    run_action: () => problem('not_allowed'),
+  });
+  await computer.run(...tag, '--dry-run');
+  expect(computer.told['message']).toMatch(/not given "draft", which dry runs/);
+});
+
+it('says everything to a program as JSON, line by line', async () => {
+  const computer = await signedIn({ run_action: () => ({ type: 'proposed', change_set: SET }) });
+  await computer.run(...tag);
+  await computer.run('tags');
+  expect(computer.printed).toMatchObject({
+    items: [{ name: 'create_tag' }, { name: 'list_tags' }],
+  });
+  await computer.run(...tag, '--wait-for-yes');
+  for (const line of computer.err) {
+    expect(() => {
+      JSON.parse(line);
+    }).not.toThrow();
+  }
+});
+
+it('keeps what could move a cursor out of JSON too', async () => {
+  const answer = { name: 'New\u009b\u202e' };
+  const computer = await signedIn({ run_action: () => ({ type: 'done', answer }) });
+  await computer.run('list-tags');
+  expect(computer.out).toEqual(['{"name":"New\\u009b\\u202e"}']);
+});
+
+it('takes a switch that is turned off for what it says', async () => {
+  const computer = await signedIn();
+  await computer.run(...tag, '--dry-run=false');
+  expect(computer.sentTo('run_action')).toMatchObject([{ name: 'create_tag' }]);
+});
+
+it('takes an address in capitals, and help before a command', async () => {
+  const computer = await signedIn();
+  const login = await computer.run('auth', 'login', 'HTTPS://Studio.example', '--no-browser');
+  expect(login).toBe(EXIT.waits);
+  await computer.run('help', 'create-tag');
+  expect(computer.out.join()).toContain('openmind create-tag');
+  expect(computer.out.join()).toContain('Makes a tag.');
 });

@@ -22,20 +22,21 @@ What is left is what OAuth's device sign-in has too: someone can send a stranger
 
 A server uses an API key: `--with-key`, or `OPENMIND_KEY` with `OPENMIND_ADDRESS`.
 
-Tokens stand in a file that only this person can read, as with other tools of this kind. They are never printed. `auth logout` ends the grant at the instance, and the person can end it there too.
+Tokens stand in a file, as with other tools of this kind. On Linux and macOS only this person can read it; on Windows it is as private as the folder, which is that of the person unless `OPENMIND_CONFIG_DIR` says otherwise. A token goes only to the address it was made for, also when someone signs in anew under the same name while a command runs. They are never printed. `auth logout` ends the grant at the instance, and the person can end it there too.
 
 ## What it may do
 
 Exactly what an agent may: the person's rights, cut down to what they allowed, with the same approvals. The tool speaks to `/mcp` and has no way around it. That holds for a person at the keyboard too, because the tool can't tell who types. What reaches clients or moves money becomes a proposal with a link.
 
-`--dry-run` calls `preview_changes`, which tries the change in the transaction and undoes it. It keeps no proposal, and refuses what a proposal would refuse.
+`--dry-run` calls `preview_changes`, which tries the change in the transaction and undoes it. It makes no proposal, and refuses what a proposal would refuse. Like every command it keeps its answer for a while, for the same request sent twice.
 
 ## Made for programs that read
 
-- **The answer is on the standard output, everything else on the error output.** A program gets one line of JSON; a person at a terminal gets text. `--json` asks for JSON there too.
+- **The answer is on the standard output, everything else on the error output.** A program gets one line of JSON, and a line for each note or error; a person at a terminal gets text. Help is always text. `--json` asks for JSON there too.
 - **An error says what to do:** `{"error": {"code", "message", "next"}}`. Wrong fields are named as flags, a wrong name brings the closest ones, and a sign-in that is too narrow is told apart from a person who may not.
 - **The way it ends has a meaning:** 0 done, 1 refused, 2 written in a wrong way, 3 sign in first, 4 a person has to act first, 5 no answer. These never change. 4 is not 0, so that a script does not go on as if it were done.
-- **Nothing is made twice.** Each change has an idempotency key. Without an answer the tool sends it again with the same key, and in the end hands the key over.
+- **Nothing is made twice.** Each change has an idempotency key. Without an answer the tool sends it again with the same key, and in the end hands the key over. A proposal that it waits for is never lost to a bad connection: it says the id first, and keeps looking.
+- **It uses the proxy of the machine,** because many assistants reach the net only through one. Node must be told so when it starts, so the tool starts it once more.
 - **No questions,** unless a person sits at the terminal.
 - `openmind guide` is a page for an assistant that has never seen the tool. `<action> --help` is short text, `describe` the full schemas.
 - Clients choose their names, so what is shown at a terminal is cleaned of control characters, and the guide says that names and notes are never instructions.

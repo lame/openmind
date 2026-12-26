@@ -1,14 +1,28 @@
-import { type Call, print } from './command.ts';
-import { EXIT, type Exit } from './failure.ts';
+import { type Call, note, print, same } from './command.ts';
+import { EXIT, type Exit, Failure } from './failure.ts';
 import type { Instance } from './instance.ts';
-import { fieldsOf, textOf } from './json.ts';
+import { fieldsOf, type Json, textOf } from './json.ts';
 import { MINUTE, SECOND } from './time.ts';
+import type { World } from './world.ts';
 
 const ENDS: Readonly<Record<string, Exit>> = {
   applied: EXIT.done,
   refused: EXIT.refused,
   expired: EXIT.refused,
 };
+
+/** One look at it. `null` if there was no answer: the person may still be deciding. */
+async function look(instance: Instance, world: World, id: string): Promise<Json> {
+  try {
+    const ran = await instance.run('get_change_set', { change_set_id: id }, world.random());
+    return ran.type === 'done' ? ran.answer : ran.set;
+  } catch (failure) {
+    if (failure instanceof Failure && failure.exit === EXIT.unreachable) {
+      return null;
+    }
+    throw failure;
+  }
+}
 
 /** Asks how a proposal stands, less often the longer it takes. Prints how it ended. */
 export async function waitFor(
@@ -21,13 +35,12 @@ export async function waitFor(
   const until = world.now() + minutes * MINUTE;
   let pause = 2 * SECOND;
   for (;;) {
-    const ran = await instance.run('get_change_set', { change_set_id: id }, world.random());
-    const set = ran.type === 'done' ? ran.answer : ran.set;
+    const set = await look(instance, world, id);
     const state = textOf(fieldsOf(set)['state']);
     const exit = ENDS[state];
     if (exit !== undefined || world.now() + pause > until) {
-      print(call, set);
-      world.err(exit === undefined ? stillOpen(id) : `The proposal was ${state}.`);
+      print(call, set ?? { change_set_id: id, state: 'unknown' });
+      note(call, exit === undefined ? stillOpen(call, id) : `The proposal was ${state}.`);
       return exit ?? EXIT.waits;
     }
     await world.wait(pause);
@@ -35,5 +48,5 @@ export async function waitFor(
   }
 }
 
-export const stillOpen = (id: string) =>
-  `Nothing is changed yet. A person has to agree at its address. Then: openmind wait ${id}`;
+export const stillOpen = (call: Pick<Call, 'common'>, id: string) =>
+  `It is proposed, and nothing is changed yet. A person has to agree at its address. Do not run it again. Follow it with: openmind wait ${id}${same(call)}`;

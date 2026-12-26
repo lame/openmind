@@ -35,9 +35,11 @@ export interface World {
   readonly read: (path: string) => string | null;
   /** In a folder and a file that only this person can read. `null` removes it. */
   readonly keep: (path: string, text: string | null) => void;
+  /** The names of the files in a folder. None if it is not there. */
+  readonly list: (folder: string) => readonly string[];
   readonly folders: { readonly settings: string; readonly cache: string };
   readonly join: (...parts: readonly string[]) => string;
-  /** Throws if there is no answer. */
+  /** Throws if there is no answer, with the reason in words. */
   readonly ask: (address: string, asked: Asked) => Promise<Answer>;
   readonly now: () => Instant;
   readonly wait: (milliseconds: number) => Promise<void>;
@@ -46,5 +48,6 @@ export interface World {
   /** A SHA-256 in base64url. */
   readonly hash: (text: string) => string;
   readonly browse: (address: string) => void;
-  readonly listen: (milliseconds: number) => Promise<Listening>;
+  /** Whatever comes without this `state` is not our browser, and is passed over. */
+  readonly listen: (state: string, milliseconds: number) => Promise<Listening>;
 }

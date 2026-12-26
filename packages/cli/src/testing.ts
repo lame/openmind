@@ -32,6 +32,10 @@ export class Computer {
   env: Record<string, string | undefined> = {};
   isWatched = false;
   piped = '';
+  /** What happens while someone waits. */
+  onWait: () => void = () => undefined;
+  /** Nothing can be written. */
+  isFull = false;
   time = 1_000_000;
   says: Says = {};
   #chance = 0;
@@ -69,18 +73,26 @@ export class Computer {
       question: () => Promise.resolve(''),
       read: (path) => this.files.get(path) ?? null,
       keep: (path, text) => {
+        if (this.isFull) {
+          throw new Error('no space');
+        }
         if (text === null) {
           this.files.delete(path);
         } else {
           this.files.set(path, text);
         }
       },
+      list: (folder) =>
+        [...this.files.keys()]
+          .filter((path) => path.startsWith(`${folder}/`))
+          .map((path) => path.slice(folder.length + 1)),
       folders: { settings: 'settings', cache: 'cache' },
       join: (...parts) => parts.join('/'),
       ask: this.#ask,
       now: () => this.time,
       wait: (milliseconds) => {
         this.time += milliseconds;
+        this.onWait();
         return Promise.resolve();
       },
       random: () => {

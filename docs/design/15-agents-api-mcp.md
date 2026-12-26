@@ -26,7 +26,7 @@ It is written in Rust on the registry. The protocol part we need is small: disco
 | Kind | Tools |
 |---|---|
 | Look | Each query that agents may use, such as `get_office_schedule`, `list_services`, `list_people` |
-| Propose | `preview_changes` by `run_action` (a dry run, which keeps nothing), `propose_changes`, `get_change_set`, `list_change_sets`, `apply_changes`, `refuse_changes` |
+| Propose | `preview_changes` by `run_action` (a dry run, which makes no proposal), `propose_changes`, `get_change_set`, `list_change_sets`, `apply_changes`, `refuse_changes` |
 | Everything else | `find_actions` (search by words), `describe_action` (its types and an example), `run_action` |
 
 Tools made for real tasks, such as `studio_overview`, `person_summary` or `draft_posts`, come with the parts they are about.
