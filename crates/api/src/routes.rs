@@ -2,7 +2,7 @@
 
 use crate::caller::cookie;
 use openmind_app::action::Ask;
-use openmind_app::actions::{Failed, Kind, Outcome, Sent, find};
+use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
 use openmind_app::mcp;
 use openmind_app::sign_in::before;
 use openmind_contract::problem::{Problem, ProblemCode};
@@ -32,8 +32,7 @@ pub async fn act(
         return problem(ProblemCode::NotFound);
     };
     let input = match action.kind {
-        // The first query with an input brings the reading of `?name=value`.
-        Kind::Query => "{}".to_owned(),
+        Kind::Query => request.url()?.query().unwrap_or_default().to_owned(),
         Kind::Command => request.text().await?,
     };
     if input.len() > LONGEST_BODY {
@@ -49,7 +48,10 @@ pub async fn act(
     };
     let idempotency_key = request.headers().get("Idempotency-Key")?;
     let sent = Sent {
-        input: &input,
+        input: match action.kind {
+            Kind::Query => Input::Pairs(&input),
+            Kind::Command => Input::Json(&input),
+        },
         idempotency_key: idempotency_key.as_deref(),
     };
     respond((action.run)(store, &ask, sent))

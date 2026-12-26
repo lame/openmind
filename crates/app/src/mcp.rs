@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use openmind_ports::repos::Store;
 
 use crate::action::Ask;
-use crate::actions::{self, Sent};
+use crate::actions::{self, Input, Sent};
 
 const VERSION: &str = "2026-07-28";
 const VERSION_BEFORE: &str = "2025-11-25";
@@ -192,7 +192,7 @@ fn call(store: &dyn Store, ask: &Ask<'_>, params: &Map<String, Value>) -> Result
         .get("arguments")
         .map_or_else(|| "{}".to_owned(), Value::to_string);
     let sent = Sent {
-        input: &input,
+        input: Input::Json(&input),
         // The first command an agent may use decides how it names a repeat.
         idempotency_key: None,
     };

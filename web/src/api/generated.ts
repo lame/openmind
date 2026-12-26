@@ -440,6 +440,146 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/client-levels": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The levels of clients
+         * @description The levels a client can have, the lowest first.
+         */
+        readonly get: operations["list_client_levels"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/client-levels/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a level
+         * @description Removes a level. Whoever has it no longer does.
+         */
+        readonly post: operations["archive_client_level"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/client-levels/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a level for clients
+         * @description Adds a level above all the others.
+         */
+        readonly post: operations["create_client_level"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/client-levels/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a level away
+         * @description Ends a level that was given by hand. It counts at once.
+         */
+        readonly post: operations["end_client_level"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/client-levels/give": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give a client a level
+         * @description Gives a client a level by hand, until a day or until someone ends it.
+         */
+        readonly post: operations["give_client_level"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/client-levels/order": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Put the levels in order
+         * @description Says which level is above which. When a client has several, the highest counts.
+         */
+        readonly post: operations["order_client_levels"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/client-levels/rename": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Rename a level
+         * @description Changes the name of a level. Whoever has it keeps it.
+         */
+        readonly post: operations["rename_client_level"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/company/change": {
         readonly parameters: {
             readonly query?: never;
@@ -454,6 +594,66 @@ export interface paths {
          * @description Replaces the company's name, default language and look.
          */
         readonly post: operations["change_company"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/locations/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove an address
+         * @description Removes a location and its rooms.
+         */
+        readonly post: operations["archive_location"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/locations/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change an address
+         * @description Replaces the name and the address of a location.
+         */
+        readonly post: operations["change_location"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/locations/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add an address
+         * @description Adds an address to a studio.
+         */
+        readonly post: operations["create_location"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -494,6 +694,246 @@ export interface paths {
          * @description Replaces the name of the person who asks.
          */
         readonly post: operations["update_me"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/places": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Studios and rooms
+         * @description Every studio with its addresses and rooms, also those that are not open.
+         */
+        readonly get: operations["list_places"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/roles": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The roles there are
+         * @description The roles that every company has, those that this one made, and what a role can hold.
+         */
+        readonly get: operations["list_roles"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/roles/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a role
+         * @description Removes a role that the company made, once nobody holds it.
+         */
+        readonly post: operations["archive_role"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/roles/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a role
+         * @description Replaces the name and the permissions of a role that the company made. It counts at once for everyone who holds it.
+         */
+        readonly post: operations["change_role"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/roles/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a role
+         * @description Makes a role with a name and the permissions the company picks. It can never hold what is only for owners and admins.
+         */
+        readonly post: operations["create_role"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/rooms/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a room
+         * @description Removes a room. What was held there stays in the history.
+         */
+        readonly post: operations["archive_room"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/rooms/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a room
+         * @description Replaces the name of a room and how many people fit.
+         */
+        readonly post: operations["change_room"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/rooms/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a room
+         * @description Adds a room to a location.
+         */
+        readonly post: operations["create_room"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/services": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What the company offers
+         * @description The classes, courses and private sessions there are, in every language they are described in.
+         */
+        readonly get: operations["list_services"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/services/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove from the offer
+         * @description Removes a service, so it can no longer be planned or found.
+         */
+        readonly post: operations["archive_service"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/services/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change what is offered
+         * @description Replaces what is said about a service, its length and its places. Times that are planned already stay as they are.
+         */
+        readonly post: operations["change_service"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/services/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add to the offer
+         * @description Adds a kind of class, course or private session.
+         */
+        readonly post: operations["create_service"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -580,16 +1020,210 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/studios": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The studios
+         * @description The open studios with their addresses.
+         */
+        readonly get: operations["list_studios"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a studio
+         * @description Replaces a studio's name, style, time zone and language. Its address on the web stays.
+         */
+        readonly post: operations["change_studio"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/close": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Close a studio
+         * @description Hides a studio. It can be opened again.
+         */
+        readonly post: operations["close_studio"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a studio
+         * @description Adds a studio. Only staff see it until it is opened.
+         */
+        readonly post: operations["create_studio"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/open": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Open a studio
+         * @description Shows a studio to everyone.
+         */
+        readonly post: operations["open_studio"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/team": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who works here
+         * @description Everyone who holds a role, with their roles.
+         */
+        readonly get: operations["list_team"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/team/give-role": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give someone a role
+         * @description Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner.
+         */
+        readonly post: operations["give_role"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/team/take-role": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a role away
+         * @description Takes a role away from someone. It counts at once. The last owner stays.
+         */
+        readonly post: operations["take_role"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        readonly Address: {
+            readonly city: string;
+            /** @description Two letters, such as `US`. */
+            readonly country: string;
+            /** @description The street and number, and what else stands above the city. */
+            readonly lines: readonly string[];
+            /** @default  */
+            readonly postal_code: string;
+            /**
+             * @description A state or province, where addresses have one.
+             * @default
+             */
+            readonly region: string;
+        };
         /** @description The versions of the API this instance answers, both included. */
         readonly ApiVersions: {
             /** Format: uint16 */
             readonly newest: number;
             /** Format: uint16 */
             readonly oldest: number;
+        };
+        /** @description Whoever has the level no longer does. */
+        readonly ArchiveClientLevel: {
+            readonly client_level_id: string;
+        };
+        /** @description Its rooms go with it. */
+        readonly ArchiveLocation: {
+            readonly location_id: string;
+            readonly studio_id: string;
+        };
+        readonly ArchiveRole: {
+            readonly custom_role_id: string;
+        };
+        readonly ArchiveRoom: {
+            readonly room_id: string;
+            readonly studio_id: string;
+        };
+        /** @description It can no longer be planned or found. What was held stays in the history. */
+        readonly ArchiveService: {
+            readonly service_id: string;
         };
         /** @description For the app. It is shown once. */
         readonly AuthenticatorStarted: {
@@ -616,11 +1250,84 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly ChangeLocation: {
+            readonly address: components["schemas"]["Address"];
+            readonly location_id: string;
+            readonly name: string;
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @description Replaces the name and the permissions. It counts at once for everyone who holds the role. */
+        readonly ChangeRole: {
+            readonly custom_role_id: string;
+            readonly name: string;
+            readonly permissions: readonly components["schemas"]["Permission"][];
+            /**
+             * Format: uint32
+             * @description The version that was seen before the change. A stale one is refused.
+             */
+            readonly version: number;
+        };
+        readonly ChangeRoom: {
+            /** Format: uint32 */
+            readonly capacity: number;
+            readonly name: string;
+            readonly room_id: string;
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /**
+         * @description Replaces what is said about a service. Times that are planned already keep their length and
+         *     their places.
+         */
+        readonly ChangeService: {
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["ServiceCopy"];
+            };
+            /** Format: uint32 */
+            readonly default_capacity: number;
+            readonly delivery: components["schemas"]["Delivery"];
+            /** Format: uint32 */
+            readonly minutes: number;
+            readonly service_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @description Replaces what is said about a studio. Its address on the web stays. */
+        readonly ChangeStudio: {
+            readonly language: string;
+            readonly name: string;
+            readonly studio_id: string;
+            readonly style: components["schemas"]["StudioStyle"];
+            readonly time_zone: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /**
          * @description The program a person signed in with.
          * @enum {string}
          */
         readonly Client: "web" | "ios" | "android";
+        readonly ClientLevelCreated: {
+            readonly client_level_id: string;
+        };
+        readonly ClientLevelGiven: {
+            readonly person_level_id: string;
+        };
+        readonly ClientLevelInfo: {
+            readonly client_level_id: string;
+            readonly name: string;
+        };
+        readonly ClientLevels: {
+            /** @description The lowest first. */
+            readonly items: readonly components["schemas"]["ClientLevelInfo"][];
+        };
+        /** @description Hides a studio for good, or until it is opened again. */
+        readonly CloseStudio: {
+            readonly studio_id: string;
+        };
         /** @description The same for every address, whether somebody has it or not. */
         readonly CodeSent: {
             /** @description To send back with the code. */
@@ -639,13 +1346,77 @@ export interface components {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
         };
+        /** @description Adds a level above all the others. */
+        readonly CreateClientLevel: {
+            readonly name: string;
+        };
+        readonly CreateLocation: {
+            readonly address: components["schemas"]["Address"];
+            readonly name: string;
+            readonly studio_id: string;
+        };
+        /** @description Makes a role that the company puts together itself, such as "Weekend desk". */
+        readonly CreateRole: {
+            readonly name: string;
+            readonly permissions: readonly components["schemas"]["Permission"][];
+        };
+        readonly CreateRoom: {
+            /**
+             * Format: uint32
+             * @description How many people fit.
+             */
+            readonly capacity: number;
+            readonly location_id: string;
+            readonly name: string;
+            readonly studio_id: string;
+        };
+        readonly CreateService: {
+            /** @description By language. It must have the company's own. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["ServiceCopy"];
+            };
+            /**
+             * Format: uint32
+             * @description How many people can join, unless a time says otherwise.
+             */
+            readonly default_capacity: number;
+            readonly delivery: components["schemas"]["Delivery"];
+            readonly kind: components["schemas"]["ServiceKind"];
+            /**
+             * Format: uint32
+             * @description How long it takes.
+             */
+            readonly minutes: number;
+        };
+        /** @description Adds a studio. Only staff see it until it is opened. */
+        readonly CreateStudio: {
+            readonly language: string;
+            readonly name: string;
+            readonly style: components["schemas"]["StudioStyle"];
+            readonly time_zone: string;
+        };
+        readonly CustomRoleInfo: {
+            readonly custom_role_id: string;
+            readonly name: string;
+            readonly permissions: readonly components["schemas"]["Permission"][];
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        /** @description Where people take part. */
+        readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
+        readonly EndClientLevel: {
+            readonly person_level_id: string;
+        };
         /** @description Signs another browser or phone out. */
         readonly EndSession: {
             readonly session_id: string;
         };
-        readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known";
+        readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken";
         readonly FieldProblem: {
             readonly code: components["schemas"]["FieldCode"];
             readonly field: string;
@@ -682,8 +1453,39 @@ export interface components {
             readonly client: components["schemas"]["Client"];
             readonly proof: components["schemas"]["SecondProof"];
         };
+        /** @description Gives a client a level by hand. It takes the place of the same level given before. */
+        readonly GiveClientLevel: {
+            readonly client_level_id: string;
+            /**
+             * @description The last day it counts, such as `2027-06-30`. Without one, it counts until someone ends it.
+             * @default null
+             */
+            readonly last_day: string | null;
+            readonly person_id: string;
+        };
+        readonly GivenRole: {
+            readonly held: components["schemas"]["HeldRole"];
+            /** @description To take the role away again. */
+            readonly role_grant_id: string;
+        };
+        readonly GiveRole: {
+            readonly person_id: string;
+            readonly role: components["schemas"]["RoleChoice"];
+            /**
+             * @description Without one, the role is for the whole company. That of an owner or an admin always is.
+             * @default null
+             */
+            readonly studio_id: string | null;
+        };
+        readonly HeldPermission: {
+            readonly permission: components["schemas"]["Permission"];
+            /** @description Without one, it counts in the whole company. */
+            readonly studio_id?: string | null;
+        };
         readonly HeldRole: {
-            readonly role: components["schemas"]["Role"];
+            /** @description Of a role the company made. The app has the names of the others, in each language. */
+            readonly custom_name?: string | null;
+            readonly role: components["schemas"]["RoleChoice"];
             /** @description Without one, the role is held in the whole company. */
             readonly studio_id?: string | null;
         };
@@ -702,10 +1504,34 @@ export interface components {
             /** @description The other services that people can sign in with. */
             readonly sign_in_with: readonly components["schemas"]["OutsideService"][];
         };
+        /** @description The level that counts for someone today. */
+        readonly LevelNow: {
+            readonly client_level_id: string;
+            /** @description The last day it counts, if there is one. */
+            readonly last_day?: string | null;
+            readonly name: string;
+        };
+        readonly LocationCreated: {
+            readonly location_id: string;
+        };
+        readonly LocationInfo: {
+            readonly address: components["schemas"]["Address"];
+            readonly location_id: string;
+            readonly name: string;
+            /**
+             * Format: uint32
+             * @description To send with its next change.
+             */
+            readonly version: number;
+        };
         readonly Me: {
             readonly family_name: string;
             readonly given_name: string;
             readonly has_password: boolean;
+            /** @description As a client. */
+            readonly level?: components["schemas"]["LevelNow"] | null;
+            /** @description What the roles let them do. The app shows only that. */
+            readonly permissions: readonly components["schemas"]["HeldPermission"][];
             readonly person_id: string;
             /** @description Empty for a client. */
             readonly roles: readonly components["schemas"]["HeldRole"][];
@@ -713,6 +1539,19 @@ export interface components {
             readonly second_ways: readonly components["schemas"]["SecondWay"][];
             /** @description Whether they may take serious steps now, such as a refund, without signing in again. */
             readonly strong: boolean;
+        };
+        readonly NamedRole: {
+            readonly permissions: readonly components["schemas"]["Permission"][];
+            readonly role: components["schemas"]["Role"];
+        };
+        /** @description Shows a studio to everyone. */
+        readonly OpenStudio: {
+            readonly studio_id: string;
+        };
+        /** @description Says which level is above which. */
+        readonly OrderClientLevels: {
+            /** @description All of them, the lowest first. */
+            readonly client_level_ids: readonly string[];
         };
         readonly OutsideService: {
             readonly name: string;
@@ -786,6 +1625,15 @@ export interface components {
             readonly email: string;
             readonly password: string;
         };
+        /**
+         * @description What a role can hold. Each one comes with the first command that needs it.
+         * @enum {string}
+         */
+        readonly Permission: "company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "offer.edit" | "people.view" | "people.edit";
+        /** @description Every studio with its rooms, for staff. */
+        readonly Places: {
+            readonly items: readonly components["schemas"]["StudioPlaces"][];
+        };
         readonly Problem: {
             readonly code: components["schemas"]["ProblemCode"];
             /** @description For a form: which fields are wrong, and why. */
@@ -803,7 +1651,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "last_owner" | "in_use" | "already_set_up" | "not_set_up" | "service_unavailable";
         /** @description How a person proved who they are. */
         readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
         /**
@@ -833,9 +1681,52 @@ export interface components {
         readonly RemoveSignInProvider: {
             readonly provider: components["schemas"]["Provider"];
         };
+        readonly RenameClientLevel: {
+            readonly client_level_id: string;
+            readonly name: string;
+        };
         readonly RenewRecoveryCodes: Record<string, never>;
         /** @enum {string} */
         readonly Role: "owner" | "admin" | "manager" | "front_desk" | "instructor" | "bookkeeper" | "marketer";
+        /** @description One of the roles that every company has, or one that this company made. */
+        readonly RoleChoice: {
+            readonly role: components["schemas"]["Role"];
+            /** @constant */
+            readonly type: "named";
+        } | {
+            readonly custom_role_id: string;
+            /** @constant */
+            readonly type: "custom";
+        };
+        readonly RoleCreated: {
+            readonly custom_role_id: string;
+        };
+        readonly RoleGiven: {
+            readonly role_grant_id: string;
+        };
+        readonly Roles: {
+            /** @description What a role of the company can hold. The rest is only for owners and admins. */
+            readonly can_pick: readonly components["schemas"]["Permission"][];
+            /** @description Those that this company made. */
+            readonly custom: readonly components["schemas"]["CustomRoleInfo"][];
+            /** @description Those that every company has. They cannot be changed. */
+            readonly named: readonly components["schemas"]["NamedRole"][];
+        };
+        readonly RoomCreated: {
+            readonly room_id: string;
+        };
+        readonly RoomInfo: {
+            /** Format: uint32 */
+            readonly capacity: number;
+            readonly location_id: string;
+            readonly name: string;
+            readonly room_id: string;
+            /**
+             * Format: uint32
+             * @description To send with its next change.
+             */
+            readonly version: number;
+        };
         readonly SecondProof: {
             readonly authenticator_data: string;
             readonly client_data: string;
@@ -861,6 +1752,43 @@ export interface components {
         };
         /** @enum {string} */
         readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
+        readonly ServiceCopy: {
+            /** @default  */
+            readonly description: string;
+            readonly name: string;
+            /**
+             * @description One or two sentences for a list.
+             * @default
+             */
+            readonly summary: string;
+        };
+        readonly ServiceCreated: {
+            readonly service_id: string;
+        };
+        readonly ServiceInfo: {
+            /** @description By language. The company's own language is always there. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["ServiceCopy"];
+            };
+            /** Format: uint32 */
+            readonly default_capacity: number;
+            readonly delivery: components["schemas"]["Delivery"];
+            readonly kind: components["schemas"]["ServiceKind"];
+            /** Format: uint32 */
+            readonly minutes: number;
+            readonly service_id: string;
+            /** @description Its part of a web address. */
+            readonly slug: string;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
+        readonly ServiceKind: "workshop" | "class" | "course" | "appointment" | "rental";
+        readonly Services: {
+            readonly items: readonly components["schemas"]["ServiceInfo"][];
+        };
         readonly ServiceSecret: {
             readonly secret: string;
             /** @constant */
@@ -940,11 +1868,52 @@ export interface components {
         };
         readonly StartPasskey: Record<string, never>;
         readonly StartPasskeySignIn: Record<string, never>;
+        readonly StudioCreated: {
+            readonly studio_id: string;
+        };
+        readonly StudioInfo: {
+            readonly language: string;
+            readonly locations: readonly components["schemas"]["LocationInfo"][];
+            readonly name: string;
+            readonly slug: string;
+            readonly studio_id: string;
+            readonly style: components["schemas"]["StudioStyle"];
+            /** @description Its own clock, such as `America/New_York`. */
+            readonly time_zone: string;
+        };
+        readonly StudioPlaces: {
+            readonly rooms: readonly components["schemas"]["RoomInfo"][];
+            readonly state: components["schemas"]["StudioState"];
+            readonly studio: components["schemas"]["StudioInfo"];
+            /**
+             * Format: uint32
+             * @description To send with the next change of the studio.
+             */
+            readonly version: number;
+        };
+        /** @description The studios that are open, for everyone. */
+        readonly Studios: {
+            readonly items: readonly components["schemas"]["StudioInfo"][];
+        };
+        readonly StudioState: "open" | "setup" | "closed";
         /**
          * @description How a studio works most of the time. It decides what the first screens show, never what can be
          *     done.
          */
         readonly StudioStyle: "both" | "classes" | "private";
+        readonly TakeRole: {
+            readonly role_grant_id: string;
+        };
+        readonly Team: {
+            readonly items: readonly components["schemas"]["TeamMember"][];
+        };
+        readonly TeamMember: {
+            readonly family_name: string;
+            readonly given_name: string;
+            readonly person_id: string;
+            /** @description Their powers add up. */
+            readonly roles: readonly components["schemas"]["GivenRole"][];
+        };
         readonly UpdateMe: {
             /** @description May be empty. */
             readonly family_name: string;
@@ -1821,6 +2790,284 @@ export interface operations {
             };
         };
     };
+    readonly list_client_levels: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClientLevels"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_client_level: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_level_id": "lev_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveClientLevel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_client_level: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Gold"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateClientLevel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClientLevelCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_client_level: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_level_id": "ple_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndClientLevel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly give_client_level: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_level_id": "lev_00000000010000000000000000",
+                 *       "last_day": null,
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["GiveClientLevel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClientLevelGiven"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly order_client_levels: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_level_ids": []
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OrderClientLevels"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly rename_client_level: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "client_level_id": "lev_00000000010000000000000000",
+                 *       "name": "Gold"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RenameClientLevel"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly change_company: {
         readonly parameters: {
             readonly query?: never;
@@ -1854,6 +3101,152 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["CompanyChanged"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_location: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "location_id": "loc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveLocation"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_location: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": {
+                 *         "city": "Harbour",
+                 *         "country": "US",
+                 *         "lines": [
+                 *           "1 Harbour Street"
+                 *         ],
+                 *         "postal_code": "",
+                 *         "region": ""
+                 *       },
+                 *       "location_id": "loc_00000000010000000000000000",
+                 *       "name": "Harbour Street",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeLocation"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_location: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": {
+                 *         "city": "Harbour",
+                 *         "country": "US",
+                 *         "lines": [
+                 *           "1 Harbour Street"
+                 *         ],
+                 *         "postal_code": "",
+                 *         "region": ""
+                 *       },
+                 *       "name": "Harbour Street",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateLocation"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["LocationCreated"];
                 };
             };
             /** @description A problem */
@@ -1925,6 +3318,501 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_places: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Places"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_roles: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Roles"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_role: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "custom_role_id": "cro_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveRole"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_role: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "custom_role_id": "cro_00000000010000000000000000",
+                 *       "name": "Weekend desk",
+                 *       "permissions": [
+                 *         "people.view",
+                 *         "people.edit"
+                 *       ],
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeRole"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_role: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Weekend desk",
+                 *       "permissions": [
+                 *         "people.view",
+                 *         "people.edit"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateRole"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RoleCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_room: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "room_id": "roo_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveRoom"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_room: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "capacity": 16,
+                 *       "name": "Main room",
+                 *       "room_id": "roo_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeRoom"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_room: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "capacity": 16,
+                 *       "location_id": "loc_00000000010000000000000000",
+                 *       "name": "Main room",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateRoom"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RoomCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_services: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Services"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly archive_service: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "service_id": "svc_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ArchiveService"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_service: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "copy": {
+                 *         "en": {
+                 *           "description": "",
+                 *           "name": "Morning flow",
+                 *           "summary": "A slow start to the day."
+                 *         }
+                 *       },
+                 *       "default_capacity": 12,
+                 *       "delivery": "in_person",
+                 *       "minutes": 60,
+                 *       "service_id": "svc_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeService"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_service: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "copy": {
+                 *         "en": {
+                 *           "description": "",
+                 *           "name": "Morning flow",
+                 *           "summary": "A slow start to the day."
+                 *         }
+                 *       },
+                 *       "default_capacity": 12,
+                 *       "delivery": "in_person",
+                 *       "kind": "class",
+                 *       "minutes": 60
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateService"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ServiceCreated"];
                 };
             };
             /** @description A problem */
@@ -2083,6 +3971,323 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetSignInProvider"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_studios: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Studios"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_studio: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "language": "en",
+                 *       "name": "Harbour Yoga North",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "style": "both",
+                 *       "time_zone": "America/New_York",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeStudio"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly close_studio: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CloseStudio"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_studio: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "language": "en",
+                 *       "name": "Harbour Yoga North",
+                 *       "style": "both",
+                 *       "time_zone": "America/New_York"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateStudio"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StudioCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly open_studio: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OpenStudio"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_team: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Team"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly give_role: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "role": {
+                 *         "role": "front_desk",
+                 *         "type": "named"
+                 *       },
+                 *       "studio_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["GiveRole"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RoleGiven"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly take_role: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "role_grant_id": "rol_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TakeRole"];
             };
         };
         readonly responses: {

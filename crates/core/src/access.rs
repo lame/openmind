@@ -1,39 +1,7 @@
 //! Who may do what. The one rule that every command and query passes.
 
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-
 use crate::id::{ApiGrant, Id, Person, Studio};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    Owner,
-    Admin,
-    Manager,
-    FrontDesk,
-    Instructor,
-    Bookkeeper,
-    Marketer,
-}
-
-/// What a role can hold. Each one comes with the first command that needs it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Permission {
-    CompanyEdit,
-    ConnectionsEdit,
-}
-
-impl Role {
-    /// The table of docs/design/06-api.md, "Roles".
-    pub fn holds(self, permission: Permission) -> bool {
-        match permission {
-            Permission::CompanyEdit | Permission::ConnectionsEdit => {
-                matches!(self, Self::Owner | Self::Admin)
-            }
-        }
-    }
-}
+pub use crate::role::{HeldRole, Permission, Role, RoleAt};
 
 /// Where something is: in one studio, or in the company as a whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,15 +12,9 @@ pub enum Scope {
 
 impl Scope {
     /// The whole company covers each studio, never the other way round.
-    fn covers(&self, other: &Self) -> bool {
+    pub fn covers(&self, other: &Self) -> bool {
         *self == Self::Company || self == other
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RoleAt {
-    pub role: Role,
-    pub at: Scope,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -111,6 +73,8 @@ pub enum Need {
     /// That person alone.
     Own(Id<Person>),
     Can(Permission, Scope),
+    /// In at least one studio. For what belongs to no studio, such as the people of the company.
+    CanSomewhere(Permission),
     AnyOf(Vec<Self>),
     /// The same, and a sign-in of a short time ago. For changing how one signs in.
     Fresh(Box<Self>),
@@ -134,11 +98,12 @@ impl Actor {
             Need::Public => Ok(()),
             Need::SignedIn => self.when(|_, _| true),
             Need::Own(person) => self.when(|id, _| id == person),
-            Need::Can(permission, scope) => self.when(|_, roles| {
-                roles
-                    .iter()
-                    .any(|held| held.role.holds(*permission) && held.at.covers(scope))
-            }),
+            Need::Can(permission, scope) => {
+                self.when(|_, roles| roles.iter().any(|held| held.gives(*permission, scope)))
+            }
+            Need::CanSomewhere(permission) => {
+                self.when(|_, roles| roles.iter().any(|held| held.role.holds(*permission)))
+            }
             Need::AnyOf(needs) => self.meets_one(needs),
             Need::Fresh(need) => self
                 .meets(need)
@@ -196,7 +161,7 @@ mod tests {
         let roles = roles
             .iter()
             .map(|(role, at)| RoleAt {
-                role: *role,
+                role: HeldRole::Named(*role),
                 at: at.clone(),
             })
             .collect();
@@ -226,18 +191,12 @@ mod tests {
     }
 
     #[test]
-    fn company_settings_are_for_owners_and_admins() {
-        for (role, may) in [
-            (Role::Owner, true),
-            (Role::Admin, true),
-            (Role::Manager, false),
-            (Role::FrontDesk, false),
-            (Role::Instructor, false),
-            (Role::Bookkeeper, false),
-            (Role::Marketer, false),
-        ] {
-            assert_eq!(role.holds(Permission::CompanyEdit), may, "{role:?}");
-        }
+    fn what_belongs_to_no_studio_is_open_to_the_staff_of_each() {
+        let need = Need::CanSomewhere(Permission::PeopleView);
+        let desk = [(Role::FrontDesk, Scope::Studio(id(1)))];
+        assert_eq!(person(1, &desk, Strength::Usual).meets(&need), Ok(()));
+        let client = person(1, &[], Strength::Usual);
+        assert_eq!(client.meets(&need), Err(Denied::NotAllowed));
     }
 
     #[test]
@@ -280,7 +239,7 @@ mod tests {
         let agent = Actor::Agent {
             person: id(1),
             roles: vec![RoleAt {
-                role: Role::Owner,
+                role: HeldRole::Named(Role::Owner),
                 at: Scope::Company,
             }],
             grant: id(1),

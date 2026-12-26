@@ -1,8 +1,10 @@
 //! What a person sees and changes about themselves.
 
+use crate::levels::LevelNow;
 use crate::sign_in::SecondWay;
+use crate::team::HeldRole;
 use jiff::Timestamp;
-use openmind_core::access::Role;
+use openmind_core::access::Permission;
 use openmind_core::id::{AuthSession, Id, Person, Studio};
 use openmind_core::sign_in::{Client, Proof};
 use schemars::JsonSchema;
@@ -15,6 +17,10 @@ pub struct Me {
     pub family_name: String,
     /// Empty for a client.
     pub roles: Vec<HeldRole>,
+    /// What the roles let them do. The app shows only that.
+    pub permissions: Vec<HeldPermission>,
+    /// As a client.
+    pub level: Option<LevelNow>,
     pub has_password: bool,
     /// The second factors that would be asked for at the next sign-in.
     pub second_ways: Vec<SecondWay>,
@@ -23,9 +29,9 @@ pub struct Me {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct HeldRole {
-    pub role: Role,
-    /// Without one, the role is held in the whole company.
+pub struct HeldPermission {
+    pub permission: Permission,
+    /// Without one, it counts in the whole company.
     pub studio_id: Option<Id<Studio>>,
 }
 

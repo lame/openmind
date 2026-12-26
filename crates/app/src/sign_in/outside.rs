@@ -26,6 +26,7 @@ use super::providers::{client_secret, return_address, row_of};
 use super::{add_person, begin_challenge, first_step_done, open_challenge, started_by};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
 use crate::actions::Failed;
+use crate::actions::Input;
 use crate::form::LONGEST_NAME;
 use crate::run::{failed, read};
 
@@ -115,7 +116,7 @@ async fn identify(
     ask: &Ask<'_>,
     input: &str,
 ) -> Result<Identity, Stop> {
-    let sent: FinishOutsideSignIn = read(input)?;
+    let sent: FinishOutsideSignIn = read(Input::Json(input))?;
     let mut row = Err(DbFault::Unavailable.into());
     store.look(&mut |repos| {
         row = opened(&sent, repos, ask).and_then(|provider| row_of(provider, repos));

@@ -43,6 +43,8 @@ pub enum FieldCode {
     WrongForm,
     /// Among the first anyone would guess.
     WellKnown,
+    /// Another one has the same name.
+    Taken,
 }
 
 /// New codes may be added. An app that does not know one shows a general sentence.
@@ -79,6 +81,10 @@ pub enum ProblemCode {
     UseEmailCode,
     /// It has to be removed first.
     AlreadyThere,
+    /// The company would have no owner left.
+    LastOwner,
+    /// Someone still has it.
+    InUse,
     /// The set-up was done before, so it is closed for good.
     AlreadySetUp,
     /// The company has not finished its set-up.
@@ -104,6 +110,8 @@ impl ProblemCode {
             | Self::AlreadySetUp
             | Self::ShownOnce
             | Self::UseEmailCode
+            | Self::LastOwner
+            | Self::InUse
             | Self::AlreadyThere => 409,
             Self::WrongFields | Self::WrongCode | Self::WrongPassword | Self::CodeOver => 422,
             Self::TooManyRequests => 429,

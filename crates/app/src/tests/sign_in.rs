@@ -4,6 +4,7 @@ use openmind_contract::me::{Me, Sessions, SignOut};
 use openmind_contract::sign_in::{
     CodeSent, FinishEmailSignIn, SetUp, SignInAnswer, StartEmailSignIn,
 };
+use openmind_contract::team::RoleChoice;
 use openmind_core::sign_in::Client;
 use openmind_ports::ambient::Clock;
 use openmind_ports::service::FaultKind;
@@ -52,7 +53,7 @@ impl Desk {
         self.presses.set(self.presses.get().saturating_add(1));
         let key = format!("press-number-{:05}", self.presses.get());
         let sent = Sent {
-            input: &serde_json::to_string(command).unwrap(),
+            input: Input::Json(&serde_json::to_string(command).unwrap()),
             idempotency_key: Some(&key),
         };
         self.with(token, |ask| execute::<C>(&self.studio.store, ask, sent))
@@ -134,8 +135,8 @@ fn a_new_instance_is_set_up_once_and_its_owner_is_signed_in() {
     assert!(!body.contains(&token), "scripts of the page could read it");
     let me = desk.me(&token).unwrap();
     assert_eq!(
-        (me.given_name.as_str(), me.roles[0].role),
-        ("Ana", Role::Owner)
+        (me.given_name.as_str(), me.roles[0].role.clone()),
+        ("Ana", RoleChoice::Named { role: Role::Owner })
     );
     assert_eq!(desk.studio.instance().unwrap().name, "Harbour Yoga");
     let again = desk.act(None, &SetUp::example());

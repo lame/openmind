@@ -1,9 +1,9 @@
 //! People, how to reach them, and what they may do.
 
 use jiff::Timestamp;
-use openmind_core::access::{Role, RoleAt};
+use openmind_core::access::RoleAt;
 use openmind_core::contact::Email;
-use openmind_core::id::{ContactPoint, Id, Person, RoleGrant};
+use openmind_core::id::{ContactPoint, Id, Person};
 use openmind_core::locale::Locale;
 
 use crate::database::DbFault;
@@ -70,12 +70,6 @@ pub trait PeopleRepo {
     ) -> Result<(), DbFault>;
 
     fn roles(&self, person: &Id<Person>) -> Result<Vec<RoleAt>, DbFault>;
-    /// A role in the whole company.
-    fn add_company_role(
-        &self,
-        id: &Id<RoleGrant>,
-        person: &Id<Person>,
-        role: Role,
-        at: Timestamp,
-    ) -> Result<(), DbFault>;
+    /// Not archived, merged or erased.
+    fn is_active(&self, person: &Id<Person>) -> Result<bool, DbFault>;
 }

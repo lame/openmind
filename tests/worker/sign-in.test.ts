@@ -16,11 +16,18 @@ const post = (path: string, body: object, headers: Record<string, string> = {}) 
   presses += 1;
   return server.fetch(`/api/v1${path}`, {
     method: 'POST',
-    headers: { 'Idempotency-Key': `press-number-${String(presses).padStart(5, '0')}`, ...headers },
+    headers: {
+      'Idempotency-Key': `press-number-${String(presses).padStart(5, '0')}`,
+      ...headers,
+    },
     body: JSON.stringify(body),
   });
 };
-const owner = { given_name: 'Ana', family_name: 'Diaz', email: 'ana@example.com' };
+const owner = {
+  given_name: 'Ana',
+  family_name: 'Diaz',
+  email: 'ana@example.com',
+};
 const setUp = {
   code: SETUP_CODE,
   owner,
@@ -41,7 +48,10 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
   );
   const own = { Cookie: cookie.split(';')[0] ?? '' };
   const me = await server.fetch('/api/v1/me', { headers: own });
-  expect(await me.json()).toMatchObject({ given_name: 'Ana', roles: [{ role: 'owner' }] });
+  expect(await me.json()).toMatchObject({
+    given_name: 'Ana',
+    roles: [{ role: { type: 'named', role: 'owner' } }],
+  });
 
   const rename = { given_name: 'Anna', family_name: '' };
   for (const from of [{}, { Origin: 'https://elsewhere.example' }]) {
@@ -77,14 +87,23 @@ function mailSince(since: number): string {
 
 it('sends the code by email, and the code signs in on a phone', async () => {
   const since = performance.timeOrigin + performance.now();
-  const started = await post('/auth/email/start', { email: 'ana@example.com', language: 'es' });
+  const started = await post('/auth/email/start', {
+    email: 'ana@example.com',
+    language: 'es',
+  });
   const challenge_id = await textOf(started, 'challenge_id');
   await expect.poll(() => mailSince(since)).toContain('Tu código para Harbour Yoga');
   const code = /\d{4} \d{4}/.exec(mailSince(since))?.[0];
-  const done = await post('/auth/email/finish', { challenge_id, code, client: 'ios' });
+  const done = await post('/auth/email/finish', {
+    challenge_id,
+    code,
+    client: 'ios',
+  });
   const token = await textOf(done, 'token');
   expect(done.headers.get('Set-Cookie')).toBeNull();
-  const me = await server.fetch('/api/v1/me', { headers: { Authorization: `Bearer ${token}` } });
+  const me = await server.fetch('/api/v1/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   expect(me.status).toBe(200);
 });
 
@@ -95,7 +114,11 @@ it('signs in with a password, which is hashed inside the studio itself', async (
   const challenge_id = await textOf(started, 'challenge_id');
   await expect.poll(() => mailSince(since)).toContain('Your code for');
   const code = /\d{4} \d{4}/.exec(mailSince(since))?.[0];
-  const done = await post('/auth/email/finish', { challenge_id, code, client: 'ios' });
+  const done = await post('/auth/email/finish', {
+    challenge_id,
+    code,
+    client: 'ios',
+  });
   const token = await textOf(done, 'token');
   const password = 'three blue teapots';
   const bearer = { Authorization: `Bearer ${token}` };
