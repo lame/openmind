@@ -74,6 +74,7 @@ kinds! {
     Idea = "ide",
     SocialPost = "pst",
     MediaItem = "med",
+    SocialFeed = "fed",
     StoredFile = "fil",
     CustomRole = "cro",
     ClientLevel = "lev",

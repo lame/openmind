@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { longPicture } from './picture.ts';
 import { serve, SETUP_CODE } from './server.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
@@ -69,22 +70,6 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
 });
 
 const pictures = '/api/v1/marketing/media/file';
-
-function chunk(name: string, body: Buffer): Buffer {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(body.length);
-  return Buffer.concat([length, Buffer.from(name), body, Buffer.alloc(4)]);
-}
-
-/** A PNG of two by two that is longer than any other request may be. */
-function longPicture(): Buffer {
-  return Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
-    chunk('IHDR', Buffer.from([0, 0, 0, 2, 0, 0, 0, 2, 8, 0, 0, 0, 0])),
-    chunk('IDAT', Buffer.alloc(300 * 1024, 7)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
 
 async function keepsPictures(own: { Cookie: string }): Promise<void> {
   const send = (body: Buffer, from: Record<string, string>) =>

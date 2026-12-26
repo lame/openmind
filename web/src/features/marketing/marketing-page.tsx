@@ -9,13 +9,14 @@ const PARTS = [
   { to: '/marketing/ideas', name: 'ideas' },
   { to: '/marketing/media', name: 'media' },
   { to: '/marketing/channels', name: 'channels' },
+  { to: '/marketing/feeds', name: 'feeds' },
   { to: '/marketing/tests', name: 'tests' },
 ] as const;
 
 /** What the parts of the hub have around them. */
 export function MarketingPage({ children }: { children?: ReactNode }) {
-  const { marketingPage, testsPage } = useMessages();
-  const texts = { ...marketingPage, tests: testsPage.title };
+  const { marketingPage, feedsPage, testsPage } = useMessages();
+  const texts = { ...marketingPage, feeds: feedsPage.title, tests: testsPage.title };
   return (
     <Page title={texts.title} wide>
       <Tabs label={texts.title}>

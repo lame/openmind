@@ -24,7 +24,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::parts::Parts;
-use super::{kept, makes};
+use super::{kept, makes, small};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
 use crate::actions::{Answer, Failed, Outcome};
 use crate::form::{Form, LONGEST_NAME};
@@ -64,6 +64,9 @@ pub(super) fn note(media: &Id<MediaItem>, repos: &dyn Repos, ask: &Ask<'_>) -> R
 pub(super) fn info(row: MediaRow) -> MediaInfo {
     MediaInfo {
         address: format!("{ADDRESS}?media_id={}", row.id),
+        small_address: row
+            .has_small
+            .then(|| format!("{}?media_id={}", small::ADDRESS, row.id)),
         media_id: row.id,
         title: row.title,
         alt_text: row.alt_text,
@@ -78,7 +81,7 @@ pub(super) fn info(row: MediaRow) -> MediaInfo {
 }
 
 /// One that was not removed.
-fn media(id: &Id<MediaItem>, repos: &dyn Repos) -> Result<MediaRow, Stop> {
+pub(super) fn media(id: &Id<MediaItem>, repos: &dyn Repos) -> Result<MediaRow, Stop> {
     let row = repos.media().get(id)?;
     let row = row.filter(|row| row.kept == Kept::Yes);
     Ok(row.ok_or(ProblemCode::NotFound)?)
@@ -148,6 +151,7 @@ async fn take_in(
         credit: String::new(),
         width: picture.width,
         height: picture.height,
+        has_small: false,
         kept: Kept::Yes,
         version: 1,
     };
@@ -200,15 +204,26 @@ fn keep(row: &MediaRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MediaRow, St
 
 /// The file of a picture or clip, for someone who may see it.
 pub fn find_file(store: &dyn Store, ask: &Ask<'_>, media_id: &str) -> Result<FileRow, Failed> {
+    look_for(store, ask, media_id, |id, repos| Ok(media(id, repos)?.file))
+}
+
+type FileOf = fn(&Id<MediaItem>, &dyn Repos) -> Result<FileRow, Stop>;
+
+pub(super) fn look_for(
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    media_id: &str,
+    which: FileOf,
+) -> Result<FileRow, Failed> {
     let found = || {
         allow(ask.actor, &SHOW, &makes())?;
         let id = media_id.parse().map_err(|_| ProblemCode::NotFound)?;
         let mut found = Err(DbFault::Unavailable.into());
         store.look(&mut |repos| {
-            found = media(&id, repos);
+            found = which(&id, repos);
             Ok(())
         })?;
-        Ok(found?.file)
+        found
     };
     found().map_err(|stop: Stop| failed(stop, ask))
 }
@@ -341,21 +356,27 @@ impl Command for RemoveMedia {
             return Err(ProblemCode::InUse.into());
         }
         repos.media().remove(&row.id, ask.now)?;
-        let file = row.file;
-        let effect = NewEffect {
-            id: ask.new_id()?,
-            once_key: format!("delete_file:{}", file.id),
-            lane: format!("file:{}", file.id),
-            effect: Effect::DeleteFile {
-                parts: file.parts(),
-                file: file.id,
-            },
-            merchant: None,
-            run_after: ask.now,
-            give_up_at: after(ask.now, KEEP_TRYING),
-        };
-        repos.effects().add(&effect, ask.now)?;
+        let small = repos.media().small(&row.id)?;
+        for file in [Some(row.file), small].into_iter().flatten() {
+            delete(file, repos, ask)?;
+        }
         note(&row.id, repos, ask)?;
         Ok(Done {})
     }
+}
+
+fn delete(file: FileRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let effect = NewEffect {
+        id: ask.new_id()?,
+        once_key: format!("delete_file:{}", file.id),
+        lane: format!("file:{}", file.id),
+        effect: Effect::DeleteFile {
+            parts: file.parts(),
+            file: file.id,
+        },
+        merchant: None,
+        run_after: ask.now,
+        give_up_at: after(ask.now, KEEP_TRYING),
+    };
+    Ok(repos.effects().add(&effect, ask.now)?)
 }

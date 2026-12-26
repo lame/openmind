@@ -16,6 +16,8 @@ export interface Platform {
   readonly chance: () => number;
   /** Puts a text where another app can paste it. Answers whether that worked. */
   readonly copy: (text: string) => Promise<boolean>;
+  /** A small copy of a picture. `null` if this device can't make one. */
+  readonly shrink: (picture: Blob) => Promise<Blob | null>;
   readonly timeZone: string;
   readonly now: () => Date;
 }

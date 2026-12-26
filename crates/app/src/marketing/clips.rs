@@ -269,6 +269,7 @@ async fn finished(
         credit: String::new(),
         width: read.clip.width,
         height: read.clip.height,
+        has_small: false,
         kept: Kept::Yes,
         version: 1,
     };

@@ -78,6 +78,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **How it will look** opens under a post, while it is written and when it is read: for each place it goes to, the text up to "more", and the pictures in the shape that network gives them. It says when a picture is cut at the edges, when the post has more pictures than that kind takes, and when an address cannot be tapped. What each network shows is data beside its limits (`Look` in `core::social`), so agents read it too. Nothing is refused because of it.
 - **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
 - **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. How long a test will take with a studio's own numbers is still to come.
+- **Website feed** makes a feed, says which posts are on the website, hides single ones, and gives the code to paste.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
 Removing a channel cancels its drafts and what did not go out. Its posting times count as a change of the channel, so two people can't overwrite each other's.
@@ -102,11 +103,24 @@ Still to come: a picture of a QR code to download.
 
 ## The Instagram feed
 
-- `Feeds` reads each connected account every 6 hours, or at once after we publish. New pictures are copied to our bucket, because Instagram's own addresses expire. Smaller sizes are made in the browser of the person who uploads, or by Cloudflare Images where it is turned on; without it, the feed uses the one size Instagram gives.
-- `GET /api/v1/public/feeds/{id}` gives them from the cache. The visitor's browser never talks to Instagram, so there is no tracking, no view limit and no badge.
-- Shown by `<openmind-feed>` on any site, a block on a hosted site, or as plain data.
-- Choose how many, the layout, a hashtag, and hide single posts. A post deleted on Instagram goes at the next read. If a read fails, the last good feed stays.
-- Until Meta's review is done, the feed can be filled with posts published through the hub.
+A feed shows the newest posts of one channel on the studio's own website. The screen is at `/marketing/feeds`, the rules in `app::marketing::feeds` and `core::feed`.
+
+**Built: posts that went out through the hub.** Until a network is connected they are all we know.
+
+- Staff choose the channel, how many (up to 24), one hashtag, a grid or a row, and hide single posts. The next post then moves up.
+- A post is shown once it is out and has a picture. Stories are not shown, nor posts that are only a clip, because we have no still of it. We look through the newest 200 posts of the channel.
+- A picture that was removed, or whose people no longer agree, goes from the feed at once. So does everything when the channel is removed.
+- `GET /api/v1/public/feeds/show?feed_id=…` gives the posts, `/api/v1/public/feeds/picture` a picture, and only one that the feed shows now. The visitor's browser never talks to the network, so there is no tracking, no view limit and no badge.
+- Cloudflare keeps the posts for 5 minutes and a picture for an hour, before anything is counted against the visitor's network. So what was hidden may show that much longer to those who ask nearby.
+- `<openmind-feed>` shows it on any site (section 16). If there is nothing to show or we can't be reached, the site keeps what stands between the tags.
+
+**Small copies.** A website should not load photos of several megabytes. The browser of whoever adds a picture makes a copy with a short side of 640 pixels and sends it after the picture (`POST /api/v1/marketing/media/small`). If that fails, or a program added the picture, lists and feeds use the picture itself.
+
+**Later, with a connected network:**
+
+- `Feeds` reads each connected account every 6 hours, or at once after we publish. New pictures are copied to our bucket, because Instagram's own addresses expire.
+- A post deleted at the network goes at the next read. If a read fails, the last good feed stays.
+- Also as a block on a hosted site.
 
 ## A/B tests
 
@@ -134,7 +148,7 @@ pub fn visitors_needed(rate: Bps, lift: Bps) -> Option<u64>;
 pub fn moved_shares(chances: &[Chance]) -> Vec<(Id<ExperimentVersion>, Bps)>;
 ```
 
-- **On a site:** the page asks `GET /api/v1/public/experiments/choose?slot=…&visitor=…`, which needs no second request to ask for permission first. It shows the words it gets, or its own words for the version of that name. Then it says `seen`, and later `goal`.
+- **On a site:** the page asks `GET /api/v1/public/experiments/choose?slot=…&visitor=…`, which needs no second request to ask for permission first. Any site may read what `/api/v1/public/` answers. It is asked without the visitor's sign-in, so on a website of another address staff are counted like everyone else. It shows the words it gets, or its own words for the version of that name. Then it says `seen`, and later `goal`.
 - **Draw:** a keyed hash of test and visitor falls in the shares. The answer is stored with the visitor's first view and stays for the whole test.
 - **Fail safe:** a slow, broken, paused or unknown test shows the present version. On an outside site the limit is 400 ms.
 - **Counting:** once for each visitor at each step. `seen` is when it was really on screen. Goals count within `goal_days` after it. Staff who are signed in are never counted. Programs that run no script never say `seen`.

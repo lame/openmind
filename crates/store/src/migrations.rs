@@ -127,6 +127,10 @@ pub const ALL: &[Migration] = &[
         name: "sent_back",
         sql: include_str!("../migrations/0030_sent_back.sql"),
     },
+    Migration {
+        name: "feeds",
+        sql: include_str!("../migrations/0036_feeds.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "

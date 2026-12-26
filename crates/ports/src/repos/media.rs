@@ -100,6 +100,7 @@ pub struct MediaRow {
     pub alt_text: String,
     pub people: PeopleShown,
     pub credit: String,
+    pub has_small: bool,
     pub width: u32,
     pub height: u32,
     pub kept: Kept,
@@ -113,6 +114,14 @@ pub trait MediaRepo {
     fn get(&self, media: &Id<MediaItem>) -> Result<Option<MediaRow>, DbFault>;
     fn of_file(&self, file: &Id<StoredFile>) -> Result<Option<MediaRow>, DbFault>;
     fn add(&self, media: &MediaRow, at: Timestamp) -> Result<(), DbFault>;
+    /// Its small copy, if it has one.
+    fn small(&self, media: &Id<MediaItem>) -> Result<Option<FileRow>, DbFault>;
+    fn set_small(
+        &self,
+        media: &Id<MediaItem>,
+        file: &FileRow,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
     /// What people write about it. Writes only if the version is still that of the row, and adds
     /// one to it.
     fn change(&self, media: &MediaRow) -> Result<Saved, DbFault>;

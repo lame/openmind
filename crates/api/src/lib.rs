@@ -3,6 +3,7 @@
 mod caller;
 mod company_store;
 mod files;
+mod public;
 mod routes;
 mod settings;
 mod trial_restore;
@@ -16,8 +17,21 @@ use worker::{Context, Env, Method, Request, Response, Result, event};
 /// The name of a company's one object.
 const COMPANY: &str = "company";
 
+/// What any website may ask, from any address. Nothing here depends on who is signed in.
+const PUBLIC: &str = "/api/v1/public/";
+
 #[event(fetch)]
-async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
+async fn fetch(request: Request, env: Env, ctx: Context) -> Result<Response> {
+    if !request.path().starts_with(PUBLIC) {
+        return answer(request, env).await;
+    }
+    if request.method() == Method::Options {
+        return public::may_ask();
+    }
+    public::open(public::kept(request, env, &ctx).await?)
+}
+
+async fn answer(request: Request, env: Env) -> Result<Response> {
     let path = request.path();
     let origin = request.url()?.origin().ascii_serialization();
     if let Some(about) = routes::about_us(&path, &origin) {
@@ -79,7 +93,7 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
 fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     if guesses(path, method) {
         Some("SIGN_IN_LIMIT")
-    } else if ["/api/v1/public/", FOLDER, news::FOLDER]
+    } else if [PUBLIC, FOLDER, news::FOLDER]
         .iter()
         .any(|start| path.starts_with(start))
     {

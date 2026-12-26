@@ -14,6 +14,7 @@ pub mod channels;
 pub mod choosing;
 pub mod clips;
 pub mod experiments;
+pub mod feeds;
 pub mod ideas;
 pub mod links;
 pub mod media;
@@ -22,6 +23,7 @@ pub mod plans;
 pub mod posts;
 pub(crate) mod reminders;
 pub mod results;
+pub mod small;
 
 /// What most of the hub needs. Where it is about one channel, the studio of that channel is
 /// checked once it is known.

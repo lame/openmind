@@ -12,6 +12,7 @@ pub mod checkout;
 pub mod company;
 pub mod courses;
 pub mod experiments;
+pub mod feeds;
 pub mod forms;
 pub mod homes;
 pub mod instance;

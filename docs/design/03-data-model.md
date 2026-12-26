@@ -18,7 +18,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Messages | consents, suppressions, message_wishes, templates, campaigns, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
 | Connections | connections, calendar_links, webhook_receipts |
-| Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, media_tags, social_feeds, social_feed_items, short_links, recipes, recipe_runs |
+| Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, recipes, recipe_runs |
 | Experiments | experiments, experiment_versions, experiment_units, experiment_days |
 | Sites | sites, site_pages, site_releases, site_redirects, inquiries |
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |

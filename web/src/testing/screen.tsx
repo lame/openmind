@@ -58,6 +58,7 @@ const device: Platform = {
   listen: () => () => undefined,
   chance: () => 0,
   copy: () => Promise.resolve(true),
+  shrink: () => Promise.resolve(null),
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };

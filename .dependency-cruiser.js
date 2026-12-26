@@ -14,6 +14,8 @@ export default {
     only('i18n', ['api', 'domain']),
     only('platform', ['api', 'domain']),
     only('ui', []),
+    // It is loaded by other sites, so it must stay small.
+    only('elements', ['api']),
     only('parts', ['api', 'domain', 'i18n', 'platform', 'ui']),
     {
       name: 'a-feature-uses-no-other-feature',

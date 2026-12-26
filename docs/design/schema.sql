@@ -1418,6 +1418,8 @@ CREATE TABLE social_posts (
 CREATE INDEX social_posts_time ON social_posts (publish_at);
 CREATE INDEX social_posts_channel ON social_posts (channel_id, publish_at);
 CREATE INDEX social_posts_idea ON social_posts (idea_id);
+CREATE INDEX social_posts_published ON social_posts (channel_id, published_at)
+  WHERE state = 'published';
 
 CREATE TABLE social_measures (
   social_post_id TEXT NOT NULL REFERENCES social_posts,
@@ -1465,6 +1467,11 @@ CREATE TABLE media_items (
   archived_at INTEGER,
   version INTEGER NOT NULL
 ) STRICT;
+-- A small copy of a picture, for lists and websites. The browser of whoever adds it makes it.
+CREATE TABLE small_pictures (
+  media_item_id TEXT PRIMARY KEY REFERENCES media_items,
+  small_file_id TEXT NOT NULL UNIQUE REFERENCES files
+) STRICT, WITHOUT ROWID;
 CREATE TABLE clips (                        -- what a video has beside its file
   file_id TEXT PRIMARY KEY REFERENCES files,
   seconds INTEGER NOT NULL,
@@ -1493,11 +1500,19 @@ CREATE TABLE media_tags (
 -- The feed a studio shows on its site.
 CREATE TABLE social_feeds (
   feed_id TEXT PRIMARY KEY,
-  connection_id TEXT NOT NULL REFERENCES connections,
+  channel_id TEXT NOT NULL REFERENCES channels,
   name TEXT NOT NULL,
-  settings_json TEXT NOT NULL,              -- FeedSettings: how many, layout, only with this hashtag
-  refreshed_at INTEGER
+  hashtag TEXT,                             -- only posts with it; small letters, no sign
+  most INTEGER NOT NULL CHECK (most BETWEEN 1 AND 24),
+  layout TEXT NOT NULL CHECK (layout IN ('grid','row')),
+  version INTEGER NOT NULL
 ) STRICT;
+CREATE TABLE social_feed_hidden (
+  feed_id TEXT NOT NULL REFERENCES social_feeds,
+  social_post_id TEXT NOT NULL REFERENCES social_posts,
+  PRIMARY KEY (feed_id, social_post_id)
+) STRICT, WITHOUT ROWID;
+-- Later: what is read from the network, for posts that did not go through the hub.
 CREATE TABLE social_feed_items (
   feed_id TEXT NOT NULL REFERENCES social_feeds,
   outside_id TEXT NOT NULL,

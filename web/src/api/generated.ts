@@ -2520,6 +2520,126 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/feeds": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Feeds for websites
+         * @description The feeds that show posts of a channel on the studio's own website.
+         */
+        readonly get: operations["list_feeds"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/feeds/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a feed
+         * @description Changes what a feed shows and how. Websites that have it follow within minutes.
+         */
+        readonly post: operations["change_feed"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/feeds/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a feed for a website
+         * @description Makes a feed of what was posted to a channel. Nobody sees it before it is put on a website.
+         */
+        readonly post: operations["create_feed"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/feeds/hide": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Hide a post in a feed
+         * @description Leaves one post out of a feed, or shows it again. The post stays at the network.
+         */
+        readonly post: operations["hide_feed_post"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/feeds/posts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Posts that a feed can show
+         * @description The posts a feed can show, the newest first, also those that are hidden and some more than it has room for.
+         */
+        readonly get: operations["list_feed_posts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/feeds/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a feed
+         * @description Removes a feed for good. A website that still asks for it shows what it has in its place.
+         */
+        readonly post: operations["remove_feed"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/ideas": {
         readonly parameters: {
             readonly query?: never;
@@ -4460,6 +4580,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/public/feeds/show": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Posts for a website
+         * @description The newest posts of a feed with their pictures, for the studio's own website.
+         */
+        readonly get: operations["show_feed"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -6009,6 +6149,17 @@ export interface components {
             readonly version: number;
             readonly versions: readonly components["schemas"]["VersionDraft"][];
         };
+        readonly ChangeFeed: {
+            readonly feed_id: string;
+            /** @default null */
+            readonly hashtag: string | null;
+            readonly layout: components["schemas"]["FeedLayout"];
+            /** Format: uint8 */
+            readonly most: number;
+            readonly name: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         /** @description Replaces the name and the draft. What is published stays as it is until the draft is. */
         readonly ChangeForm: {
             readonly content: components["schemas"]["FormBody"];
@@ -6575,6 +6726,22 @@ export interface components {
             /** @description Two to four. */
             readonly versions: readonly components["schemas"]["VersionDraft"][];
         };
+        readonly CreateFeed: {
+            readonly channel_id: string;
+            /**
+             * @description Only posts with this hashtag.
+             * @default null
+             */
+            readonly hashtag: string | null;
+            readonly layout: components["schemas"]["FeedLayout"];
+            /**
+             * Format: uint8
+             * @description How many posts it shows, the newest first.
+             */
+            readonly most: number;
+            /** @description For staff. Visitors do not see it. */
+            readonly name: string;
+        };
         /** @description Makes a form, not yet published and asked of nobody. */
         readonly CreateForm: {
             readonly content: components["schemas"]["FormBody"];
@@ -6897,6 +7064,62 @@ export interface components {
             /** @constant */
             readonly says: "no_real_difference";
         };
+        /** @description A post that the feed shows, or would show if it were not hidden. */
+        readonly FeedChoice: {
+            readonly hidden: boolean;
+            /** @description The picture, as staff load it: that of a hidden post is not public. */
+            readonly medium: components["schemas"]["MediaInfo"];
+            readonly post: components["schemas"]["FeedPost"];
+        };
+        readonly FeedChoices: {
+            readonly items: readonly components["schemas"]["FeedChoice"][];
+        };
+        readonly FeedCreated: {
+            readonly feed_id: string;
+        };
+        readonly FeedInfo: {
+            readonly channel_id: string;
+            readonly feed_id: string;
+            /** @description Without the sign. */
+            readonly hashtag?: string | null;
+            readonly layout: components["schemas"]["FeedLayout"];
+            /** Format: uint8 */
+            readonly most: number;
+            readonly name: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly FeedLayout: "grid" | "row";
+        readonly FeedPost: {
+            /** @description What a screen reader says in place of the picture. May be empty. */
+            readonly alt_text: string;
+            /** @description The post at the network, or else the page of the channel. */
+            readonly link?: string | null;
+            /**
+             * Format: uint32
+             * @description How many pictures and clips the post has.
+             */
+            readonly media: number;
+            /** @description Where anyone can load its first picture from. */
+            readonly picture: string;
+            readonly post_id: string;
+            readonly posted_at: string;
+            readonly text: string;
+        };
+        readonly Feeds: {
+            readonly items: readonly components["schemas"]["FeedInfo"][];
+        };
+        /** @description What a website shows. */
+        readonly FeedShown: {
+            /** @description The name of the page or profile. */
+            readonly channel: string;
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["FeedPost"][];
+            readonly layout: components["schemas"]["FeedLayout"];
+            /** @description Its page at the network. */
+            readonly link?: string | null;
+            readonly network: components["schemas"]["Network"];
+        };
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken";
         readonly FieldProblem: {
             readonly code: components["schemas"]["FieldCode"];
@@ -7178,6 +7401,12 @@ export interface components {
             /** @description Without one, the role is held in the whole company. */
             readonly studio_id?: string | null;
         };
+        readonly HideFeedPost: {
+            readonly feed_id: string;
+            /** @description `false` shows it again. */
+            readonly hidden: boolean;
+            readonly post_id: string;
+        };
         readonly IdeaCreated: {
             readonly idea_id: string;
         };
@@ -7394,6 +7623,8 @@ export interface components {
              * @description Only a clip has them.
              */
             readonly seconds?: number | null;
+            /** @description The same for the small copy of a picture, if there is one. */
+            readonly small_address?: string | null;
             readonly title: string;
             /**
              * Format: uint32
@@ -8578,6 +8809,9 @@ export interface components {
         readonly RemoveContact: {
             readonly contact_point_id: string;
             readonly person_id: string;
+        };
+        readonly RemoveFeed: {
+            readonly feed_id: string;
         };
         readonly RemoveGuardian: {
             readonly dependent_id: string;
@@ -14901,6 +15135,241 @@ export interface operations {
             };
         };
     };
+    readonly list_feeds: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Feeds"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_feed: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "feed_id": "fed_00000000010000000000000000",
+                 *       "hashtag": null,
+                 *       "layout": "row",
+                 *       "most": 6,
+                 *       "name": "Home page",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeFeed"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_feed: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "channel_id": "chn_00000000010000000000000000",
+                 *       "hashtag": "prenatalyoga",
+                 *       "layout": "grid",
+                 *       "most": 9,
+                 *       "name": "Home page"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateFeed"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FeedCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly hide_feed_post: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "feed_id": "fed_00000000010000000000000000",
+                 *       "hidden": true,
+                 *       "post_id": "pst_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["HideFeedPost"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_feed_posts: {
+        readonly parameters: {
+            readonly query: {
+                readonly feed_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FeedChoices"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_feed: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "feed_id": "fed_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveFeed"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_ideas: {
         readonly parameters: {
             readonly query?: never;
@@ -18738,6 +19207,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly show_feed: {
+        readonly parameters: {
+            readonly query: {
+                readonly feed_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FeedShown"];
                 };
             };
             /** @description A problem */

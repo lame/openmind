@@ -2,6 +2,7 @@ import { account } from './texts/account.ts';
 import { backups } from './texts/backups.ts';
 import { clients } from './texts/clients.ts';
 import { general } from './texts/general.ts';
+import { feedsPage } from './texts/feeds.ts';
 import { marketing } from './texts/marketing.ts';
 import { problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
@@ -26,6 +27,7 @@ const inOne = (language: AppLanguage) => ({
   proposalsPage: proposals[language],
   schedulePage: schedule[language],
   marketingPage: marketing[language],
+  feedsPage: feedsPage[language],
   testsPage: testsPage[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
