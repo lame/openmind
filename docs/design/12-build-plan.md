@@ -44,7 +44,7 @@ The engine, mapping screens and report; the CSV, Mindbody and Arketa readers; ca
 
 The installer, signed releases, upgrade and roll back, doctor. The button. The managed service: control plane, front door, relay, rings. Moving between the two. Own domain names.
 
-**Done when:** a person who does not code has a working self-hosted studio using only the written guide; upgrading from two releases back works; a managed company can be created, upgraded, exported, moved out and deleted without manual steps; the managed service makes no loss with one studio, at any use, and with 20 studios of which one is heavy on video, also when a provider's bill is higher than our meters.
+**Done when:** a person who does not code has a working self-hosted studio using only the written guide; upgrading from two releases back works; a managed company can be created, upgraded, exported, moved out and deleted without manual steps; invoices match a hand calculation, also when a provider's bill is higher than our meters.
 
 ## M6. Embeds and outside sites (medium; may start beside M4)
 

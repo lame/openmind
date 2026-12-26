@@ -10,7 +10,7 @@ Each adapter is one module in `crates/adapters` with the same parts: a `Profile`
 |---|---|---|
 | Connected by | A restricted key, pasted in settings | "Connect with Stripe": sign in to an account, or open one |
 | Who calls Stripe | The instance | The **payment relay**, for that account only |
-| Openmind's share | none | none by default; the design allows one (`fee_bps`) |
+| Openmind's share | none | set for each account (`fee_bps`), and may be none |
 
 ```rust
 /// The only difference between the two. The rest of the adapter, and its contract tests, are the same.
@@ -30,7 +30,7 @@ pub enum StripeAsk {
 
 This is Stripe Connect with *direct charges*: the sale is made on the studio's account.
 
-**If a share is ever turned on.** The managed service is priced at cost plus a margin (section 9), so the rate is 0, and then no fee is sent to Stripe at all. The rules below are written now because they touch the payment tables and the relay. The code for the share itself (`ReturnShare`, the fee lines in the books) is built only when it is wanted. With a rate, Stripe moves our share to us in the same step as an *application fee*:
+**If a share is ever turned on.** The rate can be 0, and then no fee is sent to Stripe at all. The rules below are written now because they touch the payment tables and the relay. The code for the share itself (`ReturnShare`, the fee lines in the books) is built only when it is wanted. With a rate, Stripe moves our share to us in the same step as an *application fee*:
 
 - The relay knows which instance is calling from its binding, looks up that instance's Stripe account in `connected_accounts`, and adds the fee. An instance cannot name another account or change its rate.
 - `fee = fee_base × rate`, rounded half up. `fee_base` is the sale **without tax and tips**. The rate is the one in force when the payment was made, so a repeated request is the same to the cent.
