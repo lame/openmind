@@ -55,7 +55,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 
 ## Changing the schema
 
-Migrations are numbered SQL files with a hash, run once each inside a transaction when the object wakes with a newer release. They follow Mat & Maternity's numbered, once-only steps, with these additions:
+Migrations are numbered SQL files with a hash, run once each inside a transaction when the object wakes with a newer release. Besides that:
 
 1. **Two-step changes.** Release N adds and writes both shapes; release N+1 removes the old one. So a release can always be rolled back by one.
 2. A backup bookmark is taken before the first migration of a release.

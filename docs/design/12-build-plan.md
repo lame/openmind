@@ -50,7 +50,7 @@ The installer, signed releases, upgrade and roll back, doctor. The button. The m
 
 `elements`, `sdk`, `edge`, the snapshot, rebuild calls, the Hugo partials, enquiry forms, analytics events, checkout in its frame.
 
-**Done when:** a new client books and pays in under 60 seconds on a static test site and on one with a server; sign-in holds in all browsers of spike (l); the elements meet the size and accessibility targets; a preview of the Mat & Maternity site shows the schedule and prices from a `shadow` instance and the comparison with Mindbody has no difference.
+**Done when:** a new client books and pays in under 60 seconds on a static test site and on one with a server; sign-in holds in all browsers of spike (l); the elements meet the size and accessibility targets; a preview of a real studio's site shows the schedule and prices from a `shadow` instance and the comparison with Mindbody has no difference.
 
 ## M7. Ready for the pilot (medium)
 

@@ -10,7 +10,7 @@ Three ways to put Openmind on a website. They can be mixed.
 
 ## Same address, no sign-in trouble
 
-Mindbody's widget lives on Mindbody's domain. Browsers now keep such third-party storage apart, which is what caused the sign-in loop on the present site. Openmind avoids it: **the instance gets a name under the studio's own domain,** such as `book.example.com`. To the browser, that is the same site as `www.example.com`. Cookies work, people stay signed in on the website and in booking, and there are no pop-ups.
+Mindbody's widget lives on Mindbody's domain. Browsers now keep such third-party storage apart, which can trap people in a sign-in loop. Openmind avoids it: **the instance gets a name under the studio's own domain,** such as `book.example.com`. To the browser, that is the same site as `www.example.com`. Cookies work, people stay signed in on the website and in booking, and there are no pop-ups.
 
 If a studio cannot do that, the schedule still shows in the page, and booking opens as a full page on the instance. The widget finds out by itself which case it is in.
 
@@ -98,29 +98,29 @@ pub enum BlockKind {
 - **Look:** a theme is a set of tokens (colours, type, space, shape), with five to start from. The contrast check applies.
 - **Languages:** each page knows its translations. A list shows what is missing or older than its original.
 - **Search:** sitemap, canonical and language links, schema.org, redirects when an address changes.
-- `ShowRule` has an end date, so an offer or a notice retires by itself. This is Mat & Maternity's rule that anything that expires carries its end.
+- `ShowRule` has an end date, so an offer or a notice retires by itself. Anything that expires carries its end.
 - A link page for social profiles is an ordinary page with a `LinkList`.
 
 **With an agent:** "Build me a site from my old one" reads the public pages the person names, drafts pages, theme and menu, and gives a preview link. A person publishes. Pictures are used only when the person says they own them.
 
-## Moving the Mat & Maternity site
+## Moving a site that uses Mindbody
 
-It stays a Hugo site on Cloudflare. Openmind replaces Mindbody behind it. This is the first real test of ways A and B. The site has 54 direct links into Mindbody's shop, one schedule widget in two languages, and code for sign-in, class times, catalogue, library, feed, A/B test, referrals and rentals. The site's own repository changes only when Ryan asks for each step.
+The site stays as it is, static or dynamic, and Openmind replaces Mindbody behind it. The first pilot is the first real test of ways A and B. The website's own code changes only when its owner asks for each step.
 
 | Today | With Openmind |
 |---|---|
-| Mindbody schedule widget (about 900 KB) and its sign-in helpers | `<openmind-schedule>` |
+| Mindbody schedule widget and its sign-in helpers | `<openmind-schedule>` |
 | Links into Mindbody's shop | Links to `book.` for each offer, or `<openmind-book>` in the page |
-| Prices kept by hand in data files | From the snapshot at build time |
-| Class cards kept by hand, compared with Mindbody by a job | From the snapshot. The compare job is no longer needed |
+| Prices kept by hand | From the snapshot at build time |
+| Class cards kept by hand | From the snapshot |
 | Next class times and places left | `<openmind-next-classes>` |
-| Header sign-in, "My Studio" page | `<openmind-account>`, and the instance's account page |
+| Sign-in and an account page | `<openmind-account>`, and the instance's account page |
 | Video library, live workshops | `<openmind-videos>`, `<openmind-live>` |
-| Instagram grid through Behold | `<openmind-feed>` |
-| Home page test through Flagship | `@openmind/edge` and the hub |
-| Partner and enquiry forms, rental slots | `<openmind-form>`, `inquiries`, room rentals |
-| Client emails, instructor statements, task board | The same rules, inside Openmind (M7) |
-| Referrals, free classes for workshop guests, class sync to Google Calendar | Inside Openmind in M7. Live workshops keep their present room until M10; the site's own worker asks Openmind's API instead of Mindbody's |
+| Instagram grid from a feed service | `<openmind-feed>` |
+| A/B test of a page | `@openmind/edge` and the hub |
+| Enquiry forms, rental slots | `<openmind-form>`, `inquiries`, room rentals |
+| Client emails, instructor statements, tasks | Inside Openmind (M7) |
+| Referrals, guest passes for workshops, class sync to Google Calendar | Inside Openmind in M7. Live workshops keep their present room until M10 |
 | Buffer | The hub |
 
 **Order:** (1) Put `book.` in place while the merchant is in `shadow`, seen by staff only. (2) Schedule and prices side by side on a preview of the site; a script compares each class and price with Mindbody. (3) On the cut-over evening, one switch in the site's settings changes all widgets and links. (4) The switch can be turned back for the site, but after cut-over the bookings live in Openmind. (5) Remove the old code after 30 quiet days. (6) Then feed, tests, video and forms, one at a time.

@@ -106,7 +106,7 @@ An iPhone or Android app can only be sent pushes with the app owner's keys. Ther
 
 ## Google Calendar → `Calendar`
 
-Writes only in a calendar the app creates, as in Mat & Maternity. Each event has a hash of its content, so nothing is sent when nothing changed. Busy times from an instructor's own calendar are read as start and end only. Every instructor also gets a private calendar link (`busy.rs`, `signed.rs` from PR 1), which needs no Google account at all.
+Writes only in a calendar the app creates. Each event has a hash of its content, so nothing is sent when nothing changed. Busy times from an instructor's own calendar are read as start and end only. Every instructor also gets a private calendar link (`busy.rs`, `signed.rs` from PR 1), which needs no Google account at all.
 
 Sign-in: Google wants a registered app. The managed service uses ours through the **broker**. A self-hoster can use the broker, or their own Google app.
 
@@ -132,7 +132,7 @@ Planning, approval, the queue, the feed and the inbox are in [section 14](14-mar
 
 ## Live classes → `LiveRooms` and `VideoHost`
 
-- **Interactive** (people see each other): Cloudflare RealtimeKit, following Mat & Maternity's `realtime.mjs`. Everyone gets a personal pass, issued only to a booked person, shortly before the start. Visits are read afterwards and mark attendance.
+- **Interactive** (people see each other): Cloudflare RealtimeKit. Everyone gets a personal pass, issued only to a booked person, shortly before the start. Visits are read afterwards and mark attendance.
 - **Broadcast** (one teacher, many viewers): a Stream live input. Its recording becomes a draft video.
 - After `retention`, `forget` removes the guests' details at the provider, and only counts remain.
 

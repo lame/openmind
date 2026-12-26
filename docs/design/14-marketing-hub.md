@@ -57,7 +57,7 @@ All of this is **[check]** at each network's own page (section 13). Where a netw
 
 **What can be tested:** a page, a block on a page, a named slot on an outside site, an email's subject or text, the words of an offer. **Not prices:** two people seeing two prices for the same class harms trust, and in some places is regulated.
 
-This keeps what worked in Mat & Maternity's home page test, and goes one step further: the goal can be a real booking or sale, since those happen in the same system.
+The goal can be a real booking or sale, since those happen in the same system.
 
 ```rust
 /// The same visitor always gets the same answer. A stored answer wins over a new draw.

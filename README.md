@@ -28,7 +28,6 @@ Android apps; it is not started yet.
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
 | `docs/design` | The design and build plan. Start with its README |
-| `docs/reuse-map.md` | What comes over from the Mat & Maternity code, in what order, and what stays behind |
 
 ## Commands
 
@@ -70,6 +69,11 @@ In plain words, and without changing the license text:
 
 - A studio, or a franchise, may run Openmind for itself, on its own account, for free, and may change it. Its staff and clients may use it.
 - Someone may set it up for a studio in that studio's own account.
+- Anyone may read, copy, change and share the code, as long as this license goes with it.
 - **Nobody else may offer Openmind to others as a hosted or managed service.** That includes cloud providers.
 
-The source can be read by everyone who gets it, but this is not an "open source" license in the usual sense.
+The source is public, but this is not an "open source" license in the usual sense. The license text decides;
+this summary only explains it.
+
+**Contributions:** please open an issue rather than a pull request. Code from outside cannot be merged
+yet, because it needs a contributor agreement first. Never put real client details in an issue.

@@ -213,7 +213,7 @@ pub enum PayTerms {
 pub enum PayResult { Computed(PayCalculation), CannotCompute(PayGap) }
 ```
 
-This follows Mat & Maternity's statements: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one.
+A statement keeps to these rules: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one.
 
 ### Segments and tags
 

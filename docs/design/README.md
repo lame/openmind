@@ -18,11 +18,11 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Own video hosting and streaming, social media | [5](05-integrations.md) |
 | What Buffer does, an Instagram feed, A/B tests, one marketing hub | [14](14-marketing-hub.md) |
 | Full API and MCP server; agents create and manage sites | [15](15-agents-api-mcp.md), [6](06-api.md) |
-| Usable by static and dynamic sites; replaces Mindbody on the Mat & Maternity site | [16](16-sites-and-embeds.md) |
+| Usable by static and dynamic sites; replaces Mindbody on a studio's present site | [16](16-sites-and-embeds.md) |
 | Businesses with only private sessions, or a mix | [18](18-private-sessions.md) |
 | One journey for owners, employees and clients, with administration | [17](17-journeys.md) |
 | Specific interfaces, abstractions and data model | [2](02-domain.md), [3](03-data-model.md), [4](04-interfaces.md), [schema.sql](schema.sql) |
-| Connection patterns inspired by Mat & Maternity | [4](04-interfaces.md), [5](05-integrations.md) |
+| Connection patterns proven in an earlier project | [4](04-interfaces.md), [5](05-integrations.md) |
 | Strict types, complexity cap, lint, unit and integration tests in commit hooks | [11](11-quality-gates.md) |
 | Build order | [12](12-build-plan.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
