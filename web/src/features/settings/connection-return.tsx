@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Failure } from '../../api/client.ts';
+import type { Failure, Schemas } from '../../api/client.ts';
 import { useAct } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { Failed } from '../../parts/form.tsx';
@@ -7,9 +7,17 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Page } from '../../ui/page.tsx';
 import { KEPT } from './connection-settings.tsx';
 
-/** Both mean the same to someone who typed no code: begin again. */
-const isOver = (failure: Failure | undefined): boolean =>
-  failure?.type === 'problem' && ['code_over', 'wrong_code'].includes(failure.problem.code);
+type Texts = ReturnType<typeof useMessages>['connectionsPage'];
+
+/** What some refusals mean on this page. The first two are the same to someone who typed no code. */
+const meant = (failure: Failure | undefined, { over, other }: Texts): string | undefined => {
+  const texts: Partial<Record<Schemas['ProblemCode'], string>> = {
+    code_over: over,
+    wrong_code: over,
+    already_there: other,
+  };
+  return failure?.type === 'problem' ? texts[failure.problem.code] : undefined;
+};
 
 /** Where every provider sends people back to. */
 export function ConnectionReturn({
@@ -51,7 +59,7 @@ export function ConnectionReturn({
   });
 
   const { failure } = finishing;
-  const said = isOver(failure) ? texts.over : lost;
+  const said = meant(failure, texts) ?? lost;
   const isStopped = said !== undefined || failure !== undefined;
   return (
     <Page title={texts.title}>

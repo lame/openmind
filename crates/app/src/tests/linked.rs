@@ -15,6 +15,8 @@ use openmind_core::access::OwnWork;
 use openmind_core::id::AuthSession;
 use openmind_core::linked::{LinkState, LinkTrouble, LinkedApp};
 use openmind_ports::ambient::Clock;
+use openmind_ports::effects::Lanes;
+use openmind_ports::repos::{Ending, Store};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::google::FakeGoogle;
@@ -57,6 +59,10 @@ impl Rig {
 
     fn beside(classes: Classes) -> Self {
         let clock = Rc::new(SetClock::at(classes.office.now));
+        classes
+            .office
+            .studio
+            .script("UPDATE merchants SET state = 'live', live_from_at = 1");
         let google = Rc::new(FakeGoogle::new(Rc::clone(&clock), []));
         Self {
             apps: apps_through(Rc::<FakeGoogle>::clone(&google), &clock),
@@ -149,7 +155,7 @@ impl Rig {
             apps: &self.apps,
             entropy: &studio.bytes,
         };
-        effects::run_due(outside).now_or_never().unwrap().unwrap();
+        effects::run_apps(outside).now_or_never().unwrap().unwrap();
     }
 
     /// Our own work, as often as it takes until nothing is left to do at once.
@@ -264,6 +270,8 @@ fn leaves_nothing_behind(rig: &Rig, app: LinkedApp) {
     assert_eq!(rig.google.allows(), 0);
     let kept = "SELECT count(*) AS n FROM connections WHERE credentials_sealed IS NOT NULL";
     assert_eq!(rig.classes.office.studio.count(kept), 0);
+    let kept = "SELECT count(*) AS n FROM effects WHERE effect_json LIKE '%sealed%'";
+    assert_eq!(rig.classes.office.studio.count(kept), 0);
     rig.classes.planned("2027-01-09", "18:00");
     let asked = rig.google.asked();
     rig.works_later();
@@ -288,20 +296,43 @@ fn a_version_never_changes() {
     );
 }
 
+/// The apps other than its own that a file in `linked/apps` names in any way of writing.
+fn named_by_mistake(file: &str, text: &str, apps: &[&str]) -> Vec<String> {
+    let flat = |text: &str| text.to_lowercase().replace(['_', ' '], "");
+    let (file, text) = (flat(file), flat(text));
+    let others = apps.iter().map(|app| flat(app));
+    let others = others.filter(|app| !file.starts_with(app));
+    others.filter(|app| text.contains(app)).collect()
+}
+
 /// So that a change to one can break no other.
 #[test]
 fn no_app_knows_of_another() {
+    let names = LinkedApp::ALL.map(|app| app.facts().name);
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/src/linked/apps");
-    let files = std::fs::read_dir(folder).unwrap();
-    let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
-    let name = |path: &std::path::Path| path.file_stem().unwrap().to_str().unwrap().to_owned();
-    assert_eq!(files.len(), LinkedApp::ALL.len());
-    for file in &files {
-        let text = std::fs::read_to_string(file).unwrap();
-        for other in files.iter().filter(|other| *other != file) {
-            assert!(!text.contains(&format!("{}::", name(other))), "{file:?}");
-        }
+    for file in std::fs::read_dir(folder).unwrap() {
+        let path = file.unwrap().path();
+        let file = path.file_stem().unwrap().to_str().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(named_by_mistake(file, &text, &names), [""; 0], "{file}");
     }
+}
+
+#[test]
+fn an_app_that_knows_of_another_is_found() {
+    let apps = ["Google Calendar", "Google Drive"];
+    let bad = "turn.apps.google_calendar()";
+    assert_eq!(
+        named_by_mistake("google_drive", bad, &apps),
+        ["googlecalendar"]
+    );
+    let bad = "use super::google_drive::First;";
+    assert_eq!(
+        named_by_mistake("google_calendar_2", bad, &apps),
+        ["googledrive"]
+    );
+    let fine = "Google Calendar, version 2";
+    assert_eq!(named_by_mistake("google_calendar_2", fine, &apps), [""; 0]);
 }
 
 /// After going back to an older program, a connection of a newer one is left as it is.
@@ -382,6 +413,8 @@ fn without_the_right_it_needs_an_app_is_not_connected() {
     let outcome = rig.connects_as(CALENDAR, MINE, Some("calendar"));
     assert_eq!(super::code(outcome), Some(ProblemCode::RightsNotGiven));
     assert_eq!(rig.state(CALENDAR), None);
+    // We keep no right that we make no use of.
+    assert_eq!(rig.google.allows(), 0);
 }
 
 #[test]
@@ -392,6 +425,7 @@ fn a_second_account_waits_until_the_first_is_disconnected() {
     let second = rig.connects_as(CALENDAR, OTHER, None);
     assert_eq!(super::code(second), Some(ProblemCode::AlreadyThere));
     assert_eq!(rig.state(CALENDAR), Some(first.clone()));
+    assert_eq!(rig.google.allows(), 1);
     rig.disconnects(CALENDAR);
     rig.connects_as(CALENDAR, OTHER, None).unwrap();
     let second = rig.state(CALENDAR).unwrap();
@@ -409,6 +443,135 @@ fn who_connects_again_at_once_keeps_the_new_right() {
     rig.works();
     assert_eq!(rig.how(CALENDAR), (LinkState::Working, None));
     assert!(rig.google.allows() > 0);
+}
+
+/// Google is down when the person disconnects, and they connect again before it is back.
+#[test]
+fn giving_back_never_holds_up_a_new_connection() {
+    let rig = Rig::open();
+    rig.connects(CALENDAR);
+    rig.works();
+    rig.disconnects(CALENDAR);
+    rig.google.is_down(true);
+    rig.does_effects();
+    rig.google.is_down(false);
+    rig.connects(CALENDAR);
+    rig.classes.planned("2027-01-06", "18:00");
+    rig.works();
+    rig.works_later();
+    assert_eq!(rig.titles().len(), 1);
+    assert_eq!(rig.how(CALENDAR), (LinkState::Working, None));
+    assert!(rig.google.allows() > 0);
+}
+
+#[test]
+fn keys_are_forgotten_even_if_nobody_takes_the_right_back() {
+    let rig = Rig::open();
+    rig.connects(CALENDAR);
+    rig.disconnects(CALENDAR);
+    rig.google.is_down(true);
+    let kept = "SELECT count(*) AS n FROM connections WHERE credentials_sealed IS NOT NULL";
+    rig.works();
+    assert_eq!(rig.classes.office.studio.count(kept), 1);
+    for _ in 0..30 {
+        rig.clock.pass(SignedDuration::from_hours(2));
+        rig.works();
+    }
+    assert_eq!(rig.classes.office.studio.count(kept), 0);
+}
+
+/// Each account has its own row, so what was made there is found again.
+#[test]
+fn who_comes_back_to_an_earlier_account_gets_its_calendar_back() {
+    let rig = Rig::open();
+    rig.connects(CALENDAR);
+    rig.works();
+    for account in [OTHER, MINE] {
+        rig.disconnects(CALENDAR);
+        rig.connects_as(CALENDAR, account, None).unwrap();
+        rig.works();
+        rig.works_later();
+    }
+    assert_eq!(rig.state(CALENDAR).unwrap().account, MINE);
+    assert_eq!(rig.google.calendars().len(), 2);
+}
+
+#[test]
+fn a_key_that_ends_before_its_time_needs_nobody() {
+    let rig = Rig::open();
+    rig.connects(CALENDAR);
+    rig.works();
+    rig.google.ends_access();
+    rig.classes.planned("2027-01-06", "18:00");
+    rig.works_later();
+    assert_eq!(rig.how(CALENDAR), (LinkState::Working, None));
+    assert_eq!(rig.titles().len(), 1);
+}
+
+#[test]
+fn trouble_goes_away_with_its_cause() {
+    let rig = Rig::open();
+    rig.connects(CALENDAR);
+    rig.works();
+    let session = rig.classes.planned("2027-01-06", "18:00");
+    rig.google.is_down(true);
+    rig.works_later();
+    let down = (LinkState::Working, Some(LinkTrouble::NotReached));
+    assert_eq!(rig.how(CALENDAR), down);
+    // Now nothing is left to send, so no turn would clear it.
+    rig.classes.office.act(ANA, &cancel(session)).unwrap();
+    rig.works_later();
+    assert_eq!(rig.how(CALENDAR), (LinkState::Working, None));
+}
+
+#[test]
+fn it_says_when_the_registered_app_was_taken_out_here() {
+    let mut rig = Rig::open();
+    rig.connects(CALENDAR);
+    rig.works();
+    rig.clock.pass(SignedDuration::from_hours(5));
+    rig.classes.planned("2027-01-06", "18:00");
+    rig.classes.office.studio.secrets.google_app = None;
+    rig.works();
+    let out = (LinkState::Working, Some(LinkTrouble::NotRegistered));
+    assert_eq!(rig.how(CALENDAR), out);
+}
+
+/// What a newer program wrote there hides neither this app nor the others.
+#[test]
+fn a_word_that_nobody_knows_hides_no_app() {
+    let rig = Rig::open();
+    rig.connects(CALENDAR);
+    let studio = &rig.classes.office.studio;
+    studio.script("UPDATE connections SET last_fault_json = '\"from_the_future\"'");
+    let ours = (LinkState::Working, Some(LinkTrouble::OurFault));
+    assert_eq!(rig.how(CALENDAR), ours);
+    rig.works();
+    assert_eq!(rig.how(CALENDAR), (LinkState::Working, None));
+}
+
+/// A code to sign in with never waits for an app.
+#[test]
+fn apps_have_a_runner_of_their_own() {
+    let rig = Rig::open();
+    rig.connects(CALENDAR);
+    let studio = &rig.classes.office.studio;
+    let actor = Actor::Job(OwnWork::TimedJobs);
+    let now = rig.clock.now();
+    let ask = Ask {
+        now,
+        ..studio.ask(&actor)
+    };
+    jobs::run_due(&studio.store, &ask).unwrap();
+    let mut taken = Vec::new();
+    let change = studio.store.change(&mut |repos| {
+        for lanes in [Lanes::AllOthers, Lanes::Apps] {
+            taken.push(repos.effects().claim_due(now, now, 5, lanes)?.len());
+        }
+        Ok(Ending::Undo)
+    });
+    change.unwrap();
+    assert_eq!(taken, [0, 1]);
 }
 
 #[test]
@@ -456,7 +619,7 @@ fn a_fault_of_ours_stays_with_the_app_it_is_in() {
     rig.works();
     let studio = &rig.classes.office.studio;
     studio.script(
-        "INSERT INTO calendar_links SELECT connection_id, 'spoiled', 'x', 'x', 9000000000000
+        "INSERT INTO calendar_links SELECT connection_id, 'spoiled', 'x', 'x', 9000000000000, NULL
          FROM connections",
     );
     rig.works_later();
@@ -562,6 +725,49 @@ fn a_draft_and_a_closed_studio_are_not_in_the_calendar() {
 }
 
 #[test]
+fn a_class_that_left_the_calendar_can_come_back() {
+    let rig = Rig::open();
+    rig.classes.planned("2027-01-07", "18:00");
+    rig.connects(CALENDAR);
+    rig.works();
+    let studio = &rig.classes.office.studio;
+    let close = "UPDATE studios SET state = 'closed'";
+    let open = "UPDATE studios SET state = 'open'";
+    for (change, events) in [(close, 0), (open, 1)] {
+        studio.script(change);
+        rig.works_later();
+        assert_eq!(rig.titles().len(), events);
+    }
+}
+
+/// Before that its old system shows people the schedule, and during a pause nothing is written.
+#[test]
+fn only_a_live_studio_fills_the_calendar() {
+    let rig = Rig::open();
+    let session = rig.classes.planned("2027-01-06", "18:00");
+    rig.connects(CALENDAR);
+    let studio = &rig.classes.office.studio;
+    studio.script("UPDATE merchants SET state = 'setup', live_from_at = NULL");
+    rig.works();
+    assert_eq!(rig.google.calendars(), [("Harbour Yoga".to_owned(), 0)]);
+    studio.script("UPDATE merchants SET state = 'live', live_from_at = 1");
+    rig.works_later();
+    assert_eq!(rig.titles().len(), 1);
+    studio.script("UPDATE merchants SET state = 'paused'");
+    rig.classes.planned("2027-01-07", "18:00");
+    let asked = rig.google.asked();
+    rig.works_later();
+    assert_eq!(rig.google.asked(), asked);
+    studio.script("UPDATE merchants SET state = 'live', live_from_at = 1");
+    rig.classes.office.act(ANA, &cancel(session)).unwrap();
+    rig.works_later();
+    assert_eq!(
+        rig.google.events()[0]["start"]["dateTime"],
+        "2027-01-07T23:00:00Z"
+    );
+}
+
+#[test]
 fn many_classes_go_there_a_few_at_a_time() {
     let rig = Rig::open();
     for day in 6..=31 {
@@ -639,6 +845,37 @@ fn one_class_that_google_refuses_does_not_stop_the_others() {
     rig.works_later();
     let refused = (LinkState::Working, Some(LinkTrouble::Refused));
     assert_eq!(rig.how(CALENDAR), refused);
+}
+
+/// As many as go there in one turn, and all of them before the one that is fine.
+#[test]
+fn refused_classes_hold_up_none_behind_them() {
+    let rig = Rig::open();
+    shows_bo(&rig);
+    rig.classes.planned("2027-01-06", "18:00");
+    rig.connects(CALENDAR);
+    rig.works();
+    rig.google.refuses(&rig.titles()[0]);
+    for day in 7..=17 {
+        rig.classes.planned(&format!("2027-01-{day:02}"), "18:00");
+    }
+    let mut other_title = rig.classes.plan("18:00");
+    other_title.instructor_id = None;
+    let last = rig.classes.on("2027-01-18", other_title);
+    rig.classes.office.act(ANA, &last).unwrap();
+    rig.works_later();
+    assert_eq!(rig.titles().len(), 2);
+    let refused = (LinkState::Working, Some(LinkTrouble::Refused));
+    assert_eq!(rig.how(CALENDAR), refused);
+    // It does not ask again every five minutes, but some hours later it does.
+    let asked = rig.google.asked();
+    rig.works_later();
+    assert_eq!(rig.google.asked(), asked);
+    rig.google.takes_all();
+    rig.clock.pass(SignedDuration::from_hours(6));
+    rig.works();
+    assert_eq!(rig.titles().len(), 13);
+    assert_eq!(rig.how(CALENDAR), (LinkState::Working, None));
 }
 
 #[test]

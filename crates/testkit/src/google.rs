@@ -40,6 +40,8 @@ struct Calendar {
     account: String,
     name: String,
     events: BTreeMap<String, Value>,
+    /// Google keeps the ids of deleted events, and does not add one with such an id again.
+    deleted: BTreeSet<String>,
 }
 
 #[derive(Debug)]
@@ -89,11 +91,15 @@ impl Calendar {
         match (method, rest) {
             (Method::Post, []) => self.add(sent),
             (Method::Put, [event]) => {
+                self.deleted.remove(*event);
                 self.events.insert((*event).to_owned(), sent.clone());
                 Ok(sent)
             }
             (Method::Delete, [event]) => match self.events.remove(*event) {
-                Some(_) => Ok(json!({})),
+                Some(_) => {
+                    self.deleted.insert((*event).to_owned());
+                    Ok(json!({}))
+                }
                 None => Err(refusal(410, "deleted")),
             },
             _ => Err(refusal(404, "notFound")),
@@ -106,7 +112,7 @@ impl Calendar {
         if event.len() < 5 || !event.chars().all(is_good) {
             return Err(refusal(400, "invalid"));
         }
-        if self.events.contains_key(&event) {
+        if self.events.contains_key(&event) || self.deleted.contains(&event) {
             return Err(refusal(409, "duplicate"));
         }
         self.events.insert(event, sent.clone());
@@ -183,6 +189,11 @@ impl FakeGoogle {
         self.access.borrow_mut().clear();
     }
 
+    /// Ends the short keys before their time. The lasting ones still work.
+    pub fn ends_access(&self) {
+        self.access.borrow_mut().clear();
+    }
+
     pub fn deletes_calendars(&self) {
         self.calendars.borrow_mut().clear();
     }
@@ -190,6 +201,11 @@ impl FakeGoogle {
     /// Never takes an event with this title.
     pub fn refuses(&self, title: &str) {
         self.refuses.borrow_mut().insert(title.to_owned());
+    }
+
+    /// Takes every title again.
+    pub fn takes_all(&self) {
+        self.refuses.borrow_mut().clear();
     }
 
     /// How many requests came.
@@ -314,7 +330,7 @@ impl FakeGoogle {
             let made = Calendar {
                 account,
                 name: word(&sent, "summary").to_owned(),
-                events: BTreeMap::new(),
+                ..Calendar::default()
             };
             calendars.insert(id.clone(), made);
             return Ok(json!({ "id": id }));

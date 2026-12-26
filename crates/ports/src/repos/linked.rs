@@ -31,6 +31,8 @@ pub struct CalendarLink {
     pub event: String,
     pub content_hash: String,
     pub ends_at: Timestamp,
+    /// When this content was not taken. What was there before stays there.
+    pub refused_at: Option<Timestamp>,
 }
 
 pub trait LinkedRepo {
@@ -38,15 +40,17 @@ pub trait LinkedRepo {
     fn links(&self) -> Result<Vec<LinkRow>, DbFault>;
     /// Also one that was removed.
     fn link(&self, id: &Id<Connection>) -> Result<Option<LinkRow>, DbFault>;
-    /// The last one of an app, also if it was removed.
-    fn last_link(&self, app: LinkedApp) -> Result<Option<LinkRow>, DbFault>;
+    /// The last one of an app to this account, also if it was removed.
+    fn link_to(&self, app: LinkedApp, account: &str) -> Result<Option<LinkRow>, DbFault>;
+    /// Those that were removed and whose right was not given back yet.
+    fn ending_links(&self) -> Result<Vec<LinkRow>, DbFault>;
     /// Adds it, or keeps all of it that can change.
     fn keep_link(&self, row: &LinkRow, now: Timestamp) -> Result<(), DbFault>;
 }
 
 /// What the calendar of a connection holds. Only Google Calendar uses it.
 pub trait CalendarLinkRepo {
-    /// What was sent and is not over yet.
+    /// What was sent and is not over yet, also what was refused.
     fn in_calendar(
         &self,
         id: &Id<Connection>,

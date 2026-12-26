@@ -1611,7 +1611,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Disconnect an app
-         * @description Forgets the keys of a connected app at once, and gives the right back at the provider unless another app still uses the same account. What was written there stays.
+         * @description Stops at once, gives the right back at the provider unless another app still uses the same account, and then forgets the keys, after two days at the latest. What was written there stays.
          */
         readonly post: operations["disconnect_app"];
         readonly delete?: never;
@@ -9119,7 +9119,7 @@ export interface components {
         readonly LinkRule: "clickable" | "only_in_profile";
         readonly LinkState: ("working" | "removed") | "needs_sign_in" | "paused";
         /** @description Why the last try did not work. */
-        readonly LinkTrouble: "not_reached" | "signed_out" | "place_gone" | "turned_off_there" | "refused" | "our_fault";
+        readonly LinkTrouble: "not_reached" | "signed_out" | "place_gone" | "not_registered" | "turned_off_there" | "refused" | "our_fault";
         readonly LocationCreated: {
             readonly location_id: string;
         };

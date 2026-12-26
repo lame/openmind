@@ -8559,6 +8559,11 @@
             "type": "string"
           },
           {
+            "const": "not_registered",
+            "description": "The app that is registered with the provider is no longer in the settings here.",
+            "type": "string"
+          },
+          {
             "const": "turned_off_there",
             "description": "The registered app may not use this interface. It has to be turned on at the provider.",
             "type": "string"
@@ -22451,7 +22456,7 @@
     },
     "/api/v1/connections/disconnect": {
       "post": {
-        "description": "Forgets the keys of a connected app at once, and gives the right back at the provider unless another app still uses the same account. What was written there stays.",
+        "description": "Stops at once, gives the right back at the provider unless another app still uses the same account, and then forgets the keys, after two days at the latest. What was written there stays.",
         "operationId": "disconnect_app",
         "parameters": [
           {

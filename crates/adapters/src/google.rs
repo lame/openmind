@@ -105,12 +105,23 @@ fn account(token: &str) -> Option<OutsideAccount> {
     })
 }
 
+/// Short enough that a turn of a connection, with a write that has just begun, ends in the time that
+/// the runner has for it.
+fn profile(service: Service) -> Profile {
+    Profile {
+        try_deadline: SignedDuration::from_secs(5),
+        total_deadline: SignedDuration::from_secs(8),
+        tries: 2,
+        ..Profile::of(service)
+    }
+}
+
 impl GoogleSignIn {
     pub fn new(outside: Outside) -> Self {
         let profile = Profile {
             read_kind: kind,
             read_code: word,
-            ..Profile::of(Service::GoogleAccount)
+            ..profile(Service::GoogleAccount)
         };
         Self {
             client: ServiceClient::new(outside.clone(), profile),

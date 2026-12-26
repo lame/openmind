@@ -14,14 +14,16 @@ use openmind_ports::repos::linked::LinkRow;
 use openmind_ports::repos::{DomainEvent, Ending, Repos};
 use openmind_ports::service::{FaultKind, SafeCode, ServiceFault};
 
-use super::apps::{self, ConnectedApp, Reached, Turn};
-use super::keys;
+use super::apps::{self, ConnectedApp, Reached, Standing, Turn};
+use super::keys::{self, Key};
 use crate::action::Ask;
 use crate::effects::Outside;
 
 /// How long a change here can take until it is there.
 const BETWEEN: SignedDuration = SignedDuration::from_mins(5);
 const NOTHING_CONNECTED: SignedDuration = SignedDuration::from_hours(1);
+/// A turn begins nothing new after this. What it began then still ends before its lease does.
+const TURN: SignedDuration = SignedDuration::from_secs(15);
 /// The next look at what is behind plans it anew.
 const GIVE_UP: SignedDuration = SignedDuration::from_hours(1);
 
@@ -68,6 +70,14 @@ fn plan(
     repos.effects().add(&effect, now)
 }
 
+/// What is still wrong once all that can be done is done.
+fn left(standing: Standing) -> Option<LinkTrouble> {
+    match standing {
+        Standing::Behind | Standing::Level => None,
+        Standing::LevelButRefused => Some(LinkTrouble::Refused),
+    }
+}
+
 /// Looks at each app that works, and plans a turn for those that are behind.
 pub fn compare(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let mut next = NOTHING_CONNECTED;
@@ -77,37 +87,37 @@ pub fn compare(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
             continue;
         };
         next = BETWEEN;
-        match app.is_behind(&link, repos, ask.now) {
-            Ok(false) => {
-                if link.trouble == Some(LinkTrouble::OurFault) {
-                    let trouble = None;
-                    let row = LinkRow { trouble, ..link };
-                    repos.linked().keep_link(&row, ask.now)?;
-                }
-            }
-            Ok(true) => {
+        let trouble = match app.standing(&link, repos, ask.now) {
+            Ok(Standing::Behind) => {
                 if !repos.effects().is_busy(&lane(&link.id))? {
                     plan(&link.id, ask.ids, ask.now, repos)?;
                 }
+                continue;
             }
+            Ok(level) => left(level),
             // The database itself. That is nothing of this app.
             Err(DbFault::Unavailable) => return Err(DbFault::Unavailable),
             Err(DbFault::Constraint(_) | DbFault::Corrupt { .. } | DbFault::TooLarge) => {
-                let trouble = Some(LinkTrouble::OurFault);
-                repos
-                    .linked()
-                    .keep_link(&LinkRow { trouble, ..link }, ask.now)?;
+                Some(LinkTrouble::OurFault)
             }
+        };
+        if link.trouble != trouble {
+            let row = LinkRow { trouble, ..link };
+            repos.linked().keep_link(&row, ask.now)?;
         }
     }
+    keys::forget_ended(repos, ask.now)?;
     Ok(after(ask.now, next))
 }
+
+/// What else has to be true together with the row is changed there too.
+type Revision<'a> = dyn Fn(&mut LinkRow, &dyn Repos) -> Result<(), DbFault> + 'a;
 
 /// Changes the row, if it is still the one that was read. `false` if a person changed it meanwhile.
 pub fn revise(
     outside: Outside<'_>,
     link: &mut LinkRow,
-    change: &dyn Fn(&mut LinkRow),
+    change: &Revision<'_>,
 ) -> Result<bool, DbFault> {
     let mut is_same = false;
     outside.store.change(&mut |repos| {
@@ -115,7 +125,7 @@ pub fn revise(
         let row = row.filter(|row| row.sealed == link.sealed && row.state == link.state);
         is_same = row.is_some();
         if let Some(mut row) = row {
-            change(&mut row);
+            change(&mut row, repos)?;
             let now = outside.clock.now();
             repos.linked().keep_link(&row, now)?;
             if row.state != link.state {
@@ -154,8 +164,32 @@ pub async fn take_turn(outside: Outside<'_>, id: &Id<Connection>) -> Result<(), 
     }
 }
 
-fn turn<'a>(outside: Outside<'a>, link: &'a LinkRow, access: &'a Secret) -> Turn<'a> {
+/// Whether the key itself was refused. A provider can end one before its time.
+fn is_key_refused(went: &Result<Reached, Trouble>) -> bool {
+    matches!(went, Err(Trouble::Service(fault))
+        if fault.kind == FaultKind::SignIn && fault.status == Some(401))
+}
+
+async fn work(
+    outside: Outside<'_>,
+    app: &dyn ConnectedApp,
+    link: &mut LinkRow,
+) -> Result<Reached, Trouble> {
+    let until = after(outside.clock.now(), TURN);
+    let went = attempt(outside, app, link, (Key::Kept, until)).await;
+    if is_key_refused(&went) {
+        return attempt(outside, app, link, (Key::New, until)).await;
+    }
+    went
+}
+
+fn turn<'a>(
+    outside: Outside<'a>,
+    link: &'a LinkRow,
+    (access, until): (&'a Secret, Timestamp),
+) -> Turn<'a> {
     Turn {
+        until,
         link,
         access,
         store: outside.store,
@@ -164,28 +198,34 @@ fn turn<'a>(outside: Outside<'a>, link: &'a LinkRow, access: &'a Secret) -> Turn
     }
 }
 
-async fn work(
+async fn attempt(
     outside: Outside<'_>,
     app: &dyn ConnectedApp,
     link: &mut LinkRow,
+    (key, until): (Key, Timestamp),
 ) -> Result<Reached, Trouble> {
-    let access = keys::open(outside, link).await?;
+    let access = keys::open(outside, link, key).await?;
     let place = if let Some(place) = link.place.clone() {
         place
     } else {
-        let made = app.make_place(&turn(outside, link, &access)).await?;
+        let made = app
+            .make_place(&turn(outside, link, (&access, until)))
+            .await?;
         let place = made.map_err(Trouble::Service)?;
         let now = outside.clock.now();
-        let keep = |row: &mut LinkRow| {
+        let keep = |row: &mut LinkRow, repos: &dyn Repos| {
             row.place = Some(place.clone());
             row.last_ok_at = Some(now);
+            // A new place is empty, whatever we knew of an earlier one.
+            app.forget(&row.id, repos)
         };
         if !revise(outside, link, &keep)? {
             return Err(Trouble::Replaced);
         }
         place
     };
-    Ok(app.catch_up(&turn(outside, link, &access), &place).await?)
+    let turn = turn(outside, link, (&access, until));
+    app.catch_up(&turn, &place).await?.map_err(Trouble::Service)
 }
 
 fn settle(
@@ -194,24 +234,20 @@ fn settle(
     mut link: LinkRow,
     reached: Reached,
 ) -> Result<(), DbFault> {
-    let is_done = match reached {
-        Reached::Stopped(fault) => return note(outside, &mut link, &Trouble::Service(fault)),
-        Reached::PlaceGone => return place_gone(outside, app, &mut link),
-        Reached::All => true,
-        Reached::Some => false,
-    };
+    if reached == Reached::PlaceGone {
+        return place_gone(outside, app, &mut link);
+    }
     let now = outside.clock.now();
-    let keep = |row: &mut LinkRow| {
+    let keep = |row: &mut LinkRow, repos: &dyn Repos| {
         row.last_ok_at = Some(now);
         row.trouble = None;
+        if reached == Reached::Some {
+            return plan(&row.id, outside.ids, now, repos);
+        }
+        row.trouble = left(app.standing(row, repos, now)?);
+        Ok(())
     };
-    let is_same = revise(outside, &mut link, &keep)?;
-    if is_same && !is_done {
-        outside.store.change(&mut |repos| {
-            plan(&link.id, outside.ids, now, repos)?;
-            Ok(Ending::Keep)
-        })?;
-    }
+    revise(outside, &mut link, &keep)?;
     Ok(())
 }
 
@@ -223,24 +259,18 @@ fn place_gone(
     link: &mut LinkRow,
 ) -> Result<(), DbFault> {
     let is_new = link.last_ok_at.is_none();
-    let keep = |row: &mut LinkRow| {
-        row.place = None;
-        if !is_new {
-            row.state = LinkState::Paused;
-            row.trouble = Some(LinkTrouble::PlaceGone);
-        }
-    };
-    if !revise(outside, link, &keep)? {
-        return Ok(());
-    }
     let now = outside.clock.now();
-    outside.store.change(&mut |repos| {
-        app.forget(&link.id, repos)?;
+    let keep = |row: &mut LinkRow, repos: &dyn Repos| {
+        row.place = None;
+        app.forget(&row.id, repos)?;
         if is_new {
-            plan(&link.id, outside.ids, now, repos)?;
+            return plan(&row.id, outside.ids, now, repos);
         }
-        Ok(Ending::Keep)
-    })?;
+        row.state = LinkState::Paused;
+        row.trouble = Some(LinkTrouble::PlaceGone);
+        Ok(())
+    };
+    revise(outside, link, &keep)?;
     Ok(())
 }
 
@@ -248,7 +278,7 @@ fn place_gone(
 fn seen(trouble: &Trouble) -> Option<LinkTrouble> {
     match trouble {
         Trouble::SignedOut => Some(LinkTrouble::SignedOut),
-        Trouble::NotRegistered => Some(LinkTrouble::TurnedOffThere),
+        Trouble::NotRegistered => Some(LinkTrouble::NotRegistered),
         Trouble::Service(fault) => Some(match fault.kind {
             FaultKind::SignIn => LinkTrouble::SignedOut,
             FaultKind::Down | FaultKind::RateLimited => LinkTrouble::NotReached,
@@ -269,11 +299,12 @@ fn note(outside: Outside<'_>, link: &mut LinkRow, trouble: &Trouble) -> Result<(
     let Some(trouble) = seen(trouble) else {
         return Ok(());
     };
-    let keep = |row: &mut LinkRow| {
+    let keep = |row: &mut LinkRow, _: &dyn Repos| {
         row.trouble = Some(trouble);
         if trouble == LinkTrouble::SignedOut {
             row.state = LinkState::NeedsSignIn;
         }
+        Ok(())
     };
     revise(outside, link, &keep)?;
     Ok(())

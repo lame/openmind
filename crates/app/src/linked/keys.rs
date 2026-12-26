@@ -4,12 +4,12 @@ use jiff::{SignedDuration, Timestamp};
 use openmind_contract::sign_in::Token;
 use openmind_core::id::{Connection, Id};
 use openmind_core::keys::{Purpose, RootKey};
-use openmind_core::linked::AppProvider;
+use openmind_core::linked::{AppProvider, LinkState};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
-use openmind_ports::linked::Renewed;
+use openmind_ports::linked::{OutsideAccount, Renewed};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::linked::LinkRow;
 use openmind_ports::service::Written;
@@ -58,15 +58,24 @@ fn unseal(id: &Id<Connection>, sealed: &str, root: &RootKey) -> Option<Kept> {
     serde_json::from_str(kept.reveal()).ok()
 }
 
+/// Which key to open the account with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    /// The one we have, unless it ends soon.
+    Kept,
+    /// The one we have was refused before its time.
+    New,
+}
+
 /// A key that opens the account now. A new one is saved before it is used, because a provider may
 /// end the old one with it.
-pub async fn open(outside: Outside<'_>, link: &mut LinkRow) -> Result<Secret, Trouble> {
+pub async fn open(outside: Outside<'_>, link: &mut LinkRow, key: Key) -> Result<Secret, Trouble> {
     let root = &outside.secrets.root;
     let sealed = link.sealed.as_deref();
     let kept = sealed.and_then(|sealed| unseal(&link.id, sealed, root));
     let kept = kept.ok_or(Trouble::SignedOut)?;
     let soon = after(outside.clock.now(), SPARE);
-    if kept.until.is_none_or(|until| until > soon) {
+    if key == Key::Kept && kept.until.is_none_or(|until| until > soon) {
         return Ok(kept.access.0);
     }
     let lasting = kept.lasting.ok_or(Trouble::SignedOut)?.0;
@@ -78,19 +87,30 @@ pub async fn open(outside: Outside<'_>, link: &mut LinkRow) -> Result<Secret, Tr
     let mut random = [0; 24];
     outside.entropy.fill(&mut random);
     let sealed = seal(&link.id, &renewed, root, random)?;
-    if !revise(outside, link, &|row| row.sealed = Some(sealed.clone()))? {
+    let keep = |row: &mut LinkRow, _: &dyn Repos| {
+        row.sealed = Some(sealed.clone());
+        Ok(())
+    };
+    if !revise(outside, link, &keep)? {
         return Err(Trouble::Replaced);
     }
     Ok(renewed.access.key)
 }
 
-/// Goes in the lane of the connection, behind what is under way there.
-pub fn plan_to_give_back(
-    row: &LinkRow,
-    sealed: String,
+/// Whether an app that is connected uses this account. A provider ends all rights of an account
+/// together.
+pub fn is_used(
+    provider: AppProvider,
+    account: &OutsideAccount,
     repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(), DbFault> {
+) -> Result<bool, DbFault> {
+    let is_same =
+        |row: &LinkRow| row.app.facts().provider == provider && row.account.id == account.id;
+    Ok(repos.linked().links()?.iter().any(is_same))
+}
+
+/// Goes in the lane of the connection, behind what is under way there.
+pub fn plan_to_give_back(row: &LinkRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     let id = ask.new_id()?;
     let effect = NewEffect {
         once_key: format!("give-back:{id}"),
@@ -98,7 +118,6 @@ pub fn plan_to_give_back(
         effect: Effect::GiveBackAccess {
             connection: row.id.clone(),
             provider: row.app.facts().provider,
-            sealed,
         },
         lane: lane(&row.id),
         merchant: None,
@@ -113,23 +132,44 @@ pub fn plan_to_give_back(
 pub(crate) async fn give_back(
     outside: Outside<'_>,
     (id, provider): (&Id<Connection>, AppProvider),
-    sealed: &str,
 ) -> Result<Option<Written<()>>, DbFault> {
+    let mut link = None;
     let mut is_used = false;
     outside.store.look(&mut |repos| {
-        let gone = repos.linked().link(id)?;
-        let is_same = |row: &LinkRow| {
-            let account = gone.as_ref().map(|gone| &gone.account.id);
-            row.app.facts().provider == provider && Some(&row.account.id) == account
-        };
-        is_used = repos.linked().links()?.iter().any(is_same);
+        link = repos.linked().link(id)?;
+        if let Some(link) = &link {
+            is_used = self::is_used(provider, &link.account, repos)?;
+        }
         Ok(())
     })?;
-    let kept = unseal(id, sealed, &outside.secrets.root);
-    let Some(kept) = kept.filter(|_| !is_used) else {
+    let Some(mut link) = link.filter(|link| link.state == LinkState::Removed) else {
         return Ok(None);
     };
-    let key = kept.lasting.unwrap_or(kept.access).0;
-    let given = outside.apps.sign_in(provider).give_back(&key).await;
-    Ok(Some(given))
+    let sealed = link.sealed.as_deref();
+    let kept = sealed.and_then(|sealed| unseal(id, sealed, &outside.secrets.root));
+    let given = match kept.filter(|_| !is_used) {
+        Some(kept) => {
+            let key = kept.lasting.unwrap_or(kept.access).0;
+            Some(outside.apps.sign_in(provider).give_back(&key).await)
+        }
+        None => None,
+    };
+    if given.is_none() || given == Some(Written::Done(())) {
+        revise(outside, &mut link, &|row, _| {
+            row.sealed = None;
+            Ok(())
+        })?;
+    }
+    Ok(given)
+}
+
+/// Forgets the keys whose right nobody could give back in time.
+pub fn forget_ended(repos: &dyn Repos, now: Timestamp) -> Result<(), DbFault> {
+    for link in repos.linked().ending_links()? {
+        if !repos.effects().is_busy(&lane(&link.id))? {
+            let sealed = None;
+            repos.linked().keep_link(&LinkRow { sealed, ..link }, now)?;
+        }
+    }
+    Ok(())
 }

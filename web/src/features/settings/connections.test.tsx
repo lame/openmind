@@ -76,6 +76,9 @@ it('says why nothing was connected', async () => {
   comes({ '/api/v1/connections/finish': refused('code_over') });
   expect(await alertText()).toMatch(/Start again/);
   cleanup();
+  comes({ '/api/v1/connections/finish': refused('already_there') });
+  expect(await alertText()).toMatch(/Disconnect it first/);
+  cleanup();
   comes({ '/api/v1/connections/finish': refused('rights_not_given') });
   expect(await alertText()).toMatch(/box for this app was not ticked/);
   await press('To the connected apps');
@@ -101,15 +104,18 @@ it('asks to connect again only when a person is needed', async () => {
   const down = { ...connection, trouble: 'not_reached' } as const;
   open(PAGE, office({ ...calendar, connection: down }));
   expect(await screen.findByText(/We keep trying/)).toBeTruthy();
+  expect(screen.getByText(/It last worked on Jan 5, 2027/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /again/ })).toBeNull();
   cleanup();
   const out = { ...connection, state: 'needs_sign_in', trouble: 'signed_out' } as const;
   open(PAGE, office({ ...calendar, connection: out }));
-  expect(await screen.findByRole('button', { name: 'Connect Google Calendar again' })).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Connect again: Google Calendar' }),
+  ).toBeTruthy();
   cleanup();
   open(PAGE, office({ ...calendar, connection: { ...connection, newer_version: true } }));
   expect(await screen.findByText(/can do more now/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Connect Google Calendar again' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Connect again: Google Calendar' })).toBeTruthy();
 });
 
 it('says how to register an app where there is none', async () => {

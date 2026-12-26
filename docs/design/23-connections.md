@@ -20,7 +20,7 @@ Why these: each stands in for work that a studio otherwise does twice, by hand. 
 
 ## One press
 
-1. The person ticks what they want of one provider and presses "Connect". Google Calendar and Drive share one visit to Google.
+1. The person presses "Connect" at an app. The command takes several apps of one provider at once, so a later page can connect Google Calendar and Drive in one visit.
 2. `StartConnection` answers with the provider's address. The person says yes there.
 3. They come back to `/connections/return` with a code. `FinishConnection` changes it for keys before the transaction, reads whose account it is, and writes one row for each app that was allowed.
 4. Its first work starts in the same minute. Nothing else has to be chosen; what can be chosen has a default.
@@ -29,11 +29,11 @@ Why these: each stands in for work that a studio otherwise does twice, by hand. 
 - **PKCE** where the provider knows it, `state` always. The code is sent once.
 - **Fewer rights than asked for.** Google lets people untick single rights. Only apps whose rights were all given are connected. If none was, nothing is, and the page says what to tick.
 - **An agent never does this.** It can see what is connected and whether it works.
-- **The same account again** renews the row that is there. **Another account** is refused until the first is disconnected, so two calendars never fill from one studio.
+- **The same account again** renews the row that is there, also when it was disconnected or another account was connected in between. **Another account** is refused until the first is disconnected, so two calendars never fill from one studio.
 
-**When it breaks,** the row becomes `needs_sign_in` and the page shows one button, "Connect again". That happens when the person took the right back, changed their password, or the provider ended it. If the calendar itself was deleted there, someone meant it, so the connection is `paused` until a person connects again. The app then makes a new one. While a provider is only down, we try again by ourselves and the page says since when.
+**When it breaks,** the row becomes `needs_sign_in` and the page shows one button, "Connect again". That happens when the person took the right back, changed their password, or the provider ended it. If the calendar itself was deleted there, someone meant it, so the connection is `paused` until a person connects again. The app then makes a new one. While a provider is only down, we try again by ourselves, and the page says when it last worked. What needs no person goes from the page as soon as nothing is left to do. A key that ends before its time is renewed once before anyone is asked.
 
-**Disconnecting** forgets the keys here at once, and takes the right back at the provider unless another connection uses the same account, because Google ends all of them together. What was written there stays there: it is the studio's.
+**Disconnecting** stops all work, except a turn that is under way, which can still write for some seconds. Then it takes the right back at the provider, unless another connection uses the same account, because Google ends all of them together. The keys stay in their row until that is done, or for 48 hours if the provider is down, and in no other place. Who connects the same account again meanwhile keeps the new right. What was written there stays there: it is the studio's. A right that turns out to be of no use, because a box was not ticked or another account is connected, is given back at once.
 
 ## Where secrets live
 
@@ -67,19 +67,23 @@ Every app looks the same from outside. What differs stays behind that front, in 
 | Layer | Knows | Holds |
 |---|---|---|
 | Page, commands, sign-in, keys, retries, disconnecting | **No app by name** | `app::linked`, once for all |
-| `ConnectedApp`, the front: `is_behind`, `make_place`, `catch_up`, `forget` | That there are apps | `app::linked::apps` |
+| `ConnectedApp`, the front: `standing`, `take_over`, `make_place`, `catch_up`, `forget` | That there are apps | `app::linked::apps` |
 | One app | Itself alone | A file under `app/src/linked/apps`, its tables, its port |
 | One provider | Its own addresses and answers | A module in `crates/adapters` with a client of its own |
 
-**To add an app:** a line in `core::linked::LinkedApp` (name, provider, rights), a door in `ports::linked::OutsideApps`, its file behind `ConnectedApp`, its adapter with a stand-in, and its words. The compiler asks for each that is missing. No command, job, effect or part of the page is written again.
+**To add an app:** a line in `core::linked::LinkedApp` (name, provider, rights), a door in `ports::linked::OutsideApps`, its file behind `ConnectedApp`, its adapter with a stand-in, and its words. The compiler asks for most of it. A test asks for the line in the list of all apps, and the trial for the rest. No command, job, effect or part of the page is written again.
+
+**To add a provider** as well: its addresses and rights in `AppProvider`, an `AppSignIn`, a client of its own, where its registered app is read (`registration` in `app::linked`, and the variables of section 22), and how to register it, in words.
 
 **Each on its own.**
-- One row, one lane and one turn for each connection. A provider that is slow, down or refuses holds up nothing but itself.
+- One row, one lane and one turn for each connection. Turns of different apps run at the same time, and beside all other work, so a provider that is slow, down or refuses holds up nothing but itself: no other app, and no code to sign in with.
+- A turn begins nothing new after 15 seconds, and what it began ends within its lease.
 - What goes wrong is written at that connection. A fault of our own in one app is caught there (`our_fault`), and the round goes on with the next.
 - No app may name another. A test reads the files and says so.
+- A word in a row that this program does not know, from a newer one, hides neither that app nor the others.
 
 **Versions.** A connection keeps the number of the version it was made with (`connections.app_version`), and is served by the code of that version until a person connects again.
-- An app that needs other rights, or writes in another way, gets a new version beside the old one: a new number with its rights, and a second implementation. Connections made earlier go on as they were. The page offers "Connect again" and says that the app can do more now.
+- An app that needs other rights, or writes in another way, gets a new version beside the old one: a new number with its rights, and a second implementation. Connections made earlier go on as they were. The page offers "Connect again" and says that the app can do more now. The new version then takes over what the old one kept (`take_over`).
 - What was written down of a version never changes, because it is what people agreed to. A test holds the list.
 - A version that the running program does not know, such as after going back to an older release, is left untouched.
 - An old version is taken out once no connection has it.
@@ -90,13 +94,15 @@ What the parts do:
 
 - `core::linked`: the apps, their versions and providers, addresses and rights, and which rights are enough.
 - `ports::linked`: `AppSignIn` (change a code, renew, take back), one for each provider, and one port for each need: `Calendar`, later `Audience`, `Folder`, `Ledger`. `OutsideApps` is the one way to all of them.
-- The job `CompareApps` asks each app every five minutes whether it is behind, which only reads our own database. For one that is, the effect `CatchUpApp` takes a turn in the lane of its connection, so one connection never does two things at once.
+- The job `CompareApps` asks each app every five minutes whether it is behind (`standing`), which only reads our own database. For one that is, the effect `CatchUpApp` takes a turn in the lane of its connection, so one connection never does two things at once.
 - **Keys** are renewed a little before they end, in that lane, and saved before they are used. A provider that gives a new refresh key each time is therefore never asked with an old one.
 
 ### Google Calendar
 
 - One calendar, made by us, named after the company. The right we ask for opens only calendars that this app made, so nothing private can be read.
 - In it: open classes of the next 60 days that the public schedule shows, with name, instructor if the studio shows them, room and address. **Never a private session, a client's name or how many come.**
+- **Only of studios that are live** (section 2). Before that the old system shows people the schedule; the calendar is there and empty. While a merchant is paused, its classes stay in the calendar as they are.
+- A class that Google does not take is left alone for six hours, or until it changes, so it holds up no other. The page says that something was not taken.
 - It is behind when what is wanted differs from what was sent (`calendar_links`, a hash for each event). So a cancelled class goes from the calendar, and one that was moved by hand there is not fought over until it changes here.
 - An event's id is made from the connection and the session. Sending it twice gives the same event.
 - Making the calendar can't be repeated safely, and this right does not let us list calendars. If that one answer is lost, an empty second calendar can stay behind. The person can delete it.

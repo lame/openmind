@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
-import { useMessages } from '../../i18n/context.ts';
+import { momentText } from '../../domain/days.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { Failed } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
@@ -65,6 +66,7 @@ function OneApp({ info, returnAddress }: { info: AppInfo; returnAddress: string 
 
 function State({ info: { connection, registered, provider_name } }: { info: AppInfo }) {
   const texts = useMessages().connectionsPage;
+  const language = useLanguage();
   if (connection == null) {
     return <Note>{registered ? texts.notConnected : texts.needsApp(provider_name)}</Note>;
   }
@@ -75,6 +77,9 @@ function State({ info: { connection, registered, provider_name } }: { info: AppI
       <Note>{texts.account(account)}</Note>
       {isNew && <Note>{texts.begins}</Note>}
       {trouble != null && <p role="status">{texts.trouble[trouble]}</p>}
+      {trouble != null && last_ok_at != null && (
+        <Note>{texts.lastWorked(momentText(last_ok_at, language))}</Note>
+      )}
       {newer_version && <Note>{texts.newer}</Note>}
     </>
   );

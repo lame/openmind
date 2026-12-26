@@ -20,6 +20,7 @@ interface Texts {
   notConnected: string;
   account: (name: string) => string;
   begins: string;
+  lastWorked: (when: string) => string;
   newer: string;
   trouble: Readonly<Record<Trouble, string>>;
   needsApp: (provider: string) => string;
@@ -33,6 +34,8 @@ interface Texts {
   returning: string;
   saidNo: string;
   over: string;
+  /** Another account of the same app is connected. */
+  other: string;
   back: string;
 }
 
@@ -43,19 +46,20 @@ export const connections = both<Texts>(
     why: 'Press Connect, say yes at the app, and it works. You can disconnect at any time.',
     gives: {
       google_calendar:
-        'Your open classes in a Google calendar of their own, kept up to date by itself. Private sessions and names of clients never go there.',
+        'Your open classes in a Google calendar of their own, kept up to date by itself. Private sessions and names of clients never go there. It fills once your studio is live.',
     },
     connect: 'Connect',
     connectTo: (app) => `Connect ${app}`,
     again: 'Connect again',
-    againTo: (app) => `Connect ${app} again`,
+    againTo: (app) => `Connect again: ${app}`,
     disconnect: 'Disconnect',
     disconnectFrom: (app) => `Disconnect ${app}`,
     disconnectWhy:
-      'We forget the keys at once, and nothing more is sent. What is there already stays in your account.',
+      'We stop sending, give back what you allowed us, and then forget the keys. What is there already stays in your account.',
     notConnected: 'Not connected',
     account: (name) => `Connected to ${name}`,
     begins: 'The first work starts within a minute.',
+    lastWorked: (when) => `It last worked on ${when}.`,
     newer: 'This app can do more now. Connect it again to get it.',
     trouble: {
       not_reached: 'The app does not answer at the moment. We keep trying.',
@@ -64,6 +68,8 @@ export const connections = both<Texts>(
         'What we wrote in was deleted there, so we stopped. Connect it again to start a new one.',
       turned_off_there:
         'The registered app may not use this part of the provider yet. Turn it on there. We keep trying.',
+      not_registered:
+        'The app registered with the provider is missing in the settings of this installation. Enter it there again.',
       refused: 'The app did not take some of what we sent. We keep trying.',
       our_fault: 'Something went wrong on our side. Your other apps are not affected.',
     },
@@ -85,6 +91,8 @@ export const connections = both<Texts>(
     networks: 'Instagram and other networks',
     returning: 'Connecting…',
     saidNo: 'Nothing was connected, because you did not say yes there.',
+    other:
+      'Another account of this app is connected. Disconnect it first, then connect the new one.',
     over: 'This visit is over, or was begun in another browser. Start again from the page with the apps.',
     back: 'To the connected apps',
   },
@@ -93,19 +101,20 @@ export const connections = both<Texts>(
     why: 'Pulsa Conectar, di que sí en la app y ya funciona. Puedes desconectarla cuando quieras.',
     gives: {
       google_calendar:
-        'Tus clases abiertas en un calendario de Google propio, que se mantiene al día solo. Las sesiones privadas y los nombres de clientes nunca van ahí.',
+        'Tus clases abiertas en un calendario de Google propio, que se mantiene al día solo. Las sesiones privadas y los nombres de clientes nunca van ahí. Se llena cuando tu estudio está en marcha.',
     },
     connect: 'Conectar',
     connectTo: (app) => `Conectar ${app}`,
     again: 'Conectar de nuevo',
-    againTo: (app) => `Conectar ${app} de nuevo`,
+    againTo: (app) => `Conectar de nuevo: ${app}`,
     disconnect: 'Desconectar',
     disconnectFrom: (app) => `Desconectar ${app}`,
     disconnectWhy:
-      'Olvidamos las claves enseguida y no se envía nada más. Lo que ya está allí se queda en tu cuenta.',
+      'Dejamos de enviar, devolvemos el permiso que nos diste y luego olvidamos las claves. Lo que ya está allí se queda en tu cuenta.',
     notConnected: 'Sin conectar',
     account: (name) => `Conectada a ${name}`,
     begins: 'El primer trabajo empieza en menos de un minuto.',
+    lastWorked: (when) => `Funcionó por última vez el ${when}.`,
     newer: 'Esta app ahora puede hacer más. Conéctala de nuevo para tenerlo.',
     trouble: {
       not_reached: 'La app no responde en este momento. Seguimos intentando.',
@@ -114,6 +123,8 @@ export const connections = both<Texts>(
         'Allí borraron el lugar donde escribíamos, así que paramos. Conéctala de nuevo para empezar otro.',
       turned_off_there:
         'La app registrada todavía no puede usar esta parte del proveedor. Actívala allí. Seguimos intentando.',
+      not_registered:
+        'La app registrada con el proveedor falta en los ajustes de esta instalación. Ponla allí de nuevo.',
       refused: 'La app no aceptó una parte de lo que enviamos. Seguimos intentando.',
       our_fault: 'Algo salió mal de nuestro lado. Tus otras apps siguen igual.',
     },
@@ -135,6 +146,7 @@ export const connections = both<Texts>(
     networks: 'Instagram y otras redes',
     returning: 'Conectando…',
     saidNo: 'No se conectó nada, porque allí no dijiste que sí.',
+    other: 'Hay otra cuenta de esta app conectada. Desconéctala primero y luego conecta la nueva.',
     over: 'Esta visita terminó o empezó en otro navegador. Empieza de nuevo desde la página de las apps.',
     back: 'A las apps conectadas',
   },

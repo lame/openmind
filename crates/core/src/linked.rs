@@ -137,6 +137,8 @@ pub enum LinkTrouble {
     SignedOut,
     /// What we write in was removed there.
     PlaceGone,
+    /// The app that is registered with the provider is no longer in the settings here.
+    NotRegistered,
     /// The registered app may not use this interface. It has to be turned on at the provider.
     TurnedOffThere,
     /// It said no, and we do not know why.
@@ -148,6 +150,15 @@ pub enum LinkTrouble {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The compiler does not say that an app is missing in the list, and nobody would see it then.
+    #[test]
+    fn the_list_of_apps_has_them_all() {
+        let schema = schemars::schema_for!(LinkedApp);
+        let known = schema.as_value().pointer("/enum").unwrap();
+        let listed = serde_json::to_value(LinkedApp::ALL).unwrap();
+        assert_eq!(&listed, known);
+    }
 
     #[test]
     fn an_app_needs_every_right_it_asks_for() {

@@ -13,6 +13,7 @@ use openmind_contract::telling::{GetMyReminders, Reminders, SetMyReminders};
 use openmind_core::access::OwnWork;
 use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
 use openmind_core::id::{Booking, Session};
+use openmind_ports::effects::Lanes;
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::FaultKind;
@@ -896,7 +897,10 @@ fn a_notice_that_a_crash_left_behind_and_older_news_do_not_wait_for_each_other()
     let after = |seconds: i64| begun.checked_add(seconds.seconds()).unwrap();
     let mut claimed = 0;
     let claim = &mut |repos: &dyn Repos| {
-        claimed = repos.effects().claim_due(after(6), after(66), 5)?.len();
+        claimed = repos
+            .effects()
+            .claim_due(after(6), after(66), 5, Lanes::AllOthers)?
+            .len();
         Ok(Ending::Keep)
     };
     desk.classes.office.studio.store.change(claim).unwrap();

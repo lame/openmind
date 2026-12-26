@@ -1,5 +1,6 @@
 //! Carries out what was wished for, after the change that wished it was saved.
 
+use futures_util::future::join_all;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
@@ -8,7 +9,7 @@ use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::{Clock, Entropy, IdSource};
 use openmind_ports::database::DbFault;
-use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
+use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Lanes, Notice};
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::linked::OutsideApps;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
@@ -64,7 +65,7 @@ impl std::fmt::Debug for Outside<'_> {
 pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     let mut broken = None;
     for _ in 0..MOST_ROUNDS {
-        let claimed = claim(outside)?;
+        let claimed = claim(outside, Lanes::AllOthers)?;
         if claimed.is_empty() {
             break;
         }
@@ -72,6 +73,26 @@ pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
             broken = run_one(outside, &effect).await.err().or(broken);
         }
     }
+    finish(outside, broken)
+}
+
+/// The same for connected apps, in a run beside the other one. No app waits for another here: what is
+/// taken at once is always for different ones.
+pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    let mut broken = None;
+    for _ in 0..MOST_ROUNDS {
+        let claimed = claim(outside, Lanes::Apps)?;
+        if claimed.is_empty() {
+            break;
+        }
+        let runs = claimed.iter().map(|effect| run_one(outside, effect));
+        let mut faults = join_all(runs).await.into_iter().filter_map(Result::err);
+        broken = faults.next_back().or(broken);
+    }
+    finish(outside, broken)
+}
+
+fn finish(outside: Outside<'_>, broken: Option<DbFault>) -> Result<Timestamp, DbFault> {
     if let Some(fault) = broken {
         return Err(fault);
     }
@@ -100,11 +121,12 @@ pub fn due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     Ok(due.map_or(latest, |due| due.min(latest)))
 }
 
-fn claim(outside: Outside<'_>) -> Result<Vec<ClaimedEffect>, DbFault> {
+fn claim(outside: Outside<'_>, lanes: Lanes) -> Result<Vec<ClaimedEffect>, DbFault> {
     let now = outside.clock.now();
     let mut claimed = Vec::new();
     outside.store.change(&mut |repos| {
-        claimed = repos.effects().claim_due(now, after(now, LEASE), AT_ONCE)?;
+        let until = after(now, LEASE);
+        claimed = repos.effects().claim_due(now, until, AT_ONCE, lanes)?;
         Ok(Ending::Keep)
     })?;
     Ok(claimed)

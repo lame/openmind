@@ -40,6 +40,8 @@ mod apps;
 pub(crate) mod catch_up;
 mod keys;
 
+use catch_up::lane;
+
 /// A page of ours, the same for every provider.
 const RETURN: &str = "/connections/return";
 
@@ -229,12 +231,13 @@ pub(crate) async fn exchange(
 ) -> Result<Said, Stop> {
     let sent: FinishConnection = read(Input::Json(input))?;
     require(ask.actor, &sent.needs())?;
-    let mut apps = Err(DbFault::Unavailable.into());
+    let mut asked = Err(DbFault::Unavailable.into());
     store.look(&mut |repos| {
-        apps = opened(&sent, repos, ask);
+        asked = opened(&sent, repos, ask);
         Ok(())
     })?;
-    let provider = provider_of(&apps?).ok_or(ProblemCode::CodeOver)?;
+    let asked = asked?;
+    let provider = provider_of(&asked).ok_or(ProblemCode::CodeOver)?;
     let ours = registration(provider, ask.secrets).ok_or(ProblemCode::AppNotRegistered)?;
     let code = AppCode {
         registration: ours.clone(),
@@ -242,13 +245,49 @@ pub(crate) async fn exchange(
         verifier: mark(Purpose::OutsideVerifier, &sent.challenge_id, ask),
         return_address: return_address(ask),
     };
-    let granted = outside.sign_in(provider).exchange(&code).await;
-    match granted {
-        Ok(granted) => Ok(Said::Granted(granted)),
+    let sign_in = outside.sign_in(provider);
+    let granted = match sign_in.exchange(&code).await {
+        Ok(granted) => granted,
         // The person can mend this one, by beginning again.
-        Err(fault) if fault.kind == FaultKind::SignIn => Err(ProblemCode::WrongCode.into()),
-        Err(_) => Err(ProblemCode::ServiceUnavailable.into()),
+        Err(fault) if fault.kind == FaultKind::SignIn => return Err(ProblemCode::WrongCode.into()),
+        Err(_) => return Err(ProblemCode::ServiceUnavailable.into()),
+    };
+    let mut of_use = Ok(Vec::new());
+    let mut is_used = true;
+    store.look(&mut |repos| {
+        of_use = allowed(&asked, &granted, repos);
+        is_used = keys::is_used(provider, &granted.account, repos)?;
+        Ok(())
+    })?;
+    if of_use.is_err() && !is_used {
+        let keys = &granted.keys;
+        let key = keys.lasting.as_ref().unwrap_or(&keys.access.key);
+        match sign_in.give_back(key).await {
+            // If it fails, the person still sees the right on the provider's own page.
+            Written::Done(()) | Written::Maybe(_) | Written::Not(_) => {}
+        }
     }
+    of_use?;
+    Ok(Said::Granted(granted))
+}
+
+/// Those of the apps that can be connected with what the person gave.
+fn allowed(
+    asked: &[LinkedApp],
+    granted: &Granted,
+    repos: &dyn Repos,
+) -> Result<Vec<LinkedApp>, Stop> {
+    let is_allowed = |app: &&LinkedApp| app.facts().newest.is_allowed_by(&granted.rights);
+    let apps: Vec<LinkedApp> = asked.iter().filter(is_allowed).copied().collect();
+    if apps.is_empty() {
+        return Err(ProblemCode::RightsNotGiven.into());
+    }
+    // Else two accounts would be filled from one studio, and nobody would look after the first.
+    let is_other = |row: &LinkRow| apps.contains(&row.app) && row.account.id != granted.account.id;
+    if repos.linked().links()?.iter().any(is_other) {
+        return Err(ProblemCode::AlreadyThere.into());
+    }
+    Ok(apps)
 }
 
 /// The row that the account gets. One that was connected before goes on where it stopped.
@@ -258,14 +297,14 @@ fn link_for(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<LinkRow, Stop> {
-    let last = repos.linked().last_link(app)?;
-    let is_same = |row: &LinkRow| row.account.id == granted.account.id;
-    // Else two accounts would be filled from one studio, and nobody would look after the first.
-    let is_taken = |row: &LinkRow| row.state != LinkState::Removed && !is_same(row);
-    if last.as_ref().is_some_and(is_taken) {
-        return Err(ProblemCode::AlreadyThere.into());
+    let version = app.facts().newest.number;
+    let last = repos.linked().link_to(app, &granted.account.id)?;
+    if let Some(last) = last.as_ref().filter(|last| last.version != version)
+        && let Some(newest) = apps::of(app, version)
+    {
+        newest.take_over(last, repos)?;
     }
-    let (id, place) = match last.filter(is_same) {
+    let (id, place) = match last {
         Some(last) => (last.id, last.place),
         None => (ask.new_id::<Connection>()?, None),
     };
@@ -273,7 +312,7 @@ fn link_for(
     Ok(LinkRow {
         id,
         app,
-        version: app.facts().newest.number,
+        version,
         account: granted.account.clone(),
         place,
         sealed: Some(sealed),
@@ -315,15 +354,13 @@ impl Command for FinishConnection {
         let Some(Said::Granted(granted)) = ask.outside else {
             return Err(ProblemCode::ServiceUnavailable.into());
         };
-        let is_allowed = |app: &LinkedApp| app.facts().newest.is_allowed_by(&granted.rights);
-        let apps: Vec<LinkedApp> = asked.into_iter().filter(is_allowed).collect();
-        if apps.is_empty() {
-            return Err(ProblemCode::RightsNotGiven.into());
-        }
+        let apps = allowed(&asked, granted, repos)?;
         for app in &apps {
             let row = link_for(*app, granted, repos, ask)?;
             repos.linked().keep_link(&row, ask.now)?;
             moved(&row, repos, ask)?;
+            // What waits in its lane, such as giving an earlier right back, must not hold it up.
+            repos.effects().hurry_lane(&lane(&row.id), ask.now)?;
         }
         repos.sign_in().use_up(&self.challenge_id, ask.now)?;
         repos.jobs().hurry(JobName::CompareApps, ask.now)?;
@@ -337,7 +374,7 @@ impl Command for DisconnectApp {
         name: "disconnect_app",
         path: "/api/v1/connections/disconnect",
         title: "Disconnect an app",
-        description: "Forgets the keys of a connected app at once, and gives the right back at the provider unless another app still uses the same account. What was written there stays.",
+        description: "Stops at once, gives the right back at the provider unless another app still uses the same account, and then forgets the keys, after two days at the latest. What was written there stays.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -357,20 +394,15 @@ impl Command for DisconnectApp {
         let row = repos.linked().link(&self.connection_id)?;
         let row = row.filter(|row| row.state != LinkState::Removed);
         let mut row = row.ok_or(ProblemCode::NotFound)?;
-        let provider = row.app.facts().provider;
-        let shares = |other: &LinkRow| {
-            other.id != row.id
-                && other.app.facts().provider == provider
-                && other.account.id == row.account.id
-        };
-        let is_shared = repos.linked().links()?.iter().any(shares);
-        let sealed = row.sealed.take();
-        if let Some(sealed) = sealed.filter(|_| !is_shared) {
-            keys::plan_to_give_back(&row, sealed, repos, ask)?;
-        }
         row.state = LinkState::Removed;
         row.trouble = None;
         repos.linked().keep_link(&row, ask.now)?;
+        if keys::is_used(row.app.facts().provider, &row.account, repos)? {
+            row.sealed = None;
+            repos.linked().keep_link(&row, ask.now)?;
+        } else {
+            keys::plan_to_give_back(&row, repos, ask)?;
+        }
         moved(&row, repos, ask)?;
         Ok(Done {})
     }
@@ -389,10 +421,9 @@ pub(crate) async fn carry_out(
     if let Effect::GiveBackAccess {
         connection,
         provider,
-        sealed,
     } = effect
     {
-        return keys::give_back(outside, (connection, *provider), sealed).await;
+        return keys::give_back(outside, (connection, *provider)).await;
     }
     Ok(None)
 }

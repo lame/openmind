@@ -5,7 +5,7 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
-use futures_util::future::join;
+use futures_util::future::join3;
 use jiff::Timestamp;
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
@@ -140,19 +140,37 @@ impl DurableObject for CompanyStore {
             archive: &self.archive,
             trial: &self.trial,
         };
-        // Backups take long. A code to sign in with must not wait for them, nor a free place.
-        let is_over = Cell::new(false);
+        // Backups and connected apps can take long. A code to sign in with must not wait for them, nor
+        // a free place.
+        let still = Cell::new(2_u8);
+        let ends = || still.set(still.get().saturating_sub(1));
         let backups = async {
             let went = backups::run_due(tools, &ask).await;
-            is_over.set(true);
+            ends();
             went
         };
-        let (backups, (jobs, effects)) = join(backups, self.work(store, secrets, &is_over)).await;
+        let apps = async {
+            let went = effects::run_apps(self.outside(store, secrets)).await;
+            ends();
+            went
+        };
+        // The jobs say which app is behind, so they come before the apps.
+        if let Err(fault) = jobs::run_due(store, &ask) {
+            worker::console_error!("jobs: {fault}");
+        }
+        // With nothing to do, the first two are over before the work looks whether they are.
+        let work = self.work(store, secrets, &still);
+        let (backups, apps, (jobs, effects)) = join3(backups, apps, work).await;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
         let mut soonest = Ok(Timestamp::MAX);
-        for (part, went) in [("jobs", jobs), ("effects", effects), ("backups", backups)] {
+        for (part, went) in [
+            ("jobs", jobs),
+            ("effects", effects),
+            ("backups", backups),
+            ("connected apps", apps),
+        ] {
             if let Err(fault) = &went {
                 worker::console_error!("{part}: {fault}");
             }
@@ -187,10 +205,10 @@ impl CompanyStore {
         &self,
         store: &SqlStore<DurableDatabase>,
         secrets: &Secrets,
-        is_over: &Cell<bool>,
+        still: &Cell<u8>,
     ) -> (Went, Went) {
         loop {
-            let is_last = is_over.get();
+            let is_last = still.get() == 0;
             // Jobs first, because what they wish for can then go out at once.
             let jobs = jobs::run_due(
                 store,
@@ -202,7 +220,7 @@ impl CompanyStore {
                 return (jobs, effects);
             }
             for fault in [jobs.err(), effects.err()].into_iter().flatten() {
-                worker::console_error!("while a backup runs: {fault}");
+                worker::console_error!("while longer work runs: {fault}");
             }
             Delay::from(BETWEEN).await;
         }

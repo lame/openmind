@@ -55,5 +55,6 @@ CREATE TABLE calendar_links (
   outside_event TEXT NOT NULL,
   content_hash TEXT NOT NULL,
   ends_at INTEGER NOT NULL,                 -- as it was sent. What is over stays there
+  refused_at INTEGER,                       -- this content was not taken. It is tried again hours later
   PRIMARY KEY (connection_id, session_id)
 ) STRICT, WITHOUT ROWID;

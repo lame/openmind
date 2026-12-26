@@ -9,7 +9,7 @@ use openmind_ports::service::{FaultKind, Resend, SafeCode, Service, ServiceFault
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use super::changed;
+use super::{changed, profile};
 use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
 const CALENDARS: &str = "https://www.googleapis.com/calendar/v3/calendars";
@@ -103,7 +103,7 @@ impl GoogleCalendar {
         let profile = Profile {
             read_kind: kind,
             read_code: reason,
-            ..Profile::of(Service::GoogleCalendar)
+            ..profile(Service::GoogleCalendar)
         };
         Self(ServiceClient::new(outside, profile))
     }

@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Connection, Id, Session};
-use openmind_core::linked::LinkedApp;
+use openmind_core::linked::{LinkState, LinkTrouble, LinkedApp};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::linked::OutsideAccount;
 use openmind_ports::repos::linked::{CalendarLink, CalendarLinkRepo, LinkRow, LinkedRepo};
@@ -23,9 +23,11 @@ fn link(row: &dyn Row) -> Result<LinkRow, DbFault> {
         },
         place: row.maybe_text("outside_place")?,
         sealed: row.maybe_text("credentials_sealed")?,
-        state: chosen(row, "state")?,
+        // A newer program may have written a word that this one does not know. That must not hide
+        // the other apps.
+        state: chosen(row, "state").unwrap_or(LinkState::NeedsSignIn),
         last_ok_at: maybe_time(row, "last_ok_at")?,
-        trouble: maybe_json(row, "last_fault_json")?,
+        trouble: maybe_json(row, "last_fault_json").unwrap_or(Some(LinkTrouble::OurFault)),
     })
 }
 
@@ -56,14 +58,26 @@ impl<S: Sql> LinkedRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
-    fn last_link(&self, app: LinkedApp) -> Result<Option<LinkRow>, DbFault> {
+    fn link_to(&self, app: LinkedApp, account: &str) -> Result<Option<LinkRow>, DbFault> {
         let found = self.0.rows(
-            "SELECT * FROM connections WHERE service = ? AND person_id IS NULL
+            "SELECT * FROM connections
+             WHERE service = ? AND outside_account = ? AND person_id IS NULL
              ORDER BY state = 'removed', rowid DESC LIMIT 1",
-            &[word(&app)?],
+            &[word(&app)?, account.into()],
             link,
         )?;
         Ok(first(found))
+    }
+
+    fn ending_links(&self) -> Result<Vec<LinkRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM connections
+             WHERE service IN (SELECT value FROM json_each(?)) AND person_id IS NULL
+               AND state = 'removed' AND credentials_sealed IS NOT NULL
+             ORDER BY connection_id",
+            &[apps()?],
+            link,
+        )
     }
 
     fn keep_link(&self, row: &LinkRow, now: Timestamp) -> Result<(), DbFault> {
@@ -106,7 +120,7 @@ impl<S: Sql> CalendarLinkRepo for SqlRepos<'_, S> {
         now: Timestamp,
     ) -> Result<Vec<CalendarLink>, DbFault> {
         self.0.rows(
-            "SELECT session_id, outside_event, content_hash, ends_at FROM calendar_links
+            "SELECT session_id, outside_event, content_hash, ends_at, refused_at FROM calendar_links
              WHERE connection_id = ? AND ends_at > ? ORDER BY ends_at, session_id",
             &[id.as_str().into(), at(now)],
             |row| {
@@ -115,6 +129,7 @@ impl<S: Sql> CalendarLinkRepo for SqlRepos<'_, S> {
                     event: row.text("outside_event")?,
                     content_hash: row.text("content_hash")?,
                     ends_at: time(row, "ends_at")?,
+                    refused_at: maybe_time(row, "refused_at")?,
                 })
             },
         )
@@ -123,17 +138,18 @@ impl<S: Sql> CalendarLinkRepo for SqlRepos<'_, S> {
     fn put_in_calendar(&self, id: &Id<Connection>, link: &CalendarLink) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO calendar_links
-               (connection_id, session_id, outside_event, content_hash, ends_at)
-             VALUES (?, ?, ?, ?, ?)
+               (connection_id, session_id, outside_event, content_hash, ends_at, refused_at)
+             VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT (connection_id, session_id) DO UPDATE SET
                outside_event = excluded.outside_event, content_hash = excluded.content_hash,
-               ends_at = excluded.ends_at",
+               ends_at = excluded.ends_at, refused_at = excluded.refused_at",
             &[
                 id.as_str().into(),
                 link.session.as_str().into(),
                 link.event.as_str().into(),
                 link.content_hash.as_str().into(),
                 at(link.ends_at),
+                maybe_at(link.refused_at),
             ],
         )?;
         Ok(())
