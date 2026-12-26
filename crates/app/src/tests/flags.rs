@@ -22,13 +22,13 @@ use crate::flags::asking::{EvaluateFlags, TryFlags};
 use crate::flags::segments::ListFlagSegments;
 
 /// Bo writes and Ana approves. Cy is a visitor, because Cy holds no role.
-struct Site(Office);
+pub struct Site(pub Office);
 
-fn steps(steps: &Value) -> Vec<FlagStep> {
+pub fn steps(steps: &Value) -> Vec<FlagStep> {
     serde_json::from_value(steps.clone()).unwrap()
 }
 
-fn sent<Q: Query>(query: &Q, look: impl FnOnce(Sent<'_>) -> Outcome) -> Outcome {
+pub fn sent<Q: Query>(query: &Q, look: impl FnOnce(Sent<'_>) -> Outcome) -> Outcome {
     look(Sent {
         input: Input::Json(&serde_json::to_string(query).unwrap()),
         idempotency_key: None,
@@ -36,19 +36,19 @@ fn sent<Q: Query>(query: &Q, look: impl FnOnce(Sent<'_>) -> Outcome) -> Outcome 
 }
 
 impl Site {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let site = Self(Office::open());
         assert!(site.0.give(ANA, BO, Role::Marketer, None).is_ok());
         assert!(site.0.act(ANA, &CreateFlag::example()).is_ok());
         site
     }
 
-    fn flag(&self, key: &str) -> FlagInfo {
+    pub fn flag(&self, key: &str) -> FlagInfo {
         let all: Flags = read(self.0.look::<ListFlags>(BO));
         all.items.into_iter().find(|flag| flag.key == key).unwrap()
     }
 
-    fn setting(&self, environment: Environment, changes: &Value) -> SetFlag {
+    pub fn setting(&self, environment: Environment, changes: &Value) -> SetFlag {
         self.setting_of("new-heading", environment, changes)
     }
 
@@ -69,7 +69,7 @@ impl Site {
     }
 
     /// Sets the live one, as Ana.
-    fn set(&self, changes: &Value) {
+    pub fn set(&self, changes: &Value) {
         let done = self.0.act(ANA, &self.setting(Environment::Live, changes));
         assert!(done.is_ok(), "{changes}: {done:?}");
     }
@@ -111,7 +111,7 @@ fn in_segment() -> Value {
     }})
 }
 
-fn everyone(variation: &str) -> Value {
+pub fn everyone(variation: &str) -> Value {
     json!({ "type": "set_otherwise", "serve": { "type": "one", "variation": variation } })
 }
 

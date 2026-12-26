@@ -9,6 +9,7 @@ mod settings;
 mod trial_restore;
 
 use openmind_app::checkout::news;
+use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_contract::problem::ProblemCode;
@@ -86,7 +87,7 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
 /// The rest is the web app, which the platform serves by itself.
 fn is_ours(path: &str) -> bool {
     path == "/mcp"
-        || ["/api/", "/oauth/", FOLDER, news::FOLDER]
+        || ["/api/", "/oauth/", FOLDER, PULLED_AT, news::FOLDER]
             .iter()
             .any(|start| path.starts_with(start))
 }
@@ -128,9 +129,17 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     } else if *method == Method::Options {
         // Only browsers ask first, and each page a few times.
         Some("PUBLIC_LIMIT")
-    } else if [PUBLIC, FOLDER, news::FOLDER, STAYS, LEAVES, FLAGS]
-        .iter()
-        .any(|start| path.starts_with(start))
+    } else if [
+        PUBLIC,
+        FOLDER,
+        PULLED_AT,
+        news::FOLDER,
+        STAYS,
+        LEAVES,
+        FLAGS,
+    ]
+    .iter()
+    .any(|start| path.starts_with(start))
     {
         Some("PUBLIC_LIMIT")
     } else {

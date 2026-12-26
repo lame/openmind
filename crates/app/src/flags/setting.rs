@@ -5,14 +5,16 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::flag::{Environment, FlagStep, Setting, apply, check_setting};
+use openmind_core::id::{Id, Person};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flags::{FlagRow, NewSetting, SettingRow};
 
-use super::{approves, known, makes, note, settings_of, wrong};
+use super::plans::check_alone;
+use super::{FIRST, approves, known, makes, note, setting_of, wrong};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
 
-const MOST_STEPS: usize = 50;
+pub const MOST_STEPS: usize = 50;
 const PAGE: u32 = 50;
 
 /// Turning something off must be quick, so it takes no more than making it.
@@ -21,7 +23,7 @@ fn only_turns_off(steps: &[FlagStep]) -> bool {
 }
 
 /// The setting after these steps, checked against the flag and what it points to.
-fn stepped(
+pub fn stepped(
     flag: &FlagRow,
     row: &SettingRow,
     steps: &[FlagStep],
@@ -29,9 +31,6 @@ fn stepped(
     ask: &Ask<'_>,
 ) -> Result<Setting, Stop> {
     let setting = apply(&row.setting, steps, ask.now).map_err(|_| Refusal::wrong("steps"))?;
-    if setting == row.setting {
-        return Err(Refusal::wrong("steps").into());
-    }
     if only_turns_off(steps) {
         // Whatever is wrong with it by now must not stand in the way.
         return Ok(setting);
@@ -45,6 +44,31 @@ fn stepped(
     }
     form.finish()?;
     Ok(setting)
+}
+
+/// Keeps it as the newest, with why and by whom. The same again changes nothing.
+pub fn change(
+    row: &SettingRow,
+    setting: &Setting,
+    (why, by): (&str, Option<&Id<Person>>),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    // The first time counts even so: until then the flag decides nothing.
+    if *setting == row.setting && row.version > FIRST {
+        return Ok(());
+    }
+    let new = NewSetting {
+        flag: &row.flag,
+        environment: row.environment,
+        setting,
+        version: row.version.saturating_add(1),
+        note: why,
+        by,
+    };
+    repos.flags().add_setting(&new, ask.now)?;
+    note(&row.flag, repos, ask)?;
+    Ok(())
 }
 
 impl Command for SetFlag {
@@ -88,28 +112,24 @@ impl Command for SetFlag {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let flag = repos.flags().flag(&self.key)?;
         let flag = flag.ok_or(ProblemCode::NotFound)?;
-        let mut rows = settings_of(&self.key, repos)?.into_iter();
-        let row = rows.find(|row| row.environment == self.environment);
-        let row = row.ok_or(ProblemCode::NotFound)?;
+        let row = setting_of(&self.key, self.environment, repos)?;
         // The values could have changed since someone looked at what this does.
         if row.version != self.version || flag.version != self.flag_version {
             return Err(ProblemCode::ChangedMeanwhile.into());
+        }
+        if !only_turns_off(&self.steps) {
+            check_alone(&flag, self.environment)?;
         }
         let mut form = Form::default();
         let words = form.maybe_text("note", &self.note, LONGEST_SUMMARY);
         form.check("steps", (1..=MOST_STEPS).contains(&self.steps.len()));
         form.finish()?;
         let setting = stepped(&flag, &row, &self.steps, repos, ask)?;
-        let new = NewSetting {
-            flag: &self.key,
-            environment: self.environment,
-            setting: &setting,
-            version: row.version.saturating_add(1),
-            note: &words,
-            by: Some(ask.person()?),
-        };
-        repos.flags().add_setting(&new, ask.now)?;
-        note(&self.key, repos, ask)
+        if setting == row.setting {
+            return Err(Refusal::wrong("steps").into());
+        }
+        change(&row, &setting, (&words, Some(ask.person()?)), repos, ask)?;
+        Ok(Done {})
     }
 }
 

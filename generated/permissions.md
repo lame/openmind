@@ -200,6 +200,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_segment_keys` | Reads | `CanSomewhere(MarketingEdit)` | ReadPeople | OwnPages |
 | `remove_flag_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
 | `evaluate_flags` | Reads | `Public` | ReadPublic | StudioSites |
+| `list_flag_plans` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `plan_flag_change` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `approve_flag_plan` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `cancel_flag_plan` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `list_flag_triggers` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `remove_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `get_board` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `get_task` | Reads | `CanSomewhere(TasksEdit)` | ReadStudio | OwnPages |
 | `list_closed_tasks` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |

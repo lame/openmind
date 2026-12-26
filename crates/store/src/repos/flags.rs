@@ -24,6 +24,7 @@ fn flag(row: &dyn Row) -> Result<FlagRow, DbFault> {
         value_kind: chosen(row, "value_kind")?,
         variations: json(row, "variations_json")?,
         for_sites: row.int("for_sites")? == 1,
+        two_people: row.int("two_people")? == 1,
         tags: json(row, "tags_json")?,
         keeper: maybe_parsed(row, "keeper_id")?,
         state: chosen(row, "state")?,
@@ -81,12 +82,17 @@ fn only_these(keys: Option<&[String]>) -> Result<SqlValue, DbFault> {
 
 impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
     fn flags(&self) -> Result<Vec<FlagRow>, DbFault> {
-        self.0
-            .rows("SELECT * FROM flags ORDER BY flag_key", &[], flag)
+        self.0.rows(
+            "SELECT f.*, t.flag_key IS NOT NULL AS two_people
+             FROM flags f LEFT JOIN flag_two_people t USING (flag_key) ORDER BY flag_key",
+            &[],
+            flag,
+        )
     }
 
     fn flag(&self, key: &str) -> Result<Option<FlagRow>, DbFault> {
-        let sql = "SELECT * FROM flags WHERE flag_key = ?";
+        let sql = "SELECT f.*, t.flag_key IS NOT NULL AS two_people
+             FROM flags f LEFT JOIN flag_two_people t USING (flag_key) WHERE f.flag_key = ?";
         Ok(first(self.0.rows(sql, &[key.into()], flag)?))
     }
 
@@ -133,6 +139,16 @@ impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(saved(changed))
+    }
+
+    fn set_two_people(&self, flag: &str, needs: bool) -> Result<(), DbFault> {
+        let sql = if needs {
+            "INSERT INTO flag_two_people (flag_key) VALUES (?) ON CONFLICT DO NOTHING"
+        } else {
+            "DELETE FROM flag_two_people WHERE flag_key = ?"
+        };
+        self.0.run(sql, &[flag.into()])?;
+        Ok(())
     }
 
     fn settings(&self, environment: Option<Environment>) -> Result<Vec<SettingRow>, DbFault> {

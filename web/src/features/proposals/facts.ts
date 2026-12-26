@@ -285,6 +285,7 @@ const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   change_flag: forFlags,
   set_flag_state: forFlags,
   set_flag: forFlags,
+  plan_flag_change: forFlags,
   save_flag_segment: forFlags,
   remove_flag_segment: forFlags,
   list_in_segment: forFlags,

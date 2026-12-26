@@ -15,6 +15,7 @@
       "/mcp",
       "/l/*",
       "/u/*",
+      "/t/*",
       "/hooks/*",
       "/oauth/token",
       "/oauth/revoke",

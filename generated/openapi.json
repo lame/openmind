@@ -722,6 +722,19 @@
         ],
         "type": "object"
       },
+      "ApproveFlagPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_plan_id"
+        ],
+        "type": "object"
+      },
       "ApprovePost": {
         "additionalProperties": false,
         "description": "Approves the words as they are, and plans the post.",
@@ -2226,6 +2239,20 @@
         ],
         "type": "object"
       },
+      "CancelFlagPlan": {
+        "additionalProperties": false,
+        "description": "Before it was made. Also takes back an approval.",
+        "properties": {
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_plan_id"
+        ],
+        "type": "object"
+      },
       "CancelForClient": {
         "additionalProperties": false,
         "properties": {
@@ -2867,6 +2894,14 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "two_people": {
+            "default": null,
+            "description": "Whether a change of the live setting needs a second person. Turning it off never does. Left\nout, it stays as it is. Only whoever runs the company ends it.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "variations": {
             "description": "Once the flag was set, more can be added, but none taken away or given another value.",
@@ -5347,6 +5382,27 @@
         ],
         "type": "object"
       },
+      "CreateFlagTrigger": {
+        "additionalProperties": false,
+        "description": "Makes an address that turns a flag on or off when another service calls it.",
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "key": {
+            "type": "string"
+          },
+          "turns_on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "environment",
+          "turns_on"
+        ],
+        "type": "object"
+      },
       "CreateForm": {
         "additionalProperties": false,
         "description": "Makes a form, not yet published and asked of nobody.",
@@ -7440,6 +7496,18 @@
         ],
         "type": "object"
       },
+      "FlagChangePlanned": {
+        "properties": {
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_plan_id"
+        ],
+        "type": "object"
+      },
       "FlagCreated": {
         "properties": {
           "key": {
@@ -7512,6 +7580,10 @@
           "test": {
             "$ref": "#/components/schemas/SettingInfo"
           },
+          "two_people": {
+            "description": "Whether a change of the live setting needs a second person.",
+            "type": "boolean"
+          },
           "value_kind": {
             "$ref": "#/components/schemas/ValueKind"
           },
@@ -7536,6 +7608,7 @@
           "value_kind",
           "variations",
           "for_sites",
+          "two_people",
           "tags",
           "state",
           "created_at",
@@ -7543,6 +7616,114 @@
           "live",
           "test",
           "can_go"
+        ],
+        "type": "object"
+      },
+      "FlagPlanInfo": {
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_by_name": {
+            "description": "Who approved or cancelled it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "flag_plan_id": {
+            "pattern": "^fpl_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "made_at": {
+            "type": "string"
+          },
+          "made_by": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "made_by_name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FlagPlanState"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FlagStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "flag_plan_id",
+          "key",
+          "environment",
+          "steps",
+          "note",
+          "state",
+          "made_by",
+          "made_by_name",
+          "made_at"
+        ],
+        "type": "object"
+      },
+      "FlagPlanState": {
+        "oneOf": [
+          {
+            "enum": [
+              "done",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "asked",
+            "description": "Waits for someone who may approve it.",
+            "type": "string"
+          },
+          {
+            "const": "planned",
+            "description": "Approved, and waits for its time.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "It did not fit any more when its time came, so nothing was changed.",
+            "type": "string"
+          }
+        ]
+      },
+      "FlagPlans": {
+        "properties": {
+          "items": {
+            "description": "Those that wait, and the last 100 others. The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/FlagPlanInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -8010,6 +8191,78 @@
           "variation",
           "value",
           "why"
+        ],
+        "type": "object"
+      },
+      "FlagTriggerInfo": {
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "flag_trigger_id": {
+            "pattern": "^ftr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "made_at": {
+            "type": "string"
+          },
+          "turns_on": {
+            "type": "boolean"
+          },
+          "used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uses": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_trigger_id",
+          "key",
+          "environment",
+          "turns_on",
+          "made_at",
+          "uses"
+        ],
+        "type": "object"
+      },
+      "FlagTriggerMade": {
+        "description": "Shown once. Whoever has the address can use it, so it is kept like a password.",
+        "properties": {
+          "address": {
+            "description": "To be called with POST. What is sent with it does not matter.",
+            "type": "string"
+          },
+          "flag_trigger_id": {
+            "pattern": "^ftr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_trigger_id",
+          "address"
+        ],
+        "type": "object"
+      },
+      "FlagTriggers": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagTriggerInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -13373,6 +13626,44 @@
         ],
         "type": "object"
       },
+      "PlanFlagChange": {
+        "additionalProperties": false,
+        "description": "Writes a change down. It is made once someone who may approved it, and not before its time.",
+        "properties": {
+          "at": {
+            "default": null,
+            "description": "Without it, as soon as it is approved.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "key": {
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Why.",
+            "type": "string"
+          },
+          "steps": {
+            "description": "All of them are made, or none.",
+            "items": {
+              "$ref": "#/components/schemas/FlagStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "environment",
+          "steps"
+        ],
+        "type": "object"
+      },
       "PlanGoal": {
         "additionalProperties": false,
         "properties": {
@@ -14345,6 +14636,11 @@
           {
             "const": "not_live",
             "description": "The studio does not take bookings with Openmind yet, or has paused them.",
+            "type": "string"
+          },
+          {
+            "const": "needs_second_person",
+            "description": "Changes to this flag need a second person: one plans it, another approves.",
             "type": "string"
           },
           {
@@ -15528,6 +15824,19 @@
         "required": [
           "key",
           "version"
+        ],
+        "type": "object"
+      },
+      "RemoveFlagTrigger": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_trigger_id": {
+            "pattern": "^ftr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_trigger_id"
         ],
         "type": "object"
       },
@@ -27288,6 +27597,7 @@
                 "name": "The new heading",
                 "purpose": "release",
                 "tags": [],
+                "two_people": null,
                 "variations": [
                   {
                     "key": "on",
@@ -27537,6 +27847,222 @@
           }
         },
         "summary": "How a flag was set before"
+      }
+    },
+    "/api/v1/flags/plans": {
+      "get": {
+        "description": "The changes to flags that wait for approval or for their time, and the last ones that were made, cancelled or did not fit any more.",
+        "operationId": "list_flag_plans",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagPlans"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Planned changes to flags"
+      }
+    },
+    "/api/v1/flags/plans/approve": {
+      "post": {
+        "description": "Lets a change to a live flag happen: at its time, or right now if it has none or the time has passed. A flag that needs two people takes this only from someone who did not plan it.",
+        "operationId": "approve_flag_plan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_plan_id": "fpl_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ApproveFlagPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Approve a planned change to a flag"
+      }
+    },
+    "/api/v1/flags/plans/cancel": {
+      "post": {
+        "description": "Ends a change before it is made. Whoever planned it can do this until it is approved. After that, and for what others planned, it takes someone who may approve it.",
+        "operationId": "cancel_flag_plan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_plan_id": "fpl_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CancelFlagPlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Cancel a planned change to a flag"
+      }
+    },
+    "/api/v1/flags/plans/create": {
+      "post": {
+        "description": "Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none.",
+        "operationId": "plan_flag_change",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "at": null,
+                "environment": "live",
+                "key": "new-heading",
+                "note": "The new season starts.",
+                "steps": [
+                  {
+                    "type": "turn_on"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PlanFlagChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagChangePlanned"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Plan a change to a flag"
       }
     },
     "/api/v1/flags/segments": {
@@ -27935,6 +28461,147 @@
           }
         },
         "summary": "Archive a feature flag, or bring it back"
+      }
+    },
+    "/api/v1/flags/triggers": {
+      "get": {
+        "description": "The addresses that other services call to turn a flag on or off, with when each was last used. The secret part is not shown again.",
+        "operationId": "list_flag_triggers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTriggers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Addresses that turn flags on or off"
+      }
+    },
+    "/api/v1/flags/triggers/create": {
+      "post": {
+        "description": "For another service, such as one that watches the website: when it calls the address, the flag is turned on or off. The address is shown once and works for whoever has it.",
+        "operationId": "create_flag_trigger",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "environment": "live",
+                "key": "new-heading",
+                "turns_on": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlagTrigger"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTriggerMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make an address that turns a flag on or off"
+      }
+    },
+    "/api/v1/flags/triggers/remove": {
+      "post": {
+        "description": "The address stops working at once. A service that still calls it changes nothing any more.",
+        "operationId": "remove_flag_trigger",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_trigger_id": "ftr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveFlagTrigger"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End an address that turns a flag on or off"
       }
     },
     "/api/v1/flags/try": {

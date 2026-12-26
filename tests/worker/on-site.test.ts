@@ -8,6 +8,7 @@ const WEBSITE = 'https://www.example.com';
 const ELSEWHERE = 'https://elsewhere.example';
 let siteId = '';
 let cookie = '';
+let pulledAt = '';
 
 beforeAll(async () => {
   mkdirSync('.wrangler/tmp/email', { recursive: true });
@@ -19,6 +20,13 @@ beforeAll(async () => {
     allows: { sign_in: true, payment: false },
   });
   siteId = textAt(site, 'site_id');
+  const flag = { key: 'help', name: 'Help', purpose: 'kill_switch', value_kind: 'switch' };
+  await owner.post('/api/v1/flags/create', { ...flag, for_sites: true });
+  const live = { key: 'help', environment: 'live' };
+  const on = { ...live, steps: [{ type: 'turn_on' }], version: 1, flag_version: 1 };
+  await owner.post('/api/v1/flags/set', on);
+  const trigger = await owner.post('/api/v1/flags/triggers/create', { ...live, turns_on: false });
+  pulledAt = new URL(textAt(trigger, 'address')).pathname;
 });
 afterAll(() => server.close());
 
@@ -164,4 +172,18 @@ it('keeps the sign-in in a cookie where the website is under the same name as we
   const out = await at(`${session}/end`, {}, kept);
   expect(out.headers.get('Set-Cookie')).toMatch(/^__Host-openmind-site-sit_\w{26}=; .*Max-Age=0$/);
   expect((await at(`${session}/renew`, {}, kept)).status).toBe(401);
+});
+
+it('turns a flag off for a service that calls its address, and not for one that only looks', async () => {
+  const given = async () => {
+    const answer = await call(ELSEWHERE, '/api/v1/flags/evaluate?visitor=v&flags=help');
+    return answer.json();
+  };
+  const variation = (key: string) => ({ flags: { help: { variation: key } } });
+  expect((await server.fetch(pulledAt)).status).toBe(404);
+  expect(await given()).toMatchObject(variation('on'));
+  expect((await server.fetch(pulledAt, { method: 'POST' })).ok).toBe(true);
+  expect(await given()).toMatchObject(variation('off'));
+  const guessed = await server.fetch('/t/guessed', { method: 'POST' });
+  expect(guessed.status).toBe(404);
 });

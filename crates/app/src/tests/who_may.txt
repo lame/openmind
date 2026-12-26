@@ -254,6 +254,8 @@ people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Markete
 sign-in: usual
 agents: with EditSite
   change_flag *
+  plan_flag_change *
+  cancel_flag_plan *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -288,6 +290,8 @@ agents: with ReadStudio
   list_flags
   get_flag_history
   list_flag_segments
+  list_flag_plans
+  list_flag_triggers
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
 sign-in: usual
@@ -302,6 +306,9 @@ agents: with Draft
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
 agents: never
+  approve_flag_plan *
+  create_flag_trigger *
+  remove_flag_trigger *
   freeze_membership *
   unfreeze_membership *
   end_membership *

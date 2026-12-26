@@ -2300,6 +2300,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/flags/plans": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Planned changes to flags
+         * @description The changes to flags that wait for approval or for their time, and the last ones that were made, cancelled or did not fit any more.
+         */
+        readonly get: operations["list_flag_plans"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/plans/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a planned change to a flag
+         * @description Lets a change to a live flag happen: at its time, or right now if it has none or the time has passed. A flag that needs two people takes this only from someone who did not plan it.
+         */
+        readonly post: operations["approve_flag_plan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/plans/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel a planned change to a flag
+         * @description Ends a change before it is made. Whoever planned it can do this until it is approved. After that, and for what others planned, it takes someone who may approve it.
+         */
+        readonly post: operations["cancel_flag_plan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/plans/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Plan a change to a flag
+         * @description Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none.
+         */
+        readonly post: operations["plan_flag_change"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/flags/segments": {
         readonly parameters: {
             readonly query?: never;
@@ -2434,6 +2514,66 @@ export interface paths {
          * @description Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived. One that points to what is not there any more comes back only after it was set anew.
          */
         readonly post: operations["set_flag_state"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/triggers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Addresses that turn flags on or off
+         * @description The addresses that other services call to turn a flag on or off, with when each was last used. The secret part is not shown again.
+         */
+        readonly get: operations["list_flag_triggers"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/triggers/create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make an address that turns a flag on or off
+         * @description For another service, such as one that watches the website: when it calls the address, the flag is turned on or off. The address is shown once and works for whoever has it.
+         */
+        readonly post: operations["create_flag_trigger"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/triggers/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End an address that turns a flag on or off
+         * @description The address stops working at once. A service that still calls it changes nothing any more.
+         */
+        readonly post: operations["remove_flag_trigger"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7444,6 +7584,9 @@ export interface components {
             readonly expires_at: string;
             readonly request_id: string;
         };
+        readonly ApproveFlagPlan: {
+            readonly flag_plan_id: string;
+        };
         /** @description Approves the words as they are, and plans the post. */
         readonly ApprovePost: {
             readonly post_id: string;
@@ -7929,6 +8072,10 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Before it was made. Also takes back an approval. */
+        readonly CancelFlagPlan: {
+            readonly flag_plan_id: string;
+        };
         readonly CancelForClient: {
             readonly booking_id: string;
             /**
@@ -8143,6 +8290,12 @@ export interface components {
             readonly purpose: components["schemas"]["Purpose"];
             /** @default [] */
             readonly tags: readonly string[];
+            /**
+             * @description Whether a change of the live setting needs a second person. Turning it off never does. Left
+             *     out, it stays as it is. Only whoever runs the company ends it.
+             * @default null
+             */
+            readonly two_people: boolean | null;
             /** @description Once the flag was set, more can be added, but none taken away or given another value. */
             readonly variations: readonly components["schemas"]["Variation"][];
             /** Format: uint32 */
@@ -8936,6 +9089,12 @@ export interface components {
              */
             readonly variations: readonly components["schemas"]["Variation"][];
         };
+        /** @description Makes an address that turns a flag on or off when another service calls it. */
+        readonly CreateFlagTrigger: {
+            readonly environment: components["schemas"]["Environment"];
+            readonly key: string;
+            readonly turns_on: boolean;
+        };
         /** @description Makes a form, not yet published and asked of nobody. */
         readonly CreateForm: {
             readonly content: components["schemas"]["FormBody"];
@@ -9549,6 +9708,9 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly FlagChangePlanned: {
+            readonly flag_plan_id: string;
+        };
         readonly FlagCreated: {
             readonly key: string;
         };
@@ -9574,6 +9736,8 @@ export interface components {
             readonly state: components["schemas"]["FlagState"];
             readonly tags: readonly string[];
             readonly test: components["schemas"]["SettingInfo"];
+            /** @description Whether a change of the live setting needs a second person. */
+            readonly two_people: boolean;
             readonly value_kind: components["schemas"]["ValueKind"];
             readonly variations: readonly components["schemas"]["Variation"][];
             /**
@@ -9582,6 +9746,26 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly FlagPlanInfo: {
+            readonly at?: string | null;
+            /** @description Who approved or cancelled it. */
+            readonly decided_by_name?: string | null;
+            readonly ended_at?: string | null;
+            readonly environment: components["schemas"]["Environment"];
+            readonly flag_plan_id: string;
+            readonly key: string;
+            readonly made_at: string;
+            readonly made_by: string;
+            readonly made_by_name: string;
+            readonly note: string;
+            readonly state: components["schemas"]["FlagPlanState"];
+            readonly steps: readonly components["schemas"]["FlagStep"][];
+        };
+        readonly FlagPlans: {
+            /** @description Those that wait, and the last 100 others. The newest first. */
+            readonly items: readonly components["schemas"]["FlagPlanInfo"][];
+        };
+        readonly FlagPlanState: ("done" | "cancelled") | "asked" | "planned" | "failed";
         readonly FlagReason: {
             /** @constant */
             readonly type: "off";
@@ -9704,6 +9888,25 @@ export interface components {
             readonly value: unknown;
             readonly variation: string;
             readonly why: components["schemas"]["FlagReason"];
+        };
+        readonly FlagTriggerInfo: {
+            readonly environment: components["schemas"]["Environment"];
+            readonly flag_trigger_id: string;
+            readonly key: string;
+            readonly made_at: string;
+            readonly turns_on: boolean;
+            readonly used_at?: string | null;
+            /** Format: uint32 */
+            readonly uses: number;
+        };
+        /** @description Shown once. Whoever has the address can use it, so it is kept like a password. */
+        readonly FlagTriggerMade: {
+            /** @description To be called with POST. What is sent with it does not matter. */
+            readonly address: string;
+            readonly flag_trigger_id: string;
+        };
+        readonly FlagTriggers: {
+            readonly items: readonly components["schemas"]["FlagTriggerInfo"][];
         };
         readonly FlagValue: {
             readonly value: unknown;
@@ -11196,6 +11399,23 @@ export interface components {
             /** @description On the studio's clock, such as `09:30`. */
             readonly time: string;
         };
+        /** @description Writes a change down. It is made once someone who may approved it, and not before its time. */
+        readonly PlanFlagChange: {
+            /**
+             * @description Without it, as soon as it is approved.
+             * @default null
+             */
+            readonly at: string | null;
+            readonly environment: components["schemas"]["Environment"];
+            readonly key: string;
+            /**
+             * @description Why.
+             * @default
+             */
+            readonly note: string;
+            /** @description All of them are made, or none. */
+            readonly steps: readonly components["schemas"]["FlagStep"][];
+        };
         readonly PlanGoal: {
             readonly measure: components["schemas"]["PlanMeasure"];
             /** Format: uint32 */
@@ -11408,7 +11628,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -11742,6 +11962,9 @@ export interface components {
             readonly key: string;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly RemoveFlagTrigger: {
+            readonly flag_trigger_id: string;
         };
         readonly RemoveGuardian: {
             readonly dependent_id: string;
@@ -18068,6 +18291,7 @@ export interface operations {
                  *       "name": "The new heading",
                  *       "purpose": "release",
                  *       "tags": [],
+                 *       "two_people": null,
                  *       "variations": [
                  *         {
                  *           "key": "on",
@@ -18211,6 +18435,168 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["FlagHistory"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_flag_plans: {
+        readonly parameters: {
+            readonly query?: {
+                readonly key?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagPlans"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly approve_flag_plan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_plan_id": "fpl_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApproveFlagPlan"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly cancel_flag_plan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_plan_id": "fpl_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CancelFlagPlan"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly plan_flag_change: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "at": null,
+                 *       "environment": "live",
+                 *       "key": "new-heading",
+                 *       "note": "The new season starts.",
+                 *       "steps": [
+                 *         {
+                 *           "type": "turn_on"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PlanFlagChange"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagChangePlanned"];
                 };
             };
             /** @description A problem */
@@ -18509,6 +18895,119 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetFlagState"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_flag_triggers: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagTriggers"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly create_flag_trigger: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "environment": "live",
+                 *       "key": "new-heading",
+                 *       "turns_on": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CreateFlagTrigger"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagTriggerMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_flag_trigger: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_trigger_id": "ftr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveFlagTrigger"];
             };
         };
         readonly responses: {

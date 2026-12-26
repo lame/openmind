@@ -12,6 +12,8 @@ export const flagsPage = both(
         variations: 'Variation',
         value: 'Value',
         for_sites: 'Web pages may ask for it',
+        two_people: 'Live changes need two people',
+        at: 'When',
         keeper_id: 'Whom to ask about it',
         environment: 'Where',
         state: 'What becomes of it',
@@ -70,7 +72,14 @@ export const flagsPage = both(
         gradual: 'More and more people, step by step',
       },
       /** What a field without a value means. */
-      whenNothing: { attribute: 'Each one alone', until: 'No end', held_at: 'No', place: 'Last' },
+      whenNothing: {
+        attribute: 'Each one alone',
+        until: 'No end',
+        held_at: 'No',
+        place: 'Last',
+        two_people: 'As it is',
+        at: 'Once it is approved',
+      },
       words: {
         environment: { live: 'On the live site', test: 'In the test environment' },
         purpose: {
@@ -121,6 +130,8 @@ export const flagsPage = both(
         variations: 'Variación',
         value: 'Valor',
         for_sites: 'Las páginas web pueden pedirlo',
+        two_people: 'Los cambios publicados necesitan dos personas',
+        at: 'Cuándo',
         keeper_id: 'A quién preguntar',
         environment: 'Dónde',
         state: 'Qué pasa con él',
@@ -183,6 +194,8 @@ export const flagsPage = both(
         until: 'Sin fin',
         held_at: 'No',
         place: 'Al final',
+        two_people: 'Como está',
+        at: 'Cuando se apruebe',
       },
       words: {
         environment: { live: 'En el sitio publicado', test: 'En el entorno de prueba' },

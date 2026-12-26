@@ -8,7 +8,7 @@ use openmind_contract::flags::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::flag::{
     Environment, Purpose, Setting, ValueKind, Variation, check_setting, check_variations,
 };
@@ -25,8 +25,10 @@ use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
 
 pub mod asking;
 mod known;
+pub mod plans;
 pub mod segments;
 pub mod setting;
+pub mod triggers;
 
 const MOST_TAGS: usize = 20;
 const LONGEST_TAG: usize = 40;
@@ -75,6 +77,12 @@ fn settings_of(flag: &str, repos: &dyn Repos) -> Result<Vec<SettingRow>, DbFault
     let mut rows = repos.flags().settings(None)?;
     rows.retain(|row| row.flag == flag);
     Ok(rows)
+}
+
+fn setting_of(flag: &str, environment: Environment, repos: &dyn Repos) -> Result<SettingRow, Stop> {
+    let mut rows = settings_of(flag, repos)?.into_iter();
+    let row = rows.find(|row| row.environment == environment);
+    row.ok_or_else(|| ProblemCode::NotFound.into())
 }
 
 fn wrong(fields: &[&'static str]) -> Result<(), Refusal> {
@@ -128,6 +136,7 @@ fn info(flag: FlagRow, live: SettingRow, test: SettingRow, now: Timestamp) -> Fl
         value_kind: flag.value_kind,
         variations: flag.variations,
         for_sites: flag.for_sites,
+        two_people: flag.two_people,
         tags: flag.tags,
         keeper_id: flag.keeper,
         state: flag.state,
@@ -298,6 +307,7 @@ impl Command for CreateFlag {
             value_kind: self.value_kind,
             variations,
             for_sites: self.for_sites,
+            two_people: false,
             tags: described.tags,
             keeper: Some(ask.person()?.clone()),
             state: FlagState::Active,
@@ -355,6 +365,16 @@ fn check_used(row: &FlagRow, new: &[Variation], repos: &dyn Repos) -> Result<(),
     Ok(())
 }
 
+/// Whoever could end it alone would not need a second person.
+fn two_people(asked: Option<bool>, row: &FlagRow, ask: &Ask<'_>) -> Result<bool, Stop> {
+    let now = asked.unwrap_or(row.two_people);
+    let runs_it = Need::Can(Permission::CompanyEdit, Scope::Company);
+    if row.two_people && !now && ask.actor.meets(&runs_it).is_err() {
+        return Err(ProblemCode::NotAllowed.into());
+    }
+    Ok(now)
+}
+
 impl Command for ChangeFlag {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -376,6 +396,7 @@ impl Command for ChangeFlag {
             variations: switch(),
             tags: Vec::new(),
             keeper_id: None,
+            two_people: None,
             version: 1,
         }
     }
@@ -400,6 +421,7 @@ impl Command for ChangeFlag {
         }
         let described = described(form, &said)?;
         check_used(&row, &self.variations, repos)?;
+        let two_people = two_people(self.two_people, &row, ask)?;
         let row = FlagRow {
             name: described.name,
             description: described.description,
@@ -410,6 +432,7 @@ impl Command for ChangeFlag {
             ..row
         };
         kept(repos.flags().change_flag(&row)?)?;
+        repos.flags().set_two_people(&row.key, two_people)?;
         note(&row.key, repos, ask)
     }
 }
@@ -446,8 +469,8 @@ impl Command for SetFlagState {
             if needed.contains(&self.key) {
                 return Err(ProblemCode::InUse.into());
             }
-        } else if row.state == FlagState::Archived && !still_fits(&row, repos)? {
-            return Err(ProblemCode::WrongMoment.into());
+        } else if row.state == FlagState::Archived {
+            check_comes_back(&row, repos)?;
         }
         row.state = self.state;
         row.for_sites = self.for_sites;
@@ -465,6 +488,20 @@ fn needed(flags: &[FlagRow], settings: &[SettingRow]) -> BTreeSet<String> {
     let settings = settings.iter().filter(|row| !archived.contains(&row.flag));
     let needs = settings.flat_map(|row| &row.setting.needs);
     needs.map(|need| need.flag.clone()).collect()
+}
+
+/// One that is on would decide again at once, so a flag that needs two people is turned off first.
+fn check_comes_back(row: &FlagRow, repos: &dyn Repos) -> Result<(), Stop> {
+    if !still_fits(row, repos)? {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    if setting_of(&row.key, Environment::Live, repos)?
+        .setting
+        .is_on
+    {
+        plans::check_alone(row, Environment::Live)?;
+    }
+    Ok(())
 }
 
 /// While a flag was archived, what it points to may have gone, or come to need the flag itself.

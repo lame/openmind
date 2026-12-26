@@ -1,0 +1,276 @@
+//! Changes to a flag that wait for a time, for approval, or for both.
+
+use jiff::{SignedDuration, Timestamp};
+use openmind_contract::flags::{
+    ApproveFlagPlan, CancelFlagPlan, FlagChangePlanned, FlagPlanState, FlagPlans, PlanFlagChange,
+};
+use openmind_contract::me::Done;
+use openmind_contract::problem::ProblemCode;
+use openmind_core::access::{Actor, ApiScope, Need};
+use openmind_core::flag::{Environment, FlagStep, Variation};
+use openmind_core::id::{Id, Person};
+use openmind_core::sign_in::after;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::flag_plans::PlanRow;
+use openmind_ports::repos::flags::FlagRow;
+use openmind_ports::repos::jobs::JobName;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use super::setting::{MOST_STEPS, change, stepped};
+use super::{approves, makes, setting_of};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::form::{Form, LONGEST_SUMMARY};
+
+/// Of all flags together.
+const MOST_WAITING: u32 = 200;
+/// Those that are over, in a list.
+const OVER: u32 = 100;
+const HOUR: SignedDuration = SignedDuration::from_hours(1);
+
+/// Whether what people saw when they planned it is still what the variations give.
+fn same_values(then: &[Variation], flag: &FlagRow) -> bool {
+    then.iter().all(|before| {
+        let mut now = flag.variations.iter();
+        now.any(|now| now.key == before.key && now.value == before.value)
+    })
+}
+
+/// Makes the change. Nothing is written when it is refused.
+fn make(plan: &PlanRow, by: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let flag = repos.flags().flag(&plan.flag)?;
+    let flag = flag.ok_or(ProblemCode::NotFound)?;
+    if !same_values(&plan.variations, &flag) {
+        return Err(ProblemCode::ChangedMeanwhile.into());
+    }
+    let row = setting_of(&plan.flag, plan.environment, repos)?;
+    let setting = stepped(&flag, &row, &plan.steps, repos, ask)?;
+    change(&row, &setting, (&plan.note, Some(by)), repos, ask)
+}
+
+/// Makes those whose time has come, and answers when to come back.
+pub fn make_due(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    for plan in repos.flag_plans().due(ask.now)? {
+        let by = plan.decided_by.as_ref().unwrap_or(&plan.made_by);
+        // One that does not fit any more must not stop the others.
+        let state = match make(&plan, by, repos, ask) {
+            Ok(()) => FlagPlanState::Done,
+            Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => FlagPlanState::Failed,
+            Err(Stop::Db(fault)) => return Err(fault),
+        };
+        repos.flag_plans().end(&plan.id, state, None, ask.now)?;
+    }
+    let hour = after(ask.now, HOUR);
+    Ok(repos
+        .flag_plans()
+        .next_due()?
+        .map_or(hour, |due| due.min(hour)))
+}
+
+impl Command for PlanFlagChange {
+    type Done = FlagChangePlanned;
+    const FACTS: Facts = Facts {
+        name: "plan_flag_change",
+        path: "/api/v1/flags/plans/create",
+        title: "Plan a change to a flag",
+        description: "Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditSite),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            key: "new-heading".to_owned(),
+            environment: Environment::Live,
+            steps: vec![FlagStep::TurnOn],
+            note: "The new season starts.".to_owned(),
+            at: None,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        makes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagChangePlanned, Stop> {
+        let flag = repos.flags().flag(&self.key)?;
+        let flag = flag.ok_or(ProblemCode::NotFound)?;
+        let is_live = self.environment == Environment::Live;
+        let mut form = Form::default();
+        let note = form.maybe_text("note", &self.note, LONGEST_SUMMARY);
+        form.check("steps", (1..=MOST_STEPS).contains(&self.steps.len()));
+        form.check("at", self.at.map_or(is_live, |at| at > ask.now));
+        form.finish()?;
+        if repos.flag_plans().waiting()? >= MOST_WAITING {
+            return Err(ProblemCode::WrongMoment.into());
+        }
+        let row = setting_of(&self.key, self.environment, repos)?;
+        stepped(&flag, &row, &self.steps, repos, ask)?;
+        let plan = PlanRow {
+            id: ask.new_id()?,
+            flag: flag.key,
+            environment: self.environment,
+            steps: self.steps.clone(),
+            variations: flag.variations,
+            note,
+            due_at: self.at,
+            state: if is_live {
+                FlagPlanState::Asked
+            } else {
+                FlagPlanState::Planned
+            },
+            made_by: ask.person()?.clone(),
+            made_at: ask.now,
+            decided_by: None,
+        };
+        repos.flag_plans().add(&plan)?;
+        if let Some(at) = self.at.filter(|_| !is_live) {
+            repos.jobs().wake(JobName::ChangeFlags, at)?;
+        }
+        Ok(FlagChangePlanned {
+            flag_plan_id: plan.id,
+        })
+    }
+}
+
+impl Command for ApproveFlagPlan {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "approve_flag_plan",
+        path: "/api/v1/flags/plans/approve",
+        title: "Approve a planned change to a flag",
+        description: "Lets a change to a live flag happen: at its time, or right now if it has none or the time has passed. A flag that needs two people takes this only from someone who did not plan it.",
+        from: CalledFrom::OwnPages,
+        // A proposal of it would not say what it approves. An agent proposes `set_flag`.
+        scope: None,
+    };
+    const RISK: Risk = Risk::ReachesPeople;
+
+    fn example() -> Self {
+        Self {
+            flag_plan_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        approves()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let plan = repos.flag_plans().plan(&self.flag_plan_id)?;
+        let plan = plan.ok_or(ProblemCode::NotFound)?;
+        if plan.state != FlagPlanState::Asked {
+            return Err(ProblemCode::WrongMoment.into());
+        }
+        let flag = repos.flags().flag(&plan.flag)?;
+        let flag = flag.ok_or(ProblemCode::NotFound)?;
+        let by = ask.person()?;
+        if flag.two_people && plan.made_by == *by {
+            return Err(ProblemCode::NeedsSecondPerson.into());
+        }
+        if let Some(due) = plan.due_at.filter(|due| *due > ask.now) {
+            repos.flag_plans().approve(&plan.id, by)?;
+            repos.jobs().wake(JobName::ChangeFlags, due)?;
+        } else {
+            make(&plan, by, repos, ask)?;
+            let done = FlagPlanState::Done;
+            repos.flag_plans().end(&plan.id, done, Some(by), ask.now)?;
+        }
+        Ok(Done {})
+    }
+}
+
+/// Whoever planned it takes it back until it is approved. Afterwards others count on it.
+fn check_may_cancel(plan: &PlanRow, ask: &Ask<'_>) -> Result<(), Stop> {
+    let waits_for_approval = plan.state == FlagPlanState::Asked;
+    let is_test = plan.environment == Environment::Test;
+    if is_test || waits_for_approval && plan.made_by == *ask.person()? {
+        return Ok(());
+    }
+    if ask.actor.meets(&approves()).is_err() {
+        return Err(ProblemCode::NotAllowed.into());
+    }
+    if matches!(ask.actor, Actor::Agent { .. }) {
+        return Err(ProblemCode::NeedsPerson.into());
+    }
+    Ok(())
+}
+
+impl Command for CancelFlagPlan {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "cancel_flag_plan",
+        path: "/api/v1/flags/plans/cancel",
+        title: "Cancel a planned change to a flag",
+        description: "Ends a change before it is made. Whoever planned it can do this until it is approved. After that, and for what others planned, it takes someone who may approve it.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::EditSite),
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self {
+            flag_plan_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        makes()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let plan = repos.flag_plans().plan(&self.flag_plan_id)?;
+        let plan = plan.ok_or(ProblemCode::NotFound)?;
+        if !matches!(plan.state, FlagPlanState::Asked | FlagPlanState::Planned) {
+            return Err(ProblemCode::WrongMoment.into());
+        }
+        check_may_cancel(&plan, ask)?;
+        let by = Some(ask.person()?);
+        let cancelled = FlagPlanState::Cancelled;
+        repos.flag_plans().end(&plan.id, cancelled, by, ask.now)?;
+        Ok(Done {})
+    }
+}
+
+/// Of one flag, or of all.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListFlagPlans {
+    #[serde(default)]
+    pub key: Option<String>,
+}
+
+impl Query for ListFlagPlans {
+    type Answer = FlagPlans;
+    const FACTS: Facts = Facts {
+        name: "list_flag_plans",
+        path: "/api/v1/flags/plans",
+        title: "Planned changes to flags",
+        description: "The changes to flags that wait for approval or for their time, and the last ones that were made, cancelled or did not fit any more.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadStudio),
+    };
+
+    fn example() -> Self {
+        Self { key: None }
+    }
+
+    fn needs(&self) -> Need {
+        makes()
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<FlagPlans, Stop> {
+        let items = repos.flag_plans().plans(self.key.as_deref(), OVER)?;
+        Ok(FlagPlans { items })
+    }
+}
+
+/// A live flag that needs two people is changed by a plan that another one approves.
+pub fn check_alone(flag: &FlagRow, environment: Environment) -> Result<(), Refusal> {
+    if flag.two_people && environment == Environment::Live {
+        return Err(ProblemCode::NeedsSecondPerson.into());
+    }
+    Ok(())
+}

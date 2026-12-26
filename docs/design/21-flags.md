@@ -65,16 +65,32 @@ A change is a list of steps, with the versions of the setting and of the flag th
 | A segment | `marketing.edit`, and `marketing.approve` once a live flag uses it | Proposes it |
 | Try it for a client, by their id | also `people.view` | The same |
 
+| Plan a change, and take back one's own before it is approved | `marketing.edit` | Does it alone |
+| Approve a planned change of `live` | `marketing.approve` | Never: it proposes the change itself |
+| Say that a flag needs two people | `marketing.edit` | Does it alone |
+| Say that it does not any more | `company.edit` | Does it alone |
+| An address that turns a flag on or off | `marketing.approve` | Never |
+
 A new flag decides nothing until someone sets it, so making one never changes a page. Once it was set in either environment, its variations keep their values and none can be taken away, only added. So the history tells what people saw. One that another flag needs stays too. A flag that an active one needs can't be archived, and a segment in use can't be removed. An archived flag can still be set, so that it lets go of a segment or fits again before it comes back.
 
 **Limits**, because each page view reads them: 300 flags in use, 40 kB for the values of a flag, 100 kB for a setting or a segment, 100,000 names in a segment, 5 patterns in a question, and 20 flags or segments one behind the other. Of a list that is known of a visitor the first 100 count.
 `can_go` says that a flag was for a while only and everyone has had the same for a week. Then the code can go on without it.
 
+## Changes that wait
+
+A change can be written down now and made later (`plan_flag_change`): at a time, or as soon as someone approves it. It holds steps, not a finished setting, so two planned changes can both be made. In `live` a plan does nothing until someone who may approve it does. One whose time has passed by then is made at once. In `test` it needs a time and no approval.
+
+When its time comes, a timed job (`ChangeFlags`) makes the steps on whatever is set then, all or none, and checks the result as if someone pressed the button. A plan that does not fit any more, because a rule is gone or a value is not what was seen, changes nothing and shows as `failed`. The history names who approved it.
+
+**Two people.** A flag can ask for a second person (`two_people`). Then its `live` setting changes only by a plan that someone other than its maker approved. Three things stay possible for one person: turning it off, because that must be quick, setting it in `test`, and changing a segment that it uses. An archived flag that is on does not come back before it is turned off, because it would decide again at once.
+
+**Addresses for other services** (`create_flag_trigger`). A service that watches a website calls `POST /t/<secret>`, and the flag is turned off, or on. The secret is shown once, and only its hash is kept. The address keeps working when whoever made it has left, until someone ends it. Opening it in a browser does nothing. An address can turn a flag that needs two people off, but never on. The history shows the address, because no person did it.
+
 ## Order of work
 
 1. **Flags**: all of the above. Built.
-2. **Safe releases**: changes planned for a time, changes that a second person approves, a release that goes back by itself when a measure gets worse, plans of steps to use again, and addresses that turn a flag on or off when another service calls them.
-3. **Tests on a flag**: goals of our own (a count, an amount, several steps in a row), measures that must not get worse, groups kept out of every test, tests that exclude each other, a check that the shares came out as planned, a second way to judge (fixed or sequential, with corrections for many comparisons), less noise from what was known before, results by attribute, and export.
+2. **Safe releases**: changes planned for a time, changes that a second person approves, and addresses that turn a flag on or off when another service calls them. Built.
+3. **Tests on a flag**: goals of our own (a count, an amount, several steps in a row), a release that goes back by itself when a measure gets worse, groups kept out of every test, tests that exclude each other, a check that the shares came out as planned, a second way to judge (fixed or sequential, with corrections for many comparisons), less noise from what was known before, results by attribute, and export.
 4. **Screens** in the marketing hub, and the packages for sites of [section 19](19-site-interface.md), with an answer kept for the next page and a rule set for servers.
 
 ## What is left out, and why

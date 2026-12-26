@@ -17,6 +17,8 @@ pub struct FlagRow {
     pub value_kind: ValueKind,
     pub variations: Vec<Variation>,
     pub for_sites: bool,
+    /// A change of the live setting needs a second person. Turning it off never does.
+    pub two_people: bool,
     pub tags: Vec<String>,
     pub keeper: Option<Id<Person>>,
     pub state: FlagState,
@@ -71,9 +73,10 @@ pub trait FlagRepo {
     fn flags(&self) -> Result<Vec<FlagRow>, DbFault>;
     fn flag(&self, key: &str) -> Result<Option<FlagRow>, DbFault>;
     fn add_flag(&self, flag: &FlagRow) -> Result<(), DbFault>;
-    /// Everything but its key and kind. Writes only if the version is still that of the row, and
-    /// adds one to it.
+    /// Everything but its key, its kind and whether it needs two people. Writes only if the version
+    /// is still that of the row, and adds one to it.
     fn change_flag(&self, flag: &FlagRow) -> Result<Saved, DbFault>;
+    fn set_two_people(&self, flag: &str, needs: bool) -> Result<(), DbFault>;
 
     /// The newest of each flag, of one environment or of all.
     fn settings(&self, environment: Option<Environment>) -> Result<Vec<SettingRow>, DbFault>;

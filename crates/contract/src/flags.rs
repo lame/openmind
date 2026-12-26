@@ -6,10 +6,12 @@ use jiff::Timestamp;
 use openmind_core::flag::{
     Environment, FlagStep, Purpose, SegmentRule, Setting, ValueKind, Variation,
 };
-use openmind_core::id::{Id, Person};
+use openmind_core::id::{FlagPlan, FlagTrigger, Id, Person};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::sign_in::Token;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -63,6 +65,10 @@ pub struct ChangeFlag {
     /// Whom to ask about it.
     #[serde(default)]
     pub keeper_id: Option<Id<Person>>,
+    /// Whether a change of the live setting needs a second person. Turning it off never does. Left
+    /// out, it stays as it is. Only whoever runs the company ends it.
+    #[serde(default)]
+    pub two_people: Option<bool>,
     pub version: u32,
 }
 
@@ -106,6 +112,8 @@ pub struct FlagInfo {
     pub value_kind: ValueKind,
     pub variations: Vec<Variation>,
     pub for_sites: bool,
+    /// Whether a change of the live setting needs a second person.
+    pub two_people: bool,
     pub tags: Vec<String>,
     pub keeper_id: Option<Id<Person>>,
     pub state: FlagState,
@@ -296,4 +304,120 @@ pub struct SegmentKey {
     pub is_in: bool,
     #[schemars(with = "Option<String>")]
     pub until: Option<Timestamp>,
+}
+
+/// Writes a change down. It is made once someone who may approved it, and not before its time.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PlanFlagChange {
+    pub key: String,
+    pub environment: Environment,
+    /// All of them are made, or none.
+    pub steps: Vec<FlagStep>,
+    /// Why.
+    #[serde(default)]
+    pub note: String,
+    /// Without it, as soon as it is approved.
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub at: Option<Timestamp>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagChangePlanned {
+    pub flag_plan_id: Id<FlagPlan>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ApproveFlagPlan {
+    pub flag_plan_id: Id<FlagPlan>,
+}
+
+/// Before it was made. Also takes back an approval.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CancelFlagPlan {
+    pub flag_plan_id: Id<FlagPlan>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FlagPlanState {
+    /// Waits for someone who may approve it.
+    Asked,
+    /// Approved, and waits for its time.
+    Planned,
+    Done,
+    /// It did not fit any more when its time came, so nothing was changed.
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagPlans {
+    /// Those that wait, and the last 100 others. The newest first.
+    pub items: Vec<FlagPlanInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagPlanInfo {
+    pub flag_plan_id: Id<FlagPlan>,
+    pub key: String,
+    pub environment: Environment,
+    pub steps: Vec<FlagStep>,
+    pub note: String,
+    #[schemars(with = "Option<String>")]
+    pub at: Option<Timestamp>,
+    pub state: FlagPlanState,
+    pub made_by: Id<Person>,
+    pub made_by_name: String,
+    #[schemars(with = "String")]
+    pub made_at: Timestamp,
+    /// Who approved or cancelled it.
+    pub decided_by_name: Option<String>,
+    #[schemars(with = "Option<String>")]
+    pub ended_at: Option<Timestamp>,
+}
+
+/// Makes an address that turns a flag on or off when another service calls it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateFlagTrigger {
+    pub key: String,
+    pub environment: Environment,
+    pub turns_on: bool,
+}
+
+/// Shown once. Whoever has the address can use it, so it is kept like a password.
+#[derive(Clone, Debug, Serialize, JsonSchema)]
+pub struct FlagTriggerMade {
+    pub flag_trigger_id: Id<FlagTrigger>,
+    /// To be called with POST. What is sent with it does not matter.
+    #[schemars(with = "String")]
+    pub address: Token,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveFlagTrigger {
+    pub flag_trigger_id: Id<FlagTrigger>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagTriggers {
+    pub items: Vec<FlagTriggerInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagTriggerInfo {
+    pub flag_trigger_id: Id<FlagTrigger>,
+    pub key: String,
+    pub environment: Environment,
+    pub turns_on: bool,
+    #[schemars(with = "String")]
+    pub made_at: Timestamp,
+    #[schemars(with = "Option<String>")]
+    pub used_at: Option<Timestamp>,
+    pub uses: u32,
 }
