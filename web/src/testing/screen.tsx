@@ -53,6 +53,7 @@ const device: Platform = {
   kept: keeper(),
   leave: () => undefined,
   timeZone: 'America/New_York',
+  now: () => new Date('2027-01-05T14:00:00Z'),
 };
 
 export function keeper(): Platform['kept'] {

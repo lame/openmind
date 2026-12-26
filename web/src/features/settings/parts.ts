@@ -1,0 +1,12 @@
+import { can, type Me } from '../../parts/me.ts';
+
+const PARTS = [
+  { to: '/settings/company', name: 'company', needs: 'company.edit' },
+  { to: '/settings/studios', name: 'studios', needs: 'offer.edit' },
+  { to: '/settings/offer', name: 'offer', needs: 'offer.edit' },
+  { to: '/settings/team', name: 'team', needs: 'roles.edit' },
+] as const;
+
+/** The parts of the settings that this person may change. */
+export const settingsFor = (me: Me | null | undefined) =>
+  PARTS.filter(({ needs }) => can(me, needs));

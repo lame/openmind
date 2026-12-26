@@ -29,6 +29,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sessions` | Reads | `SignedIn` | only a person | OwnPages |
 | `end_session` | Access | `SignedIn` | only a person | OwnPages |
 | `sign_out` | Change | `SignedIn` | only a person | StudioSites |
+| `get_company` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `change_company` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |

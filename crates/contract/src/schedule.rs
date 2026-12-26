@@ -26,12 +26,12 @@ pub struct GetSchedule {
 pub struct Schedule {
     /// The studio's clock, which `day` and `time` are of.
     pub time_zone: String,
-    pub items: Vec<SessionInfo>,
+    pub items: Vec<PublicSession>,
 }
 
 /// One time as everyone sees it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct SessionInfo {
+pub struct PublicSession {
     pub session_id: Id<Session>,
     pub service_id: Id<Service>,
     pub when: When,

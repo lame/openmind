@@ -580,6 +580,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/company": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The company
+         * @description The company's name, default language and look, with the version that its next change needs.
+         */
+        readonly get: operations["get_company"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/company/change": {
         readonly parameters: {
             readonly query?: never;
@@ -2932,6 +2952,17 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @description What the company says about itself, for whoever may change it. */
+        readonly CompanyInfo: {
+            readonly brand: components["schemas"]["Brand"];
+            readonly default_language: string;
+            readonly name: string;
+            /**
+             * Format: uint32
+             * @description To send with the next change.
+             */
+            readonly version: number;
+        };
         readonly ConfirmAuthenticator: {
             /** @description The six digits the app shows now, as proof that it works. */
             readonly code: string;
@@ -3915,6 +3946,18 @@ export interface components {
             /** @description To enter at the service as the place where people come back. */
             readonly return_address: string;
         };
+        /** @description One time as everyone sees it. */
+        readonly PublicSession: {
+            /** @description Shown, so nobody comes for nothing. */
+            readonly cancelled: boolean;
+            /** @description Missing while nobody was chosen, or when they do not want to be public. */
+            readonly instructor_id?: string | null;
+            readonly online: boolean;
+            readonly room?: string | null;
+            readonly service_id: string;
+            readonly session_id: string;
+            readonly when: components["schemas"]["When"];
+        };
         /**
          * @description For the day the phone is lost. They are shown once, and each works once. Empty if the person has
          *     some already, from another second factor.
@@ -4004,7 +4047,7 @@ export interface components {
             readonly version: number;
         };
         readonly Schedule: {
-            readonly items: readonly components["schemas"]["SessionInfo2"][];
+            readonly items: readonly components["schemas"]["PublicSession"][];
             /** @description The studio's clock, which `day` and `time` are of. */
             readonly time_zone: string;
         };
@@ -4124,18 +4167,6 @@ export interface components {
             readonly last_seen_at: string;
             readonly proof: components["schemas"]["Proof"];
             readonly session_id: string;
-        };
-        /** @description One time as everyone sees it. */
-        readonly SessionInfo2: {
-            /** @description Shown, so nobody comes for nothing. */
-            readonly cancelled: boolean;
-            /** @description Missing while nobody was chosen, or when they do not want to be public. */
-            readonly instructor_id?: string | null;
-            readonly online: boolean;
-            readonly room?: string | null;
-            readonly service_id: string;
-            readonly session_id: string;
-            readonly when: components["schemas"]["When"];
         };
         readonly Sessions: {
             readonly items: readonly components["schemas"]["SessionInfo"][];
@@ -5555,6 +5586,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_company: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CompanyInfo"];
                 };
             };
             /** @description A problem */

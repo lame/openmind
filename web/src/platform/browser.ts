@@ -83,5 +83,7 @@ export const browser: Platform = {
   leave: (address) => {
     window.location.assign(address);
   },
+  // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in
+  now: () => new Date(),
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 };

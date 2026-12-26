@@ -9,6 +9,7 @@ export interface Platform {
   /** Goes to a page of another site. */
   readonly leave: (address: string) => void;
   readonly timeZone: string;
+  readonly now: () => Date;
 }
 
 export interface Passkeys {

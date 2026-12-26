@@ -1,0 +1,112 @@
+import { type ReactNode, useState } from 'react';
+import type { ActInput, ActPath } from '../api/client.ts';
+import { useAct } from '../api/hooks.ts';
+import type { Typed } from '../domain/typed.ts';
+import { useMessages } from '../i18n/context.ts';
+import { Button, Dialog } from '../ui/page.tsx';
+import { Failed, Form } from './form.tsx';
+
+/** A form that is one action, and nothing more. */
+export function ActForm<Path extends ActPath>({
+  path,
+  read,
+  submit,
+  onDone,
+  more,
+  children,
+}: {
+  path: Path;
+  read: (typed: Typed) => ActInput<Path>;
+  submit?: string;
+  onDone?: () => void;
+  more?: ReactNode;
+  children: ReactNode;
+}) {
+  const messages = useMessages();
+  const acting = useAct(path);
+  const send = async (input: ActInput<Path>) => {
+    const outcome = await acting.act(input);
+    if (outcome.type === 'ok') {
+      onDone?.();
+    }
+  };
+  return (
+    <Form
+      acting={acting}
+      submit={submit ?? messages.save}
+      onSend={(typed) => void send(read(typed))}
+      more={more}
+    >
+      {children}
+    </Form>
+  );
+}
+
+/** A button that is one action. */
+export function ActButton<Path extends ActPath>({
+  path,
+  input,
+  onDone,
+  children,
+}: {
+  path: Path;
+  input: ActInput<Path>;
+  onDone?: () => void;
+  children: ReactNode;
+}) {
+  const acting = useAct(path);
+  const send = async () => {
+    const outcome = await acting.act(input);
+    if (outcome.type === 'ok') {
+      onDone?.();
+    }
+  };
+  return (
+    <>
+      <Button quiet busy={acting.busy} onPress={() => void send()}>
+        {children}
+      </Button>
+      <Failed failure={acting.failure} />
+    </>
+  );
+}
+
+/** A button that opens a form over the page. */
+export function OpenForm({
+  label,
+  title = label,
+  children,
+}: {
+  label: string;
+  title?: string;
+  /** Gets how to close it, and a button that does. */
+  children: (close: () => void, cancel: ReactNode) => ReactNode;
+}) {
+  const messages = useMessages();
+  const [isOpen, setIsOpen] = useState(false);
+  const close = () => {
+    setIsOpen(false);
+  };
+  const cancel = (
+    <Button quiet onPress={close}>
+      {messages.cancel}
+    </Button>
+  );
+  return (
+    <>
+      <Button
+        quiet
+        onPress={() => {
+          setIsOpen(true);
+        }}
+      >
+        {label}
+      </Button>
+      {isOpen && (
+        <Dialog title={title} onClose={close}>
+          {children(close, cancel)}
+        </Dialog>
+      )}
+    </>
+  );
+}

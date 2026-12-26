@@ -104,7 +104,7 @@ Public pages (schedule, class, course, instructor, video) get their title, descr
 
 ## Look, language, access
 
-- Tokens for colour, space and type, light and dark. A company sets a brand colour and logo; the app works out readable pairs and refuses a combination under a contrast of 4.5 to 1.
+- Tokens for colour, space and type, light and dark. A company sets a brand colour and logo; the app keeps a colour that reads at 4.5 to 1 on our paper, and otherwise takes the nearest shade that does.
 - English and Spanish from the start. A missing text fails the type check. Dates and money use `Intl` with the studio's zone, and say the zone when it differs from the device's.
 - WCAG 2.2 AA is the target. Automatic checks run on every page test, and each milestone has a pass by keyboard and by screen reader.
 

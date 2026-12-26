@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
+import { bay, office, tuesday } from '../../testing/harbour-week.ts';
 import { alertText, harbour, LOST, open, press, refused } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
@@ -35,4 +36,45 @@ it('can try again after a lost connection', async () => {
 it('says that an address leads nowhere', async () => {
   open('/no-such-page', {});
   expect(await screen.findByRole('link', { name: 'Go to the start' })).toBeTruthy();
+});
+
+const { studio } = bay;
+const { session_id, service_id, when } = tuesday;
+const openClass = {
+  session_id,
+  service_id,
+  when,
+  minutes: 60,
+  room: 'Blue room',
+  instructor_id: 'per_2',
+  online: false,
+  cancelled: false,
+};
+const week = {
+  '/api/v1/studios': { items: [studio] },
+  '/api/v1/services': office['/api/v1/services'],
+  '/api/v1/instructors': {
+    items: [{ person_id: 'per_2', copy: { en: { name: 'Bo', summary: '', description: '' } } }],
+  },
+  '/api/v1/schedule': { items: [openClass], time_zone: studio.time_zone },
+};
+
+it('shows the week to everyone, and the one after it', async () => {
+  const later = `/api/v1/schedule?studio_id=stu_1&from=2027-01-11&to=2027-01-17`;
+  open('/', { ...week, [later]: { items: [], time_zone: studio.time_zone } });
+  expect(await screen.findByText('Bo')).toBeTruthy();
+  expect(screen.getByText(/9:30\sAM Slow Flow/)).toBeTruthy();
+  await press('Later week');
+  expect(await screen.findByText('Nothing is planned this week.')).toBeTruthy();
+});
+
+it('says whose clock the times are on, for a reader far away', async () => {
+  open('/?day=2027-01-06', week, { timeZone: 'Europe/Madrid' });
+  expect(await screen.findByText('Times are in America/New_York.')).toBeTruthy();
+});
+
+it('shows no timetable where only private sessions are booked', async () => {
+  open('/', { ...week, '/api/v1/studios': { items: [{ ...studio, style: 'private' }] } });
+  expect(await screen.findByRole('heading', { name: 'Harbour Yoga' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Later week' })).toBeNull();
 });

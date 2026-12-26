@@ -1,9 +1,18 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import style from './page.module.css';
 
-export function Page({ title, children }: { title?: string; children: ReactNode }) {
+export function Page({
+  title,
+  wide = false,
+  children,
+}: {
+  title?: string;
+  /** For what has columns. Text is easier to read in a narrow page. */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <main className={style['page']}>
+    <main className={style[wide ? 'wide' : 'page']}>
       {title !== undefined && <h1 className={style['title']}>{title}</h1>}
       {children}
     </main>
@@ -17,19 +26,6 @@ export function Section({ title, children }: { title: string; children: ReactNod
       <h2 id={id}>{title}</h2>
       {children}
     </section>
-  );
-}
-
-export function Facts({ facts }: { facts: readonly (readonly [name: string, value: string])[] }) {
-  return (
-    <dl className={style['facts']}>
-      {facts.map(([name, value]) => (
-        <div key={name} className={style['fact']}>
-          <dt>{name}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 
@@ -59,6 +55,15 @@ export function Button({ onPress, quiet = false, busy = false, children }: Butto
     >
       {children}
     </button>
+  );
+}
+
+/** Links to the parts of one page. */
+export function Tabs({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nav className={style['tabs']} aria-label={label}>
+      {children}
+    </nav>
   );
 }
 

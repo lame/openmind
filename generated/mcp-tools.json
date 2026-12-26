@@ -110,6 +110,59 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
+    "description": "The company's name, default language and look, with the version that its next change needs.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "title": "GetCompany",
+      "type": "object"
+    },
+    "name": "get_company",
+    "outputSchema": {
+      "description": "What the company says about itself, for whoever may change it.",
+      "properties": {
+        "brand": {
+          "description": "How the company looks. Everything may be missing: the app has its own look.",
+          "properties": {
+            "color": {
+              "description": "The main colour, such as `#336699`.",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "default_language": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "description": "To send with the next change.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "default_language",
+        "brand",
+        "version"
+      ],
+      "title": "CompanyInfo",
+      "type": "object"
+    },
+    "title": "The company"
+  },
+  {
+    "annotations": {
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
     "description": "The levels a client can have, the lowest first.",
     "inputSchema": {
       "additionalProperties": false,

@@ -1194,6 +1194,33 @@
         ],
         "type": "object"
       },
+      "CompanyInfo": {
+        "description": "What the company says about itself, for whoever may change it.",
+        "properties": {
+          "brand": {
+            "$ref": "#/components/schemas/Brand"
+          },
+          "default_language": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "default_language",
+          "brand",
+          "version"
+        ],
+        "type": "object"
+      },
       "ConfirmAuthenticator": {
         "additionalProperties": false,
         "properties": {
@@ -4818,6 +4845,51 @@
         ],
         "type": "object"
       },
+      "PublicSession": {
+        "description": "One time as everyone sees it.",
+        "properties": {
+          "cancelled": {
+            "description": "Shown, so nobody comes for nothing.",
+            "type": "boolean"
+          },
+          "instructor_id": {
+            "description": "Missing while nobody was chosen, or when they do not want to be public.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "room": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "session_id",
+          "service_id",
+          "when",
+          "online",
+          "cancelled"
+        ],
+        "type": "object"
+      },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
         "properties": {
@@ -5134,7 +5206,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/SessionInfo2"
+              "$ref": "#/components/schemas/PublicSession"
             },
             "type": "array"
           },
@@ -5574,51 +5646,6 @@
           "created_at",
           "last_seen_at",
           "current"
-        ],
-        "type": "object"
-      },
-      "SessionInfo2": {
-        "description": "One time as everyone sees it.",
-        "properties": {
-          "cancelled": {
-            "description": "Shown, so nobody comes for nothing.",
-            "type": "boolean"
-          },
-          "instructor_id": {
-            "description": "Missing while nobody was chosen, or when they do not want to be public.",
-            "pattern": "^per_[0-9a-z]{26}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "online": {
-            "type": "boolean"
-          },
-          "room": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "service_id": {
-            "pattern": "^svc_[0-9a-z]{26}$",
-            "type": "string"
-          },
-          "session_id": {
-            "pattern": "^ses_[0-9a-z]{26}$",
-            "type": "string"
-          },
-          "when": {
-            "$ref": "#/components/schemas/When"
-          }
-        },
-        "required": [
-          "session_id",
-          "service_id",
-          "when",
-          "online",
-          "cancelled"
         ],
         "type": "object"
       },
@@ -8107,6 +8134,35 @@
           }
         },
         "summary": "Rename a level"
+      }
+    },
+    "/api/v1/company": {
+      "get": {
+        "description": "The company's name, default language and look, with the version that its next change needs.",
+        "operationId": "get_company",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The company"
       }
     },
     "/api/v1/company/change": {

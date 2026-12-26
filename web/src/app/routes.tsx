@@ -3,15 +3,19 @@ import {
   createRoute,
   createRouter,
   Link,
+  lazyRouteComponent,
+  Outlet,
   type RouterHistory,
   useNavigate,
 } from '@tanstack/react-router';
+import { isDay } from '../domain/days.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
 import { SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
+import type { Place } from '../parts/week-of-studio.tsx';
 import { Page } from '../ui/page.tsx';
 import { Shell } from './shell.tsx';
 
@@ -26,7 +30,105 @@ function NotHere() {
   );
 }
 
-const home = createRoute({ getParentRoute: () => root, path: '/', component: HomePage });
+const text = (value: unknown): string =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
+/** Which studio and week, for the calendar and the page for everyone. */
+const readPlace = (search: Record<string, unknown>): Place => {
+  const [studio, day] = [text(search['studio']), text(search['day'])];
+  return { ...(studio !== '' && { studio }), ...(isDay(day) && { day }) };
+};
+
+const home = createRoute({
+  getParentRoute: () => root,
+  path: '/',
+  validateSearch: readPlace,
+  component: function HomeRoute() {
+    const navigate = useNavigate();
+    return (
+      <HomePage
+        place={home.useSearch()}
+        onGo={(place) => void navigate({ to: '/', search: place })}
+      />
+    );
+  },
+});
+
+// What only staff open is loaded only then.
+const Calendar = lazyRouteComponent(
+  () => import('../features/calendar/calendar-page.tsx'),
+  'CalendarPage',
+);
+const calendar = createRoute({
+  getParentRoute: () => root,
+  path: '/calendar',
+  validateSearch: readPlace,
+  component: function CalendarRoute() {
+    const navigate = useNavigate();
+    return (
+      <Calendar
+        place={calendar.useSearch()}
+        onGo={(place) => void navigate({ to: '/calendar', search: place })}
+      />
+    );
+  },
+});
+
+const Settings = lazyRouteComponent(
+  () => import('../features/settings/settings-page.tsx'),
+  'SettingsPage',
+);
+const settings = createRoute({
+  getParentRoute: () => root,
+  path: '/settings',
+  component: () => (
+    <Settings>
+      <Outlet />
+    </Settings>
+  ),
+});
+const settingsParts = [
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/',
+    component: lazyRouteComponent(
+      () => import('../features/settings/settings-page.tsx'),
+      'FirstSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/company',
+    component: lazyRouteComponent(
+      () => import('../features/settings/company-settings.tsx'),
+      'CompanySettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/studios',
+    component: lazyRouteComponent(
+      () => import('../features/settings/studio-settings.tsx'),
+      'StudioSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/offer',
+    component: lazyRouteComponent(
+      () => import('../features/settings/offer-settings.tsx'),
+      'OfferSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/team',
+    component: lazyRouteComponent(
+      () => import('../features/settings/team-settings.tsx'),
+      'TeamSettings',
+    ),
+  }),
+] as const;
 
 const setUp = createRoute({
   getParentRoute: () => root,
@@ -50,9 +152,6 @@ const signIn = createRoute({
     );
   },
 });
-
-const text = (value: unknown): string =>
-  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
 const signInReturn = createRoute({
   getParentRoute: () => root,
@@ -79,7 +178,15 @@ const account = createRoute({
   },
 });
 
-const routeTree = root.addChildren([home, setUp, signIn, signInReturn, account]);
+const routeTree = root.addChildren([
+  home,
+  calendar,
+  settings.addChildren(settingsParts),
+  setUp,
+  signIn,
+  signInReturn,
+  account,
+]);
 
 export const makeRouter = (history: RouterHistory) =>
   createRouter({

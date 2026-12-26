@@ -1,6 +1,6 @@
 //! Who the company is.
 
-use openmind_contract::company::{ChangeCompany, CompanyChanged};
+use openmind_contract::company::{ChangeCompany, CompanyChanged, CompanyInfo};
 use openmind_contract::instance::{API, Brand, Instance};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
@@ -52,6 +52,40 @@ impl Query for GetInstance {
             brand: company.brand,
             api: API,
             features: Vec::new(),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetCompany {}
+
+impl Query for GetCompany {
+    type Answer = CompanyInfo;
+    const FACTS: Facts = Facts {
+        name: "get_company",
+        path: "/api/v1/company",
+        title: "The company",
+        description: "The company's name, default language and look, with the version that its next change needs.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadStudio),
+    };
+
+    fn example() -> Self {
+        Self {}
+    }
+
+    fn needs(&self) -> Need {
+        Need::Can(Permission::CompanyEdit, Scope::Company)
+    }
+
+    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<CompanyInfo, Stop> {
+        let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
+        Ok(CompanyInfo {
+            name: company.name,
+            default_language: company.default_locale.as_str().to_owned(),
+            brand: company.brand,
+            version: company.version,
         })
     }
 }

@@ -48,7 +48,7 @@ use openmind_ports::repos::Store;
 use schemars::JsonSchema;
 
 use crate::action::{Ask, Command, Facts, Query, SessionChange};
-use crate::company::GetInstance;
+use crate::company::{GetCompany, GetInstance};
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
@@ -109,6 +109,7 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<ListSessions>();
     visitor.command::<EndSession>();
     visitor.command::<SignOut>();
+    visitor.query::<GetCompany>();
     visitor.command::<ChangeCompany>();
     visitor.query::<ListSignInProviders>();
     visitor.command::<SetSignInProvider>();

@@ -1,7 +1,9 @@
 import { account } from './texts/account.ts';
 import { general } from './texts/general.ts';
 import { problems, wrongFields } from './texts/problems.ts';
+import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
+import { settings } from './texts/settings.ts';
 import { signIn } from './texts/sign-in.ts';
 
 export type AppLanguage = 'en' | 'es';
@@ -13,6 +15,8 @@ const inOne = (language: AppLanguage) => ({
   signInPage: signIn[language],
   setUpPage: setUp[language],
   accountPage: account[language],
+  schedulePage: schedule[language],
+  settingsPage: settings[language],
 });
 
 export type Messages = ReturnType<typeof inOne>;

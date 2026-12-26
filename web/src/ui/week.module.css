@@ -1,0 +1,88 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: var(--gap);
+}
+
+.head h2 {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.week {
+  display: grid;
+  gap: var(--gap);
+}
+
+.day h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.day ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: 0.1rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+
+button.card {
+  cursor: pointer;
+}
+
+button.card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.off {
+  composes: card;
+  border-inline-start-color: var(--quiet);
+  color: var(--quiet);
+}
+
+.off strong {
+  text-decoration: line-through;
+}
+
+.card span {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.empty {
+  margin: 0;
+  color: var(--quiet);
+}
+
+.week[hidden],
+.wide[hidden] {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .wide {
+    composes: week;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}

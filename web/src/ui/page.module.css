@@ -4,32 +4,16 @@
   padding: calc(var(--gap) * 3) var(--gap);
 }
 
+.wide {
+  composes: page;
+  max-width: 90rem;
+}
+
 .title {
   margin: 0 0 var(--gap);
   font-size: clamp(1.75rem, 1.2rem + 2.5vw, 2.5rem);
   line-height: 1.15;
   text-wrap: balance;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.5rem calc(var(--gap) * 1.5);
-  margin: 0;
-  padding-top: var(--gap);
-  border-top: 1px solid var(--line);
-}
-
-.fact {
-  display: contents;
-}
-
-.facts dt {
-  color: var(--quiet);
-}
-
-.facts dd {
-  margin: 0;
 }
 
 .button {
@@ -70,6 +54,26 @@
   font-size: 1.2rem;
 }
 
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.tabs a[aria-current="page"] {
+  border-bottom: 3px solid var(--accent);
+  font-weight: 600;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -95,6 +99,10 @@
   gap: 0.5rem 1rem;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--line);
+}
+
+.item p {
+  margin: 0;
 }
 
 .note {
