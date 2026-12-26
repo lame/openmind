@@ -14,41 +14,108 @@ use crate::actions::{Answer, Failed, Input, Outcome, Sent};
 const SHORTEST_KEY: usize = 16;
 const LONGEST_KEY: usize = 128;
 
+// There are over a hundred actions, and what is generic is compiled again for each of them. So the
+// generic parts only read and write JSON, and leave the steps to parts that exist once.
+
 /// Answers a question.
 pub fn answer<Q: Query>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> Outcome {
+    let query = read::<Q>(sent.input);
+    look(store, ask, &|repos| {
+        let query = query.as_ref().map_err(|code| Stop::from(*code))?;
+        match repos {
+            None => allow(ask.actor, &Q::FACTS, &query.needs()).map(|()| String::new()),
+            Some(repos) => json(&query.run(repos, ask)?),
+        }
+    })
+}
+
+type LookWork<'a> = dyn Fn(Option<&dyn Repos>) -> Result<String, Stop> + 'a;
+type ChangeWork<'a> = dyn Fn(&dyn Repos) -> Result<Answer, Stop> + 'a;
+
+/// Asks `work` first without the data, whether it is allowed.
+fn look(store: &dyn Store, ask: &Ask<'_>, work: &LookWork<'_>) -> Outcome {
     let ask_it = || {
-        let query: Q = read(sent.input)?;
-        allow(ask.actor, &Q::FACTS, &query.needs())?;
+        work(None)?;
         let mut answer = Err(DbFault::Unavailable.into());
         store.look(&mut |repos| {
-            answer = query.run(repos, ask);
+            answer = work(Some(repos));
             Ok(())
         })?;
         Ok(Answer {
-            body: json(&answer?)?,
+            body: answer?,
             session: SessionChange::None,
         })
     };
     ask_it().map_err(|stop| failed(stop, ask))
 }
 
+/// A command that was read, without its type.
+trait Ready {
+    fn about(&self) -> About;
+    fn needs(&self) -> Need;
+    /// What was understood, as JSON.
+    fn understood(&self) -> Result<String, Stop>;
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop>;
+}
+
+struct About {
+    facts: Facts,
+    risk: Risk,
+    is_secret: bool,
+}
+
+impl<C: Command> Ready for C {
+    fn about(&self) -> About {
+        About {
+            facts: C::FACTS,
+            risk: C::RISK,
+            is_secret: C::SHOWN_ONCE,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Command::needs(self)
+    }
+
+    fn understood(&self) -> Result<String, Stop> {
+        json(self)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop> {
+        let done = Command::run(self, repos, ask)?;
+        Ok(Answer {
+            body: json(&done)?,
+            session: C::session(&done),
+        })
+    }
+}
+
 /// Runs a command once for each idempotency key, however often it is sent.
 pub fn execute<C: Command>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> Outcome {
+    match read_command::<C>(sent.input) {
+        Ok(command) => execute_ready(&command, store, ask, sent.idempotency_key),
+        Err(code) => Err(failed(code.into(), ask)),
+    }
+}
+
+fn execute_ready(
+    command: &dyn Ready,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    key: Option<&str>,
+) -> Outcome {
     let run_it = || {
-        let command: C = read(sent.input)?;
-        let once = Once::of(&command, ask, sent.idempotency_key)?;
-        change(store, Ending::Keep, |repos| {
-            if let Some(answer) = once.answer_from_before(repos)? {
+        let once = Once::of(command, ask, key)?;
+        change(store, Ending::Keep, &|repos| {
+            if let Some(body) = once.answer_from_before(repos)? {
                 return Ok(Answer {
-                    body: answer,
+                    body,
                     session: SessionChange::None,
                 });
             }
-            let done = permitted(&command, repos, ask)?;
-            let body = json(&done)?;
-            once.keep(repos, &body, ask)?;
-            let session = C::session(&done);
-            Ok(Answer { body, session })
+            let answer = permitted(command, repos, ask)?;
+            once.keep(repos, &answer.body, ask)?;
+            Ok(answer)
         })
     };
     run_it().map_err(|stop| failed(stop, ask))
@@ -56,16 +123,20 @@ pub fn execute<C: Command>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> 
 
 /// What the command would answer. Nothing is kept, and the same rules and permissions apply.
 pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Outcome {
-    let try_it = || {
-        let command: C = read(Input::Json(input))?;
-        change(store, Ending::Undo, |repos| {
-            Ok(Answer {
-                body: json(&permitted(&command, repos, ask)?)?,
-                session: SessionChange::None,
-            })
+    match read_command::<C>(Input::Json(input)) {
+        Ok(command) => preview_ready(&command, store, ask),
+        Err(code) => Err(failed(code.into(), ask)),
+    }
+}
+
+fn preview_ready(command: &dyn Ready, store: &dyn Store, ask: &Ask<'_>) -> Outcome {
+    let tried = change(store, Ending::Undo, &|repos| {
+        Ok(Answer {
+            session: SessionChange::None,
+            ..permitted(command, repos, ask)?
         })
-    };
-    try_it().map_err(|stop| failed(stop, ask))
+    });
+    tried.map_err(|stop| failed(stop, ask))
 }
 
 /// What one command of several did.
@@ -81,23 +152,22 @@ pub struct Stepped {
 
 /// Runs a command inside a transaction that others share. It keeps no receipt of its own.
 pub fn step<C: Command>(repos: &dyn Repos, ask: &Ask<'_>, input: &str) -> Result<Stepped, Stop> {
-    let command: C = read(Input::Json(input))?;
+    step_ready(&read_command::<C>(Input::Json(input))?, repos, ask)
+}
+
+fn step_ready(command: &dyn Ready, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Stepped, Stop> {
     Ok(Stepped {
-        answer: json(&permitted(&command, repos, ask)?)?,
-        understood: json(&command)?,
-        needs_person: reaches_people::<C>() || command.needs().asks_for_a_sign_in(),
+        answer: permitted(command, repos, ask)?.body,
+        understood: command.understood()?,
+        needs_person: reaches_people(&command.about()) || command.needs().asks_for_a_sign_in(),
     })
 }
 
-fn reaches_people<C: Command>() -> bool {
-    C::RISK >= Risk::ReachesPeople
+fn reaches_people(about: &About) -> bool {
+    about.risk >= Risk::ReachesPeople
 }
 
-fn change(
-    store: &dyn Store,
-    ending: Ending,
-    work: impl Fn(&dyn Repos) -> Result<Answer, Stop>,
-) -> Result<Answer, Stop> {
+fn change(store: &dyn Store, ending: Ending, work: &ChangeWork<'_>) -> Result<Answer, Stop> {
     let mut answer = Err(DbFault::Unavailable.into());
     store.change(&mut |repos| {
         answer = work(repos);
@@ -110,9 +180,10 @@ fn change(
     answer
 }
 
-fn permitted<C: Command>(command: &C, repos: &dyn Repos, ask: &Ask<'_>) -> Result<C::Done, Stop> {
-    allow(ask.actor, &C::FACTS, &command.needs())?;
-    if matches!(ask.actor, Actor::Agent { .. }) && reaches_people::<C>() {
+fn permitted(command: &dyn Ready, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop> {
+    let about = command.about();
+    allow(ask.actor, &about.facts, &command.needs())?;
+    if matches!(ask.actor, Actor::Agent { .. }) && reaches_people(&about) {
         // It can propose it, for a person to look at.
         return Err(ProblemCode::NeedsPerson.into());
     }
@@ -158,7 +229,7 @@ struct Once {
 }
 
 impl Once {
-    fn of<C: Command>(command: &C, ask: &Ask<'_>, key: Option<&str>) -> Result<Self, Stop> {
+    fn of(command: &dyn Ready, ask: &Ask<'_>, key: Option<&str>) -> Result<Self, Stop> {
         let key = key
             .filter(|key| (SHORTEST_KEY..=LONGEST_KEY).contains(&key.len()) && key.is_ascii())
             .ok_or(ProblemCode::NeedsIdempotencyKey)?;
@@ -167,15 +238,16 @@ impl Once {
             Actor::Person { id, .. } => Some(id.as_str()),
             Actor::Agent { grant, .. } => Some(grant.as_str()),
         };
+        let about = command.about();
         Ok(Self {
-            command: C::FACTS.name,
+            command: about.facts.name,
             // Of what was understood, not of the text, so spaces do not make it another request.
             // With a key, because it may hold a password.
             request_hash: ask
                 .secrets
                 .root
-                .mark_text(Purpose::Request, &json(command)?),
-            is_secret: C::SHOWN_ONCE,
+                .mark_text(Purpose::Request, &command.understood()?),
+            is_secret: about.is_secret,
             key: actor.map(|actor| ReceiptKey {
                 actor: actor.to_owned(),
                 idempotency_key: key.to_owned(),
@@ -215,12 +287,21 @@ impl Once {
 }
 
 /// The reason is left out of the problem, because it could repeat what was sent.
-pub(crate) fn read<T: DeserializeOwned>(input: Input<'_>) -> Result<T, Stop> {
+pub(crate) fn read<T: DeserializeOwned>(input: Input<'_>) -> Result<T, ProblemCode> {
     let read = match input {
         Input::Json(text) => serde_json::from_str(text).ok(),
         Input::Pairs(text) => serde_urlencoded::from_str(text).ok(),
     };
-    Ok(read.ok_or(ProblemCode::UnreadableRequest)?)
+    read.ok_or(ProblemCode::UnreadableRequest)
+}
+
+/// A command never stands in an address.
+fn read_command<C: Command>(input: Input<'_>) -> Result<C, ProblemCode> {
+    match input {
+        Input::Json(text) => serde_json::from_str(text).ok(),
+        Input::Pairs(_) => None,
+    }
+    .ok_or(ProblemCode::UnreadableRequest)
 }
 
 fn json(value: &impl Serialize) -> Result<String, Stop> {

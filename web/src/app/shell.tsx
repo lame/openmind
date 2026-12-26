@@ -4,6 +4,7 @@ import { AskAgain } from '../features/sign-in/confirm.tsx';
 import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { can, useMe } from '../parts/me.ts';
+import { useArrival } from './arrival.ts';
 import { Branded } from './branded.tsx';
 import { useLiveUpdates } from './live-updates.ts';
 import style from './shell.module.css';
@@ -39,6 +40,7 @@ export function Shell() {
   const messages = useMessages();
   const navigate = useNavigate();
   useLiveUpdates();
+  useArrival();
   // It is read again with everything else, so it speaks for all.
   const { outcome, isOld } = useRead('/api/instance');
   return (

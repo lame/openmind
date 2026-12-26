@@ -74,16 +74,18 @@ function useKept<T>(key: readonly unknown[], read: () => Promise<Outcome<T>>): R
 
 type Post = Schemas['PostInfo'];
 
-/** All posts in a state, however many pages they fill. */
-export function useAllPosts(state: Post['state']): Reading<readonly Post[]> {
+/** All posts in a state or of a plan, however many pages they fill. */
+export function useAllPosts(
+  narrowed: { readonly state: Post['state'] } | { readonly plan_id: string },
+): Reading<readonly Post[]> {
   const api = useApi();
   const path = '/api/v1/marketing/posts';
-  return useKept([path, state, 'all'], async () => {
+  return useKept([path, narrowed, 'all'], async () => {
     const all: Post[] = [];
     let after: string | null = null;
     do {
       const page: Outcome<ReadAnswer<typeof path>> = await api.read(path, {
-        state,
+        ...narrowed,
         ...(after === null ? {} : { after }),
       });
       if (page.type !== 'ok') {

@@ -12,6 +12,12 @@ fn pretty(value: &Value) -> Result<String, serde_json::Error> {
     serde_json::to_string_pretty(value).map(|text| format!("{text}\n"))
 }
 
+/// One line for each, because the server carries this file and spaces would make it twice as large.
+fn lines(all: &[Value]) -> Result<String, serde_json::Error> {
+    let lines: Result<Vec<_>, _> = all.iter().map(serde_json::to_string).collect();
+    Ok(format!("[\n{}\n]\n", lines?.join(",\n")))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut document = document::Document::new();
     visit(&mut document);
@@ -21,7 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     visit(&mut permissions);
     let files = json!({
         "generated/openapi.json": pretty(&document.finish())?,
-        "generated/mcp-tools.json": pretty(&tools.finish())?,
+        "generated/mcp-tools.json": lines(&tools.finish())?,
         "generated/permissions.md": permissions.finish(),
     });
     println!("{files}");

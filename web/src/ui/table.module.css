@@ -1,0 +1,23 @@
+.around {
+  overflow-x: auto;
+}
+
+.table {
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.5rem calc(var(--gap) * 1.5) 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  font-weight: 600;
+}
+
+.table th:first-child {
+  text-align: start;
+}

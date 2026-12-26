@@ -6911,6 +6911,30 @@
           }
         ]
       },
+      "NoteArrival": {
+        "additionalProperties": false,
+        "description": "The tags of the address a person came in with, told after they signed in.",
+        "properties": {
+          "campaign": {
+            "description": "`utm_campaign`: the tag of a plan. Any other is left out.",
+            "type": "string"
+          },
+          "medium": {
+            "description": "`utm_medium`, such as `social`.",
+            "type": "string"
+          },
+          "source": {
+            "description": "`utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign",
+          "source",
+          "medium"
+        ],
+        "type": "object"
+      },
       "NoteGoalReached": {
         "additionalProperties": false,
         "properties": {
@@ -8759,6 +8783,26 @@
           "bookings"
         ],
         "type": "string"
+      },
+      "PlanResult": {
+        "description": "It says what happened after people saw the plan, not because of it.",
+        "properties": {
+          "all": {
+            "$ref": "#/components/schemas/ResultCounts"
+          },
+          "by_source": {
+            "description": "The same, for each place where its links stand.",
+            "items": {
+              "$ref": "#/components/schemas/SourceResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "all",
+          "by_source"
+        ],
+        "type": "object"
       },
       "PostBody": {
         "additionalProperties": false,
@@ -10896,6 +10940,34 @@
         ],
         "type": "object"
       },
+      "ResultCounts": {
+        "properties": {
+          "bookings": {
+            "description": "Places that clients booked themselves within 30 days after they came from it, and have not\ncancelled.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sign_ups": {
+            "description": "New accounts of people who came from it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "visits": {
+            "description": "How often its short links were opened, by people and by programs that look ahead.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "visits",
+          "sign_ups",
+          "bookings"
+        ],
+        "type": "object"
+      },
       "ResumeBilling": {
         "additionalProperties": false,
         "description": "Goes on billing after it stood still. The periods that are over are not charged.",
@@ -12412,6 +12484,25 @@
         "required": [
           "person_id",
           "needs_name"
+        ],
+        "type": "object"
+      },
+      "SourceResult": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ResultCounts"
+          },
+          "medium": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "medium",
+          "counts"
         ],
         "type": "object"
       },
@@ -21217,6 +21308,46 @@
         "summary": "Make a marketing plan"
       }
     },
+    "/api/v1/marketing/plans/result": {
+      "get": {
+        "description": "How often the links of a plan were opened, and how many new accounts and bookings came from people who followed them, by where the links stand.",
+        "operationId": "plan_result",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mpl_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResult"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a marketing plan brought in"
+      }
+    },
     "/api/v1/marketing/posts": {
       "get": {
         "description": "The posts, the newest first, also those without a time. They can be narrowed to a state, a plan or an idea.",
@@ -21807,6 +21938,63 @@
           }
         },
         "summary": "Who is signed in"
+      }
+    },
+    "/api/v1/me/arrivals/note": {
+      "post": {
+        "description": "Remembers the marketing plan whose link brought the person who asks, so that the studio sees what the plan brought in.",
+        "operationId": "note_arrival",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "campaign": "january-launch",
+                "medium": "social",
+                "source": "instagram"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteArrival"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say which link I came from"
       }
     },
     "/api/v1/me/bookings": {

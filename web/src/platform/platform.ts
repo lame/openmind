@@ -6,6 +6,8 @@ export interface Platform {
   readonly passkeys: Passkeys;
   /** For one thing that must outlast a visit to another site, in this tab alone. */
   readonly kept: Kept;
+  /** Where this instance lives, such as `https://studio.example`. */
+  readonly origin: string;
   /** Goes to a page of another site. */
   readonly leave: (address: string) => void;
   /** Calls `onChange` when something changed at the studio, until the answer is called. */
