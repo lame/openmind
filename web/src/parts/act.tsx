@@ -56,11 +56,13 @@ export function ActForm<Path extends ActPath>({
 export function ActButton<Path extends ActPath>({
   path,
   input,
+  said,
   onDone,
   children,
 }: {
   path: Path;
   input: ActInput<Path>;
+  said?: string;
   onDone?: () => void;
   children: ReactNode;
 }) {
@@ -73,7 +75,7 @@ export function ActButton<Path extends ActPath>({
   };
   return (
     <>
-      <Button quiet busy={acting.busy} onPress={() => void send()}>
+      <Button quiet busy={acting.busy} said={said} onPress={() => void send()}>
         {children}
       </Button>
       <Failed failure={acting.failure} />
@@ -84,10 +86,12 @@ export function ActButton<Path extends ActPath>({
 /** A button that opens a form over the page. */
 export function OpenForm({
   label,
+  said,
   title = label,
   children,
 }: {
   label: string;
+  said?: string;
   title?: string;
   /** Gets how to close it, and a button that does. */
   children: (close: () => void, cancel: ReactNode) => ReactNode;
@@ -106,6 +110,7 @@ export function OpenForm({
     <>
       <Button
         quiet
+        said={said}
         onPress={() => {
           setIsOpen(true);
         }}

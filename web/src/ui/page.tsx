@@ -48,16 +48,19 @@ interface ButtonFacts {
   /** For what is not the main thing to do here. */
   quiet?: boolean;
   busy?: boolean;
+  /** Read aloud in place of what it shows, where that is not clear alone. Begins the same. */
+  said?: string | undefined;
   children: ReactNode;
 }
 
 /** A busy one stays in reach of the keyboard, and does nothing. */
-export function Button({ onPress, quiet = false, busy = false, children }: ButtonFacts) {
+export function Button({ onPress, quiet = false, busy = false, said, children }: ButtonFacts) {
   return (
     <button
       type={onPress === undefined ? 'submit' : 'button'}
       className={style[quiet ? 'quiet' : 'button']}
       aria-busy={busy}
+      aria-label={said}
       onClick={(event) => {
         if (busy) {
           event.preventDefault();
@@ -140,6 +143,18 @@ export function Dialog({
       onCancel={(event) => {
         event.preventDefault();
         onClose();
+      }}
+      onClose={(event) => {
+        // Browsers close it without asking when Escape is pressed often enough.
+        if (place.current === null || event.currentTarget.open) {
+          return;
+        }
+        onClose();
+        setTimeout(() => {
+          if (place.current?.open === false) {
+            place.current.showModal();
+          }
+        });
       }}
     >
       <h2 id={id}>{title}</h2>

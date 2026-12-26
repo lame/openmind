@@ -62,7 +62,7 @@ export function Form({
   );
 }
 
-const useWrongIn = (name: string): string | undefined => useContext(Wrong).get(name);
+export const useWrongIn = (name: string): string | undefined => useContext(Wrong).get(name);
 
 export const TextField = (facts: ComponentProps<typeof Input>) => (
   <Input {...facts} wrong={useWrongIn(facts.name)} />

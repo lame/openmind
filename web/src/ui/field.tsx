@@ -110,6 +110,16 @@ export function TextArea({
   );
 }
 
+export function FileInput({ accept, ...facts }: FieldFacts & { readonly accept: string }) {
+  return (
+    <Field facts={facts}>
+      {(ids) => (
+        <input {...ids} className={style['input']} name={facts.name} type="file" accept={accept} />
+      )}
+    </Field>
+  );
+}
+
 export type Choice = readonly [value: string, label: string];
 
 export function Select({

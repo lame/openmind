@@ -1,0 +1,149 @@
+import { useState } from 'react';
+import type { Schemas } from '../../api/client.ts';
+import { momentOn, type OnClock } from '../../domain/days.ts';
+import type { Typed } from '../../domain/typed.ts';
+import { useMessages } from '../../i18n/context.ts';
+import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
+import { PickThumb, Thumbs } from '../../ui/media.tsx';
+import { Alert, Note } from '../../ui/page.tsx';
+import { useMedia } from './facts.ts';
+
+type Body = Schemas['PostBody'];
+export type Kind = Schemas['PostKind'];
+type When = Schemas['PostWhen'];
+
+export const KINDS: readonly Kind[] = ['image', 'carousel', 'reel', 'story', 'video', 'text'];
+
+export const readKind = (typed: Typed): Kind =>
+  KINDS.find((one) => one === typed.text('kind')) ?? 'image';
+
+export const readBody = (typed: Typed): Body => ({
+  title: typed.text('body.title'),
+  text: typed.text('body.text'),
+  first_comment: typed.text('body.first_comment'),
+  media: typed.all('body.media'),
+});
+
+/** What a post says and shows. */
+export function PostFields({
+  kinds,
+  kind,
+  body,
+}: {
+  kinds: readonly Kind[];
+  kind: Kind;
+  body: Partial<Body>;
+}) {
+  const texts = useMessages().marketingPage;
+  return (
+    <>
+      <SelectField
+        name="kind"
+        label={texts.kind}
+        value={kind}
+        choices={kinds.map((one) => [one, texts.kinds[one]])}
+      />
+      <LongTextField name="body.text" label={texts.text} value={body.text ?? ''} />
+      <MediaPicker chosen={body.media ?? []} />
+      <TextField
+        name="body.title"
+        label={texts.postTitle}
+        hint={texts.postTitleHint}
+        value={body.title}
+      />
+      <LongTextField
+        name="body.first_comment"
+        label={texts.firstComment}
+        hint={texts.firstCommentHint}
+        value={body.first_comment ?? ''}
+      />
+    </>
+  );
+}
+
+function MediaPicker({ chosen }: { chosen: readonly string[] }) {
+  const texts = useMessages().marketingPage;
+  const media = useMedia();
+  const wrong = useWrongIn('body.media');
+  const [picked, setPicked] = useState(chosen);
+  return (
+    <div role="group" aria-label={texts.pictures}>
+      <Note>{media?.length === 0 ? texts.noPictures : texts.pictures}</Note>
+      {wrong !== undefined && <Alert>{wrong}</Alert>}
+      <Thumbs>
+        {media?.map((medium) => {
+          const id = medium.media_id;
+          const place = picked.indexOf(id) + 1;
+          return (
+            <PickThumb
+              key={id}
+              medium={medium}
+              place={place === 0 ? undefined : place}
+              onPress={() => {
+                setPicked(place === 0 ? [...picked, id] : picked.filter((one) => one !== id));
+              }}
+            />
+          );
+        })}
+      </Thumbs>
+      {picked.map((id) => (
+        <input key={id} type="hidden" name="body.media" value={id} />
+      ))}
+    </div>
+  );
+}
+
+/** `asked`: as it was asked for. `open`: whoever approves it decides. */
+export type WhenChoice = 'asked' | 'next_free_time' | 'at' | 'open';
+
+const LONG_AGO = '2000-01-01T00:00:00Z';
+
+/** `null` leaves the time as it was asked for, or to someone else. */
+export function readWhen(typed: Typed, zone: string, usual: OnClock): When | null {
+  const choice = typed.text('when');
+  if (choice === 'next_free_time') {
+    return { type: 'next_free_time' };
+  }
+  if (choice !== 'at') {
+    return null;
+  }
+  const day = typed.text('day') || usual.day;
+  const time = typed.text('time') || usual.time;
+  // A year typed wrong is sent as a time that is over, so the server marks the field.
+  return { type: 'at', at: /^2\d{3}-/.test(day) ? momentOn(zone, { day, time }) : LONG_AGO };
+}
+
+export function WhenFields({
+  choices,
+  usual,
+}: {
+  /** The first one is picked. */
+  choices: readonly WhenChoice[];
+  usual: OnClock;
+}) {
+  const texts = useMessages().marketingPage;
+  const [choice, setChoice] = useState<string>(choices[0] ?? 'at');
+  return (
+    <>
+      <SelectField
+        name="when"
+        label={texts.when}
+        value={choice}
+        choices={choices.map((one) => [one, texts.whens[one]])}
+        onPick={setChoice}
+      />
+      {choice === 'at' && (
+        <>
+          <TextField
+            name="day"
+            type="date"
+            label={texts.day}
+            hint={texts.dayHint}
+            value={usual.day}
+          />
+          <TextField name="time" type="time" label={texts.time} value={usual.time} />
+        </>
+      )}
+    </>
+  );
+}

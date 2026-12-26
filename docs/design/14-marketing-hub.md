@@ -65,6 +65,18 @@ draft ──ask──► waiting_approval ──approve──► scheduled ─�
 
 **Publishing** follows section 5: one effect for each post, sent once, and settled by looking if the answer was lost. A post about a class that has since been cancelled, moved or filled is held, and the owner is asked.
 
+## The screens
+
+They are in `web/src/features/marketing`, at `/marketing`, for whoever may write posts.
+
+- **Posts** shows a week on the clock of the company, and under it what waits for someone: posts whose time has come, those that wait for approval, and drafts.
+- **A post** opens over the week. It shows what it still needs and offers only what its state and the person's role allow. The server checks both again.
+- When it is time to post by hand, the text can be copied and the pictures downloaded there.
+- **Pictures and videos** takes in files, a video in parts with a count of how much is there, and says what each shows and whether the people in it agreed.
+- **Channels** holds the pages and profiles, and their usual posting times.
+
+Still to come: screens for plans and ideas, the count of letters while writing, and a preview of each network.
+
 ## Pictures
 
 - `Picture::read` in `core::picture` takes in a JPEG, PNG or WebP of up to 10 MB. The kind comes from the bytes, never from the name. It keeps only what draws the picture, so where and when a photo was taken, the camera and any comment are gone before we store it. How it is turned stays.
@@ -72,7 +84,7 @@ draft ──ask──► waiting_approval ──approve──► scheduled ─�
 - A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed.
 - Only staff of marketing can load it, from our own address, with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
 - An instance without a bucket works as before, and answers `service_unavailable` when someone adds a picture.
-- Tags come with the screen for pictures.
+- Tags come later.
 
 **Clips** (MP4 or MOV, up to 500 MB) are too long for one request, so they come in parts of 8 MB, in any order. A part that failed is sent again. When all are here, `core::clip` reads the index of the video for its size and length, and blanks where, when and with what it was filmed. Nothing in the file moves, so only the parts with the index are written again. The clip is in the list only after that.
 
