@@ -97,16 +97,22 @@ pub fn session_moved(
     };
     let run = repos.courses().run(id)?.ok_or(ProblemCode::NotFound)?;
     joining::lengthen_all(&run.id, row.slot.day, repos, ask)?;
-    let first = coming(&run.id, repos, ask.now)?.into_iter().next();
-    let first = first.filter(|_| run.join_until == was.slot.starts_at);
-    if let Some(first) = first {
-        let run = RunRow {
-            join_until: first.slot.starts_at,
-            ..run
-        };
-        kept(repos.courses().change_run(&run)?)?;
-        note(run.id, repos, ask)?;
+    let (before, after) = (was.slot.starts_at, row.slot.starts_at);
+    if run.join_until != before || before == after {
+        return Ok(());
     }
+    // Also those that have begun: a course that goes on does not open again.
+    let rows = repos.schedule().sessions_of_course(&run.id)?.into_iter();
+    let others = rows.filter(|one| one.id != row.id && one.state != SessionState::Cancelled);
+    let first = others.map(|one| one.slot.starts_at).min();
+    let join_until = match first {
+        // It was the first one, so the first one still decides.
+        Some(first) if before <= first => first.min(after),
+        Some(_) | None => after,
+    };
+    let run = RunRow { join_until, ..run };
+    kept(repos.courses().change_run(&run)?)?;
+    note(run.id, repos, ask)?;
     Ok(())
 }
 

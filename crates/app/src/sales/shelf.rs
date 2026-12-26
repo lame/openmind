@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::StartSale;
 use openmind_core::books::SoldAs;
-use openmind_core::id::{Id, Person, Price as PriceKind, Product};
+use openmind_core::id::{CourseRun, Id, Person, Price as PriceKind, Product};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, TaxRate, sold_at_desk};
 use openmind_core::product::{Audience, Buyer, History, ProductTerms, price_now};
@@ -264,30 +264,35 @@ fn check_apart(sessions: &[SessionRow], others: &[SessionRow]) -> Result<(), Sto
     }
 }
 
+/// A course, who joins it, and the sessions they get.
+type Joins<'a> = (&'a Id<CourseRun>, &'a Id<Person>, Vec<SessionRow>);
+
 /// Everyone who is to join a course can, as far as anyone knows before they pay.
 fn check_courses(picked: &[Picked], repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    let mut before: Vec<(Joiner<'_>, Vec<SessionRow>)> = Vec::new();
+    let mut before: Vec<Joins<'_>> = Vec::new();
     for one in picked {
         let run = run_of(&one.product.terms);
         let Some((run, person)) = run.zip(one.for_person.as_ref()) else {
             continue;
         };
-        let same_run = before.iter().filter(|(other, _)| other.run == run);
+        let ahead = before
+            .iter()
+            .filter(|(run_before, _, _)| *run_before == run);
+        let ahead: Vec<_> = ahead.map(|(_, person, _)| *person).collect();
         let joiner = Joiner {
             run,
             person,
             asked_at: ask.now,
-            ahead: u32::try_from(same_run.count()).unwrap_or(u32::MAX),
+            ahead: &ahead,
         };
         let sessions = check_join(&joiner, repos, ask)?;
-        let own = before.iter().filter(|(other, _)| other.person == person);
-        for (other, theirs) in own {
-            if other.run == run {
+        for (other, _, theirs) in before.iter().filter(|(_, one, _)| *one == person) {
+            if *other == run {
                 return Err(ProblemCode::AlreadyJoined.into());
             }
             check_apart(&sessions, theirs)?;
         }
-        before.push((joiner, sessions));
+        before.push((run, person, sessions));
     }
     Ok(())
 }

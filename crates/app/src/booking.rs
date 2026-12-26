@@ -520,12 +520,13 @@ fn moved(row: &BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFau
 }
 
 /// What came of ending a booking.
-struct Over {
+#[derive(Debug)]
+pub struct Over {
     row: BookingRow,
     returned: bool,
 }
 
-fn end(row: BookingRow, ended: Ended, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Over, Stop> {
+pub fn end(row: BookingRow, ended: Ended, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Over, Stop> {
     let row = step(row, ended.event, None, repos, ask)?;
     let returned = match ended.uses {
         Uses::Keep => None,

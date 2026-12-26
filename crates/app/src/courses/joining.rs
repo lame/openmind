@@ -7,7 +7,7 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::booking::{
-    AskedBy, BookingAsk, BookingEvent, BookingState, CancelledBy, IfFull, PayWish,
+    AskedBy, BookingAsk, BookingEvent, BookingState, CancelledBy, Ended, IfFull, PayWish, Uses,
 };
 use openmind_core::course::{CannotJoin, RunFacts, RunState, pass_until};
 use openmind_core::id::{CourseRun, Id, Pass, Person};
@@ -26,7 +26,7 @@ use super::{coming, places_of, run_in};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::cancel::cancel;
 use crate::booking::desk::{is_paid, used_for};
-use crate::booking::{Guest, Place, book, is_over, step, works_the_desk};
+use crate::booking::{Guest, Place, book, end as end_booking, is_over, step, works_the_desk};
 use crate::passes;
 use crate::passes::worth::{bring_up_to_date, earliest_today};
 use crate::plan::on_day;
@@ -47,22 +47,41 @@ fn booking(
     Ok(row.filter(|row| !is_over(row, now)))
 }
 
-/// There is a place for them after those who come first, and they have nothing else then.
+fn has_place(
+    session: &SessionRow,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<bool, DbFault> {
+    let row = booking(session, person, repos, now)?;
+    Ok(row.is_some_and(|row| matches!(row.state, BookingState::Booked | BookingState::Attended)))
+}
+
+/// They have a place, or there is one for them after those who come first, and they have nothing else then.
 fn check_one(
     session: &SessionRow,
-    (person, ahead): (&Id<Person>, u32),
+    (person, ahead): (&Id<Person>, &[&Id<Person>]),
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<(), Stop> {
+    if has_place(session, person, repos, now)? {
+        return Ok(());
+    }
     let bookings = repos.bookings();
     let day = session.slot.day;
+    let mut wanted = 0_u32;
+    for one in ahead {
+        if !has_place(session, one, repos, now)? {
+            wanted = wanted.saturating_add(1);
+        }
+    }
     let taken = bookings.filled(&session.id, person, now)?.taken;
     let taken = if session.staging.capacity > 0 {
         taken.in_person
     } else {
         taken.online
     };
-    if taken.saturating_add(ahead) >= places_of(&session.staging) {
+    if taken.saturating_add(wanted) >= places_of(&session.staging) {
         return Err(on_day(ProblemCode::SessionFull, day).into());
     }
     let clash = bookings.clash(person, &session.slot, &session.id, now)?;
@@ -79,8 +98,8 @@ pub struct Joiner<'a> {
     pub person: &'a Id<Person>,
     /// When the sale began. Whoever was in time then still is while they pay.
     pub asked_at: Timestamp,
-    /// How many others join the same course with the same sale, and come first.
-    pub ahead: u32,
+    /// Those who join the same course with the same sale, and come first.
+    pub ahead: &'a [&'a Id<Person>],
 }
 
 /// Whether someone can join, and the sessions they get.
@@ -100,7 +119,7 @@ pub fn check_join(
         state: run.state,
         join_until: run.join_until,
         capacity: run.capacity,
-        enrolled: enrolled.saturating_add(joiner.ahead),
+        enrolled: enrolled.saturating_add(count(joiner.ahead.len())),
         coming: count(sessions.len()),
     };
     facts.can_join(joiner.asked_at).map_err(|why| match why {
@@ -129,6 +148,16 @@ pub fn run_of(terms: &ProductTerms) -> Option<&Id<CourseRun>> {
     }
 }
 
+/// They were marked as missing, and then the session was moved to a later time.
+fn forgive(row: BookingRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let ended = Ended {
+        event: BookingEvent::Forgiven,
+        uses: Uses::GiveBack,
+    };
+    end_booking(row, ended, repos, ask)?;
+    Ok(())
+}
+
 fn seat(
     session: SessionRow,
     person: &Id<Person>,
@@ -136,7 +165,12 @@ fn seat(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
+    let was_missing = booking(&session, person, repos, ask.now)?;
+    let was_missing = was_missing.filter(|row| row.state == BookingState::NoShow);
     let place = Place::of(session, repos)?;
+    if let Some(row) = was_missing {
+        forgive(row, repos, ask)?;
+    }
     let wish = BookingAsk {
         by: AskedBy::Staff,
         mode: place.usual_mode(),
@@ -215,7 +249,7 @@ pub fn join(
         run,
         person,
         asked_at: order.created_at,
-        ahead: 0,
+        ahead: &[],
     };
     let sessions = check_join(&joiner, repos, ask)?;
     let last = sessions.last().ok_or(ProblemCode::NotOpen)?.slot.day;
@@ -317,7 +351,7 @@ fn pass_for(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Option<NamedPass>, Stop> {
-    let can_come = match check_one(session, (&one.person, 0), repos, ask.now) {
+    let can_come = match check_one(session, (&one.person, &[]), repos, ask.now) {
         Ok(()) => is_here(&one.person, repos)?,
         Err(Stop::Refused(_)) => false,
         Err(stop) => return Err(stop),
@@ -428,13 +462,16 @@ impl Command for LeaveCourse {
             let row = match row.state {
                 // They were checked in early, and do not come after all.
                 BookingState::Attended => step(row, BookingEvent::CheckInUndone, None, repos, ask)?,
+                BookingState::NoShow => {
+                    forgive(row, repos, ask)?;
+                    continue;
+                }
                 BookingState::Held
                 | BookingState::Waitlisted
                 | BookingState::Offered
                 | BookingState::Booked
                 | BookingState::Cancelled
-                | BookingState::LateCancelled
-                | BookingState::NoShow => row,
+                | BookingState::LateCancelled => row,
             };
             cancel(row, &place, CancelledBy::StaffForgiving, repos, ask)?;
         }

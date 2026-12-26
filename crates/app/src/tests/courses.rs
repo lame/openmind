@@ -1,7 +1,7 @@
 //! Courses that people join as a whole, over the real SQL.
 
 use openmind_contract::bookings::{
-    BookForClient, BookingMade, BookingOptions, CheckIn, Outlook, Payment, WhenFull,
+    BookForClient, BookingMade, BookingOptions, CheckIn, MarkNoShow, Outlook, Payment, WhenFull,
 };
 use openmind_contract::courses::{
     AddCourseSession, CancelCourseRun, ChangeCourseRun, CoursePeople, CoursePerson,
@@ -833,4 +833,93 @@ fn nobody_sells_the_course_of_another_owner() {
     };
     let refused = course.desk.act(ANA, &product);
     assert_eq!(wrong(refused)[0].0, "terms");
+}
+
+#[test]
+fn a_change_to_the_first_session_never_opens_joining_again() {
+    let mut course = Course::open();
+    course.desk.at("2027-01-12T23:10:00Z");
+    let longer = openmind_contract::schedule::Plan {
+        minutes: 75,
+        ..planned(&course.desk).plan
+    };
+    let first = change(course.session(0), "2027-01-12", longer, 1);
+    assert!(course.desk.act(ANA, &first).is_ok());
+    assert_eq!(code(course.starts(BO)), Some(ProblemCode::BookingClosed));
+    let mut course = Course::open();
+    course.desk.at("2027-01-12T22:40:00Z");
+    let earlier = openmind_contract::schedule::Plan {
+        time: "17:30".to_owned(),
+        ..planned(&course.desk).plan
+    };
+    let first = change(course.session(0), "2027-01-12", earlier, 1);
+    assert!(course.desk.act(ANA, &first).is_ok());
+    assert_eq!(code(course.starts(BO)), Some(ProblemCode::BookingClosed));
+}
+
+#[test]
+fn a_later_session_that_moves_turns_nobody_away() {
+    let mut course = Course::with(|run| {
+        run.join_until = Some("2027-02-02T23:00:00Z".parse().unwrap());
+    });
+    let plan = planned(&course.desk).plan;
+    let last = change(course.session(3), "2027-02-03", plan, 1);
+    assert!(course.desk.act(ANA, &last).is_ok());
+    let told = course.told();
+    assert_eq!(told.join_until, told.sessions[3].when.starts_at);
+    course.desk.at("2027-01-20T15:00:00Z");
+    course.joins(BO);
+    assert_eq!(course.has(BO), 2);
+}
+
+#[test]
+fn whoever_has_a_place_needs_no_other_one() {
+    let course = Course::open();
+    for person in [BO, EVE] {
+        assert!(course.desk.act(ANA, &by_desk(&course, person, 1)).is_ok());
+    }
+    let two = course.desk.act(ANA, &joining(&course, EVE, &[EVE, GUS]));
+    assert!(two.is_ok());
+    // One place is left, and then one more than there are.
+    assert!(course.desk.act(ANA, &by_desk(&course, CY, 1)).is_ok());
+    let squeezed = BookForClient {
+        when_full: WhenFull::AddPlace,
+        ..by_desk(&course, FLO, 1)
+    };
+    assert!(course.desk.act(ANA, &squeezed).is_ok());
+    course.joins(FLO);
+    assert_eq!(course.has(FLO), 4);
+}
+
+/// Bo was marked as missing on the first day, which then moved.
+fn missed(course: &mut Course) {
+    let booking_id = course.desk.bookings(BO).coming[0].booking_id.clone();
+    course.desk.at("2027-01-12T23:10:00Z");
+    let studio_id = id(1);
+    let missing = MarkNoShow {
+        studio_id,
+        booking_id,
+    };
+    assert!(course.desk.act(ANA, &missing).is_ok());
+    let plan = planned(&course.desk).plan;
+    let moved = change(course.session(0), "2027-01-14", plan, 1);
+    assert!(course.desk.act(ANA, &moved).is_ok());
+}
+
+#[test]
+fn who_was_missing_before_a_session_moved_can_leave() {
+    let mut course = Course::open();
+    course.joins(BO);
+    missed(&mut course);
+    assert!(course.leaves(BO).is_ok());
+    assert_eq!((course.has(BO), course.desk.left(BO)), (0, Some(4)));
+}
+
+#[test]
+fn who_was_missing_before_a_session_moved_can_join() {
+    let mut course = Course::open();
+    assert!(course.desk.act(ANA, &by_desk(&course, BO, 0)).is_ok());
+    missed(&mut course);
+    course.joins(BO);
+    assert_eq!((course.has(BO), course.desk.left(BO)), (4, Some(0)));
 }
