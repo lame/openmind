@@ -13,7 +13,7 @@ use openmind_ports::effects::Notice;
 use openmind_ports::repos::Repos;
 
 use super::authenticator::confirmed;
-use super::ways_changed;
+use super::{end_others, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 
 const RECOVERY_CODES: usize = 10;
@@ -43,9 +43,7 @@ pub fn added(
         return Ok(RecoveryCodes { codes: Vec::new() });
     }
     // The first one. Sign-ins from before it needed only one factor.
-    repos
-        .sign_in()
-        .end_other_sessions(person, ask.session, ask.now)?;
+    end_others(person, repos, ask)?;
     Ok(new_recovery_codes(person, repos, ask)?)
 }
 

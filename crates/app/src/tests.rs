@@ -21,6 +21,7 @@ use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
 mod agents;
+mod backups;
 mod booking;
 mod books;
 mod change_sets;
@@ -29,6 +30,7 @@ mod desk;
 mod experiments;
 mod levels;
 mod links;
+mod live;
 mod marketing;
 mod media;
 mod office;
@@ -36,6 +38,7 @@ mod outside;
 mod passes;
 mod passkeys;
 mod people;
+mod permissions;
 mod places;
 mod products;
 mod roles;
@@ -387,6 +390,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("make_main_contact", ProblemCode::NotFound),
     ("set_guardian", ProblemCode::NotFound),
     ("remove_guardian", ProblemCode::NotFound),
+    ("compare_backup", ProblemCode::NotFound),
+    ("try_backup", ProblemCode::NotFound),
     ("change_tag", ProblemCode::NotFound),
     ("archive_tag", ProblemCode::NotFound),
     ("tag_person", ProblemCode::NotFound),

@@ -104,9 +104,10 @@ function OneStudio({ place, canRun }: { place: Studio; canRun: boolean }) {
               {(close, cancel) => (
                 <ActForm
                   path="/api/v1/studios/change"
-                  read={(typed) => ({
+                  version={place.version}
+                  read={(typed, opened) => ({
                     studio_id,
-                    version: place.version,
+                    version: opened,
                     ...readStudio(typed),
                   })}
                   onDone={close}
@@ -181,10 +182,11 @@ function Locations({ place }: { place: Studio }) {
                   {(close, cancel) => (
                     <ActForm
                       path="/api/v1/locations/change"
-                      read={(typed) => ({
+                      version={one.version}
+                      read={(typed, opened) => ({
                         studio_id,
                         location_id: one.location_id,
-                        version: one.version,
+                        version: opened,
                         ...readLocation(typed),
                       })}
                       onDone={close}
@@ -257,10 +259,11 @@ function Rooms({ place }: { place: Studio }) {
                   {(close, cancel) => (
                     <ActForm
                       path="/api/v1/rooms/change"
-                      read={(typed) => ({
+                      version={one.version}
+                      read={(typed, opened) => ({
                         studio_id,
                         room_id: one.room_id,
-                        version: one.version,
+                        version: opened,
                         ...readRoom(typed),
                       })}
                       onDone={close}

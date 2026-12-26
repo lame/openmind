@@ -30,6 +30,10 @@ pub enum Service {
     Arketa,
     // Parts of the platform. These have no row in `connections`.
     Files,
+    /// The bucket that holds backups.
+    Archive,
+    /// The empty database that backups are tried in.
+    TrialRestore,
     PushRelay,
     Broker,
     Webhook,

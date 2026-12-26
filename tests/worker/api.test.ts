@@ -173,5 +173,7 @@ it("runs every action's example on the platform's database", async () => {
     'allow_agent failed: UnknownProgram',
     'end_grant failed: NotFound',
     'remove_program failed: NotFound',
+    'compare_backup failed: NotFound',
+    'try_backup failed: NotFound',
   ]);
 });

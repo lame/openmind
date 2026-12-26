@@ -15,7 +15,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, ChallengeRow, NewChallenge};
 
 use super::email::address_hash;
-use super::{first_step_done, started_by, ways_changed};
+use super::{end_others, first_step_done, started_by, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, SessionChange, Stop};
 use crate::agents::stop_all;
 use crate::form::{Form, too_many};
@@ -151,9 +151,7 @@ impl Command for SetPassword {
         let hash = PasswordHash::make(&self.password.0, ask.random())
             .map_err(|_| ProblemCode::Unavailable)?;
         repos.factors().set_password(person, &hash, ask.now)?;
-        repos
-            .sign_in()
-            .end_other_sessions(person, ask.session, ask.now)?;
+        end_others(person, repos, ask)?;
         // Whoever knew the old one may have connected a program.
         stop_all(Some(person), repos, ask)?;
         ways_changed(repos, ask, person, Notice::PasswordChanged)?;

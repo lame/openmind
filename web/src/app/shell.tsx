@@ -5,6 +5,7 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { can, useMe } from '../parts/me.ts';
 import { Branded } from './branded.tsx';
+import { useLiveUpdates } from './live-updates.ts';
 import style from './shell.module.css';
 
 /** Leads to what someone proposed, while it waits for an answer. */
@@ -37,6 +38,7 @@ function Menu() {
 export function Shell() {
   const messages = useMessages();
   const navigate = useNavigate();
+  useLiveUpdates();
   // It is read again with everything else, so it speaks for all.
   const { outcome, isOld } = useRead('/api/instance');
   return (

@@ -123,12 +123,13 @@ pub trait SignInRepo {
         proof: Proof,
         strong_until: Timestamp,
     ) -> Result<(), DbFault>;
+    /// Answers which ones it ended.
     fn end_other_sessions(
         &self,
         person: &Id<Person>,
         keep: Option<&Id<AuthSession>>,
         at: Timestamp,
-    ) -> Result<(), DbFault>;
+    ) -> Result<Vec<Id<AuthSession>>, DbFault>;
     /// Ends a session of this person. Answers how many: none if it is not theirs.
     fn end_session(
         &self,

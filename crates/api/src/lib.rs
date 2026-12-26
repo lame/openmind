@@ -5,6 +5,7 @@ mod company_store;
 mod files;
 mod routes;
 mod settings;
+mod trial_restore;
 
 use openmind_app::marketing::links::FOLDER;
 use openmind_contract::problem::ProblemCode;
