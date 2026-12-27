@@ -4,7 +4,12 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 
 ## What a release is
 
-`openmind-<version>.tar.gz`: the compiled Worker, the web app, migrations, a manifest (version, schema version, needed bindings, settings with descriptions) and a signature (ML-DSA-87, section 10). It is built once, by CI, from a tag. Nobody who installs it needs Rust.
+`openmind-<version>.tar.gz`: the compiled Worker with its migrations inside, the web app, a manifest and a signature (ML-DSA-87, section 10). Nobody who installs it needs Rust.
+
+- **The manifest** says the version, the schema version, the oldest version that may go straight to this one, whether it is a security release, what is new, the Worker's settings, the two secrets, and each file with its size and SHA-256.
+- **The signature** covers the exact bytes of the manifest, so also every file. It is checked before anything in the manifest is read, and nothing is written to disk before all files are checked. An archive with a file too many, a link or an unsafe path is refused.
+- **Building and signing are two steps.** CI has no key, because anyone may open a pull request. Whoever makes a release builds it, compares the SHA-256 of the manifest if someone else built it too, and signs it on a computer that has the key. The steps are in [ci-and-releases.md](../ci-and-releases.md).
+- `deploy/src/trusted-keys.ts` lists the keys the installer trusts. It is empty until there is a real one.
 
 ## Self-hosted
 

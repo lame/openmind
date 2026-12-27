@@ -86,5 +86,19 @@ Nothing is deployed yet, because there is no Cloudflare account for Openmind. Wh
 3. If a build fails, the version before it stays up. To go back, use Cloudflare's rollback, or revert the merge
    with a pull request.
 
-The signed package for people who host Openmind themselves ([section 9](design/09-hosting.md)) is a later
-milestone and comes on top of this.
+### The signed package
+
+For people who host Openmind themselves ([section 9](design/09-hosting.md)). It is made by hand from `main`,
+because CI may hold no key:
+
+```bash
+npm ci && npm run release:build            # compiles the Worker and the web app; uploads nothing
+npm run release:pack -- 1.2.0 notes.txt    # add --security, or --upgrades-from 1.0.0
+npm run release:sign -- target/releases/openmind-1.2.0 /path/to/the/key
+```
+
+The result is `target/releases/openmind-1.2.0.tar.gz`. The key is a file outside the repository that only its
+owner can read; `node tools/release/make-key.ts <file>` makes one and prints its public half. **There is no real
+key yet:** Ryan decides where it is kept. Its public half then goes into `deploy/src/trusted-keys.ts`. Whoever has
+the key can make a package that every installer accepts, so it belongs on no shared computer and in no backup that
+others can read.
