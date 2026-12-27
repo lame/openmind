@@ -60,6 +60,9 @@ const fresh: Import = {
   compared: [],
   currency: 'USD',
   bills_wait: false,
+  without_card: 0,
+  cards_asked_at: null,
+  takes_cards: true,
 };
 
 const names: Partial<Import> = {
@@ -340,4 +343,28 @@ it('lets the first bills go out after the move', async () => {
   await pressLast('Let the bills go out');
   await isSent(sent, 'run', { work: 'start_billing' });
   expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+});
+
+it('asks members without a card for one, only after the move', async () => {
+  shows({ ...applied, without_card: 3 });
+  expect(await screen.findByText(/3 members have no card here/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
+  cleanup();
+  const sent = shows({
+    state: 'moved',
+    bills_wait: true,
+    without_card: 1,
+    cards_asked_at: '2027-01-05T15:00:00Z',
+  });
+  expect(await screen.findByText(/One member has no card here/)).toBeTruthy();
+  expect(screen.getByText(/They were asked/)).toBeTruthy();
+  await press('Ask them for a card');
+  await pressLast('Ask them for a card');
+  await isSent(sent, 'run', { work: 'ask_for_cards' });
+});
+
+it('says what is missing before a card can be kept', async () => {
+  shows({ state: 'moved', bills_wait: true, without_card: 2, takes_cards: false });
+  expect(await screen.findByText(/Connect the studio's Stripe account first/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
 });

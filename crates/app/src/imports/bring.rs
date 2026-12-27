@@ -26,7 +26,7 @@ use openmind_ports::repos::schedule::{Private, SessionRow, Staging};
 use openmind_ports::repos::services::ServiceRow;
 
 use super::round::{Looked, Not, Round, conflict, ours};
-use super::{check, names, people, undo};
+use super::{cards, check, names, people, undo};
 use crate::appointments::book::staging;
 use crate::plan::check_free;
 
@@ -91,7 +91,7 @@ fn made_or_changed(row: &StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>)
     match row.part {
         ImportPart::People => return person(row, round, notes),
         ImportPart::Sessions => return class(row, round, notes),
-        ImportPart::PastVisits | ImportPart::PastSales | ImportPart::SavedCards => {
+        ImportPart::PastVisits | ImportPart::PastSales => {
             return Err(Not::Now(Verdict::LeftOut));
         }
         ImportPart::Credit
@@ -99,7 +99,8 @@ fn made_or_changed(row: &StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>)
         | ImportPart::Passes
         | ImportPart::Memberships
         | ImportPart::Bookings
-        | ImportPart::Appointments => {}
+        | ImportPart::Appointments
+        | ImportPart::SavedCards => {}
     }
     // Nobody could use it yet, so it is made anew.
     if row.verdict == Verdict::Update {
@@ -112,11 +113,11 @@ fn made_or_changed(row: &StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>)
         ImportPart::Memberships => membership(row, round),
         ImportPart::Bookings => booking(row, round),
         ImportPart::Appointments => appointment(row, round),
+        ImportPart::SavedCards => cards::bring(row, round),
         ImportPart::People
         | ImportPart::Sessions
         | ImportPart::PastVisits
-        | ImportPart::PastSales
-        | ImportPart::SavedCards => Err(Not::Now(Verdict::LeftOut)),
+        | ImportPart::PastSales => Err(Not::Now(Verdict::LeftOut)),
     }
 }
 

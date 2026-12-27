@@ -239,6 +239,10 @@ pub const ALL: &[Migration] = &[
         name: "import_speed",
         sql: include_str!("../migrations/0082_import_speed.sql"),
     },
+    Migration {
+        name: "card_asks",
+        sql: include_str!("../migrations/0083_card_asks.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "
@@ -389,6 +393,14 @@ mod tests {
         sql: "CREATE TABLE three (a INTEGER) STRICT; CREATE TABLE one (a INTEGER) STRICT;",
     };
     const NOW: Timestamp = Timestamp::UNIX_EPOCH;
+
+    /// SQLite takes more than the database of a Durable Object does, which refuses a comment there.
+    #[test]
+    fn nothing_follows_the_last_statement() {
+        for Migration { name, sql } in ALL {
+            assert!(sql.trim_end().ends_with(';'), "{name}");
+        }
+    }
 
     /// The name and text of everything the schema holds.
     fn shape(database: &Sqlite) -> Vec<(String, String)> {

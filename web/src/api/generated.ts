@@ -3131,7 +3131,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Go on with an import
-         * @description Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.
+         * @description Reads the new files, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.
          */
         readonly post: operations["run_import"];
         readonly delete?: never;
@@ -11196,6 +11196,8 @@ export interface components {
             readonly bills_wait: boolean;
             /** @description `None`: it waits for a person. */
             readonly busy?: components["schemas"]["ImportBusy"] | null;
+            /** @description When they were last asked for one by email. */
+            readonly cards_asked_at?: string | null;
             /** @description What they can stand for here. */
             readonly choices: readonly components["schemas"]["ImportChoice"][];
             /** @description What the old system says and what is here. Empty while it is busy. */
@@ -11213,7 +11215,14 @@ export interface components {
             readonly source: components["schemas"]["ImportSource"];
             readonly state: components["schemas"]["ImportState"];
             readonly studio_id: string;
+            /** @description Whether the merchant takes cards, so that a file with saved cards can be read. */
+            readonly takes_cards: boolean;
             readonly visits_taken_when_booked: boolean;
+            /**
+             * Format: uint32
+             * @description How many people pay a membership that came over and have no card here.
+             */
+            readonly without_card: number;
         };
         readonly ImportName: {
             readonly decision: components["schemas"]["NameDecision"];
@@ -11254,7 +11263,7 @@ export interface components {
             /** @description What a file about each thing can say. The names are those of our own templates. */
             readonly templates: readonly components["schemas"]["ImportTemplate"][];
         };
-        readonly ImportWork: "read" | "apply" | "undo" | "start_billing";
+        readonly ImportWork: "read" | "apply" | "undo" | "start_billing" | "ask_for_cards";
         /**
          * @description What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What
          *     was paid from a gift card or with credit came in before, so it does not count again.

@@ -35,6 +35,7 @@ fn import(row: &dyn Row) -> Result<ImportRow, DbFault> {
         moved_at: maybe_time(row, "moved_at")?,
         bills_from: maybe_time(row, "bills_from")?,
         counts: maybe_json(row, "counts_json")?.unwrap_or_default(),
+        cards_asked_at: maybe_time(row, "cards_asked_at")?,
     })
 }
 
@@ -233,7 +234,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
     fn change(&self, row: &ImportRow) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE imports SET future_uses = ?, state = ?, round = ?, step_json = ?, fault = ?,
-               signed_json = ?, moved_at = ?, bills_from = ?, counts_json = ?
+               signed_json = ?, moved_at = ?, bills_from = ?, counts_json = ?,
+               cards_asked_at = ?
              WHERE import_id = ?",
             &[
                 word(&row.future_uses)?,
@@ -245,6 +247,7 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 maybe_at(row.moved_at),
                 maybe_at(row.bills_from),
                 as_json(&row.counts)?,
+                maybe_at(row.cards_asked_at),
                 row.id.as_str().into(),
             ],
         )?;
@@ -853,6 +856,18 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 i64::from(most).into(),
             ],
             staged,
+        )
+    }
+
+    fn without_card(&self, id: &Id<Import>, most: u32) -> Result<Vec<Id<Person>>, DbFault> {
+        self.0.rows(
+            "SELECT DISTINCT payer_id FROM import_rows CROSS JOIN memberships AS m ON membership_id = our_id
+             WHERE import_id = ? AND part = 'memberships' AND m.state IN ('active', 'frozen', 'past_due')
+               AND NOT EXISTS (SELECT 1 FROM payment_methods AS c WHERE c.person_id = payer_id
+                 AND c.merchant_id = m.merchant_id AND c.state = 'usable')
+             ORDER BY payer_id LIMIT ?",
+            &[id.as_str().into(), i64::from(most).into()],
+            |row| parsed(row, "payer_id"),
         )
     }
 

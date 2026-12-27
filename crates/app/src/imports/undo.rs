@@ -10,6 +10,7 @@ use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::imports::{ImportRow, StagedRow};
 
 use super::bring::session_of;
+use super::cards;
 use super::round::{Round, ours};
 
 /// Does it, unless something of ours stands in the way. `false`: something does.
@@ -56,14 +57,14 @@ fn remove_wholly(part: ImportPart, our_id: &str, round: &Round<'_>) -> Result<()
                 None => Ok(()),
             }
         }
+        ImportPart::SavedCards => cards::remove(our_id, round),
         ImportPart::Credit
         | ImportPart::GiftCards
         | ImportPart::Passes
         | ImportPart::Bookings
         | ImportPart::PastVisits
         | ImportPart::PastSales
-        | ImportPart::Sessions
-        | ImportPart::SavedCards => repos.imports().remove_ours(part, our_id),
+        | ImportPart::Sessions => repos.imports().remove_ours(part, our_id),
     }
 }
 

@@ -33,6 +33,8 @@ pub struct ImportRow {
     pub bills_from: Option<Timestamp>,
     /// How many rows there were of each kind when it last came to rest.
     pub counts: Vec<Count>,
+    /// When the members without a card were last asked for one.
+    pub cards_asked_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -258,6 +260,8 @@ pub trait ImportRepo {
         after: Option<&Id<Membership>>,
         most: u32,
     ) -> Result<Vec<StagedRow>, DbFault>;
+    /// Who pays an imported membership that goes on, and has no card that we can charge.
+    fn without_card(&self, import: &Id<Import>, most: u32) -> Result<Vec<Id<Person>>, DbFault>;
     /// Takes the periods and the passes of a membership away, to write them anew.
     fn clear_membership(&self, membership: &Id<Membership>) -> Result<(), DbFault>;
     /// Gives back all that bookings to come took from imported passes, as if no one had chosen yet.

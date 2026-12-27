@@ -2372,7 +2372,8 @@ CREATE TABLE imports (
   started_at INTEGER NOT NULL,
   moved_at INTEGER,
   bills_from INTEGER,                       -- when a person let the first bills go out
-  counts_json TEXT                          -- list of Count, as of when it last came to rest
+  counts_json TEXT,                         -- list of Count, as of when it last came to rest
+  cards_asked_at INTEGER                    -- when the members without a card were last asked for one
 ) STRICT;
 CREATE UNIQUE INDEX one_import ON imports (merchant_id) WHERE state <> 'undone';
 

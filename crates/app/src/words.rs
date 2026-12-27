@@ -105,6 +105,33 @@ fn card_news(locale: &Locale, company: &str, news: CardNews) -> Letter {
     }
 }
 
+/// To a member of a studio that moved here. Their card did not come along.
+pub(crate) fn card_wanted(locale: &Locale, company: &str, page: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{company}: Please save a card for your membership"),
+            text: format!(
+                "We have a new system for bookings and payments. Your membership came along as it \
+                 was, but your card could not. Please save one here before your next payment:\n\n\
+                 {page}\n\n\
+                 Sign in with this email address. Your card goes straight to Stripe, and we never \
+                 see its number.\n\n{company}\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{company}: Guarda una tarjeta para tu membresía, por favor"),
+            text: format!(
+                "Tenemos un nuevo sistema de reservas y pagos. Tu membresía sigue tal como estaba, \
+                 pero tu tarjeta no pudo venir con ella. Guarda una aquí antes de tu próximo pago, \
+                 por favor:\n\n\
+                 {page}\n\n\
+                 Entra con esta dirección de correo. Tu tarjeta va directo a Stripe, y nosotros \
+                 nunca vemos su número.\n\n{company}\n"
+            ),
+        },
+    }
+}
+
 fn card_news_in_english(news: CardNews) -> (&'static str, &'static str) {
     match news {
         CardNews::Declined => (

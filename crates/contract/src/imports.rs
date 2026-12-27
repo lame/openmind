@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{Id, Import, Merchant, Person, StoredFile, Studio};
 use openmind_core::import::columns::{Columns, Field, Wanted};
@@ -66,6 +67,9 @@ pub enum ImportWork {
     Undo,
     /// After the move: lets the first bills of the memberships go out.
     StartBilling,
+    /// After the move, while the first bills wait: sends an email to every member without a card,
+    /// with the page where one is saved. At most once a day.
+    AskForCards,
 }
 
 /// The next piece of work of an import. It is done in the background.
@@ -179,6 +183,13 @@ pub struct ImportInfo {
     pub currency: String,
     /// Whether the first bills of the memberships wait for a person.
     pub bills_wait: bool,
+    /// How many people pay a membership that came over and have no card here.
+    pub without_card: u32,
+    /// When they were last asked for one by email.
+    #[schemars(with = "Option<String>")]
+    pub cards_asked_at: Option<Timestamp>,
+    /// Whether the merchant takes cards, so that a file with saved cards can be read.
+    pub takes_cards: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

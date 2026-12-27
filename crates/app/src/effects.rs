@@ -228,6 +228,11 @@ fn write(
         Effect::TellOfBill { order, nth } => {
             telling::bills::letter(repos, (order, *nth), outside.clock.now())
         }
+        Effect::AskForCard {
+            person,
+            merchant,
+            page,
+        } => saved_cards::letter(repos, (person, merchant), page),
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
@@ -256,6 +261,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::SendSiteCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
+        | Effect::AskForCard { .. }
         | Effect::DeleteFile { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
@@ -316,6 +322,7 @@ async fn act_outside(
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
         | Effect::TellOfBill { .. }
+        | Effect::AskForCard { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::SendCampaign { .. }
@@ -438,7 +445,7 @@ fn time_to_post(
     Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
 }
 
-fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
+pub(crate) fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
     OutgoingMessage {
         to,
         subject: letter.subject,

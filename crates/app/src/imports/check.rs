@@ -19,6 +19,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::imports::StagedRow;
 
+use super::cards;
 use super::names::{plain, terms_of};
 use super::round::{Looked, Not, Round, ours};
 use crate::plan::slot_on;
@@ -188,10 +189,8 @@ fn can_lack(part: ImportPart, kind: NameKind) -> bool {
 fn look_closely(row: &StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>) -> Looked<()> {
     let record = &row.record;
     match row.part {
-        ImportPart::People
-        | ImportPart::PastVisits
-        | ImportPart::PastSales
-        | ImportPart::SavedCards => {}
+        ImportPart::People | ImportPart::PastVisits | ImportPart::PastSales => {}
+        ImportPart::SavedCards => cards::check(row, round)?,
         ImportPart::GiftCards => check_owed(record)?,
         ImportPart::Credit => {
             round.client(row)?;
@@ -396,8 +395,8 @@ fn same_as(row: &StagedRow, round: &Round<'_>) -> Looked<Option<String>> {
         | ImportPart::Bookings
         | ImportPart::Appointments
         | ImportPart::PastVisits
-        | ImportPart::PastSales
-        | ImportPart::SavedCards => Vec::new(),
+        | ImportPart::PastSales => Vec::new(),
+        ImportPart::SavedCards => cards::same(row, round)?,
     };
     for id in found {
         let imports = round.repos.imports();

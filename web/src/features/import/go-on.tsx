@@ -1,5 +1,6 @@
 import type { Schemas } from '../../api/client.ts';
-import { useMessages } from '../../i18n/context.ts';
+import { momentText } from '../../domain/days.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField, TextField } from '../../parts/form.tsx';
 import { Note, Row, Section } from '../../ui/page.tsx';
@@ -100,6 +101,28 @@ function ChangeOver({ known }: { known: Import }) {
         </ActForm>
       )}
     </OpenForm>
+  );
+}
+
+/** Members whose card did not come along. They are asked for one after the move. */
+export function MissingCards({ known }: { known: Import }) {
+  const texts = useMessages().importPage;
+  const language = useLanguage();
+  if (known.without_card === 0 || known.state === 'open') {
+    return null;
+  }
+  const canAsk = known.bills_wait && known.takes_cards;
+  return (
+    <Section title={texts.missingCards}>
+      <Note>{texts.withoutCard(known.without_card)}</Note>
+      {!known.takes_cards && <Note>{texts.noAccount}</Note>}
+      {known.cards_asked_at != null && (
+        <Note>{texts.cardsAsked(momentText(known.cards_asked_at, language))}</Note>
+      )}
+      {canAsk && (
+        <Step known={known} work="ask_for_cards" label={texts.askCards} why={texts.askCardsWhy} />
+      )}
+    </Section>
   );
 }
 

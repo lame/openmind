@@ -10610,6 +10610,13 @@
             ],
             "description": "`None`: it waits for a person."
           },
+          "cards_asked_at": {
+            "description": "When they were last asked for one by email.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "choices": {
             "description": "What they can stand for here.",
             "items": {
@@ -10669,8 +10676,18 @@
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
           },
+          "takes_cards": {
+            "description": "Whether the merchant takes cards, so that a file with saved cards can be read.",
+            "type": "boolean"
+          },
           "visits_taken_when_booked": {
             "type": "boolean"
+          },
+          "without_card": {
+            "description": "How many people pay a membership that came over and have no card here.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -10685,7 +10702,9 @@
           "counts",
           "compared",
           "currency",
-          "bills_wait"
+          "bills_wait",
+          "without_card",
+          "takes_cards"
         ],
         "type": "object"
       },
@@ -10917,6 +10936,11 @@
           {
             "const": "start_billing",
             "description": "After the move: lets the first bills of the memberships go out.",
+            "type": "string"
+          },
+          {
+            "const": "ask_for_cards",
+            "description": "After the move, while the first bills wait: sends an email to every member without a card,\nwith the page where one is saved. At most once a day.",
             "type": "string"
           }
         ]
@@ -32696,7 +32720,7 @@
     },
     "/api/v1/imports/run": {
       "post": {
-        "description": "Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.",
+        "description": "Reads the new files, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.",
         "operationId": "run_import",
         "parameters": [
           {

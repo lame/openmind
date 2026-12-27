@@ -18,17 +18,16 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::imports::{ImportFileRow, ImportRow};
 
 use super::names::Ours;
-use super::{files, found, sees_it};
+use super::{MOST_ASKED, files, found, sees_it};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::books::merchant;
+use crate::card_accounts::takes_cards;
 
 const PAGE: u32 = 50;
 const MOST_PAST: u32 = 200;
 
 fn templates() -> Vec<ImportTemplate> {
-    let parts = ImportPart::ALL.into_iter();
-    let parts = parts.filter(|part| *part != ImportPart::SavedCards);
-    let parts = parts.map(|part| {
+    let parts = ImportPart::ALL.into_iter().map(|part| {
         let fields = fields_of(part).iter().copied();
         let fields = fields.map(|(field, wanted)| ImportField { field, wanted });
         ImportTemplate {
@@ -51,9 +50,9 @@ fn busy(step: &Step) -> ImportBusy {
 
 /// The columns that would do, for each thing that a file with these headers could be about.
 fn fits(head: &Head) -> BTreeMap<ImportPart, Columns> {
-    let parts = ImportPart::ALL.into_iter();
-    let parts = parts.filter(|part| *part != ImportPart::SavedCards);
-    let fits = parts.map(|part| (part, suggest(part, &head.headers)));
+    let fits = ImportPart::ALL
+        .into_iter()
+        .map(|part| (part, suggest(part, &head.headers)));
     fits.collect()
 }
 
@@ -112,6 +111,12 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
     let ours = Ours::read(&import, repos)?;
     let has_members = counts.iter().any(|one| one.part == ImportPart::Memberships);
     let is_waiting = import.state == ImportState::Moved && import.bills_from.is_none();
+    // Before the first bills they matter. After that, a bill without a card says so itself.
+    let without_card = if import.bills_from.is_none() && import.step.is_none() {
+        repos.imports().without_card(&import.id, MOST_ASKED)?
+    } else {
+        Vec::new()
+    };
     Ok(ImportInfo {
         names: names(&import, &ours, repos)?,
         choices: ours.choices(),
@@ -121,6 +126,9 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
         counts,
         compared,
         bills_wait: is_waiting && has_members,
+        without_card: u32::try_from(without_card.len()).unwrap_or(u32::MAX),
+        cards_asked_at: import.cards_asked_at,
+        takes_cards: takes_cards(&import.merchant, repos)?,
         currency: merchant(repos, Some(&import.merchant))?
             .currency
             .to_string(),

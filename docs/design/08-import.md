@@ -87,11 +87,15 @@ A member on a break comes over on that break, with the days they have paid for a
 
 | Way | When |
 |---|---|
-| The old processor sends the cards to the studio's own Stripe account, under Stripe's import process. Stripe gives a file that maps old ids to new ones, which `SavedCard` reads | Mindbody, and any other processor |
-| The customers already are in a Stripe account the studio controls: connect that account and link by customer id | Possibly Arketa **[check]** |
-| Each client gets a personal link to add a card | Always possible, and the fallback |
+| The old processor sends the cards to the studio's own Stripe account, under Stripe's import process. Stripe gives a file that maps old ids to new ones, which is read like any other file | Mindbody, and any other processor |
+| The customers already are in a Stripe account the studio controls: connect that account and add a list with the customer id of each client | Possibly Arketa **[check]** |
+| After the move, each member without a card gets an email with the page where they save one | Always possible, and the fallback |
 
 Card transfers take the other companies' time (Stripe says up to 10 business days after it gets good data), so the checklist starts them first. Card numbers never pass through Openmind.
+
+The file names a client, by number or email, and their customer id at Stripe (`cus_...`). A client of ours is then known at Stripe as that customer, and Stripe is asked which cards they have. The card that was saved last is the one that memberships are charged to. For that, the studio's Stripe account must be connected first, and the file must be here before the move. Going back forgets these customers and cards here. At Stripe they stay.
+
+The page counts the people who pay a membership and have no card, also when someone was moved whom Stripe has no card of. While the first bills wait, a person can have all of them asked by email, at most once a day. Nobody is asked before the move, because clients hear nothing from Openmind until then.
 
 **Consent.** A clear yes in the old system is copied with the evidence `import`. Missing or unclear becomes `unknown`, which means no marketing. A no stays a no.
 

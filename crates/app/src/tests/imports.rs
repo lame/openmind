@@ -67,6 +67,7 @@ const ALL: &[(ImportPart, &str)] = &[
 ];
 
 mod edges;
+mod saved_cards;
 
 pub(super) struct Moving {
     pub office: Office,
@@ -80,7 +81,10 @@ impl Moving {
     }
 
     pub fn begin_from(source: ImportSource) -> Self {
-        let office = Office::open();
+        Self::begin_in(Office::open(), source)
+    }
+
+    fn begin_in(office: Office, source: ImportSource) -> Self {
         let start = StartImport {
             source,
             ..StartImport::example()

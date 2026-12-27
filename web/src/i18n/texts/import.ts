@@ -219,6 +219,16 @@ export const imports = both(
     billsWhy:
       'The memberships wait. Look at the list of members first. When you let the bills go out, each member is charged on their next billing day, and from then on it goes by itself.',
     startBilling: 'Let the bills go out',
+    missingCards: 'Cards',
+    withoutCard: (count: number) =>
+      count === 1
+        ? 'One member has no card here. Their next bill waits until they pay it themselves.'
+        : `${count} members have no card here. Their next bills wait until they pay them themselves.`,
+    noAccount: "Connect the studio's Stripe account first. Then cards can be kept.",
+    askCards: 'Ask them for a card',
+    askCardsWhy:
+      'Each of them gets an email with the page where they save their card. Those who have saved one by then get none. You can do this once a day.',
+    cardsAsked: (when: string) => `They were asked: ${when}`,
     pastVisits: 'Visits before the move',
     outcomes: {
       attended: 'came',
@@ -445,6 +455,17 @@ export const imports = both(
     billsWhy:
       'Las membresías esperan. Mira primero la lista de miembros. Cuando dejes salir los cobros, a cada uno se le cobra en su próxima fecha, y desde entonces sigue solo.',
     startBilling: 'Dejar salir los cobros',
+    missingCards: 'Tarjetas',
+    withoutCard: (count: number) =>
+      count === 1
+        ? 'Un miembro no tiene tarjeta aquí. Su próximo cobro espera hasta que lo pague por su cuenta.'
+        : `${count} miembros no tienen tarjeta aquí. Sus próximos cobros esperan hasta que los paguen por su cuenta.`,
+    noAccount:
+      'Conecta primero la cuenta de Stripe del estudio. Después se pueden guardar tarjetas.',
+    askCards: 'Pedirles una tarjeta',
+    askCardsWhy:
+      'Cada uno recibe un correo con la página donde guarda su tarjeta. A quien ya guardó una no le llega. Puedes hacerlo una vez al día.',
+    cardsAsked: (when: string) => `Se les pidió: ${when}`,
     pastVisits: 'Visitas antes de la mudanza',
     outcomes: {
       attended: 'vino',

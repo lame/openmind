@@ -80,6 +80,13 @@ pub enum Effect {
         /// 0 for the bill itself.
         nth: u8,
     },
+    /// Asks a member who came from another system for a card, unless we have one by now.
+    AskForCard {
+        person: Id<Person>,
+        merchant: Id<Merchant>,
+        /// The page where a card is saved.
+        page: String,
+    },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
         connection: Id<Connection>,
@@ -169,6 +176,7 @@ impl Effect {
             Self::TellOfRequest { .. } => "TellOfRequest",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",
+            Self::AskForCard { .. } => "AskForCard",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",

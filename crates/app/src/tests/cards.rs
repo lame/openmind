@@ -194,6 +194,14 @@ impl Till {
         run_due(outside).now_or_never().unwrap().unwrap();
     }
 
+    /// With an account that takes cards.
+    pub fn connected() -> Self {
+        let till = Self::open(&[]);
+        till.connects(ANA, KEYS).unwrap();
+        till.works();
+        till
+    }
+
     fn connects(&self, person: u8, (secret, public): (&str, &str)) -> Outcome {
         let wanted = ConnectCardAccount {
             merchant_id: id(1),
