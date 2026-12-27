@@ -61,3 +61,47 @@ it.each([
     { type: 'public-key', alg: -7 },
   ]);
 });
+
+it('ends its offer of a passkey before it asks for one', async () => {
+  vi.stubGlobal('AuthenticatorAssertionResponse', Response);
+  const asks: CredentialRequestOptions[] = [];
+  const get = (asked: CredentialRequestOptions) => {
+    asks.push(asked);
+    return new Promise((_, refuse) => {
+      asked.signal?.addEventListener('abort', () => {
+        refuse(new DOMException('', 'AbortError'));
+      });
+      if (asked.mediation === undefined) {
+        refuse(new DOMException('', 'NotAllowedError'));
+      }
+    });
+  };
+  vi.stubGlobal('PublicKeyCredential', Credential);
+  vi.stubGlobal('navigator', { credentials: { get } });
+  const { browser } = await import('./browser.ts');
+  const ask = { challenge: 'AAAA', site: 'studio.example', credential_ids: [] };
+  const { signal } = new AbortController();
+  const offered = browser.passkeys.offer(ask, signal);
+  expect(await browser.passkeys.use(ask)).toBeNull();
+  expect(await offered).toBeNull();
+  expect(asks.map(({ mediation }) => mediation)).toEqual(['conditional', undefined]);
+});
+
+it('offers nothing in a browser that cannot, and tells it nothing', async () => {
+  vi.stubGlobal('PublicKeyCredential', Credential);
+  const { browser } = await import('./browser.ts');
+  expect(await browser.passkeys.canOffer()).toBe(false);
+  await browser.passkeys.tellKept('studio.example', 'per_1', ['AQ']);
+  const signalAllAcceptedCredentials = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('PublicKeyCredential', {
+    isConditionalMediationAvailable: () => Promise.resolve(true),
+    signalAllAcceptedCredentials,
+  });
+  expect(await browser.passkeys.canOffer()).toBe(true);
+  await browser.passkeys.tellKept('studio.example', 'per_1', ['AQ']);
+  expect(signalAllAcceptedCredentials).toHaveBeenCalledWith({
+    rpId: 'studio.example',
+    userId: 'cGVyXzE',
+    allAcceptedCredentialIds: ['AQ'],
+  });
+});

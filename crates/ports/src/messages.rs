@@ -1,6 +1,7 @@
 //! Sending a message to a person.
 
 use async_trait::async_trait;
+use jiff::Timestamp;
 use openmind_core::consent::Agreed;
 use openmind_core::contact::Email;
 
@@ -40,6 +41,32 @@ impl std::fmt::Debug for MarketingMessage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("MarketingMessage(..)")
     }
+}
+
+/// What an email service tells us by itself, with what shows that it is theirs.
+#[derive(Clone, Copy, Debug)]
+pub struct SignedNews<'a> {
+    pub id: &'a str,
+    pub at: &'a str,
+    pub signatures: &'a str,
+    pub body: &'a [u8],
+}
+
+/// To whom an email went, and when what is told of it happened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reached {
+    pub to: Vec<Email>,
+    pub at: Timestamp,
+}
+
+/// What became of an email that a service took.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MailNews {
+    /// The address can't be reached, today or later.
+    CameBack(Reached),
+    CalledSpam(Reached),
+    /// Nothing that we follow.
+    Other,
 }
 
 #[async_trait(?Send)]

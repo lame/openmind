@@ -1,11 +1,31 @@
 * It is not there in this test. Some of these look at whose it is only then, so the list may
   show more here than they allow. Tests of their own cover that.
 
+people: Owner Admin Bookkeeper; of the studio: Owner Admin Bookkeeper; of another: nobody
+sign-in: again, with all factors
+agents: never
+  agree_pay
+  end_pay_terms *
+  add_pay_extra
+  remove_pay_extra *
+  release_pay *
+  mark_pay_paid
+
+people: Owner Admin Bookkeeper; of the studio: Owner Admin Bookkeeper; of another: nobody
+sign-in: usual
+agents: never
+  hold_pay *
+
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: Owner Admin Manager Bookkeeper
 sign-in: again, with all factors
 agents: never
   refund_order *
   note_money_returned *
+
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: Owner Admin Manager Bookkeeper
+sign-in: usual
+agents: with ReadStudio
+  get_my_report_email
 
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
 sign-in: again, with all factors
@@ -14,9 +34,25 @@ agents: never
 
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
 sign-in: usual
+agents: never
+  set_my_report_email
+
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
+sign-in: usual
 agents: with ReadMoney
   list_time_cards
   get_pay_hours *
+  sales_report
+  report_orders
+  list_pay *
+  get_pay_statement *
+  list_pay_terms
+
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  attendance_report
+  retention_report
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -144,6 +180,9 @@ agents: never
   set_person_consents
   pay_sale *
   drop_sale *
+  pay_at_reader *
+  check_reader *
+  stop_reader *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
@@ -187,6 +226,7 @@ people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontD
 sign-in: usual
 agents: with more than one scope
   propose_changes
+  preview_changes
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
@@ -194,6 +234,7 @@ agents: never
   list_at_desk
   count_cash
   start_sale
+  list_desk_readers
   use_gift_card_for_client
   add_client_place
   remove_client_place *
@@ -427,6 +468,11 @@ agents: with EditOffer
   archive_room *
   set_substitute_rules
 
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: with ReadPeople
+  report_people
+
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: proposes with EditOffer
@@ -481,6 +527,8 @@ agents: never
   create_site
   change_site *
   remove_site *
+  create_site_key *
+  end_site_key *
   create_role
   change_role *
   archive_role *
@@ -489,6 +537,8 @@ agents: never
   change_studio
   open_studio
   close_studio
+  connect_texts
+  disconnect_texts *
   go_live
   create_api_key
   add_program
@@ -499,6 +549,10 @@ agents: never
   forget_deployment *
   make_test_key
   remove_test_key
+  read_export *
+  read_all_tables *
+  start_export
+  explain_difference *
   start_import
   start_import_file *
   set_import_file *
@@ -517,18 +571,26 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
   list_sign_in_providers
+  get_card_readers
+  place_card_reader
+  remove_card_reader *
   finish_connection
   list_team
   list_roles
   list_card_accounts
   list_connections
+  list_text_accounts
+  check_texts *
+  set_text_limit *
   list_programs
   remove_program *
   list_backups
   compare_backup *
   list_variables
+  list_exports
   get_import
   list_import_rows *
+  get_practice *
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -582,6 +644,7 @@ people: anyone
 sign-in: usual
 agents: with ReadPublic
   get_instance
+  get_site_facts
   list_studios
   list_services
   list_for_sale
@@ -625,6 +688,8 @@ agents: never
   get_site_visitor *
   allow_site_sign_in
   end_my_site_session *
+  get_my_texts
+  set_my_texts *
   get_my_consents
   set_my_consents
   note_arrival
@@ -685,6 +750,7 @@ people: anyone signed in
 sign-in: usual
 agents: with MySchedule
   get_booking_options *
+  get_fee_terms
   get_my_family
   get_my_reminders
   list_my_bookings
@@ -692,10 +758,17 @@ agents: with MySchedule
   list_my_requests
   list_my_standing_times
 
+people: anyone signed in
+sign-in: usual
+agents: with ReadMoney
+  get_my_pay
+
 people: nobody; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
   show_payment_box
+  start_saved_card
+  open_saved_cards
   pay_in_box
   go_on_in_box
   read_test_variables

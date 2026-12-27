@@ -15,15 +15,15 @@ use openmind_ports::repos::imports::{Again, ImportFileRow, ImportRow, KeptRow, O
 use openmind_ports::repos::{Repos, Store};
 
 use super::files::parts;
-use super::job::{Went, change, in_step};
+use super::job::{PAST_AT_ONCE as SWEPT_AT_ONCE, Went, change, in_step};
 use super::round::Round;
 use crate::action::Ask;
 
 /// More than the longest rows of a step, and no more than two parts of a file in memory.
-const PIECE: u64 = 512 * 1024;
+const PIECE: u64 = 256 * 1024;
 const ROWS_AT_ONCE: usize = 200;
 /// They are only kept, so more fit in a step.
-const PAST_AT_ONCE: usize = 1_000;
+const PAST_AT_ONCE: usize = 400;
 /// Rows that say the same, such as two passes bought on one day.
 const MOST_ALIKE: u32 = 200;
 
@@ -104,9 +104,9 @@ pub(super) async fn read(
 }
 
 /// The files of this round count as not read, so all of them are read again with the next one.
-fn stop(import: &ImportRow, repos: &dyn Repos) -> Result<Went, DbFault> {
+pub(super) fn forget_round(import: &ImportRow, repos: &dyn Repos) -> Result<(), DbFault> {
     for file in repos.imports().files(&import.id)? {
-        if file.read_in == Some(import.round) {
+        if file.read_in.is_none_or(|round| round == import.round) {
             let file = ImportFileRow {
                 read_in: None,
                 rows_read: 0,
@@ -115,6 +115,11 @@ fn stop(import: &ImportRow, repos: &dyn Repos) -> Result<Went, DbFault> {
             repos.imports().put_file(&file)?;
         }
     }
+    Ok(())
+}
+
+fn stop(import: &ImportRow, repos: &dyn Repos) -> Result<Went, DbFault> {
+    forget_round(import, repos)?;
     Ok(Went::from(ImportRow {
         step: None,
         fault: Some("unreadable_file".to_owned()),
@@ -269,8 +274,10 @@ fn not_the_same(row: &ReadRow, round: &Round<'_>) -> Result<(), DbFault> {
     Ok(())
 }
 
-/// What is not in the files any more is gone. People and what is past stay.
-pub(super) fn sweep(round: &Round<'_>) -> Result<Step, DbFault> {
+/// What is not in the files any more is gone. People and what is past stay. Answers whether there
+/// is more to do.
+pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
+    let mut is_more = false;
     let (import, imports) = (round.import, round.repos.imports());
     let files = imports.files(&import.id)?;
     let part_of = |file: &ImportFileRow| file.layout.as_ref().map(|layout| layout.part);
@@ -278,7 +285,16 @@ pub(super) fn sweep(round: &Round<'_>) -> Result<Step, DbFault> {
     let new: BTreeSet<ImportPart> = files.iter().filter(is_new).filter_map(part_of).collect();
     for part in new.into_iter().filter(|part| !part.is_history()) {
         if part != ImportPart::People {
-            imports.sweep(&import.id, part, import.round)?;
+            is_more |= imports.sweep(&import.id, part, import.round, SWEPT_AT_ONCE)?;
+        }
+        let came = files.iter().filter(is_new);
+        let came = came.filter(|file| part_of(file) == Some(part));
+        if let Some(at) = came.map(|file| file.added_at).max() {
+            let read = (import.round, at);
+            round
+                .repos
+                .practice()
+                .note_reading(&import.id, part, read)?;
         }
         // Nobody needs the files that these replaced.
         let is_old = |file: &&ImportFileRow| part_of(file) == Some(part) && !is_new(file);
@@ -291,7 +307,7 @@ pub(super) fn sweep(round: &Round<'_>) -> Result<Step, DbFault> {
         // A client or a visit of long ago stays what it is, and there may be millions.
         let is_settled = part == ImportPart::People || part.is_history();
         let how = if is_settled { Again::Open } else { Again::All };
-        imports.uncheck(&import.id, part, how)?;
+        is_more |= imports.uncheck(&import.id, part, how, SWEPT_AT_ONCE)?;
     }
-    Ok(Step::Check)
+    Ok(is_more)
 }

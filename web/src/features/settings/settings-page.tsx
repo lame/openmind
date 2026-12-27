@@ -12,7 +12,7 @@ export function SettingsPage({ children }: { children?: ReactNode }) {
   const open = parts.find(({ to }) => to === pathname);
   return (
     <Page title={texts.title} part={open && texts[open.name]}>
-      <Tabs label={texts.title}>
+      <Tabs label={texts.title} open={open && texts[open.name]}>
         {parts.map(({ to, name }) => (
           <Link key={to} to={to}>
             {texts[name]}

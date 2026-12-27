@@ -40,7 +40,9 @@ mod credit;
 mod deposits;
 mod desk;
 mod discounts;
+mod due;
 mod experiments;
+mod exports;
 mod feeds;
 mod flag_plans;
 mod flag_tests;
@@ -60,11 +62,13 @@ mod on_site;
 mod outside;
 mod passes;
 mod passkeys;
+mod pay;
 mod people;
 mod permissions;
 mod places;
 mod private;
 mod products;
+mod reports;
 mod requests;
 mod roles;
 mod sales;
@@ -79,6 +83,7 @@ mod standing;
 mod substitutes;
 mod tax_rates;
 mod telling;
+mod texts;
 mod time_cards;
 mod variables;
 
@@ -431,6 +436,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_flag_use", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
+    // The clock here stands at 1970, and those days are still to come.
+    ("attendance_report", ProblemCode::WrongFields),
+    ("retention_report", ProblemCode::WrongFields),
+    ("report_people", ProblemCode::WrongFields),
+    ("sales_report", ProblemCode::WrongFields),
+    ("report_orders", ProblemCode::WrongFields),
     // Nobody asks from a page of a website here.
     ("start_site_sign_in", ProblemCode::OriginNotListed),
     ("finish_site_sign_in", ProblemCode::OriginNotListed),
@@ -439,6 +450,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_site_sign_in_asked", ProblemCode::OriginNotListed),
     ("allow_site_sign_in", ProblemCode::OriginNotListed),
     ("end_my_site_session", ProblemCode::NotFound),
+    ("read_export", ProblemCode::NotFound),
+    ("read_all_tables", ProblemCode::NotFound),
     ("sign_in_with_password", ProblemCode::WrongPassword),
     ("finish_passkey_sign_in", ProblemCode::CodeOver),
     ("finish_passkey", ProblemCode::CodeOver),
@@ -473,6 +486,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_room", ProblemCode::NotFound),
     ("archive_room", ProblemCode::NotFound),
     ("list_at_desk", ProblemCode::NotFound),
+    ("list_pay", ProblemCode::NotFound),
+    ("get_pay_statement", ProblemCode::NotFound),
+    ("list_pay_terms", ProblemCode::NotFound),
+    ("agree_pay", ProblemCode::NotFound),
+    ("end_pay_terms", ProblemCode::NotFound),
+    ("add_pay_extra", ProblemCode::NotFound),
+    ("remove_pay_extra", ProblemCode::NotFound),
+    ("hold_pay", ProblemCode::NotFound),
+    ("release_pay", ProblemCode::NotFound),
+    ("mark_pay_paid", ProblemCode::NotFound),
     ("change_product", ProblemCode::NotFound),
     ("archive_product", ProblemCode::NotFound),
     ("set_price", ProblemCode::NotFound),
@@ -510,12 +533,25 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("count_cash", ProblemCode::NotFound),
     // Nobody asked Stripe about the keys.
     ("connect_card_account", ProblemCode::ServiceUnavailable),
+    ("connect_texts", ProblemCode::ServiceUnavailable),
+    ("check_texts", ProblemCode::NotFound),
+    ("set_text_limit", ProblemCode::NotFound),
+    ("disconnect_texts", ProblemCode::NotFound),
+    ("set_my_texts", ProblemCode::NotFound),
     ("disconnect_card_account", ProblemCode::NotFound),
+    ("place_card_reader", ProblemCode::ServiceUnavailable),
+    ("remove_card_reader", ProblemCode::NotFound),
+    ("list_desk_readers", ProblemCode::NotFound),
+    ("pay_at_reader", ProblemCode::NotFound),
+    ("check_reader", ProblemCode::NotFound),
+    ("stop_reader", ProblemCode::NotFound),
     ("finish_connection", ProblemCode::CodeOver),
     ("disconnect_app", ProblemCode::NotFound),
     ("start_checkout", ProblemCode::NotFound),
     ("get_card_form", ProblemCode::NotFound),
     ("show_payment_box", ProblemCode::NeedsSignIn),
+    ("start_saved_card", ProblemCode::NeedsSignIn),
+    ("open_saved_cards", ProblemCode::NeedsSignIn),
     ("pay_in_box", ProblemCode::NeedsSignIn),
     ("go_on_in_box", ProblemCode::NeedsSignIn),
     ("check_checkout", ProblemCode::NotFound),
@@ -559,6 +595,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("hide_feed_post", ProblemCode::NotFound),
     ("change_site", ProblemCode::NotFound),
     ("remove_site", ProblemCode::NotFound),
+    ("create_site_key", ProblemCode::NotFound),
+    ("end_site_key", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),
@@ -597,6 +635,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("apply_changes", ProblemCode::NotFound),
     ("refuse_changes", ProblemCode::NotFound),
     ("get_booking_options", ProblemCode::NotFound),
+    ("get_fee_terms", ProblemCode::NotFound),
     ("book_session", ProblemCode::NotFound),
     ("cancel_booking", ProblemCode::NotFound),
     ("get_roster", ProblemCode::NotFound),
@@ -672,6 +711,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("remove_program", ProblemCode::NotFound),
     // Nobody began one.
     ("list_import_rows", ProblemCode::NotFound),
+    ("get_practice", ProblemCode::NotFound),
+    ("explain_difference", ProblemCode::NotFound),
     ("start_import", ProblemCode::NotFound),
     ("start_import_file", ProblemCode::NotFound),
     ("set_import_file", ProblemCode::NotFound),

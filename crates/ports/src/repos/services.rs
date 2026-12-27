@@ -24,9 +24,14 @@ pub struct ServiceRow {
     pub version: u32,
 }
 
+/// The kind of each service.
+pub type Kinds = Vec<(Id<Service>, ServiceKind)>;
+
 pub trait ServiceRepo {
     /// In the order they were made, without the archived ones.
     fn all(&self) -> Result<Vec<ServiceRow>, DbFault>;
+    /// The kind of each, also of the archived ones: what they sold and planned goes on.
+    fn kinds(&self) -> Result<Kinds, DbFault>;
     /// Those of the archived ones too, so an old address never leads to something else.
     fn slugs(&self) -> Result<Vec<Slug>, DbFault>;
     fn add(&self, service: &ServiceRow) -> Result<(), DbFault>;

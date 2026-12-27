@@ -34,7 +34,7 @@ use crate::run::require;
 use crate::telling::receipts;
 
 const LONGEST_REASON: usize = 300;
-const CANCELLED: &str = "The session was cancelled";
+pub const CANCELLED: &str = "The session was cancelled";
 
 /// At most this much can go back.
 fn too_much(most: Cents) -> Stop {
@@ -345,7 +345,12 @@ fn carry_out(
 
 /// Pays back all that is left of an order for one thing: to the card, or as credit if it was paid in
 /// another way or no card can be reached.
-pub fn all_back(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub fn all_back(
+    order: &OrderRow,
+    reason: &str,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let line = repos.orders().lines(&order.id)?.pop();
     let line = line.map(|line| line.line.id);
     let account = account_of(&order.merchant, repos)?;
@@ -367,13 +372,13 @@ pub fn all_back(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
                 BackTo::Credit
             },
             after: AfterRefund::Ends,
-            reason: CANCELLED.to_owned(),
+            reason: reason.to_owned(),
         };
         let order = repos
             .orders()
             .get(&order.id)?
             .ok_or(ProblemCode::NotFound)?;
-        carry_out(&wanted, order, CANCELLED.to_owned(), repos, ask)?;
+        carry_out(&wanted, order, reason.to_owned(), repos, ask)?;
     }
     Ok(())
 }

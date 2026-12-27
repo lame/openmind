@@ -24,8 +24,8 @@ use crate::board::{changes, works, zone};
 use crate::form::Form;
 use crate::places::kept;
 
-/// In days. Whoever finds something older tells the payroll.
-const FURTHEST_BACK: i32 = -366;
+/// In days. A pay statement does not look back further, so older hours would never be paid.
+const FURTHEST_BACK: i32 = -crate::pay::LOOKS_BACK;
 
 /// Opens the week for a change: whoever changes a week that was sent has to send it again.
 fn write(key: WeekKey, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {

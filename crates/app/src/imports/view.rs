@@ -8,6 +8,7 @@ use openmind_contract::imports::{
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::business::Business;
 use openmind_core::id::Id;
 use openmind_core::import::columns::{Columns, fields_of, guess, suggest};
 use openmind_core::import::plan::{Head, ImportState, Layout, Step};
@@ -18,7 +19,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::imports::{ImportFileRow, ImportRow};
 
 use super::names::Ours;
-use super::{files, found, sees_it};
+use super::{bills_wait, files, found, sees_it};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::books::merchant;
 
@@ -43,7 +44,9 @@ fn busy(step: &Step) -> ImportBusy {
     match step {
         Step::Read { .. } | Step::Sweep => ImportBusy::Reading,
         Step::Check => ImportBusy::Checking,
-        Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } => ImportBusy::Applying,
+        Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } | Step::Practise => {
+            ImportBusy::Applying
+        }
         Step::Switch => ImportBusy::Switching,
         Step::Undo => ImportBusy::Undoing,
     }
@@ -102,7 +105,7 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
     let is_over = matches!(import.state, ImportState::Moved | ImportState::Undone);
     let (mut counts, mut compared) = (Vec::new(), Vec::new());
     if import.step.is_none() {
-        counts = repos.imports().counts(&import.id)?;
+        counts.clone_from(&import.counts);
         counts.sort_by_key(|one| (one.part, one.verdict));
         // After the move, what is here has gone on by itself.
         if !is_over {
@@ -111,7 +114,11 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
     }
     let ours = Ours::read(&import, repos)?;
     let has_members = counts.iter().any(|one| one.part == ImportPart::Memberships);
-    let is_waiting = import.state == ImportState::Moved && import.bills_from.is_none();
+    let is_waiting = bills_wait(&import, repos)?;
+    let seller = merchant(repos, Some(&import.merchant))?;
+    let live = seller.keeps_books(None).is_some();
+    let follows = Business::ALL.into_iter();
+    let follows = follows.filter(|line| !is_over && (!live || seller.lines.follows(*line)));
     Ok(ImportInfo {
         names: names(&import, &ours, repos)?,
         choices: ours.choices(),
@@ -121,9 +128,9 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
         counts,
         compared,
         bills_wait: is_waiting && has_members,
-        currency: merchant(repos, Some(&import.merchant))?
-            .currency
-            .to_string(),
+        follows: follows.collect(),
+        live,
+        currency: seller.currency.to_string(),
         import_id: import.id,
         studio_id: import.studio,
         source: import.source,

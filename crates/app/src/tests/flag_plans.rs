@@ -247,6 +247,37 @@ fn only_who_approves_cancels_what_was_approved() {
 }
 
 #[test]
+fn a_planned_edit_does_not_start_a_change_again_that_was_ended() {
+    let mut site = Site::new();
+    let change = |minutes: u32| {
+        json!([{ "type": "set_otherwise", "serve": {
+            "type": "gradual", "from": "off", "to": "on", "starts_at": site.0.now,
+            "steps": [{ "share_bps": 1000, "minutes": minutes }],
+        } }])
+    };
+    let (first, edit) = (change(6_000), change(9_000));
+    let set = site.setting(Environment::Live, &first);
+    assert_eq!(code(site.0.act(ANA, &set)), None);
+    let plan = |due| PlanFlagChange {
+        steps: steps(&edit),
+        at: Some(due),
+        ..PlanFlagChange::example()
+    };
+    let while_it_runs = site.plan(BO, &plan(at(&site, 1)));
+    let after_its_end = site.plan(BO, &plan(at(&site, 3)));
+    assert_eq!(site.approve(ANA, &while_it_runs), None);
+    assert_eq!(site.approve(ANA, &after_its_end), None);
+
+    site.0.now = at(&site, 2);
+    site.0.run_jobs();
+    assert_eq!(site.planned(&while_it_runs).state, FlagPlanState::Done);
+    assert_eq!(site.turn(ANA, FlagStep::GoBack { rule_id: None }), None);
+    site.0.now = at(&site, 2);
+    site.0.run_jobs();
+    assert_eq!(site.planned(&after_its_end).state, FlagPlanState::Failed);
+}
+
+#[test]
 fn a_flag_that_needs_two_people_is_never_changed_by_one() {
     let site = Site::new();
     assert_eq!(site.two_people(BO, true), None);

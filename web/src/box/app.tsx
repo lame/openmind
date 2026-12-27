@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { connect } from '../api/client.ts';
 import { ApiProvider } from '../api/context.ts';
-import { LanguageProvider } from '../i18n/context.ts';
-import { type AppLanguage, messagesIn, pickLanguage } from '../i18n/messages.ts';
+import { LanguageProvider, useMessages } from '../i18n/context.ts';
+import { type AppLanguage, loadTexts, pickLanguage } from '../i18n/messages.ts';
+import { Guard, NotLoaded } from '../ui/not-loaded.tsx';
 import { WordsProvider } from '../ui/words.ts';
 import type { BoxStripe } from '../platform/box-form.ts';
 import { PayBox } from './box.tsx';
@@ -24,25 +25,43 @@ export interface Surroundings {
 
 const OURS = '/api/v1/checkout/box/';
 
-/** Only the calls of the box carry the ticket. */
+/** Only the calls of the box carry the ticket, and what an emailed code gave. */
 const withTicket =
-  (send: typeof fetch, ticket: string): typeof fetch =>
+  (send: typeof fetch, ticket: string, card: { readonly secret?: string }): typeof fetch =>
   (path, request) => {
     if (typeof path !== 'string' || !path.startsWith(OURS)) {
       return send(path, request);
     }
     const headers = new Headers(request?.headers);
     headers.set('Authorization', `Ticket ${ticket}`);
+    if (card.secret !== undefined) {
+      headers.set('Openmind-Card-Secret', card.secret);
+    }
     return send(path, { ...request, headers });
   };
 
+function Worded({ children }: { children: ReactNode }) {
+  return <WordsProvider value={useMessages().words}>{children}</WordsProvider>;
+}
+
 /** The payment box, once the page around it said hello. */
 export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Surroundings) {
-  const [api] = useState(() => connect(withTicket(send, ticket)));
+  // Only here, never in the storage of the browser: it is good for one order.
+  const [{ api, keepSecret }] = useState(() => {
+    const card: { secret?: string } = {};
+    return {
+      api: connect(withTicket(send, ticket, card)),
+      keepSecret: (secret: string) => {
+        card.secret = secret;
+      },
+    };
+  });
   const [queries] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+        defaultOptions: {
+          queries: { retry: false, refetchOnWindowFocus: false },
+        },
       }),
   );
   const [page, setPage] = useState<PageAround>();
@@ -74,17 +93,31 @@ export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Su
     <QueryClientProvider client={queries}>
       <ApiProvider value={api}>
         <LanguageProvider value={spoken}>
-          <WordsProvider value={messagesIn(spoken).words}>
-            <main className={style['box']}>
-              <PayBox
-                page={page}
-                look={look}
-                stripe={stripe}
-                time={now}
-                outside={`${window.location.origin}/pay/box#${ticket}`}
+          <Guard
+            key={spoken}
+            instead={(again) => (
+              <NotLoaded
+                onAgain={() => {
+                  void loadTexts(spoken).then(again, again);
+                }}
               />
-            </main>
-          </WordsProvider>
+            )}
+          >
+            <Suspense fallback={null}>
+              <Worded>
+                <main className={style['box']}>
+                  <PayBox
+                    page={page}
+                    look={look}
+                    stripe={stripe}
+                    time={now}
+                    keepSecret={keepSecret}
+                    outside={`${window.location.origin}/pay/box#${ticket}`}
+                  />
+                </main>
+              </Worded>
+            </Suspense>
+          </Guard>
         </LanguageProvider>
       </ApiProvider>
     </QueryClientProvider>

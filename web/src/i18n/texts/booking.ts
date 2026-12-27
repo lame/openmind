@@ -87,6 +87,7 @@ export const booking = both(
     whichPass: 'Take the visit from',
     left: (visits: number) => (visits === 1 ? '1 visit left' : `${visits} visits left`),
     noLimit: 'no limit',
+    notHereYet: 'still used in the old system',
     from: (day: string) => `from ${day}`,
     until: (day: string) => `until ${day}`,
     payAtDesk: 'You pay at the studio.',
@@ -97,6 +98,15 @@ export const booking = both(
     askForPass: 'Please ask the studio for one.',
     cancelUntil: (time: string) => `You can cancel for free until ${time}.`,
     lateCosts: 'After that, the visit is used up.',
+    lateFee: (fee: string) => `A late cancel costs ${fee}.`,
+    missedFee: (fee: string) => `Not coming costs ${fee}.`,
+    onlyNoLimit:
+      'This is only for a pass that has no limit. Then you pay it instead of losing the visit.',
+    feeIsBilled: 'You would get a bill for it.',
+    feeIsTheirs: 'Whoever pays for them would get a bill for it.',
+    feeWithPass: 'It is only for a visit that a pass pays, not one with a deposit.',
+    chargeFee: (card: string) =>
+      `Charge a fee to my card (${card}) by itself. Without this, I get a bill.`,
     opensAt: (time: string) => `Booking opens on ${time}.`,
     toBookings: 'See your bookings',
     states,
@@ -146,8 +156,13 @@ export const booking = both(
     askTime: (time: string) => `${time}, on request`,
     priceDepends: 'What it costs depends on who gives it.',
     dearer: (price: string) => `With this instructor it costs ${price}.`,
-    passOrPay:
-      'A visit is taken from a pass that covers it. If you have none, ask the studio first.',
+    passOrPay: (amount: string) =>
+      `If a pass of yours covers it, a visit is used. Otherwise you pay ${amount} now, and we keep the time for you for 10 minutes.`,
+    passOnly:
+      'You need a pass that covers it, and a visit of it is used. If you have none, ask the studio first.',
+    passOrDeposit: (amount: string) =>
+      `If a pass of yours covers it, a visit is used. Otherwise you pay a deposit of ${amount} now, and we keep the time for you for 10 minutes.`,
+    payToBook: 'The time is kept for you for 10 minutes. It is booked once you have paid.',
     passOrAfter:
       'If a pass of yours covers it, a visit is used. Otherwise you get a bill the day after.',
     passOrInvoice: (days: number) =>
@@ -225,6 +240,7 @@ export const booking = both(
     whichPass: 'Usar una visita de',
     left: (visits) => (visits === 1 ? 'queda 1 visita' : `quedan ${visits} visitas`),
     noLimit: 'sin límite',
+    notHereYet: 'todavía se usa en el sistema anterior',
     from: (day) => `desde el ${day}`,
     until: (day) => `hasta el ${day}`,
     payAtDesk: 'Pagas en el estudio.',
@@ -235,6 +251,15 @@ export const booking = both(
     askForPass: 'Pídele uno al estudio.',
     cancelUntil: (time) => `Puedes cancelar gratis hasta el ${time}.`,
     lateCosts: 'Después, la visita se descuenta.',
+    lateFee: (fee) => `Cancelar tarde cuesta ${fee}.`,
+    missedFee: (fee) => `No venir cuesta ${fee}.`,
+    onlyNoLimit:
+      'Es solo para un pase sin límite. En ese caso lo pagas en lugar de perder la visita.',
+    feeIsBilled: 'Recibirías una factura.',
+    feeIsTheirs: 'Quien paga por esa persona recibiría una factura.',
+    feeWithPass: 'Es solo para una visita que paga un pase, no para una con depósito.',
+    chargeFee: (card) =>
+      `Cobrar un cargo directamente a mi tarjeta (${card}). Si no, recibo una factura.`,
     opensAt: (time) => `Las reservas abren el ${time}.`,
     toBookings: 'Ver tus reservas',
     states: estados,
@@ -284,8 +309,13 @@ export const booking = both(
     askTime: (time) => `${time}, a petición`,
     priceDepends: 'El precio depende de quién la da.',
     dearer: (price) => `Con esta persona cuesta ${price}.`,
-    passOrPay:
-      'Se usa una visita de un pase que lo cubra. Si no tienes ninguno, pregúntale antes al estudio.',
+    passOrPay: (amount) =>
+      `Si uno de tus pases lo cubre, se usa una visita. Si no, pagas ahora ${amount}, y te guardamos la hora durante 10 minutos.`,
+    passOnly:
+      'Necesitas un pase que lo cubra, y se usa una de sus visitas. Si no tienes ninguno, pregunta antes al estudio.',
+    passOrDeposit: (amount) =>
+      `Si uno de tus pases lo cubre, se usa una visita. Si no, pagas ahora un depósito de ${amount}, y te guardamos la hora durante 10 minutos.`,
+    payToBook: 'Te guardamos la hora durante 10 minutos. Queda reservada cuando hayas pagado.',
     passOrAfter:
       'Si uno de tus pases lo cubre, se usa una visita. Si no, recibes la cuenta al día siguiente.',
     passOrInvoice: (days) =>

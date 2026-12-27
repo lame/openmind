@@ -31,6 +31,7 @@ pub mod metrics;
 pub mod plans;
 pub mod segments;
 pub mod setting;
+pub mod telling;
 pub mod triggers;
 pub mod using;
 pub mod visitors;

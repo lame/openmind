@@ -36,6 +36,8 @@ pub struct CreditInfo {
     /// The clock of the merchant, such as `America/New_York`.
     pub time_zone: String,
     pub left: Cents,
+    /// The old system still keeps it, so it cannot be spent here yet.
+    pub followed: bool,
     /// The last 50, the newest first.
     pub moves: Vec<CreditMoveInfo>,
 }

@@ -30,3 +30,4 @@ node_modules
 .env*
 /tests/worker/build
 /web/dist
+/packages/*/dist

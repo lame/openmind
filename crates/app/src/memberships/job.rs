@@ -2,11 +2,12 @@
 
 use std::collections::BTreeSet;
 
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Membership};
 use openmind_core::membership::{
     BillingFacts, BillingStep, Days, MembershipEvent, MembershipState, billing_step,
 };
-use openmind_core::merchant::{KeepsBooks, LiveMerchant};
+use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::pass::PassState;
 use openmind_core::sign_in::after;
@@ -23,7 +24,7 @@ use super::period::{bill, last_period, note, period, rhythm, save, set_passes};
 use super::{Work, earning, freeze};
 use crate::action::{Ask, Stop};
 use crate::jobs::fault;
-use crate::sales::seller;
+use crate::sales::seller_in;
 use crate::sign_in::tell;
 
 /// A break can end, a period begin and the membership end on one day.
@@ -39,7 +40,7 @@ fn due(
     let mut is_full = false;
     let full = |found: usize| u32::try_from(found).is_ok_and(|found| found >= most);
     for row in repos.books().merchants()? {
-        let Some(live) = LiveMerchant::check(row.id, row.zone, row.state) else {
+        let Some(live) = row.live(Some(Business::Classes)) else {
             continue;
         };
         let today = live.zone().day(ask.now);
@@ -91,7 +92,7 @@ fn work_on(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), 
     let Some(mut row) = repos.memberships().get(id)? else {
         return Ok(());
     };
-    let (merchant, live) = seller(&row.merchant, repos)?;
+    let (merchant, live) = seller_in(Business::Classes, &row.merchant, repos)?;
     let work = Work {
         seller: &merchant,
         books: &KeepsBooks::from(&live),
@@ -106,8 +107,7 @@ fn work_on(id: &Id<Membership>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), 
 pub fn earn_all(most: u32, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
     let mut is_full = false;
     for merchant in repos.books().merchants()? {
-        let books = KeepsBooks::check(merchant.id.clone(), merchant.zone.clone(), merchant.state);
-        let Some(books) = books else {
+        let Some(books) = merchant.keeps_books(Some(Business::Classes)) else {
             continue;
         };
         let work = Work {

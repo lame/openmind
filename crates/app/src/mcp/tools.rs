@@ -100,6 +100,13 @@ struct Search {
     words: String,
 }
 
+/// What it is about, such as `people`: the first part of its address.
+fn topic(action: &Action) -> &'static str {
+    let path = action.facts.path.trim_start_matches("/api/");
+    let path = path.trim_start_matches("v1/");
+    path.split('/').next().unwrap_or_default()
+}
+
 /// Those with every word in their name, title or description.
 fn find(arguments: &Map<String, Value>, ask: &Ask<'_>) -> Answered {
     let Search { words } = read(arguments, ask)?;
@@ -117,6 +124,7 @@ fn find(arguments: &Map<String, Value>, ask: &Ask<'_>) -> Answered {
         json!({
             "name": action.facts.name,
             "title": action.facts.title,
+            "topic": topic(&action),
             "changes_something": action.kind == Kind::Command,
         })
     });
@@ -137,6 +145,8 @@ fn describe(arguments: &Map<String, Value>, ask: &Ask<'_>) -> Answered {
     Ok(json!({
         "name": name,
         "description": tool.description,
+        "topic": topic(&action),
+        "scope": action.facts.scope,
         "changes_something": action.kind == Kind::Command,
         "input_schema": tool.input_schema,
         "answer_schema": tool.output_schema,

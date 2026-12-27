@@ -12,8 +12,9 @@ import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Words } from '../../ui/media.tsx';
 import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
-import { type Email, EmailFields, missingIn, oddDays, readEmail } from './email-fields.tsx';
+import { type Email, EmailFields, missingIn, readEmail } from './email-fields.tsx';
 import { useMoment } from './facts.ts';
+import { GroupSaid, oddCounts } from './group-fields.tsx';
 import { readWhen, WhenFields } from './post-fields.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 
@@ -189,6 +190,7 @@ function LettersOf({ email }: { email: Email }) {
         </div>
       ))}
       <Note>{texts.ends}</Note>
+      <GroupSaid audience={email.audience} />
     </>
   );
 }
@@ -244,7 +246,7 @@ function ChangeIt({ email, close, cancel }: Doing) {
     <ActForm
       path="/api/v1/marketing/campaigns/change"
       needs={(typed) => missingIn(typed, languages)}
-      misfits={oddDays}
+      misfits={oddCounts}
       read={(typed) => ({ ...idOf(email), ...readEmail(typed, languages) })}
       onDone={close}
       more={cancel}
@@ -279,7 +281,7 @@ function NewEmail({ close, cancel }: { close: () => void; cancel: ReactNode }) {
         <ActForm
           path="/api/v1/marketing/campaigns/create"
           needs={(typed) => missingIn(typed, languages)}
-          misfits={oddDays}
+          misfits={oddCounts}
           read={(typed) => ({ studio_id, ...readEmail(typed, languages) })}
           onDone={close}
           more={cancel}

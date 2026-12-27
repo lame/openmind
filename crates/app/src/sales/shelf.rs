@@ -25,6 +25,7 @@ use super::MOST_LINES;
 use crate::action::{Ask, Stop};
 use crate::courses::joining::{check_all, run_of};
 use crate::form::Form;
+use crate::lines::only_ours;
 use crate::memberships::period::first_passes;
 use crate::passes::right_of;
 use crate::passes::worth::earliest_today;
@@ -80,9 +81,12 @@ fn buyer(person: Option<&Id<Person>>, repos: &dyn Repos) -> Result<Buyer, DbFaul
 
 impl Shelf {
     pub fn open(seller: MerchantRow, repos: &dyn Repos, now: Timestamp) -> Result<Self, DbFault> {
+        let products = repos.products().all()?;
+        let sellers = std::slice::from_ref(&seller);
+        let products = only_ours(products, sellers, repos)?;
         Ok(Self {
             seller,
-            products: repos.products().all()?,
+            products,
             prices: repos.products().prices(now)?,
             rates: repos.products().tax_rates()?,
             now,

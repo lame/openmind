@@ -6,6 +6,7 @@
 /api/v1/sites/session/who
 /api/v1/sites/session/end
 /api/v1/public/sites/here
+/api/v1/public/studio
 /api/v1/studios
 /api/v1/services
 /api/v1/products
@@ -22,6 +23,7 @@
 /api/v1/schedule
 /api/v1/courses
 /api/v1/bookings/options
+/api/v1/bookings/fees
 /api/v1/bookings/create
 /api/v1/bookings/cancel
 /api/v1/me/family

@@ -12,6 +12,7 @@ export const person = (number: number): string => id('per', number + 1);
 export const studio = (number: number): string => id('stu', number + 1);
 export const PEOPLE_SEEDED = PEOPLE;
 export const STUDIOS_SEEDED = STUDIOS;
+export const SESSIONS_SEEDED = STUDIOS * CLASSES_A_DAY * DAYS;
 
 const STARTS = ['An', 'Be', 'Ca', 'Do', 'El', 'Fa', 'Gi', 'Ho', 'Is', 'Jo', 'Ka', 'Lu', 'Ma', 'No'];
 const MIDDLES = ['ra', 'li', 'mo', 'ne', 'su', 'ti', 'vi', 'za', 'be', 'do', 'ga', 'ka'];
@@ -41,6 +42,25 @@ export function seed(file: string, now: number): void {
   seedClasses(db, now);
   seedEvents(db, now);
   db.exec('COMMIT');
+  db.close();
+}
+
+/** Where the import goes: a second owner in the same company, who is not open yet. */
+export const NEW_STUDIO = id('stu', 1_000);
+
+/**
+ * Opens the studios that are there, and adds the one that moves here. An import asks for the second
+ * step of the sign-in with each piece of work, and nobody sits here to give it.
+ */
+export function addNewcomer(file: string, now: number): void {
+  const db = new DatabaseSync(file);
+  const other = id('mer', 1_000);
+  db.exec(`UPDATE merchants SET state = 'live', live_from_at = ${String(now)};
+    INSERT INTO merchants SELECT '${other}', 'Bay', currency, time_zone, tax_mode, 'setup', NULL,
+      created_at FROM merchants LIMIT 1;
+    UPDATE auth_sessions SET strong_until = ${String(now + DAY)};
+    INSERT INTO studios SELECT '${NEW_STUDIO}', style, '${other}', 'bay', 'Bay', time_zone, locale,
+      policy_json, 'open', created_at, 1 FROM studios LIMIT 1;`);
   db.close();
 }
 
@@ -98,7 +118,7 @@ function seedClasses(db: DatabaseSync, now: number): void {
       role.run(id('rol', teacher + 1), person(teacher), studio(one));
     }
   }
-  for (let number = 0; number < STUDIOS * CLASSES_A_DAY * DAYS; number += 1) {
+  for (let number = 0; number < SESSIONS_SEEDED; number += 1) {
     const place_number = number % STUDIOS;
     const slot = Math.floor(number / STUDIOS) % CLASSES_A_DAY;
     const day = Math.floor(number / STUDIOS / CLASSES_A_DAY);

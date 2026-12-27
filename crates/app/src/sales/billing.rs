@@ -1,10 +1,13 @@
 //! The order of a bill that we make by ourselves, for a membership or a private session.
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::SoldAs;
 use openmind_core::id::{Id, Person, Product, Studio};
 use openmind_core::money::Cents;
-use openmind_core::order::{Fulfilment, LineAsk, OrderAsk, OrderState, TaxRate, price_order};
+use openmind_core::order::{
+    Fulfilment, LineAsk, OrderAsk, OrderState, PricedOrder, TaxRate, price_order,
+};
 use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -27,20 +30,30 @@ pub struct Owed<'a> {
     pub pay_by: Option<Date>,
 }
 
-/// With the tax of today.
-pub fn order_of(
-    owed: &Owed<'_>,
+/// The tax on something, today.
+pub fn tax_today(
+    product: &Id<Product>,
     seller: &MerchantRow,
     repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(OrderRow, OrderLineRow), DbFault> {
-    let rate = repos.products().tax_of(owed.product)?;
+    now: Timestamp,
+) -> Result<TaxRate, DbFault> {
+    let rate = repos.products().tax_of(product)?;
     let rates = repos.products().tax_rates()?;
-    let day = seller.zone.day(ask.now);
-    let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day));
+    let day = seller.zone.day(now);
+    Ok(rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day)))
+}
+
+/// One product at this price, with the tax of today.
+pub fn price_bill(
+    (product, price, sold): (&Id<Product>, Cents, SoldAs),
+    seller: &MerchantRow,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<PricedOrder, DbFault> {
+    let tax = tax_today(product, seller, repos, now)?;
     let line = LineAsk {
-        sold: owed.sold,
-        unit: owed.price,
+        sold,
+        unit: price,
         quantity: std::num::NonZeroU32::MIN,
         tax,
     };
@@ -50,7 +63,18 @@ pub fn order_of(
         tax: seller.tax_mode,
         tip: Cents::ZERO,
     });
-    let priced = priced.map_err(|_| DbFault::TooLarge)?;
+    priced.map_err(|_| DbFault::TooLarge)
+}
+
+/// With the tax of today.
+pub fn order_of(
+    owed: &Owed<'_>,
+    seller: &MerchantRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(OrderRow, OrderLineRow), DbFault> {
+    let sold = (owed.product, owed.price, owed.sold);
+    let priced = price_bill(sold, seller, repos, ask.now)?;
     let order = OrderRow {
         id: ask.new_id()?,
         number: repos.orders().next_number()?,

@@ -13,7 +13,7 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Repos, Store};
 
 use super::round::Round;
-use super::{bring, check, files, note, reading, settle, undo};
+use super::{bring, check, files, note, practise, reading, settle, undo};
 use crate::action::Ask;
 use crate::jobs::{next, wait};
 
@@ -21,8 +21,8 @@ const HOUR: SignedDuration = SignedDuration::from_hours(1);
 /// How long the old system's words are kept after the move, to look something up.
 const KEPT: SignedDuration = SignedDuration::from_hours(60 * 24);
 const CHECKED_AT_ONCE: u32 = 200;
-const BROUGHT_AT_ONCE: u32 = 100;
-const PAST_AT_ONCE: u32 = 1_000;
+const BROUGHT_AT_ONCE: u32 = 40;
+pub(super) const PAST_AT_ONCE: u32 = 600;
 
 /// What came of a step.
 pub(super) enum Went {
@@ -38,7 +38,7 @@ impl From<ImportRow> for Went {
     }
 }
 
-pub(super) fn change<T>(
+pub(crate) fn change<T>(
     store: &dyn Store,
     mut work: impl FnMut(&dyn Repos) -> Result<T, DbFault>,
 ) -> Result<T, DbFault> {
@@ -107,6 +107,7 @@ async fn one_step(
         | Step::Prepare
         | Step::Lay { .. }
         | Step::Pay { .. }
+        | Step::Practise
         | Step::Switch
         | Step::Undo => in_step((store, import), ask, |repos| {
             inside(&step, &Round::new(import, repos, ask)?)
@@ -144,9 +145,13 @@ fn settle_down(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
+    let mut new = new.clone();
+    if new.step.is_none() {
+        new.counts = repos.imports().counts(&new.id)?;
+    }
     // A person may read it again only when something is there to see.
     let is_new_kind = std::mem::discriminant(&before.step) != std::mem::discriminant(&new.step);
-    repos.imports().change(new)?;
+    repos.imports().change(&new)?;
     if is_new_kind {
         note(&new.id, repos, ask)?;
     }
@@ -164,7 +169,8 @@ fn to(round: &Round<'_>, step: Option<Step>) -> Went {
 /// The steps that need nothing but our own database.
 fn inside(step: &Step, round: &Round<'_>) -> Result<Went, DbFault> {
     Ok(match step {
-        Step::Sweep => to(round, Some(reading::sweep(round)?)),
+        Step::Sweep if reading::sweep(round)? => Went::On,
+        Step::Sweep => to(round, Some(Step::Check)),
         Step::Check => check_some(round)?,
         Step::Prepare => {
             round.repos.imports().clear_uses(&round.import.id)?;
@@ -172,13 +178,17 @@ fn inside(step: &Step, round: &Round<'_>) -> Result<Went, DbFault> {
         }
         Step::Lay { after } => to(round, settle::lay(after.as_ref(), round)?),
         Step::Pay { after } => match settle::pay(after.as_deref(), round)? {
+            None => to(round, Some(Step::Practise)),
+            next => to(round, next),
+        },
+        Step::Practise => match practise::practise(round)? {
+            Some(_) => Went::On,
             None => Went::from(ImportRow {
                 state: ImportState::Applied,
                 step: None,
                 fault: None,
                 ..round.import.clone()
             }),
-            next => to(round, next),
         },
         Step::Switch => Went::from(settle::switch(round)?),
         Step::Undo => undo_some(round)?,
@@ -242,10 +252,14 @@ fn bring_some(round: &Round<'_>, most: u32) -> Result<Went, DbFault> {
     }
     for row in rows {
         let (part, outside_id) = (row.part, row.outside_id.clone());
-        match bring::bring(row, round)? {
-            Some(row) => imports.mark(id, &row)?,
+        let was = row.clone();
+        practise::before(&was, round)?;
+        let now = bring::bring(row, round)?;
+        match &now {
+            Some(row) => imports.mark(id, row)?,
             None => imports.drop_row(id, part, &outside_id)?,
         }
+        practise::after(&was, now.as_ref(), round)?;
     }
     Ok(Went::On)
 }
@@ -276,7 +290,10 @@ fn apply(store: &dyn Store, import: &ImportRow, ask: &Ask<'_>) -> Result<(), DbF
 
 fn undo_some(round: &Round<'_>) -> Result<Went, DbFault> {
     let (imports, id) = (round.repos.imports(), &round.import.id);
-    if imports.give_up(id)? {
+    if round.repos.practice().forget(id, PAST_AT_ONCE)? {
+        return Ok(Went::On);
+    }
+    if imports.give_up(id, PAST_AT_ONCE)? {
         imports.clear_uses(id)?;
         return Ok(Went::On);
     }
@@ -316,6 +333,9 @@ fn clean_up(all: &[ImportRow], repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool,
         let files = repos.imports().files(&import.id)?;
         if files.is_empty() {
             continue;
+        }
+        if repos.practice().forget(&import.id, PAST_AT_ONCE)? {
+            return Ok(true);
         }
         let left = if import.state == ImportState::Undone {
             repos.imports().forget_wholly(&import.id, PAST_AT_ONCE)?

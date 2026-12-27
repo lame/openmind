@@ -9,7 +9,9 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::Token;
 use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
-use openmind_core::agent::{AUTH_CODE_LASTS, LONGEST_DAYS, Program, returns_to};
+use openmind_core::agent::{
+    AUTH_CODE_LASTS, LONGEST_DAYS, Program, SHOWN_CODE_LASTS, built_in, returns_to,
+};
 use openmind_core::id::{ApiClient, ApiGrant, Id, Person};
 use openmind_core::keys::{token, token_hash};
 use openmind_core::secret::Secret;
@@ -227,7 +229,9 @@ impl Command for AllowAgent {
         let checked = asked::check(program, &self.asked, ask);
         let checked = checked.map_err(|_| ProblemCode::UnreadableRequest)?;
         check_choice(&self.scopes, self.days, &checked.scopes).finish()?;
-        if ask.outside.is_some() {
+        let is_built_in = built_in(&checked.program.id, ask.origin).is_some();
+        if ask.outside.is_some() || is_built_in {
+            // Both kinds are known without anyone who wrote them down.
             let (program, kind) = (&checked.program, ProgramKind::MetadataDocument);
             let by = ask.person()?;
             repos.agents().save_program(program, kind, by, ask.now)?;
@@ -239,12 +243,17 @@ impl Command for AllowAgent {
         };
         let (grant, _) = allow(new, repos, ask)?;
         let secret = token(ask.random());
+        let lasts = if asked::shows_code(&self.asked, ask.origin) {
+            SHOWN_CODE_LASTS
+        } else {
+            AUTH_CODE_LASTS
+        };
         let code = AuthCode {
             grant,
             challenge: checked.challenge,
             returns_to: self.asked.redirect_uri.clone(),
             resource: checked.resource,
-            expires_at: after(ask.now, AUTH_CODE_LASTS),
+            expires_at: after(ask.now, lasts),
             used_at: None,
         };
         let hash = token_hash(secret.reveal());

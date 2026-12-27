@@ -12,7 +12,7 @@ use openmind_core::money::{Cents, Money};
 use openmind_core::payment::{RefundState, Shown};
 use openmind_core::secret::Secret;
 
-use crate::service::{SafeCode, ServiceFault, Written};
+use crate::service::{NotGenuine, SafeCode, ServiceFault, Written};
 
 macro_rules! provider_ids {
     ($($(#[$about:meta])* $name:ident),+ $(,)?) => {
@@ -62,6 +62,8 @@ provider_ids! {
     /// One line of the balance that the provider keeps for a merchant.
     ProviderMove,
     ProviderPayout,
+    /// A card reader that stands on a counter.
+    ProviderReader,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,13 +85,24 @@ pub enum PayHow {
         customer: ProviderCustomer,
         method: ProviderMethod,
     },
-    /// What the person has just typed into the payment box on a website. Only our own key can
-    /// confirm it, because a script of that website may get hold of what the browser has.
+    /// In the payment box on a website. Only our own key can confirm it, because a script of that
+    /// website may get hold of what the browser has. The card comes with [`Payments::take`].
     Here {
-        typed: ConfirmationToken,
+        customer: Option<ProviderCustomer>,
         /// The card is kept for this person.
-        keep_for: Option<ProviderCustomer>,
+        keeps: bool,
     },
+    /// The person holds their card to a reader on the counter.
+    Reader,
+}
+
+/// The card that someone chose in the payment box.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CardHere {
+    /// They have just typed it.
+    Typed(ConfirmationToken),
+    /// They keep it here, and showed that they mean this order.
+    Saved(ProviderMethod),
 }
 
 /// Whose turn it is with a payment that waits.
@@ -101,6 +114,8 @@ pub enum WaitsFor {
     Bank,
     /// The bank has checked them, and we confirm it once more.
     Us,
+    /// It was not put on the card reader yet, or the reader has let go of it.
+    Reader,
 }
 
 /// What the provider says about a payment now.
@@ -142,6 +157,24 @@ impl DeclineReason {
             Self::Final => ChargeFailure::Final,
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReaderSeen {
+    pub reader: ProviderReader,
+    /// What the merchant calls it.
+    pub name: String,
+    pub is_online: bool,
+}
+
+/// What became of the wish to show a payment on a reader.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnReader {
+    Shown,
+    /// It is off, or has no network.
+    Off,
+    /// It is at work for something else.
+    Busy,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -251,10 +284,6 @@ pub enum PaymentNotice {
     Other,
 }
 
-/// The signature is wrong, too old, or not there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotGenuine;
-
 /// What opens one merchant's account.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountAccess {
@@ -277,14 +306,15 @@ pub trait Payments {
     /// is asked once. The answer is the secret that signs them.
     async fn send_news_to(&self, address: &str, once: &str) -> Written<Secret>;
     /// Sent again with the same payment, it is the same payment. One made with [`PayHow::Here`] takes
-    /// no money before [`Payments::take`].
+    /// no money before [`Payments::take`], and one with [`PayHow::Reader`] none before
+    /// [`Payments::show_on`].
     async fn start(&self, ask: &PaymentAsk) -> Written<PaymentSeen>;
-    /// Takes the money with what was typed, of a payment that has not been tried yet.
+    /// Takes the money from this card, of a payment that has not been tried yet.
     async fn take(
         &self,
         ours: &Id<Payment>,
         payment: &ProviderPayment,
-        typed: &ConfirmationToken,
+        card: &CardHere,
         keeps: bool,
     ) -> Written<PaymentSeen>;
     /// After the bank has checked the person: takes the money of a payment made with
@@ -296,6 +326,23 @@ pub trait Payments {
         now: Timestamp,
     ) -> Written<PaymentSeen>;
     async fn look(&self, payment: &ProviderPayment) -> Result<PaymentSeen, ServiceFault>;
+    async fn readers(&self) -> Result<Vec<ReaderSeen>, ServiceFault>;
+    /// The same as [`Payments::look`], and whether the reader still asks for a card.
+    async fn look_at(
+        &self,
+        reader: &ProviderReader,
+        payment: &ProviderPayment,
+    ) -> Result<PaymentSeen, ServiceFault>;
+    /// Has the reader ask for a card. It takes no reader away from something else.
+    async fn show_on(
+        &self,
+        reader: &ProviderReader,
+        ours: &Id<Payment>,
+        payment: &ProviderPayment,
+    ) -> Written<OnReader>;
+    /// The reader stops asking for a card for this payment, if it does. If that fails, it asks in
+    /// vain, because the payment itself is cancelled next.
+    async fn take_off(&self, reader: &ProviderReader, payment: &ProviderPayment);
     /// Looks for a payment whose number we never got. `None` is sure only a while after it was
     /// sent, as `core::payment::settle` says.
     async fn find(

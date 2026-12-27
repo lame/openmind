@@ -1,6 +1,6 @@
 //! The API description, in `OpenAPI` 3.1.
 
-use openmind_app::action::{Command, Facts, Query};
+use openmind_app::action::{CalledFrom, Command, Facts, Query};
 use openmind_app::actions::Visit;
 use openmind_contract::problem::Problem;
 use schemars::generate::SchemaSettings;
@@ -52,6 +52,7 @@ impl Document {
             "operationId": facts.name,
             "summary": facts.title,
             "description": facts.description,
+            "x-studio-sites": facts.from == CalledFrom::StudioSites,
             "responses": {
                 "200": {
                     "description": "Done",

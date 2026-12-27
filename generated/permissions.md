@@ -34,6 +34,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `connect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `disconnect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_card_readers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `place_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `remove_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `start_connection` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `finish_connection` | Access | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `connect_with_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
@@ -47,12 +50,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_site_visitor` | Reads | `SignedIn` | only a person | StudioSites |
 | `end_site_session` | Change | `Public` | only a person | StudioSites |
 | `get_site_here` | Reads | `Public` | only a person | StudioSites |
+| `get_site_facts` | Reads | `Public` | ReadPublic | StudioSites |
 | `get_site_sign_in_asked` | Reads | `Public` | only a person | OwnPages |
 | `allow_site_sign_in` | Access | `SignedIn` | only a person | OwnPages |
 | `end_my_site_session` | Access | `SignedIn` | only a person | OwnPages |
 | `create_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `change_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `remove_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `create_site_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `end_site_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_team` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `list_roles` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `create_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
@@ -151,6 +157,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `move_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
 | `cancel_post` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `mark_posted` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `list_text_accounts` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `connect_texts` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `check_texts` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `set_text_limit` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `disconnect_texts` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_my_texts` | Reads | `SignedIn` | only a person | OwnPages |
+| `set_my_texts` | Change | `SignedIn` | only a person | OwnPages |
 | `get_my_consents` | Reads | `SignedIn` | only a person | OwnPages |
 | `set_my_consents` | Change | `SignedIn` | only a person | OwnPages |
 | `stop_marketing` | Change | `Public` | only a person | OwnPages |
@@ -248,6 +261,24 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `give_back_week` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_hour_limits` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_pay_period` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `attendance_report` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
+| `retention_report` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
+| `report_people` | Reads | `CanSomewhere(ReportsView)` | ReadPeople | OwnPages |
+| `sales_report` | Reads | `CanSomewhere(MoneyView)` | ReadMoney | OwnPages |
+| `report_orders` | Reads | `CanSomewhere(MoneyView)` | ReadMoney | OwnPages |
+| `get_my_report_email` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
+| `set_my_report_email` | Change | `CanSomewhere(ReportsView)` | only a person | OwnPages |
+| `list_pay` | Reads | `Can(PayView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `get_pay_statement` | Reads | `Can(PayView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `get_my_pay` | Reads | `SignedIn` | ReadMoney | OwnPages |
+| `list_pay_terms` | Reads | `Can(PayView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `agree_pay` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `end_pay_terms` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `add_pay_extra` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `remove_pay_extra` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `hold_pay` | Money | `Can(PayEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `release_pay` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `mark_pay_paid` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
 | `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
@@ -280,6 +311,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `get_booking_options` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `get_fee_terms` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `book_session` | Change | `SignedIn` | BookForMe | StudioSites |
 | `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
 | `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |
@@ -320,6 +352,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `start_checkout` | Money | `SignedIn` | only a person | StudioSites |
 | `get_card_form` | Reads | `SignedIn` | only a person | OwnPages |
 | `show_payment_box` | Reads | `Public` | only a person | OwnPages |
+| `start_saved_card` | ReachesPeople | `Public` | only a person | OwnPages |
+| `open_saved_cards` | Change | `Public` | only a person | OwnPages |
 | `pay_in_box` | Money | `Public` | only a person | OwnPages |
 | `go_on_in_box` | Change | `Public` | only a person | OwnPages |
 | `check_checkout` | Change | `SignedIn` | only a person | StudioSites |
@@ -331,6 +365,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `remove_my_card` | Money | `SignedIn` | only a person | OwnPages |
 | `pay_my_bill` | Money | `SignedIn` | only a person | StudioSites |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `list_desk_readers` | Reads | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `pay_at_reader` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `check_reader` | Change | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `stop_reader` | Change | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `change_credit` | Money | `Strong(Can(MoneyRefund, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
 | `get_gift_card_code` | Reads | `SignedIn` | only a person | OwnPages |
@@ -390,6 +428,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_client_form` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `note_paper_form` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
+| `preview_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
 | `get_change_set` | Reads | `SignedIn` | Draft | OwnPages |
 | `apply_changes` | Draft | `SignedIn` | Draft | OwnPages |
@@ -414,8 +453,14 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `make_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `read_test_variables` | Draft | `Public` | only a person | OwnPages |
+| `list_exports` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `read_export` | Reads | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `read_all_tables` | Reads | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `start_export` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `get_import` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `list_import_rows` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `get_practice` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `explain_difference` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_past_visits` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `start_import` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `start_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |

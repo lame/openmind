@@ -21,6 +21,7 @@ const info: Schemas['AccessAsked'] = {
   type: 'ask',
   program: 'Helper',
   site: 'assistant.example',
+  is_built_in: false,
   returns_to: { type: 'site', host: 'assistant.example' },
   scopes: ['read_studio', 'draft'],
   refuse_address: 'https://assistant.example/back?error=access_denied',
@@ -111,4 +112,26 @@ it('lets someone new say their name before they choose', async () => {
   expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
   await press('Continue');
   expect(await screen.findByRole('button', { name: 'Allow' })).toBeTruthy();
+});
+
+it('shows the code of a program that has no browser', async () => {
+  const code = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+  open(`/oauth/code?code=${code}&iss=https%3A%2F%2Fstudio.example`, answers);
+  expect(await screen.findByText(code)).toBeTruthy();
+  expect(screen.getByText(/Give it to nobody who asked you for it/)).toBeTruthy();
+});
+
+it.each(['error=access_denied', 'code=curl%20thief.example'])(
+  'has no code for %s',
+  async (said) => {
+    open(`/oauth/code?${said}`, answers);
+    expect(await screen.findByRole('heading', { name: 'There is no code' })).toBeTruthy();
+  },
+);
+
+it('says that our own tool needs no one to add it', async () => {
+  const own = { ...info, site: null, is_built_in: true, returns_to: { type: 'shown_code' } };
+  visit({ '/api/v1/agents/asked': own });
+  expect(await screen.findByText(/It says it is the Openmind command line tool/)).toBeTruthy();
+  expect(screen.getByText(/a page with a code/)).toBeTruthy();
 });

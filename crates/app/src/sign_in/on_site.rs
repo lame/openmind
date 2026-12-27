@@ -255,6 +255,7 @@ fn signed_in(
     let name = repos.people().name(&row.person)?;
     Ok(SignedInOnSite {
         token: Token(token_for(root, place, ends_at)),
+        site_session_id: row.id.clone(),
         ends_at,
         renews: row.renewal.is_some(),
         new_here: name.is_none_or(|name| name.given.is_empty()),

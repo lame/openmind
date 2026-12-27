@@ -45,6 +45,8 @@ export const desk = both(
     toPay: 'Still to pay',
     billed: 'Has a bill to pay',
     hasDeposit: 'Paid a deposit',
+    feeWaits: (fee: string, at: string) =>
+      `Owes a fee of ${fee} from ${at}, unless you let it pass`,
     paidFrom: (time: string) => `On ${time} a visit is taken from a pass, if there is one`,
     more: 'More',
     noShow: 'Did not come',
@@ -130,6 +132,7 @@ export const desk = both(
     toPay: 'Falta pagar',
     billed: 'Tiene una cuenta por pagar',
     hasDeposit: 'Pagó un depósito',
+    feeWaits: (fee, at) => `Debe un cargo de ${fee} desde el ${at}, si no lo perdonas`,
     paidFrom: (time) => `El ${time} se usa una visita de un pase, si hay uno`,
     more: 'Más',
     noShow: 'No vino',

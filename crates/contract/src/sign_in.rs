@@ -254,6 +254,8 @@ pub struct FinishPasskey {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Passkeys {
+    /// The host they belong to: the "relying party id".
+    pub site: String,
     pub items: Vec<PasskeyInfo>,
 }
 

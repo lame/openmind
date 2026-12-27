@@ -7,6 +7,7 @@ use openmind_core::import::record::Record;
 use openmind_core::import::{ImportPart, NameKind, Trouble, TroubleKind, Verdict};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::imports::{ImportRow, Outside, StagedRow};
 use openmind_ports::repos::places::StudioRow;
 
@@ -66,6 +67,7 @@ pub(super) struct Round<'a> {
     /// Of the merchant.
     pub today: Date,
     pub names: Names,
+    pub seller: MerchantRow,
     pub repos: &'a dyn Repos,
     pub ask: &'a Ask<'a>,
 }
@@ -85,6 +87,7 @@ impl<'a> Round<'a> {
             studio: studio.ok_or(DbFault::Corrupt { column })?,
             today: seller.zone.day(ask.now),
             names: Names(repos.imports().names(&import.id)?),
+            seller,
             repos,
             ask,
         })

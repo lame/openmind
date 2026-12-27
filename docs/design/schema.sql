@@ -42,6 +42,16 @@ CREATE TABLE merchants (
   CHECK ((state IN ('live','paused')) = (live_from_at IS NOT NULL))
 ) STRICT;
 
+-- The lines of a merchant that changes over one line at a time. Without rows, all of it goes with
+-- the state of the merchant.
+CREATE TABLE merchant_lines (
+  merchant_id TEXT NOT NULL REFERENCES merchants,
+  line TEXT NOT NULL CHECK (line IN ('workshops','private_sessions','classes')),
+  live_from_at INTEGER,                     -- since when it runs here. NULL: it follows the old system
+  signed_json TEXT,                         -- SignedOff: what a person signed when it changed over
+  PRIMARY KEY (merchant_id, line)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE studios (
   studio_id TEXT PRIMARY KEY,
   style TEXT NOT NULL CHECK (style IN ('classes','private','both')), -- what the first screens show; never what is possible
@@ -824,6 +834,9 @@ CREATE TABLE memberships (
   created_at INTEGER NOT NULL,
   version INTEGER NOT NULL
 ) STRICT;
+-- What reports read by day.
+CREATE INDEX memberships_began ON memberships (studio_id, started_on);
+CREATE INDEX memberships_over ON memberships (studio_id, end_on) WHERE end_on IS NOT NULL;
 CREATE INDEX memberships_person ON memberships (person_id);
 CREATE INDEX memberships_payer ON memberships (payer_id);
 CREATE INDEX memberships_product ON memberships (product_id, person_id);
@@ -890,7 +903,8 @@ CREATE INDEX entitlements_product ON entitlements (product_id);
 CREATE INDEX entitlements_person ON entitlements (person_id, state);
 CREATE INDEX entitlements_expiry ON entitlements (expires_on) WHERE state = 'active';
 
--- Append-only. Uses left = uses_granted - sum(uses).
+-- Append-only, but for what an import wrote. Uses left = uses_granted - sum(uses). A line that is
+-- `assumed` and has no booking: a visit that the old system has yet to take (section 8).
 CREATE TABLE entitlement_uses (
   use_id TEXT PRIMARY KEY,
   entitlement_id TEXT NOT NULL REFERENCES entitlements,
@@ -978,6 +992,33 @@ CREATE TABLE booking_orders (
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX booking_order_once ON booking_orders (booking_id, part) WHERE part <> 'fee';
 
+-- What a client said yes to beside the button: their saved card is charged at most this by itself.
+CREATE TABLE fee_agreements (
+  booking_id TEXT PRIMARY KEY REFERENCES bookings,
+  person_id TEXT NOT NULL REFERENCES people,  -- who said yes. Only their own card is charged
+  late_cancel_cents INTEGER CHECK (late_cancel_cents > 0),
+  no_show_cents INTEGER CHECK (no_show_cents > 0),
+  agreed_at INTEGER NOT NULL
+) STRICT;
+
+-- Fees that wait until the visit is settled. Until then staff can let them pass. Then an order takes
+-- the place of the row.
+CREATE TABLE fees_due (
+  booking_id TEXT PRIMARY KEY REFERENCES bookings,
+  reason TEXT NOT NULL CHECK (reason IN ('late_cancel','no_show')),
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), -- before tax that is added
+  due_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX fees_due_at ON fees_due (due_at);
+
+-- What a fee is on a bill. Made with the rule, so that the studio can set its tax and its name.
+CREATE TABLE fee_products (
+  merchant_id TEXT NOT NULL REFERENCES merchants,
+  reason TEXT NOT NULL CHECK (reason IN ('late_cancel','no_show')),
+  product_id TEXT NOT NULL REFERENCES products,
+  PRIMARY KEY (merchant_id, reason)
+) STRICT, WITHOUT ROWID;
+
 -- Orders that a code made cheaper. One that nobody paid is void, and does not count.
 CREATE TABLE discount_uses (
   discount_id TEXT NOT NULL REFERENCES discounts,
@@ -1049,6 +1090,25 @@ CREATE TABLE saved_card_payments (
   payment_method_id TEXT NOT NULL REFERENCES payment_methods
 ) STRICT, WITHOUT ROWID;
 
+-- The card readers that stand on the counters. They are set up at Stripe first.
+CREATE TABLE card_readers (
+  reader_id TEXT PRIMARY KEY,
+  merchant_id TEXT NOT NULL REFERENCES merchants, -- whose account at Stripe it belongs to
+  studio_id TEXT NOT NULL REFERENCES studios,     -- where it stands
+  provider_ref TEXT NOT NULL,
+  name TEXT NOT NULL,                             -- as at Stripe when it was placed here
+  placed_at INTEGER NOT NULL,
+  removed_at INTEGER
+) STRICT;
+CREATE UNIQUE INDEX one_reader ON card_readers (merchant_id, provider_ref) WHERE removed_at IS NULL;
+
+-- The payments that ask for a card on a reader.
+CREATE TABLE reader_payments (
+  payment_id TEXT PRIMARY KEY REFERENCES payments,
+  reader_id TEXT NOT NULL REFERENCES card_readers
+) STRICT, WITHOUT ROWID;
+CREATE INDEX reader_payments_reader ON reader_payments (reader_id);
+
 CREATE TABLE refunds (
   refund_id TEXT PRIMARY KEY,
   payment_id TEXT NOT NULL REFERENCES payments,
@@ -1100,6 +1160,9 @@ CREATE INDEX orders_owed ON orders (studio_id, created_at) WHERE state = 'awaiti
 CREATE INDEX orders_waiting ON orders (expires_at) WHERE state = 'open';
 CREATE INDEX orders_studio ON orders (studio_id, number) WHERE paid_at IS NOT NULL;
 CREATE INDEX order_lines_person ON order_lines (for_person_id);
+-- What reports read of the sales.
+CREATE INDEX orders_sold ON orders (studio_id, paid_at) WHERE paid_at IS NOT NULL;
+CREATE INDEX refunds_made ON refunds (created_at);
 
 CREATE TABLE payouts (
   payout_id TEXT PRIMARY KEY,
@@ -1273,45 +1336,83 @@ CREATE TABLE expenses (
   voided_at INTEGER
 ) STRICT;
 
----------------------------------------------------------------- instructor pay
+---------------------------------------------------------------- pay
+-- What was agreed with someone who works in a studio. It is never changed: other terms begin on a day.
 CREATE TABLE pay_agreements (
   agreement_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
   studio_id TEXT NOT NULL REFERENCES studios,
-  service_id TEXT REFERENCES services,      -- NULL: any service
+  service_id TEXT REFERENCES services,      -- NULL: every service
   terms_json TEXT NOT NULL,                 -- PayTerms, a tagged union
   from_on TEXT NOT NULL,
-  until_on TEXT,
-  agreed_by TEXT NOT NULL REFERENCES people
+  until_on TEXT,                            -- the last day; the day before from_on: it was taken back
+  agreed_by TEXT NOT NULL REFERENCES people,
+  agreed_at INTEGER NOT NULL
 ) STRICT;
-CREATE INDEX pay_agreements_person ON pay_agreements (person_id, from_on);
+CREATE INDEX pay_agreements_person ON pay_agreements (studio_id, person_id);
 
+-- What a person added to what someone is owed, or took off.
+CREATE TABLE pay_extras (
+  pay_extra_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES people,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  on_day TEXT NOT NULL,
+  label TEXT NOT NULL CHECK (label <> ''),
+  amount_cents INTEGER NOT NULL CHECK (amount_cents <> 0),
+  added_by TEXT NOT NULL REFERENCES people,
+  added_at INTEGER NOT NULL,
+  removed_by TEXT REFERENCES people,
+  removed_at INTEGER,
+  CHECK ((removed_at IS NULL) = (removed_by IS NULL))
+) STRICT;
+CREATE INDEX pay_extras_day ON pay_extras (studio_id, on_day) WHERE removed_at IS NULL;
+
+-- A statement that waits, because a person said so. A row that is gone was let go.
+CREATE TABLE pay_holds (
+  studio_id TEXT NOT NULL REFERENCES studios,
+  person_id TEXT NOT NULL REFERENCES people,
+  from_on TEXT NOT NULL,                    -- the first day of the pay period
+  because TEXT NOT NULL CHECK (because <> ''),
+  held_by TEXT NOT NULL REFERENCES people,
+  held_at INTEGER NOT NULL,
+  PRIMARY KEY (studio_id, person_id, from_on)
+) STRICT, WITHOUT ROWID;
+
+-- What someone is paid for a pay period, as it was released. Until then it is worked out each time,
+-- and nothing of it is kept.
 CREATE TABLE pay_statements (
   statement_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
-  merchant_id TEXT NOT NULL REFERENCES merchants,
+  studio_id TEXT NOT NULL REFERENCES studios,
   from_on TEXT NOT NULL,
   until_on TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('draft','held','released','sent','paid','dismissed')),
-  held_reason TEXT,
-  amount_cents INTEGER NOT NULL,
-  carry_cents INTEGER NOT NULL,             -- below zero moves to the next statement
-  released_by TEXT REFERENCES people,
+  total_cents INTEGER NOT NULL,             -- the sum of its lines
+  carried_cents INTEGER NOT NULL CHECK (carried_cents <= 0), -- paid too much before, and still open
+  to_pay_cents INTEGER NOT NULL CHECK (to_pay_cents = max(0, total_cents + carried_cents)),
+  released_by TEXT NOT NULL REFERENCES people,
+  released_at INTEGER NOT NULL,
   paid_on TEXT,
-  paid_how TEXT,
-  version INTEGER NOT NULL,
-  UNIQUE (person_id, merchant_id, from_on, until_on)
+  paid_how TEXT CHECK (paid_how IN ('bank','cash','check','payroll')),
+  paid_by TEXT REFERENCES people,           -- who said so
+  CHECK (from_on <= until_on),
+  CHECK ((paid_on IS NULL) = (paid_how IS NULL) AND (paid_on IS NULL) = (paid_by IS NULL)),
+  UNIQUE (studio_id, person_id, from_on, until_on)
 ) STRICT;
+CREATE INDEX pay_statements_person ON pay_statements (person_id, until_on);
 
 CREATE TABLE pay_lines (
   statement_id TEXT NOT NULL REFERENCES pay_statements,
   line INTEGER NOT NULL,
-  session_id TEXT REFERENCES sessions,
-  agreement_id TEXT REFERENCES pay_agreements,
+  about_kind TEXT NOT NULL CHECK (about_kind IN ('session','hours','salary','extra')),
+  about_id TEXT NOT NULL,                   -- a session, the Monday of a week, or an extra
   label TEXT NOT NULL,
-  calculation_json TEXT NOT NULL,           -- PayCalculation: every number it used
-  amount_cents INTEGER NOT NULL,
-  PRIMARY KEY (statement_id, line)
+  day TEXT NOT NULL,
+  basis_json TEXT NOT NULL,                 -- PayBasis: every number that it was worked out from
+  worth_cents INTEGER NOT NULL,
+  paid_before_cents INTEGER NOT NULL,       -- by earlier statements, for the same thing
+  amount_cents INTEGER NOT NULL CHECK (amount_cents = worth_cents - paid_before_cents),
+  PRIMARY KEY (statement_id, line),
+  UNIQUE (statement_id, about_kind, about_id)
 ) STRICT, WITHOUT ROWID;
 
 ---------------------------------------------------------------- messages
@@ -1335,6 +1436,30 @@ CREATE TABLE message_wishes (
   PRIMARY KEY (person_id, what)
 ) STRICT, WITHOUT ROWID;
 
+-- Text messages, without the words and without the number they went to.
+CREATE TABLE texts (
+  effect_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES people,
+  merchant_id TEXT NOT NULL REFERENCES merchants,
+  kind TEXT NOT NULL CHECK (kind IN ('welcome','place_offered','called_off','moved','reminder','substitute_asked')),
+  month TEXT NOT NULL,
+  parts INTEGER NOT NULL CHECK (parts > 0),
+  state TEXT NOT NULL CHECK (state IN ('sending','sent','refused','unknown')),
+  outside_id TEXT,
+  at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX texts_of_month ON texts (merchant_id, month);
+CREATE INDEX texts_of_person ON texts (person_id, at);
+
+-- Addresses that an email service could not reach for good. News and offers are not sent there until
+-- a code to sign in with arrived. An address that nobody has any more is forgotten.
+CREATE TABLE returned_mail (
+  address TEXT PRIMARY KEY,                 -- as in contact_points
+  since INTEGER NOT NULL
+) STRICT;
+
+-- Of those who said no or are not here any more, so that no restore brings them back.
 CREATE TABLE suppressions (
   address_hash TEXT PRIMARY KEY,
   reason TEXT NOT NULL CHECK (reason IN ('bounce','complaint','unsubscribed','erased')),
@@ -1399,6 +1524,14 @@ CREATE TABLE messages (
 ) STRICT;
 CREATE INDEX messages_person ON messages (person_id, created_at);
 CREATE INDEX messages_provider ON messages (provider_ref) WHERE provider_ref IS NOT NULL;
+
+-- Staff who want the numbers of the reports by email.
+CREATE TABLE report_emails (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  every TEXT NOT NULL CHECK (every IN ('week','month')),
+  studio_id TEXT REFERENCES studios,        -- NULL: all that they may see
+  sent_until TEXT NOT NULL                  -- the last day an email was about
+) STRICT;
 
 CREATE TABLE threads (
   thread_id TEXT PRIMARY KEY,
@@ -1500,6 +1633,17 @@ CREATE UNIQUE INDEX one_stripe ON connections (merchant_id) WHERE service = 'str
 -- The whole company has one of each app that is connected on the page for it.
 CREATE UNIQUE INDEX one_link ON connections (service)
   WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
+
+CREATE UNIQUE INDEX one_twilio ON connections (merchant_id) WHERE service = 'twilio' AND state <> 'removed';
+
+-- The studio's own account at Twilio, beside its keys.
+CREATE TABLE text_accounts (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  registration TEXT NOT NULL CHECK (registration IN ('none','waiting','approved','refused','unknown')),
+  hears INTEGER NOT NULL CHECK (hears IN (0,1)),
+  checked_at INTEGER NOT NULL,
+  monthly_parts INTEGER NOT NULL CHECK (monthly_parts >= 0)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE calendar_links (
   connection_id TEXT NOT NULL REFERENCES connections,
@@ -2034,6 +2178,17 @@ CREATE TABLE sites (
   version INTEGER NOT NULL
 ) STRICT;
 
+-- Of a website's own server. Each says by itself which site it is for and when it ends, so the key is
+-- not kept. It opens nothing: it lets limits count the visitors behind that server.
+CREATE TABLE site_keys (
+  site_key_id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  ended_at INTEGER
+) STRICT;
+
 -- What only a site hosted by us has.
 CREATE TABLE hosted_sites (
   site_id TEXT PRIMARY KEY REFERENCES sites,
@@ -2480,16 +2635,6 @@ CREATE TABLE pay_periods (
   weeks INTEGER NOT NULL CHECK (weeks BETWEEN 1 AND 5)
 ) STRICT;
 
--- Daily numbers, rebuilt from the tables above for any day; never the only copy of a fact.
-CREATE TABLE daily_measures (
-  studio_id TEXT NOT NULL REFERENCES studios,
-  on_day TEXT NOT NULL,
-  measure TEXT NOT NULL,                    -- Measure, closed set in code
-  dimension TEXT NOT NULL,                  -- '' or an id such as a service or instructor
-  value INTEGER NOT NULL,
-  PRIMARY KEY (studio_id, on_day, measure, dimension)
-) STRICT, WITHOUT ROWID;
-
 ---------------------------------------------------------------- import
 -- One move from another system. A merchant has one at a time, and all its files, rows and names stay
 -- with it, so a second reading updates and never doubles.
@@ -2507,7 +2652,8 @@ CREATE TABLE imports (
   started_by TEXT NOT NULL REFERENCES people,
   started_at INTEGER NOT NULL,
   moved_at INTEGER,
-  bills_from INTEGER                        -- when a person let the first bills go out
+  bills_from INTEGER,                       -- when a person let the first bills go out
+  counts_json TEXT                          -- list of Count, as of when it last came to rest
 ) STRICT;
 CREATE UNIQUE INDEX one_import ON imports (merchant_id) WHERE state <> 'undone';
 
@@ -2542,12 +2688,68 @@ CREATE TABLE import_rows (
   our_id TEXT,
   made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0,1)), -- 1: the import made ours, so undoing removes it
   applied_json TEXT,                        -- the record as it was last brought over
+  ours_since INTEGER,                       -- when its line changed over. No later reading touches it
   PRIMARY KEY (import_id, part, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX import_rows_verdict ON import_rows (import_id, part, verdict, sort);
 CREATE INDEX import_rows_other ON import_rows (import_id, part, other_name) WHERE other_name IS NOT NULL;
-CREATE INDEX import_rows_who ON import_rows (import_id, part, who) WHERE who IS NOT NULL;
+CREATE INDEX import_rows_who ON import_rows (import_id, part, who)
+  WHERE who IS NOT NULL AND part NOT IN ('past_visits', 'past_sales');
 CREATE INDEX import_rows_ours ON import_rows (our_id) WHERE our_id IS NOT NULL;
+CREATE INDEX import_rows_troubled ON import_rows (import_id, part, outside_id) WHERE troubles_json <> '[]';
+CREATE INDEX import_rows_round ON import_rows (import_id, part, round);
+
+-- What an import made and the old system still keeps, by its id here: it is not in the books, and
+-- pays for nothing.
+CREATE VIEW followed AS
+SELECT our_id FROM import_rows JOIN imports USING (import_id)
+WHERE our_id IS NOT NULL AND made = 1 AND ours_since IS NULL AND state IN ('open','applied');
+
+-- What a booking that runs here took from a pass that the old system still keeps: a pass of its own.
+-- For as long as that system has yet to take the visit, it is held back from the other one.
+CREATE TABLE split_passes (
+  entitlement_id TEXT PRIMARY KEY REFERENCES entitlements,
+  import_id TEXT NOT NULL REFERENCES imports,
+  part TEXT NOT NULL CHECK (part IN ('passes','memberships')), -- the row of the other pass
+  outside_id TEXT NOT NULL,
+  on_day TEXT NOT NULL,                     -- of the place in the old system, whatever changes here
+  ends_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX split_passes_import ON split_passes (import_id);
+
+-- Practice: what the old system did, and what our rules would have done with the same.
+CREATE TABLE practice (
+  import_id TEXT NOT NULL REFERENCES imports,
+  question TEXT NOT NULL CHECK (question IN ('booking','cancel','bill')),
+  part TEXT NOT NULL,                       -- ImportPart, closed set in code
+  outside_id TEXT NOT NULL,                 -- of import_rows. A bill has its day behind it
+  line TEXT NOT NULL CHECK (line IN ('workshops','private_sessions','classes')),
+  person_id TEXT NOT NULL REFERENCES people,
+  service_id TEXT REFERENCES services,
+  starts_at INTEGER,
+  at INTEGER NOT NULL,                      -- when it was done there
+  theirs_json TEXT,                         -- PracticeAnswer. NULL: not looked at yet
+  ours_json TEXT,
+  differs INTEGER NOT NULL DEFAULT 0 CHECK (differs IN (0,1)),
+  note TEXT,                                -- why the difference is fine
+  noted_by TEXT REFERENCES people,
+  noted_at INTEGER,
+  PRIMARY KEY (import_id, question, part, outside_id),
+  CHECK ((theirs_json IS NULL) = (ours_json IS NULL))
+) STRICT, WITHOUT ROWID;
+CREATE INDEX practice_open ON practice (import_id, at, outside_id) WHERE ours_json IS NULL;
+CREATE INDEX practice_differs ON practice (import_id, at, outside_id) WHERE differs = 1;
+CREATE INDEX practice_cancels ON practice (service_id, starts_at) WHERE question = 'cancel';
+
+-- When bookings were read. One that was made before the reading before the last says nothing new.
+CREATE TABLE practice_readings (
+  import_id TEXT NOT NULL REFERENCES imports,
+  part TEXT NOT NULL,                       -- ImportPart
+  round INTEGER NOT NULL,
+  last_at INTEGER NOT NULL,                 -- when its file came
+  before_at INTEGER,                        -- the same of the reading before
+  PRIMARY KEY (import_id, part)
+) STRICT, WITHOUT ROWID;
 
 -- What the names of the old system stand for. A person decides each.
 CREATE TABLE import_names (
@@ -2574,6 +2776,7 @@ CREATE TABLE past_visits (
   PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_visits_person ON past_visits (person_id, on_day);
+CREATE INDEX past_visits_day ON past_visits (import_id, on_day);
 
 CREATE TABLE past_sales (
   import_id TEXT NOT NULL REFERENCES imports,
@@ -2586,6 +2789,15 @@ CREATE TABLE past_sales (
   PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_sales_person ON past_sales (person_id, on_day);
+
+-- Who took everything along, and when. The files are made while they are read, so nothing else is
+-- kept of it.
+CREATE TABLE exports (
+  export_id TEXT PRIMARY KEY,
+  by_person_id TEXT NOT NULL REFERENCES people,
+  at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX exports_at ON exports (at);
 
 ---------------------------------------------------------------- engine room
 -- Work for the outside world, written in the same transaction as the change that needs it.

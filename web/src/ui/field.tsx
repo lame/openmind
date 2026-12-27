@@ -1,4 +1,11 @@
-import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId, useState } from 'react';
+import {
+  type HTMLInputAutoCompleteAttribute,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import style from './field.module.css';
 import { useWords } from './words.ts';
 
@@ -84,6 +91,8 @@ export function Input({
   ...facts
 }: InputFacts) {
   const list = useId();
+  const words = useWords();
+  const [isShown, setIsShown] = useState(false);
   return (
     <Field facts={facts}>
       {(ids) => (
@@ -92,7 +101,8 @@ export function Input({
             {...ids}
             className={style['input']}
             name={facts.name}
-            type={type}
+            type={isShown ? 'text' : type}
+            {...(type === 'password' && { spellCheck: false, autoCapitalize: 'none' })}
             defaultValue={value}
             autoComplete={autoComplete}
             inputMode={inputMode}
@@ -105,6 +115,26 @@ export function Input({
               }
             }}
           />
+          {type === 'password' && (
+            <button
+              type="button"
+              className={style['show']}
+              aria-pressed={isShown}
+              onClick={({ currentTarget }) => {
+                setIsShown((before) => !before);
+                // Sent as a plain text, a browser would keep it among what it suggests.
+                currentTarget.form?.addEventListener(
+                  'submit',
+                  () => {
+                    setIsShown(false);
+                  },
+                  { once: true },
+                );
+              }}
+            >
+              {words.show}
+            </button>
+          )}
           {suggestions !== undefined && (
             <datalist id={list}>
               {suggestions.map((one) => (
@@ -290,4 +320,31 @@ export function toWrong(form: HTMLFormElement): void {
 /** How much was typed. Not read aloud with every letter. */
 export function Count({ isOver, children }: { isOver: boolean; children: ReactNode }) {
   return <p className={style[isOver ? 'wrong' : 'hint']}>{children}</p>;
+}
+
+/** Fields that few need. They are sent with the form also while they are out of sight. */
+export function More({
+  title,
+  isOpen,
+  wrong,
+  children,
+}: {
+  title: string;
+  isOpen: boolean;
+  /** What is wrong in it. Each new one opens it again. */
+  wrong: unknown;
+  children: ReactNode;
+}) {
+  const place = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (wrong !== undefined && place.current !== null) {
+      place.current.open = true;
+    }
+  }, [wrong]);
+  return (
+    <details ref={place} className={style['more']} open={isOpen}>
+      <summary>{title}</summary>
+      <div className={style['inside']}>{children}</div>
+    </details>
+  );
 }
