@@ -3,7 +3,9 @@
 use jiff::Timestamp;
 use openmind_core::id::{EffectRow, Id};
 use openmind_ports::database::{DbFault, Sql, SqlValue};
-use openmind_ports::effects::{ClaimedEffect, EffectRepo, EffectResult, NewEffect};
+use openmind_ports::effects::{
+    APP_LANE, ClaimedEffect, EffectRepo, EffectResult, Lanes, NewEffect,
+};
 use openmind_ports::service::ServiceFault;
 
 use super::SqlRepos;
@@ -43,6 +45,7 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         now: Timestamp,
         lease_until: Timestamp,
         at_most: u8,
+        lanes: Lanes,
     ) -> Result<Vec<ClaimedEffect>, DbFault> {
         // Ids sort by time, so the smallest id of a lane is its oldest effect. In a lane one goes
         // before the other and never both: what runs, then what was tried, then what is due, and the
@@ -51,6 +54,7 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
             "SELECT effect_id, effect_json, attempt + 1 AS attempt, give_up_at FROM effects AS mine
              WHERE ((state = 'waiting' AND run_after <= ?1)
                  OR (state = 'running' AND lease_until <= ?1))
+               AND (substr(lane, 1, length(?3)) = ?3) = ?4
                AND (merchant_id IS NULL OR EXISTS (
                  SELECT 1 FROM merchants AS m WHERE m.merchant_id = mine.merchant_id AND m.state = 'live'))
                AND NOT EXISTS (
@@ -67,7 +71,12 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
                        OR (mine.attempt = 0 AND other.run_after <= ?1
                          AND other.effect_id < mine.effect_id)))))
              ORDER BY run_after, effect_id LIMIT ?2",
-            &[at(now), i64::from(at_most).into()],
+            &[
+                at(now),
+                i64::from(at_most).into(),
+                APP_LANE.into(),
+                i64::from(lanes == Lanes::Apps).into(),
+            ],
             |row| {
                 Ok(ClaimedEffect {
                     id: parsed(row, "effect_id")?,
@@ -117,6 +126,25 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
             |row| Ok(row.int("begun")? == 1),
         )?;
         Ok(first(found).unwrap_or_default())
+    }
+
+    fn is_busy(&self, lane: &str) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT EXISTS (SELECT 1 FROM effects
+               WHERE lane = ? AND state IN ('waiting', 'running', 'uncertain')) AS busy",
+            &[lane.into()],
+            |row| Ok(row.int("busy")? == 1),
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
+    fn hurry_lane(&self, lane: &str, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE effects SET run_after = ?2
+             WHERE lane = ?1 AND state = 'waiting' AND run_after > ?2",
+            &[lane.into(), at(now)],
+        )?;
+        Ok(())
     }
 
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault> {

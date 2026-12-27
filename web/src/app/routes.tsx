@@ -532,6 +532,14 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
+    path: '/connections',
+    component: lazyRouteComponent(
+      () => import('../features/settings/connection-settings.tsx'),
+      'ConnectionSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
     path: '/private',
     component: lazyRouteComponent(
       () => import('../features/settings/private-settings.tsx'),
@@ -820,6 +828,32 @@ const signInReturn = createRoute({
   },
 });
 
+const Connected = lazyRouteComponent(
+  () => import('../features/settings/connection-return.tsx'),
+  'ConnectionReturn',
+);
+const connectionReturn = createRoute({
+  getParentRoute: () => root,
+  path: '/connections/return',
+  component: function ConnectionReturnRoute() {
+    const navigate = useNavigate();
+    // After the # where the provider can do that, or else in the question.
+    const { hash, searchStr } = useLocation();
+    const [back] = useState(() => new URLSearchParams(hash === '' ? searchStr : hash));
+    const { history } = useRouter();
+    return (
+      <Connected
+        state={back.get('state') ?? ''}
+        code={back.get('code') ?? ''}
+        onRead={() => {
+          history.replace('/connections/return');
+        }}
+        onDone={() => void navigate({ to: '/settings/connections', replace: true })}
+      />
+    );
+  },
+});
+
 const account = createRoute({
   getParentRoute: () => root,
   path: '/account',
@@ -852,6 +886,7 @@ const routeTree = root.addChildren([
   consent,
   forSite,
   settings.addChildren(settingsParts),
+  connectionReturn,
   board,
   hours,
   marketing.addChildren(marketingParts),

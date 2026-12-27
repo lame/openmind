@@ -5,8 +5,9 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
-use futures_util::future::join;
+use futures_util::future::{join, join3};
 use jiff::{SignedDuration, Timestamp};
+use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::stripe::StripeAccounts;
@@ -74,6 +75,7 @@ pub struct CompanyStore {
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
     accounts: StripeAccounts,
+    apps: AllApps,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -103,6 +105,7 @@ impl DurableObject for CompanyStore {
             outside_sign_in: settings::outside_sign_in(),
             programs: settings::programs(),
             accounts: settings::card_accounts(),
+            apps: settings::apps(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -161,16 +164,28 @@ impl DurableObject for CompanyStore {
             archive: &self.archive,
             trial: &self.trial,
         };
-        // Backups take long. A code to sign in with must not wait for them, nor a free place.
-        let is_over = Cell::new(false);
+        // Backups, imports and connected apps can take long. A code to sign in with must not wait
+        // for them, nor a free place.
+        let still = Cell::new(2_u8);
+        let ends = || still.set(still.get().saturating_sub(1));
         let longer = async {
             let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
             let went = join(backups::run_due(tools, &ask), import(kept, &with)).await;
-            is_over.set(true);
+            ends();
             went
         };
-        let ((backups, imports), (jobs, effects)) =
-            join(longer, self.work(store, &with, &is_over)).await;
+        let apps = async {
+            let went = effects::run_apps(self.outside(store, &with)).await;
+            ends();
+            went
+        };
+        // The jobs say which app is behind, so they come before the apps.
+        if let Err(fault) = jobs::run_due(store, &ask) {
+            worker::console_error!("jobs: {fault}");
+        }
+        // With nothing to do, the first two are over before the work looks whether they are.
+        let work = self.work(store, &with, &still);
+        let ((backups, imports), apps, (jobs, effects)) = join3(longer, apps, work).await;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
@@ -180,6 +195,7 @@ impl DurableObject for CompanyStore {
             ("effects", effects),
             ("backups", backups),
             ("imports", imports),
+            ("connected apps", apps),
         ] {
             if let Err(fault) = &went {
                 worker::console_error!("{part}: {fault}");
@@ -215,11 +231,11 @@ impl CompanyStore {
         &self,
         store: &SqlStore<DurableDatabase>,
         with: &Rc<Loaded>,
-        is_over: &Cell<bool>,
+        still: &Cell<u8>,
     ) -> (Went, Went) {
         let mut with = Rc::clone(with);
         loop {
-            let is_last = is_over.get();
+            let is_last = still.get() == 0;
             // Jobs first, because what they wish for can then go out at once.
             let jobs = jobs::run_due(store, &with.ask(&Caller::JOB, WorkerClock.now(), ""));
             let effects = effects::run_due(self.outside(store, &with)).await;
@@ -228,7 +244,7 @@ impl CompanyStore {
                 return (jobs, effects);
             }
             for fault in [jobs.err(), effects.err()].into_iter().flatten() {
-                worker::console_error!("while a backup runs: {fault}");
+                worker::console_error!("while longer work runs: {fault}");
             }
             Delay::from(BETWEEN).await;
             // A variable may have changed meanwhile.
@@ -388,6 +404,7 @@ impl CompanyStore {
                 sign_in: &self.outside_sign_in,
                 programs: &self.programs,
                 accounts: &self.accounts,
+                apps: &self.apps,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -415,6 +432,7 @@ impl CompanyStore {
             messages: &with.messages,
             files: &*self.files,
             accounts: &self.accounts,
+            apps: &self.apps,
             entropy: &WorkerEntropy,
         }
     }

@@ -6,6 +6,7 @@ use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
     Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
 };
+use openmind_core::linked::AppProvider;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -97,6 +98,14 @@ pub enum Effect {
     },
     /// Asks the provider what came into the balance of an account, and what left it.
     ReadBalance(Id<Connection>),
+    /// Brings what a connected app holds closer to what the studio has here, some of it at a time.
+    CatchUpApp(Id<Connection>),
+    /// Gives back what an account at a provider allowed us. The key stays with the connection until
+    /// then, and nowhere else.
+    GiveBackAccess {
+        connection: Id<Connection>,
+        provider: AppProvider,
+    },
     /// Asks the provider to forget a card.
     RemoveCard(Id<PaymentMethod>),
     /// Asks the provider to pay money back, and then what became of it, in the same way.
@@ -166,6 +175,8 @@ impl Effect {
             Self::ReadBalance(_) => "ReadBalance",
             Self::ReadCards { .. } => "ReadCards",
             Self::RemoveCard(_) => "RemoveCard",
+            Self::CatchUpApp(_) => "CatchUpApp",
+            Self::GiveBackAccess { .. } => "GiveBackAccess",
         }
     }
 }
@@ -208,18 +219,34 @@ pub enum EffectResult {
     Dropped,
 }
 
+/// What starts the lane of each connected app.
+pub const APP_LANE: &str = "connection:";
+
+/// Connected apps can be slow, and nothing else may wait for them. So each kind has a runner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lanes {
+    Apps,
+    AllOthers,
+}
+
 pub trait EffectRepo {
     fn add(&self, effect: &NewEffect, at: Timestamp) -> Result<(), DbFault>;
-    /// Takes effects that are due, each for no longer than until `lease_until`.
+    /// Takes so many effects of these lanes that are due, each for no longer than until
+    /// `lease_until`.
     fn claim_due(
         &self,
         now: Timestamp,
         lease_until: Timestamp,
         at_most: u8,
+        lanes: Lanes,
     ) -> Result<Vec<ClaimedEffect>, DbFault>;
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
     /// Whether one with this key is being done, or was. A new one with the key would be left out.
     fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;
+    /// Whether something in this lane is still to be done.
+    fn is_busy(&self, lane: &str) -> Result<bool, DbFault>;
+    /// What waits in this lane after a try that failed waits no longer.
+    fn hurry_lane(&self, lane: &str, now: Timestamp) -> Result<(), DbFault>;
     /// When the next one is due.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
 }
