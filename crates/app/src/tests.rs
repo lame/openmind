@@ -40,6 +40,7 @@ mod credit;
 mod deposits;
 mod desk;
 mod discounts;
+mod expenses;
 mod experiments;
 mod feeds;
 mod flag_plans;
@@ -474,6 +475,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_room", ProblemCode::NotFound),
     ("archive_room", ProblemCode::NotFound),
     ("list_at_desk", ProblemCode::NotFound),
+    ("add_expense", ProblemCode::NotLive),
+    ("remove_expense", ProblemCode::NotFound),
     ("list_pay", ProblemCode::NotFound),
     ("get_pay_statement", ProblemCode::NotFound),
     ("list_pay_terms", ProblemCode::NotFound),

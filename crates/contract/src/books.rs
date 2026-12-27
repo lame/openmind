@@ -3,8 +3,9 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::balance::{LineKind, PayoutState};
-use openmind_core::books::{Group, Mismatch};
-use openmind_core::id::{CashCount, Id, Merchant, Order, Payout, Studio};
+use openmind_core::books::{EntryKind, Group, Mismatch, SourceKind};
+use openmind_core::expense::ExpenseKind;
+use openmind_core::id::{CashCount, Id, JournalEntry, Merchant, Order, Payout, Studio};
 use openmind_core::money::Cents;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -58,6 +59,131 @@ pub struct StatementLine {
     /// Another merchant of the franchise, when this is owed by it, or to it when below zero.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub other_merchant_id: Option<Id<Merchant>>,
+}
+
+/// What a month brought and cost, next to the month before and the same month a year before.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MonthReport {
+    pub merchant_id: Id<Merchant>,
+    pub currency: String,
+    #[schemars(with = "String")]
+    pub from: Date,
+    #[schemars(with = "String")]
+    pub until: Date,
+    pub state: MonthState,
+    /// The day it is for this merchant.
+    #[schemars(with = "String")]
+    pub today: Date,
+    /// The studios of this merchant.
+    pub studios: Vec<BookStudio>,
+    /// Whether the books have anything of the month before.
+    pub has_before: bool,
+    pub has_year_before: bool,
+    pub lines: Vec<MonthReportLine>,
+    pub income: Compared,
+    pub costs: Compared,
+    /// Income less costs.
+    pub result: Compared,
+    /// The tax that clients paid with what they bought. It is no income.
+    pub tax: Compared,
+    /// What to look at before a month that is over is closed. None of it is in the way.
+    pub to_do: Vec<BeforeClosing>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MonthState {
+    /// The numbers are those so far, next to whole months.
+    NotOver,
+    Over,
+    /// It never changes any more.
+    Closed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BookStudio {
+    pub studio_id: Id<Studio>,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MonthReportLine {
+    /// Such as `revenue_classes` or `other_expense`.
+    pub account: String,
+    pub group: Group,
+    /// What it was for, when a person wrote it down.
+    pub expense: Option<ExpenseKind>,
+    pub amounts: Compared,
+}
+
+/// Income is above zero, and so are costs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Compared {
+    pub amount: Cents,
+    pub before: Cents,
+    pub year_before: Cents,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", tag = "what")]
+pub enum BeforeClosing {
+    /// Pay for days of this month or before was not released, so it is no cost yet.
+    PayNotReleased {
+        studio_id: Id<Studio>,
+        studio: String,
+        people: usize,
+        /// A day of the last such pay period.
+        #[schemars(with = "String")]
+        day: Date,
+    },
+    /// Paid in both months before, and not written down in this one.
+    ExpenseMissing { expense: ExpenseKind },
+    /// There is cash by the books, and nobody counted it since the month began.
+    CashNotCounted {
+        studio_id: Id<Studio>,
+        studio: String,
+    },
+    /// Stripe was not read to the end of the month, so fees may be missing.
+    StripeNotRead,
+    /// The second count of the books did not match.
+    BooksOff,
+}
+
+/// Every entry of the books over some days, for the accountant. It names no client.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Journal {
+    pub merchant_id: Id<Merchant>,
+    pub currency: String,
+    /// The oldest first.
+    pub items: Vec<JournalInfo>,
+    /// Ask again with this as `after`. Nothing: these were the last.
+    pub next: Option<Id<JournalEntry>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct JournalInfo {
+    pub entry_id: Id<JournalEntry>,
+    #[schemars(with = "String")]
+    pub day: Date,
+    pub kind: EntryKind,
+    /// What it is about, such as an order, and its number.
+    pub source: SourceKind,
+    pub source_id: String,
+    pub studio: Option<String>,
+    /// Who was paid, when it is an expense.
+    pub payee: Option<String>,
+    /// They add up to zero.
+    pub lines: Vec<JournalLine>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct JournalLine {
+    pub account: String,
+    /// Another merchant of the franchise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_merchant_id: Option<Id<Merchant>>,
+    /// Above zero it is a debit, and below zero a credit.
+    pub amount: Cents,
 }
 
 /// Closes the books up to a day. Nothing can be written there afterwards, and it cannot be undone.

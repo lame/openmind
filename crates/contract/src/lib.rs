@@ -17,6 +17,7 @@ pub mod consents;
 pub mod courses;
 pub mod credit;
 pub mod discounts;
+pub mod expenses;
 pub mod experiments;
 pub mod feeds;
 pub mod flag_tests;

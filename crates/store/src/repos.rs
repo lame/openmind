@@ -21,6 +21,7 @@ use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::credit::CreditRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::discounts::DiscountRepo;
+use openmind_ports::repos::expenses::ExpenseRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
@@ -87,6 +88,7 @@ mod directory;
 mod discounts;
 mod effects;
 mod events;
+mod expenses;
 mod experiments;
 mod factors;
 mod feeds;
@@ -201,6 +203,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn time_cards(&self) -> &dyn TimeCardRepo {
         self
     }
+    fn expenses(&self) -> &dyn ExpenseRepo {
+        self
+    }
+
     fn pay(&self) -> &dyn PayRepo {
         self
     }

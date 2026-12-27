@@ -8,7 +8,8 @@ use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::books::{
-    BookRepo, CashCountRow, Checked, EntryRow, LastEntry, MerchantRow, Source, Standing,
+    BookRepo, CashCountRow, Checked, EntryRow, JournalAsked, JournalRow, LastEntry, MerchantRow,
+    Source, Standing,
 };
 
 use super::SqlRepos;
@@ -365,6 +366,51 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
             |row| head(row, source, entry.clone()),
         )?;
         Ok(first(found).map(|(row, standing)| LastEntry { row, standing }))
+    }
+
+    fn journal(&self, asked: JournalAsked<'_>) -> Result<Vec<JournalRow>, DbFault> {
+        let rows = self.0.rows(
+            "SELECT e.*, l.account, l.amount_cents, l.other_merchant_id, s.name AS studio, x.payee
+             FROM (SELECT * FROM journal_entries
+                   WHERE merchant_id = ?1 AND on_day BETWEEN ?2 AND ?3 AND (?4 IS NULL
+                     OR (on_day, entry_id) > (SELECT on_day, entry_id FROM journal_entries
+                                              WHERE entry_id = ?4))
+                   ORDER BY on_day, entry_id LIMIT ?5) AS e
+               JOIN journal_lines AS l USING (entry_id)
+               LEFT JOIN studios AS s USING (studio_id)
+               LEFT JOIN journal_entries AS wrong ON wrong.entry_id = e.reverses
+               LEFT JOIN expenses AS x ON x.expense_id = coalesce(wrong.source_id, e.source_id)
+             ORDER BY e.on_day, e.entry_id, l.line",
+            &[
+                asked.merchant.as_str().into(),
+                day(asked.from),
+                day(asked.until),
+                asked.after.map(Id::as_str).into(),
+                i64::from(asked.most).into(),
+            ],
+            |row| {
+                Ok(JournalRow {
+                    id: parsed(row, "entry_id")?,
+                    on_day: parsed(row, "on_day")?,
+                    kind: chosen(row, "kind")?,
+                    source: Source {
+                        kind: chosen(row, "source_kind")?,
+                        id: row.text("source_id")?,
+                    },
+                    studio: row.maybe_text("studio")?,
+                    payee: row.maybe_text("payee")?,
+                    lines: vec![line(row)?],
+                })
+            },
+        )?;
+        let mut entries: Vec<JournalRow> = Vec::new();
+        for row in rows {
+            match entries.last_mut() {
+                Some(last) if last.id == row.id => last.lines.extend(row.lines),
+                Some(_) | None => entries.push(row),
+            }
+        }
+        Ok(entries)
     }
 
     fn has_entries(

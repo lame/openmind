@@ -300,6 +300,8 @@ Every money event writes a balanced entry through one function per event, in `co
 | Refund | tax_payable in proportion; deferred_revenue and revenue by the rule below | provider_clearing, or how it is paid back |
 | Pay statement released, on the last day of its period | instructor_cost | instructor_payable |
 | Pay statement paid | instructor_payable | cash_on_hand, or bank |
+| A bill that a person wrote down, such as rent | other_expense | bank, or cash_on_hand |
+| Sales tax sent to the state, or tips given to the team | tax_payable, or tips_payable | bank, or cash_on_hand |
 
 - **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with credit and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
 - **What a use is worth:** an equal share of what is left on the pass. So the last use takes the last cent, also when a refund lowered the value halfway. Visits of a membership are worth nothing by themselves, because its days are.
@@ -313,7 +315,15 @@ Every money event writes a balanced entry through one function per event, in `co
 - A nightly job (`CheckBooks`, at three by the company's clock, one merchant at a time) counts the books a second time, from what they should follow from. Both sides of each entry are equal; `receivable` is the sum of the open bills; `deferred_revenue` is the value left on passes, visits that are not final yet, and what is not earned yet of billing periods; `gift_card_liability` is the cards nobody used, less what was paid back of them; `client_credit` is the sum of the clients' credit; `instructor_payable` is the pay statements that are released and not paid. `provider_clearing` is compared with the provider each time its balance is read (the account may have other sales, from the old website for example). What differs is kept in `book_checks` and shown on top of the books, until there is a card for it on the task board. It is never put right by itself. The same count runs after every test of the app.
 - **Franchise passes:** when a pass sold by one merchant is used at another's studio, the use posts to `due_between_studios` on both sides. The report shows who owes whom. Openmind does not move that money.
 
-These are management accounts, not a tax filing. An export for the company's accountant is part of milestone 7.
+These are management accounts, not a tax filing.
+
+### The report of a month
+
+- **What the books cannot know is written down by a person:** a bill has a day, what it was for (rent, supplies and so on), who got the money, and whether it came from the bank or the drawer of a studio. It is never edited, only taken back. It cannot be older than the books here. Sales tax that is sent on and tips that are handed on are no cost, because they were never income.
+- **The report** puts a month beside the one before and the same one a year before, line by line. `other_expense` is split by what the bills were for. What is left of it came about by itself, such as cash that was missing.
+- **The split follows the journal,** not the days on the bills. So a closed month keeps its numbers, and a bill that is written down or taken back too late shows in the month in which it counts.
+- **Before closing** it lists what to look at: pay that was not released, cash that nobody counted since the month began, a bill that came in both months before and is missing now, Stripe that was not read to the end of the month, and a second count that did not match. None of it is in the way.
+- **The accountant** gets two files: the sums of each account, as one entry for the month, and every line of every entry. They have no names of clients. An accountant still has to look at them ([milestone 7](12-build-plan.md)).
 
 ### Pay for people who work here
 

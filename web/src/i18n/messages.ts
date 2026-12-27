@@ -14,6 +14,7 @@ import { flagsPage } from './texts/flags.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { imports } from './texts/import.ts';
 import { marketing } from './texts/marketing.ts';
+import { month } from './texts/month.ts';
 import { options } from './texts/options.ts';
 import { problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
@@ -76,6 +77,7 @@ const inOne = (language: AppLanguage) => ({
   shopPage: shop[language],
   salesPage: sales[language],
   booksPage: books[language],
+  monthPage: month[language],
   connectionsPage: connections[language],
   creditPage: credit[language],
   discountsPage: discounts[language],

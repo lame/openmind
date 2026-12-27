@@ -64,6 +64,7 @@ kinds! {
     Refund = "rfd",
     Payout = "pyt",
     CashCount = "csh",
+    Expense = "xpn",
     PayAgreement = "agr",
     PayStatement = "stm",
     PayExtra = "xtr",

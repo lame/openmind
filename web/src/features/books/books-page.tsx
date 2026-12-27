@@ -11,11 +11,14 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Select } from '../../ui/field.tsx';
 import { Button, Note, Page, Row, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
+import { ForAccountant } from './accountant.tsx';
 import { AtStripe } from './at-stripe.tsx';
+import { Expenses } from './expenses.tsx';
+import { BeforeClosing, Compared, type Report } from './month.tsx';
 import { SecondCount } from './second-count.tsx';
 
 type Statement = Schemas['MoneyStatement'];
-type Line = Statement['earned'][number];
+type Line = Statement['standing'][number];
 
 export interface BooksPlace {
   readonly merchant?: string | undefined;
@@ -66,8 +69,7 @@ export function BooksPage({
               />
             )}
             <SecondCount statement={statement} />
-            <Month statement={statement} />
-            <Closing statement={statement} month={month} />
+            <Month statement={statement} month={month} />
             <AtStripe merchant={statement.merchant_id} />
           </>
         )}
@@ -86,8 +88,8 @@ function useRows(statement: Statement) {
     const other = statement.merchants.find((one) => one.merchant_id === other_merchant_id);
     return other === undefined ? name : texts.ofStudio(name, other.name);
   };
-  return (lines: readonly Line[], group: Line['group']) =>
-    lines
+  return (group: Line['group']) =>
+    statement.standing
       .filter((line) => line.group === group)
       .map((line) => ({
         id: `${line.account} ${line.other_merchant_id ?? ''}`,
@@ -95,36 +97,14 @@ function useRows(statement: Statement) {
       }));
 }
 
-function Month({ statement }: { statement: Statement }) {
+/** What the studio has and owes at the end of the month. */
+function Standing({ statement }: { statement: Statement }) {
   const texts = useMessages().booksPage;
-  const language = useLanguage();
   const rowsOf = useRows(statement);
-  const { earned, standing, income, costs, result, currency } = statement;
   const heads = [texts.what, texts.amount];
-  const sum = (id: string, name: string, amount: number) => ({
-    id,
-    cells: [<strong key="name">{name}</strong>, moneyText(amount, currency, language)],
-  });
-  const [has, owes] = [rowsOf(standing, 'has'), rowsOf(standing, 'owes')];
+  const [has, owes] = [rowsOf('has'), rowsOf('owes')];
   return (
     <>
-      <Section title={texts.earned}>
-        <Note>{texts.earnedWhy}</Note>
-        {earned.length === 0 ? (
-          <Note>{texts.nothing}</Note>
-        ) : (
-          <Table
-            heads={heads}
-            rows={[
-              ...rowsOf(earned, 'income'),
-              sum('income', texts.income, income),
-              ...rowsOf(earned, 'cost'),
-              sum('costs', texts.costs, costs),
-              sum('result', texts.result, result),
-            ]}
-          />
-        )}
-      </Section>
       {has.length > 0 && (
         <Section title={texts.has}>
           <Table heads={heads} rows={has} />
@@ -139,19 +119,43 @@ function Month({ statement }: { statement: Statement }) {
   );
 }
 
+/** What happened in the month, and what is to be done with it. */
+function Month({ statement, month }: { statement: Statement; month: string }) {
+  const edits = canFor(useMe(), 'money.edit', null);
+  const { merchant_id } = statement;
+  const reading = useRead('/api/v1/money/month', { merchant_id, month: firstDay(month) });
+  return (
+    <Shown reading={reading}>
+      {(report) => (
+        <>
+          <Compared report={report} />
+          <Expenses report={report} edits={edits} />
+          <Standing statement={statement} />
+          <BeforeClosing report={report} />
+          <Closing report={report} month={month} edits={edits} />
+          <ForAccountant report={report} month={month} owners={statement.merchants} />
+        </>
+      )}
+    </Shown>
+  );
+}
+
 /** A month that is over can be closed, once. */
-function Closing({ statement, month }: { statement: Statement; month: string }) {
+function Closing({
+  report: { merchant_id, state, until: through },
+  month,
+  edits,
+}: {
+  report: Report;
+  month: string;
+  edits: boolean;
+}) {
   const texts = useMessages().booksPage;
   const language = useLanguage();
-  const me = useMe();
-  const { now, timeZone } = usePlatform();
-  const { merchant_id, closed_through } = statement;
-  const through = lastDay(month);
-  if (closed_through != null && through <= closed_through) {
+  if (state === 'closed') {
     return <Note>{texts.closed}</Note>;
   }
-  const isOver = through < dayIn(timeZone, now());
-  if (!isOver || !canFor(me, 'money.edit', null)) {
+  if (state === 'not_over' || !edits) {
     return null;
   }
   return (

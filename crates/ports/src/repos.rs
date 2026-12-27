@@ -15,10 +15,10 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
-    Discount, Experiment, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem, Membership,
-    Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel, Product, Project, Refund,
-    RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime,
-    Studio, Substitution, Tag, Task,
+    Discount, Expense, Experiment, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem,
+    Membership, Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel, Product,
+    Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed,
+    SocialPost, StandingTime, Studio, Substitution, Tag, Task,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -57,6 +57,7 @@ pub mod courses;
 pub mod credit;
 pub mod directory;
 pub mod discounts;
+pub mod expenses;
 pub mod experiments;
 pub mod factors;
 pub mod feeds;
@@ -116,6 +117,7 @@ use courses::CourseRepo;
 use credit::CreditRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
+use expenses::ExpenseRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
@@ -194,6 +196,7 @@ pub trait Repos {
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
+    fn expenses(&self) -> &dyn ExpenseRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn credit(&self) -> &dyn CreditRepo;
     fn gift_cards(&self) -> &dyn GiftCardRepo;
@@ -604,6 +607,11 @@ pub enum DomainEvent {
         merchant: Id<Merchant>,
         through: Date,
     },
+    /// Something that was spent was written down, or taken back.
+    ExpenseChanged {
+        merchant: Id<Merchant>,
+        expense: Id<Expense>,
+    },
     ChannelChanged {
         channel: Id<Channel>,
     },
@@ -765,7 +773,7 @@ impl DomainEvent {
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
+            merchant merchant: BooksClosed | ExpenseChanged | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
             import import: ImportMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;

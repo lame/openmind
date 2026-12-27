@@ -5440,6 +5440,106 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/money/expenses": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What was spent
+         * @description The bills that a person wrote down, such as rent and supplies, by the day they count in the books. Fees of Stripe and pay for people who work here are not in it: money_statement has them.
+         */
+        readonly get: operations["list_expenses"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/expenses/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Write an expense down
+         * @description Says that a bill was paid, such as rent, from the bank or the cash drawer. It moves no money. Fees of Stripe and pay that was released are in the books already.
+         */
+        readonly post: operations["add_expense"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/expenses/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take an expense back
+         * @description Takes an expense out of the books that was written down by mistake. If its month is closed, it is taken back today, and that month stays as it was.
+         */
+        readonly post: operations["remove_expense"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/journal": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Every entry of the books
+         * @description The journal of a merchant over some days, 500 entries at a time, with the debits and credits of each. It has sums and the numbers of orders and passes, and no names of clients.
+         */
+        readonly get: operations["list_journal"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/month": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A month next to others
+         * @description What a merchant earned and spent in a month, line by line, next to the month before and the same month a year before. For a month that is over and not closed, also what to look at first, such as pay that was not released.
+         */
+        readonly get: operations["month_report"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/money/payouts": {
         readonly parameters: {
             readonly query?: never;
@@ -8666,6 +8766,32 @@ export interface components {
             readonly plan: components["schemas"]["Plan"];
             readonly studio_id: string;
         };
+        /** @description Writes down what was paid. Fees of Stripe and pay that was released are in the books already. */
+        readonly AddExpense: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            /**
+             * @description When it was paid, at the earliest when the books began here. If that month is closed, it
+             *     counts today.
+             */
+            readonly day: string;
+            readonly from: components["schemas"]["PaidFrom"];
+            readonly kind: components["schemas"]["ExpenseKind"];
+            /**
+             * @description Whose books. It may be left out when the company has only one merchant.
+             * @default null
+             */
+            readonly merchant_id: string | null;
+            /** @default null */
+            readonly note: string | null;
+            /** @description Who got the money. */
+            readonly payee: string;
+            /**
+             * @description The studio it is for. It has to be there when the money came from the drawer.
+             * @default null
+             */
+            readonly studio_id: string | null;
+        };
         /** @description Keeps a place of the caller, or of someone they look after. */
         readonly AddMyPlace: {
             /** @description With all that is needed to find the door. At most 500 characters. */
@@ -9078,6 +9204,31 @@ export interface components {
             readonly items: readonly components["schemas"]["BackupInfo"][];
         };
         readonly BackupState: ("copying" | "failed") | "checked" | "expired";
+        readonly BeforeClosing: {
+            /** @description A day of the last such pay period. */
+            readonly day: string;
+            /** Format: uint */
+            readonly people: number;
+            readonly studio: string;
+            readonly studio_id: string;
+            /** @constant */
+            readonly what: "pay_not_released";
+        } | {
+            readonly expense: components["schemas"]["ExpenseKind"];
+            /** @constant */
+            readonly what: "expense_missing";
+        } | {
+            readonly studio: string;
+            readonly studio_id: string;
+            /** @constant */
+            readonly what: "cash_not_counted";
+        } | {
+            /** @constant */
+            readonly what: "stripe_not_read";
+        } | {
+            /** @constant */
+            readonly what: "books_off";
+        };
         readonly Bill: {
             /** @description Whether it can be paid by card now. Otherwise at the studio. */
             readonly by_card: boolean;
@@ -9299,6 +9450,10 @@ export interface components {
              * @default false
              */
             readonly wait: boolean;
+        };
+        readonly BookStudio: {
+            readonly name: string;
+            readonly studio_id: string;
         };
         readonly BoxAnswer: {
             readonly now: components["schemas"]["BoxNow"];
@@ -10230,7 +10385,16 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @description Income is above zero, and so are costs. */
         readonly Compared: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly before: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly year_before: number;
+        };
+        readonly Compared2: {
             readonly measure: components["schemas"]["Measure"];
             /** Format: int64 */
             readonly ours: number;
@@ -11077,10 +11241,49 @@ export interface components {
             readonly tax_rate_id: string;
             readonly until: string;
         };
+        /** @enum {string} */
+        readonly EntryKind: "sale" | "payment" | "fee" | "refund" | "dispute" | "payout" | "revenue_earned" | "breakage" | "gift_issued" | "credit_change" | "instructor_pay" | "expense" | "opening_balance" | "reversal" | "adjustment";
         /** @description Where a flag is set. What is tried out in one never shows in the other. */
         readonly Environment: "live" | "test";
         /** @description How we know. */
         readonly Evidence: ("sign_up" | "import") | "settings" | "unsubscribe_link" | "staff" | "provider_complaint";
+        readonly ExpenseAdded: {
+            /** @description The day it counts in the books. */
+            readonly counts_on: string;
+            readonly expense_id: string;
+        };
+        readonly ExpenseInfo: {
+            /** @description Below zero, one of a closed month was taken back. */
+            readonly amount: number;
+            /** @description The day it counts in the books. It is a later one when the month was closed. */
+            readonly counts_on: string;
+            /** @description When it was paid. */
+            readonly day: string;
+            readonly expense_id: string;
+            readonly from: components["schemas"]["PaidFrom"];
+            /** @description It was taken back, here or in a later month. */
+            readonly is_removed: boolean;
+            readonly kind: components["schemas"]["ExpenseKind"];
+            readonly note?: string | null;
+            readonly payee: string;
+            readonly studio?: string | null;
+            /** @description The studio it is for, when it was said. */
+            readonly studio_id?: string | null;
+        };
+        /** @description What was paid for. */
+        readonly ExpenseKind: ("rent" | "utilities" | "supplies" | "marketing" | "software" | "insurance" | "other") | "wages" | "tax" | "sales_tax" | "tips";
+        /**
+         * @description What was written down, as it counts in the books over some days. The amounts add up to what the
+         *     report of the month says.
+         */
+        readonly Expenses: {
+            readonly currency: string;
+            /** @description There were more than fit in here. */
+            readonly has_more: boolean;
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["ExpenseInfo"][];
+            readonly merchant_id: string;
+        };
         readonly ExperimentCreated: {
             readonly experiment_id: string;
         };
@@ -12075,7 +12278,7 @@ export interface components {
             /** @description What they can stand for here. */
             readonly choices: readonly components["schemas"]["ImportChoice"][];
             /** @description What the old system says and what is here. Empty while it is busy. */
-            readonly compared: readonly components["schemas"]["Compared"][];
+            readonly compared: readonly components["schemas"]["Compared2"][];
             /** @description Empty while it is busy. */
             readonly counts: readonly components["schemas"]["Count"][];
             /** @description What the amounts are in, such as `USD`. */
@@ -12175,6 +12378,35 @@ export interface components {
         };
         readonly Instructors: {
             readonly items: readonly components["schemas"]["InstructorInfo"][];
+        };
+        /** @description Every entry of the books over some days, for the accountant. It names no client. */
+        readonly Journal: {
+            readonly currency: string;
+            /** @description The oldest first. */
+            readonly items: readonly components["schemas"]["JournalInfo"][];
+            readonly merchant_id: string;
+            /** @description Ask again with this as `after`. Nothing: these were the last. */
+            readonly next?: string | null;
+        };
+        readonly JournalInfo: {
+            readonly day: string;
+            readonly entry_id: string;
+            readonly kind: components["schemas"]["EntryKind"];
+            /** @description They add up to zero. */
+            readonly lines: readonly components["schemas"]["JournalLine"][];
+            /** @description Who was paid, when it is an expense. */
+            readonly payee?: string | null;
+            /** @description What it is about, such as an order, and its number. */
+            readonly source: components["schemas"]["SourceKind"];
+            readonly source_id: string;
+            readonly studio?: string | null;
+        };
+        readonly JournalLine: {
+            readonly account: string;
+            /** @description Above zero it is a debit, and below zero a credit. */
+            readonly amount: number;
+            /** @description Another merchant of the franchise. */
+            readonly other_merchant_id?: string | null;
         };
         readonly Judging: {
             /** @default none */
@@ -12638,6 +12870,39 @@ export interface components {
             /** @description What the studio has and owes at the end of the last day. */
             readonly standing: readonly components["schemas"]["StatementLine"][];
         };
+        /** @description What a month brought and cost, next to the month before and the same month a year before. */
+        readonly MonthReport: {
+            readonly costs: components["schemas"]["Compared"];
+            readonly currency: string;
+            readonly from: string;
+            /** @description Whether the books have anything of the month before. */
+            readonly has_before: boolean;
+            readonly has_year_before: boolean;
+            readonly income: components["schemas"]["Compared"];
+            readonly lines: readonly components["schemas"]["MonthReportLine"][];
+            readonly merchant_id: string;
+            /** @description Income less costs. */
+            readonly result: components["schemas"]["Compared"];
+            readonly state: components["schemas"]["MonthState"];
+            /** @description The studios of this merchant. */
+            readonly studios: readonly components["schemas"]["BookStudio"][];
+            /** @description The tax that clients paid with what they bought. It is no income. */
+            readonly tax: components["schemas"]["Compared"];
+            /** @description What to look at before a month that is over is closed. None of it is in the way. */
+            readonly to_do: readonly components["schemas"]["BeforeClosing"][];
+            /** @description The day it is for this merchant. */
+            readonly today: string;
+            readonly until: string;
+        };
+        readonly MonthReportLine: {
+            /** @description Such as `revenue_classes` or `other_expense`. */
+            readonly account: string;
+            readonly amounts: components["schemas"]["Compared"];
+            /** @description What it was for, when a person wrote it down. */
+            readonly expense?: components["schemas"]["ExpenseKind"] | null;
+            readonly group: components["schemas"]["Group"];
+        };
+        readonly MonthState: "over" | "not_over" | "closed";
         /**
          * @description Moves a private session of the caller, or of someone they look after, to another free time.
          *     What was paid stays with it.
@@ -13224,6 +13489,8 @@ export interface components {
             readonly family_name: string;
             readonly given_name: string;
         };
+        /** @description Where the money came from. */
+        readonly PaidFrom: "bank" | "drawer";
         /** @description How the money got to someone. */
         readonly PaidHow: "check" | "bank" | "cash" | "payroll";
         /**
@@ -14402,6 +14669,10 @@ export interface components {
             readonly contact_point_id: string;
             readonly person_id: string;
         };
+        /** @description It was wrong. If its month is closed, it is taken back today. */
+        readonly RemoveExpense: {
+            readonly expense_id: string;
+        };
         readonly RemoveFeed: {
             readonly feed_id: string;
         };
@@ -15544,6 +15815,8 @@ export interface components {
             readonly given_name: string;
             readonly level?: components["schemas"]["LevelNow"] | null;
         };
+        /** @description What an entry is about. Each thing has one entry of a kind, so writing it twice is refused. */
+        readonly SourceKind: ("order" | "payment" | "refund" | "pass_use" | "pass" | "gift_card" | "credit_move" | "cash_count" | "import_run") | "balance_line" | "hosted_use" | "billing_period" | "pay_statement" | "paid_statement" | "expense" | "journal_entry";
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
             /** @description One for each currency. */
@@ -27584,6 +27857,194 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_expenses: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly merchant_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Expenses"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_expense: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "amount": 180000,
+                 *       "day": "2027-01-04",
+                 *       "from": "bank",
+                 *       "kind": "rent",
+                 *       "merchant_id": null,
+                 *       "note": null,
+                 *       "payee": "Harbour Properties",
+                 *       "studio_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddExpense"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ExpenseAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_expense: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "expense_id": "xpn_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveExpense"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_journal: {
+        readonly parameters: {
+            readonly query: {
+                readonly after?: string | null;
+                readonly from: string;
+                readonly merchant_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Journal"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly month_report: {
+        readonly parameters: {
+            readonly query: {
+                readonly merchant_id?: string | null;
+                readonly month: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MonthReport"];
                 };
             };
             /** @description A problem */

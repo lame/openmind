@@ -211,6 +211,65 @@
         ],
         "type": "object"
       },
+      "AddExpense": {
+        "additionalProperties": false,
+        "description": "Writes down what was paid. Fees of Stripe and pay that was released are in the books already.",
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "day": {
+            "description": "When it was paid, at the earliest when the books began here. If that month is closed, it\ncounts today.",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/PaidFrom"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExpenseKind"
+          },
+          "merchant_id": {
+            "default": null,
+            "description": "Whose books. It may be left out when the company has only one merchant.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payee": {
+            "description": "Who got the money.",
+            "type": "string"
+          },
+          "studio_id": {
+            "default": null,
+            "description": "The studio it is for. It has to be there when the money came from the drawer.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "kind",
+          "payee",
+          "amount",
+          "from"
+        ],
+        "type": "object"
+      },
       "AddMyPlace": {
         "additionalProperties": false,
         "description": "Keeps a place of the caller, or of someone they look after.",
@@ -1565,6 +1624,108 @@
         ],
         "type": "object"
       },
+      "BeforeClosing": {
+        "oneOf": [
+          {
+            "description": "Pay for days of this month or before was not released, so it is no cost yet.",
+            "properties": {
+              "day": {
+                "description": "A day of the last such pay period.",
+                "type": "string"
+              },
+              "people": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "studio": {
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "what": {
+                "const": "pay_not_released",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "studio_id",
+              "studio",
+              "people",
+              "day"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Paid in both months before, and not written down in this one.",
+            "properties": {
+              "expense": {
+                "$ref": "#/components/schemas/ExpenseKind"
+              },
+              "what": {
+                "const": "expense_missing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "expense"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "There is cash by the books, and nobody counted it since the month began.",
+            "properties": {
+              "studio": {
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "what": {
+                "const": "cash_not_counted",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "studio_id",
+              "studio"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Stripe was not read to the end of the month, so fees may be missing.",
+            "properties": {
+              "what": {
+                "const": "stripe_not_read",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The second count of the books did not match.",
+            "properties": {
+              "what": {
+                "const": "books_off",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Bill": {
         "properties": {
           "by_card": {
@@ -1968,6 +2129,22 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "BookStudio": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "name"
         ],
         "type": "object"
       },
@@ -5194,6 +5371,35 @@
         "type": "object"
       },
       "Compared": {
+        "description": "Income is above zero, and so are costs.",
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "before": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "year_before": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "before",
+          "year_before"
+        ],
+        "type": "object"
+      },
+      "Compared2": {
         "properties": {
           "measure": {
             "$ref": "#/components/schemas/Measure"
@@ -7753,6 +7959,26 @@
         ],
         "type": "object"
       },
+      "EntryKind": {
+        "enum": [
+          "sale",
+          "payment",
+          "fee",
+          "refund",
+          "dispute",
+          "payout",
+          "revenue_earned",
+          "breakage",
+          "gift_issued",
+          "credit_change",
+          "instructor_pay",
+          "expense",
+          "opening_balance",
+          "reversal",
+          "adjustment"
+        ],
+        "type": "string"
+      },
       "Environment": {
         "description": "Where a flag is set. What is tried out in one never shows in the other.",
         "oneOf": [
@@ -7799,6 +8025,156 @@
             "type": "string"
           }
         ]
+      },
+      "ExpenseAdded": {
+        "properties": {
+          "counts_on": {
+            "description": "The day it counts in the books.",
+            "type": "string"
+          },
+          "expense_id": {
+            "pattern": "^xpn_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expense_id",
+          "counts_on"
+        ],
+        "type": "object"
+      },
+      "ExpenseInfo": {
+        "properties": {
+          "amount": {
+            "description": "Below zero, one of a closed month was taken back.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "counts_on": {
+            "description": "The day it counts in the books. It is a later one when the month was closed.",
+            "type": "string"
+          },
+          "day": {
+            "description": "When it was paid.",
+            "type": "string"
+          },
+          "expense_id": {
+            "pattern": "^xpn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/PaidFrom"
+          },
+          "is_removed": {
+            "description": "It was taken back, here or in a later month.",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExpenseKind"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payee": {
+            "type": "string"
+          },
+          "studio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "description": "The studio it is for, when it was said.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "expense_id",
+          "day",
+          "counts_on",
+          "kind",
+          "payee",
+          "amount",
+          "from",
+          "is_removed"
+        ],
+        "type": "object"
+      },
+      "ExpenseKind": {
+        "description": "What was paid for.",
+        "oneOf": [
+          {
+            "enum": [
+              "rent",
+              "utilities",
+              "supplies",
+              "marketing",
+              "software",
+              "insurance",
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "wages",
+            "description": "Pay that did not go through a pay statement, and what an employer pays on top.",
+            "type": "string"
+          },
+          {
+            "const": "tax",
+            "description": "Taxes of the business itself, and licences.",
+            "type": "string"
+          },
+          {
+            "const": "sales_tax",
+            "description": "Tax that clients paid with their purchases, sent to the state. It is no cost.",
+            "type": "string"
+          },
+          {
+            "const": "tips",
+            "description": "Tips of clients, given to whom they are for. They are no cost.",
+            "type": "string"
+          }
+        ]
+      },
+      "Expenses": {
+        "description": "What was written down, as it counts in the books over some days. The amounts add up to what the\nreport of the month says.",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "has_more": {
+            "description": "There were more than fit in here.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseInfo"
+            },
+            "type": "array"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "currency",
+          "items",
+          "has_more"
+        ],
+        "type": "object"
       },
       "ExperimentCreated": {
         "properties": {
@@ -11469,7 +11845,7 @@
           "compared": {
             "description": "What the old system says and what is here. Empty while it is busy.",
             "items": {
-              "$ref": "#/components/schemas/Compared"
+              "$ref": "#/components/schemas/Compared2"
             },
             "type": "array"
           },
@@ -11895,6 +12271,115 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "Journal": {
+        "description": "Every entry of the books over some days, for the accountant. It names no client.",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "items": {
+            "description": "The oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/JournalInfo"
+            },
+            "type": "array"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "next": {
+            "description": "Ask again with this as `after`. Nothing: these were the last.",
+            "pattern": "^jrn_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "merchant_id",
+          "currency",
+          "items"
+        ],
+        "type": "object"
+      },
+      "JournalInfo": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "entry_id": {
+            "pattern": "^jrn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "lines": {
+            "description": "They add up to zero.",
+            "items": {
+              "$ref": "#/components/schemas/JournalLine"
+            },
+            "type": "array"
+          },
+          "payee": {
+            "description": "Who was paid, when it is an expense.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceKind",
+            "description": "What it is about, such as an order, and its number."
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "studio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entry_id",
+          "day",
+          "kind",
+          "source",
+          "source_id",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "JournalLine": {
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "amount": {
+            "description": "Above zero it is a debit, and below zero a credit.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "other_merchant_id": {
+            "description": "Another merchant of the franchise.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "amount"
         ],
         "type": "object"
       },
@@ -13631,6 +14116,141 @@
           "merchants"
         ],
         "type": "object"
+      },
+      "MonthReport": {
+        "description": "What a month brought and cost, next to the month before and the same month a year before.",
+        "properties": {
+          "costs": {
+            "$ref": "#/components/schemas/Compared"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "has_before": {
+            "description": "Whether the books have anything of the month before.",
+            "type": "boolean"
+          },
+          "has_year_before": {
+            "type": "boolean"
+          },
+          "income": {
+            "$ref": "#/components/schemas/Compared"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/MonthReportLine"
+            },
+            "type": "array"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Compared",
+            "description": "Income less costs."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MonthState"
+          },
+          "studios": {
+            "description": "The studios of this merchant.",
+            "items": {
+              "$ref": "#/components/schemas/BookStudio"
+            },
+            "type": "array"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/Compared",
+            "description": "The tax that clients paid with what they bought. It is no income."
+          },
+          "to_do": {
+            "description": "What to look at before a month that is over is closed. None of it is in the way.",
+            "items": {
+              "$ref": "#/components/schemas/BeforeClosing"
+            },
+            "type": "array"
+          },
+          "today": {
+            "description": "The day it is for this merchant.",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "currency",
+          "from",
+          "until",
+          "state",
+          "today",
+          "studios",
+          "has_before",
+          "has_year_before",
+          "lines",
+          "income",
+          "costs",
+          "result",
+          "tax",
+          "to_do"
+        ],
+        "type": "object"
+      },
+      "MonthReportLine": {
+        "properties": {
+          "account": {
+            "description": "Such as `revenue_classes` or `other_expense`.",
+            "type": "string"
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/Compared"
+          },
+          "expense": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpenseKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it was for, when a person wrote it down."
+          },
+          "group": {
+            "$ref": "#/components/schemas/Group"
+          }
+        },
+        "required": [
+          "account",
+          "group",
+          "amounts"
+        ],
+        "type": "object"
+      },
+      "MonthState": {
+        "oneOf": [
+          {
+            "enum": [
+              "over"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "not_over",
+            "description": "The numbers are those so far, next to whole months.",
+            "type": "string"
+          },
+          {
+            "const": "closed",
+            "description": "It never changes any more.",
+            "type": "string"
+          }
+        ]
       },
       "MoveAppointment": {
         "additionalProperties": false,
@@ -15561,6 +16181,21 @@
           "email"
         ],
         "type": "object"
+      },
+      "PaidFrom": {
+        "description": "Where the money came from.",
+        "oneOf": [
+          {
+            "const": "bank",
+            "description": "Also by card or check.",
+            "type": "string"
+          },
+          {
+            "const": "drawer",
+            "description": "The cash drawer of a studio.",
+            "type": "string"
+          }
+        ]
       },
       "PaidHow": {
         "description": "How the money got to someone.",
@@ -20116,6 +20751,20 @@
         ],
         "type": "object"
       },
+      "RemoveExpense": {
+        "additionalProperties": false,
+        "description": "It was wrong. If its month is closed, it is taken back today.",
+        "properties": {
+          "expense_id": {
+            "pattern": "^xpn_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expense_id"
+        ],
+        "type": "object"
+      },
       "RemoveFeed": {
         "additionalProperties": false,
         "properties": {
@@ -23648,6 +24297,60 @@
           "items"
         ],
         "type": "object"
+      },
+      "SourceKind": {
+        "description": "What an entry is about. Each thing has one entry of a kind, so writing it twice is refused.",
+        "oneOf": [
+          {
+            "enum": [
+              "order",
+              "payment",
+              "refund",
+              "pass_use",
+              "pass",
+              "gift_card",
+              "credit_move",
+              "cash_count",
+              "import_run"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "balance_line",
+            "description": "A line of the balance at the provider: a fee, a dispute, a payout.",
+            "type": "string"
+          },
+          {
+            "const": "hosted_use",
+            "description": "The same use, in the books of the merchant whose studio the visit was in, when another one\nsold the pass.",
+            "type": "string"
+          },
+          {
+            "const": "billing_period",
+            "description": "The days of memberships that one run of the job earned at one studio.",
+            "type": "string"
+          },
+          {
+            "const": "pay_statement",
+            "description": "What someone who works here is owed, when it was released.",
+            "type": "string"
+          },
+          {
+            "const": "paid_statement",
+            "description": "The same one, when it was paid.",
+            "type": "string"
+          },
+          {
+            "const": "expense",
+            "description": "Rent, supplies and whatever else a person wrote down.",
+            "type": "string"
+          },
+          {
+            "const": "journal_entry",
+            "description": "The entry that is taken back.",
+            "type": "string"
+          }
+        ]
       },
       "SourceResult": {
         "properties": {
@@ -41692,6 +42395,317 @@
           }
         },
         "summary": "Give a client credit"
+      }
+    },
+    "/api/v1/money/expenses": {
+      "get": {
+        "description": "The bills that a person wrote down, such as rent and supplies, by the day they count in the books. Fees of Stripe and pay for people who work here are not in it: money_statement has them.",
+        "operationId": "list_expenses",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose books. Left out, those of the first merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The last day. It counts too.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expenses"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What was spent"
+      }
+    },
+    "/api/v1/money/expenses/add": {
+      "post": {
+        "description": "Says that a bill was paid, such as rent, from the bank or the cash drawer. It moves no money. Fees of Stripe and pay that was released are in the books already.",
+        "operationId": "add_expense",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 180000,
+                "day": "2027-01-04",
+                "from": "bank",
+                "kind": "rent",
+                "merchant_id": null,
+                "note": null,
+                "payee": "Harbour Properties",
+                "studio_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddExpense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write an expense down"
+      }
+    },
+    "/api/v1/money/expenses/remove": {
+      "post": {
+        "description": "Takes an expense out of the books that was written down by mistake. If its month is closed, it is taken back today, and that month stays as it was.",
+        "operationId": "remove_expense",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "expense_id": "xpn_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveExpense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take an expense back"
+      }
+    },
+    "/api/v1/money/journal": {
+      "get": {
+        "description": "The journal of a merchant over some days, 500 entries at a time, with the debits and credits of each. It has sums and the numbers of orders and passes, and no names of clients.",
+        "operationId": "list_journal",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The entries after this one.",
+              "pattern": "^jrn_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose books. Left out, those of the first merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The last day. It counts too.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journal"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Every entry of the books"
+      }
+    },
+    "/api/v1/money/month": {
+      "get": {
+        "description": "What a merchant earned and spent in a month, line by line, next to the month before and the same month a year before. For a month that is over and not closed, also what to look at first, such as pay that was not released.",
+        "operationId": "month_report",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose books. Left out, those of the first merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Any day of the month, such as `2026-11-01`.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthReport"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A month next to others"
       }
     },
     "/api/v1/money/payouts": {

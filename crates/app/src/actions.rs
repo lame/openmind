@@ -41,6 +41,7 @@ use openmind_contract::courses::{
 };
 use openmind_contract::credit::{ChangeCredit, ListClientCredit, ListMyCredit};
 use openmind_contract::discounts::{ChangeDiscount, CreateDiscount};
+use openmind_contract::expenses::{AddExpense, RemoveExpense};
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
@@ -171,6 +172,7 @@ use crate::checkout::in_box::ShowBox;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
+use crate::expenses::ListExpenses;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
 use crate::flags::comparing::{GetFlagTestResults, ListFlagTests};
@@ -182,6 +184,7 @@ use crate::flags::using::GetFlagUse;
 use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
+use crate::journal::ListJournal;
 use crate::levels::ListClientLevels;
 use crate::linked::ListConnections;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
@@ -197,6 +200,7 @@ use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::me::{GetMe, ListSessions};
+use crate::month::GetMonthReport;
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
@@ -509,6 +513,11 @@ fn money(visitor: &mut impl Visit) {
     visitor.query::<ListCardAccounts>();
     visitor.query::<ListConnections>();
     visitor.query::<GetMoneyStatement>();
+    visitor.query::<GetMonthReport>();
+    visitor.query::<ListJournal>();
+    visitor.query::<ListExpenses>();
+    visitor.command::<AddExpense>();
+    visitor.command::<RemoveExpense>();
     visitor.command::<CloseMonth>();
     visitor.query::<ListPayouts>();
     visitor.query::<GetCashDrawer>();

@@ -81,7 +81,10 @@ impl Query for ListPayouts {
 }
 
 /// Of the account it had last, also when that is disconnected by now.
-fn reading_of(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<Option<Reading>, DbFault> {
+pub(crate) fn reading_of(
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+) -> Result<Option<Reading>, DbFault> {
     match repos.connections().last_card_account(merchant)? {
         Some(account) => repos.balance().reading(&account.id),
         None => Ok(None),

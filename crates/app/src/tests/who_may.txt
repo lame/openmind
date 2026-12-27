@@ -41,12 +41,17 @@ sign-in: usual
 agents: never
   add_tax_rate
   end_tax_rate *
+  add_expense
+  remove_expense *
   close_month
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadMoney
   money_statement
+  month_report
+  list_journal
+  list_expenses
   list_payouts
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
