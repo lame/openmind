@@ -21,6 +21,7 @@ use openmind_app::imports::job as imports;
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
+use openmind_app::marketing::returned;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
@@ -333,6 +334,12 @@ impl CompanyStore {
         with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
+        if news.0 == returned::RESEND {
+            let ask = with.ask(&Caller::MAIL, WorkerClock.now(), "");
+            let heard = routes::mail_news(store, &ask, news.1).await;
+            self.tell(store);
+            return heard;
+        }
         let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
         let heard = routes::news(store, &self.accounts, &ask, news).await;
         // Anyone can send something here. Only what was signed gives us work.

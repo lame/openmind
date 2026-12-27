@@ -280,6 +280,13 @@ impl Caller {
         page: None,
         at_box: None,
     };
+    /// An email service, with news of the emails it took.
+    pub const MAIL: Self = Self {
+        actor: Actor::Job(OwnWork::HearOfMail),
+        session: None,
+        page: None,
+        at_box: None,
+    };
     /// Our own timed work.
     pub const JOB: Self = Self {
         actor: Actor::Job(OwnWork::TimedJobs),

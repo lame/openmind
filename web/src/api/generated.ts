@@ -8868,8 +8868,51 @@ export interface components {
              * @default null
              */
             readonly away_for_days: number | null;
+            /**
+             * Format: uint16
+             * @description Whose first visit to anything, at the studios of `of`, was in so many days.
+             * @default null
+             */
+            readonly first_visit_within_days: number | null;
+            /** @default null */
+            readonly holds: components["schemas"]["Holds"] | null;
+            /**
+             * Format: uint16
+             * @description Who came no more than so many times, by the same rule. 0 is for who did not come in those
+             *     days, or not to those `service_ids`, or never. With a larger number, someone who never came
+             *     fits only if neither days nor services are said.
+             * @default null
+             */
+            readonly max_visits: number | null;
+            /**
+             * Format: uint16
+             * @description Who has at least one visit left on passes, and no more than so many. Who has a membership,
+             *     or a pass without a limit, does not fit.
+             * @default null
+             */
+            readonly max_visits_left: number | null;
+            /**
+             * Format: uint16
+             * @description Who came at least so many times, in `visited_within_days` if that is said, or ever.
+             * @default null
+             */
+            readonly min_visits: number | null;
             /** @default studio */
             readonly of: components["schemas"]["AudienceOf"];
+            /**
+             * Format: uint16
+             * @description Whose last pass that still has visits ends in so many days. Who has a membership, or a pass
+             *     whose end is not known, does not fit: one without an end, one that is frozen, and one that
+             *     begins with its first visit and was not used yet.
+             * @default null
+             */
+            readonly pass_ends_within_days: number | null;
+            /**
+             * @description Who came to at least one of these. If it is said, only visits to them count for
+             *     `visited_within_days`, `min_visits` and `max_visits`.
+             * @default []
+             */
+            readonly service_ids: readonly string[];
             /**
              * @description With at least one of these tags.
              * @default []
@@ -8881,6 +8924,11 @@ export interface components {
              * @default null
              */
             readonly visited_within_days: number | null;
+            /**
+             * @description With none of these tags. If one of them is removed later, nobody fits.
+             * @default []
+             */
+            readonly without_tag_ids: readonly string[];
         };
         readonly AudienceCounts: {
             /**
@@ -9240,7 +9288,7 @@ export interface components {
             readonly sent: number;
             /**
              * Format: uint32
-             * @description They took their yes back before their turn came, or have no address any more.
+             * @description They took their yes back before their turn came, or no email reaches them any more.
              */
             readonly skipped: number;
             /** Format: uint32 */
@@ -9421,9 +9469,17 @@ export interface components {
             /**
              * @default {
              *       "away_for_days": null,
+             *       "first_visit_within_days": null,
+             *       "holds": null,
+             *       "max_visits": null,
+             *       "max_visits_left": null,
+             *       "min_visits": null,
              *       "of": "studio",
+             *       "pass_ends_within_days": null,
+             *       "service_ids": [],
              *       "tag_ids": [],
-             *       "visited_within_days": null
+             *       "visited_within_days": null,
+             *       "without_tag_ids": []
              *     }
              */
             readonly audience: components["schemas"]["Audience2"];
@@ -10141,6 +10197,8 @@ export interface components {
         };
         readonly Consents: {
             readonly at?: string | null;
+            /** @description Since when emails to their address come back. Until one arrives, no news go out to it. */
+            readonly comes_back_since?: string | null;
             /** @description Missing when nobody ever said anything. */
             readonly evidence?: components["schemas"]["Evidence"] | null;
             readonly marketing_email: components["schemas"]["ConsentState"];
@@ -10306,9 +10364,17 @@ export interface components {
             /**
              * @default {
              *       "away_for_days": null,
+             *       "first_visit_within_days": null,
+             *       "holds": null,
+             *       "max_visits": null,
+             *       "max_visits_left": null,
+             *       "min_visits": null,
              *       "of": "studio",
+             *       "pass_ends_within_days": null,
+             *       "service_ids": [],
              *       "tag_ids": [],
-             *       "visited_within_days": null
+             *       "visited_within_days": null,
+             *       "without_tag_ids": []
              *     }
              */
             readonly audience: components["schemas"]["Audience2"];
@@ -11824,6 +11890,8 @@ export interface components {
             readonly hidden: boolean;
             readonly post_id: string;
         };
+        /** @description What someone has now to come with, at the legal entity of the studio. */
+        readonly Holds: "membership" | "pass" | "nothing";
         /** @description How much someone should work in a week. Nothing means that nobody said. */
         readonly HourLimits: {
             /**
@@ -15869,7 +15937,7 @@ export interface components {
          * @description Closed, because a value that nothing reads would only look as if it did something. A new one is
          *     a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
          */
-        readonly Variable: ("GOOGLE_APP_SECRET" | "MAILCHIMP_APP_SECRET") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID" | "MAILCHIMP_APP_ID";
+        readonly Variable: ("GOOGLE_APP_SECRET" | "MAILCHIMP_APP_SECRET") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID" | "MAILCHIMP_APP_ID" | "RESEND_NEWS_KEY";
         readonly VariableInfo: {
             /** @description What this deployment was given at Cloudflare. It counts where no value is set. */
             readonly given?: components["schemas"]["GivenVariable"] | null;
@@ -23672,9 +23740,17 @@ export interface operations {
                  * @example {
                  *       "audience": {
                  *         "away_for_days": null,
+                 *         "first_visit_within_days": null,
+                 *         "holds": null,
+                 *         "max_visits": null,
+                 *         "max_visits_left": null,
+                 *         "min_visits": null,
                  *         "of": "studio",
+                 *         "pass_ends_within_days": null,
+                 *         "service_ids": [],
                  *         "tag_ids": [],
-                 *         "visited_within_days": null
+                 *         "visited_within_days": null,
+                 *         "without_tag_ids": []
                  *       },
                  *       "campaign_id": "cmp_00000000010000000000000000",
                  *       "letters": {
@@ -23728,9 +23804,17 @@ export interface operations {
                  * @example {
                  *       "audience": {
                  *         "away_for_days": null,
+                 *         "first_visit_within_days": null,
+                 *         "holds": null,
+                 *         "max_visits": null,
+                 *         "max_visits_left": null,
+                 *         "min_visits": null,
                  *         "of": "studio",
+                 *         "pass_ends_within_days": null,
+                 *         "service_ids": [],
                  *         "tag_ids": [],
-                 *         "visited_within_days": 180
+                 *         "visited_within_days": 180,
+                 *         "without_tag_ids": []
                  *       },
                  *       "letters": {
                  *         "en": {

@@ -36,6 +36,7 @@ The list is closed: `Variable` in `core::variable`. A value that nothing reads w
 | `GOOGLE_APP_SECRET` | yes | The same |
 | `MAILCHIMP_APP_ID` | no | The app registered with Mailchimp. A pasted key works without it |
 | `MAILCHIMP_APP_SECRET` | yes | The same |
+| `RESEND_NEWS_KEY` | yes | Shows that news of what became of an email is from Resend |
 
 **Not here, on purpose:**
 

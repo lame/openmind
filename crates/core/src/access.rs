@@ -95,6 +95,8 @@ pub enum OwnWork {
     SendCampaigns,
     /// Turns a flag on or off, because another service called the address for it.
     PullFlagTriggers,
+    /// Hears from an email service what became of an email.
+    HearOfMail,
 }
 
 impl OwnWork {
@@ -105,6 +107,7 @@ impl OwnWork {
             Self::FollowPayments => "follow_payments",
             Self::SendCampaigns => "send_campaigns",
             Self::PullFlagTriggers => "pull_flag_triggers",
+            Self::HearOfMail => "hear_of_mail",
         }
     }
 }

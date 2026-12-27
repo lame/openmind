@@ -7,6 +7,7 @@ use openmind_contract::sign_in::{
 use openmind_contract::team::RoleChoice;
 use openmind_core::sign_in::Client;
 use openmind_ports::ambient::Clock;
+use openmind_ports::messages::{MailNews, Reached};
 use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
@@ -16,6 +17,7 @@ use super::cards::{no_apps, no_cards};
 use super::*;
 use crate::action::SessionChange;
 use crate::effects::{Outside, run_due};
+use crate::marketing::returned;
 use crate::me::{GetMe, ListSessions};
 use crate::sign_in::caller;
 
@@ -88,6 +90,21 @@ impl Desk {
             entropy: &CountedBytes::default(),
         };
         run_due(outside).now_or_never().unwrap().unwrap()
+    }
+
+    pub fn hears_that_it_came_back(&self, email: &str, minutes_ago: i64) {
+        let ago = SignedDuration::from_mins(minutes_ago);
+        let news = MailNews::CameBack(Reached {
+            to: vec![email.parse().unwrap()],
+            at: self.clock.now().checked_sub(ago).unwrap(),
+        });
+        let ask = self.studio.ask(&Actor::Visitor);
+        returned::hear(&self.studio.store, &ask, &news).unwrap();
+    }
+
+    pub fn returned(&self) -> i64 {
+        let noted = "SELECT count(*) AS n FROM returned_mail";
+        self.studio.count(noted)
     }
 
     pub fn start(&self, email: &str) -> Result<CodeSent, Failed> {
@@ -198,9 +215,16 @@ fn someone_new_signs_in_with_the_code_of_the_email() {
     let token = cookie(desk.finish(&sent, &typed, Client::Web));
     let me = desk.me(&token).unwrap();
     assert_eq!((me.given_name.as_str(), me.roles.len()), ("", 0));
+    desk.hears_that_it_came_back("bea@example.com", 0);
+    assert_eq!(desk.returned(), 1);
     // The next time it is the same person.
     let again = desk.me(&desk.sign_in("bea@example.com")).unwrap();
     assert_eq!(again.person_id, me.person_id);
+    // The code did arrive, so emails to that address do.
+    assert_eq!(desk.returned(), 0);
+    // This happened before the code was typed in, and is told only now.
+    desk.hears_that_it_came_back("bea@example.com", 1);
+    assert_eq!(desk.returned(), 0);
     // A code works once.
     let twice = desk.finish(&sent, &typed, Client::Web);
     assert_eq!(code(twice), Some(ProblemCode::CodeOver));

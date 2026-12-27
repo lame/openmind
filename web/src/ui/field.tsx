@@ -1,4 +1,11 @@
-import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId, useState } from 'react';
+import {
+  type HTMLInputAutoCompleteAttribute,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import style from './field.module.css';
 import { useWords } from './words.ts';
 
@@ -290,4 +297,31 @@ export function toWrong(form: HTMLFormElement): void {
 /** How much was typed. Not read aloud with every letter. */
 export function Count({ isOver, children }: { isOver: boolean; children: ReactNode }) {
   return <p className={style[isOver ? 'wrong' : 'hint']}>{children}</p>;
+}
+
+/** Fields that few need. They are sent with the form also while they are out of sight. */
+export function More({
+  title,
+  isOpen,
+  wrong,
+  children,
+}: {
+  title: string;
+  isOpen: boolean;
+  /** What is wrong in it. Each new one opens it again. */
+  wrong: unknown;
+  children: ReactNode;
+}) {
+  const place = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (wrong !== undefined && place.current !== null) {
+      place.current.open = true;
+    }
+  }, [wrong]);
+  return (
+    <details ref={place} className={style['more']} open={isOpen}>
+      <summary>{title}</summary>
+      <div className={style['inside']}>{children}</div>
+    </details>
+  );
 }
