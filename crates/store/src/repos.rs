@@ -26,6 +26,7 @@ use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
+use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
@@ -90,6 +91,7 @@ mod exports;
 mod factors;
 mod feeds;
 mod flag_plans;
+mod flag_tests;
 mod flags;
 mod folder;
 mod forms;
@@ -290,6 +292,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn flags(&self) -> &dyn FlagRepo {
         self
     }
+    fn flag_tests(&self) -> &dyn FlagTestRepo {
+        self
+    }
+
     fn flag_plans(&self) -> &dyn FlagPlanRepo {
         self
     }

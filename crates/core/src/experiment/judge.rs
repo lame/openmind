@@ -55,18 +55,21 @@ struct Judged {
     loss_bps: u16,
 }
 
-/// What we believe about one rate.
-#[derive(Clone, Copy)]
-struct Belief {
-    goals: f64,
-    misses: f64,
+/// What we believe about one number of a version.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Belief {
+    /// A rate, from those who did it and those who did not.
+    Rate { goals: f64, misses: f64 },
+    /// An average, and how far it may be off.
+    Mean { mean: f64, spread: f64 },
 }
 
-struct Beliefs(Vec<Belief>);
+#[derive(Debug)]
+pub(crate) struct Beliefs(pub Vec<Belief>);
 
 impl Beliefs {
     fn from(counts: &[VersionCounts]) -> Self {
-        let belief = |count: &VersionCounts| Belief {
+        let belief = |count: &VersionCounts| Belief::Rate {
             goals: f64::from(count.goals.min(count.seen)),
             misses: f64::from(count.seen.saturating_sub(count.goals)),
         };
@@ -77,19 +80,40 @@ impl Beliefs {
 #[expect(clippy::float_arithmetic, reason = "chances are no whole numbers")]
 impl Belief {
     fn mean(self) -> f64 {
-        (self.goals + 1.0) / (self.goals + self.misses + 2.0)
+        match self {
+            Self::Rate { goals, misses } => (goals + 1.0) / (goals + misses + 2.0),
+            Self::Mean { mean, .. } => mean,
+        }
     }
 
     fn spread(self) -> f64 {
-        let mean = self.mean();
-        (mean * (1.0 - mean) / (self.goals + self.misses + 3.0)).sqrt()
+        match self {
+            Self::Rate { goals, misses } => {
+                let mean = self.mean();
+                (mean * (1.0 - mean) / (goals + misses + 3.0)).sqrt()
+            }
+            Self::Mean { spread, .. } => spread,
+        }
+    }
+
+    /// The logarithm of how likely this value is, less something that is the same for all.
+    fn height(self, value: f64) -> f64 {
+        match self {
+            Self::Rate { goals, misses } => goals * value.ln() + misses * (1.0 - value).ln(),
+            Self::Mean { mean, spread } => ((value - mean) / spread).powi(2) / -2.0,
+        }
+    }
+
+    fn keep_in(self, value: f64) -> f64 {
+        match self {
+            Self::Rate { .. } => value.clamp(0.0, 1.0),
+            Self::Mean { .. } => value,
+        }
     }
 
     /// How likely each rate of the grid is. The parts add up to 1.
     fn on(self, grid: &[f64]) -> Vec<f64> {
-        let heights = grid
-            .iter()
-            .map(|rate| self.goals * rate.ln() + self.misses * (1.0 - rate).ln());
+        let heights = grid.iter().map(|value| self.height(*value));
         let heights: Vec<f64> = heights.collect();
         // Against the highest, because the numbers themselves are too small to hold.
         let top = heights.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -104,23 +128,25 @@ impl Beliefs {
     /// Rates from well below the lowest to well above the highest that is likely.
     fn grid(&self) -> Vec<f64> {
         let edge = |side: f64| {
-            let edges = self
-                .0
-                .iter()
-                .map(move |belief| belief.mean() + side * 10.0 * belief.spread());
-            edges.map(|edge| edge.clamp(0.0, 1.0))
+            let beliefs = self.0.iter();
+            beliefs.map(move |belief| belief.keep_in(belief.mean() + side * 10.0 * belief.spread()))
         };
-        let low = edge(-1.0).fold(1.0, f64::min);
-        let high = edge(1.0).fold(0.0, f64::max);
+        let low = edge(-1.0).fold(f64::INFINITY, f64::min);
+        let high = edge(1.0).fold(f64::NEG_INFINITY, f64::max);
         let step = (high - low) / f64::from(POINTS);
         (0..POINTS)
             .map(|point| low + (f64::from(point) + 0.5) * step)
             .collect()
     }
 
-    fn result(&self) -> Judged {
-        let grid = self.grid();
-        let parts: Vec<_> = self.0.iter().map(|belief| belief.on(&grid)).collect();
+    /// How likely each is to be the highest of all. Together they are 1.
+    pub(crate) fn chances(&self) -> Vec<f64> {
+        self.chances_on(&self.grid()).0
+    }
+
+    /// Also how likely each is to be below each point.
+    fn chances_on(&self, grid: &[f64]) -> (Vec<f64>, Vec<Vec<f64>>) {
+        let parts: Vec<_> = self.0.iter().map(|belief| belief.on(grid)).collect();
         let below: Vec<_> = parts.iter().map(|parts| Self::running_sum(parts)).collect();
         let is_best = |own: usize| -> f64 {
             let others = |point: usize| -> f64 {
@@ -134,7 +160,13 @@ impl Beliefs {
         let chances: Vec<f64> = (0..parts.len()).map(is_best).collect();
         // Rounding on the grid leaves the sum a hair off 1.
         let sum: f64 = chances.iter().sum();
-        let chances: Vec<f64> = chances.iter().map(|chance| chance / sum).collect();
+        let chances = chances.iter().map(|chance| chance / sum).collect();
+        (chances, below)
+    }
+
+    fn result(&self) -> Judged {
+        let grid = self.grid();
+        let (chances, below) = self.chances_on(&grid);
         Judged {
             loss_bps: Self::to_bps(self.loss(&chances, &grid, &below)).get(),
             chances: chances.into_iter().map(Self::to_bps).collect(),
@@ -173,7 +205,7 @@ impl Beliefs {
     }
 
     /// The nearest hundredth of a percent.
-    fn to_bps(part: f64) -> Bps {
+    pub(crate) fn to_bps(part: f64) -> Bps {
         let wanted = part * 10_000.0 - 0.5;
         let mut steps = 0..Bps::WHOLE.get();
         let nearest = steps.find(|bps| f64::from(*bps) >= wanted);

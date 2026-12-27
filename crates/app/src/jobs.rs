@@ -22,7 +22,7 @@ use crate::booking::waitlist::fill;
 use crate::books::check_next;
 use crate::checkout::balance::read_all;
 use crate::checkout::in_box;
-use crate::flags::plans;
+use crate::flags::{plans, watching};
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
 use crate::linked::catch_up::compare;
@@ -112,6 +112,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 }
                 JobName::CheckBooks => check_books(repos, ask)?,
                 JobName::ChangeFlags => plans::make_due(repos, ask)?,
+                JobName::WatchFlagTests => watching::watch_all(repos, ask)?,
                 JobName::CompareApps => compare(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),

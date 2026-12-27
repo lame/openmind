@@ -9,6 +9,7 @@ use crate::split::Bps;
 mod judge;
 
 pub use judge::judge;
+pub(crate) use judge::{Belief, Beliefs};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]

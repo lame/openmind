@@ -33,6 +33,7 @@ pub mod keys;
 pub mod level;
 pub mod linked;
 pub mod locale;
+pub mod measure;
 pub mod media;
 pub mod membership;
 pub mod merchant;

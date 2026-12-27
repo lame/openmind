@@ -20,6 +20,7 @@ pub mod discounts;
 pub mod experiments;
 pub mod exports;
 pub mod feeds;
+pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
