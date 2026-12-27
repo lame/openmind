@@ -104,6 +104,8 @@
 
 .stack {
   display: grid;
+  /* A wide table scrolls inside of it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap);
   justify-items: stretch;
 }

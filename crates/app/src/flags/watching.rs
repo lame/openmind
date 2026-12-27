@@ -21,7 +21,7 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::setting::change;
-use super::{kept, setting_of, using};
+use super::{kept, setting_of, telling, using};
 use crate::action::{Ask, Refusal, Stop};
 
 /// How often a test is looked at that does something by itself.
@@ -471,10 +471,10 @@ fn make(
     let does = next.does.map(|does| made(row, test, does, ask.now));
     let does = does.transpose()?;
     end(test.clone(), next.why, next.metric, repos, ask)?;
-    match does {
-        Some((setting, note)) => change(row, &setting, (&note, None), repos, ask),
-        None => Ok(()),
+    if let Some((setting, note)) = does {
+        change(row, &setting, (&note, None), repos, ask)?;
     }
+    telling::plan(test, repos, ask)
 }
 
 /// Answers when to look at it again.
@@ -494,6 +494,7 @@ fn watch(test: &FlagTestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timesta
         if must_wait(serve, &found, ask.now) {
             let (setting, note) = made(&row, test, WhenWorse::Hold, ask.now)?;
             change(&row, &setting, (&note, None), repos, ask)?;
+            telling::plan(test, repos, ask)?;
             return Ok(after(ask.now, LOOKED_AT));
         }
     }

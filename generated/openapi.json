@@ -9317,7 +9317,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "Everything at once, such as what it was before or what it is in the other environment.",
+            "description": "Everything at once, such as what it was before or what it is in the other environment. A\ngradual change that does not run here now begins anew.",
             "properties": {
               "setting": {
                 "$ref": "#/components/schemas/Setting"

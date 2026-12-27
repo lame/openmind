@@ -3,7 +3,7 @@
 use futures_util::future::join_all;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
+use openmind_core::id::{Challenge, FlagTest, Id, Person, SocialPost, StoredFile};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
@@ -22,6 +22,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use crate::action::Secrets;
 use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
+use crate::flags;
 use crate::linked;
 use crate::marketing::clips;
 use crate::marketing::reminders;
@@ -236,6 +237,7 @@ fn write(
             telling::bills::letter(repos, (order, *nth), outside.clock.now())
         }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
+        Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
         | Effect::GiveUpClip(_)
@@ -251,6 +253,15 @@ fn write(
     }
 }
 
+fn news_of_flag(
+    repos: &dyn Repos,
+    test: &Id<FlagTest>,
+    person: &Id<Person>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let letter = flags::telling::letter(repos, test, person)?;
+    Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
+}
+
 /// It waited so long, such as for a merchant that was paused, that it helps no one any more.
 fn is_news(effect: &Effect) -> bool {
     match effect {
@@ -259,6 +270,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::TellOfFlag { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
@@ -327,6 +339,7 @@ async fn act_outside(
         | Effect::TellOfBill { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
+        | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))

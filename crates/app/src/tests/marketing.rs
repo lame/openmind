@@ -487,7 +487,7 @@ fn a_post_for_a_kind_without_media_says_what_is_missing() {
 }
 
 /// Sends what is due at that time.
-fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
+pub fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now.parse().unwrap()),
