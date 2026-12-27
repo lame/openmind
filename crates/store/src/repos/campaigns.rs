@@ -342,6 +342,15 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn take_back(&self, campaign: &Id<Campaign>, person: &Id<Person>) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE campaign_people SET state = 'queued', first_sent_at = NULL
+             WHERE campaign_id = ? AND person_id = ? AND state = 'sending'",
+            &[campaign.as_str().into(), person.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn settle(
         &self,
         campaign: &Id<Campaign>,

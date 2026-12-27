@@ -25,10 +25,10 @@ use openmind_ports::repos::auto_emails::{
     AmongClients, AutoEmailRow, AutoEmailToOne, Near, NearClient,
 };
 use openmind_ports::repos::books::MerchantRow;
-use openmind_ports::service::{IdempotencyKey, Written};
+use openmind_ports::service::IdempotencyKey;
 
 use super::auto_emails::{rewards_friends, still_gives};
-use super::sending::{STOP_AT_ONCE, STOP_PAGE, became, ending_of, work};
+use super::sending::{Became, STOP_AT_ONCE, STOP_PAGE, became, ending_of, work};
 use crate::action::Ask;
 use crate::company::languages;
 use crate::effects::{Outside, wait};
@@ -458,7 +458,9 @@ fn next(
         return Ok(None);
     };
     let first = one.first_sent_at;
-    let is_late = now >= give_up_at || first.is_some_and(|first| !may_hand_over_again(first, now));
+    let is_known = outside.messages.knows_marketing_again();
+    let is_too_late = |first| !(is_known && may_hand_over_again(first, now));
+    let is_late = now >= give_up_at || first.is_some_and(is_too_late);
     let still = if is_late {
         None
     } else {
@@ -504,13 +506,17 @@ pub(crate) async fn send(
         })
     };
     let written = outside.messages.send_marketing(&handed.message).await;
-    let is_nowhere = handed.is_first && matches!(written, Written::Not(_));
-    match became(written) {
-        Ok(state) => {
+    match became(written, outside.messages.knows_marketing_again()) {
+        Became::Settled(state) => {
             settle(state)?;
             Ok(EffectResult::Done)
         }
-        Err(fault) => {
+        Became::Lost(fault) => {
+            settle(DeliveryState::Failed)?;
+            Ok(EffectResult::Failed(fault))
+        }
+        Became::Waits { fault, is_nowhere } => {
+            let is_nowhere = is_nowhere && handed.is_first;
             let pause = fault.retry_after.unwrap_or_else(|| wait(claimed.attempt));
             let at = good_time(&handed.zone, after(outside.clock.now(), pause));
             if is_nowhere {

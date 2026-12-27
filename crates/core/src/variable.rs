@@ -19,6 +19,8 @@ use crate::signed::is_key_in_base64;
 const LONGEST_VALUE: usize = 4_000;
 /// One part of a web address.
 const LONGEST_DEPLOYMENT: usize = 63;
+const LONGEST_REGION: usize = 30;
+const SHORTEST_MADE_UP_KEY: usize = 32;
 const NEWS_KEY_START: &str = "whsec_";
 
 /// Closed, because a value that nothing reads would only look as if it did something. A new one is
@@ -36,6 +38,12 @@ pub enum Variable {
     ResendKey,
     /// Shows that news of emails that came back are from Resend.
     ResendNewsKey,
+    /// Together, these three open the account at Amazon that sends news and offers instead.
+    SesKeyId,
+    SesSecretKey,
+    SesRegion,
+    /// Stands in the address that Amazon calls when emails came back.
+    SesNewsKey,
 }
 
 /// What a value has to look like.
@@ -47,14 +55,22 @@ pub enum ValueForm {
     NamedAddress,
     /// Never shown again. It begins with this.
     Key(&'static str),
+    /// Never shown again either. Someone here makes it up, and it becomes a part of an address.
+    MadeUpKey,
+    /// One of Amazon's places, such as `us-east-1`.
+    Region,
 }
 
 impl Variable {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 8] = [
         Self::EmailFrom,
         Self::MarketingFrom,
         Self::ResendKey,
         Self::ResendNewsKey,
+        Self::SesKeyId,
+        Self::SesSecretKey,
+        Self::SesRegion,
+        Self::SesNewsKey,
     ];
 
     /// As it is called at Cloudflare too.
@@ -64,6 +80,10 @@ impl Variable {
             Self::MarketingFrom => "MARKETING_FROM",
             Self::ResendKey => "RESEND_KEY",
             Self::ResendNewsKey => "RESEND_NEWS_KEY",
+            Self::SesKeyId => "SES_KEY_ID",
+            Self::SesSecretKey => "SES_SECRET_KEY",
+            Self::SesRegion => "SES_REGION",
+            Self::SesNewsKey => "SES_NEWS_KEY",
         }
     }
 
@@ -78,11 +98,15 @@ impl Variable {
             Self::MarketingFrom => ValueForm::NamedAddress,
             Self::ResendKey => ValueForm::Key("re_"),
             Self::ResendNewsKey => ValueForm::Key(NEWS_KEY_START),
+            Self::SesKeyId => ValueForm::Key("AKIA"),
+            Self::SesSecretKey => ValueForm::Key(""),
+            Self::SesRegion => ValueForm::Region,
+            Self::SesNewsKey => ValueForm::MadeUpKey,
         }
     }
 
     pub fn is_secret(self) -> bool {
-        matches!(self.form(), ValueForm::Key(_))
+        matches!(self.form(), ValueForm::Key(_) | ValueForm::MadeUpKey)
     }
 
     /// The value without the spaces around it. `None` if it can't be right.
@@ -117,8 +141,30 @@ impl ValueForm {
             Self::Key(start) => text
                 .strip_prefix(start)
                 .is_some_and(|rest| !rest.is_empty() && !rest.contains(char::is_whitespace)),
+            Self::MadeUpKey => is_hard_to_guess(text),
+            Self::Region => is_region(text),
         }
     }
+}
+
+/// Long enough that nobody can try them all, and nothing that an address would change.
+fn is_hard_to_guess(text: &str) -> bool {
+    let is_plain = |letter: u8| letter.is_ascii_alphanumeric() || b"-_".contains(&letter);
+    text.len() >= SHORTEST_MADE_UP_KEY && text.bytes().all(is_plain)
+}
+
+/// Small letters, then one or more words, then a number, with `-` between them: `us-gov-west-1`.
+/// It becomes a part of the address that a secret is used at, so nothing else may get through.
+pub fn is_region(text: &str) -> bool {
+    let is_word =
+        |part: &str| !part.is_empty() && part.bytes().all(|letter| letter.is_ascii_lowercase());
+    let is_number = |part: &str| part.len() == 1 && part.bytes().all(|one| one.is_ascii_digit());
+    let mut parts: Vec<_> = text.split('-').collect();
+    let last = parts.pop();
+    parts.len() >= 2
+        && text.len() <= LONGEST_REGION
+        && last.is_some_and(is_number)
+        && parts.into_iter().all(is_word)
 }
 
 /// The name of one test deployment, as it stands in its address: `pr-12`.
@@ -304,6 +350,30 @@ mod tests {
                 "{key}"
             );
         }
+        let made_up = "Ab-_5678901234567890123456789012";
+        for (variable, typed, fits) in [
+            (Variable::SesKeyId, "AKIAMADEUP", true),
+            (Variable::SesKeyId, "ASIAMADEUP", false),
+            (Variable::SesSecretKey, "made/up+", true),
+            (Variable::SesSecretKey, "made up", false),
+            (Variable::SesRegion, "us-east-1", true),
+            (Variable::SesRegion, "us-gov-west-1", true),
+            (Variable::SesRegion, "us-east", false),
+            (Variable::SesRegion, "east-1", false),
+            (Variable::SesRegion, "us--1", false),
+            (Variable::SesRegion, "us-east-1.example.com/", false),
+            (Variable::SesRegion, "us-east-1a", false),
+            (Variable::SesNewsKey, made_up, true),
+            (Variable::SesNewsKey, &made_up[1..], false),
+            (
+                Variable::SesNewsKey,
+                "Ab/45678901234567890123456789012",
+                false,
+            ),
+        ] {
+            assert_eq!(variable.read(typed).is_some(), fits, "{typed:?}");
+        }
+        assert!(Variable::SesNewsKey.is_secret() && !Variable::SesRegion.is_secret());
         let kept = Variable::EmailFrom.read(" studio@example.com ").unwrap();
         assert_eq!(kept.reveal(), "studio@example.com");
     }

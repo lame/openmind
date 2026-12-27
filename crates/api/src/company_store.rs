@@ -312,9 +312,9 @@ impl CompanyStore {
         with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
-        if news.0 == returned::RESEND {
+        if returned::is_of_mail(news.0) {
             let ask = with.ask(&Caller::MAIL, WorkerClock.now(), "");
-            let heard = routes::mail_news(store, &ask, news.1).await;
+            let heard = routes::mail_news(store, &ask, news).await;
             self.tell(store);
             return heard;
         }

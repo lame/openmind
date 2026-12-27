@@ -223,3 +223,14 @@ fn every_call_is_reported_with_the_providers_code_kept() {
         (2, Some(FaultKind::Refused))
     );
 }
+
+#[test]
+fn a_write_that_was_not_taken_can_go_again_but_not_one_whose_answer_got_lost() {
+    let busy = world([answer(429, ""), answer(200, GOOD)]);
+    assert_eq!(kind(busy.write(Resend::OnlyIfBusy)), ("done", None));
+    assert_eq!(busy.sent(), 2);
+    let lost = world([answer(429, ""), answer(503, ""), answer(200, GOOD)]);
+    let wanted = ("maybe", Some(FaultKind::Down));
+    assert_eq!(kind(lost.write(Resend::OnlyIfBusy)), wanted);
+    assert_eq!(lost.sent(), 2);
+}

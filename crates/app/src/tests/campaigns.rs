@@ -563,6 +563,37 @@ fn a_lost_answer_is_asked_for_with_the_same_key_and_one_bad_address_stops_nobody
 }
 
 #[test]
+fn a_service_that_would_send_it_twice_is_not_asked_again_after_a_lost_answer() {
+    let office = scene();
+    office.all_agree();
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    mail.forgets.set(true);
+    mail.outcomes.borrow_mut().extend([
+        Written::Maybe(fault(FaultKind::Down)),
+        Written::Not(fault(FaultKind::Down)),
+        Written::Not(fault(FaultKind::RateLimited)),
+    ]);
+    // Each fault holds up the rest, but only a lost answer costs someone their email.
+    office.post_in(0, &mail);
+    assert_eq!(office.campaign().people.waiting, 3);
+    office.post_in(5, &mail);
+    office.post_in(30, &mail);
+    assert_eq!(office.campaign().people.waiting, 3);
+    // Here the program itself was stopped before it heard an answer.
+    office.studio.script(
+        "UPDATE campaign_people SET state = 'sending', first_sent_at = 0
+         WHERE person_id = (SELECT max(person_id) FROM campaign_people WHERE state = 'queued')",
+    );
+    office.post_in(300, &mail);
+    let wanted = ["eve@example.com", "flo@example.com", "gus@example.com"];
+    assert_eq!(reached(&mail), wanted);
+    let people = office.campaign().people;
+    assert_eq!((people.sent, people.failed), (2, 2));
+}
+
+#[test]
 fn it_is_given_up_after_a_day() {
     let office = scene();
     office.all_agree();
@@ -589,12 +620,12 @@ fn cancelling_stops_the_rest() {
     office.writes_to(everyone());
     assert!(office.sends(ANA, None).is_ok());
     let mail = Mailbox::default();
-    let first = [Written::Done(()), Written::Not(fault(FaultKind::Down))];
+    let first = [Written::Done(()), Written::Maybe(fault(FaultKind::Down))];
     mail.outcomes.borrow_mut().extend(first);
     office.post_in(0, &mail);
     assert!(office.cancels().is_ok());
     office.post_in(60, &mail);
-    assert_eq!(reached(&mail).len(), 1);
+    assert_eq!(reached(&mail).len(), 2);
     assert_eq!(code(office.cancels()), ProblemCode::WrongMoment);
     // Nobody waits for it any more. Of one of them we never heard.
     let people = office.campaign().people;

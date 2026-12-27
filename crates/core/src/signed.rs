@@ -5,7 +5,7 @@
 
 use base64::{Engine, engine::general_purpose::STANDARD, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, KeyInit, Mac};
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 
 use crate::keys::{hex, same};
 use crate::secret::Secret;
@@ -122,6 +122,20 @@ pub fn signed_in_base64<'a>(
     let mac = key_in_base64(key).and_then(|key| mac_of(&key, message));
     let signatures = signatures.map(|one| STANDARD.decode(one).ok());
     mac.is_some_and(|mac| is_one_of(mac, signatures))
+}
+
+/// Signs with a key made for this day and purpose: each signature is the key of the next one.
+pub fn sign_in_turn(start: &Secret, texts: &[&str]) -> Option<Vec<u8>> {
+    let start = start.reveal().as_bytes().to_vec();
+    texts.iter().try_fold(start, |key, text| {
+        let mac = mac_of(&key, &[text.as_bytes()])?;
+        Some(mac.finalize().into_bytes().to_vec())
+    })
+}
+
+/// What stands for some bytes in a text that is signed: SHA-256, in hex.
+pub fn digest_hex(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
 }
 
 fn from_hex(text: &str) -> Option<Vec<u8>> {

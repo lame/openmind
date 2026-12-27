@@ -23,6 +23,7 @@ pub enum Service {
     Mailchimp,
     CloudflareEmail,
     Resend,
+    AmazonSes,
     Twilio,
     RealtimeKit,
     CloudflareStream,
@@ -123,6 +124,9 @@ pub enum Resend {
     SameResult,
     /// Send once. A lost answer becomes [`Written::Maybe`].
     Never,
+    /// The same, but if the provider clearly says that it has too much to do, it was not taken, and
+    /// may be sent again.
+    OnlyIfBusy,
 }
 
 /// How one call ended, after all its tries.

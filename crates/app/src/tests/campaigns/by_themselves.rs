@@ -318,6 +318,27 @@ fn an_email_that_did_not_get_through_is_tried_again() {
     assert_eq!(arrived(&mail).len(), 1);
 }
 
+#[test]
+fn a_service_that_would_send_it_twice_gets_it_once() {
+    for outcome in [
+        Written::Maybe(fault(FaultKind::Down)),
+        Written::Not(fault(FaultKind::Down)),
+    ] {
+        let office = studio();
+        office.came(IDA, &[1]);
+        office.turns_all_on();
+        let mail = Mailbox::default();
+        mail.forgets.set(true);
+        mail.outcomes.borrow_mut().push_back(outcome);
+        office.writes_what_is_due(&mail);
+        for later in [5, 30, 60] {
+            office.post_in(later, &mail);
+        }
+        office.writes_what_is_due(&mail);
+        assert_eq!(arrived(&mail).len(), 1);
+    }
+}
+
 /// The evening class of yesterday is over, and nobody was checked in yet.
 #[test]
 fn nobody_is_thanked_for_a_visit_until_it_is_sure_that_they_came() {

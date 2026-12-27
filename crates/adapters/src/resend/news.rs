@@ -12,6 +12,8 @@ use openmind_ports::messages::{MailNews, Reached, SignedNews};
 use openmind_ports::service::NotGenuine;
 use serde::Deserialize;
 
+use crate::mail_news::happened;
+
 /// Seconds between their clock and ours. Their own libraries allow as much.
 const TOLERANCE: u64 = 300;
 /// What the secret begins with. The key is the rest of it.
@@ -57,12 +59,6 @@ fn is_genuine(secret: &Secret, news: &SignedNews<'_>, now: Timestamp) -> bool {
     let signatures = news.signatures.split(' ');
     let signatures = signatures.filter_map(|one| one.strip_prefix("v1,"));
     is_recent && signed_in_base64(key, &parts, signatures)
-}
-
-/// News can come hours late, and after an answer that got lost it comes again.
-fn happened(said: Option<&str>, now: Timestamp) -> Timestamp {
-    let said = said.and_then(|said| said.parse::<Timestamp>().ok());
-    said.map_or(now, |said| said.min(now))
 }
 
 pub fn read(

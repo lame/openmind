@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base64 = "0.23"
 jiff.workspace = true
 openmind-core.workspace = true
 openmind-ports.workspace = true

@@ -33,6 +33,11 @@ The list is closed: `Variable` in `core::variable`. A value that nothing reads w
 | `MARKETING_FROM` | no | News and offers come from it |
 | `RESEND_KEY` | yes | Opens the account that sends news and offers |
 | `RESEND_NEWS_KEY` | yes | Shows that news of what became of an email is from Resend |
+| `SES_KEY_ID`, `SES_SECRET_KEY` | yes | Open the account at Amazon that sends news and offers |
+| `SES_REGION` | no | Where that account sends from, such as `us-east-1` |
+| `SES_NEWS_KEY` | yes | Shows that news of what became of an email is from Amazon. The studio makes it up: 32 letters or more |
+
+With `MARKETING_FROM` and the first three of Amazon, news and offers go through Amazon SES, also when `RESEND_KEY` is set. Without one of them they go through Resend.
 
 **Not here, on purpose:**
 

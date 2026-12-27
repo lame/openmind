@@ -57,7 +57,7 @@ export const emailsPage = both(
     comesBack:
       'News and offers do not arrive at this address, so none go out to it. Ask the studio to put in another one, or sign in with a code sent to this one once it works again.',
     comesBackOf:
-      'News and offers do not arrive at their address, so none go out to it. Ask for another one and make it the main address. If this one works again, they sign in with a code sent there, and you take it off the suppression list at Resend.',
+      'News and offers do not arrive at their address, so none go out to it. Ask for another one and make it the main address. If this one works again, they sign in with a code sent there, and you take it off the suppression list at Resend or Amazon.',
     saidYes: 'They said yes',
     saidNo: 'They said no',
     onlyThey: 'They said no themselves, so only they can say yes again, in their account.',
@@ -124,7 +124,7 @@ export const emailsPage = both(
     comesBack:
       'Las novedades y ofertas no llegan a esta dirección, así que no se le envían. Pide al estudio que ponga otra, o entra con un código enviado a esta cuando vuelva a funcionar.',
     comesBackOf:
-      'Las novedades y ofertas no llegan a su dirección, así que no se le envían. Pídele otra y ponla como principal. Si esta vuelve a funcionar, esa persona entra con un código enviado allí, y tú la quitas de la lista de supresión de Resend.',
+      'Las novedades y ofertas no llegan a su dirección, así que no se le envían. Pídele otra y ponla como principal. Si esta vuelve a funcionar, esa persona entra con un código enviado allí, y tú la quitas de la lista de supresión de Resend o de Amazon.',
     saidYes: 'Dijo que sí',
     saidNo: 'Dijo que no',
     onlyThey: 'Esta persona dijo que no, así que solo ella puede volver a aceptar, en su cuenta.',

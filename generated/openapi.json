@@ -23736,6 +23736,13 @@
         "description": "Closed, because a value that nothing reads would only look as if it did something. A new one is\na line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.",
         "oneOf": [
           {
+            "enum": [
+              "SES_SECRET_KEY",
+              "SES_REGION"
+            ],
+            "type": "string"
+          },
+          {
             "const": "EMAIL_FROM",
             "description": "Where codes, bookings and receipts come from.",
             "type": "string"
@@ -23753,6 +23760,16 @@
           {
             "const": "RESEND_NEWS_KEY",
             "description": "Shows that news of emails that came back are from Resend.",
+            "type": "string"
+          },
+          {
+            "const": "SES_KEY_ID",
+            "description": "Together, these three open the account at Amazon that sends news and offers instead.",
+            "type": "string"
+          },
+          {
+            "const": "SES_NEWS_KEY",
+            "description": "Stands in the address that Amazon calls when emails came back.",
             "type": "string"
           }
         ]

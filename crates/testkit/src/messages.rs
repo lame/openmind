@@ -1,6 +1,6 @@
 //! A mailbox for tests.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 
 use async_trait::async_trait;
@@ -16,6 +16,8 @@ pub struct Mailbox {
     pub marketing: RefCell<Vec<MarketingMessage>>,
     /// What becomes of the next ones with marketing. After that they all go out.
     pub outcomes: RefCell<VecDeque<Written<()>>>,
+    /// Like a service that would send the same one with marketing twice.
+    pub forgets: Cell<bool>,
 }
 
 #[async_trait(?Send)]
@@ -38,6 +40,10 @@ impl MessageSender for Mailbox {
 
     fn takes_marketing(&self) -> bool {
         true
+    }
+
+    fn knows_marketing_again(&self) -> bool {
+        !self.forgets.get()
     }
 
     async fn send_marketing(&self, message: &MarketingMessage) -> Written<()> {

@@ -15076,7 +15076,7 @@ export interface components {
          * @description Closed, because a value that nothing reads would only look as if it did something. A new one is
          *     a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
          */
-        readonly Variable: "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "RESEND_NEWS_KEY";
+        readonly Variable: ("SES_SECRET_KEY" | "SES_REGION") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "RESEND_NEWS_KEY" | "SES_KEY_ID" | "SES_NEWS_KEY";
         readonly VariableInfo: {
             /** @description What this deployment was given at Cloudflare. It counts where no value is set. */
             readonly given?: components["schemas"]["GivenVariable"] | null;

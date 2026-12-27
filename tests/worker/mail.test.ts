@@ -69,3 +69,33 @@ it('hears from Resend that an address is gone, and from nobody else', {
   expect(await tell(secret)).toBe(200);
   expect(textAt(await read(), 'comes_back_since')).toMatch(/^20/);
 });
+
+it('hears from Amazon at an address that nobody else knows', { timeout: 60_000 }, async () => {
+  const owner = await studio;
+  const details = { given_name: 'Uma', family_name: 'Test' };
+  const person_id = textAt(await owner.post('/api/v1/people/create', { details }), 'person_id');
+  const address = { type: 'email', email: 'uma@example.com' };
+  await owner.post('/api/v1/people/contacts/add', { person_id, address });
+  const bounce = {
+    bounceType: 'Permanent',
+    bouncedRecipients: [{ emailAddress: 'uma@example.com' }],
+  };
+  const body = JSON.stringify({
+    Type: 'Notification',
+    TopicArn: 'arn:aws:sns:us-east-1:0:returned-mail',
+    Message: JSON.stringify({ eventType: 'Bounce', bounce }),
+  });
+  const tell = async (key: string) =>
+    (await server.fetch(`/hooks/ses/${key}`, { method: 'POST', body })).status;
+  const value = 'a-made-up-key-of-32-letters-long';
+  expect(await tell(value)).toBe(404);
+  await owner.post('/api/v1/variables/save', {
+    name: 'SES_NEWS_KEY',
+    place: { of: 'live' },
+    value,
+  });
+  expect(await tell('another')).toBe(403);
+  expect(await tell(value)).toBe(200);
+  const read = await owner.get(`/api/v1/people/consents?person_id=${person_id}`);
+  expect(textAt(read, 'comes_back_since')).toMatch(/^20/);
+});

@@ -3,6 +3,8 @@
 use std::rc::Rc;
 
 use async_trait::async_trait;
+use openmind_adapters::amazon::news::Topic;
+use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
 use openmind_adapters::client::Outside;
 use openmind_adapters::live_variables::LiveVariables;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
@@ -18,7 +20,7 @@ use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{BoundHttp, WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
 use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
-use openmind_ports::service::{CallReport, ServiceWatch, Written};
+use openmind_ports::service::{CallReport, ServiceFault, ServiceWatch, Written};
 use worker::Env;
 
 fn said(env: &Env, name: &str) -> Option<String> {
@@ -114,7 +116,13 @@ pub fn files(env: &Env) -> BucketFiles {
 #[derive(Debug)]
 pub struct Mail {
     usual: CloudflareEmail,
-    marketing: Option<Resend>,
+    marketing: Option<Marketing>,
+}
+
+#[derive(Debug)]
+enum Marketing {
+    Amazon(AmazonSes),
+    Resend(Resend),
 }
 
 #[async_trait(?Send)]
@@ -127,26 +135,52 @@ impl MessageSender for Mail {
         self.marketing.is_some()
     }
 
+    fn knows_marketing_again(&self) -> bool {
+        matches!(self.marketing, Some(Marketing::Resend(_)))
+    }
+
     async fn send_marketing(&self, message: &MarketingMessage) -> Written<()> {
         match &self.marketing {
-            Some(resend) => resend.send(message).await,
+            Some(Marketing::Amazon(amazon)) => amazon.send(message).await,
+            Some(Marketing::Resend(resend)) => resend.send(message).await,
             None => Written::Not(no_account()),
         }
     }
 }
 
+/// Lets a topic of Amazon tell us what became of emails.
+pub async fn say_yes(topic: &Topic) -> Result<(), ServiceFault> {
+    amazon::news::confirm(outside(), topic).await
+}
+
+/// Whoever has set up both has gone to Amazon, because that takes more steps.
+fn marketing(values: &Values) -> Option<Marketing> {
+    let secret = |variable| values.get(variable).cloned();
+    let text = |variable| secret(variable).map(|value| value.reveal().to_owned());
+    let from = text(Variable::MarketingFrom)?;
+    let keys = secret(Variable::SesKeyId).zip(secret(Variable::SesSecretKey));
+    if let Some(((key_id, key), region)) = keys.zip(text(Variable::SesRegion)) {
+        let account = AmazonAccount {
+            key_id,
+            key,
+            region,
+            from,
+        };
+        return Some(Marketing::Amazon(AmazonSes::new(outside(), account)));
+    }
+    let key = secret(Variable::ResendKey)?;
+    let account = ResendAccount { key, from };
+    Some(Marketing::Resend(Resend::new(outside(), account)))
+}
+
 pub fn messages(env: &Env, values: &Values) -> Mail {
-    let text = |variable| {
-        let value = values.get(variable);
-        value.map(|value| value.reveal().to_owned())
-    };
-    let key = values.get(Variable::ResendKey).cloned();
-    let account = key.zip(text(Variable::MarketingFrom));
+    let from = values.get(Variable::EmailFrom);
+    let from = from.map(|from| from.reveal().to_owned());
     Mail {
         usual: CloudflareEmail {
-            sender: env.send_email("EMAIL").ok().zip(text(Variable::EmailFrom)),
+            sender: env.send_email("EMAIL").ok().zip(from),
         },
-        marketing: account.map(|(key, from)| Resend::new(outside(), ResendAccount { key, from })),
+        marketing: marketing(values),
     }
 }
 

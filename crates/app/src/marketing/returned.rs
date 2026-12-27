@@ -11,6 +11,13 @@ use crate::consents::refuse_at;
 
 /// Below the folder where all services bring their news. No connection has such a name.
 pub const RESEND: &str = "resend";
+/// The key that shows that it is Amazon comes behind it.
+pub const AMAZON: &str = "ses/";
+
+/// Whether the news called by this name are of emails.
+pub fn is_of_mail(name: &str) -> bool {
+    name == RESEND || name.starts_with(AMAZON)
+}
 
 fn take(news: &MailNews, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     match news {

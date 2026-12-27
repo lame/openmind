@@ -195,7 +195,7 @@ impl Work<'_> {
             return Ok(Turn::Over);
         };
         let person = &waiting.person;
-        let message = match self.may_get(&waiting)? {
+        let message = match self.may_get(&waiting, outside)? {
             Ok(agreed) => self.message((&row, &ending), agreed, outside)?,
             Err(state) => Err(state),
         };
@@ -203,7 +203,8 @@ impl Work<'_> {
             Ok(message) => {
                 let campaigns = self.repos.campaigns();
                 campaigns.hand_over(campaign, person, self.now)?;
-                Ok(Turn::Theirs(Box::new(message)))
+                let is_first = waiting.first_sent_at.is_none();
+                Ok(Turn::Theirs(Box::new((message, is_first))))
             }
             Err(state) => {
                 self.settle(campaign, person, state)?;
@@ -213,8 +214,13 @@ impl Work<'_> {
     }
 
     /// Their yes, read right before the email goes out, or what becomes of it instead.
-    fn may_get(&self, waiting: &WaitingPerson) -> Result<Result<Agreed, DeliveryState>, DbFault> {
-        let is_too_late = |first| !may_hand_over_again(first, self.now);
+    fn may_get(
+        &self,
+        waiting: &WaitingPerson,
+        outside: Outside<'_>,
+    ) -> Result<Result<Agreed, DeliveryState>, DbFault> {
+        let is_known = outside.messages.knows_marketing_again();
+        let is_too_late = |first| !(is_known && may_hand_over_again(first, self.now));
         if waiting.first_sent_at.is_some_and(is_too_late) {
             return Ok(Err(DeliveryState::Failed));
         }
@@ -270,7 +276,8 @@ impl Work<'_> {
 type InLine = (CampaignRow, WaitingPerson, EndOfLetter);
 
 enum Turn {
-    Theirs(Box<MarketingMessage>),
+    /// Also whether it is the first time, so it can't have arrived before.
+    Theirs(Box<(MarketingMessage, bool)>),
     NotThem,
     /// Nobody waits any more, or it was cancelled.
     Over,
@@ -290,18 +297,37 @@ pub(super) fn work<T>(
     Ok(answer)
 }
 
-/// What became of one, or why the rest should wait. A lost answer is asked for again with the same
-/// key, so nobody gets it twice.
-pub(super) fn became(written: Written<()>) -> Result<DeliveryState, ServiceFault> {
-    match written {
-        Written::Done(()) => Ok(DeliveryState::Sent),
-        Written::Maybe(fault) => Err(fault),
-        Written::Not(fault) => match fault.kind {
-            FaultKind::Down | FaultKind::RateLimited | FaultKind::SignIn => Err(fault),
-            FaultKind::Refused | FaultKind::NotFound | FaultKind::ChangedFormat => {
-                Ok(DeliveryState::Failed)
-            }
-        },
+/// What became of one that was handed over.
+pub(super) enum Became {
+    Settled(DeliveryState),
+    /// It can go out later. So can the rest.
+    Waits {
+        fault: ServiceFault,
+        /// It did not arrive, for sure.
+        is_nowhere: bool,
+    },
+    /// It may have arrived, and the service would send it twice, so it is left at that. The rest
+    /// waits.
+    Lost(ServiceFault),
+}
+
+/// A lost answer is asked for again with the same key, if the service knows keys, so nobody gets
+/// it twice.
+pub(super) fn became(written: Written<()>, is_known_again: bool) -> Became {
+    let (is_nowhere, fault) = match written {
+        Written::Done(()) => return Became::Settled(DeliveryState::Sent),
+        Written::Maybe(fault) if !is_known_again => return Became::Lost(fault),
+        Written::Maybe(fault) => (false, fault),
+        Written::Not(fault) => (true, fault),
+    };
+    let is_theirs_alone = matches!(
+        fault.kind,
+        FaultKind::Refused | FaultKind::NotFound | FaultKind::ChangedFormat
+    );
+    if is_nowhere && is_theirs_alone {
+        Became::Settled(DeliveryState::Failed)
+    } else {
+        Became::Waits { fault, is_nowhere }
     }
 }
 
@@ -311,6 +337,32 @@ enum Went {
     On,
     Over,
     Stopped(ServiceFault),
+}
+
+/// Hands one over, and notes how it went. The rest waits for as long as there is a fault.
+async fn hand_over(
+    outside: Outside<'_>,
+    campaign: &Id<Campaign>,
+    (message, is_first): &(MarketingMessage, bool),
+) -> Result<Option<ServiceFault>, DbFault> {
+    let person = message.agreed.person();
+    let written = outside.messages.send_marketing(message).await;
+    let (state, fault) = match became(written, outside.messages.knows_marketing_again()) {
+        Became::Settled(state) => (Some(state), None),
+        Became::Lost(fault) => (Some(DeliveryState::Failed), Some(fault)),
+        Became::Waits { fault, is_nowhere } => {
+            if is_nowhere && *is_first {
+                work(outside, |work| {
+                    work.repos.campaigns().take_back(campaign, person)
+                })?;
+            }
+            (None, Some(fault))
+        }
+    };
+    if let Some(state) = state {
+        work(outside, |work| work.settle(campaign, person, state))?;
+    }
+    Ok(fault)
 }
 
 async fn send_some(outside: Outside<'_>, campaign: &Id<Campaign>) -> Result<Went, DbFault> {
@@ -324,12 +376,8 @@ async fn send_some(outside: Outside<'_>, campaign: &Id<Campaign>) -> Result<Went
             Some(Turn::NotThem) => continue,
             Some(Turn::Over) | None => return Ok(Went::Over),
         };
-        match became(outside.messages.send_marketing(&message).await) {
-            Ok(state) => {
-                let person = message.agreed.person();
-                work(outside, |work| work.settle(campaign, person, state))?;
-            }
-            Err(fault) => return Ok(Went::Stopped(fault)),
+        if let Some(fault) = hand_over(outside, campaign, &message).await? {
+            return Ok(Went::Stopped(fault));
         }
     }
     Ok(Went::On)

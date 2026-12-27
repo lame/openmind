@@ -20,7 +20,7 @@ Six habits come from an earlier project, where they held up across several outsi
 pub enum Service {
     // has a row in `connections`; the names match its CHECK list, by test
     Stripe, GoogleCalendar, GoogleBusiness, Meta, Threads, Tiktok, Youtube, Pinterest, Linkedin, Mailchimp,
-    CloudflareEmail, Resend, Twilio, RealtimeKit, CloudflareStream, Mindbody, Arketa,
+    CloudflareEmail, Resend, AmazonSes, Twilio, RealtimeKit, CloudflareStream, Mindbody, Arketa,
     // part of the platform, no row
     PushRelay, Broker, Webhook,
 }

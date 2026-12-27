@@ -22,20 +22,37 @@ export const variables = both(
       MARKETING_FROM: 'The address that news and offers come from.',
       RESEND_KEY: 'The key of your account at Resend, which sends news and offers.',
       RESEND_NEWS_KEY: 'Shows that news about your emails really comes from Resend.',
+      SES_KEY_ID:
+        'The first half of the key to Amazon SES, which can send news and offers instead of Resend.',
+      SES_SECRET_KEY: 'The other half, which is secret.',
+      SES_REGION: 'Where at Amazon your emails are sent from.',
+      SES_NEWS_KEY: 'Shows that news about your emails really comes from Amazon.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
       MARKETING_FROM: 'Without it, no news or offers are sent.',
-      RESEND_KEY: 'Without it, no news or offers are sent.',
+      RESEND_KEY: 'Without it, news and offers are sent only if Amazon SES is set up.',
       RESEND_NEWS_KEY:
-        'Without it, nobody here hears that an address does not work or that someone marked an email as spam.',
+        'Without it, nobody here hears from Resend that an address does not work or that someone marked an email as spam.',
+      SES_KEY_ID: 'Without it, Amazon SES is not used.',
+      SES_SECRET_KEY: 'Without it, Amazon SES is not used.',
+      SES_REGION: 'Without it, Amazon SES is not used.',
+      SES_NEWS_KEY:
+        'Without it, nobody here hears from Amazon that an address does not work or that someone marked an email as spam.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
-      MARKETING_FROM: 'Such as Harbour Yoga <news@example.com>. Resend must know the domain.',
+      MARKETING_FROM:
+        'Such as Harbour Yoga <news@example.com>. Resend or Amazon must know the domain.',
       RESEND_KEY: 'It begins with re_. One that may only send is enough.',
       RESEND_NEWS_KEY:
         'It begins with whsec_. Resend shows it when you add a webhook there. Its address is that of this app with /hooks/resend at the end, and it is for the events bounced, complained and suppressed.',
+      SES_KEY_ID:
+        'It begins with AKIA. Make a user at Amazon that may only do ses:SendEmail, and an access key for it. Once this, the secret key and the region are set, news and offers go through Amazon and no longer through Resend.',
+      SES_SECRET_KEY: 'Amazon shows it once, together with the key ID.',
+      SES_REGION: 'Such as us-east-1. It is where your domain is verified in Amazon SES.',
+      SES_NEWS_KEY:
+        'Make up 32 letters and digits or more, and note them, because they are not shown again. Then have Amazon SES tell a standard topic of Amazon SNS about bounces and complaints, and subscribe this address to it by HTTPS: that of this app with /hooks/ses/ and these letters at the end.',
     },
     value: 'Value',
     set: 'Set',
@@ -118,23 +135,39 @@ export const variables = both(
       MARKETING_FROM: 'La dirección desde la que salen las noticias y ofertas.',
       RESEND_KEY: 'La clave de tu cuenta de Resend, que envía las noticias y ofertas.',
       RESEND_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Resend.',
+      SES_KEY_ID:
+        'La primera mitad de la clave de Amazon SES, que puede enviar las noticias y ofertas en vez de Resend.',
+      SES_SECRET_KEY: 'La otra mitad, que es secreta.',
+      SES_REGION: 'Desde qué lugar de Amazon salen tus correos.',
+      SES_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Amazon.',
     },
     without: {
       EMAIL_FROM:
         'Sin ella no se envía ningún correo. Igual se puede entrar con una llave de acceso.',
       MARKETING_FROM: 'Sin ella no se envían noticias ni ofertas.',
-      RESEND_KEY: 'Sin ella no se envían noticias ni ofertas.',
+      RESEND_KEY: 'Sin ella solo se envían noticias y ofertas si Amazon SES está configurado.',
       RESEND_NEWS_KEY:
-        'Sin ella nadie se entera aquí de que una dirección no funciona o de que alguien marcó un correo como spam.',
+        'Sin ella nadie se entera aquí, por Resend, de que una dirección no funciona o de que alguien marcó un correo como spam.',
+      SES_KEY_ID: 'Sin ella no se usa Amazon SES.',
+      SES_SECRET_KEY: 'Sin ella no se usa Amazon SES.',
+      SES_REGION: 'Sin ella no se usa Amazon SES.',
+      SES_NEWS_KEY:
+        'Sin ella nadie se entera aquí, por Amazon, de que una dirección no funciona o de que alguien marcó un correo como spam.',
     },
     hints: {
       EMAIL_FROM:
         'Por ejemplo, studio@example.com. Cloudflare debe tener permiso para enviar desde ella.',
       MARKETING_FROM:
-        'Por ejemplo, Harbour Yoga <news@example.com>. Resend debe conocer el dominio.',
+        'Por ejemplo, Harbour Yoga <news@example.com>. Resend o Amazon debe conocer el dominio.',
       RESEND_KEY: 'Empieza con re_. Basta con una que solo pueda enviar.',
       RESEND_NEWS_KEY:
         'Empieza con whsec_. Resend la muestra cuando agregas allí un webhook. Su dirección es la de esta app con /hooks/resend al final, y es para los eventos bounced, complained y suppressed.',
+      SES_KEY_ID:
+        'Empieza con AKIA. Crea en Amazon un usuario que solo pueda hacer ses:SendEmail, y una clave de acceso para él. Cuando están puestas esta, la clave secreta y la región, las noticias y ofertas salen por Amazon y ya no por Resend.',
+      SES_SECRET_KEY: 'Amazon la muestra una sola vez, junto con el ID de la clave.',
+      SES_REGION: 'Por ejemplo, us-east-1. Es donde tu dominio está verificado en Amazon SES.',
+      SES_NEWS_KEY:
+        'Inventa 32 letras y números o más, y anótalos, porque no se muestran otra vez. Luego haz que Amazon SES avise a un tema estándar de Amazon SNS de los rebotes y las quejas, y suscribe a él por HTTPS esta dirección: la de esta app con /hooks/ses/ y esas letras al final.',
     },
     value: 'Valor',
     set: 'Poner',
