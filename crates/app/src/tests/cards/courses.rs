@@ -8,6 +8,7 @@ use openmind_testkit::stripe::GOOD_CARD;
 
 use super::super::booking::EVE;
 use super::super::courses::{Course, another, joining};
+use super::super::sales::counted::{COUNTED, bo_sees_a_test, booked};
 use super::buying::{PAID, Shop, minutes, over, stands};
 use super::*;
 
@@ -47,6 +48,28 @@ fn the_buyer_is_the_one_who_booked_whoever_hears_of_the_money() {
     assert!(shop.till.stripe.fills_in("pi_000", GOOD_CARD));
     shop.waits(minutes(3));
     assert_eq!(shop.till.office.studio.count(BY_THE_BUYER), 4);
+}
+
+/// Four classes, but one decision, and the same whoever hears of the money.
+#[test]
+fn a_course_counts_once_in_a_test_on_a_flag() {
+    for page_is_open in [true, false] {
+        let shop = sells(Course::open());
+        // Bo teaches here, and staff do not count.
+        let no_role = "DELETE FROM role_grants WHERE person_id = 'per_00000000020000000000000000'";
+        shop.till.office.studio.script(no_role);
+        bo_sees_a_test(&shop.till.office, &booked());
+        let order = shop.starts();
+        shop.till.works();
+        assert!(shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+        if page_is_open {
+            assert_eq!(stands(&shop.checks(&order)), PAID);
+        } else {
+            shop.waits(minutes(3));
+        }
+        assert_eq!(shop.till.office.studio.count(PLACES), 4);
+        assert_eq!(shop.till.office.studio.count(COUNTED), 1, "{page_is_open}");
+    }
 }
 
 #[test]

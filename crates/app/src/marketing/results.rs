@@ -82,7 +82,8 @@ impl Command for NoteArrival {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let person = ask.person()?;
         let plan = repos.arrivals().plan_of_tag(&self.campaign)?;
-        let Some(plan) = plan.filter(|_| !is_staff(ask)) else {
+        let is_staff = is_staff(repos, ask)?;
+        let Some(plan) = plan.filter(|_| !is_staff) else {
             return Ok(Done {});
         };
         let origin = origin(plan, self, repos)?;

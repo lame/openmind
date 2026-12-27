@@ -6,10 +6,35 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::By;
+
 /// A browser, by the random id that a site made for it.
 pub const VISITOR: &str = "visitor";
 /// Someone who signed in. Only Openmind says who that is and what is known of them.
 pub const PERSON: &str = "person";
+
+/// What names or reaches someone, as a word of the name of an attribute.
+const NAMES: [&str; 14] = [
+    "key",
+    "id",
+    "name",
+    "firstname",
+    "lastname",
+    "fullname",
+    "username",
+    "email",
+    "mail",
+    "phone",
+    "mobile",
+    "address",
+    "birthday",
+    "ip",
+];
+/// Fewer make no phone number.
+const DIGITS_OF_A_PHONE: usize = 7;
+
+/// Of what a group of visitors has in common.
+const LONGEST_SAID: usize = 40;
 
 pub(super) fn visitor() -> String {
     VISITOR.to_owned()
@@ -51,6 +76,21 @@ impl Who {
         found.filter(|value| !value.is_null()).cloned()
     }
 
+    /// What someone has there in a word or a number, if it is short. Never the key, because that
+    /// names them.
+    pub fn says(&self, by: &By) -> Option<String> {
+        let attribute = by.attribute.as_deref().filter(|name| *name != "key")?;
+        let text = match self.find(&by.kind, attribute)? {
+            Value::String(text) => text,
+            Value::Bool(is) => is.to_string(),
+            Value::Number(number) => number.to_string(),
+            Value::Null | Value::Array(_) | Value::Object(_) => return None,
+        };
+        let length = text.chars().count();
+        let fits = (1..=LONGEST_SAID).contains(&length) && !reaches_someone(&text);
+        fits.then_some(text)
+    }
+
     /// What decides the draw. Only a text or a whole number stays the same however it is written.
     pub(super) fn drawn_by(&self, kind: &str, attribute: Option<&str>) -> Option<String> {
         let found = self.find(kind, attribute.unwrap_or("key"))?;
@@ -58,6 +98,33 @@ impl Who {
         let text = found.as_str().filter(|text| !text.is_empty());
         text.map(str::to_owned)
             .or_else(|| is_whole.then(|| found.to_string()))
+    }
+}
+
+/// An email address or a phone number, whatever the attribute is called.
+fn reaches_someone(text: &str) -> bool {
+    let digits = text.chars().filter(char::is_ascii_digit).count();
+    text.contains('@') || digits >= DIGITS_OF_A_PHONE
+}
+
+impl By {
+    /// Whether each group would be one person, by the name of the attribute. `/` goes inside, where
+    /// nobody can say what is there.
+    pub fn names_someone(&self) -> bool {
+        let Some(attribute) = self.attribute.as_deref() else {
+            return true;
+        };
+        let mut words = String::new();
+        let mut was_small = false;
+        for letter in attribute.chars() {
+            if letter.is_ascii_uppercase() && was_small {
+                words.push('_');
+            }
+            was_small = letter.is_ascii_lowercase();
+            words.push(letter.to_ascii_lowercase());
+        }
+        let mut words = words.split(|letter: char| !letter.is_ascii_alphanumeric());
+        attribute.contains('/') || words.any(|word| NAMES.contains(&word))
     }
 }
 

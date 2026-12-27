@@ -231,6 +231,10 @@ pub const ALL: &[Migration] = &[
         name: "folder_files",
         sql: include_str!("../migrations/0072_folder_files.sql"),
     },
+    Migration {
+        name: "flag_tests",
+        sql: include_str!("../migrations/0062_flag_tests.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "
