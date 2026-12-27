@@ -12,6 +12,7 @@ use openmind_app::flags::triggers;
 use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
+use openmind_app::try_out;
 use openmind_contract::problem::{Param, Problem, ProblemCode};
 use openmind_core::access::Actor;
 use openmind_platform::ambient::IDS;
@@ -330,4 +331,25 @@ fn json(status: u16, body: String) -> Result<Response> {
     Ok(Response::ok(body)?
         .with_status(status)
         .with_headers(headers))
+}
+
+/// What a try-out studio would have sent. A real one does not have this.
+pub fn try_out_mail<S: Store>(store: Option<&S>, request: &Request) -> Result<Response> {
+    let url = request.url()?;
+    let to = url.query_pairs().find(|(name, _)| name == "to");
+    let Some((store, (_, to))) = store.zip(to) else {
+        return problem(ProblemCode::NotFound);
+    };
+    match try_out::mails(store, &to) {
+        Ok(mails) => {
+            let response = json(200, serde_json::to_string(&mails)?)?;
+            let headers = response.headers();
+            headers.set("Access-Control-Allow-Origin", "*")?;
+            Ok(response)
+        }
+        Err(fault) => {
+            worker::console_error!("mail of a try-out: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
 }

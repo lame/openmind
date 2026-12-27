@@ -75,6 +75,7 @@ mod standing;
 mod tax_rates;
 mod telling;
 mod time_cards;
+mod try_out;
 mod variables;
 
 const KEY: &str = "a-key-of-one-press";

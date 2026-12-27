@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME, is_color};
 use crate::sign_in::offered;
+use crate::try_out::FEATURE;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -42,6 +43,8 @@ impl Query for GetInstance {
         let others = others
             .iter()
             .filter(|locale| **locale != company.default_locale);
+        let is_try_out = repos.try_out().is_one()?;
+        let features = is_try_out.then(|| FEATURE.to_owned()).into_iter().collect();
         Ok(Instance {
             languages: std::iter::once(&company.default_locale)
                 .chain(others)
@@ -51,7 +54,7 @@ impl Query for GetInstance {
             name: company.name,
             brand: company.brand,
             api: API,
-            features: Vec::new(),
+            features,
         })
     }
 }

@@ -23,7 +23,7 @@ use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_app::sites::serves;
-use openmind_app::variables;
+use openmind_app::{try_out, variables};
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
@@ -60,7 +60,8 @@ type Went = std::result::Result<Timestamp, DbFault>;
 pub struct CompanyStore {
     state: State,
     /// Only there if the database has the shape this release expects. Settled once, on waking.
-    store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
+    store: std::result::Result<SqlStore<DurableDatabase>, String>,
+    is_try_out: bool,
     in_use: InUse,
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
@@ -83,18 +84,25 @@ impl DurableObject for CompanyStore {
     fn new(state: State, env: Env) -> Self {
         let database = DurableDatabase::of(&state);
         let store = migrations::migrate(&database, migrations::ALL, WorkerClock.now())
-            .map(|_| SqlStore(database));
+            .map(|_| SqlStore(database))
+            .map_err(|fault| format!("upgrade failed: {fault}"));
+        let is_try_out = settings::is_try_out(&env);
+        let store = store.and_then(|store| {
+            let fits = try_out::settle(&store, is_try_out, WorkerClock.now());
+            fits.map(|()| store).map_err(|fault| fault.to_string())
+        });
         let newest = store.as_ref().ok().map(|store| live::newest(store));
         let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
             told,
-            in_use: InUse::of(env.clone(), state.storage()),
+            is_try_out,
+            in_use: InUse::of(env.clone(), &state),
             state,
             store,
             files: Rc::new(settings::files(&env)),
-            outside_sign_in: settings::outside_sign_in(),
-            programs: settings::programs(),
-            accounts: settings::card_accounts(),
+            outside_sign_in: settings::outside_sign_in(&env),
+            programs: settings::programs(&env),
+            accounts: settings::card_accounts(&env),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -104,7 +112,7 @@ impl DurableObject for CompanyStore {
         let store = match &self.store {
             Ok(store) => store,
             Err(fault) => {
-                worker::console_error!("upgrade failed: {fault}");
+                worker::console_error!("{fault}");
                 return routes::problem(ProblemCode::Unavailable);
             }
         };
@@ -116,6 +124,14 @@ impl DurableObject for CompanyStore {
         }
         if request.path() == box_page::PAGE {
             return routes::box_rules(store);
+        }
+        if request.path() == try_out::MAIL {
+            return routes::try_out_mail(self.is_try_out.then_some(store), &request);
+        }
+        if let Some(page) = request.headers().get("Origin")?.filter(|_| self.is_try_out)
+            && let Err(fault) = try_out::let_in(store, &page, &IDS, WorkerClock.now())
+        {
+            worker::console_error!("a page of a try-out: {fault}");
         }
         self.in_use.opened_at(&request).await;
         let with = match self.in_use.now(store).await {

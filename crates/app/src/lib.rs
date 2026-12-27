@@ -59,6 +59,7 @@ pub mod tags;
 pub mod team;
 pub mod telling;
 pub mod time_cards;
+pub mod try_out;
 pub mod variables;
 mod version;
 mod words;

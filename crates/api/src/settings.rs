@@ -9,22 +9,36 @@ use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_app::try_out::keep_mail;
+use openmind_core::contact::Email;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
 use openmind_core::variable::{Deployment, Values, Variable};
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
+use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{BoundHttp, WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
+use openmind_ports::ambient::Clock as _;
+use openmind_ports::http::{Answer, Http, Limits, NoAnswer, Request};
 use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
-use openmind_ports::service::{CallReport, ServiceWatch, Written};
+use openmind_ports::repos::try_out::TryOutMail;
+use openmind_ports::service::{
+    CallReport, FaultKind, Service, ServiceFault, ServiceWatch, Step, Written,
+};
+use openmind_store::repos::SqlStore;
 use worker::Env;
 
 fn said(env: &Env, name: &str) -> Option<String> {
     // A variable and a secret are read in the same way.
     let text = env.var(name).ok().map(|text| text.to_string());
     text.filter(|text| !text.is_empty())
+}
+
+/// Whether everything outside is made up. The database has to say so too.
+pub fn is_try_out(env: &Env) -> bool {
+    said(env, "TRY_OUT").as_deref() == Some("yes")
 }
 
 /// `None` without a good root key: nothing may be signed or sealed with a weak one.
@@ -59,7 +73,7 @@ pub fn for_tests(env: &Env) -> Option<ForTests> {
     let of = said(env, "TEST_OF")?;
     let outside = |live| Outside {
         http: Rc::new(BoundHttp(live)),
-        ..outside()
+        ..outside(env)
     };
     let live = env.service("LIVE").ok().map(outside);
     let key = said(env, "TEST_KEY").map(Secret::new);
@@ -82,9 +96,25 @@ impl ServiceWatch for Log {
     }
 }
 
-fn outside() -> Outside {
+/// For a try-out studio: nothing it asks for leaves it.
+#[derive(Debug)]
+struct Nowhere;
+
+#[async_trait(?Send)]
+impl Http for Nowhere {
+    async fn send(&self, _request: &Request, _limits: Limits) -> Result<Answer, NoAnswer> {
+        Err(NoAnswer::ConnectionLost)
+    }
+}
+
+/// The only way to the internet, for every service but email.
+fn outside(env: &Env) -> Outside {
     Outside {
-        http: Rc::new(WorkerHttp),
+        http: if is_try_out(env) {
+            Rc::new(Nowhere)
+        } else {
+            Rc::new(WorkerHttp)
+        },
         clock: Rc::new(WorkerClock),
         pause: Rc::new(WorkerPause),
         entropy: Rc::new(WorkerEntropy),
@@ -92,16 +122,16 @@ fn outside() -> Outside {
     }
 }
 
-pub fn outside_sign_in() -> OpenIdConnect {
-    OpenIdConnect::new(outside())
+pub fn outside_sign_in(env: &Env) -> OpenIdConnect {
+    OpenIdConnect::new(outside(env))
 }
 
-pub fn card_accounts() -> StripeAccounts {
-    StripeAccounts::new(outside())
+pub fn card_accounts(env: &Env) -> StripeAccounts {
+    StripeAccounts::new(outside(env))
 }
 
-pub fn programs() -> DescribedPrograms {
-    DescribedPrograms::new(outside())
+pub fn programs(env: &Env) -> DescribedPrograms {
+    DescribedPrograms::new(outside(env))
 }
 
 /// Pictures need the bucket. Everything else works without it.
@@ -115,27 +145,57 @@ pub fn files(env: &Env) -> BucketFiles {
 pub struct Mail {
     usual: CloudflareEmail,
     marketing: Option<Resend>,
+    /// In a try-out studio everything is kept here, and nothing is sent.
+    kept: Option<KeptMail>,
+}
+
+pub type KeptMail = Rc<SqlStore<DurableDatabase>>;
+
+fn keep(store: &KeptMail, to: &Email, subject: &str, body: &str) -> Written<()> {
+    let mail = TryOutMail {
+        to: to.as_str().to_owned(),
+        subject: subject.to_owned(),
+        body: body.to_owned(),
+        sent_at: WorkerClock.now(),
+    };
+    let kind = match keep_mail(&**store, mail) {
+        Ok(true) => return Written::Done(()),
+        Ok(false) => FaultKind::Refused,
+        Err(_) => FaultKind::Down,
+    };
+    Written::Not(ServiceFault {
+        service: Service::CloudflareEmail,
+        step: Step("try_out.keep_mail"),
+        kind,
+        status: None,
+        code: None,
+        retry_after: None,
+    })
 }
 
 #[async_trait(?Send)]
 impl MessageSender for Mail {
     async fn send(&self, message: &OutgoingMessage) -> Written<()> {
-        self.usual.send(message).await
+        match &self.kept {
+            Some(store) => keep(store, &message.to, &message.subject, &message.text),
+            None => self.usual.send(message).await,
+        }
     }
 
     fn takes_marketing(&self) -> bool {
-        self.marketing.is_some()
+        self.kept.is_some() || self.marketing.is_some()
     }
 
     async fn send_marketing(&self, message: &MarketingMessage) -> Written<()> {
-        match &self.marketing {
-            Some(resend) => resend.send(message).await,
-            None => Written::Not(no_account()),
+        match (&self.kept, &self.marketing) {
+            (Some(store), _) => keep(store, &message.to, &message.subject, &message.text),
+            (None, Some(resend)) => resend.send(message).await,
+            (None, None) => Written::Not(no_account()),
         }
     }
 }
 
-pub fn messages(env: &Env, values: &Values) -> Mail {
+pub fn messages(env: &Env, values: &Values, kept: Option<&KeptMail>) -> Mail {
     let text = |variable| {
         let value = values.get(variable);
         value.map(|value| value.reveal().to_owned())
@@ -143,10 +203,12 @@ pub fn messages(env: &Env, values: &Values) -> Mail {
     let key = values.get(Variable::ResendKey).cloned();
     let account = key.zip(text(Variable::MarketingFrom));
     Mail {
+        kept: kept.map(Rc::clone),
         usual: CloudflareEmail {
             sender: env.send_email("EMAIL").ok().zip(text(Variable::EmailFrom)),
         },
-        marketing: account.map(|(key, from)| Resend::new(outside(), ResendAccount { key, from })),
+        marketing: account
+            .map(|(key, from)| Resend::new(outside(env), ResendAccount { key, from })),
     }
 }
 

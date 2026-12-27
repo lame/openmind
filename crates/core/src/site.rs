@@ -106,6 +106,16 @@ impl FromStr for Origin {
 }
 
 impl Origin {
+    /// A page on somebody's own computer, such as `http://localhost:3000`. Only a try-out studio may
+    /// take one, because on every computer it is somebody else's.
+    pub fn on_own_computer(origin: &str) -> Option<Self> {
+        let rest = origin.strip_prefix("http://")?;
+        let (host, port) = rest.split_once(':').unwrap_or((rest, "80"));
+        let is_own = ["localhost", "127.0.0.1", "[::1]"].contains(&host);
+        let is_port = port.parse::<u16>().is_ok_and(|port| port > 0);
+        (is_own && is_port).then(|| Self(origin.to_owned()))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -201,6 +211,27 @@ mod tests {
             ("https://harbour.github.io", "https://harbour.github.io"),
         ] {
             assert_eq!(read(typed).as_deref(), Ok(expected), "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_try_out_takes_pages_on_this_computer() {
+        for good in [
+            "http://localhost",
+            "http://localhost:3000",
+            "http://127.0.0.1:8080",
+        ] {
+            assert_eq!(Origin::on_own_computer(good).unwrap().as_str(), good);
+        }
+        for other in [
+            "https://www.example.com",
+            "http://localhost.example.com",
+            "http://localhost:3000/page",
+            "http://localhost:",
+            "http://192.168.0.1:3000",
+            "null",
+        ] {
+            assert_eq!(Origin::on_own_computer(other), None, "{other}");
         }
     }
 

@@ -87,6 +87,7 @@ pub mod standing;
 pub mod tags;
 pub mod team;
 pub mod time_cards;
+pub mod try_out;
 pub mod variables;
 
 use agents::AgentRepo;
@@ -141,6 +142,7 @@ use standing::StandingRepo;
 use tags::TagRepo;
 use team::TeamRepo;
 use time_cards::TimeCardRepo;
+use try_out::TryOutRepo;
 use variables::VariableRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -223,6 +225,7 @@ pub trait Repos {
     fn tags(&self) -> &dyn TagRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
+    fn try_out(&self) -> &dyn TryOutRepo;
     fn variables(&self) -> &dyn VariableRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
