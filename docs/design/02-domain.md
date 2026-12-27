@@ -381,11 +381,11 @@ Built so far (`core::consent`, `core::campaign`, `app::consents`, `app::marketin
 
 ### Emails that send themselves
 
-Built so far (`core::auto_email`, `app::marketing::auto_emails` and `auto_sending`), as `due_messages` describes above, for six occasions: after a first visit, a pass that ends (twice), someone has stayed away, bring a friend, and write a review.
+Built so far (`core::auto_email`, `app::marketing::auto_emails`, `auto_sending` and `letters`), as `due_messages` describes above, for seven occasions: after a first visit, a pass that ends (twice), someone has stayed away, a free class after a long time, bring a friend, and write a review.
 
 - **A studio sets each one**: its words in each language, its number (days, or visits in 60 days), and for a review the link. Usual words are there in English and Spanish. All are off at first. Whoever may approve turns one on, and sees its words and about how many clients it would have been for in the last 30 days. So a person does it on the screen, and a program can only write. A change turns it off again, also one by a program: words that nobody has seen never go out.
-- **Who gets which.** Staying away, a friend and a review want something of the reader, so they need a yes to news. The first visit and the passes tell of what someone has or did, and go to whoever has not said no. All have the link to stop, and that no counts for all of them. A no also counts for whoever shares the address and has said nothing.
-- **Once.** After a first visit and after staying away: once ever. A pass: once for each of its two reminders. A friend and a review: once a year. Nobody gets two of these within three days, and the most pressing goes first.
+- **Who gets which.** Staying away, a free class, a friend and a review want something of the reader, so they need a yes to news. The first visit and the passes tell of what someone has or did, and go to whoever has not said no. All have the link to stop, and that no counts for all of them. A no also counts for whoever shares the address and has said nothing.
+- **Once.** After a first visit and after staying away: once ever. A pass: once for each of its two reminders. A free class, a friend and a review: once a year. Nobody gets two of these within three days, and the most pressing goes first.
 - **In time only.** Each stays due for a few days (`stays_due`), so turning one on does not write to everyone of the last ten years. Visits from before the merchant went live are no reason, and whoever the import brought over is thanked for no first visit. A first visit is sure once someone was checked in, or a day after the class, when nobody marks them as missing any more. A pass that lasts less than twice the notice gives none, and neither does one whose end nobody can know yet, or a second pass that lasts longer.
 - **When.** A job looks at eight in the morning, and what is due goes out between nine and seven at the studio. One that did not get through, or whose turn did not come by then, waits for the next morning. Right before each one the same rule is asked again. What is not true any more is taken out as if it had never been planned, so it can come true again.
 - **Which studio writes**: the one where the client was last. Visits count at all studios of the company, so nobody is missed who comes to another one. A closed studio writes nothing.
@@ -393,7 +393,12 @@ Built so far (`core::auto_email`, `app::marketing::auto_emails` and `auto_sendin
 - They take the way of marketing emails, also those that need no yes, so that a complaint about one never holds up a code to sign in with.
 - A child's pass or visit tells nobody yet, unless the child has an address.
 - A test compares the SQL with a plain rule on people made up at random.
-- Not yet: answers to tap, a free class after a long time, more time on a pass, and a link that changes the language.
+- **The page behind an email** (`/hello/<token>`) opens without signing in. The token names the email and carries a mark of the instance, so it works for nobody else and holds no answer. The page shows no name, and nothing happens until someone presses, because programs that check emails open every link.
+- **Answers to tap**, after a first visit and after staying away: up to eight that the studio writes, the same number in each language, with room for a few words. They are kept in the words of the company's own language, so that they can be counted. They can be given and changed for 90 days. The studio sees how often each was given, and on the page of a client what that client said. An assistant can't read what someone wrote. The usual ones ask nothing about health or a stage of life.
+- **A free class** is a visit or a pack that the studio picks, also one that is not on sale. It covers what that product covers, so what is left out there is not free. The client gets it as a courtesy pass when they take it, not before.
+- **More time on a pass**: so many days, taken with one tap, once for each pass, whichever of the two emails it was. Not for a pass of a membership, one that is frozen or one that is over.
+- **A promise holds.** What an email offers is kept with it (`auto_email_promises`), so a later change of the settings takes nothing back. It can be taken for 30 days. Only a product that is put away ends it. Whoever turns on an email that gives something away must be allowed to give passes by hand.
+- **Another language**: the first line of an email says in each other language of the company where to change it. The choice counts for all emails to them.
 
 ### Digital sales on phones
 

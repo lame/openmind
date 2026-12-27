@@ -2,20 +2,21 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::auto_email::{ClientFacts, Had, LastPass, Visits};
+use openmind_core::auto_email::{AutoOffer, ClientFacts, Had, LastPass, Visits};
 use openmind_core::campaign::DeliveryState;
 use openmind_core::consent::ConsentState;
 use openmind_core::id::{AutoEmail, Id, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::auto_emails::{
-    AmongClients, AutoEmailRepo, AutoEmailRow, AutoEmailToOne, Near, NearClient, SentAuto,
+    AmongClients, AnswerRow, AnsweredAuto, AutoEmailRepo, AutoEmailRow, AutoEmailToOne, Near,
+    NearClient, Promise, SentAuto,
 };
 
 use super::SqlRepos;
 use super::passes_left::usable_passes;
 use crate::columns::{
-    as_json, at, chosen, first, json, maybe_parsed, maybe_time, number, parsed, saved, word,
+    as_json, at, chosen, first, json, maybe_parsed, maybe_time, number, parsed, saved, time, word,
 };
 
 /// Clients with what decides about these emails.
@@ -198,6 +199,25 @@ fn client(row: &dyn Row) -> Result<NearClient, DbFault> {
     })
 }
 
+fn offer(row: &dyn Row) -> Result<Option<AutoOffer>, DbFault> {
+    let gift = maybe_parsed(row, "product_id")?;
+    let days = row.maybe_int("more_days")?.map(u16::try_from).transpose();
+    let days = days.map_err(|_| DbFault::Corrupt {
+        column: "more_days",
+    })?;
+    let gift = gift.map(|product_id| AutoOffer::FreeClass { product_id });
+    Ok(gift.or_else(|| days.map(|days| AutoOffer::MoreDays { days })))
+}
+
+/// Its two columns.
+fn offered(offer: Option<&AutoOffer>) -> [SqlValue; 2] {
+    match offer {
+        Some(AutoOffer::FreeClass { product_id }) => [product_id.as_str().into(), SqlValue::Null],
+        Some(AutoOffer::MoreDays { days }) => [SqlValue::Null, i64::from(*days).into()],
+        None => [SqlValue::Null, SqlValue::Null],
+    }
+}
+
 fn setting(row: &dyn Row) -> Result<AutoEmailRow, DbFault> {
     Ok(AutoEmailRow {
         studio: parsed(row, "studio_id")?,
@@ -206,6 +226,7 @@ fn setting(row: &dyn Row) -> Result<AutoEmailRow, DbFault> {
         number: number(row, "number")?,
         link: row.maybe_text("link")?,
         letters: json(row, "letters_json")?,
+        offer: offer(row)?,
         origin: row.maybe_text("origin")?,
         approved_by: maybe_parsed(row, "approved_by")?,
         version: number(row, "version")?,
@@ -225,9 +246,26 @@ fn to_one(row: &dyn Row) -> Result<AutoEmailToOne, DbFault> {
     })
 }
 
+impl<S: Sql> SqlRepos<'_, S> {
+    fn set_offer(&self, row: &AutoEmailRow) -> Result<(), DbFault> {
+        let (studio, occasion) = (row.studio.as_str(), word(&row.occasion)?);
+        let gone = "DELETE FROM auto_email_offers WHERE studio_id = ? AND occasion = ?";
+        self.0.run(gone, &[studio.into(), occasion.clone()])?;
+        if row.offer.is_some() {
+            let [product, days] = offered(row.offer.as_ref());
+            let sql = "INSERT INTO auto_email_offers (studio_id, occasion, product_id, more_days)
+                       VALUES (?, ?, ?, ?)";
+            self.0.run(sql, &[studio.into(), occasion, product, days])?;
+        }
+        Ok(())
+    }
+}
+
 impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
     fn settings(&self) -> Result<Vec<AutoEmailRow>, DbFault> {
-        let sql = "SELECT * FROM auto_emails ORDER BY studio_id, occasion";
+        let sql =
+            "SELECT * FROM auto_emails LEFT JOIN auto_email_offers USING (studio_id, occasion)
+             ORDER BY studio_id, occasion";
         self.0.rows(sql, &[], setting)
     }
 
@@ -254,7 +292,11 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
                 i64::from(row.version).into(),
             ],
         )?;
-        Ok(saved(changed))
+        let saved = saved(changed);
+        if saved == Saved::Yes {
+            self.set_offer(row)?;
+        }
+        Ok(saved)
     }
 
     fn sent(&self, since: Timestamp) -> Result<Vec<SentAuto>, DbFault> {
@@ -334,13 +376,26 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
         Ok(first(self.0.rows(sql, &[id.as_str().into()], to_one)?))
     }
 
-    fn hand_over(&self, id: &Id<AutoEmail>, now: Timestamp) -> Result<(), DbFault> {
+    fn hand_over(
+        &self,
+        id: &Id<AutoEmail>,
+        offer: Option<&AutoOffer>,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE auto_email_people
              SET state = 'sending', first_sent_at = coalesce(first_sent_at, ?)
              WHERE auto_email_id = ?",
             &[at(now), id.as_str().into()],
         )?;
+        let gone = "DELETE FROM auto_email_promises WHERE auto_email_id = ?";
+        self.0.run(gone, &[id.as_str().into()])?;
+        if offer.is_some() {
+            let [product, days] = offered(offer);
+            let sql = "INSERT INTO auto_email_promises (auto_email_id, product_id, more_days)
+                       VALUES (?, ?, ?)";
+            self.0.run(sql, &[id.as_str().into(), product, days])?;
+        }
         Ok(())
     }
 
@@ -367,9 +422,96 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
     }
 
     fn drop_it(&self, id: &Id<AutoEmail>) -> Result<(), DbFault> {
-        let sql = "DELETE FROM auto_email_people WHERE auto_email_id = ?";
-        self.0.run(sql, &[id.as_str().into()])?;
+        for sql in [
+            "DELETE FROM auto_email_promises WHERE auto_email_id = ?",
+            "DELETE FROM auto_email_people WHERE auto_email_id = ?",
+        ] {
+            self.0.run(sql, &[id.as_str().into()])?;
+        }
         Ok(())
+    }
+
+    fn promise(&self, one: &AutoEmailToOne) -> Result<Option<Promise>, DbFault> {
+        let found = self.0.rows(
+            "SELECT own.product_id, own.more_days, own.taken_at IS NOT NULL OR EXISTS (
+               SELECT 1 FROM auto_email_people AS p JOIN auto_email_promises USING (auto_email_id)
+               WHERE p.person_id = ?2 AND p.entitlement_id = ?3 AND taken_at IS NOT NULL) AS is_taken
+             FROM auto_email_promises AS own WHERE own.auto_email_id = ?1",
+            &[
+                one.id.as_str().into(),
+                one.person.as_str().into(),
+                one.pass.as_ref().map(Id::as_str).into(),
+            ],
+            |row| {
+                let is_taken = row.int("is_taken")? != 0;
+                Ok(offer(row)?.map(|offer| Promise { offer, is_taken }))
+            },
+        )?;
+        Ok(first(found).flatten())
+    }
+
+    fn take(&self, id: &Id<AutoEmail>, now: Timestamp) -> Result<(), DbFault> {
+        let sql = "UPDATE auto_email_promises SET taken_at = ? WHERE auto_email_id = ?";
+        self.0.run(sql, &[at(now), id.as_str().into()])?;
+        Ok(())
+    }
+
+    fn answer(
+        &self,
+        id: &Id<AutoEmail>,
+        answer: &str,
+        note: Option<&str>,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO auto_email_answers (auto_email_id, answer, note, at) VALUES (?, ?, ?, ?)
+             ON CONFLICT (auto_email_id) DO UPDATE
+             SET answer = excluded.answer, note = excluded.note, at = excluded.at",
+            &[id.as_str().into(), answer.into(), note.into(), at(now)],
+        )?;
+        Ok(())
+    }
+
+    fn is_answered(&self, id: &Id<AutoEmail>) -> Result<bool, DbFault> {
+        let sql = "SELECT 1 FROM auto_email_answers WHERE auto_email_id = ?";
+        let found = self.0.rows(sql, &[id.as_str().into()], |_| Ok(()))?;
+        Ok(!found.is_empty())
+    }
+
+    fn answers_of(&self, person: &Id<Person>) -> Result<Vec<AnswerRow>, DbFault> {
+        self.0.rows(
+            "SELECT occasion, answer, note, a.at
+             FROM auto_email_people JOIN auto_email_answers AS a USING (auto_email_id)
+             WHERE person_id = ? ORDER BY a.at DESC",
+            &[person.as_str().into()],
+            |row| {
+                Ok(AnswerRow {
+                    occasion: chosen(row, "occasion")?,
+                    answer: row.text("answer")?,
+                    note: row.maybe_text("note")?,
+                    at: time(row, "at")?,
+                })
+            },
+        )
+    }
+
+    fn answered(&self, since: Timestamp) -> Result<Vec<AnsweredAuto>, DbFault> {
+        self.0.rows(
+            "SELECT studio_id, occasion, answer, count(*) AS n FROM (
+               SELECT auto_email_id, answer FROM auto_email_answers WHERE at >= ?1
+               UNION ALL SELECT auto_email_id, NULL FROM auto_email_promises WHERE taken_at >= ?1
+             ) JOIN auto_email_people USING (auto_email_id)
+             GROUP BY studio_id, occasion, answer ORDER BY n DESC, answer",
+            &[at(since)],
+            |row| {
+                Ok(AnsweredAuto {
+                    studio: parsed(row, "studio_id")?,
+                    occasion: chosen(row, "occasion")?,
+                    answer: row.maybe_text("answer")?,
+                    count: number(row, "n")?,
+                })
+            },
+        )
     }
 
     fn pause_we_miss_you(&self, person: &Id<Person>, now: Timestamp) -> Result<(), DbFault> {

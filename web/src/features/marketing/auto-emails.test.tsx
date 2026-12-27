@@ -23,10 +23,23 @@ const first: Auto = {
   most: 7,
   link: null,
   letters: {
-    en: { subject: 'Thank you', text: 'Hi {name}', button: 'See the classes' },
-    es: { subject: 'Gracias', text: 'Hola {name}', button: 'Ver las clases' },
+    en: {
+      subject: 'Thank you',
+      text: 'Hi {name}',
+      button: 'See the classes',
+      answers: ['Calm', 'Friends'],
+    },
+    es: {
+      subject: 'Gracias',
+      text: 'Hola {name}',
+      button: 'Ver las clases',
+      answers: ['Calma', 'Amistades'],
+    },
   },
+  offer: null,
   sent: 0,
+  taken: 0,
+  answered: [],
   version: 0,
 };
 const review: Auto = {
@@ -36,13 +49,33 @@ const review: Auto = {
   number: 5,
   least: 2,
   most: 60,
+  letters: {
+    en: { subject: 'Tell others', text: 'Hi {name}', button: 'Write it', answers: [] },
+    es: { subject: 'Cuéntalo', text: 'Hola {name}', button: 'Escribir', answers: [] },
+  },
 };
+
+const gifts: Schemas['AutoGift'][] = [
+  { studio_id, product_id: 'prd_1', name: { en: 'One class', es: 'Una clase' } },
+];
+const free: Auto = {
+  ...first,
+  occasion: 'free_class',
+  needs_a_yes: true,
+  number: 90,
+  least: 30,
+  most: 365,
+  letters: {
+    en: { subject: 'On us', text: 'Hi {name}', button: 'Take it', answers: [] },
+  },
+};
+const ends: Auto = { ...free, occasion: 'pass_ends_soon', number: 21, least: 1, most: 90 };
 
 const show = (items: readonly Auto[], more: Answers = {}, can_send = true) =>
   open('/marketing/emails', {
     ...hub([]),
     '/api/v1/marketing/campaigns': { items: [], can_send },
-    [list]: { items, can_send },
+    [list]: { items, can_send, gifts },
     [`${list}/reach`]: { people: 12, emails: 1 },
     [`${list}/turn`]: {},
     [`${list}/change`]: {},
@@ -103,6 +136,7 @@ it('needs a link before anyone is asked for a review', async () => {
       number: 6,
       link: 'https://reviews.example/harbour',
       letters: { en: review.letters['en'] },
+      offer: null,
     });
   });
 });
@@ -135,4 +169,54 @@ it.each([
   show([first], { '/api/v1/me': { ...ana, permissions } }, can_send);
   expect(await screen.findByRole('button', { name: 'Change: After a first visit' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Turn it on: After a first visit' })).toBeNull();
+});
+
+it('gives away only what the studio chose', async () => {
+  const sent = show([free]);
+  await press('Turn it on: A free class after a long time');
+  expect(await screen.findByText(/^It needs what it gives away/)).toBeTruthy();
+  await press('Cancel');
+  await press('Change: A free class after a long time');
+  await press('Save');
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
+  await type('What they get for nothing', 'prd_1');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({
+      offer: { type: 'free_class', product_id: 'prd_1' },
+      number: 90,
+    });
+  });
+});
+
+it('offers more days on a pass, or none', async () => {
+  const sent = show([ends]);
+  await press('Change: A pass ends soon');
+  await type('More days they can take themselves', '14');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ offer: { type: 'more_days', days: 14 } });
+  });
+  await press('Change: A pass ends soon');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ offer: null });
+  });
+});
+
+it('asks what the studio wants to know, one answer on each line', async () => {
+  const sent = show([{ ...first, taken: 2, answered: [{ answer: 'Calm', count: 3 }] }]);
+  await press('Look at it: After a first visit');
+  expect(await screen.findByText('Calm: 3')).toBeTruthy();
+  await press('Close');
+  await press('Change: After a first visit');
+  await type('Answers to tap · English', 'Calm\n\n Strength ');
+  await type('Answers to tap · Spanish', 'Calma\nFuerza');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({
+      letters: { en: { answers: ['Calm', 'Strength'] }, es: { answers: ['Calma', 'Fuerza'] } },
+      offer: null,
+    });
+  });
 });

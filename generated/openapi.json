@@ -462,6 +462,72 @@
           }
         ]
       },
+      "AnswerCount": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer",
+          "count"
+        ],
+        "type": "object"
+      },
+      "AnswerInfo": {
+        "properties": {
+          "answer": {
+            "description": "In the language of the company.",
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          }
+        },
+        "required": [
+          "occasion",
+          "answer",
+          "at"
+        ],
+        "type": "object"
+      },
+      "AnswerLetter": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "One of those the page shows, word for word.",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Whatever they want to add.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "answer"
+        ],
+        "type": "object"
+      },
       "AnswerRequest": {
         "additionalProperties": false,
         "description": "Answers a request. A new answer replaces the last one, until the client has taken it.",
@@ -492,6 +558,21 @@
         "type": "object"
       },
       "Answers": {
+        "description": "What a client answered to emails, the latest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Answers2": {
         "additionalProperties": {
           "$ref": "#/components/schemas/Answer"
         },
@@ -1298,6 +1379,13 @@
       },
       "AutoEmailInfo": {
         "properties": {
+          "answered": {
+            "description": "In the last 90 days, the most frequent first.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerCount"
+            },
+            "type": "array"
+          },
           "is_on": {
             "type": "boolean"
           },
@@ -1341,6 +1429,17 @@
           "occasion": {
             "$ref": "#/components/schemas/Occasion"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its reader can take on the page behind it."
+          },
           "sent": {
             "description": "In the last 30 days.",
             "format": "uint32",
@@ -1350,6 +1449,12 @@
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "taken": {
+            "description": "How many took what it offers, in the last 90 days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           },
           "version": {
             "description": "0 for one that was never changed.",
@@ -1368,6 +1473,8 @@
           "most",
           "letters",
           "sent",
+          "taken",
+          "answered",
           "version"
         ],
         "type": "object"
@@ -1400,6 +1507,13 @@
             "description": "Whether this instance has an email service that takes marketing. Without one, none can be\nturned on.",
             "type": "boolean"
           },
+          "gifts": {
+            "description": "What each studio can give away with an email after a long time.",
+            "items": {
+              "$ref": "#/components/schemas/AutoGift"
+            },
+            "type": "array"
+          },
           "items": {
             "description": "Each kind for each studio where the caller does marketing, also those that were never changed.",
             "items": {
@@ -1410,7 +1524,33 @@
         },
         "required": [
           "items",
-          "can_send"
+          "can_send",
+          "gifts"
+        ],
+        "type": "object"
+      },
+      "AutoGift": {
+        "properties": {
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "product_id",
+          "name"
         ],
         "type": "object"
       },
@@ -1418,6 +1558,15 @@
         "additionalProperties": false,
         "description": "The words in one language. `{name}` stands for the first name of whoever gets it. In an email\nabout a pass, `{left}` stands for what is left on it, such as \"3 visits\", and `{last_day}` for its\nlast day. The button, the studio's name and address and the way to stop these emails are added\nat the end.",
         "properties": {
+          "answers": {
+            "default": [],
+            "description": "What its reader can answer with one tap, such as \"I have been busy\". Only for an email after a\nfirst visit or after a while, with as many in each language, in the same order.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
           "button": {
             "description": "What stands before the link, such as \"Book a class\".",
             "maxLength": 60,
@@ -1441,6 +1590,51 @@
           "button"
         ],
         "type": "object"
+      },
+      "AutoOffer": {
+        "description": "What its reader can take on the page behind it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A visit or a pack for nothing.",
+            "properties": {
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "free_class",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "product_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The pass it is about lasts so many days longer.",
+            "properties": {
+              "days": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "more_days",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "days"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "BackTo": {
         "description": "How money goes back to the client.",
@@ -3064,6 +3258,18 @@
           },
           "occasion": {
             "$ref": "#/components/schemas/Occasion"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A free class only for an email after a long time, and needed there. More days only for one\nabout a pass."
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -8081,7 +8287,7 @@
           "answers": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Answers"
+                "$ref": "#/components/schemas/Answers2"
               },
               {
                 "type": "null"
@@ -11390,6 +11596,124 @@
         ],
         "type": "object"
       },
+      "LetterGives": {
+        "oneOf": [
+          {
+            "properties": {
+              "name": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "What it is called, by language.",
+                "type": "object"
+              },
+              "type": {
+                "const": "free_class",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last day to take it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "until"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "days": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ends_on": {
+                "description": "The last day of the pass now, with those days if they were taken.",
+                "type": "string"
+              },
+              "type": {
+                "const": "more_days",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "days",
+              "ends_on"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "LetterOffer": {
+        "properties": {
+          "gives": {
+            "$ref": "#/components/schemas/LetterGives"
+          },
+          "is_taken": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "gives",
+          "is_taken"
+        ],
+        "type": "object"
+      },
+      "LetterPage": {
+        "properties": {
+          "answers": {
+            "description": "To choose from, in that language. Empty when it asks nothing, or not any more.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_answered": {
+            "type": "boolean"
+          },
+          "language": {
+            "description": "In which language the studio writes to them now.",
+            "type": "string"
+          },
+          "languages": {
+            "description": "And in which it could.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "studio_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_name",
+          "occasion",
+          "language",
+          "languages",
+          "answers",
+          "is_answered"
+        ],
+        "type": "object"
+      },
       "LevelNow": {
         "description": "The level that counts for someone today.",
         "properties": {
@@ -13039,6 +13363,11 @@
           {
             "const": "stayed_away",
             "description": "Someone has not come for some days, and has nothing booked.",
+            "type": "string"
+          },
+          {
+            "const": "free_class",
+            "description": "Someone has not come for long, and nothing is booked: come back for free.",
             "type": "string"
           },
           {
@@ -20079,6 +20408,23 @@
         ],
         "type": "object"
       },
+      "SetLetterLanguage": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "One of those the page shows.",
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "language"
+        ],
+        "type": "object"
+      },
       "SetMyConsents": {
         "additionalProperties": false,
         "properties": {
@@ -20677,7 +21023,7 @@
         "description": "Fills in a form for the caller, or for someone they look after.",
         "properties": {
           "answers": {
-            "$ref": "#/components/schemas/Answers",
+            "$ref": "#/components/schemas/Answers2",
             "default": {}
           },
           "edition": {
@@ -22008,6 +22354,18 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "TakeOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
         ],
         "type": "object"
       },
@@ -32459,6 +32817,214 @@
         "summary": "Who can teach here"
       }
     },
+    "/api/v1/letters/answer": {
+      "post": {
+        "description": "Gives one of the answers on the page behind an email, with a few words if they want. The studio reads it. Another answer to the same email replaces it.",
+        "operationId": "answer_letter",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "answer": "Time for myself",
+                "note": "",
+                "token": "aem_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AnswerLetter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Answer an email"
+      }
+    },
+    "/api/v1/letters/language": {
+      "post": {
+        "description": "Says in which language the reader of an email wants all emails from now on, with the link in that email. It works without signing in.",
+        "operationId": "set_letter_language",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "language": "es",
+                "token": "aem_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetLetterLanguage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get emails in another language"
+      }
+    },
+    "/api/v1/letters/look": {
+      "get": {
+        "description": "What the reader of an email that sent itself can answer, take or change, with the link in that email. It works without signing in and names nobody.",
+        "operationId": "look_at_letter",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "description": "From the link in the email.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterPage"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The page behind an email"
+      }
+    },
+    "/api/v1/letters/take": {
+      "post": {
+        "description": "Takes the free class or the longer pass that an email offers, for whoever it was sent to. Each can be taken once, for 30 days, and only the person the email went to gets it.",
+        "operationId": "take_letter_offer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "token": "aem_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TakeOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take what an email offers"
+      }
+    },
     "/api/v1/locations/archive": {
       "post": {
         "description": "Removes a location and its rooms.",
@@ -32809,6 +33375,9 @@
               "example": {
                 "letters": {
                   "en": {
+                    "answers": [
+                      "Time for myself"
+                    ],
                     "button": "See the next classes",
                     "subject": "Thank you for coming",
                     "text": "Hi {name},\n\nIt was good to meet you."
@@ -32817,6 +33386,7 @@
                 "link": null,
                 "number": 2,
                 "occasion": "first_visit",
+                "offer": null,
                 "studio_id": "stu_00000000010000000000000000",
                 "version": 0
               },
@@ -32902,7 +33472,7 @@
     },
     "/api/v1/marketing/auto-emails/turn": {
       "post": {
-        "description": "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link.",
+        "description": "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link. One that gives something away can be turned on only by someone who may give passes.",
         "operationId": "turn_auto_email",
         "parameters": [
           {
@@ -38870,6 +39440,46 @@
           }
         },
         "summary": "Look people up"
+      }
+    },
+    "/api/v1/people/answers": {
+      "get": {
+        "description": "The answers of one client to the emails that send themselves, with what they added.",
+        "operationId": "list_answers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a client answered to emails"
       }
     },
     "/api/v1/people/archive": {

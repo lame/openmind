@@ -369,6 +369,41 @@ pub fn end_of_marketing(locale: &Locale, end: &EndOfLetter, why: &WhyAnEmail<'_>
     format!("--\n{studio}\n{envelope}\n\n{reason}\n{pause}{stop_text}: {stop}\n")
 }
 
+/// Above an email: where its reader chooses another language, said in that one.
+pub fn in_another_language(others: &[Locale], page: &str) -> String {
+    let line = |other: &Locale| match other.as_str().split('-').next() {
+        Some("en") => format!("In English: {page}\n"),
+        Some("es") => format!("En español: {page}\n"),
+        _ => String::new(),
+    };
+    let lines: String = others.iter().map(line).collect();
+    if lines.is_empty() {
+        lines
+    } else {
+        format!("{lines}\n")
+    }
+}
+
+/// Before the link to the answers of an email.
+pub fn answer_here(locale: &Locale) -> &'static str {
+    match language(locale) {
+        Language::English => "Tell us with one tap, if you like",
+        Language::Spanish => "Cuéntanoslo con un toque, si quieres",
+    }
+}
+
+/// Before the link to more time on a pass.
+pub fn more_days_here(locale: &Locale, days: u16) -> String {
+    match (language(locale), days) {
+        (Language::English, 1) => "Need more time? Add 1 day to your pass".to_owned(),
+        (Language::English, days) => format!("Need more time? Add {days} days to your pass"),
+        (Language::Spanish, 1) => "¿Necesitas más tiempo? Agrega 1 día a tu pase".to_owned(),
+        (Language::Spanish, days) => {
+            format!("¿Necesitas más tiempo? Agrega {days} días a tu pase")
+        }
+    }
+}
+
 /// What is left on a pass.
 pub fn visits_left(locale: &Locale, left: Option<u32>) -> String {
     match (language(locale), left) {

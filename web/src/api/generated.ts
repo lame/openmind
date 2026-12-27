@@ -3040,6 +3040,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/letters/answer": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Answer an email
+         * @description Gives one of the answers on the page behind an email, with a few words if they want. The studio reads it. Another answer to the same email replaces it.
+         */
+        readonly post: operations["answer_letter"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/letters/language": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Get emails in another language
+         * @description Says in which language the reader of an email wants all emails from now on, with the link in that email. It works without signing in.
+         */
+        readonly post: operations["set_letter_language"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/letters/look": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The page behind an email
+         * @description What the reader of an email that sent itself can answer, take or change, with the link in that email. It works without signing in and names nobody.
+         */
+        readonly get: operations["look_at_letter"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/letters/take": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take what an email offers
+         * @description Takes the free class or the longer pass that an email offers, for whoever it was sent to. Each can be taken once, for 30 days, and only the person the email went to gets it.
+         */
+        readonly post: operations["take_letter_offer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/locations/archive": {
         readonly parameters: {
             readonly query?: never;
@@ -3211,7 +3291,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Turn an email that sends itself on or off
-         * @description Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link.
+         * @description Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link. One that gives something away can be turned on only by someone who may give passes.
          */
         readonly post: operations["turn_auto_email"];
         readonly delete?: never;
@@ -5492,6 +5572,26 @@ export interface paths {
          * @description Everyone by family name, those with a tag, or those a search finds by name, email or the end of a phone number.
          */
         readonly get: operations["list_people"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/answers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a client answered to emails
+         * @description The answers of one client to the emails that send themselves, with what they added.
+         */
+        readonly get: operations["list_answers"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -8079,6 +8179,28 @@ export interface components {
             /** @constant */
             readonly type: "one_of";
         };
+        readonly AnswerCount: {
+            readonly answer: string;
+            /** Format: uint32 */
+            readonly count: number;
+        };
+        readonly AnswerInfo: {
+            /** @description In the language of the company. */
+            readonly answer: string;
+            readonly at: string;
+            readonly note?: string | null;
+            readonly occasion: components["schemas"]["Occasion"];
+        };
+        readonly AnswerLetter: {
+            /** @description One of those the page shows, word for word. */
+            readonly answer: string;
+            /**
+             * @description Whatever they want to add.
+             * @default
+             */
+            readonly note: string;
+            readonly token: string;
+        };
         /** @description Answers a request. A new answer replaces the last one, until the client has taken it. */
         readonly AnswerRequest: {
             readonly answer: components["schemas"]["RequestAnswer"];
@@ -8090,11 +8212,15 @@ export interface components {
             readonly request_id: string;
             readonly studio_id: string;
         };
+        /** @description What a client answered to emails, the latest first. */
+        readonly Answers: {
+            readonly items: readonly components["schemas"]["AnswerInfo"][];
+        };
         /**
          * @description By the key of the question. It may tell something about someone's health, so it is never
          *     printed, and stored only sealed.
          */
-        readonly Answers: {
+        readonly Answers2: {
             readonly [key: string]: components["schemas"]["Answer"];
         };
         readonly ApiKeyMade: {
@@ -8372,6 +8498,8 @@ export interface components {
             readonly secret: string;
         };
         readonly AutoEmailInfo: {
+            /** @description In the last 90 days, the most frequent first. */
+            readonly answered: readonly components["schemas"]["AnswerCount"][];
             readonly is_on: boolean;
             /** Format: uint16 */
             readonly least: number;
@@ -8394,12 +8522,19 @@ export interface components {
              */
             readonly number: number;
             readonly occasion: components["schemas"]["Occasion"];
+            /** @description What its reader can take on the page behind it. */
+            readonly offer?: components["schemas"]["AutoOffer"] | null;
             /**
              * Format: uint32
              * @description In the last 30 days.
              */
             readonly sent: number;
             readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description How many took what it offers, in the last 90 days.
+             */
+            readonly taken: number;
             /**
              * Format: uint32
              * @description 0 for one that was never changed.
@@ -8425,8 +8560,18 @@ export interface components {
              *     turned on.
              */
             readonly can_send: boolean;
+            /** @description What each studio can give away with an email after a long time. */
+            readonly gifts: readonly components["schemas"]["AutoGift"][];
             /** @description Each kind for each studio where the caller does marketing, also those that were never changed. */
             readonly items: readonly components["schemas"]["AutoEmailInfo"][];
+        };
+        readonly AutoGift: {
+            /** @description By language. */
+            readonly name: {
+                readonly [key: string]: string;
+            };
+            readonly product_id: string;
+            readonly studio_id: string;
         };
         /**
          * @description The words in one language. `{name}` stands for the first name of whoever gets it. In an email
@@ -8435,10 +8580,27 @@ export interface components {
          *     at the end.
          */
         readonly AutoLetter: {
+            /**
+             * @description What its reader can answer with one tap, such as "I have been busy". Only for an email after a
+             *     first visit or after a while, with as many in each language, in the same order.
+             * @default []
+             */
+            readonly answers: readonly string[];
             /** @description What stands before the link, such as "Book a class". */
             readonly button: string;
             readonly subject: string;
             readonly text: string;
+        };
+        /** @description What its reader can take on the page behind it. */
+        readonly AutoOffer: {
+            readonly product_id: string;
+            /** @constant */
+            readonly type: "free_class";
+        } | {
+            /** Format: uint16 */
+            readonly days: number;
+            /** @constant */
+            readonly type: "more_days";
         };
         /** @description How money goes back to the client. */
         readonly BackTo: "cash" | "original" | "credit";
@@ -8962,6 +9124,12 @@ export interface components {
             /** Format: uint16 */
             readonly number: number;
             readonly occasion: components["schemas"]["Occasion"];
+            /**
+             * @description A free class only for an email after a long time, and needed there. More days only for one
+             *     about a pass.
+             * @default null
+             */
+            readonly offer: components["schemas"]["AutoOffer"] | null;
             readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
@@ -10528,7 +10696,7 @@ export interface components {
         /** @description A form as it was signed. */
         readonly FilledForm: {
             /** @description `None` if nothing was asked, if it was on paper, or if they are kept no longer. */
-            readonly answers?: components["schemas"]["Answers"] | null;
+            readonly answers?: components["schemas"]["Answers2"] | null;
             /** @description Someone who looks after them signed. */
             readonly by_guardian: boolean;
             readonly content: components["schemas"]["FormBody"];
@@ -11404,6 +11572,39 @@ export interface components {
         readonly LetBillGo: {
             readonly order_id: string;
         };
+        readonly LetterGives: {
+            /** @description What it is called, by language. */
+            readonly name: {
+                readonly [key: string]: string;
+            };
+            /** @constant */
+            readonly type: "free_class";
+            /** @description The last day to take it. */
+            readonly until: string;
+        } | {
+            /** Format: uint16 */
+            readonly days: number;
+            /** @description The last day of the pass now, with those days if they were taken. */
+            readonly ends_on: string;
+            /** @constant */
+            readonly type: "more_days";
+        };
+        readonly LetterOffer: {
+            readonly gives: components["schemas"]["LetterGives"];
+            readonly is_taken: boolean;
+        };
+        readonly LetterPage: {
+            /** @description To choose from, in that language. Empty when it asks nothing, or not any more. */
+            readonly answers: readonly string[];
+            readonly is_answered: boolean;
+            /** @description In which language the studio writes to them now. */
+            readonly language: string;
+            /** @description And in which it could. */
+            readonly languages: readonly string[];
+            readonly occasion: components["schemas"]["Occasion"];
+            readonly offer?: components["schemas"]["LetterOffer"] | null;
+            readonly studio_name: string;
+        };
         /** @description The level that counts for someone today. */
         readonly LevelNow: {
             readonly client_level_id: string;
@@ -11849,7 +12050,7 @@ export interface components {
             /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
             readonly visitor: string;
         };
-        readonly Occasion: "first_visit" | "stayed_away" | "pass_ends_soon" | "pass_ends_last" | "bring_friend" | "review";
+        readonly Occasion: "first_visit" | "stayed_away" | "free_class" | "pass_ends_soon" | "pass_ends_last" | "bring_friend" | "review";
         /** @description Something in the account that the books cannot tell the whole of. */
         readonly OddMove: {
             /** @description Below zero, it left the account. */
@@ -13859,6 +14060,11 @@ export interface components {
             readonly position: number;
             readonly published: boolean;
         };
+        readonly SetLetterLanguage: {
+            /** @description One of those the page shows. */
+            readonly language: string;
+            readonly token: string;
+        };
         readonly SetMyConsents: {
             /** @description Whether the studio may send news and offers by email. */
             readonly marketing_email: boolean;
@@ -14115,7 +14321,7 @@ export interface components {
         /** @description Fills in a form for the caller, or for someone they look after. */
         readonly SignForm: {
             /** @default {} */
-            readonly answers: components["schemas"]["Answers"];
+            readonly answers: components["schemas"]["Answers2"];
             /**
              * Format: uint32
              * @description The one they read.
@@ -14499,6 +14705,9 @@ export interface components {
         };
         readonly Tags: {
             readonly items: readonly components["schemas"]["TagInfo"][];
+        };
+        readonly TakeOffer: {
+            readonly token: string;
         };
         readonly TakeRole: {
             readonly role_grant_id: string;
@@ -21321,6 +21530,163 @@ export interface operations {
             };
         };
     };
+    readonly answer_letter: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "answer": "Time for myself",
+                 *       "note": "",
+                 *       "token": "aem_00000000010000000000000000.x"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AnswerLetter"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_letter_language: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "language": "es",
+                 *       "token": "aem_00000000010000000000000000.x"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetLetterLanguage"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly look_at_letter: {
+        readonly parameters: {
+            readonly query: {
+                readonly token: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["LetterPage"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly take_letter_offer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "token": "aem_00000000010000000000000000.x"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TakeOffer"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly archive_location: {
         readonly parameters: {
             readonly query?: never;
@@ -21594,6 +21960,9 @@ export interface operations {
                  * @example {
                  *       "letters": {
                  *         "en": {
+                 *           "answers": [
+                 *             "Time for myself"
+                 *           ],
                  *           "button": "See the next classes",
                  *           "subject": "Thank you for coming",
                  *           "text": "Hi {name},\n\nIt was good to meet you."
@@ -21602,6 +21971,7 @@ export interface operations {
                  *       "link": null,
                  *       "number": 2,
                  *       "occasion": "first_visit",
+                 *       "offer": null,
                  *       "studio_id": "stu_00000000010000000000000000",
                  *       "version": 0
                  *     }
@@ -26177,6 +26547,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["People"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_answers: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Answers"];
                 };
             };
             /** @description A problem */

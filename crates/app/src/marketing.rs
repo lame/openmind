@@ -20,6 +20,7 @@ pub mod codes;
 pub mod experiments;
 pub mod feeds;
 pub mod ideas;
+pub mod letters;
 pub mod links;
 pub mod media;
 pub(crate) mod moving;

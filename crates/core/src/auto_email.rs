@@ -11,7 +11,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::consent::ConsentState;
-use crate::id::{Id, Pass, Person};
+use crate::id::{AutoEmail, Id, Pass, Person, Product};
+use crate::keys::{Purpose, RootKey, same};
 use crate::zone::Zone;
 
 #[derive(
@@ -23,6 +24,8 @@ pub enum Occasion {
     FirstVisit,
     /// Someone has not come for some days, and has nothing booked.
     StayedAway,
+    /// Someone has not come for long, and nothing is booked: come back for free.
+    FreeClass,
     /// The last pass that someone can use ends in some days.
     PassEndsSoon,
     /// The same once more, shortly before.
@@ -37,15 +40,17 @@ pub enum Occasion {
 pub const DAYS_BETWEEN: i32 = 3;
 /// What "lately" means.
 pub const LATELY: i32 = 60;
-/// Whoever was asked for a friend or a review is asked again after a year at the earliest.
+/// Whoever was asked for a friend or a review, or got a free class, is written to about it again after
+/// a year at the earliest.
 const DAYS_TO_ASK_AGAIN: i32 = 365;
 
 impl Occasion {
     /// The most pressing one first, for someone with several.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::PassEndsLast,
         Self::PassEndsSoon,
         Self::FirstVisit,
+        Self::FreeClass,
         Self::StayedAway,
         Self::Review,
         Self::BringFriend,
@@ -55,6 +60,7 @@ impl Occasion {
         match self {
             Self::FirstVisit => "first_visit",
             Self::StayedAway => "stayed_away",
+            Self::FreeClass => "free_class",
             Self::PassEndsSoon => "pass_ends_soon",
             Self::PassEndsLast => "pass_ends_last",
             Self::BringFriend => "bring_friend",
@@ -66,7 +72,7 @@ impl Occasion {
     /// others tell people of what they have or did, and go to everyone who has not said no.
     pub fn needs_a_yes(self) -> bool {
         match self {
-            Self::StayedAway | Self::BringFriend | Self::Review => true,
+            Self::StayedAway | Self::FreeClass | Self::BringFriend | Self::Review => true,
             Self::FirstVisit | Self::PassEndsSoon | Self::PassEndsLast => false,
         }
     }
@@ -75,11 +81,30 @@ impl Occasion {
         matches!(self, Self::PassEndsSoon | Self::PassEndsLast)
     }
 
+    /// Whether it asks someone to come back, which people can stop on its own.
+    pub fn misses_them(self) -> bool {
+        matches!(self, Self::StayedAway | Self::FreeClass)
+    }
+
+    /// Whether its reader can be given answers to choose from.
+    pub fn asks(self) -> bool {
+        matches!(self, Self::FirstVisit | Self::StayedAway)
+    }
+
+    /// Whether it can offer this.
+    pub fn can_offer(self, offer: &AutoOffer) -> bool {
+        match offer {
+            AutoOffer::FreeClass { .. } => self == Self::FreeClass,
+            AutoOffer::MoreDays { days } => self.is_of_a_pass() && MORE_DAYS.contains(days),
+        }
+    }
+
     /// What a studio can choose: days, or visits where it is about how often someone comes.
     pub fn numbers(self) -> RangeInclusive<u16> {
         match self {
             Self::FirstVisit => 1..=7,
             Self::StayedAway => 7..=365,
+            Self::FreeClass => 30..=365,
             Self::PassEndsSoon | Self::PassEndsLast => 1..=90,
             Self::BringFriend | Self::Review => 2..=60,
         }
@@ -90,6 +115,7 @@ impl Occasion {
         match self {
             Self::FirstVisit => 1,
             Self::StayedAway | Self::PassEndsSoon => 21,
+            Self::FreeClass => 90,
             Self::PassEndsLast => 7,
             Self::BringFriend => 8,
             Self::Review => 5,
@@ -101,11 +127,53 @@ impl Occasion {
     pub fn stays_due(self) -> i32 {
         match self {
             Self::FirstVisit => 3,
-            Self::StayedAway => 14,
+            Self::StayedAway | Self::FreeClass => 14,
             Self::PassEndsSoon | Self::PassEndsLast => 5,
             Self::BringFriend | Self::Review => 1,
         }
     }
+}
+
+/// What its reader can take on the page behind it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AutoOffer {
+    /// A visit or a pack for nothing.
+    FreeClass { product_id: Id<Product> },
+    /// The pass it is about lasts so many days longer.
+    MoreDays { days: u16 },
+}
+
+/// By how many days a pass can last longer.
+pub const MORE_DAYS: RangeInclusive<u16> = 1..=90;
+/// For so many days from when it was planned, an offer can be taken.
+const OFFER_LASTS: i32 = 30;
+/// And an answer can be given or changed.
+const ANSWER_LASTS: i32 = 90;
+
+/// The last day on which its offer can be taken.
+pub fn offer_until(on: Date) -> Date {
+    days_from(on, OFFER_LASTS)
+}
+
+pub fn can_answer(on: Date, today: Date) -> bool {
+    today <= days_from(on, ANSWER_LASTS)
+}
+
+/// What the link to the page behind an email carries. It says which email it is, so no answer is ever
+/// in a link.
+pub fn page_token(root: &RootKey, id: &Id<AutoEmail>) -> String {
+    format!("{}.{}", id.as_str(), page_mark(root, id))
+}
+
+fn page_mark(root: &RootKey, id: &Id<AutoEmail>) -> String {
+    root.mark_text(Purpose::AutoEmailPage, id.as_str())
+}
+
+pub fn read_page_token(root: &RootKey, token: &str) -> Option<Id<AutoEmail>> {
+    let (id, given) = token.split_once('.')?;
+    let id: Id<AutoEmail> = id.parse().ok()?;
+    same(page_mark(root, &id).as_bytes(), given.as_bytes()).then_some(id)
 }
 
 /// How someone has come to the company's studios so far, by the days there.
@@ -194,7 +262,7 @@ pub fn is_true(occasion: Occasion, number: u16, client: &ClientFacts, asked: Ask
                 first >= asked.live_on && asked.is_in_time(days_from(first, days), stays)
             })
         }
-        Occasion::StayedAway => visits.is_some_and(|visits| {
+        Occasion::StayedAway | Occasion::FreeClass => visits.is_some_and(|visits| {
             !client.comes_again
                 && visits.last_on >= asked.live_on
                 && asked.is_in_time(days_from(visits.last_on, days), stays)
@@ -216,7 +284,7 @@ pub fn may_get(occasion: Occasion, client: &ClientFacts) -> bool {
         ConsentState::Refused => false,
         ConsentState::Unknown => !occasion.needs_a_yes(),
     };
-    said && !(occasion == Occasion::StayedAway && client.no_we_miss_you)
+    said && !(occasion.misses_them() && client.no_we_miss_you)
 }
 
 /// Whether they had this one: ever, for this pass, or in the last year.
@@ -228,7 +296,7 @@ fn had_it(occasion: Occasion, client: &ClientFacts, had: &[Had], today: Date) ->
         Occasion::PassEndsSoon | Occasion::PassEndsLast => {
             same.any(|one| one.pass.as_ref() == pass)
         }
-        Occasion::BringFriend | Occasion::Review => {
+        Occasion::FreeClass | Occasion::BringFriend | Occasion::Review => {
             same.any(|one| days_from(one.on, DAYS_TO_ASK_AGAIN) > today)
         }
     }
@@ -278,7 +346,9 @@ pub fn once_key(
             let pass = pass.map_or("", Id::as_str);
             format!("{name}:{person}:{pass}")
         }
-        Occasion::BringFriend | Occasion::Review => format!("{name}:{person}:{on}"),
+        Occasion::FreeClass | Occasion::BringFriend | Occasion::Review => {
+            format!("{name}:{person}:{on}")
+        }
     }
 }
 
@@ -520,5 +590,46 @@ mod tests {
         assert_eq!(at("2027-01-21T04:59:00Z"), "2027-01-21T14:00:00Z");
         let next = next_morning(&zone, "2027-01-20T14:00:00Z".parse().unwrap());
         assert_eq!(next.unwrap().to_string(), "2027-01-21T13:00:00Z");
+    }
+
+    #[test]
+    fn a_free_class_comes_once_a_year_and_only_to_whoever_wants_to_be_asked_back() {
+        let free = (Occasion::FreeClass, 90);
+        let both = [free, (Occasion::StayedAway, 80)];
+        let mut eve = came(700, 92, 0);
+        assert_eq!(due(&both, &eve, &[], asked()), Some(free.0));
+        let year = |days| is_due(free, &eve, &[had(free.0, days)], asked());
+        assert!(!year(364));
+        assert!(year(365));
+        eve.no_we_miss_you = true;
+        assert_eq!(due(&both, &eve, &[], asked()), None);
+    }
+
+    #[test]
+    fn each_offers_only_what_belongs_to_it() {
+        let gift = AutoOffer::FreeClass {
+            product_id: Id::example(1),
+        };
+        let more = |days| AutoOffer::MoreDays { days };
+        for occasion in Occasion::ALL {
+            assert_eq!(occasion.can_offer(&gift), occasion == Occasion::FreeClass);
+            assert_eq!(occasion.can_offer(&more(14)), occasion.is_of_a_pass());
+            assert!(!occasion.can_offer(&more(0)));
+            assert!(!occasion.can_offer(&more(91)));
+        }
+        assert_eq!(offer_until(TODAY), days_from(TODAY, 30));
+        assert!(can_answer(ago(90), TODAY));
+        assert!(!can_answer(ago(91), TODAY));
+    }
+
+    #[test]
+    fn a_page_opens_only_with_its_own_mark() {
+        let root = RootKey::read(&"A".repeat(43)).unwrap();
+        let (one, other) = (Id::<AutoEmail>::example(1), Id::<AutoEmail>::example(2));
+        let token = page_token(&root, &one);
+        assert_eq!(read_page_token(&root, &token), Some(one.clone()));
+        let forged = token.replace(one.as_str(), other.as_str());
+        assert_eq!(read_page_token(&root, &forged), None);
+        assert_eq!(read_page_token(&root, one.as_str()), None);
     }
 }

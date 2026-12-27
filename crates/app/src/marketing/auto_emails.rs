@@ -1,21 +1,22 @@
 //! Emails that send themselves: what a studio wants to say, and whether each is on.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::auto_emails::{
-    AutoEmailInfo, AutoEmailReach, AutoEmails, AutoLetter, ChangeAutoEmail, CountAutoEmail,
-    TurnAutoEmail,
+    AnswerCount, AutoEmailInfo, AutoEmailReach, AutoEmails, AutoGift, AutoLetter, ChangeAutoEmail,
+    CountAutoEmail, TurnAutoEmail,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
-use openmind_core::auto_email::{AskedOn, Occasion, can_fill, is_true, may_get};
+use openmind_core::auto_email::{AskedOn, AutoOffer, Occasion, can_fill, is_true, may_get};
 use openmind_core::id::{Id, Merchant, Studio};
 use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::auto_emails::{AutoEmailRow, SentAuto};
+use openmind_ports::repos::auto_emails::{AnsweredAuto, AutoEmailRow, SentAuto};
 use openmind_ports::repos::places::StudioRow;
+use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -25,12 +26,17 @@ use super::campaigns::{LONGEST_SUBJECT, LONGEST_TEXT, MOST_LANGUAGES, check_live
 use super::{kept, makes, own_studios, scope, sending};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
+use crate::passes::right_of;
 
 mod usual;
 
 const LONGEST_BUTTON: usize = 60;
 /// How far back the screen looks.
 const A_MONTH: i32 = 30;
+/// And for answers, because there are fewer.
+const A_SEASON: i32 = 90;
+const MOST_ANSWERS: usize = 8;
+const LONGEST_ANSWER: usize = 80;
 
 /// The rules of a studio where the caller may do this, by its merchant.
 fn open(
@@ -47,7 +53,7 @@ fn open(
 }
 
 /// As the studio wants it, or as it is until someone changes it.
-fn setting(
+pub(super) fn setting(
     (studio, occasion): (&Id<Studio>, Occasion),
     rows: &[AutoEmailRow],
     repos: &dyn Repos,
@@ -64,13 +70,30 @@ fn setting(
         number: occasion.usual_number(),
         link: None,
         letters: usual::letters(occasion, &company.default_locale),
+        offer: None,
         origin: None,
         approved_by: None,
         version: 0,
     })
 }
 
-fn info(row: AutoEmailRow, sent: &[SentAuto]) -> AutoEmailInfo {
+/// What came of them.
+struct Counts {
+    sent: Vec<SentAuto>,
+    answered: Vec<AnsweredAuto>,
+}
+
+fn info(row: AutoEmailRow, Counts { sent, answered }: &Counts) -> AutoEmailInfo {
+    let mut taken = 0;
+    let mut answers = Vec::new();
+    let is_own = |one: &&AnsweredAuto| one.studio == row.studio && one.occasion == row.occasion;
+    for AnsweredAuto { answer, count, .. } in answered.iter().filter(is_own) {
+        let count = *count;
+        match answer.clone() {
+            Some(answer) => answers.push(AnswerCount { answer, count }),
+            None => taken = count,
+        }
+    }
     let mut sent = sent.iter();
     let own = sent.find(|sent| sent.studio == row.studio && sent.occasion == row.occasion);
     let numbers = row.occasion.numbers();
@@ -84,6 +107,9 @@ fn info(row: AutoEmailRow, sent: &[SentAuto]) -> AutoEmailInfo {
         most: *numbers.end(),
         link: row.link,
         letters: row.letters,
+        offer: row.offer,
+        taken,
+        answered: answers,
         sent: own.map_or(0, |sent| sent.count),
         version: row.version,
     }
@@ -100,9 +126,27 @@ fn save(row: &AutoEmailRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, St
     Ok(Done {})
 }
 
-fn a_month_ago(now: Timestamp) -> Timestamp {
-    let month = SignedDuration::from_hours(i64::from(A_MONTH).saturating_mul(24));
-    now.checked_sub(month).unwrap_or(Timestamp::MIN)
+fn ago(days: i32, now: Timestamp) -> Timestamp {
+    let span = SignedDuration::from_hours(i64::from(days).saturating_mul(24));
+    now.checked_sub(span).unwrap_or(Timestamp::MIN)
+}
+
+/// What a studio can give away: visits and packs of its own books.
+fn gifts(studio: &Id<Studio>, repos: &dyn Repos) -> Result<Vec<AutoGift>, DbFault> {
+    let Some(rules) = repos.places().rules(studio)? else {
+        return Ok(Vec::new());
+    };
+    let all = repos.products().all()?.into_iter();
+    let own = all.filter(|row| row.merchant == rules.merchant && right_of(&row.terms).is_some());
+    let gift = |row: ProductRow| {
+        let names = row.copy.into_iter().map(|(name, copy)| (name, copy.name));
+        AutoGift {
+            studio_id: studio.clone(),
+            product_id: row.id,
+            name: names.collect(),
+        }
+    };
+    Ok(own.map(gift).collect())
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
@@ -130,27 +174,33 @@ impl Query for ListAutoEmails {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AutoEmails, Stop> {
         let rows = repos.auto_emails().settings()?;
-        let sent = repos.auto_emails().sent(a_month_ago(ask.now))?;
-        let mut items = Vec::new();
+        let counts = Counts {
+            sent: repos.auto_emails().sent(ago(A_MONTH, ask.now))?,
+            answered: repos.auto_emails().answered(ago(A_SEASON, ask.now))?,
+        };
+        let (mut items, mut given) = (Vec::new(), Vec::new());
         for studio in own_studios(repos, ask)? {
             for occasion in SHOWN {
                 let row = setting((&studio, occasion), &rows, repos)?;
-                items.push(info(row, &sent));
+                items.push(info(row, &counts));
             }
+            given.extend(gifts(&studio, repos)?);
         }
         Ok(AutoEmails {
             items,
             can_send: ask.sends_marketing,
+            gifts: given,
         })
     }
 }
 
 /// In the order in which a client gets to know them.
-const SHOWN: [Occasion; 6] = [
+const SHOWN: [Occasion; 7] = [
     Occasion::FirstVisit,
     Occasion::PassEndsSoon,
     Occasion::PassEndsLast,
     Occasion::StayedAway,
+    Occasion::FreeClass,
     Occasion::BringFriend,
     Occasion::Review,
 ];
@@ -214,6 +264,35 @@ struct Written {
     letters: BTreeMap<String, AutoLetter>,
 }
 
+/// The answers of one language, each once.
+fn answers(letter: &AutoLetter, occasion: Occasion, form: &mut Form) -> Vec<String> {
+    let field = "letters.answers";
+    let given = &letter.answers;
+    let most = if occasion.asks() { MOST_ANSWERS } else { 0 };
+    form.check(field, given.len() <= most);
+    let kept = given
+        .iter()
+        .map(|answer| form.text(field, answer, LONGEST_ANSWER));
+    let kept: Vec<_> = kept.collect();
+    let once: BTreeSet<_> = kept.iter().collect();
+    form.check(field, once.len() == kept.len());
+    kept
+}
+
+/// Whether this studio can give what the email is to offer.
+fn can_give(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let Some(offer) = &change.offer else {
+        return Ok(change.occasion != Occasion::FreeClass);
+    };
+    let is_there = match offer {
+        AutoOffer::FreeClass { product_id } => gifts(&change.studio_id, repos)?
+            .iter()
+            .any(|gift| gift.product_id == *product_id),
+        AutoOffer::MoreDays { .. } => true,
+    };
+    Ok(is_there && change.occasion.can_offer(offer))
+}
+
 /// The words as they are kept.
 fn written(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<Written, Stop> {
     let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
@@ -225,6 +304,10 @@ fn written(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<Written, Stop>
     let link = form.web_address("link", change.link.as_deref());
     form.languages("letters", &change.letters, &company.default_locale);
     form.check("letters", change.letters.len() <= MOST_LANGUAGES);
+    let mut counts = change.letters.values().map(|letter| letter.answers.len());
+    let first = counts.next();
+    form.check("letters.answers", counts.all(|count| Some(count) == first));
+    form.check("offer", can_give(change, repos)?);
     let mut kept = BTreeMap::new();
     for (language, letter) in &change.letters {
         let subject = form.text("letters.subject", &letter.subject, LONGEST_SUBJECT);
@@ -237,6 +320,7 @@ fn written(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<Written, Stop>
             subject,
             text,
             button,
+            answers: answers(letter, occasion, &mut form),
         };
         kept.insert(language.clone(), letter);
     }
@@ -264,6 +348,7 @@ impl Command for ChangeAutoEmail {
             subject: "Thank you for coming".to_owned(),
             text: "Hi {name},\n\nIt was good to meet you.".to_owned(),
             button: "See the next classes".to_owned(),
+            answers: vec!["Time for myself".to_owned()],
         };
         Self {
             studio_id: Id::example(1),
@@ -271,6 +356,7 @@ impl Command for ChangeAutoEmail {
             number: 2,
             link: None,
             letters: BTreeMap::from([("en".to_owned(), letter)]),
+            offer: None,
             version: 0,
         }
     }
@@ -289,6 +375,7 @@ impl Command for ChangeAutoEmail {
             number: self.number,
             link,
             letters,
+            offer: self.offer.clone(),
             origin: None,
             approved_by: None,
             version: self.version,
@@ -301,6 +388,18 @@ impl Command for ChangeAutoEmail {
 pub(super) fn rewards_friends(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> {
     let mut offers = repos.referrals().offers()?.into_iter();
     Ok(offers.any(|offer| offer.is_on && offer.merchant == *merchant))
+}
+
+/// Whether what an email gives away is there. It may have been taken off the list since.
+pub(super) fn still_gives(row: &AutoEmailRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    match &row.offer {
+        Some(AutoOffer::FreeClass { product_id }) => {
+            let mut all = repos.products().all()?.into_iter();
+            Ok(all.any(|product| product.id == *product_id))
+        }
+        Some(AutoOffer::MoreDays { .. }) => Ok(true),
+        None => Ok(row.occasion != Occasion::FreeClass),
+    }
 }
 
 /// What has to be there before it can go out.
@@ -322,10 +421,15 @@ fn check_ready(
     sending::ending_of(&row.studio, repos)?.ok_or(ProblemCode::NoPostalAddress)?;
     let lacks_offer = row.occasion == Occasion::BringFriend && !rewards_friends(merchant, repos)?;
     let lacks_link = row.occasion == Occasion::Review && row.link.is_none();
-    match (lacks_offer, lacks_link) {
-        (true, _) => Err(Refusal::wrong("occasion").into()),
-        (_, true) => Err(Refusal::wrong("link").into()),
-        (false, false) => Ok(()),
+    let lacks_gift = row.occasion == Occasion::FreeClass && !still_gives(row, repos)?;
+    let lacking = [
+        ("occasion", lacks_offer),
+        ("link", lacks_link),
+        ("offer", lacks_gift),
+    ];
+    match lacking.into_iter().find(|(_, lacks)| *lacks) {
+        Some((field, _)) => Err(Refusal::wrong(field).into()),
+        None => Ok(()),
     }
 }
 
@@ -335,7 +439,7 @@ impl Command for TurnAutoEmail {
         name: "turn_auto_email",
         path: "/api/v1/marketing/auto-emails/turn",
         title: "Turn an email that sends itself on or off",
-        description: "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link.",
+        description: "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link. One that gives something away can be turned on only by someone who may give passes.",
         from: CalledFrom::OwnPages,
         // Whoever turns one on has seen its words and whom it would have reached, and a proposal shows
         // neither.
@@ -376,6 +480,10 @@ impl Command for TurnAutoEmail {
             version: self.version,
             ..row
         };
+        if self.is_on && row.offer.is_some() {
+            // It gives away what they could give by hand.
+            open(&self.studio_id, Permission::PassesAdjust, repos, ask)?;
+        }
         if self.is_on {
             check_ready(&row, &merchant, repos, ask)?;
         }

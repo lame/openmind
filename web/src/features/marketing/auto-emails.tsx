@@ -2,19 +2,21 @@ import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
-import { useMessages } from '../../i18n/context.ts';
+import { inLanguage } from '../../domain/copy.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
-import { useCompanyLanguages } from '../../parts/company.ts';
+import { useCompanyLanguages, useOwnLanguage } from '../../parts/company.ts';
 import { InLanguages, readCopies } from '../../parts/copy-fields.tsx';
-import { LongTextField, TextField } from '../../parts/form.tsx';
+import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, type Me, useMe } from '../../parts/me.ts';
 import { OpenStudio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Words } from '../../ui/media.tsx';
-import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
+import { Alert, Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { type RowForm, Rows } from './rows.tsx';
 
 type Auto = Schemas['AutoEmailInfo'];
+type Gift = Schemas['AutoGift'];
 
 /** What goes to one client by itself, and whether it does. */
 export function AutoEmails() {
@@ -31,31 +33,50 @@ export function AutoEmails() {
 }
 
 function OfStudio({ studio }: { studio: string }) {
-  const texts = useMessages().autoEmailsPage;
-  const formsOf = useForms();
   return (
     <Shown reading={useRead('/api/v1/marketing/auto-emails')}>
-      {({ items, can_send }) => (
-        <Rows
-          rows={items.filter(({ studio_id }) => studio_id === studio)}
-          idOf={({ occasion }) => occasion}
-          nameOf={({ occasion }) => texts.names[occasion]}
-          empty=""
-          forms={(email) => formsOf(email, can_send)}
-        >
-          {(email) => <Facts email={email} />}
-        </Rows>
+      {({ items, can_send, gifts }) => (
+        <OwnRows
+          items={items.filter(({ studio_id }) => studio_id === studio)}
+          canSend={can_send}
+          gifts={gifts.filter(({ studio_id }) => studio_id === studio)}
+        />
       )}
     </Shown>
   );
 }
 
-function Facts({ email: { occasion, is_on, number, sent } }: { email: Auto }) {
+function OwnRows({
+  items,
+  canSend,
+  gifts,
+}: {
+  items: readonly Auto[];
+  canSend: boolean;
+  gifts: readonly Gift[];
+}) {
+  const texts = useMessages().autoEmailsPage;
+  const formsOf = useForms(gifts);
+  return (
+    <Rows
+      rows={items}
+      idOf={({ occasion }) => occasion}
+      nameOf={({ occasion }) => texts.names[occasion]}
+      empty=""
+      forms={(email) => formsOf(email, canSend)}
+    >
+      {(email) => <Facts email={email} />}
+    </Rows>
+  );
+}
+
+function Facts({ email: { occasion, is_on, number, sent, taken } }: { email: Auto }) {
   const texts = useMessages().autoEmailsPage;
   const facts = [
     is_on ? texts.isOn : texts.isOff,
     texts.when[occasion](number),
     sent > 0 && texts.sent(sent),
+    taken > 0 && texts.taken(taken),
   ];
   return (
     <>
@@ -79,7 +100,9 @@ function stepsOf(
   return mayTurnOn ? ['look', 'turnOn', 'change'] : ['look', 'change'];
 }
 
-function useForms(): (email: Auto, canSend: boolean) => readonly RowForm<Auto>[] {
+function useForms(
+  gifts: readonly Gift[],
+): (email: Auto, canSend: boolean) => readonly RowForm<Auto>[] {
   const messages = useMessages();
   const me = useMe();
   const labels = { ...messages.autoEmailsPage, change: messages.marketingPage.change };
@@ -88,13 +111,16 @@ function useForms(): (email: Auto, canSend: boolean) => readonly RowForm<Auto>[]
       const Form = FORMS[step];
       return {
         label: labels[step],
-        show: (row, close, cancel) => <Form email={row} close={close} cancel={cancel} />,
+        show: (row, close, cancel) => (
+          <Form email={row} gifts={gifts} close={close} cancel={cancel} />
+        ),
       };
     });
 }
 
 interface Doing {
   readonly email: Auto;
+  readonly gifts: readonly Gift[];
   readonly close: () => void;
   readonly cancel: ReactNode;
 }
@@ -106,11 +132,12 @@ const FORMS: Readonly<Record<Step, (doing: Doing) => ReactNode>> = {
   change: ChangeIt,
 };
 
-function LookAtIt({ email, close }: Doing) {
+function LookAtIt({ email, gifts, close }: Doing) {
   const messages = useMessages();
   return (
     <>
-      <AsItIs email={email} />
+      <AsItIs email={email} gifts={gifts} />
+      <Answered email={email} />
       <Row>
         <Button quiet onPress={close}>
           {messages.close}
@@ -121,25 +148,62 @@ function LookAtIt({ email, close }: Doing) {
 }
 
 /** Its words, whom it is for, and how many that would have been. */
-function AsItIs({ email }: { email: Auto }) {
+function AsItIs({ email, gifts }: Pick<Doing, 'email' | 'gifts'>) {
   const texts = useMessages().autoEmailsPage;
   const { occasion, letters, link, needs_a_yes } = email;
   return (
     <>
-      {Object.entries(letters).map(([language, { subject, text, button }]) => (
+      {Object.entries(letters).map(([language, { subject, text, button, answers }]) => (
         <div key={language} lang={language}>
           <p>
             <strong>{subject}</strong>
           </p>
           <Words>{text}</Words>
           <Words>{link == null ? button : `${button}: ${link}`}</Words>
+          {answers.length > 0 && <Words>{answers.map((one) => `◦ ${one}`).join('\n')}</Words>}
         </div>
       ))}
       <Note>{texts.ends}</Note>
       <p>{texts.when[occasion](email.number)}</p>
+      <Gives email={email} gifts={gifts} />
       <Note>{needs_a_yes ? texts.needsYes : texts.needsNoNo}</Note>
       <Reach email={email} />
     </>
+  );
+}
+
+/** What someone can take on the page behind it. */
+function Gives({ email: { offer }, gifts }: Pick<Doing, 'email' | 'gifts'>) {
+  const texts = useMessages().autoEmailsPage;
+  const nameOf = useGiftNames();
+  if (offer == null) {
+    return null;
+  }
+  if (offer.type === 'more_days') {
+    return <p>{texts.givesDays(offer.days)}</p>;
+  }
+  const gift = gifts.find(({ product_id }) => product_id === offer.product_id);
+  return gift === undefined ? <Alert>{texts.needsGift}</Alert> : <p>{texts.gives(nameOf(gift))}</p>;
+}
+
+function useGiftNames(): (gift: Gift) => string {
+  const language = useLanguage();
+  const own = useOwnLanguage();
+  return ({ name }) => inLanguage(name, language, own) ?? '';
+}
+
+function Answered({ email: { answered } }: { email: Auto }) {
+  const texts = useMessages().autoEmailsPage;
+  return (
+    answered.length > 0 && (
+      <Section title={texts.answered}>
+        <List>
+          {answered.map(({ answer, count }) => (
+            <Item key={answer}>{`${answer}: ${count}`}</Item>
+          ))}
+        </List>
+      </Section>
+    )
   );
 }
 
@@ -151,19 +215,28 @@ function Reach({ email: { studio_id, occasion } }: { email: Auto }) {
   );
 }
 
-function TurnOn({ email, close, cancel }: Doing) {
+/** What it can't go out without. */
+function useLack({ occasion, link, offer }: Auto): string | undefined {
   const texts = useMessages().autoEmailsPage;
-  if (email.occasion === 'review' && email.link == null) {
+  const lacksLink = occasion === 'review' && link == null;
+  const lacksGift = occasion === 'free_class' && offer == null;
+  return (lacksLink && texts.needsLink) || (lacksGift && texts.needsGift) || undefined;
+}
+
+function TurnOn({ email, gifts, close, cancel }: Doing) {
+  const texts = useMessages().autoEmailsPage;
+  const lack = useLack(email);
+  if (lack !== undefined) {
     return (
       <>
-        <Alert>{texts.needsLink}</Alert>
+        <Alert>{lack}</Alert>
         <Row>{cancel}</Row>
       </>
     );
   }
   return (
     <Turn email={email} isOn close={close} cancel={cancel}>
-      <AsItIs email={email} />
+      <AsItIs email={email} gifts={gifts} />
       <Note>{texts.onNow}</Note>
     </Turn>
   );
@@ -184,7 +257,7 @@ function Turn({
   close,
   cancel,
   children,
-}: Doing & { isOn: boolean; children: ReactNode }) {
+}: Omit<Doing, 'gifts'> & { isOn: boolean; children: ReactNode }) {
   const texts = useMessages().autoEmailsPage;
   return (
     <ActForm
@@ -222,11 +295,40 @@ function missingIn(typed: Typed, languages: readonly string[]): string[] {
       at === 0 ? `${PATH}.${part}` : `${PATH}.${language}.${part}`,
     );
     const empty = fields.filter((name) => typed.text(name) === '');
-    return at > 0 && empty.length === fields.length ? [] : empty;
+    const hasAnswers = typed.text(`${PATH}.${language}.answers`) !== '';
+    return at > 0 && !hasAnswers && empty.length === fields.length ? [] : empty;
   });
 }
 
-function ChangeIt({ email, close, cancel }: Doing) {
+const linesOf = (text: string): string[] =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+
+const asks = ({ occasion }: Auto): boolean =>
+  occasion === 'first_visit' || occasion === 'stayed_away';
+const isOfPass = ({ occasion }: Auto): boolean =>
+  occasion === 'pass_ends_soon' || occasion === 'pass_ends_last';
+
+/** As it was typed. An empty number of days offers none. */
+function readOffer(typed: Typed, email: Auto): NonNullable<Auto['offer']> | null {
+  if (email.occasion === 'free_class') {
+    return { type: 'free_class', product_id: typed.text('offer') };
+  }
+  return isOfPass(email) && typed.text('offer') !== ''
+    ? { type: 'more_days', days: typed.number('offer') }
+    : null;
+}
+
+/** What may not stay empty. */
+function neededIn(typed: Typed, { occasion }: Auto, languages: readonly string[]): string[] {
+  const more = { review: ['link'], free_class: ['offer'] } as const;
+  const own = occasion === 'review' || occasion === 'free_class' ? more[occasion] : [];
+  return ['number', ...own, ...missingIn(typed, languages)];
+}
+
+function ChangeIt({ email, gifts, close, cancel }: Doing) {
   const texts = useMessages().autoEmailsPage;
   const { studio_id, occasion, letters, is_on, version } = email;
   const languages = useLanguages(letters);
@@ -234,9 +336,13 @@ function ChangeIt({ email, close, cancel }: Doing) {
   return (
     <ActForm
       path="/api/v1/marketing/auto-emails/change"
-      needs={(typed) => ['number', ...(hasLink ? ['link'] : []), ...missingIn(typed, languages)]}
+      needs={(typed) => neededIn(typed, email, languages)}
       wholes={['number']}
-      misfits={(typed) => (typed.number('number') > LARGEST ? ['number'] : [])}
+      misfits={(typed) =>
+        ['number', ...(isOfPass(email) ? ['offer'] : [])].filter(
+          (name) => typed.number(name) > LARGEST,
+        )
+      }
       read={(typed) => ({
         studio_id,
         occasion,
@@ -247,27 +353,58 @@ function ChangeIt({ email, close, cancel }: Doing) {
           subject: text('subject'),
           text: text('text'),
           button: text('button'),
+          answers: linesOf(text('answers')),
         })),
+        offer: readOffer(typed, email),
       })}
       onDone={close}
       more={cancel}
     >
       {is_on && <Note>{texts.offAfter}</Note>}
-      <Fields email={email} languages={languages} />
+      <Fields email={email} gifts={gifts} languages={languages} />
     </ActForm>
   );
 }
 
+function OfferField({ email, gifts }: Pick<Doing, 'email' | 'gifts'>) {
+  const texts = useMessages().autoEmailsPage;
+  const nameOf = useGiftNames();
+  const { offer, occasion } = email;
+  if (occasion === 'free_class') {
+    return (
+      <SelectField
+        name="offer"
+        label={texts.gift}
+        hint={texts.giftHint}
+        value={offer?.type === 'free_class' ? offer.product_id : ''}
+        choices={[
+          ['', texts.noGift],
+          ...gifts.map((gift) => [gift.product_id, nameOf(gift)] as const),
+        ]}
+      />
+    );
+  }
+  return (
+    isOfPass(email) && (
+      <TextField
+        name="offer"
+        type="number"
+        label={texts.moreDays}
+        hint={texts.moreDaysHint}
+        value={offer?.type === 'more_days' ? offer.days : ''}
+      />
+    )
+  );
+}
+
 function Fields({
-  email: { occasion, number, least, most, link, letters },
+  email,
+  gifts,
   languages,
-}: {
-  email: Auto;
-  languages: readonly string[];
-}) {
+}: Pick<Doing, 'email' | 'gifts'> & { languages: readonly string[] }) {
+  const { occasion, number, least, most, link, letters } = email;
   const { autoEmailsPage: texts, emailsPage } = useMessages();
-  const isOfPass = occasion === 'pass_ends_soon' || occasion === 'pass_ends_last';
-  const textHint = isOfPass ? texts.passHint : emailsPage.textHint;
+  const textHint = isOfPass(email) ? texts.passHint : emailsPage.textHint;
   return (
     <>
       <TextField
@@ -280,6 +417,7 @@ function Fields({
       {occasion === 'review' && (
         <TextField name="link" label={texts.link} hint={texts.linkHint} value={link ?? ''} />
       )}
+      <OfferField email={email} gifts={gifts} />
       <InLanguages path={PATH} languages={languages}>
         {({ tag, fields, label }) => (
           <>
@@ -300,6 +438,14 @@ function Fields({
               label={label(texts.button)}
               value={letters[tag]?.button}
             />
+            {asks(email) && (
+              <LongTextField
+                name={`${fields}.answers`}
+                label={label(texts.answers)}
+                hint={fields === PATH ? texts.answersHint : undefined}
+                value={letters[tag]?.answers.join('\n')}
+              />
+            )}
           </>
         )}
       </InLanguages>

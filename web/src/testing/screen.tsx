@@ -125,6 +125,7 @@ export function open(
       comes_back_since: null,
       no_we_miss_you: null,
     },
+    '/api/v1/people/answers': { items: [] },
     '/api/v1/me/passes': { items: [] },
     '/api/v1/me/credit': { items: [] },
     '/api/v1/me/referrals': { code: null, link: null, items: [] },

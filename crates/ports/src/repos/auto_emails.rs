@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::auto_emails::AutoLetter;
-use openmind_core::auto_email::{ClientFacts, Had, Occasion};
+use openmind_core::auto_email::{AutoOffer, ClientFacts, Had, Occasion};
 use openmind_core::campaign::DeliveryState;
 use openmind_core::id::{AutoEmail, Id, Merchant, Pass, Person, Studio};
 
@@ -21,6 +21,7 @@ pub struct AutoEmailRow {
     pub number: u16,
     pub link: Option<String>,
     pub letters: BTreeMap<String, AutoLetter>,
+    pub offer: Option<AutoOffer>,
     /// Where this instance was when it was turned on, such as `https://studio.example`.
     pub origin: Option<String>,
     pub approved_by: Option<Id<Person>>,
@@ -48,6 +49,32 @@ pub struct AutoEmailToOne {
     pub on: Date,
     /// When it was first handed over, if it was.
     pub first_sent_at: Option<Timestamp>,
+}
+
+/// How many gave one answer, or took what was offered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnsweredAuto {
+    pub studio: Id<Studio>,
+    pub occasion: Occasion,
+    /// `None`: they took it.
+    pub answer: Option<String>,
+    pub count: u32,
+}
+
+/// What an email offered when it went out. A later change of the settings takes nothing back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Promise {
+    pub offer: AutoOffer,
+    /// Also by an earlier email about the same pass.
+    pub is_taken: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnswerRow {
+    pub occasion: Occasion,
+    pub answer: String,
+    pub note: Option<String>,
+    pub at: Timestamp,
 }
 
 /// Which clients are worth a look. What is left out can't be due for any of the emails asked for.
@@ -103,8 +130,13 @@ pub trait AutoEmailRepo {
     /// `false` if they had the same one already.
     fn add(&self, one: &AutoEmailToOne, once_key: &str, now: Timestamp) -> Result<bool, DbFault>;
     fn get(&self, id: &Id<AutoEmail>) -> Result<Option<AutoEmailToOne>, DbFault>;
-    /// Notes that it is about to be handed over. The first time stays.
-    fn hand_over(&self, id: &Id<AutoEmail>, now: Timestamp) -> Result<(), DbFault>;
+    /// Notes that it is about to be handed over, and what it offers. The first time stays.
+    fn hand_over(
+        &self,
+        id: &Id<AutoEmail>,
+        offer: Option<&AutoOffer>,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
     /// It did not get through, for sure, so it is as if it had never been handed over.
     fn take_back(&self, id: &Id<AutoEmail>) -> Result<(), DbFault>;
     fn settle(
@@ -115,6 +147,21 @@ pub trait AutoEmailRepo {
     ) -> Result<(), DbFault>;
     /// It is not true any more, so it was never meant. If it comes true again, it can go out.
     fn drop_it(&self, id: &Id<AutoEmail>) -> Result<(), DbFault>;
+
+    fn promise(&self, one: &AutoEmailToOne) -> Result<Option<Promise>, DbFault>;
+    fn take(&self, id: &Id<AutoEmail>, now: Timestamp) -> Result<(), DbFault>;
+    /// Replaces an earlier answer to the same email.
+    fn answer(
+        &self,
+        id: &Id<AutoEmail>,
+        answer: &str,
+        note: Option<&str>,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
+    fn is_answered(&self, id: &Id<AutoEmail>) -> Result<bool, DbFault>;
+    fn answers_of(&self, person: &Id<Person>) -> Result<Vec<AnswerRow>, DbFault>;
+    /// Each answer, and what was taken, since then. The most frequent first.
+    fn answered(&self, since: Timestamp) -> Result<Vec<AnsweredAuto>, DbFault>;
 
     fn pause_we_miss_you(&self, person: &Id<Person>, now: Timestamp) -> Result<(), DbFault>;
     fn end_pause(&self, person: &Id<Person>) -> Result<(), DbFault>;

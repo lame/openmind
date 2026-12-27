@@ -399,6 +399,10 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 const REFUSED: &[(&str, ProblemCode)] = &[
     ("stop_marketing", ProblemCode::NotFound),
     ("pause_we_miss_you", ProblemCode::NotFound),
+    ("look_at_letter", ProblemCode::NotFound),
+    ("answer_letter", ProblemCode::NotFound),
+    ("take_letter_offer", ProblemCode::NotFound),
+    ("set_letter_language", ProblemCode::NotFound),
     ("count_auto_email", ProblemCode::NotFound),
     ("change_auto_email", ProblemCode::NotFound),
     ("turn_auto_email", ProblemCode::NotFound),

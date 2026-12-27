@@ -150,6 +150,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `set_my_consents` | Change | `SignedIn` | only a person | OwnPages |
 | `stop_marketing` | Change | `Public` | only a person | OwnPages |
 | `pause_we_miss_you` | Change | `Public` | only a person | OwnPages |
+| `look_at_letter` | Reads | `Public` | only a person | OwnPages |
+| `answer_letter` | Change | `Public` | only a person | OwnPages |
+| `take_letter_offer` | Change | `Public` | only a person | OwnPages |
+| `set_letter_language` | Change | `Public` | only a person | OwnPages |
+| `list_answers` | Reads | `CanSomewhere(PeopleView)` | only a person | OwnPages |
 | `set_we_miss_you` | Change | `SignedIn` | only a person | OwnPages |
 | `get_person_consents` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `set_person_consents` | Change | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |

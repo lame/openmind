@@ -14,10 +14,10 @@ use openmind_core::card_account::AccountState;
 use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
-    Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
-    Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass,
-    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
+    ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, AutoEmail, Booking, Campaign,
+    ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole,
+    Discount, Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order,
+    Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
     SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
 };
 use openmind_core::locale::Locale;
@@ -609,6 +609,10 @@ pub enum DomainEvent {
         occasion: Occasion,
         is_on: bool,
     },
+    /// Someone answered to one that they got.
+    AutoEmailAnswered {
+        email: Id<AutoEmail>,
+    },
     /// What they said to marketing email, and how we know.
     ConsentChanged {
         person: Id<Person>,
@@ -737,6 +741,7 @@ impl DomainEvent {
             task task: TaskChanged;
             post post: PostChanged;
             campaign campaign: CampaignChanged;
+            auto_email email: AutoEmailAnswered;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged

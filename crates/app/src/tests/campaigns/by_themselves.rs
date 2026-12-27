@@ -8,11 +8,13 @@ use openmind_contract::auto_emails::{
     TurnAutoEmail,
 };
 use openmind_contract::consents::{PauseWeMissYou, SetWeMissYou};
-use openmind_core::auto_email::Occasion;
+use openmind_core::auto_email::{AutoOffer, Occasion};
 use openmind_ports::database::SqlValue;
 
 use super::*;
 use crate::marketing::auto_emails::ListAutoEmails;
+
+mod letters;
 
 const IDA: u8 = 9;
 const JON: u8 = 10;
@@ -31,8 +33,9 @@ fn studio() -> Office {
          INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
          SELECT 'cnt_' || substr(person_id, 5), person_id, 'email', lower(given_name) || '@example.com', 1
          FROM people WHERE family_name = 'Fox';
-         INSERT INTO products VALUES ('prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'pack', '{}',
-           '{"kind":"pack","valid":{"starts":"purchase","lasts":{"type":"days","count":90}}}', 'none', NULL, NULL, 1, 1, NULL);
+         INSERT INTO products VALUES ('prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'pack',
+           '{"en":{"name":"One class"},"es":{"name":"Una clase"}}',
+           '{"type":"pack","uses":1,"valid":{"starts":"purchase","lasts":{"type":"days","count":90}}}', 'none', NULL, NULL, 1, 1, NULL);
          INSERT INTO referral_offers VALUES ('mer_00000000010000000000000000', 1, 'percent', 1000, 1000, 1);"#,
     );
     office
@@ -53,6 +56,10 @@ const PASS: &str = r"INSERT INTO entitlements
   SELECT printf('pas_2%05d%020d', ?1, 1), 'per_' || printf('%010x', ?1) || '0000000000000000',
     'prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'courtesy', NULL, 4, 0,
     date(?3, '-60 days'), date(?3, ?2 || ' days'), 'active', 0";
+
+fn gift() -> AutoOffer {
+    AutoOffer::FreeClass { product_id: id(1) }
+}
 
 impl Office {
     fn puts(&self, sql: &'static str, person: u8, days: i64) {
@@ -106,6 +113,21 @@ impl Office {
             number: now.number,
             link: link.map(str::to_owned),
             letters: now.letters,
+            offer: now.offer,
+            version: now.version,
+        };
+        self.act(BO, &change)
+    }
+
+    fn offers_with(&self, occasion: Occasion, offer: Option<AutoOffer>) -> Outcome {
+        let now = self.by_themselves(occasion);
+        let change = ChangeAutoEmail {
+            studio_id: id(1),
+            occasion,
+            number: now.number,
+            link: None,
+            letters: now.letters,
+            offer,
             version: now.version,
         };
         self.act(BO, &change)
@@ -113,6 +135,7 @@ impl Office {
 
     fn turns_all_on(&self) {
         assert!(self.changes_letter(Occasion::Review, Some(REVIEW)).is_ok());
+        assert!(self.offers_with(Occasion::FreeClass, Some(gift())).is_ok());
         for occasion in Occasion::ALL {
             assert!(self.turns(ANA, occasion, true).is_ok(), "{occasion:?}");
         }
@@ -228,8 +251,9 @@ fn it_says_what_is_left_why_it_came_and_how_to_stop_it() {
     };
     let (eve, hal) = (to("eve"), to("hal"));
     let stop = token(hal);
+    let page = letters::page_of(&mail, "hal");
     let wanted = format!(
-        "Hola, Hal:\n\nUn recordatorio corto: en tu pase todavía tienes 4 visitas, y su último día es el martes 12 de enero.\n\nSi no puedes venir antes, habla con nosotros.\n\nReservar una clase: https://studio.example/\n\n--\nX\n1 Pier Road\nNewport RI 02840\nUS\n\nRecibes este correo porque eres cliente de Harbour Yoga.\nDejar de recibir estos correos, y también novedades y ofertas: https://studio.example/stop/{stop}\n"
+        "In English: https://studio.example/hello/{page}\n\nHola, Hal:\n\nUn recordatorio corto: en tu pase todavía tienes 4 visitas, y su último día es el martes 12 de enero.\n\nSi no puedes venir antes, habla con nosotros.\n\nReservar una clase: https://studio.example/\n\n--\nX\n1 Pier Road\nNewport RI 02840\nUS\n\nRecibes este correo porque eres cliente de Harbour Yoga.\nDejar de recibir estos correos, y también novedades y ofertas: https://studio.example/stop/{stop}\n"
     );
     assert_eq!(hal.text, wanted);
     let stop = token(eve);
@@ -461,6 +485,8 @@ fn only_who_approves_turns_one_on_and_only_when_it_can_go_out() {
     );
     let review = office.turns(ANA, Occasion::Review, true);
     assert_eq!(wrong_fields(review), ["link"]);
+    let free = office.turns(ANA, Occasion::FreeClass, true);
+    assert_eq!(wrong_fields(free), ["offer"]);
     office.studio.script("DELETE FROM referral_offers");
     let friend = office.turns(ANA, Occasion::BringFriend, true);
     assert_eq!(wrong_fields(friend), ["occasion"]);
@@ -481,6 +507,7 @@ fn an_email_promises_only_what_is_known() {
         subject: "Until {last_day}".to_owned(),
         text: "Hi {name}".to_owned(),
         button: "Book".to_owned(),
+        answers: Vec::new(),
     };
     let change = |occasion, number| ChangeAutoEmail {
         studio_id: id(1),
@@ -488,6 +515,7 @@ fn an_email_promises_only_what_is_known() {
         number,
         link: None,
         letters: BTreeMap::from([("en".to_owned(), letter.clone())]),
+        offer: None,
         version: 0,
     };
     let first = office.act(BO, &change(Occasion::FirstVisit, 90));

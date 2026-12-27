@@ -2,11 +2,14 @@
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use openmind_contract::auto_emails::AutoLetter;
 use openmind_core::auto_email::{
-    AskedOn, LAST_DAY, LATELY, LastPass, Occasion, VISITS_LEFT, days_from, due, good_time, is_due,
-    once_key,
+    AskedOn, AutoOffer, LAST_DAY, LATELY, LastPass, Occasion, VISITS_LEFT, days_from, due,
+    good_time, is_due, once_key, page_token,
 };
-use openmind_core::campaign::{DeliveryState, for_person, in_language, may_hand_over_again};
+use openmind_core::campaign::{
+    DeliveryState, for_person, in_language, is_same_tongue, may_hand_over_again,
+};
 use openmind_core::consent::Agreed;
 use openmind_core::id::{AutoEmail, Id, Merchant, Studio};
 use openmind_core::locale::Locale;
@@ -24,15 +27,18 @@ use openmind_ports::repos::auto_emails::{
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::service::{IdempotencyKey, Written};
 
-use super::auto_emails::rewards_friends;
+use super::auto_emails::{rewards_friends, still_gives};
 use super::sending::{STOP_AT_ONCE, STOP_PAGE, became, ending_of, work};
 use crate::action::Ask;
+use crate::company::languages;
 use crate::effects::{Outside, wait};
 use crate::telling::dates;
 use crate::words::{self, WhyAnEmail};
 
 /// Where someone pauses only the emails that ask them to come back.
 pub const PAUSE_PAGE: &str = "/pause/";
+/// Where someone answers, takes what is offered or chooses another language.
+const LETTER_PAGE: &str = "/hello/";
 /// Long enough for one that did not get through in the evening to go out the next morning.
 const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(30);
 
@@ -92,7 +98,7 @@ pub(super) fn near(
         let days = window(*one, asking.asked);
         match one.0 {
             Occasion::FirstVisit => near.first = Some(wider(near.first, days)),
-            Occasion::StayedAway => near.last = Some(wider(near.last, days)),
+            Occasion::StayedAway | Occasion::FreeClass => near.last = Some(wider(near.last, days)),
             Occasion::PassEndsSoon | Occasion::PassEndsLast => {
                 near.pass_ends = Some(wider(near.pass_ends, days));
             }
@@ -129,7 +135,12 @@ fn studios_that_write(
                 && row.studio == studio.id
                 && (friends || row.occasion != Occasion::BringFriend)
         });
-        let turned_on: Vec<_> = own.map(|row| (row.occasion, row.number)).collect();
+        let mut turned_on = Vec::new();
+        for row in own {
+            if still_gives(row, repos)? {
+                turned_on.push((row.occasion, row.number));
+            }
+        }
         if !turned_on.is_empty() {
             found.push(Writes {
                 studio: studio.id,
@@ -307,15 +318,42 @@ fn is_same(one: &AutoEmailToOne, client: &NearClient) -> bool {
     one.pass.is_none() || one.pass.as_ref() == pass
 }
 
-fn button(setting: &AutoEmailRow, origin: &str) -> String {
+fn button(setting: &AutoEmailRow, origin: &str, page: &str) -> String {
     match setting.occasion {
         Occasion::FirstVisit
         | Occasion::StayedAway
         | Occasion::PassEndsSoon
         | Occasion::PassEndsLast => format!("{origin}/"),
+        Occasion::FreeClass => page.to_owned(),
         Occasion::BringFriend => format!("{origin}/account"),
         Occasion::Review => setting.link.clone().unwrap_or_default(),
     }
+}
+
+/// In which languages that the company speaks the same email could be, for the line above it.
+fn others(
+    setting: &AutoEmailRow,
+    language: &Locale,
+    repos: &dyn Repos,
+) -> Result<Vec<Locale>, DbFault> {
+    let mut found = languages(repos)?;
+    let is_written = |one: &Locale| setting.letters.keys().any(|name| is_same_tongue(name, one));
+    found.retain(|one| !is_same_tongue(language.as_str(), one) && is_written(one));
+    Ok(found)
+}
+
+/// What the page behind it is for, besides the button.
+fn more(letter: &AutoLetter, offer: Option<&AutoOffer>, language: &Locale, page: &str) -> String {
+    let days = match offer {
+        Some(AutoOffer::MoreDays { days }) => Some(*days),
+        Some(AutoOffer::FreeClass { .. }) | None => None,
+    };
+    let asks = (!letter.answers.is_empty()).then(|| words::answer_here(language));
+    let gives = days.map(|days| words::more_days_here(language, days));
+    let lines = asks.map(str::to_owned).into_iter().chain(gives);
+    lines.fold(String::new(), |all, line| {
+        format!("{all}{line}: {page}\n\n")
+    })
 }
 
 fn fill(text: &str, given_name: &str, pass: Option<&LastPass>, language: &Locale) -> String {
@@ -358,16 +396,21 @@ fn message(
     let why = WhyAnEmail {
         agreed: occasion.needs_a_yes(),
         stop: &format!("{origin}{STOP_PAGE}{token}"),
-        pause: (occasion == Occasion::StayedAway).then_some(pause.as_str()),
+        pause: occasion.misses_them().then_some(pause.as_str()),
     };
     let end = words::end_of_marketing(&language, &ending, &why);
     let pass = now.client.facts.pass.as_ref();
     let filled = |text: &str| fill(text, &name.given, pass, &language);
-    let (text, link) = (filled(&letter.text), button(&now.setting, origin));
+    let page = page_token(&outside.secrets.root, &now.one.id);
+    let page = format!("{origin}{LETTER_PAGE}{page}");
+    let others = others(&now.setting, &language, repos)?;
+    let top = words::in_another_language(&others, &page);
+    let more = more(letter, now.setting.offer.as_ref(), &language, &page);
+    let (text, link) = (filled(&letter.text), button(&now.setting, origin, &page));
     Ok(Some(MarketingMessage {
         to: mailbox.email,
         subject: filled(&letter.subject),
-        text: format!("{text}\n\n{}: {link}\n\n{end}", letter.button),
+        text: format!("{top}{text}\n\n{}: {link}\n\n{more}{end}", letter.button),
         stop_at: format!("{origin}{STOP_AT_ONCE}{token}"),
         once: IdempotencyKey(now.one.id.to_string()),
         agreed,
@@ -401,10 +444,11 @@ fn next(
         still(one, repos, now)?
     };
     let zone = still.as_ref().map(|now| now.zone.clone());
+    let offer = still.as_ref().and_then(|now| now.setting.offer.clone());
     let message = still.map(|now| message(&now, repos, outside)).transpose()?;
     let message = message.flatten().zip(zone);
     match (&message, first) {
-        (Some(_), _) => repos.auto_emails().hand_over(id, now)?,
+        (Some(_), _) => repos.auto_emails().hand_over(id, offer.as_ref(), now)?,
         (None, None) => repos.auto_emails().drop_it(id)?,
         // It may have arrived, so it counts as one they had.
         (None, Some(_)) => repos.auto_emails().settle(id, DeliveryState::Failed, now)?,

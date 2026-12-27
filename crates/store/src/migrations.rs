@@ -227,6 +227,10 @@ pub const ALL: &[Migration] = &[
         name: "auto_emails",
         sql: include_str!("../migrations/0092_auto_emails.sql"),
     },
+    Migration {
+        name: "auto_email_answers",
+        sql: include_str!("../migrations/0093_auto_email_answers.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "

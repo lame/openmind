@@ -4,6 +4,8 @@ use openmind_contract::company::{ChangeCompany, CompanyChanged, CompanyInfo, Mer
 use openmind_contract::instance::{API, Brand, Instance};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::locale::Locale;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Company, DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -11,6 +13,18 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME, is_color};
 use crate::sign_in::offered;
+
+/// What the company speaks: its own language first, then those of its other studios.
+pub fn languages(repos: &dyn Repos) -> Result<Vec<Locale>, DbFault> {
+    let Some(company) = repos.company().get()? else {
+        return Ok(Vec::new());
+    };
+    let own = company.default_locale;
+    let mut others = repos.company().studio_locales()?;
+    others.retain(|locale| *locale != own);
+    others.insert(0, own);
+    Ok(others)
+}
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -38,13 +52,10 @@ impl Query for GetInstance {
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Instance, Stop> {
         let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
-        let others = repos.company().studio_locales()?;
-        let others = others
-            .iter()
-            .filter(|locale| **locale != company.default_locale);
+        let languages = languages(repos)?;
         Ok(Instance {
-            languages: std::iter::once(&company.default_locale)
-                .chain(others)
+            languages: languages
+                .iter()
                 .map(|locale| locale.as_str().to_owned())
                 .collect(),
             sign_in_with: offered(repos)?,

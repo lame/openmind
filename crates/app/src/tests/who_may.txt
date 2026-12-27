@@ -131,6 +131,7 @@ agents: with ReadStudio
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
 agents: never
+  list_answers
   set_person_consents
   pay_sale *
   drop_sale *
@@ -548,6 +549,10 @@ agents: never
   get_site_sign_in_asked
   stop_marketing *
   pause_we_miss_you *
+  look_at_letter *
+  answer_letter *
+  take_letter_offer *
+  set_letter_language *
   note_version_seen
   note_goal_reached
 

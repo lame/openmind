@@ -10,7 +10,10 @@ use openmind_contract::appointments::{
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
-use openmind_contract::auto_emails::{ChangeAutoEmail, CountAutoEmail, TurnAutoEmail};
+use openmind_contract::auto_emails::{
+    AnswerLetter, ChangeAutoEmail, CountAutoEmail, ListAnswers, LookAtLetter, SetLetterLanguage,
+    TakeOffer, TurnAutoEmail,
+};
 use openmind_contract::board::{
     ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
     ListClosedTasks, MoveTask, SetUpBoard,
@@ -498,6 +501,11 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.command::<SetMyConsents>();
     visitor.command::<StopMarketing>();
     visitor.command::<PauseWeMissYou>();
+    visitor.query::<LookAtLetter>();
+    visitor.command::<AnswerLetter>();
+    visitor.command::<TakeOffer>();
+    visitor.command::<SetLetterLanguage>();
+    visitor.query::<ListAnswers>();
     visitor.command::<SetWeMissYou>();
     visitor.query::<GetPersonConsents>();
     visitor.command::<SetPersonConsents>();

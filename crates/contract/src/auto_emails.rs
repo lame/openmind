@@ -2,8 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use openmind_core::auto_email::Occasion;
-use openmind_core::id::{Id, Studio};
+use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_core::auto_email::{AutoOffer, Occasion};
+use openmind_core::id::{Id, Person, Product, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +23,11 @@ pub struct AutoLetter {
     /// What stands before the link, such as "Book a class".
     #[schemars(length(min = 1, max = 60))]
     pub button: String,
+    /// What its reader can answer with one tap, such as "I have been busy". Only for an email after a
+    /// first visit or after a while, with as many in each language, in the same order.
+    #[serde(default)]
+    #[schemars(length(max = 8))]
+    pub answers: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -30,6 +37,16 @@ pub struct AutoEmails {
     /// Whether this instance has an email service that takes marketing. Without one, none can be
     /// turned on.
     pub can_send: bool,
+    /// What each studio can give away with an email after a long time.
+    pub gifts: Vec<AutoGift>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AutoGift {
+    pub studio_id: Id<Studio>,
+    pub product_id: Id<Product>,
+    /// By language.
+    pub name: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -48,8 +65,14 @@ pub struct AutoEmailInfo {
     pub link: Option<String>,
     /// By language, such as `en` or `es-US`.
     pub letters: BTreeMap<String, AutoLetter>,
+    /// What its reader can take on the page behind it.
+    pub offer: Option<AutoOffer>,
     /// In the last 30 days.
     pub sent: u32,
+    /// How many took what it offers, in the last 90 days.
+    pub taken: u32,
+    /// In the last 90 days, the most frequent first.
+    pub answered: Vec<AnswerCount>,
     /// 0 for one that was never changed.
     pub version: u32,
 }
@@ -59,6 +82,12 @@ pub struct AutoEmailInfo {
 pub struct CountAutoEmail {
     pub studio_id: Id<Studio>,
     pub occasion: Occasion,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AnswerCount {
+    pub answer: String,
+    pub count: u32,
 }
 
 /// About how many would have got it in the last 30 days, with its number as saved.
@@ -81,6 +110,10 @@ pub struct ChangeAutoEmail {
     #[serde(default)]
     pub link: Option<String>,
     pub letters: BTreeMap<String, AutoLetter>,
+    /// A free class only for an email after a long time, and needed there. More days only for one
+    /// about a pass.
+    #[serde(default)]
+    pub offer: Option<AutoOffer>,
     pub version: u32,
 }
 
@@ -91,4 +124,98 @@ pub struct TurnAutoEmail {
     pub occasion: Occasion,
     pub is_on: bool,
     pub version: u32,
+}
+
+/// The page behind one email. It opens without signing in, so it has no name on it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LookAtLetter {
+    /// From the link in the email.
+    pub token: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LetterPage {
+    pub studio_name: String,
+    pub occasion: Occasion,
+    /// In which language the studio writes to them now.
+    pub language: String,
+    /// And in which it could.
+    pub languages: Vec<String>,
+    /// To choose from, in that language. Empty when it asks nothing, or not any more.
+    pub answers: Vec<String>,
+    pub is_answered: bool,
+    pub offer: Option<LetterOffer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LetterOffer {
+    pub gives: LetterGives,
+    pub is_taken: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum LetterGives {
+    FreeClass {
+        /// What it is called, by language.
+        name: BTreeMap<String, String>,
+        /// The last day to take it.
+        #[schemars(with = "String")]
+        until: Date,
+    },
+    MoreDays {
+        days: u16,
+        /// The last day of the pass now, with those days if they were taken.
+        #[schemars(with = "String")]
+        ends_on: Date,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AnswerLetter {
+    pub token: String,
+    /// One of those the page shows, word for word.
+    pub answer: String,
+    /// Whatever they want to add.
+    #[serde(default)]
+    #[schemars(length(max = 1_000))]
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TakeOffer {
+    pub token: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetLetterLanguage {
+    pub token: String,
+    /// One of those the page shows.
+    pub language: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListAnswers {
+    pub person_id: Id<Person>,
+}
+
+/// What a client answered to emails, the latest first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Answers {
+    pub items: Vec<AnswerInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AnswerInfo {
+    pub occasion: Occasion,
+    /// In the language of the company.
+    pub answer: String,
+    pub note: Option<String>,
+    #[schemars(with = "String")]
+    pub at: Timestamp,
 }

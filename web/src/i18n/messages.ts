@@ -14,6 +14,7 @@ import { groupsPage } from './texts/groups.ts';
 import { flagsPage } from './texts/flags.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { imports } from './texts/import.ts';
+import { letterPage } from './texts/letter.ts';
 import { marketing } from './texts/marketing.ts';
 import { options } from './texts/options.ts';
 import { problems, wrongFields } from './texts/problems.ts';
@@ -63,6 +64,7 @@ const inOne = (language: AppLanguage) => ({
   marketingPage: marketing[language],
   emailsPage: emailsPage[language],
   autoEmailsPage: autoEmailsPage[language],
+  letterPage: letterPage[language],
   groupsPage: groupsPage[language],
   feedsPage: feedsPage[language],
   codesPage: codesPage[language],

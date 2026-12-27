@@ -749,6 +749,16 @@ const pause = createRoute({
   },
 });
 
+const Letter = lazyRouteComponent(() => import('../features/letter/letter-page.tsx'), 'LetterPage');
+/** And the one in an email that sent itself: to answer, to take what it offers, or for the language. */
+const letter = createRoute({
+  getParentRoute: () => root,
+  path: '/hello/$token',
+  component: function LetterRoute() {
+    return <Letter token={letter.useParams().token} />;
+  },
+});
+
 const setUp = createRoute({
   getParentRoute: () => root,
   path: '/set-up',
@@ -859,6 +869,7 @@ const routeTree = root.addChildren([
   marketing.addChildren(marketingParts),
   stop,
   pause,
+  letter,
   setUp,
   signIn,
   signInReturn,
