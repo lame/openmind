@@ -1,8 +1,10 @@
 /** Spreadsheets run a cell that begins with one of these. */
 const RUNS = /^[=+\-@\t\r]/;
+/** Such as "-10.50", which has to stay a number. */
+const AMOUNT = /^-\d+(\.\d+)?$/;
 
 function cell(text: string): string {
-  const tame = RUNS.test(text) ? `'${text}` : text;
+  const tame = RUNS.test(text) && !AMOUNT.test(text) ? `'${text}` : text;
   return /[",;\r\n]/.test(tame) ? `"${tame.replaceAll('"', '""')}"` : tame;
 }
 

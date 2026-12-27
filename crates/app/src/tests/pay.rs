@@ -144,6 +144,7 @@ impl Office {
             people: vec![PayToRelease {
                 person_id: id(BO),
                 total: cents(total),
+                to_pay: self.bos(day).sum.to_pay,
             }],
         };
         self.act(by, &release)
@@ -302,7 +303,7 @@ fn the_rest_after_a_deposit_counts_once_it_is_paid() {
         amounts(&office.bos(TUESDAY))
     };
     assert_eq!(turns("paid"), [4_500]);
-    assert_eq!(turns("refunded"), [1_500]);
+    assert_eq!(turns("void"), [1_500]);
 }
 
 #[test]
@@ -493,7 +494,7 @@ fn what_was_paid_too_much_is_taken_off_until_nothing_is_left() {
     let (mut office, _) = changed_later();
     done(office.releases(ANA, NEXT, -1_000));
     let sum = office.bos(NEXT).sum;
-    assert_eq!(sum.state, PayState::Paid, "there is nothing to pay");
+    assert_eq!(sum.state, PayState::Nothing);
     let paid = office.marks(&sum, Some((NEXT, PaidHow::Bank)));
     refused(paid, ProblemCode::WrongMoment);
     let after = Date::constant(2027, 1, 12);
@@ -690,4 +691,166 @@ fn many_statements_come_page_by_page() {
     let rest: MyPay = read(office.asked::<GetMyPay>(BO, &before));
     assert_eq!((rest.items.len(), rest.older), (2, None));
     assert_eq!(rest.items[1].from, MONDAY);
+}
+
+/// Cy keeps the books and was given something himself. Ana released it.
+fn cys_own() -> (Office, PaySum) {
+    let office = Office::pays();
+    let extra = AddPayExtra {
+        person_id: id(CY),
+        day: TUESDAY,
+        amount: cents(5_000),
+        ..AddPayExtra::example()
+    };
+    done(office.act(ANA, &extra));
+    let release = ReleasePay {
+        studio_id: id(HERE),
+        day: TUESDAY,
+        people: vec![PayToRelease {
+            person_id: id(CY),
+            total: cents(5_000),
+            to_pay: cents(5_000),
+        }],
+    };
+    refused(office.act(CY, &release), ProblemCode::NotAllowed);
+    done(office.act(ANA, &release));
+    let sum = office.owed().items.remove(0);
+    (office, sum)
+}
+
+#[test]
+fn nobody_marks_their_own_statement() {
+    let (office, sum) = cys_own();
+    let paid = Some(PayPaid {
+        on: NEXT,
+        how: PaidHow::Bank,
+    });
+    let mark = |paid| MarkPayPaid {
+        studio_id: id(HERE),
+        statement_ids: sum.statement_id.iter().cloned().collect(),
+        paid,
+    };
+    refused(office.act(CY, &mark(paid.clone())), ProblemCode::NotAllowed);
+    done(office.act(ANA, &mark(paid)));
+    refused(office.act(CY, &mark(None)), ProblemCode::NotAllowed);
+}
+
+#[test]
+fn the_last_day_of_the_calendar_has_an_end_too() {
+    let office = Office::pays();
+    let salary = PayTerms::Salary {
+        yearly: cents(5_200_000),
+    };
+    done(office.act(ANA, &agreed(salary)));
+    let owed: PeriodPay = read(office.week(ANA, "&day=9999-12-31"));
+    assert_eq!(owed.items[0].gaps, [PayGap::NotOver]);
+}
+
+#[test]
+fn whoever_left_still_gets_paid() {
+    let office = Office::pays();
+    office.gave(1, "2026-12-29", &["attended"]);
+    office.studio.script(
+        "UPDATE role_grants SET revoked_at = 1 WHERE person_id = 'per_00000000020000000000000000'",
+    );
+    assert!(shown(&office).is_empty(), "and is still listed");
+    done(office.act(ANA, &agreed(flat(5_000))));
+    done(office.releases(ANA, TUESDAY, 5_000));
+}
+
+#[test]
+fn what_is_missing_in_a_released_week_is_named_and_holds_nothing_up() {
+    let mut office = Office::pays();
+    office.gave(1, "2026-12-29", &["attended"]);
+    let hourly = PayTerms::Hourly { rate: cents(2_000) };
+    for terms in [flat(5_000), hourly] {
+        done(office.act(ANA, &agreed(terms)));
+    }
+    done(office.releases(ANA, TUESDAY, 5_000));
+    office.wrote("2026-12-31", "2026-12-28", "sent");
+    office.a_week_later();
+    let monday = Date::constant(2026, 12, 28);
+    let late = [PayGap::HoursNotApproved { monday }];
+    let sum = office.owed().items.remove(0);
+    assert_eq!((sum.state, &sum.late[..]), (PayState::Open, &late[..]));
+    office.gave(2, "2027-01-05", &["attended"]);
+    let sum = office.owed().items.remove(0);
+    assert_eq!((sum.state, &sum.late[..]), (PayState::Ready, &late[..]));
+    assert_eq!(sum.gaps, []);
+}
+
+#[test]
+fn a_statement_stays_in_sight_when_the_pay_period_changes() {
+    let (office, sum) = released();
+    office.studio.script("UPDATE pay_periods SET weeks = 2");
+    let owed: PeriodPay = read(office.week(ANA, "&day=2027-02-10"));
+    assert_eq!(owed.others.len(), 1, "it is not paid");
+    done(office.marks(&sum, Some((NEXT, PaidHow::Bank))));
+    let owed: PeriodPay = read(office.week(ANA, "&day=2027-02-10"));
+    assert_eq!(owed.others, []);
+    let owed: PeriodPay = read(office.week(ANA, "&day=2026-12-29"));
+    assert_eq!((owed.items.len(), owed.others.len()), (0, 1));
+    let address = format!(
+        "studio_id={}&person_id={}&day=2026-12-29&statement_id={}",
+        id::<StudioKind>(HERE),
+        id::<Person>(BO),
+        sum.statement_id.unwrap()
+    );
+    let detail: PayDetail = read(office.asked::<GetPayStatement>(ANA, &address));
+    assert_eq!((detail.lines.len(), detail.sum.state), (1, PayState::Paid));
+}
+
+#[test]
+fn a_period_that_everyone_was_left_out_of_is_named() {
+    let mut office = Office::pays();
+    office.gave(1, "2026-12-29", &["attended"]);
+    done(office.act(ANA, &agreed(flat(5_000))));
+    office.gave(2, "2027-01-05", &["attended"]);
+    office.a_week_later();
+    done(office.releases(ANA, NEXT, 5_000));
+    let left: Vec<_> = office
+        .owed()
+        .left_behind
+        .iter()
+        .map(|one| one.from)
+        .collect();
+    assert_eq!(left, [Date::constant(2026, 12, 28)]);
+}
+
+#[test]
+fn someone_without_work_has_an_empty_statement_and_a_stranger_has_none() {
+    let office = Office::pays();
+    let empty = office.bos(TUESDAY);
+    assert_eq!((empty.sum.state, empty.lines.len()), (PayState::Nothing, 0));
+    assert_eq!(office.owed().items, []);
+    let stranger = format!(
+        "studio_id={}&person_id={}&day=2026-12-29",
+        id::<StudioKind>(HERE),
+        id::<Person>(77)
+    );
+    refused(
+        office.asked::<GetPayStatement>(ANA, &stranger),
+        ProblemCode::NotFound,
+    );
+}
+
+/// What was paid too much before is taken off, and that can change after someone looked.
+#[test]
+fn a_statement_that_pays_less_than_it_did_is_not_released() {
+    let (mut office, _) = changed_later();
+    let far = Date::constant(2027, 1, 12);
+    done(office.adds_extra(far, 2_500));
+    office.a_week_later();
+    let seen = office.bos(far).sum;
+    done(office.releases(ANA, NEXT, -1_000));
+    let release = ReleasePay {
+        studio_id: id(HERE),
+        day: far,
+        people: vec![PayToRelease {
+            person_id: id(BO),
+            total: seen.total,
+            to_pay: seen.to_pay,
+        }],
+    };
+    refused(office.act(ANA, &release), ProblemCode::ChangedMeanwhile);
 }

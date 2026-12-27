@@ -71,13 +71,14 @@ fn ready(one: &PayToRelease, days: Days, work: &Work, ask: &Ask<'_>) -> Result<R
         return Err(ProblemCode::WrongMoment.into());
     }
     let made = work.draft(person)?;
-    if made.total != one.total || made.lines.is_empty() {
+    let carried = work.balance(person);
+    let pays = to_pay(made.total, carried)?;
+    if (made.total, pays) != (one.total, one.to_pay) || made.lines.is_empty() {
         return Err(ProblemCode::ChangedMeanwhile.into());
     }
     if !made.gaps.is_empty() {
         return Err(ProblemCode::WrongMoment.into());
     }
-    let carried = work.balance(person);
     let row = StatementRow {
         id: ask.new_id()?,
         person: person.clone(),
@@ -86,7 +87,7 @@ fn ready(one: &PayToRelease, days: Days, work: &Work, ask: &Ask<'_>) -> Result<R
         until: days.1,
         total: made.total,
         carried,
-        to_pay: to_pay(made.total, carried)?,
+        to_pay: pays,
         paid: None,
     };
     Ok(Ready {
@@ -136,6 +137,7 @@ impl Command for ReleasePay {
             people: vec![PayToRelease {
                 person_id: Id::example(1),
                 total: Cents::from(12_500),
+                to_pay: Cents::from(12_500),
             }],
         }
     }
@@ -227,6 +229,7 @@ impl Command for MarkPayPaid {
             let row = repos.pay().statement(id)?;
             let row = row.filter(|row| row.studio == self.studio_id);
             let row = row.ok_or(ProblemCode::NotFound)?;
+            check_may_change(&self.studio_id, &row.person, ask)?;
             let mut form = Form::default();
             let is_day = |on| row.from <= on && on <= today;
             form.check("paid", paid.is_none_or(|paid| is_day(paid.on)));

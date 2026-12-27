@@ -24,14 +24,16 @@ type Detail = Schemas['PayDetail'];
 export function OneStatement({
   day,
   personId,
+  statementId,
   ...around
-}: Around & { day: string; personId: string }) {
+}: Around & { day: string; personId: string; statementId: string | null }) {
   const { studioId } = around;
   const texts = useMessages().staffPayPage;
   const reading = useRead('/api/v1/pay/statement', {
     studio_id: studioId,
     person_id: personId,
     day,
+    statement_id: statementId,
   });
   return (
     <>
@@ -59,6 +61,12 @@ function Whole({ detail, ...around }: Around & { detail: Detail }) {
       {sum.held_because != null && <Note>{texts.held(sum.held_because)}</Note>}
       {sum.gaps.length > 0 && (
         <Gaps gaps={sum.gaps} studioId={around.studioId} personId={sum.person_id} />
+      )}
+      {sum.late.length > 0 && (
+        <>
+          <Note>{texts.late}</Note>
+          <Gaps gaps={sum.late} studioId={around.studioId} personId={sum.person_id} />
+        </>
       )}
       <Lines
         lines={lines}
@@ -124,6 +132,8 @@ function Next({ studioId, zone, detail: { sum, currency, from } }: Around & { de
       );
     case 'released':
       return <MarkPaid {...facts} zone={zone} />;
+    case 'nothing':
+      return null;
     case 'paid':
       return (
         <ActButton

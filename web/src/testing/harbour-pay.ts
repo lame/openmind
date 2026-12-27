@@ -16,6 +16,7 @@ export const bo: Schemas['PaySum'] = {
   carried: 0,
   to_pay: 11_500,
   gaps: [],
+  late: [],
   held_because: null,
   paid: null,
   may_change: true,
@@ -81,6 +82,18 @@ export const period: Schemas['PeriodPay'] = {
   ...DAYS,
   currency: 'USD',
   items: [bo, cy],
+  others: [
+    {
+      statement_id: 'stm_9',
+      person_id: 'per_2',
+      person: 'Bo Lin',
+      from: '2026-12-14',
+      until: '2026-12-20',
+      to_pay: 4000,
+      paid: null,
+      may_change: true,
+    },
+  ],
   left_behind: [{ person_id: 'per_3', person: 'Cy Fox', from: '2026-12-21', until: '2027-01-03' }],
 };
 

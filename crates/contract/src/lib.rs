@@ -52,6 +52,7 @@ pub mod sign_in;
 pub mod site_sessions;
 pub mod sites;
 pub mod standing;
+pub mod substitutes;
 pub mod tags;
 pub mod team;
 pub mod telling;

@@ -16,6 +16,8 @@ export interface PayPlace {
   readonly day?: string | undefined;
   /** Whose statement is open. */
   readonly person?: string | undefined;
+  /** One that was released, where the pay period had other days then. */
+  readonly statement?: string | undefined;
 }
 
 /** Without what is not said, so that the address does not name it. */
@@ -33,6 +35,7 @@ export function readPayPlace(search: Record<string, unknown>): PayPlace {
     view: VIEWS.find((one) => one === search['view']),
     day: day !== undefined && isDay(day) ? day : undefined,
     person: text('person'),
+    statement: text('statement'),
   });
 }
 

@@ -72,6 +72,8 @@ pub trait PayRepo {
 
     /// The classes and private sessions that people gave, as they are known at this time.
     fn taught(&self, asked: WorkAsked<'_>, now: Timestamp) -> Result<Vec<Of<Taught>>, DbFault>;
+    /// Everyone who gave a class, wrote time down or got an extra since this day.
+    fn who_worked(&self, studio: &Id<Studio>, since: Date) -> Result<Vec<Id<Person>>, DbFault>;
     /// Without those that were taken away.
     fn extras(&self, asked: WorkAsked<'_>) -> Result<Vec<Of<Extra>>, DbFault>;
     fn add_extra(
@@ -80,13 +82,13 @@ pub trait PayRepo {
         extra: &Of<Extra>,
         done: Done<'_>,
     ) -> Result<(), DbFault>;
-    /// Whose it was. `None`: it is not there any more, or never was in this studio.
+    /// What it was. `None`: it is not there any more, or never was in this studio.
     fn remove_extra(
         &self,
         studio: &Id<Studio>,
         extra: &Id<PayExtra>,
         done: Done<'_>,
-    ) -> Result<Option<Id<Person>>, DbFault>;
+    ) -> Result<Option<Of<Extra>>, DbFault>;
 
     /// Why the statements of a period wait.
     fn holds(&self, studio: &Id<Studio>, from: Date) -> Result<Vec<Of<String>>, DbFault>;
@@ -99,6 +101,12 @@ pub trait PayRepo {
         studio: &Id<Studio>,
         person: Option<&Id<Person>>,
         since: Date,
+    ) -> Result<Vec<StatementRow>, DbFault>;
+    /// Those of other days that are not paid yet, or that share days with these.
+    fn other_statements(
+        &self,
+        studio: &Id<Studio>,
+        days: (Date, Date),
     ) -> Result<Vec<StatementRow>, DbFault>;
     fn statement(&self, statement: &Id<PayStatement>) -> Result<Option<StatementRow>, DbFault>;
     /// In every studio, the newest first.

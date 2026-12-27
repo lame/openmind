@@ -55,7 +55,7 @@ function OfStudio({
   place,
   onGo,
 }: Facts & { studio: Schemas['StudioInfo']; view: View }) {
-  const { day, person } = place;
+  const { day, person, statement } = place;
   const around = {
     studioId: studio_id,
     zone: time_zone,
@@ -70,7 +70,7 @@ function OfStudio({
   return person === undefined || day === undefined ? (
     <Period {...around} day={day ?? null} />
   ) : (
-    <OneStatement {...around} day={day} personId={person} />
+    <OneStatement {...around} day={day} personId={person} statementId={statement ?? null} />
   );
 }
 

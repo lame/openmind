@@ -47,7 +47,7 @@ it('releases only what is ready, with the totals that were shown', async () => {
       input: {
         studio_id: 'stu_1',
         day: DAYS.from,
-        people: [{ person_id: 'per_2', total: 11_500 }],
+        people: [{ person_id: 'per_2', total: 11_500, to_pay: 11_500 }],
       },
     },
   ]);
@@ -60,7 +60,7 @@ it('marks everyone who was released as paid at once', async () => {
   ];
   const sent = open(
     '/staff-pay',
-    withPay({ '/api/v1/pay': { ...period, items }, '/api/v1/pay/mark-paid': {} }),
+    withPay({ '/api/v1/pay': { ...period, items, others: [] }, '/api/v1/pay/mark-paid': {} }),
   );
   await press('Mark all 2 as paid');
   expect(screen.getByRole('dialog').textContent).toContain('$125.00');
@@ -99,8 +99,8 @@ it('says where to set the pay period when there is none', async () => {
 
 it('changes nothing for someone who may only look', async () => {
   open('/staff-pay', withPay({}, ['pay.view']));
-  await screen.findByText('Bo Lin');
-  expect(screen.queryByRole('button', { name: /Release/ })).toBeNull();
+  await screen.findAllByText('Bo Lin');
+  expect(screen.queryByRole('button', { name: /Release|Mark|Add/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Download for payroll' })).toBeTruthy();
 });
 
@@ -267,4 +267,36 @@ it('shows people their own statements, and the older ones', async () => {
   await press('Older ones');
   await press('The newest');
   expect(await screen.findByRole('button', { name: 'Older ones' })).toBeTruthy();
+});
+
+it('keeps in sight what was released for other days, and marks it as paid', async () => {
+  const sent = open('/staff-pay', withPay({ '/api/v1/pay/mark-paid': {} }));
+  const other = await screen.findByRole('region', { name: 'Other statements' });
+  expect(other.textContent).toContain('Bo Lin · December 14, 2026 to December 20, 2026');
+  const link = within(other).getByRole('link').getAttribute('href');
+  expect(link).toContain('statement=stm_9');
+  await press('Mark as paid: Bo Lin');
+  await press('Mark as paid');
+  expect(sent).toMatchObject([{ input: { statement_ids: ['stm_9'] } }]);
+});
+
+it('adds an amount for someone who has nothing else', async () => {
+  const sent = open('/staff-pay', withPay({ '/api/v1/pay/extras/add': { pay_extra_id: 'ext_2' } }));
+  await press('Add an amount for someone');
+  const whom = await screen.findByLabelText('For whom');
+  // Nobody changes their own pay.
+  expect(whom.textContent).toBe('Bo Lin');
+  await type('What it is for', 'A bonus');
+  await type('Amount, USD', '100');
+  await press('Save');
+  expect(sent).toMatchObject([
+    { input: { person_id: 'per_2', day: DAYS.until, label: 'A bonus', amount: 10_000 } },
+  ]);
+});
+
+it('names what is missing from before, and still lets it be released', async () => {
+  open(ONE, withSum({ late: [{ type: 'hours_not_approved', monday: '2026-12-28' }] }));
+  await screen.findByText(/It holds nothing up/);
+  expect(screen.getByText(/The hours in the week of December 28, 2026/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Release: Bo Lin' })).toBeTruthy();
 });

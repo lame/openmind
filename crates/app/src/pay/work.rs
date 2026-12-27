@@ -7,7 +7,7 @@ use openmind_contract::pay::PaySum;
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::money::Cents;
 use openmind_core::pay::{Agreed, HoursOn, PayGap, PayState, Statement, Worked, statement};
-use openmind_core::time_card::{WeekState, after};
+use openmind_core::time_card::{PayPeriod, WeekState, after};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::pay::{Of, StatementRow, WorkAsked};
@@ -15,6 +15,7 @@ use openmind_ports::repos::pay::{Of, StatementRow, WorkAsked};
 use super::{LOOKS_BACK, may_change, name};
 use crate::action::{Ask, Stop};
 use crate::board::zone;
+use crate::cash::merchant_of;
 
 /// The first and the last day of a pay period.
 pub(super) type Days = (Date, Date);
@@ -33,6 +34,8 @@ pub(super) struct Work {
     balances: BTreeMap<Id<Person>, Cents>,
     holds: BTreeMap<Id<Person>, String>,
     released: Vec<StatementRow>,
+    /// Pay periods from this day on are looked at for what was left open. `None`: none are.
+    first_open: Option<Date>,
 }
 
 fn by_person<T>(all: Vec<Of<T>>) -> BTreeMap<Id<Person>, Vec<T>> {
@@ -54,6 +57,22 @@ fn span(released: &[StatementRow], days: Days) -> Days {
     })
 }
 
+/// Pay is worked out here since the studio keeps its books here and something was agreed.
+fn first_open(
+    studio: &Id<Studio>,
+    agreed: &BTreeMap<Id<Person>, Vec<Agreed>>,
+    since: Date,
+    repos: &dyn Repos,
+) -> Result<Option<Date>, Stop> {
+    let merchant = merchant_of(studio, repos)?;
+    let live = merchant.live_from.map(|at| merchant.zone.day(at));
+    let standing = agreed.values().flatten().filter(|one| one.stands());
+    let first = standing.map(|one| one.from).min();
+    Ok(live
+        .zip(first)
+        .map(|(live, first)| live.max(first).max(since)))
+}
+
 impl Work {
     /// `person` is `None` for everyone.
     pub fn load(
@@ -67,6 +86,13 @@ impl Work {
         let since = after(days.1, LOOKS_BACK.saturating_neg());
         let released = pay.statements(studio, person, since)?;
         let (from, until) = span(&released, days);
+        let agreed = by_person(pay.agreed(studio, person)?);
+        // Only the list of everyone names who was left behind.
+        let first_open = match person {
+            Some(_) => None,
+            None => first_open(studio, &agreed, since, repos)?,
+        };
+        let from = first_open.map_or(from, |first| from.min(first));
         let asked = WorkAsked {
             studio,
             person,
@@ -77,7 +103,8 @@ impl Work {
             studio: studio.clone(),
             days,
             today: zone(studio, repos)?.day(ask.now),
-            agreed: by_person(pay.agreed(studio, person)?),
+            agreed,
+            first_open,
             worked: BTreeMap::new(),
             balances: one_each(pay.balances(studio, person)?),
             holds: one_each(pay.holds(studio, days.0)?),
@@ -158,35 +185,29 @@ impl Work {
         self.holds.contains_key(person)
     }
 
-    /// `None`: nothing is owed and nothing is missing.
+    /// Also where nothing is owed.
     pub fn sum(
         &self,
         person: &Id<Person>,
         repos: &dyn Repos,
         ask: &Ask<'_>,
-    ) -> Result<Option<PaySum>, Stop> {
-        let sum = if let Some(row) = self.kept(person, self.days) {
-            of_kept(row)
-        } else {
-            let made = self.draft(person)?;
-            if made.lines.is_empty() && made.gaps.is_empty() {
-                return Ok(None);
-            }
-            self.of_draft(person, made)?
+    ) -> Result<PaySum, Stop> {
+        let sum = match self.kept(person, self.days) {
+            Some(row) => of_kept(row),
+            None => self.of_draft(person, self.draft(person)?)?,
         };
-        Ok(Some(PaySum {
-            person: name(person, repos)?,
-            may_change: may_change(&self.studio, person, ask)?,
-            ..sum
-        }))
+        named(sum, &self.studio, repos, ask)
     }
 
     fn of_draft(&self, person: &Id<Person>, made: Statement) -> Result<PaySum, DbFault> {
         let held = self.holds.get(person).cloned();
-        let state = match (&held, made.gaps.is_empty()) {
+        let has_lines = !made.lines.is_empty();
+        let is_missing = !(made.gaps.is_empty() && (made.late.is_empty() || has_lines));
+        let state = match (&held, is_missing) {
             (Some(_), _) => PayState::Held,
-            (None, true) => PayState::Ready,
-            (None, false) => PayState::Open,
+            (None, true) => PayState::Open,
+            (None, false) if has_lines => PayState::Ready,
+            (None, false) => PayState::Nothing,
         };
         let carried = self.balance(person);
         Ok(PaySum {
@@ -198,31 +219,52 @@ impl Work {
             carried,
             to_pay: to_pay(made.total, carried)?,
             gaps: made.gaps,
+            late: made.late,
             held_because: held,
             paid: None,
             may_change: false,
         })
     }
 
-    /// Pay periods before this one for which others got a statement, and this person did not although
-    /// something of those days is open.
-    pub fn left_behind(&self, person: &Id<Person>) -> Result<Vec<Days>, DbFault> {
-        let all = self.released.iter().map(|row| (row.from, row.until));
-        let before: BTreeSet<_> = all.filter(|(_, until)| *until < self.days.0).collect();
+    /// Pay periods before this one for which something is still open.
+    pub fn left_behind(&self, person: &Id<Person>, every: PayPeriod) -> Result<Vec<Days>, DbFault> {
         let mut found = Vec::new();
-        for days in before {
-            if self.kept(person, days).is_some() {
-                continue;
-            }
-            let made = self.owed(person, days)?;
-            let mut lines = made.lines.iter();
-            let is_open = lines.any(|line| (days.0..=days.1).contains(&line.day));
-            if is_open || !made.gaps.is_empty() {
+        let Some(first) = self.first_open else {
+            return Ok(found);
+        };
+        let mut days = every.around(after(self.days.0, -1));
+        while days.0 >= first {
+            if self.is_open(person, days)? {
                 found.push(days);
             }
+            days = every.around(after(days.0, -1));
         }
         Ok(found)
     }
+
+    /// Whether something of these days is owed or missing. Days that were released are not: what
+    /// changed in them comes on the next statement.
+    fn is_open(&self, person: &Id<Person>, days: Days) -> Result<bool, DbFault> {
+        let made = self.owed(person, days)?;
+        let released = self.worked.get(person).map_or(&[][..], |of| &of.released);
+        let is_in = |day: Date, (from, until): Days| from <= day && day <= until;
+        let is_open = |day: Date| is_in(day, days) && !released.iter().any(|one| is_in(day, *one));
+        Ok(!made.gaps.is_empty() || made.lines.iter().any(|line| is_open(line.day)))
+    }
+}
+
+/// With the name, and whether the caller can change it.
+pub(super) fn named(
+    sum: PaySum,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<PaySum, Stop> {
+    Ok(PaySum {
+        person: name(&sum.person_id, repos)?,
+        may_change: may_change(studio, &sum.person_id, ask)?,
+        ..sum
+    })
 }
 
 /// Never below zero.
@@ -231,22 +273,22 @@ pub(super) fn to_pay(total: Cents, carried: Cents) -> Result<Cents, DbFault> {
     Ok(sum.max(Cents::ZERO))
 }
 
-fn of_kept(row: &StatementRow) -> PaySum {
-    // Where there was nothing to pay, nothing is left to do.
-    let is_done = row.paid.is_some() || row.to_pay.is_zero();
+pub(super) fn of_kept(row: &StatementRow) -> PaySum {
+    let state = match &row.paid {
+        Some(_) => PayState::Paid,
+        None if row.to_pay.is_zero() => PayState::Nothing,
+        None => PayState::Released,
+    };
     PaySum {
         person_id: row.person.clone(),
         person: String::new(),
-        state: if is_done {
-            PayState::Paid
-        } else {
-            PayState::Released
-        },
+        state,
         statement_id: Some(row.id.clone()),
         total: row.total,
         carried: row.carried,
         to_pay: row.to_pay,
         gaps: Vec::new(),
+        late: Vec::new(),
         held_because: None,
         paid: row.paid.clone(),
         may_change: false,

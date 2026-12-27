@@ -11,6 +11,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 
 use crate::action::{Ask, Stop};
+use crate::board::zone;
 use crate::cash::merchant_of;
 
 pub mod change;
@@ -21,7 +22,7 @@ pub mod terms;
 mod work;
 
 /// How far back what was released is put right by itself. It is half a year.
-const LOOKS_BACK: i32 = 26 * 7;
+pub(crate) const LOOKS_BACK: i32 = 26 * 7;
 /// How far ahead terms can begin.
 const LOOKS_AHEAD: i32 = 366;
 
@@ -82,14 +83,19 @@ fn name(person: &Id<Person>, repos: &dyn Repos) -> Result<String, DbFault> {
     Ok(name.unwrap_or_default())
 }
 
-/// Someone who works there, or who was paid there before.
+/// Someone who works there, or did in the last half a year, or was paid there before.
 fn check_is_paid_there(
     studio: &Id<Studio>,
     person: &Id<Person>,
     repos: &dyn Repos,
+    ask: &Ask<'_>,
 ) -> Result<(), Stop> {
+    let today = zone(studio, repos)?.day(ask.now);
     let staff = repos.schedule().staff_of(studio)?;
     let works = staff.iter().any(|one| one.person == *person);
-    let is_known = works || !repos.pay().agreed(studio, Some(person))?.is_empty();
+    let since = after(today, LOOKS_BACK.saturating_neg());
+    let is_known = works
+        || !repos.pay().agreed(studio, Some(person))?.is_empty()
+        || repos.pay().who_worked(studio, since)?.contains(person);
     Ok(is_known.then_some(()).ok_or(ProblemCode::NotFound)?)
 }

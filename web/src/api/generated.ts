@@ -7160,6 +7160,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/services/teachers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who can give what
+         * @description The people who can give each class, where someone wrote it down. A service that is missing can be given by every instructor.
+         */
+        readonly get: operations["list_teachers"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/services/teachers/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say who can give a class
+         * @description Replaces the list of those who can give a class. Only they are asked when it needs a substitute. An empty list means every instructor.
+         */
+        readonly post: operations["set_service_teachers"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/sessions/cancel": {
         readonly parameters: {
             readonly query?: never;
@@ -7674,6 +7714,146 @@ export interface paths {
          * @description Shows a studio to everyone.
          */
         readonly post: operations["open_studio"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/substitute-rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The rules for substitutes
+         * @description Whether a manager has to agree to a substitute, and when managers hear that nobody was found.
+         */
+        readonly get: operations["get_substitute_rules"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/substitute-rules/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change the rules for substitutes
+         * @description Sets whether a manager has to agree to a substitute, and how many hours before a class managers hear that nobody was found. They count for whoever is looked for from now on.
+         */
+        readonly post: operations["set_substitute_rules"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/substitutes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Classes that need a substitute
+         * @description The classes of a studio for which someone else is looked for, the next one first. Instructors see their own, and those they could give.
+         */
+        readonly get: operations["list_substitutions"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/substitutes/answer": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say whether I can give a class
+         * @description Says yes or no to a class that needs a substitute, for the person who asks. The first yes takes it, or waits for a manager if the studio wants that.
+         */
+        readonly post: operations["answer_substitute"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/substitutes/ask": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Look for a substitute
+         * @description Asks everyone who can give a class, and is free then, to take it over. Instructors can do it for their own classes. Whoever was planned stays in the schedule until someone says yes.
+         */
+        readonly post: operations["ask_for_substitute"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/substitutes/decide": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Agree to a substitute
+         * @description Gives a class to whoever said yes, and tells its clients. Or goes on looking without them.
+         */
+        readonly post: operations["decide_substitute"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/substitutes/stop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Stop looking for a substitute
+         * @description Nobody is looked for any more, and whoever was planned gives the class. Instructors can do it for their own classes.
+         */
+        readonly post: operations["stop_substitute"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -8609,6 +8789,17 @@ export interface components {
         readonly Answers: {
             readonly [key: string]: components["schemas"]["Answer"];
         };
+        /** @description Says yes or no for the person who asks. The first yes counts. */
+        readonly AnswerSubstitute: {
+            readonly studio_id: string;
+            readonly substitution_id: string;
+            /**
+             * Format: uint32
+             * @description As it was read, so nobody says yes to a time they did not see.
+             */
+            readonly version: number;
+            readonly yes: boolean;
+        };
         readonly ApiKeyMade: {
             readonly api_grant_id: string;
             /** @description Shown only now. Sent as `Authorization: Bearer ...`. */
@@ -8785,6 +8976,19 @@ export interface components {
             readonly service_ids: readonly string[];
             /** @constant */
             readonly type: "services";
+        };
+        /**
+         * @description Asks everyone who can give this class, and is free then, to take it over. Whoever was to give it
+         *     stays in the schedule until someone does.
+         */
+        readonly AskForSubstitute: {
+            /**
+             * @description Everyone who is asked can read it.
+             * @default
+             */
+            readonly note: string;
+            readonly session_id: string;
+            readonly studio_id: string;
         };
         /**
          * @description How someone takes part.
@@ -9997,6 +10201,11 @@ export interface components {
             /** Format: uint8 */
             readonly minutes: number;
         };
+        readonly Colleague: {
+            readonly family_name: string;
+            readonly given_name: string;
+            readonly person_id: string;
+        };
         readonly CommentOnTask: {
             readonly task_id: string;
             readonly text: string;
@@ -10693,6 +10902,17 @@ export interface components {
         readonly DecideImportNames: {
             readonly import_id: string;
             readonly names: readonly components["schemas"]["DecidedName"][];
+        };
+        /** @description Agrees to whoever said yes, or goes on looking without them. */
+        readonly DecideSubstitute: {
+            readonly accept: boolean;
+            readonly studio_id: string;
+            readonly substitution_id: string;
+            /**
+             * Format: uint32
+             * @description As it was read, so nobody agrees to another person than the one they saw.
+             */
+            readonly version: number;
         };
         /** @enum {string} */
         readonly DecimalSign: "point" | "comma";
@@ -12944,6 +13164,17 @@ export interface components {
         };
         /** @enum {string} */
         readonly OrderState: "open" | "awaiting_payment" | "paid" | "part_refunded" | "refunded" | "void";
+        readonly OtherStatement: {
+            readonly from: string;
+            readonly may_change: boolean;
+            readonly paid?: components["schemas"]["PayPaid"] | null;
+            readonly person: string;
+            readonly person_id: string;
+            readonly statement_id: string;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly to_pay: number;
+            readonly until: string;
+        };
         /** @description What booking would do now. */
         readonly Outlook: ("uses_pass" | "pay_at_desk" | "pay_now") | "can_wait" | "booked" | "not_possible";
         readonly OutsideService: {
@@ -13317,7 +13548,7 @@ export interface components {
             readonly payments: readonly components["schemas"]["DeskPayment"][];
         };
         /** @description Where a statement stands. */
-        readonly PayState: "paid" | "open" | "ready" | "held" | "released";
+        readonly PayState: "paid" | "open" | "ready" | "held" | "released" | "nothing";
         /** @description What one person is owed for a pay period. */
         readonly PaySum: {
             /** @description Paid too much before. Below zero, or nothing. */
@@ -13326,6 +13557,11 @@ export interface components {
             readonly gaps: readonly components["schemas"]["PayGap"][];
             /** @description Why it waits. */
             readonly held_because?: string | null;
+            /**
+             * @description What is missing for days that were released already. It holds nothing up, and comes on a later
+             *     statement once it is known.
+             */
+            readonly late: readonly components["schemas"]["PayGap"][];
             /**
              * @description Whether the caller can change what this person is paid. Only owners and admins change their
              *     own.
@@ -13407,6 +13643,8 @@ export interface components {
         };
         readonly PayToRelease: {
             readonly person_id: string;
+            /** @description The same for what it pays, which also follows from the statements before it. */
+            readonly to_pay: number;
             /** @description The sum of the lines as it was shown, so that nobody releases what they did not see. */
             readonly total: number;
         };
@@ -13425,8 +13663,13 @@ export interface components {
             readonly from: string;
             /** @description Everyone who is owed something, or for whom something is missing. */
             readonly items: readonly components["schemas"]["PaySum"][];
-            /** @description What was left open for pay periods before, although others got their statement then. */
+            /** @description What was left open for pay periods before, back to half a year. */
             readonly left_behind: readonly components["schemas"]["PayLeftBehind"][];
+            /**
+             * @description Released statements of other days that are not paid yet, or that share days with this period
+             *     because the pay period was another one then.
+             */
+            readonly others: readonly components["schemas"]["OtherStatement"][];
             readonly until: string;
         };
         /** @description What a role can hold. Each one comes with the first command that needs it. */
@@ -13745,7 +13988,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -14823,6 +15066,10 @@ export interface components {
             /** @constant */
             readonly type: "apple_key";
         };
+        readonly ServiceTeachers: {
+            readonly person_ids: readonly string[];
+            readonly service_id: string;
+        };
         readonly SessionCreated: {
             readonly session_id: string;
         };
@@ -15021,11 +15268,22 @@ export interface components {
              */
             readonly version: number;
         };
+        /** @description Replaces the list. An empty one means every instructor. */
+        readonly SetServiceTeachers: {
+            readonly person_ids: readonly string[];
+            readonly service_id: string;
+        };
         /** @description Turns a service on, or changes our name and secret there. */
         readonly SetSignInProvider: {
             readonly client_id: string;
             readonly provider: components["schemas"]["Provider"];
             readonly secret: components["schemas"]["ServiceSecret"];
+        };
+        readonly SetSubstituteRules: {
+            readonly rules: components["schemas"]["SubstitutePolicy"];
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         /** @description Replaces how one person wants to be booked. It counts in every studio. */
         readonly SetTimeRules: {
@@ -15525,6 +15783,11 @@ export interface components {
             /** @description From the link at the end of the email. */
             readonly token: string;
         };
+        /** @description Nobody is looked for any more. Whoever was to give the class gives it. */
+        readonly StopSubstitute: {
+            readonly studio_id: string;
+            readonly substitution_id: string;
+        };
         readonly StudioCreated: {
             readonly studio_id: string;
         };
@@ -15565,6 +15828,78 @@ export interface components {
          *     done.
          */
         readonly StudioStyle: "both" | "classes" | "private";
+        readonly SubstituteAnswered: {
+            /** @description `found`: it is theirs now. `waiting`: a manager has yet to agree. */
+            readonly state: components["schemas"]["SubstituteState"];
+        };
+        readonly SubstituteAsked: {
+            /**
+             * Format: uint32
+             * @description How many can give it and are free. With nobody, the managers hear of it at once.
+             */
+            readonly asked: number;
+            readonly substitution_id: string;
+        };
+        /**
+         * @description What a studio decides about it. Read from what is stored, so a field that is missing there has
+         *     its usual value.
+         */
+        readonly SubstitutePolicy: {
+            /**
+             * @description The first yes waits until a manager agrees.
+             * @default false
+             */
+            readonly needs_approval: boolean;
+            /**
+             * Format: uint16
+             * @description How many hours before the start managers hear that nobody has said yes.
+             * @default 24
+             */
+            readonly warn_hours: number;
+        };
+        readonly SubstituteRules: {
+            readonly rules: components["schemas"]["SubstitutePolicy"];
+            /**
+             * Format: uint32
+             * @description To send with the next change. That of the studio.
+             */
+            readonly version: number;
+        };
+        readonly SubstituteState: "open" | "waiting" | "found" | "over";
+        readonly SubstitutionInfo: {
+            /** @description Whether the person who asks can say yes or no. */
+            readonly can_answer: boolean;
+            /** @description Whether they can agree to whoever said yes. */
+            readonly can_decide: boolean;
+            readonly can_stop: boolean;
+            /** @description Those who can still say yes. Only for whoever may stop it. */
+            readonly free: readonly components["schemas"]["Colleague"][];
+            /** @description Who cannot give it. Missing when nobody was planned. */
+            readonly instructor?: components["schemas"]["Colleague"] | null;
+            /** @description An agent only sees that there is one. */
+            readonly note: string;
+            /** @description Those who said no, or whom a manager did not accept. Only for whoever may stop it. */
+            readonly said_no: readonly components["schemas"]["Colleague"][];
+            readonly service_id: string;
+            readonly session_id: string;
+            readonly state: components["schemas"]["SubstituteState"];
+            readonly substitution_id: string;
+            /** @description Who said yes, and waits for a manager. */
+            readonly taken_by?: components["schemas"]["Colleague"] | null;
+            /**
+             * Format: uint32
+             * @description To send with an answer.
+             */
+            readonly version: number;
+            readonly when: components["schemas"]["When"];
+        };
+        /**
+         * @description The classes that still need someone, the next one first. Whoever runs neither the schedule nor
+         *     the desk sees only what is theirs to give or to take over.
+         */
+        readonly Substitutions: {
+            readonly items: readonly components["schemas"]["SubstitutionInfo"][];
+        };
         readonly TableThenAndNow: {
             /** Format: uint64 */
             readonly rows_now: number;
@@ -15703,6 +16038,10 @@ export interface components {
         };
         readonly TaxRates: {
             readonly items: readonly components["schemas"]["TaxRateInfo"][];
+        };
+        /** @description Who can give what. A service that is not here can be given by every instructor. */
+        readonly Teachers: {
+            readonly items: readonly components["schemas"]["ServiceTeachers"][];
         };
         readonly Team: {
             readonly items: readonly components["schemas"]["TeamMember"][];
@@ -27920,6 +28259,7 @@ export interface operations {
                  *       "people": [
                  *         {
                  *           "person_id": "per_00000000010000000000000000",
+                 *           "to_pay": 12500,
                  *           "total": 12500
                  *         }
                  *       ],
@@ -27955,6 +28295,7 @@ export interface operations {
             readonly query: {
                 readonly day: string;
                 readonly person_id: string;
+                readonly statement_id?: string | null;
                 readonly studio_id: string;
             };
             readonly header?: never;
@@ -30726,6 +31067,79 @@ export interface operations {
             };
         };
     };
+    readonly list_teachers: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Teachers"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_service_teachers: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_ids": [
+                 *         "per_00000000010000000000000000"
+                 *       ],
+                 *       "service_id": "svc_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetServiceTeachers"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly cancel_session: {
         readonly parameters: {
             readonly query?: never;
@@ -31793,6 +32207,287 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["OpenStudio"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_substitute_rules: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SubstituteRules"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_substitute_rules: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "rules": {
+                 *         "needs_approval": false,
+                 *         "warn_hours": 24
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetSubstituteRules"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_substitutions: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Substitutions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly answer_substitute: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "substitution_id": "sub_00000000010000000000000000",
+                 *       "version": 1,
+                 *       "yes": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AnswerSubstitute"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SubstituteAnswered"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly ask_for_substitute: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "",
+                 *       "session_id": "ses_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AskForSubstitute"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SubstituteAsked"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly decide_substitute: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "accept": true,
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "substitution_id": "sub_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DecideSubstitute"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stop_substitute: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "substitution_id": "sub_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StopSubstitute"];
             };
         };
         readonly responses: {

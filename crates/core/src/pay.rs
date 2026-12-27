@@ -322,6 +322,8 @@ pub enum PayState {
     /// It is right, and never changes any more.
     Released,
     Paid,
+    /// There is nothing to pay.
+    Nothing,
 }
 
 /// Why a statement cannot be released yet.

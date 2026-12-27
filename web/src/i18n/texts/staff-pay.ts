@@ -12,6 +12,7 @@ const states: States = {
   held: 'Held back',
   released: 'Released, not paid yet',
   paid: 'Paid',
+  nothing: 'Nothing to pay',
 };
 const estados: States = {
   open: 'Falta algo',
@@ -19,6 +20,7 @@ const estados: States = {
   held: 'En espera',
   released: 'Emitido, falta pagarlo',
   paid: 'Pagado',
+  nothing: 'Nada que pagar',
 };
 const ways: Ways = {
   bank: 'Bank transfer',
@@ -75,7 +77,11 @@ export const staffPay = both(
     nobodyWhy: 'People show up here once they have a class, hours or a salary in it.',
     all: 'Everyone',
     leftBehind: 'Still open from before',
-    leftBehindWhy: 'Others got their statement for these periods, these people did not.',
+    leftBehindWhy: 'Nobody released these yet, back to half a year.',
+    others: 'Other statements',
+    othersWhy:
+      'They were released for other days, and are not paid yet or share days with this period.',
+    late: 'Missing from before. It holds nothing up, and comes on a later statement:',
     toRelease: 'Ready to release',
     toPay: 'Released, to be paid',
     release: 'Release',
@@ -132,6 +138,8 @@ export const staffPay = both(
     },
     beforeTaxes: 'Amounts are before taxes. Overtime is not worked out here.',
     addExtra: 'Add or take off an amount',
+    extraFor: 'Add an amount for someone',
+    extraWho: 'For whom',
     extraWhat: 'What it is for',
     extraWhatHint: 'The person reads it too.',
     extraWay: 'Which way',
@@ -221,7 +229,11 @@ export const staffPay = both(
     nobodyWhy: 'Cada persona aparece aquí cuando tiene una clase, horas o un salario en él.',
     all: 'Todos',
     leftBehind: 'Pendiente de antes',
-    leftBehindWhy: 'Otros recibieron su recibo por estos períodos, estas personas no.',
+    leftBehindWhy: 'Nadie los emitió todavía, hasta medio año atrás.',
+    others: 'Otros recibos',
+    othersWhy:
+      'Se emitieron para otros días, y todavía no se pagaron o comparten días con este período.',
+    late: 'Falta de antes. No detiene nada, y va en un recibo posterior:',
     toRelease: 'Listo para emitir',
     toPay: 'Emitido, por pagar',
     release: 'Emitir',
@@ -275,6 +287,8 @@ export const staffPay = both(
     },
     beforeTaxes: 'Los importes son antes de impuestos. Aquí no se calculan horas extra.',
     addExtra: 'Agregar o descontar un importe',
+    extraFor: 'Agregar un importe para alguien',
+    extraWho: 'Para quién',
     extraWhat: 'Para qué es',
     extraWhatHint: 'La persona también lo lee.',
     extraWay: 'En qué sentido',

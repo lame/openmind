@@ -49,6 +49,7 @@ fn agreed(row: &dyn Row) -> Result<Agreed, DbFault> {
 /// person, `?3` to `?4` the days, and `?5` a day before now. Until then who came can be set
 /// right, and from then on a place that nobody marked counts as a visit. The value is that of the
 /// uses, as in the reports, and of what was paid after a deposit, which gives no pass.
+/// What was refunded still counts, as it does for a visit.
 ///
 /// Whoever cancels a private session late has it called off, and still cancelled late.
 const TAUGHT: &str = "
@@ -71,7 +72,7 @@ const TAUGHT: &str = "
          FROM bookings AS b JOIN booking_orders AS r USING (booking_id)
            JOIN orders AS o USING (order_id) JOIN order_lines AS l USING (order_id)
          WHERE b.session_id = s.session_id AND r.part = 'rest' AND o.paid_at IS NOT NULL
-           AND o.state NOT IN ('void', 'refunded')) AS brought_cents,
+           AND o.state <> 'void') AS brought_cents,
       (SELECT count(*) FROM bookings AS b WHERE b.session_id = s.session_id
          AND s.state <> 'cancelled' AND (b.state = 'attended'
            OR b.state = 'booked' AND s.ends_at <= ?5)
@@ -236,6 +237,19 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
         self.0.rows(TAUGHT, &given, of(|row| taught(row, now)))
     }
 
+    fn who_worked(&self, studio: &Id<Studio>, since: Date) -> Result<Vec<Id<Person>>, DbFault> {
+        self.0.rows(
+            "SELECT t.person_id FROM sessions AS s JOIN session_staff AS t USING (session_id)
+             WHERE s.studio_id = ?1 AND s.local_on >= ?2 AND t.duty = 'lead'
+             UNION SELECT person_id FROM time_lines
+             WHERE studio_id = ?1 AND day >= ?2 AND removed_at IS NULL
+             UNION SELECT person_id FROM pay_extras
+             WHERE studio_id = ?1 AND on_day >= ?2 AND removed_at IS NULL",
+            &[studio.as_str().into(), day(since)],
+            |row| parsed(row, "person_id"),
+        )
+    }
+
     fn extras(&self, asked: WorkAsked<'_>) -> Result<Vec<Of<Extra>>, DbFault> {
         self.0.rows(
             "SELECT * FROM pay_extras WHERE studio_id = ?1 AND (?2 IS NULL OR person_id = ?2)
@@ -278,14 +292,14 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
     fn remove_extra(
         &self,
         studio: &Id<Studio>,
-        extra: &Id<PayExtra>,
+        id: &Id<PayExtra>,
         done: Done<'_>,
-    ) -> Result<Option<Id<Person>>, DbFault> {
+    ) -> Result<Option<Of<Extra>>, DbFault> {
         let found = self.0.rows(
-            "SELECT person_id FROM pay_extras
+            "SELECT * FROM pay_extras
              WHERE pay_extra_id = ? AND studio_id = ? AND removed_at IS NULL",
-            &[extra.as_str().into(), studio.as_str().into()],
-            |row| parsed(row, "person_id"),
+            &[id.as_str().into(), studio.as_str().into()],
+            of(extra),
         )?;
         self.0.run(
             "UPDATE pay_extras SET removed_by = ?, removed_at = ?
@@ -293,7 +307,7 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
             &[
                 done.by.as_str().into(),
                 at(done.at),
-                extra.as_str().into(),
+                id.as_str().into(),
                 studio.as_str().into(),
             ],
         )?;
@@ -347,6 +361,21 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
              WHERE studio_id = ?1 AND (?2 IS NULL OR person_id = ?2) AND until_on >= ?3
              ORDER BY from_on, person_id",
             &[studio.as_str().into(), maybe(person), day(since)],
+            statement,
+        )
+    }
+
+    fn other_statements(
+        &self,
+        studio: &Id<Studio>,
+        (from, until): (Date, Date),
+    ) -> Result<Vec<StatementRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM pay_statements
+             WHERE studio_id = ?1 AND NOT (from_on = ?2 AND until_on = ?3)
+               AND (paid_on IS NULL AND to_pay_cents > 0 OR from_on <= ?3 AND until_on >= ?2)
+             ORDER BY from_on, person_id",
+            &[studio.as_str().into(), day(from), day(until)],
             statement,
         )
     }

@@ -32,7 +32,7 @@ Later: tasks about a person, a class or an order; playbooks; pictures and files.
 
 For work outside of teaching and the front desk. Classes and shifts are known already, so nobody writes them down twice.
 
-- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, or for something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together, in all studios. No line is for a day to come, or for one more than a year ago.
+- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, or for something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together, in all studios. No line is for a day to come, or for one more than half a year ago, because no pay statement looks back further.
 - **A week** runs from Monday to Sunday, for one person in one studio.
 
 | From | Event | To |

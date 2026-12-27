@@ -27,8 +27,11 @@ pub struct PeriodPay {
     pub currency: String,
     /// Everyone who is owed something, or for whom something is missing.
     pub items: Vec<PaySum>,
-    /// What was left open for pay periods before, although others got their statement then.
+    /// What was left open for pay periods before, back to half a year.
     pub left_behind: Vec<PayLeftBehind>,
+    /// Released statements of other days that are not paid yet, or that share days with this period
+    /// because the pay period was another one then.
+    pub others: Vec<OtherStatement>,
 }
 
 /// What one person is owed for a pay period.
@@ -47,6 +50,9 @@ pub struct PaySum {
     pub to_pay: Cents,
     /// What is missing before it can be released.
     pub gaps: Vec<PayGap>,
+    /// What is missing for days that were released already. It holds nothing up, and comes on a later
+    /// statement once it is known.
+    pub late: Vec<PayGap>,
     /// Why it waits.
     pub held_because: Option<String>,
     pub paid: Option<PayPaid>,
@@ -73,6 +79,20 @@ pub struct PayLeftBehind {
     pub until: Date,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OtherStatement {
+    pub statement_id: Id<PayStatement>,
+    pub person_id: Id<Person>,
+    pub person: String,
+    #[schemars(with = "String")]
+    pub from: Date,
+    #[schemars(with = "String")]
+    pub until: Date,
+    pub to_pay: Cents,
+    pub paid: Option<PayPaid>,
+    pub may_change: bool,
+}
+
 /// The statement of one person, with every line.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -82,6 +102,9 @@ pub struct GetPayStatement {
     /// Any day of the pay period.
     #[schemars(with = "String")]
     pub day: Date,
+    /// One that was released, whatever its days are. Then the day does not matter.
+    #[serde(default)]
+    pub statement_id: Option<Id<PayStatement>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -258,6 +281,8 @@ pub struct PayToRelease {
     pub person_id: Id<Person>,
     /// The sum of the lines as it was shown, so that nobody releases what they did not see.
     pub total: Cents,
+    /// The same for what it pays, which also follows from the statements before it.
+    pub to_pay: Cents,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

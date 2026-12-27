@@ -140,6 +140,10 @@ use openmind_contract::sites::{ChangeSite, CreateSite, RemoveSite};
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StartStandingTime,
 };
+use openmind_contract::substitutes::{
+    AnswerSubstitute, AskForSubstitute, DecideSubstitute, GetSubstituteRules, ListSubstitutions,
+    SetServiceTeachers, SetSubstituteRules, StopSubstitute,
+};
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
@@ -203,6 +207,7 @@ use crate::services::ListServices;
 use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::sites::ListSites;
+use crate::substitutes::rules::ListTeachers;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
 use crate::variables::ListVariables;
@@ -705,6 +710,15 @@ fn schedule(visitor: &mut impl Visit) {
     visitor.command::<ChangeSession>();
     visitor.command::<OpenSession>();
     visitor.command::<CancelSession>();
+    visitor.query::<ListSubstitutions>();
+    visitor.command::<AskForSubstitute>();
+    visitor.command::<AnswerSubstitute>();
+    visitor.command::<DecideSubstitute>();
+    visitor.command::<StopSubstitute>();
+    visitor.query::<GetSubstituteRules>();
+    visitor.command::<SetSubstituteRules>();
+    visitor.query::<ListTeachers>();
+    visitor.command::<SetServiceTeachers>();
     visitor.query::<ListCourses>();
     visitor.query::<ListCourseRuns>();
     visitor.query::<ListCoursePeople>();

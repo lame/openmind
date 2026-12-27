@@ -56,7 +56,7 @@ impl Command for AddPayExtra {
         let (studio, person) = (&self.studio_id, &self.person_id);
         let today = zone(studio, repos)?.day(ask.now);
         check_may_change(studio, person, ask)?;
-        check_is_paid_there(studio, person, repos)?;
+        check_is_paid_there(studio, person, repos, ask)?;
         let mut form = Form::default();
         let label = form.text("label", &self.label, LONGEST_LABEL);
         form.must_be_there("label", &label);
@@ -111,10 +111,14 @@ impl Command for RemovePayExtra {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let (studio, extra) = (&self.studio_id, &self.pay_extra_id);
-        let person = repos.pay().remove_extra(studio, extra, done_by(ask)?)?;
-        let person = person.ok_or(ProblemCode::NotFound)?;
+        let removed = repos.pay().remove_extra(studio, extra, done_by(ask)?)?;
+        let Of { person, what } = removed.ok_or(ProblemCode::NotFound)?;
         // Refusing now undoes the change above.
         check_may_change(studio, &person, ask)?;
+        // No statement would take an older one back.
+        if !is_near(what.day, zone(studio, repos)?.day(ask.now)) {
+            return Err(ProblemCode::WrongMoment.into());
+        }
         let event = DomainEvent::PayExtraChanged {
             person,
             studio: studio.clone(),
@@ -154,7 +158,7 @@ impl Command for HoldPay {
         let (studio, person) = (&self.studio_id, &self.person_id);
         let days = period(studio, self.day, repos)?;
         check_may_change(studio, person, ask)?;
-        check_is_paid_there(studio, person, repos)?;
+        check_is_paid_there(studio, person, repos, ask)?;
         let rows = repos.pay().statements(studio, Some(person), days.1)?;
         if rows.iter().any(|row| (row.from, row.until) == days) {
             return Err(ProblemCode::WrongMoment.into());

@@ -17,8 +17,8 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::pay::{Done as DoneBy, Of};
 use openmind_ports::repos::{DomainEvent, Repos};
 
+use super::{LOOKS_BACK, name, sees_pay};
 use super::{check_is_paid_there, check_may_change, currency, decides_pay, is_near, may_change};
-use super::{name, sees_pay};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::board::zone;
 use crate::form::Form;
@@ -75,6 +75,10 @@ impl Query for ListPayTerms {
         let today = zone(studio, repos)?.day(ask.now);
         let staff = repos.schedule().staff_of(studio)?.into_iter();
         let mut people: BTreeMap<_, Vec<_>> = staff.map(|one| (one.person, vec![])).collect();
+        let since = after(today, LOOKS_BACK.saturating_neg());
+        for person in repos.pay().who_worked(studio, since)? {
+            people.entry(person).or_default();
+        }
         for Of { person, what } in repos.pay().agreed(studio, None)? {
             if what.stands() {
                 people.entry(person).or_default().push(shown(what, repos)?);
@@ -141,7 +145,7 @@ impl Command for AgreePay {
         let (studio, person) = (&self.studio_id, &self.person_id);
         let today = zone(studio, repos)?.day(ask.now);
         check_may_change(studio, person, ask)?;
-        check_is_paid_there(studio, person, repos)?;
+        check_is_paid_there(studio, person, repos, ask)?;
         let new = Agreed {
             id: ask.new_id()?,
             service: self.service_id.clone(),

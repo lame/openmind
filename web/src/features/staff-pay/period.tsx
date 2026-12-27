@@ -10,6 +10,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Badge, Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { MarkPaid, Release } from './acts.tsx';
+import { AddForSomeone } from './extra.tsx';
 import { useMoney } from './facts.ts';
 import type { Around, Sum } from './place.ts';
 
@@ -66,7 +67,13 @@ function OnePeriod({ pay, ...around }: Around & { pay: Pay }) {
       ) : (
         <People {...around} pay={pay} />
       )}
+      {around.edits && (
+        <Row>
+          <AddForSomeone studioId={around.studioId} day={until} />
+        </Row>
+      )}
       {pay.left_behind.length > 0 && <LeftBehind studioId={around.studioId} pay={pay} />}
+      {pay.others.length > 0 && <Others {...around} pay={pay} />}
     </>
   );
 }
@@ -125,6 +132,7 @@ const LOOKS = {
   ready: {},
   released: {},
   paid: { look: 'good' },
+  nothing: {},
 } as const;
 
 export function State({ sum: { state } }: { sum: Sum }) {
@@ -148,7 +156,7 @@ function OnePerson({ sum, studioId, pay }: { sum: Sum; studioId: string; pay: Pa
   );
 }
 
-/** Who was passed over when others got theirs, so that nobody is forgotten. */
+/** What was never released, so that nobody is forgotten. */
 function LeftBehind({ studioId, pay }: { studioId: string; pay: Pay }) {
   const texts = useMessages().staffPayPage;
   const language = useLanguage();
@@ -165,6 +173,52 @@ function LeftBehind({ studioId, pay }: { studioId: string; pay: Pay }) {
               {person}
             </Link>{' '}
             · {texts.span(dateText(from, language), dateText(until, language))}
+          </Item>
+        ))}
+      </List>
+    </Section>
+  );
+}
+
+/** Released before, and still to be paid, or for days that this period has too. */
+function Others({ studioId, zone, edits, pay: { others, currency } }: Around & { pay: Pay }) {
+  const texts = useMessages().staffPayPage;
+  const language = useLanguage();
+  const money = useMoney(currency);
+  return (
+    <Section title={texts.others}>
+      <Note>{texts.othersWhy}</Note>
+      <List>
+        {others.map((one) => (
+          <Item
+            key={one.statement_id}
+            actions={
+              <>
+                {edits && one.may_change && one.paid == null && one.to_pay > 0 && (
+                  <MarkPaid studioId={studioId} currency={currency} zone={zone} people={[one]} />
+                )}
+                <strong>{money(one.to_pay)}</strong>
+              </>
+            }
+          >
+            <Link
+              to="/staff-pay"
+              search={{
+                studio: studioId,
+                view: 'period',
+                day: one.from,
+                person: one.person_id,
+                statement: one.statement_id,
+              }}
+            >
+              {one.person}
+            </Link>{' '}
+            · {texts.span(dateText(one.from, language), dateText(one.until, language))}
+            {one.paid != null && (
+              <Note>
+                {texts.paidThen(dateText(one.paid.on, language), texts.ways[one.paid.how])}
+              </Note>
+            )}
           </Item>
         ))}
       </List>

@@ -9,18 +9,23 @@ import type { Sum } from './place.ts';
 
 const WAYS = ['bank', 'payroll', 'check', 'cash'] as const;
 
+type ToPay = Pick<Sum, 'person_id' | 'person' | 'to_pay'>;
+
 interface Asked {
   readonly studioId: string;
   readonly currency: string;
-  /** At least one. */
-  readonly people: readonly Sum[];
 }
 
-const payOf = (people: readonly Sum[]): number =>
+const payOf = (people: readonly ToPay[]): number =>
   people.reduce((all, { to_pay }) => all + to_pay, 0);
 
 /** Says once more what is about to be fixed for good. */
-export function Release({ studioId, currency, day, people }: Asked & { day: string }) {
+export function Release({
+  studioId,
+  currency,
+  day,
+  people,
+}: Asked & { day: string; people: readonly Sum[] }) {
   const texts = useMessages().staffPayPage;
   const money = useMoney(currency);
   const [first] = people;
@@ -35,7 +40,7 @@ export function Release({ studioId, currency, day, people }: Asked & { day: stri
           read={() => ({
             studio_id: studioId,
             day,
-            people: people.map(({ person_id, total }) => ({ person_id, total })),
+            people: people.map(({ person_id, total, to_pay }) => ({ person_id, total, to_pay })),
           })}
           onDone={close}
           more={cancel}
@@ -48,7 +53,15 @@ export function Release({ studioId, currency, day, people }: Asked & { day: stri
   );
 }
 
-export function MarkPaid({ studioId, currency, zone, people }: Asked & { zone: string }) {
+export function MarkPaid({
+  studioId,
+  currency,
+  zone,
+  people,
+}: Asked & {
+  zone: string;
+  people: readonly (ToPay & { readonly statement_id?: string | null })[];
+}) {
   const texts = useMessages().staffPayPage;
   const money = useMoney(currency);
   const [first] = people;

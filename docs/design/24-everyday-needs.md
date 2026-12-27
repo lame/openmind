@@ -28,6 +28,16 @@ Other studio software has these, and this design named them without a milestone 
 
 An instructor asks, or the desk does for them. Everyone who can give that service, and is not taken then, is told by email, and by text or push where they have it. The first yes takes the class, or waits for a manager if the studio wants that. The clients are told, and pay follows who taught. If nobody has said yes by a time that the studio sets, the manager hears of it. `substitution_requests` holds it. This was M12.
 
+**Built.** The page is `/substitutes`, and the way in is the class in the schedule. Text and push come with their own parts; until then it is email. The rules, where this page left them open:
+
+- It is for classes, courses and workshops. A client chose the person for a private session, so another one is for the two of them to agree on.
+- Who can give a service is a list on the service. Without one, or when nobody on it works here any more, every instructor of the studio can.
+- Whoever was planned stays in the schedule until someone else has the class, so no class is without a name by mistake.
+- When nobody who can is free, or the last of them says no, the managers hear at once.
+- A class that gets another time or length asks everyone again, and a yes to the old time does not count. Another instructor set by hand, or a class that is cancelled, ends the search.
+- A client hears of it only when the studio shows its instructors by name, as with any change of a class.
+- A note to colleagues may be about health. It stays out of emails, and an agent only learns that there is one. An agent can ask for a substitute for a person, but not say yes for one.
+
 ### Messages that send themselves (M7)
 
 A studio that has these today cannot lose them on the day it moves, so they come before the pilot. The first ones:

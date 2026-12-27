@@ -77,6 +77,9 @@ pub struct Statement {
     pub lines: Vec<OwedLine>,
     /// Empty: it can be released.
     pub gaps: Vec<PayGap>,
+    /// What is missing for days that were released already. It holds nothing up, and comes on a later
+    /// statement once it is known.
+    pub late: Vec<PayGap>,
     pub total: Cents,
 }
 
@@ -109,7 +112,7 @@ pub fn statement(
         let is_new = is_in(item.day, days);
         let was_released = worked.released.iter().any(|days| is_in(item.day, *days));
         if is_new || was_released {
-            add(&mut made, item, before, is_new)?;
+            add(&mut made, item, before, was_released)?;
         }
     }
     for gone in paid.into_values() {
@@ -141,12 +144,11 @@ fn taken_back(gone: &Paid) -> OwedLine {
     }
 }
 
-/// What is missing for days that were released already holds nothing up. It comes once it is known.
 fn add(
     made: &mut Statement,
     item: &Item,
     before: Option<&Paid>,
-    is_new: bool,
+    was_released: bool,
 ) -> Result<(), AmountError> {
     let paid = before.map_or(Cents::ZERO, |paid| paid.amount);
     let (worth, basis) = match &item.found {
@@ -154,14 +156,17 @@ fn add(
         Found::Nothing if paid.is_zero() => return Ok(()),
         Found::Nothing => (Cents::ZERO, PayBasis::Gone),
         Found::Gap(gap) => {
-            if is_new {
-                made.gaps.push(gap.clone());
-            }
+            let gaps = if was_released {
+                &mut made.late
+            } else {
+                &mut made.gaps
+            };
+            gaps.push(gap.clone());
             return Ok(());
         }
     };
     let amount = worth.minus(paid)?;
-    if amount.is_zero() && (before.is_some() || !is_new) {
+    if amount.is_zero() && (before.is_some() || was_released) {
         return Ok(());
     }
     made.lines.push(OwedLine {
@@ -207,8 +212,9 @@ fn mondays(released: &[(Date, Date)], days: (Date, Date)) -> BTreeSet<Date> {
     let all = released.iter().copied().chain([days]);
     all.flat_map(|(from, until)| {
         let first = Week::of(from).monday();
-        std::iter::successors(Some(first), |monday| Some(after(*monday, 7)))
-            .take_while(move |monday| *monday <= until)
+        // On the last day that a calendar has, there is no later one.
+        let later = |monday: &Date| Some(after(*monday, 7)).filter(|next| next > monday);
+        std::iter::successors(Some(first), later).take_while(move |monday| *monday <= until)
     })
     .collect()
 }

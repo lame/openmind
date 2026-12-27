@@ -47,6 +47,7 @@ kinds! {
     AppointmentOption = "opt",
     AppointmentRequest = "req",
     StandingTime = "std",
+    Substitution = "sub",
     ClientPlace = "plc",
     ClientForm = "frm",
     FormAnswer = "fan",

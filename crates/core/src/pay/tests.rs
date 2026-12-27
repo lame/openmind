@@ -375,7 +375,10 @@ fn a_week_that_was_opened_again_keeps_what_was_paid_until_it_is_approved() {
     };
     assert_eq!(
         statement(&terms, &worked, NEXT).unwrap(),
-        Statement::default()
+        Statement {
+            late: vec![PayGap::HoursNotApproved { monday: MONDAY }],
+            ..Statement::default()
+        }
     );
     worked.hours[0].is_approved = true;
     assert_eq!(
