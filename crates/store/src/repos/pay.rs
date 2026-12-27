@@ -48,7 +48,7 @@ fn agreed(row: &dyn Row) -> Result<Agreed, DbFault> {
 /// The sessions that someone gave, with who came and what that was worth. `?1` is the studio, `?2` the
 /// person, `?3` to `?4` the days, and `?5` a day before now. Until then who came can be set
 /// right, and from then on a place that nobody marked counts as a visit. The value is that of the
-/// uses, as in the reports.
+/// uses, as in the reports, and of what was paid after a deposit, which gives no pass.
 ///
 /// Whoever cancels a private session late has it called off, and still cancelled late.
 const TAUGHT: &str = "
@@ -66,7 +66,12 @@ const TAUGHT: &str = "
          AND b.state IN ('no_show', 'late_cancelled')) AS missed,
       (SELECT coalesce(sum(u.value_cents), 0)
        FROM bookings AS b JOIN entitlement_uses AS u USING (booking_id)
-       WHERE b.session_id = s.session_id) AS brought_cents,
+       WHERE b.session_id = s.session_id)
+      + (SELECT coalesce(sum(l.total_cents - l.tax_cents), 0)
+         FROM bookings AS b JOIN booking_orders AS r USING (booking_id)
+           JOIN orders AS o USING (order_id) JOIN order_lines AS l USING (order_id)
+         WHERE b.session_id = s.session_id AND r.part = 'rest' AND o.paid_at IS NOT NULL
+           AND o.state NOT IN ('void', 'refunded')) AS brought_cents,
       (SELECT count(*) FROM bookings AS b WHERE b.session_id = s.session_id
          AND s.state <> 'cancelled' AND (b.state = 'attended'
            OR b.state = 'booked' AND s.ends_at <= ?5)

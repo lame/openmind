@@ -15,9 +15,10 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
-    Discount, Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order,
-    Pass, PayExtra, PayStatement, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series,
-    Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
+    Discount, Experiment, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem, Membership,
+    Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel, Product, Project, Refund,
+    RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime,
+    Studio, Tag, Task,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -59,6 +60,7 @@ pub mod experiments;
 pub mod factors;
 pub mod feeds;
 pub mod flag_plans;
+pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
@@ -116,6 +118,7 @@ use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
 use flag_plans::FlagPlanRepo;
+use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
@@ -214,6 +217,7 @@ pub trait Repos {
     fn feeds(&self) -> &dyn FeedRepo;
     fn flags(&self) -> &dyn FlagRepo;
     fn flag_plans(&self) -> &dyn FlagPlanRepo;
+    fn flag_tests(&self) -> &dyn FlagTestRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -623,6 +627,12 @@ pub enum DomainEvent {
     FlagChanged {
         flag: String,
     },
+    MetricChanged {
+        metric: String,
+    },
+    FlagTestChanged {
+        test: Id<FlagTest>,
+    },
     FlagSegmentChanged {
         segment: String,
     },
@@ -765,6 +775,8 @@ impl DomainEvent {
             site site: SiteChanged | SiteRemoved;
             flag flag: FlagChanged;
             flag_segment segment: FlagSegmentChanged;
+            metric metric: MetricChanged;
+            flag_test test: FlagTestChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;

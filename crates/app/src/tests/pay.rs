@@ -268,6 +268,43 @@ fn a_share_is_one_of_what_the_visits_were_worth() {
     assert_eq!(*people, 2);
 }
 
+/// What is paid after a deposit gives no pass, and is still what the session brought in.
+#[test]
+fn the_rest_after_a_deposit_counts_once_it_is_paid() {
+    let office = Office::pays();
+    office.gave(1, "2026-12-29", &["attended"]);
+    office.used(1, 0, 3_000, "1");
+    office.studio.is_spoiled.set(true);
+    office.studio.script(
+        "INSERT INTO orders (order_id, number, merchant_id, studio_id, channel, state, currency,
+           subtotal_cents, discount_cents, tax_cents, tip_cents, total_cents, created_at, version)
+         VALUES ('ord_00000000090000000000000000', 900, 'mer_00000000010000000000000000',
+           'stu_00000000010000000000000000', 'desk', 'open', 'USD', 6000, 0, 400, 0, 6400, 0, 1);
+         INSERT INTO order_lines (order_line_id, order_id, product_id, quantity, unit_cents,
+           discount_cents, tax_cents, total_cents, fulfil_json)
+         VALUES ('lin_00000000090000000000000000', 'ord_00000000090000000000000000',
+           'prd_00000000010000000000000000', 1, 6000, 0, 400, 6400, '{}');
+         INSERT INTO booking_orders
+         VALUES ('bok_00000000010000000000000000', 'ord_00000000090000000000000000', 'rest');",
+    );
+    let half = PayTerms::Share {
+        share: Bps::new(5_000).unwrap(),
+        fees: Bps::default(),
+        costs: Cents::ZERO,
+        member_visit: Cents::ZERO,
+        least: Cents::ZERO,
+    };
+    done(office.act(ANA, &agreed(half)));
+    assert_eq!(amounts(&office.bos(TUESDAY)), [1_500]);
+    let turns = |state: &str| {
+        let paid = format!("UPDATE orders SET state = '{state}', paid_at = 1 WHERE number = 900");
+        office.studio.script(paid.leak());
+        amounts(&office.bos(TUESDAY))
+    };
+    assert_eq!(turns("paid"), [4_500]);
+    assert_eq!(turns("refunded"), [1_500]);
+}
+
 #[test]
 fn a_private_session_called_off_too_late_is_paid_only_where_that_was_agreed() {
     let office = Office::pays();

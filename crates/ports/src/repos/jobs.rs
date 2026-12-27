@@ -48,12 +48,14 @@ pub enum JobName {
     BringOver,
     /// Makes the changes to flags whose time has come.
     ChangeFlags,
+    /// Looks whether a test on a flag did harm, and forgets the visitors of old ones.
+    WatchFlagTests,
     /// Asks of each connected app whether it is behind.
     CompareApps,
 }
 
 impl JobName {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -71,13 +73,14 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchFlagTests,
         Self::CompareApps,
         Self::BackUp,
         Self::TryBackup,
         Self::BringOver,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 18] = [
+    pub const INSIDE: [Self; 19] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -95,6 +98,7 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchFlagTests,
         Self::CompareApps,
     ];
     /// It reads files, which no transaction may wait for.

@@ -276,6 +276,14 @@ pub struct By {
     pub attribute: Option<String>,
 }
 
+impl By {
+    /// How it is written in one word, such as `visitor.country`.
+    pub fn name(&self) -> String {
+        let attribute = self.attribute.as_deref().unwrap_or("key");
+        format!("{}.{attribute}", self.kind)
+    }
+}
+
 impl Default for By {
     fn default() -> Self {
         Self {
