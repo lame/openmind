@@ -32,6 +32,8 @@ pub enum JobName {
     RewardFriends,
     /// Moves the shares of A/B tests to the better version.
     MoveShares,
+    /// Tells managers of classes for which nobody was found.
+    SeekSubstitutes,
     /// Bills the periods of memberships, and begins and ends their freezes.
     BillMemberships,
     /// Writes what memberships earned until today.
@@ -55,7 +57,7 @@ pub enum JobName {
 }
 
 impl JobName {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -66,6 +68,7 @@ impl JobName {
         Self::ForgetArrivals,
         Self::RewardFriends,
         Self::MoveShares,
+        Self::SeekSubstitutes,
         Self::BillMemberships,
         Self::EarnMemberships,
         Self::ForgetAnswers,
@@ -80,7 +83,7 @@ impl JobName {
         Self::BringOver,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 19] = [
+    pub const INSIDE: [Self; 20] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -91,6 +94,7 @@ impl JobName {
         Self::ForgetArrivals,
         Self::RewardFriends,
         Self::MoveShares,
+        Self::SeekSubstitutes,
         Self::BillMemberships,
         Self::EarnMemberships,
         Self::ForgetAnswers,

@@ -31,6 +31,7 @@ use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
+use crate::substitutes;
 use crate::telling::reminders::plan_reminders;
 
 /// In one go, so a request never waits long for a job.
@@ -104,6 +105,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     moving::move_all(repos, ask)?;
                     after(ask.now, DAY)
                 }
+                JobName::SeekSubstitutes => substitutes::seek(repos, ask).map_err(fault)?,
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
                 JobName::ReadBalances => {
