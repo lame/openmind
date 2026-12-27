@@ -7,6 +7,11 @@ agents: never
   refund_order *
   note_money_returned *
 
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: Owner Admin Manager Bookkeeper
+sign-in: usual
+agents: with ReadStudio
+  get_my_report_email
+
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
 sign-in: again, with all factors
 agents: never
@@ -14,9 +19,16 @@ agents: never
 
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
 sign-in: usual
+agents: never
+  set_my_report_email
+
+people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
+sign-in: usual
 agents: with ReadMoney
   list_time_cards
   get_pay_hours *
+  sales_report
+  report_orders
 
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: nobody
 sign-in: usual

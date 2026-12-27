@@ -61,6 +61,44 @@ export const retention: Schemas['RetentionReport'] = {
   brought: { counts: { new_clients: 1, came_back: 1, still_open: 0 }, came_back_percent: 100 },
 };
 
+const sold: Schemas['SalesSum'] = {
+  orders: 6,
+  sold: 45_000,
+  discounts: 1_000,
+  gift_cards: 0,
+  refunded: 2_500,
+  tips: 700,
+  tax: 0,
+  visits_worth: 30_000,
+};
+
+export const sales: Schemas['SalesReport'] = {
+  ...days,
+  currency: 'USD',
+  total: sold,
+  before: { ...before, sum: { ...sold, sold: 40_000 } },
+  by_product: [
+    {
+      product_id: 'prd_1',
+      name: 'Ten visits',
+      count: 3,
+      sold: 45_000,
+      discounts: 1_000,
+      refunded: 2_500,
+    },
+  ],
+  by_service: [{ id: 'svc_1', name: 'Slow Flow', worth: 30_000 }],
+  by_instructor: [{ id: 'per_2', name: 'Bo Lin', worth: 30_000 }],
+};
+
+export const sale: Schemas['ReportSale'] = {
+  order_id: 'ord_1',
+  number: 1042,
+  buyer_name: 'Eve Moss',
+  amount: 15_000,
+  on_day: '2027-01-04',
+};
+
 export const eve: Schemas['ReportPerson'] = {
   person_id: 'per_7',
   given_name: 'Eve',
@@ -86,5 +124,8 @@ export const reporting = (
   '/api/v1/places': { items: [bay, pier] },
   '/api/v1/reports/attendance': attendance,
   '/api/v1/reports/retention': retention,
+  '/api/v1/reports/sales': sales,
+  '/api/v1/reports/orders': { currency: 'USD', items: [sale], has_more: false },
+  '/api/v1/me/report-email': { every: null, studio_id: null },
   '/api/v1/reports/people': { items: [eve], has_more: false },
 });

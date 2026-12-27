@@ -4780,6 +4780,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/report-email": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Whether I get the numbers by email
+         * @description How often the person who asks gets the numbers of the reports by email, and of which studio.
+         */
+        readonly get: operations["get_my_report_email"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/report-email/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Get the numbers by email
+         * @description Sends the person who asks the totals of the reports each week or month, for one studio or all they may see. The email names no client. Without `every`, it stops.
+         */
+        readonly post: operations["set_my_report_email"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/requests": {
         readonly parameters: {
             readonly query?: never;
@@ -6240,6 +6280,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/reports/orders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The orders behind a number
+         * @description The orders behind one number of the sales, such as those with a discount, the latest first, a hundred at a time. Only for those who may see money.
+         */
+        readonly get: operations["report_orders"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/reports/people": {
         readonly parameters: {
             readonly query?: never;
@@ -6272,6 +6332,26 @@ export interface paths {
          * @description New clients and how many of them came back within 30 days, by the service and instructor of their first visit, members who joined and left, and clients whose pass ended without a new one, over at most a year, beside the days before.
          */
         readonly get: operations["retention_report"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/reports/sales": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What was sold
+         * @description Sales, discounts, refunds, tips and tax over at most a year, by product, beside the days before, and what the visits were worth by service and by instructor. Only for those who may see money.
+         */
+        readonly get: operations["sales_report"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -10272,6 +10352,11 @@ export interface components {
         };
         /** @description Where a flag is set. What is tried out in one never shows in the other. */
         readonly Environment: "live" | "test";
+        /**
+         * @description How often someone gets the numbers by email.
+         * @enum {string}
+         */
+        readonly Every: "week" | "month";
         /** @description How we know. */
         readonly Evidence: ("sign_up" | "import") | "settings" | "unsubscribe_link" | "staff" | "provider_complaint";
         readonly ExperimentCreated: {
@@ -13117,6 +13202,13 @@ export interface components {
              */
             readonly until: string | null;
         };
+        /** @description How often the person who asks gets the numbers by email. */
+        readonly ReportEmail: {
+            /** @description Nothing: no email. */
+            readonly every?: components["schemas"]["Every"] | null;
+            /** @description Nothing means every studio whose reports they may see. */
+            readonly studio_id?: string | null;
+        };
         readonly ReportPeople: {
             /** @description Whether there are more after the last line. */
             readonly has_more: boolean;
@@ -13133,6 +13225,23 @@ export interface components {
              * @description How often in these days.
              */
             readonly times: number;
+        };
+        readonly ReportSale: {
+            /** @description What of this order is in the number. */
+            readonly amount: number;
+            /** @description Who bought it. Missing for a sale at the desk to someone who gave no name. */
+            readonly buyer_name?: string | null;
+            /** Format: uint32 */
+            readonly number: number;
+            /** @description The day it was paid, or on which money last went back. */
+            readonly on_day: string;
+            readonly order_id: string;
+        };
+        readonly ReportSales: {
+            readonly currency: string;
+            /** @description Whether there are more after the last line. */
+            readonly has_more: boolean;
+            readonly items: readonly components["schemas"]["ReportSale"][];
         };
         readonly RequestAnswer: {
             readonly instructor_id: string;
@@ -13474,6 +13583,57 @@ export interface components {
              * @default 1
              */
             readonly quantity: number;
+        };
+        /** @description The days that this is held against, as for the attendance. */
+        readonly SalesBefore: {
+            readonly from: string;
+            readonly sum: components["schemas"]["SalesSum"];
+            readonly until: string;
+        };
+        /**
+         * @description A number of the sales that has orders behind it.
+         * @enum {string}
+         */
+        readonly SalesBehind: "sold" | "discounts" | "gift_cards" | "tips" | "refunded";
+        /** @description What was sold, and what visits were worth. Amounts are without tax and tips, unless they say so. */
+        readonly SalesReport: {
+            readonly before: components["schemas"]["SalesBefore"];
+            /** @description The same by who led the session. Sessions without an instructor are in no line of it. */
+            readonly by_instructor: readonly components["schemas"]["WorthOf"][];
+            /** @description The most money first. Gift cards are left out. */
+            readonly by_product: readonly components["schemas"]["SoldOf"][];
+            /**
+             * @description What visits were worth: each one's share of the pass or price that paid for it. Visits of
+             *     memberships are worth nothing by themselves, because a membership is not paid by the visit.
+             */
+            readonly by_service: readonly components["schemas"]["WorthOf"][];
+            /** @description Of all amounts. */
+            readonly currency: string;
+            readonly from: string;
+            readonly total: components["schemas"]["SalesSum"];
+            /** @description Not after today, on the clock of the studio. */
+            readonly until: string;
+        };
+        readonly SalesSum: {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly discounts: number;
+            /** @description Gift cards sold. */
+            readonly gift_cards: number;
+            /**
+             * Format: uint32
+             * @description How many orders were paid.
+             */
+            readonly orders: number;
+            /** @description Given back in these days, also of what was sold before them. Not of gift cards or tips. */
+            readonly refunded: number;
+            /** @description After discounts. Gift cards are left out, because what is bought with them counts. */
+            readonly sold: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly tax: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly tips: number;
+            /** @description What the visits in these days were worth. */
+            readonly visits_worth: number;
         };
         readonly SaveCardForm: {
             /** @description Opens the form. */
@@ -13862,6 +14022,18 @@ export interface components {
              */
             readonly person_id: string | null;
         };
+        readonly SetMyReportEmail: {
+            /**
+             * @description Nothing stops the email.
+             * @default null
+             */
+            readonly every: components["schemas"]["Every"] | null;
+            /**
+             * @description Nothing means every studio whose reports they may see.
+             * @default null
+             */
+            readonly studio_id: string | null;
+        };
         /** @description Another last day. A pass that has not started yet then starts today. */
         readonly SetPassEnd: {
             readonly pass_id: string;
@@ -14202,6 +14374,19 @@ export interface components {
             readonly forms_to_sign: number;
             readonly given_name: string;
             readonly level?: components["schemas"]["LevelNow"] | null;
+        };
+        /** @description What was sold of one product. */
+        readonly SoldOf: {
+            /** Format: uint32 */
+            readonly count: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly discounts: number;
+            readonly name: string;
+            readonly product_id: string;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly refunded: number;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly sold: number;
         };
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
@@ -15038,6 +15223,13 @@ export interface components {
         };
         /** @description When a client has no pass for what they want to book. */
         readonly WithoutPass: "refuse" | "at_desk" | "pay_online";
+        readonly WorthOf: {
+            /** @description Of the service or the person. */
+            readonly id: string;
+            readonly name: string;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly worth: number;
+        };
         /** @description How a file writes what can be read in two ways. */
         readonly Writing: {
             /** @description For phone numbers without one, such as `1`. `None`: such numbers are left out. */
@@ -24742,6 +24934,77 @@ export interface operations {
             };
         };
     };
+    readonly get_my_report_email: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReportEmail"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_my_report_email: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "every": "week",
+                 *       "studio_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetMyReportEmail"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_requests: {
         readonly parameters: {
             readonly query?: {
@@ -27616,6 +27879,42 @@ export interface operations {
             };
         };
     };
+    readonly report_orders: {
+        readonly parameters: {
+            readonly query: {
+                readonly below?: number | null;
+                readonly from: string;
+                readonly number: components["schemas"]["SalesBehind"];
+                readonly product_id?: string | null;
+                readonly studio_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReportSales"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly report_people: {
         readonly parameters: {
             readonly query: {
@@ -27674,6 +27973,39 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["RetentionReport"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly sales_report: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly studio_id?: string | null;
+                readonly until: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SalesReport"];
                 };
             };
             /** @description A problem */

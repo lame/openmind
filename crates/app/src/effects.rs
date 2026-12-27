@@ -203,6 +203,9 @@ fn write(
         Effect::TellOfBill { order, nth } => {
             telling::bills::letter(repos, (order, *nth), outside.clock.now())
         }
+        Effect::SendNumbers { person, until } => {
+            telling::numbers::letter(repos, person, *until, outside.clock.now())
+        }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
@@ -224,6 +227,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
@@ -284,6 +288,7 @@ async fn act_outside(
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::SendCampaign { .. }

@@ -2,6 +2,7 @@
 //! change that needs it, and carried out afterwards. So a crash loses neither.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
     Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
@@ -78,6 +79,11 @@ pub enum Effect {
         order: Id<Order>,
         /// 0 for the bill itself.
         nth: u8,
+    },
+    /// Sends someone the numbers of their last week or month, up to this day.
+    SendNumbers {
+        person: Id<Person>,
+        until: Date,
     },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
@@ -160,6 +166,7 @@ impl Effect {
             Self::TellOfRequest { .. } => "TellOfRequest",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",
+            Self::SendNumbers { .. } => "SendNumbers",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",

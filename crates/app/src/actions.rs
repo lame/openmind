@@ -102,7 +102,10 @@ use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
 use openmind_contract::referrals::{SetReferralOffer, StartReferring};
-use openmind_contract::reports::{GetAttendance, GetRetention, ListReportPeople};
+use openmind_contract::reports::{
+    GetAttendance, GetMyReportEmail, GetRetention, GetSalesReport, ListReportPeople,
+    ListReportSales, SetMyReportEmail,
+};
 use openmind_contract::requests::{
     AcceptOffer, AnswerRequest, ListMyRequests, ListOpenRequests, RequestAppointment,
     WithdrawRequest,
@@ -523,6 +526,10 @@ fn reports(visitor: &mut impl Visit) {
     visitor.query::<GetAttendance>();
     visitor.query::<GetRetention>();
     visitor.query::<ListReportPeople>();
+    visitor.query::<GetSalesReport>();
+    visitor.query::<ListReportSales>();
+    visitor.query::<GetMyReportEmail>();
+    visitor.command::<SetMyReportEmail>();
 }
 
 fn board(visitor: &mut impl Visit) {

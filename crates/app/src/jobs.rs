@@ -105,6 +105,10 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 }
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
+                JobName::PlanNumbers => {
+                    crate::reports::email::plan(repos, ask)?;
+                    after(ask.now, HOUR)
+                }
                 JobName::ReadBalances => {
                     read_all(repos, ask)?;
                     after(ask.now, QUARTER)

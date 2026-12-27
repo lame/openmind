@@ -44,6 +44,8 @@ use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
 use openmind_ports::repos::products::ProductRepo;
 use openmind_ports::repos::referrals::ReferralRepo;
+use openmind_ports::repos::report_emails::ReportEmailRepo;
+use openmind_ports::repos::report_sales::ReportSalesRepo;
 use openmind_ports::repos::reports::ReportRepo;
 use openmind_ports::repos::requests::RequestRepo;
 use openmind_ports::repos::saved_cards::SavedCardRepo;
@@ -107,6 +109,8 @@ mod posts;
 mod products;
 mod receipts;
 mod referrals;
+mod report_emails;
+mod report_sales;
 mod reports;
 mod requests;
 mod saved_cards;
@@ -211,6 +215,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn reports(&self) -> &dyn ReportRepo {
+        self
+    }
+    fn report_sales(&self) -> &dyn ReportSalesRepo {
+        self
+    }
+    fn report_emails(&self) -> &dyn ReportEmailRepo {
         self
     }
 

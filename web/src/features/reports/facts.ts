@@ -1,6 +1,6 @@
 import type { Schemas } from '../../api/client.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
-import type { Behind, Days, ReportsPlace, View } from './place.ts';
+import type { Behind, Days, ReportsPlace, SalesBehind, View } from './place.ts';
 
 /** What the parts of the page need to know. */
 export interface Around {
@@ -12,18 +12,29 @@ export interface Around {
   readonly seesNames: boolean;
   /** But not in all the studios of the report. */
   readonly missesSome: boolean;
+  /** The reader may see money, */
+  readonly seesMoney: boolean;
+  /** but not in all the studios of the report. */
+  readonly missesMoney: boolean;
+}
+
+export interface OneStudio {
+  readonly studio_id: string;
+  readonly name: string;
 }
 
 export type Counts = Schemas['AttendanceCounts'];
 export type AttendanceSum = Schemas['AttendanceSum'];
 export type FirstVisits = Schemas['FirstVisits'];
+export type SalesSum = Schemas['SalesSum'];
 
 /** One number of a report. */
 export interface Shown {
-  readonly name: Exclude<keyof Counts, 'places'> | 'filled' | StayName;
+  readonly name: Exclude<keyof Counts, 'places'> | 'filled' | StayName | keyof SalesSum;
   readonly now: string;
   readonly before?: string;
   readonly who?: Behind;
+  readonly orders?: SalesBehind;
 }
 
 type StayName =
