@@ -29,7 +29,7 @@ A third reader takes our own CSV templates. It is the way in for every other pla
 
 **A layout** says what a file is about, which column holds which field, and how the file writes days and amounts. We suggest one from the headers and the first rows. A person confirms it, because no two reports name their columns alike and reports change. The names of our own templates are always understood.
 
-**A value that we could not read is a `Trouble`** on that row, with its field: missing, unreadable, unknown, in conflict, repeated, changed here too, not supported, assumed, or owed. It is never a guess and never a blank. An extra that cannot be read, such as a birth date, is left out and shown. What touches money, days or passes stops the row.
+**A value that we could not read is a `Trouble`** on that row, with its field: missing, unreadable, unknown, in conflict, repeated, changed here too, not supported, assumed, owed, or of a line of business that runs here by now. It is never a guess and never a blank. An extra that cannot be read, such as a birth date, is left out and shown. What touches money, days or passes stops the row.
 
 **A verdict** says what becomes of a row: it is made, linked, changed, the same, gone, left out, over, or a problem.
 
@@ -53,14 +53,41 @@ First-visit, last-visit and visit counts look at both, so "new client" offers ar
 
 ## Rounds
 
-A merchant has one import, from before it takes bookings until it is live. It goes in rounds, and each step runs in the background, a small piece at a time:
+A merchant has one import, from before it takes bookings until all of it has changed over. It goes in rounds, and each step runs in the background, a small piece at a time:
 
 | Step | What it does | What it must never do |
 |---|---|---|
 | **Read** | Reads the new files, translates, checks each row, and gives the report. Writes only import tables | Touch real rows |
 | **Bring over** | Makes real rows in small steps. The merchant becomes `shadow` | Charge, message, expire, mark no-shows or post to the books. `shadow` makes each of these impossible (section 2, *Live or not live*) |
 | **The next round** | Reads newer files, as often as wanted. In `shadow` the old system is right: balances and new bookings replace ours, and what is no longer there is taken away | Overwrite what staff changed here; such a row says so and ours stays |
-| **Change over** | In one transaction: the merchant becomes `live`, and the opening entry is posted | Start while something differs that nobody signed for |
+| **Change over** | In one transaction: the merchant becomes `live`, with all lines of its business or only some (below), and the opening entry is posted | Start while something differs that nobody signed for |
+
+**Change over in parts.** The person chooses which lines of business move now: workshops, private sessions, classes, or none of them yet (section 2, *One line of business at a time*). The others go on following, and rounds go on as before, for them only:
+
+- What an import made for a line that moved is ours from that moment (`import_rows.ours_since`). No later round changes it, takes it away or compares it.
+- Something new of such a line in a later file is a problem on that row, `runs_here`: someone booked in the old system where nobody looks any more. A person puts it right.
+- Each time, the opening entry holds what the lines that moved add to the count of the books. All of them together are the same as one entry for the whole move, and a test holds it to that.
+- A booking that moved keeps what paid for it, also when that pass follows until later (section 2). So its place in the old system stays booked there: the old system goes on taking the visit from its own pass, and here it is taken off a pass that follows for as long as the old system has yet to do it. A late cancel in the old system of a place that a pass of ours paid for gives the visit back; staff take it off again if the studio wants that.
+- If the pass moved first, what a place in the old system took from it stays taken, also when the class is over and the files do not name it any more. A place that is cancelled there gives the visit back, and a new one takes from the pass that was brought over.
+- A step that keeps failing can be given up. What is here stays, and fresh files can be read. If a reading was given up, its files count as not read, and nothing changes over before they are read and looked at.
+- The day on which the old system stops charging is asked for only when classes are among them, because memberships come with the classes. The first bills wait from then on.
+- With the first part the button to take all of it back is gone. The import is over, and its files are deleted 60 days later, once the last line has moved.
+
+**Practice before the change.** While a line follows, our rules answer the same questions as the old system did, and both answers are kept side by side (`practice`). So a studio sees what would have gone differently here before anything depends on it. It begins with the second reading, because the first only says how things stand. A booking that was made before the last reading of bookings is not asked about.
+
+| What happened there | What our rules are asked | What a difference is |
+|---|---|---|
+| Someone booked, and the file says when | Would the client have got a place at that moment, by our booking window, places, waitlist and passes? | Another outcome, or another pass. If the old system does not say what paid, only the outcome counts |
+| Someone cancelled, and the file says when | In time, or late? | The other of the two |
+| A membership was billed | When is the next bill, and how much is it? | Another day or amount |
+
+- A booking is answered in a transaction that is always rolled back (`aside`), after what came later was taken out again, and places that were given up later count as taken. So the answer is the one of that moment, and nothing is kept but the two answers. Nobody is told anything, no money moves, and nothing is ever sent to the old system.
+- A person can say about each difference why it is fine. The note and their name stay.
+- A difference that nobody explained, in a line that is to change over, asks for the note of the change-over.
+- A bill is asked about when its day came, and not for a member on a break. Our day is the one of our billing days that is nearest to theirs.
+- When the studio calls a class off, its clients did not cancel, so nothing is asked. For a class that is over by the next reading, this is known only if the file still has the class, as called off.
+- Not practised: who moves up from the waitlist, free times of private sessions, a booking that came and went between two readings, and how many visits are left on a pass. The last one is compared by the report.
+- The answers go when the import is taken back, and with its files.
 
 **What a newer file does to the older.** A row that is not there any more, a class that is called off and the bookings of that class are taken away. The report counts them on their own, and the button says so before it does it. A column that is missing says nothing, so a list of clients without phone numbers takes no number away; an empty cell does. A row that has a problem now leaves what came over before as it was, and so does a private session whose new time is taken.
 
@@ -113,9 +140,9 @@ Not in it yet: the value of passes by product, and each full class compared by n
 
 ## Going back
 
-A step is saved together with what comes after it, so one that was cut short is done again and never twice. If a step never works, the page says so and the button to go back still does.
+A step is saved together with what comes after it, so one that was cut short is done again and never twice. If a step never works, the page says so and the button to go back still does. Once a part of the business runs here, that button gives up only the step.
 
-Until cut-over, one button removes what the import made, with its files, and puts the merchant back to `setup`. What staff made stays. A class that staff put a client in stays too. Someone who was brought over but is needed meanwhile, such as for a form they signed, is archived. Tags, and details added to a client who was here before, stay too. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
+Until the first cut-over, one button removes what the import made, with its files, and puts the merchant back to `setup`. What staff made stays. A class that staff put a client in stays too. Someone who was brought over but is needed meanwhile, such as for a form they signed, is archived. Tags, and details added to a client who was here before, stay too. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
 
 ## Size and pace
 

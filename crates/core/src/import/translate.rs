@@ -195,6 +195,8 @@ enum Kind {
     /// Of a class, which may have its time with it.
     When,
     Day,
+    /// A day with its time, which without the time says nothing.
+    Moment,
     Birthday,
     Time,
     Money,
@@ -246,6 +248,7 @@ fn kind(field: Field) -> Kind {
         F::BilledEvery => Kind::Interval,
         F::MembershipState => Kind::Membership,
         F::BookingState => Kind::Booking,
+        F::BookedAt | F::CancelledAt => Kind::Moment,
     }
 }
 
@@ -259,6 +262,11 @@ fn value(kind: Kind, text: &str, reading: Reading<'_>) -> Option<String> {
         Kind::Answer => read::answer(text).map(|yes| if yes { YES } else { NO }.to_owned()),
         Kind::When => moment(text, reading).map(|moment| moment.day.to_string()),
         Kind::Day => read::day(text, writing.days, reading.zone).map(|day| day.to_string()),
+        Kind::Moment => {
+            let moment = moment(text, reading)?;
+            let at = reading.zone.end_at(moment.day, moment.time?)?;
+            Some(at.to_string())
+        }
         Kind::Birthday => {
             let day = read::day(text, writing.days, reading.zone)?;
             read::birthday(text, day, reading.today).map(|day| day.to_string())

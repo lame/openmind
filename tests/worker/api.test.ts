@@ -84,6 +84,12 @@ it('hears no news from a service that nobody connected', async () => {
   });
   expect(await news.json()).toEqual(problem('not_found', 404));
   expect((await server.fetch('/hooks/x')).status).toBe(404);
+  const answer = await server.fetch('/hooks/texts/mer_00000000010000000000000000.x', {
+    method: 'POST',
+    body: 'From=%2B13055550123&Body=STOP',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+  expect(await answer.json()).toEqual(problem('not_found', 404));
 });
 
 it('serves the web app, which may load nothing from elsewhere', async () => {
@@ -132,6 +138,8 @@ it("runs every action's example on the platform's database", async () => {
     'end_my_site_session failed: NotFound',
     'change_site failed: NotFound',
     'remove_site failed: NotFound',
+    'create_site_key failed: NotFound',
+    'end_site_key failed: NotFound',
     'change_role failed: NotFound',
     'archive_role failed: NotFound',
     'take_role failed: NotFound',
@@ -188,6 +196,11 @@ it("runs every action's example on the platform's database", async () => {
     'move_post failed: NotFound',
     'cancel_post failed: NotFound',
     'mark_posted failed: NotFound',
+    'connect_texts failed: ServiceUnavailable',
+    'check_texts failed: NotFound',
+    'set_text_limit failed: NotFound',
+    'disconnect_texts failed: NotFound',
+    'set_my_texts failed: NotFound',
     'stop_marketing failed: NotFound',
     'count_audience failed: NotFound',
     'create_campaign failed: NotFound',
@@ -237,6 +250,16 @@ it("runs every action's example on the platform's database", async () => {
     'give_back_week failed: WrongMoment',
     'set_hour_limits failed: NotFound',
     'set_pay_period failed: NotFound',
+    'list_pay failed: NotFound',
+    'get_pay_statement failed: NotFound',
+    'list_pay_terms failed: NotFound',
+    'agree_pay failed: NotFound',
+    'end_pay_terms failed: NotFound',
+    'add_pay_extra failed: NotFound',
+    'remove_pay_extra failed: NotFound',
+    'hold_pay failed: NotFound',
+    'release_pay failed: NotFound',
+    'mark_pay_paid failed: NotFound',
     'get_schedule failed: NotFound',
     'get_office_schedule failed: NotFound',
     'create_session failed: NotFound',
@@ -287,6 +310,8 @@ it("runs every action's example on the platform's database", async () => {
     'start_checkout failed: NotFound',
     'get_card_form failed: NotFound',
     'show_payment_box failed: NeedsSignIn',
+    'start_saved_card failed: NeedsSignIn',
+    'open_saved_cards failed: NeedsSignIn',
     'pay_in_box failed: NeedsSignIn',
     'go_on_in_box failed: NeedsSignIn',
     'check_checkout failed: NotFound',
@@ -362,6 +387,8 @@ it("runs every action's example on the platform's database", async () => {
     'read_export failed: NotFound',
     'read_all_tables failed: NotFound',
     'list_import_rows failed: NotFound',
+    'get_practice failed: NotFound',
+    'explain_difference failed: NotFound',
     'start_import failed: NotFound',
     'start_import_file failed: NotFound',
     'set_import_file failed: NotFound',

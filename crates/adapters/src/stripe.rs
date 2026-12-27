@@ -11,7 +11,7 @@ use openmind_core::id::{Id, Payment, Person};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{Answer, HeaderText, Method, Request, Url};
 use openmind_ports::payments::{
-    AccountAccess, ConfirmationToken, MethodSeen, MovesAsk, MovesPage, OnReader, PayHow,
+    AccountAccess, CardHere, ConfirmationToken, MethodSeen, MovesAsk, MovesPage, OnReader, PayHow,
     PaymentAccounts, PaymentAsk, PaymentNotice, PaymentSeen, Payments, ProviderCustomer,
     ProviderMethod, ProviderPayment, ProviderReader, ProviderRefund, ReaderSeen, RefundAsk,
     RefundSeen,
@@ -168,15 +168,11 @@ impl Stripe {
                 ("payment_method", method.as_str()),
                 (ONLY_KINDS, "card"),
             ]),
-            PayHow::Here { keep_for, .. } => {
+            PayHow::Here { customer, keeps } => {
                 // With `manual`, only our secret key can confirm it, each time.
                 form.extend([(ONLY_KINDS, "card"), ("confirmation_method", "manual")]);
-                if let Some(customer) = keep_for {
-                    form.extend([
-                        ("customer", customer.as_str()),
-                        ("setup_future_usage", "off_session"),
-                    ]);
-                }
+                form.extend(customer.iter().map(|id| ("customer", id.as_str())));
+                form.extend(keeps.then_some(("setup_future_usage", "off_session")));
             }
             PayHow::Reader => form.push((ONLY_KINDS, "card_present")),
         }
@@ -290,13 +286,22 @@ impl Payments for Stripe {
         &self,
         ours: &Id<Payment>,
         payment: &ProviderPayment,
-        typed: &ConfirmationToken,
+        card: &CardHere,
         keeps: bool,
     ) -> Written<PaymentSeen> {
-        if let Err(fault) = self.check_typed(typed, keeps).await {
-            return Written::Not(fault);
-        }
-        let form = [("confirmation_token", typed.as_str())];
+        let form = match card {
+            CardHere::Typed(typed) => {
+                if let Err(fault) = self.check_typed(typed, keeps).await {
+                    return Written::Not(fault);
+                }
+                vec![("confirmation_token", typed.as_str())]
+            }
+            // A token says by itself that Stripe's script shows what the bank asks. A card does not.
+            CardHere::Saved(method) => vec![
+                ("payment_method", method.as_str()),
+                ("use_stripe_sdk", "true"),
+            ],
+        };
         self.confirm(payment, format!("{ours}-confirm"), &form)
             .await
     }

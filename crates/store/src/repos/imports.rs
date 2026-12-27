@@ -1,6 +1,7 @@
 //! What another system said about a studio, and what became of it here.
 
 use jiff::Timestamp;
+use openmind_core::business::Business;
 use openmind_core::contact::Email;
 use openmind_core::id::{Id, Import, Membership, Pass, Person, StoredFile};
 use openmind_core::import::plan::{Compared, Count, Measure};
@@ -8,8 +9,8 @@ use openmind_core::import::{ImportPart, NameKind, Trouble, TroubleKind, Verdict,
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::imports::{
-    Again, ImportFileRow, ImportRepo, ImportRow, KeptRow, Known, NameRow, Outside, PastVisitRow,
-    ReadRow, StagedRow,
+    Across, Again, ImportFileRow, ImportRepo, ImportRow, KeptRow, Known, NameRow, Outside,
+    PastVisitRow, ReadRow, StagedRow, Taken,
 };
 use openmind_ports::repos::people::PersonName;
 
@@ -68,6 +69,7 @@ fn staged(row: &dyn Row) -> Result<StagedRow, DbFault> {
         our_id: row.maybe_text("our_id")?,
         made: row.int("made")? == 1,
         applied: maybe_json(row, "applied_json")?,
+        is_ours: row.maybe_int("ours_since")?.is_some(),
     })
 }
 
@@ -86,7 +88,8 @@ fn maybe_as_json<T: serde::Serialize>(value: Option<&T>) -> Result<SqlValue, DbF
     value.map_or(Ok(SqlValue::Null), |value| as_json(value))
 }
 
-/// Both sides of each measure: what the files say, and what is here.
+/// Both sides of each measure: what the files say, and what is here. Without what is ours by now,
+/// because it has gone on by itself.
 const COMPARED: [(Measure, &str); 7] = [
     (
         Measure::People,
@@ -99,17 +102,19 @@ const COMPARED: [(Measure, &str); 7] = [
         Measure::Credit,
         "SELECT coalesce(sum(CAST(json_extract(record_json, '$.amount') AS INTEGER)), 0) AS theirs,
            (SELECT coalesce(sum(amount_cents), 0) FROM credit_moves
-            WHERE reason = 'import' AND merchant_id = (SELECT merchant_id FROM imports
-              WHERE import_id = ?1)) AS ours
+            WHERE move_id IN (SELECT our_id FROM followed)
+              AND merchant_id = (SELECT merchant_id FROM imports WHERE import_id = ?1)) AS ours
          FROM import_rows
-         WHERE import_id = ?1 AND part = 'credit' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ?1 AND part = 'credit' AND ours_since IS NULL AND troubles_json NOT LIKE '%runs_here%'
+           AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::GiftCards,
         "SELECT coalesce(sum(CAST(json_extract(record_json, '$.amount') AS INTEGER)), 0) AS theirs,
            coalesce(sum(amount_cents), 0) AS ours
          FROM import_rows LEFT JOIN gift_cards ON gift_card_id = our_id
-         WHERE import_id = ? AND part = 'gift_cards' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND troubles_json NOT LIKE '%runs_here%'
+           AND part = 'gift_cards' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::PassVisits,
@@ -119,27 +124,31 @@ const COMPARED: [(Measure, &str); 7] = [
              FROM entitlement_uses WHERE entitlement_id = our_id))), 0) AS ours
          FROM import_rows JOIN imports USING (import_id)
            LEFT JOIN entitlements ON entitlement_id = our_id
-         WHERE import_id = ? AND part = 'passes' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND troubles_json NOT LIKE '%runs_here%'
+           AND part = 'passes' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::Memberships,
         "SELECT count(*) AS theirs, count(membership_id) AS ours
          FROM import_rows LEFT JOIN memberships ON membership_id = our_id
-         WHERE import_id = ? AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND troubles_json NOT LIKE '%runs_here%'
+           AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::NextBills,
         "SELECT coalesce(sum(CAST(json_extract(record_json, '$.price') AS INTEGER)), 0) AS theirs,
            coalesce(sum(json_extract(terms_json, '$.price')), 0) AS ours
          FROM import_rows LEFT JOIN memberships ON membership_id = our_id
-         WHERE import_id = ? AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND troubles_json NOT LIKE '%runs_here%'
+           AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::Bookings,
         "SELECT count(*) AS theirs, count(booking_id) AS ours
          FROM import_rows LEFT JOIN bookings ON booking_id = our_id
            AND bookings.state IN ('booked', 'waitlisted')
-         WHERE import_id = ? AND part IN ('bookings', 'appointments')
+         WHERE import_id = ? AND ours_since IS NULL AND troubles_json NOT LIKE '%runs_here%'
+           AND part IN ('bookings', 'appointments')
            AND verdict NOT IN ('over', 'gone')",
     ),
 ];
@@ -556,14 +565,15 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                  WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                    SELECT outside_id FROM import_rows INDEXED BY import_rows_verdict
                    WHERE import_id = ?1 AND part = ?2
-                     AND verdict IN ('create', 'link', 'update', 'left_out', 'problem') LIMIT ?3)"
+                     AND verdict IN ('create', 'link', 'update', 'left_out', 'problem')
+                     AND ours_since IS NULL LIMIT ?3)"
             }
             (false, Again::All) => {
                 "UPDATE import_rows SET verdict = 'unchecked'
                  WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                    SELECT outside_id FROM import_rows INDEXED BY import_rows_verdict
                    WHERE import_id = ?1 AND part = ?2 AND verdict IN ('create', 'link', 'update',
-                     'left_out', 'problem', 'same', 'over') LIMIT ?3)"
+                     'left_out', 'problem', 'same', 'over') AND ours_since IS NULL LIMIT ?3)"
             }
         };
         let mut about = vec![id.as_str().into(), word(&part)?, i64::from(most).into()];
@@ -591,8 +601,9 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
             "DELETE FROM import_rows WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                SELECT outside_id FROM import_rows INDEXED BY import_rows_round
                WHERE import_id = ?1 AND part = ?2 AND round < ?3 AND our_id IS NULL LIMIT ?4)",
-            // They count as seen in this round, so the next step does not meet them again.
-            "UPDATE import_rows SET verdict = 'gone', round = ?3
+            // They count as seen in this round, so the next step does not meet them again. What is
+            // ours by now stays as it is.
+            "UPDATE import_rows SET verdict = iif(ours_since IS NULL, 'gone', verdict), round = ?3
              WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                SELECT outside_id FROM import_rows INDEXED BY import_rows_round
                WHERE import_id = ?1 AND part = ?2 AND round < ?3 LIMIT ?4)",
@@ -873,12 +884,25 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         self.each(
             &[
                 "DELETE FROM entitlement_uses WHERE booking_id IN (SELECT our_id FROM import_rows
-                   WHERE import_id = ? AND part IN ('bookings', 'appointments'))",
+                   WHERE import_id = ? AND part IN ('bookings', 'appointments')
+                     AND ours_since IS NULL)
+                 AND NOT EXISTS (SELECT 1 FROM entitlements AS e
+                   JOIN merchant_lines USING (merchant_id)
+                   WHERE e.entitlement_id = entitlement_uses.entitlement_id
+                     AND NOT EXISTS (SELECT 1 FROM followed WHERE our_id = iif(
+                       e.source = 'membership',
+                       substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id))
+                     AND (SELECT state FROM bookings AS b
+                       WHERE b.booking_id = entitlement_uses.booking_id) <> 'cancelled')",
+                "DELETE FROM entitlement_uses WHERE assumed = 1 AND booking_id IS NULL
+                   AND entitlement_id IN (SELECT our_id FROM import_rows
+                     WHERE import_id = ? AND part = 'passes' AND ours_since IS NULL)",
                 "UPDATE entitlements SET
                    uses_granted = nullif(json_extract(applied_json, '$.visits_left'), 'unlimited'),
                    value_cents = coalesce(json_extract(applied_json, '$.value_left'), 0)
                  FROM import_rows AS r
-                 WHERE r.import_id = ? AND r.part = 'passes' AND r.our_id = entitlement_id",
+                 WHERE r.import_id = ? AND r.part = 'passes' AND r.our_id = entitlement_id
+                   AND r.ours_since IS NULL",
             ],
             id.as_str(),
         )
@@ -892,12 +916,13 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
     ) -> Result<Vec<StagedRow>, DbFault> {
         self.0.rows(
             "SELECT part, outside_id, who, record_json, troubles_json, verdict, our_id, made,
-               applied_json, place AS sort
+               applied_json, ours_since, place AS sort
              FROM (SELECT r.*, printf('%015d %s', s.starts_at, b.booking_id) AS place
                FROM import_rows AS r JOIN bookings AS b ON b.booking_id = r.our_id
                  JOIN sessions AS s USING (session_id)
                WHERE r.import_id = ? AND r.part IN ('bookings', 'appointments')
-                 AND b.state = 'booked')
+                 AND b.state = 'booked' AND r.ours_since IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM entitlement_uses AS u WHERE u.booking_id = b.booking_id))
              WHERE place > ? ORDER BY place LIMIT ?",
             &[
                 id.as_str().into(),
@@ -917,12 +942,174 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn take_over(&self, id: &Id<Import>, what: &Taken<'_>, now: Timestamp) -> Result<(), DbFault> {
+        let (services, products) = (as_json(&what.services)?, as_json(&what.products)?);
+        let is_rest = i64::from(what.line == Business::Classes);
+        let of_sessions: [SqlValue; 4] = [id.as_str().into(), at(now), services, is_rest.into()];
+        self.0.run(
+            "UPDATE import_rows SET ours_since = ?2
+             WHERE import_id = ?1 AND part = 'sessions' AND ours_since IS NULL AND our_id IN (
+               SELECT session_id FROM sessions
+               WHERE (service_id IN (SELECT value FROM json_each(?3))) <> ?4)",
+            &of_sessions,
+        )?;
+        self.0.run(
+            "UPDATE import_rows SET ours_since = ?2
+             WHERE import_id = ?1 AND part IN ('bookings', 'appointments') AND ours_since IS NULL
+               AND our_id IN (SELECT booking_id FROM bookings JOIN sessions USING (session_id)
+                 WHERE (service_id IN (SELECT value FROM json_each(?3))) <> ?4)",
+            &of_sessions,
+        )?;
+        self.0.run(
+            "UPDATE import_rows SET ours_since = ?2
+             WHERE import_id = ?1 AND part = 'passes' AND ours_since IS NULL AND our_id IN (
+               SELECT entitlement_id FROM entitlements
+               WHERE (product_id IN (SELECT value FROM json_each(?3))) <> ?4)",
+            &[id.as_str().into(), at(now), products, is_rest.into()],
+        )?;
+        if what.line == Business::Classes {
+            self.0.run(
+                "UPDATE import_rows SET ours_since = ?2
+                 WHERE import_id = ?1 AND part IN ('memberships', 'credit', 'gift_cards')
+                   AND ours_since IS NULL AND our_id IS NOT NULL",
+                &[id.as_str().into(), at(now)],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn take_over_rest(&self, id: &Id<Import>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE import_rows SET ours_since = ?2
+             WHERE import_id = ?1 AND ours_since IS NULL AND our_id IS NOT NULL
+               AND part IN ('passes', 'memberships', 'credit', 'gift_cards', 'sessions', 'bookings',
+                 'appointments')",
+            &[id.as_str().into(), at(now)],
+        )?;
+        self.0.run(
+            "DELETE FROM split_passes WHERE import_id = ?",
+            &[id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn across(&self, id: &Id<Import>) -> Result<Vec<Across>, DbFault> {
+        self.0.rows(
+            "SELECT u.booking_id, u.entitlement_id FROM import_rows AS r
+               JOIN entitlement_uses AS u ON u.booking_id = r.our_id
+               JOIN entitlements AS e USING (entitlement_id)
+             WHERE r.import_id = ? AND r.part IN ('bookings', 'appointments')
+               AND r.ours_since IS NOT NULL
+               AND EXISTS (SELECT 1 FROM followed WHERE our_id = iif(e.source = 'membership',
+                 substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id))
+             GROUP BY u.booking_id, u.entitlement_id HAVING sum(u.uses) > 0
+             ORDER BY u.booking_id",
+            &[id.as_str().into()],
+            |row| {
+                Ok(Across {
+                    booking: parsed(row, "booking_id")?,
+                    pass: parsed(row, "entitlement_id")?,
+                })
+            },
+        )
+    }
+
+    fn split_off(
+        &self,
+        id: &Id<Import>,
+        what: &Across,
+        new: &Id<Pass>,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        let (booking, pass) = (what.booking.as_str(), what.pass.as_str());
+        // Where the visit is off there already, it was put back to take it for this booking.
+        let is_put_back = self.is_as_said(id, &what.pass)?;
+        self.0.run(
+            "INSERT INTO entitlements (entitlement_id, person_id, product_id, merchant_id, source,
+               source_id, uses_granted, value_cents, starts_on, expires_on, state, created_at)
+             SELECT ?1, person_id, product_id, merchant_id, 'import', 'split/' || ?3,
+               (SELECT sum(uses) FROM entitlement_uses WHERE entitlement_id = ?2 AND booking_id = ?3),
+               (SELECT sum(value_cents) FROM entitlement_uses
+                WHERE entitlement_id = ?2 AND booking_id = ?3),
+               starts_on, expires_on, state, ?4
+             FROM entitlements WHERE entitlement_id = ?2",
+            &[new.as_str().into(), pass.into(), booking.into(), at(now)],
+        )?;
+        self.0.run(
+            "UPDATE entitlement_uses SET entitlement_id = ? WHERE entitlement_id = ? AND booking_id = ?",
+            &[new.as_str().into(), pass.into(), booking.into()],
+        )?;
+        self.0.run(
+            "INSERT INTO split_passes (entitlement_id, import_id, part, outside_id, on_day, ends_at)
+             SELECT ?1, r.import_id, r.part, r.outside_id, s.local_on, s.ends_at
+             FROM entitlements AS e JOIN import_rows AS r ON r.our_id = iif(e.source = 'membership',
+                 substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id)
+               JOIN bookings AS b ON b.booking_id = ?3 JOIN sessions AS s USING (session_id)
+             WHERE e.entitlement_id = ?2 AND r.import_id = ?4
+               AND r.part IN ('passes', 'memberships')",
+            &[
+                new.as_str().into(),
+                pass.into(),
+                booking.into(),
+                id.as_str().into(),
+            ],
+        )?;
+        self.0.run(
+            "UPDATE entitlements SET uses_granted = entitlements.uses_granted - new.uses_granted,
+               value_cents = entitlements.value_cents - new.value_cents
+             FROM entitlements AS new
+             WHERE entitlements.entitlement_id = ? AND new.entitlement_id = ? AND ?
+               AND (SELECT future_uses FROM imports WHERE import_id = ?) = 'already_taken'",
+            &[
+                pass.into(),
+                new.as_str().into(),
+                i64::from(is_put_back).into(),
+                id.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn hold_back(&self, id: &Id<Import>, now: Timestamp) -> Result<(), DbFault> {
+        // Each has one line at most, so its id comes from the pass that was split off. The other
+        // one is made anew when its row changes, so it is found by that. How many visits a member
+        // has left is said for this period only, so the next one has none taken off yet.
+        self.0.run(
+            "INSERT OR IGNORE INTO entitlement_uses
+               (use_id, entitlement_id, uses, reason, assumed, value_cents, at)
+             SELECT 'use_' || substr(x.entitlement_id, 5), e.entitlement_id, own.uses_granted,
+               'adjustment', 1, own.value_cents, ?2
+             FROM split_passes AS x JOIN entitlements AS own USING (entitlement_id)
+               JOIN imports AS i USING (import_id)
+               JOIN import_rows AS r ON r.import_id = x.import_id AND r.part = x.part
+                 AND r.outside_id = x.outside_id
+               JOIN entitlements AS e ON (r.part = 'passes' AND e.entitlement_id = r.our_id)
+                 OR (r.part = 'memberships' AND e.source = 'membership'
+                   AND e.source_id IN (r.our_id || '/1', r.our_id || '/2')
+                   AND x.on_day BETWEEN e.starts_on AND e.expires_on)
+             WHERE x.import_id = ?1 AND x.ends_at > ?2 AND r.ours_since IS NULL
+               AND (i.future_uses = 'not_yet'
+                 OR (r.part = 'memberships' AND e.source_id = r.our_id || '/2'))",
+            &[id.as_str().into(), at(now)],
+        )?;
+        Ok(())
+    }
+
     fn end_past_uses(&self, id: &Id<Import>, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT OR IGNORE INTO earned_uses (use_id, at)
              SELECT use_id, ?2 FROM import_rows JOIN bookings ON booking_id = our_id
                JOIN sessions USING (session_id) JOIN entitlement_uses USING (booking_id)
-             WHERE import_id = ?1 AND part IN ('bookings', 'appointments') AND ends_at <= ?2",
+             WHERE import_id = ?1 AND part IN ('bookings', 'appointments') AND ends_at <= ?2
+               AND ours_since = ?2",
+            &[id.as_str().into(), at(now)],
+        )?;
+        // What was held back is in the pass that was split off.
+        self.0.run(
+            "INSERT OR IGNORE INTO earned_uses (use_id, at)
+             SELECT use_id, ?2 FROM import_rows JOIN entitlement_uses ON entitlement_id = our_id
+             WHERE import_id = ?1 AND part = 'passes' AND ours_since = ?2 AND assumed = 1
+               AND booking_id IS NULL",
             &[id.as_str().into(), at(now)],
         )?;
         Ok(())

@@ -2,6 +2,7 @@
 //! then. The person fills in the card in a form of Stripe, so we never see it.
 
 pub mod balance;
+pub mod box_cards;
 pub mod box_page;
 pub mod follow;
 pub mod give_back;
@@ -10,6 +11,8 @@ pub mod news;
 pub mod settle;
 pub mod unused;
 
+use crate::lines::follows;
+use openmind_core::business::Business;
 use std::collections::BTreeMap;
 
 use openmind_contract::checkout::{
@@ -189,6 +192,10 @@ fn split(
     // A bad script there could have it sent to itself.
     if ask.is_from_elsewhere() && buys(Fulfilment::GiftCard) {
         return Err(ask.on_our_pages("/prices"));
+    }
+    if follows(Business::Classes, &order.merchant, repos)? {
+        // The old system still keeps the credit.
+        return Ok((Cents::ZERO, order.total));
     }
     let left = repos.credit().left(buyer, &order.merchant)?;
     Ok(split_total(order.total, left).map_err(|_| DbFault::TooLarge)?)

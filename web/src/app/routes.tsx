@@ -13,8 +13,9 @@ import {
 import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
-import { AccountPage } from '../features/account/account-page.tsx';
 import { readBoardPlace } from '../features/board/place.ts';
+import { readReportsPlace } from '../features/reports/place.ts';
+import { readPayPlace } from '../features/staff-pay/place.ts';
 import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
@@ -26,13 +27,13 @@ import type { BooksPlace } from '../features/books/books-page.tsx';
 import type { SalesPlace } from '../features/sales/sales-page.tsx';
 import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { inAddress, placeIn } from '../features/settings/variable-place.ts';
-import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { AskedSite } from '../features/settings/website-settings.tsx';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
+import { NotLoaded } from '../ui/not-loaded.tsx';
 import { Page } from '../ui/page.tsx';
 import { Shell } from './shell.tsx';
 
@@ -230,7 +231,10 @@ const sell = createRoute({
   path: '/sell',
   validateSearch: (search: Record<string, unknown>): SellPlace => {
     const [studio, person] = [text(search['studio']), text(search['person'])];
-    return { ...(studio !== '' && { studio }), ...(person !== '' && { person }) };
+    return {
+      ...(studio !== '' && { studio }),
+      ...(person !== '' && { person }),
+    };
   },
   component: function SellRoute() {
     const navigate = useNavigate();
@@ -277,7 +281,10 @@ const books = createRoute({
   path: '/books',
   validateSearch: (search: Record<string, unknown>): BooksPlace => {
     const [merchant, month] = [text(search['merchant']), text(search['month'])];
-    return { ...(merchant !== '' && { merchant }), ...(isMonth(month) && { month }) };
+    return {
+      ...(merchant !== '' && { merchant }),
+      ...(isMonth(month) && { month }),
+    };
   },
   component: function BooksRoute() {
     const navigate = useNavigate();
@@ -552,6 +559,14 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
+    path: '/texts',
+    component: lazyRouteComponent(
+      () => import('../features/settings/text-settings.tsx'),
+      'TextSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
     path: '/private',
     component: lazyRouteComponent(
       () => import('../features/settings/private-settings.tsx'),
@@ -678,6 +693,44 @@ const hours = createRoute({
   },
 });
 
+const Reports = lazyRouteComponent(
+  () => import('../features/reports/reports-page.tsx'),
+  'ReportsPage',
+);
+const reports = createRoute({
+  getParentRoute: () => root,
+  path: '/reports',
+  validateSearch: readReportsPlace,
+  component: function ReportsRoute() {
+    const navigate = useNavigate();
+    return (
+      <Reports
+        place={reports.useSearch()}
+        onGo={(place) => void navigate({ to: '/reports', search: place })}
+      />
+    );
+  },
+});
+
+const StaffPay = lazyRouteComponent(
+  () => import('../features/staff-pay/staff-pay-page.tsx'),
+  'StaffPayPage',
+);
+const staffPay = createRoute({
+  getParentRoute: () => root,
+  path: '/staff-pay',
+  validateSearch: readPayPlace,
+  component: function StaffPayRoute() {
+    const navigate = useNavigate();
+    return (
+      <StaffPay
+        place={staffPay.useSearch()}
+        onGo={(place) => void navigate({ to: '/staff-pay', search: place })}
+      />
+    );
+  },
+});
+
 const Marketing = lazyRouteComponent(
   () => import('../features/marketing/marketing-page.tsx'),
   'MarketingPage',
@@ -705,7 +758,10 @@ const posts = createRoute({
       <Posts
         day={posts.useSearch().day}
         onGo={(day) =>
-          void navigate({ to: '/marketing', search: day === undefined ? {} : { day } })
+          void navigate({
+            to: '/marketing',
+            search: day === undefined ? {} : { day },
+          })
         }
       />
     );
@@ -817,12 +873,13 @@ const stop = createRoute({
   },
 });
 
+const SetUp = lazyRouteComponent(() => import('../features/set-up/set-up-page.tsx'), 'SetUpPage');
 const setUp = createRoute({
   getParentRoute: () => root,
   path: '/set-up',
   component: function SetUpRoute() {
     const navigate = useNavigate();
-    return <SetUpPage onDone={() => void navigate({ to: '/account' })} />;
+    return <SetUp onDone={() => void navigate({ to: '/account' })} />;
   },
 });
 
@@ -916,12 +973,16 @@ const connectionReturn = createRoute({
   },
 });
 
+const Account = lazyRouteComponent(
+  () => import('../features/account/account-page.tsx'),
+  'AccountPage',
+);
 const account = createRoute({
   getParentRoute: () => root,
   path: '/account',
   component: function AccountRoute() {
     const navigate = useNavigate();
-    return <AccountPage onSignedOut={() => void navigate({ to: '/' })} />;
+    return <Account onSignedOut={() => void navigate({ to: '/' })} />;
   },
 });
 
@@ -953,6 +1014,8 @@ const routeTree = root.addChildren([
   connectionReturn,
   board,
   hours,
+  reports,
+  staffPay,
   marketing.addChildren(marketingParts),
   stop,
   setUp,
@@ -965,6 +1028,14 @@ export const makeRouter = (history: RouterHistory) =>
   createRouter({
     routeTree,
     history,
+    // Such as after a release, when a file of the last one is gone. A new start finds the new ones.
+    defaultErrorComponent: () => (
+      <NotLoaded
+        onAgain={() => {
+          window.location.reload();
+        }}
+      />
+    ),
     // Codes and secrets stand in addresses as they are, never as JSON.
     parseSearch: (search) => {
       const pairs = new URLSearchParams(search);

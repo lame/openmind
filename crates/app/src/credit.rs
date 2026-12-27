@@ -1,12 +1,16 @@
 //! What a client has to spend: seeing it, giving some, and using it.
 
+use crate::lines::follows;
+use crate::sales::seller_in;
 use openmind_contract::credit::{
     ChangeCredit, CreditInfo, CreditMoveInfo, Credits, ListClientCredit, ListMyCredit,
 };
 use openmind_contract::me::Done;
+use openmind_contract::problem::ProblemCode;
 use openmind_contract::problem::{FieldCode, Param};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::books::{SourceKind, credit_given};
+use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
 use openmind_core::id::{CreditMove, Id, Merchant, Payment, Person, Studio};
 use openmind_core::merchant::KeepsBooks;
@@ -63,6 +67,9 @@ pub fn moves_with(
     };
     // Nobody knows whose it would be.
     let person = order.buyer.clone().ok_or_else(|| Refusal::wrong(field))?;
+    if follows(Business::Classes, &order.merchant, repos)? {
+        return Err(ProblemCode::NotLive.into());
+    }
     let left = repos.credit().left(&person, &order.merchant)?;
     if amount.negated() > left {
         return Err(too_much("payments.amount", left));
@@ -158,6 +165,7 @@ fn shown(
     });
     Ok(Some(CreditInfo {
         left: repos.credit().left(person, &merchant.id)?,
+        followed: merchant.lines.follows(Business::Classes),
         studio_ids: studios_of(&merchant.id, repos)?,
         merchant_id: merchant.id,
         merchant_name: merchant.name,
@@ -259,7 +267,8 @@ impl Command for ChangeCredit {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let (merchant, live) = till_of(&self.studio_id, repos)?;
+        let (merchant, _) = till_of(&self.studio_id, repos)?;
+        let (merchant, live) = seller_in(Business::Classes, &merchant.id, repos)?;
         let mut form = Form::default();
         let note = form.text("note", &self.note, LONGEST_NOTE);
         form.check("amount", self.amount != Cents::ZERO);

@@ -53,7 +53,6 @@ Tools carry the protocol's hints (read only, destructive, repeatable), taken fro
 pub enum ApiScope { ReadPublic, ReadStudio, ReadPeople, ReadSensitive, ReadMoney,
                     Draft, EditSite, EditOffer, EditSchedule, EditPeople, BookForPeople,
                     Publish, SendMessages, MoveMoney,
-                    ServeSite,           // a website's server, for its visitors' site sessions. Opens nothing by itself
                     MySchedule, BookForMe }   // for a client's own assistant
 // Comes with the first command that an owner may let an agent run without asking.
 pub struct GrantLimits { pub people_reached_a_day: u32, pub money_moved_a_day: Cents }

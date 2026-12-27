@@ -6,6 +6,9 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fdfcfa" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#17191c" media="(prefers-color-scheme: dark)" />
+    <!-- Every page asks for these first, so they come at the same time as the program. -->
+    <link rel="preload" as="fetch" crossorigin="anonymous" href="/api/instance" />
+    <link rel="preload" as="fetch" crossorigin="anonymous" href="/api/v1/me" />
     <title>Openmind</title>
   </head>
   <body>

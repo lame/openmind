@@ -26,6 +26,7 @@ use super::sign_in::{Desk, cookie};
 use super::*;
 use crate::before::{Services, before};
 use crate::sign_in::ListSignInProviders;
+use openmind_testkit::texts::Phones;
 
 /// Answers with these claims, or with a fault, and keeps what it was asked.
 struct Elsewhere {
@@ -121,6 +122,7 @@ impl Desk {
                 programs: &NoPrograms,
                 accounts: &no_cards(),
                 apps: &no_apps(),
+                texting: &Phones::default(),
             };
             let said = before(services, &self.studio.store, ask, (path, &input));
             let said = said.now_or_never().unwrap()?;

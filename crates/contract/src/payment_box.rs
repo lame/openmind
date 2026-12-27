@@ -2,25 +2,87 @@
 //! calls, with the ticket that the website gave it. A website never has to know them.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
+use openmind_core::id::{Id, PaymentMethod};
 use openmind_core::money::Cents;
+use openmind_core::product::BillingInterval;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::sales::OrderInfo;
 use crate::sign_in::Token;
 
-/// Takes the money of what was typed into the form of Stripe.
+/// Takes the money from a card.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PayInBox {
-    /// Stripe's name for it, which only our key can use.
-    #[schemars(length(min = 1, max = 255))]
-    pub confirmation_token: String,
-    /// Where the card is kept, the buyer types their email address. It shows that they pay into
-    /// their own account.
-    #[serde(default)]
-    #[schemars(length(max = 254))]
-    pub email: Option<String>,
+    pub with: PayWith,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PayWith {
+    /// What was typed into the form of Stripe.
+    NewCard {
+        /// Stripe's name for it, which only our key can use.
+        #[schemars(length(min = 1, max = 255))]
+        confirmation_token: String,
+        /// Where the card is kept, the buyer types their email address. It shows that they pay into
+        /// their own account.
+        #[serde(default)]
+        #[schemars(length(max = 254))]
+        email: Option<String>,
+    },
+    /// After the emailed code. The box sends what it got for that along.
+    SavedCard { card_id: Id<PaymentMethod> },
+}
+
+/// Sends the buyer a code, with which a card they keep can pay this one order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StartSavedCard {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CardCodeSent {
+    /// How long it is good.
+    pub minutes: u8,
+}
+
+/// Shows the cards that the buyer keeps, for the right code.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenSavedCards {
+    /// Eight digits. Spaces and dashes do not matter.
+    #[schemars(length(max = 20))]
+    pub code: Token,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SavedCardsOpened {
+    /// Goes along with each later call of the box, in `Openmind-Card-Secret`. It is good for this
+    /// order, until a new code is asked for.
+    pub secret: Token,
+    pub cards: Vec<CardInBox>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CardInBox {
+    pub card_id: Id<PaymentMethod>,
+    /// Such as "visa".
+    pub brand: String,
+    pub last4: String,
+    /// Year and month.
+    pub expires: Option<String>,
+}
+
+/// What is taken again, and when.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Repeats {
+    /// With tax, as it is today.
+    pub price: Cents,
+    pub every: BillingInterval,
+    #[schemars(with = "String")]
+    pub next_on: Date,
 }
 
 /// The bank has checked the person, or they gave up.
@@ -42,6 +104,10 @@ pub struct BoxShown {
     /// The card is kept, and memberships are charged to it from now on. Then the email address has
     /// to be typed.
     pub keeps_card: bool,
+    /// A membership is paid again and again.
+    pub repeats: Option<Repeats>,
+    /// The buyer keeps a card here, and can pay with it after a code by email.
+    pub has_saved_card: bool,
     /// Names the studio's account to Stripe. Missing if there is none any more.
     pub public_key: Option<String>,
     /// Until then the price holds.
@@ -72,9 +138,10 @@ pub enum BoxNow {
     Ready,
     /// Stripe or a bank is at work. Ask again in a moment.
     Working,
-    /// The bank wants to check the person. The secret opens that, and can't take money.
+    /// The bank wants to check the person. The secret opens that, and can't take money. Missing for
+    /// a saved card, if the box did not send what it got for the code. Then ask for a new code.
     BankCheck {
-        client_secret: Token,
+        client_secret: Option<Token>,
     },
     /// The card was refused.
     Declined {

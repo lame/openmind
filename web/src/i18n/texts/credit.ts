@@ -5,6 +5,7 @@ export const credit = both(
   {
     title: 'Credit',
     left: (price: string) => `${price} to spend`,
+    notHereYet: 'It is still used in the old system, and cannot be spent here yet.',
     leftAt: (price: string, seller: string) => `${price} to spend at ${seller}`,
     none: 'They have no credit.',
     history: 'What came and went',
@@ -56,6 +57,7 @@ export const credit = both(
   {
     title: 'Crédito',
     left: (price) => `${price} para gastar`,
+    notHereYet: 'Todavía se usa en el sistema anterior, y aquí aún no se puede gastar.',
     leftAt: (price, seller) => `${price} para gastar en ${seller}`,
     none: 'No tiene crédito.',
     history: 'Lo que entró y salió',

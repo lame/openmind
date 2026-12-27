@@ -18,6 +18,7 @@ use super::visit::{copy_in, full_name};
 use crate::action::{Ask, Stop};
 use crate::jobs::fault;
 use crate::substitutes::{free, managers};
+use crate::texts::planning::Beside;
 
 /// Plans one email. Only a studio that is live writes to anyone.
 pub(crate) fn tell(
@@ -51,7 +52,7 @@ pub(crate) fn tell(
 }
 
 /// Whether it is still so, and still their business.
-fn is_so(
+pub(crate) fn is_so(
     person: &Id<Person>,
     (row, news): (&SubstitutionRow, SubstituteNews),
     session: &SessionRow,
@@ -86,8 +87,9 @@ pub(crate) fn letter(
     repos: &dyn Repos,
     person: &Id<Person>,
     (substitution, news): About<'_>,
-    now: Timestamp,
+    beside: &Beside<'_>,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let now = beside.now;
     let Some(row) = repos.substitutes().substitution(substitution)? else {
         return Ok(None);
     };
@@ -105,14 +107,17 @@ pub(crate) fn letter(
     let Some(facts) = facts(&row, &session, &header, repos)? else {
         return Ok(None);
     };
+    if news == SubstituteNews::Asked {
+        beside.text_of_substitute(&row, &session, &recipient.person, repos)?;
+    }
     let (subject, parts) = words(news, &facts, &header);
     let letter = header.letter(subject, &parts);
     Ok(Some(recipient.message(letter, None)))
 }
 
-struct Facts {
-    what: String,
-    when: String,
+pub(crate) struct Facts {
+    pub what: String,
+    pub when: String,
     studio: String,
     /// Who cannot give it.
     instructor: Option<String>,
@@ -130,7 +135,7 @@ fn name(
     Ok(name.map(|name| full_name(&name, header.locale)))
 }
 
-fn facts(
+pub(crate) fn facts(
     row: &SubstitutionRow,
     session: &SessionRow,
     header: &Header<'_>,

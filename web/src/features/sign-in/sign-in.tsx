@@ -7,7 +7,8 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
-import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
+import { Button, Note, Row, Section } from '../../ui/page.tsx';
+import { PasskeyWay } from './passkey-way.tsx';
 import { SecondStep } from './second-step.tsx';
 
 type Answer = Schemas['SignInAnswer'];
@@ -116,7 +117,11 @@ function Start({
       </Form>
       <Section title={texts.otherWays}>
         <Row>
-          <PasskeyButton onAnswer={onAnswer} />
+          <PasskeyWay
+            onIn={(done) => {
+              onAnswer({ type: 'signed_in', ...done });
+            }}
+          />
           <Button
             quiet
             onPress={() => {
@@ -128,43 +133,6 @@ function Start({
           <Services />
         </Row>
       </Section>
-    </>
-  );
-}
-
-function PasskeyButton({ onAnswer }: { onAnswer: (answer: Answer) => void }) {
-  const texts = useMessages().signInPage;
-  const { passkeys } = usePlatform();
-  const starting = useAct('/api/v1/auth/passkey/start');
-  const finishing = useAct('/api/v1/auth/passkey/finish');
-  const [wasClosed, setWasClosed] = useState(false);
-  if (!passkeys.works) {
-    return null;
-  }
-  const use = async () => {
-    setWasClosed(false);
-    const started = await starting.act({});
-    if (started.type !== 'ok') {
-      return;
-    }
-    const passkey = await passkeys.use(started.value.passkey);
-    if (passkey === null) {
-      setWasClosed(true);
-      return;
-    }
-    const { challenge_id } = started.value;
-    const outcome = await finishing.act({ challenge_id, passkey, client: 'web' });
-    if (outcome.type === 'ok') {
-      onAnswer({ type: 'signed_in', ...outcome.value });
-    }
-  };
-  return (
-    <>
-      <Button quiet busy={starting.busy || finishing.busy} onPress={() => void use()}>
-        {texts.withPasskey}
-      </Button>
-      {wasClosed && <Alert>{texts.noPasskey}</Alert>}
-      <Failed failure={starting.failure ?? finishing.failure} />
     </>
   );
 }

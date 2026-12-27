@@ -69,7 +69,7 @@ impl Told {
             own_price: one.own_product_id.as_ref().and_then(price),
         });
         let seller = seller_of(&row.product, repos)?;
-        let tax = tax_today(&row.product, &seller, repos, ask)?;
+        let tax = tax_today(&row.product, &seller, repos, ask.now)?;
         Ok(AppointmentOptionInfo {
             instructors: instructors.collect(),
             price: price_of_all,

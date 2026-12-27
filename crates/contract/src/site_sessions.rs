@@ -52,6 +52,8 @@ pub enum SiteSignIn {
 pub struct SignedInOnSite {
     /// To send as `Authorization: Bearer`. Keep it in `sessionStorage`, never in an address.
     pub token: Token,
+    /// Stays the same when it is renewed. Another one is another sign-in, maybe of someone else.
+    pub site_session_id: Id<SiteSession>,
     #[schemars(with = "String")]
     pub ends_at: Timestamp,
     /// Whether another one can be had after that, without asking the visitor.

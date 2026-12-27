@@ -168,6 +168,8 @@ pub struct PassInfo {
     pub until: Option<Date>,
     /// It follows the membership, so it is not changed by itself.
     pub of_membership: bool,
+    /// The old system still keeps it, so it pays for nothing here yet.
+    pub followed: bool,
 }
 
 /// Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns

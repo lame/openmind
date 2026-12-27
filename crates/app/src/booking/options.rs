@@ -71,6 +71,7 @@ fn choices(
         pass.use_for(&session.cover, session.uses).err()
     };
     let passes = repos.passes().of(person)?.into_iter();
+    let passes = passes.filter(|pass| !pass.followed);
     let choices = passes.map(|pass| PassChoice {
         problem: problem(&pass.facts.id),
         pass: told(pass, today),

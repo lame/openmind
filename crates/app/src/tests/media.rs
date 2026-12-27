@@ -11,6 +11,7 @@ use openmind_ports::service::{FaultKind, Service, ServiceFault, Step, Written};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::{MemoryFiles, faults_in};
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
 use super::cards::{no_apps, no_cards};
 use super::marketing::{at, hub};
@@ -91,6 +92,7 @@ impl Office {
             files,
             accounts: &no_cards(),
             apps: &no_apps(),
+            texting: &Phones::default(),
             entropy: &CountedBytes::default(),
         };
         run_due(outside).now_or_never().unwrap().unwrap();

@@ -14,14 +14,14 @@ const IN_FULL: usize = 3;
 
 /// Why the email is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum About {
+pub(crate) enum About {
     News(BookingNews),
     Reminder,
 }
 
 /// Who gets it, and from whom.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Header<'a> {
+pub(crate) struct Header<'a> {
     pub given_name: &'a str,
     pub company: &'a str,
     pub locale: &'a Locale,
@@ -29,7 +29,7 @@ pub(super) struct Header<'a> {
 }
 
 impl Header<'_> {
-    pub(super) fn say(&self, english: &str, spanish: &str) -> String {
+    pub(crate) fn say(&self, english: &str, spanish: &str) -> String {
         let words = match language(self.locale) {
             Language::English => english,
             Language::Spanish => spanish,
@@ -38,7 +38,7 @@ impl Header<'_> {
     }
 
     /// The whole email, with a greeting and who it is from.
-    pub(super) fn letter(&self, subject: String, parts: &[String]) -> Letter {
+    pub(crate) fn letter(&self, subject: String, parts: &[String]) -> Letter {
         // Whoever signed up with a code by email may have given no name yet.
         let hello = format!("{} {}", self.say("Hi", "Hola"), self.given_name);
         Letter {
@@ -53,7 +53,7 @@ impl Header<'_> {
     }
 }
 
-pub(super) type Told = (Audience, About, Visit);
+pub(crate) type Told = (Audience, About, Visit);
 
 fn heading(audience: Audience, about: About, header: &Header<'_>) -> String {
     use BookingNews as N;
@@ -238,7 +238,7 @@ fn rule((audience, about, visit): &Told, header: &Header<'_>) -> Option<String> 
 }
 
 /// With a full stop, unless "p. m." already ends with one.
-pub(super) fn sentence(words: &str) -> String {
+pub(crate) fn sentence(words: &str) -> String {
     let stop = if words.ends_with('.') { "" } else { "." };
     format!("{words}{stop}")
 }
@@ -269,7 +269,7 @@ fn subject(told: &[Told], header: &Header<'_>) -> String {
 }
 
 /// One email for all of it. What is of one kind stands together.
-pub(super) fn letter(told: &[Told], header: &Header<'_>) -> Letter {
+pub(crate) fn letter(told: &[Told], header: &Header<'_>) -> Letter {
     let mut parts = Vec::new();
     let mut last = String::new();
     let mut coming = told.iter().skip(1);

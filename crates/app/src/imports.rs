@@ -1,12 +1,15 @@
 //! Bringing a studio over from another system: what a person does. The work itself is done in the
 //! background, by [`job`], one short step after the other.
 
+use std::collections::BTreeSet;
+
 use openmind_contract::imports::{
     CutOver, DecideImportNames, DecidedName, ImportStarted, ImportWork, RunImport, StartImport,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Import};
 use openmind_core::import::plan::{Compared, Count, ImportState, SignedOff, Step};
 use openmind_core::import::{
@@ -14,6 +17,7 @@ use openmind_core::import::{
 };
 use openmind_core::merchant::MerchantState;
 use openmind_ports::database::DbFault;
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::imports::{ImportFileRow, ImportRow, NameRow};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -28,6 +32,8 @@ pub mod files;
 pub mod job;
 mod names;
 mod people;
+pub mod practice;
+mod practise;
 mod reading;
 mod round;
 mod settle;
@@ -73,12 +79,25 @@ fn undoable(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
     waiting(id, repos)
 }
 
-/// A studio that takes bookings by now is no longer moved, nor taken back.
+/// Where something runs here by now, not all of it can be taken back.
 fn is_not_live(import: &ImportRow, repos: &dyn Repos) -> Result<(), Stop> {
     match merchant(repos, Some(&import.merchant))?.state {
         MerchantState::Setup | MerchantState::Shadow => Ok(()),
         MerchantState::Live | MerchantState::Paused => Err(ProblemCode::NotOpen.into()),
     }
+}
+
+/// Whether some lines of its business run here, and others still follow the old system.
+fn still_follows(import: &ImportRow, repos: &dyn Repos) -> Result<bool, Stop> {
+    Ok(merchant(repos, Some(&import.merchant))?.lines.follow_any())
+}
+
+/// Whether its memberships run here, and their first bills wait for a person.
+fn bills_wait(import: &ImportRow, repos: &dyn Repos) -> Result<bool, Stop> {
+    let seller = merchant(repos, Some(&import.merchant))?;
+    let line = Some(Business::Classes);
+    let runs_here = import.state == ImportState::Moved || seller.keeps_books(line).is_some();
+    Ok(runs_here && import.bills_from.is_none())
 }
 
 fn note(import: &Id<Import>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
@@ -189,17 +208,49 @@ fn apply(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, St
     if import.round == 0 {
         return Err(Refusal::fields(&[("files", FieldCode::Missing)]).into());
     }
-    is_not_live(&import, repos)?;
-    // From here on the studio follows the old system, so nobody can book or sell anything.
-    repos
-        .books()
-        .set_state(&import.merchant, MerchantState::Shadow)?;
+    if !still_follows(&import, repos)? {
+        is_not_live(&import, repos)?;
+        // From here on the studio follows the old system, so nobody can book or sell anything.
+        repos
+            .books()
+            .set_state(&import.merchant, MerchantState::Shadow)?;
+    }
     begin(import, Step::Prepare, repos, ask)
+}
+
+/// Gives up a step that does not work, where not all can be taken back any more. What is here stays,
+/// and fresh files can be read.
+fn stop(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    let is_stuck = import.fault.is_some() && import.step.is_some();
+    if !is_stuck || is_not_live(&import, repos).is_ok() {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    if matches!(
+        import.step,
+        Some(Step::Read { .. } | Step::Sweep | Step::Check)
+    ) {
+        // Not all of this round was looked at, so the change-over waits for the next one.
+        reading::forget_round(&import, repos)?;
+    }
+    let import = ImportRow {
+        step: None,
+        fault: None,
+        signed: None,
+        counts: repos.imports().counts(&import.id)?,
+        ..import
+    };
+    repos.imports().change(&import)?;
+    note(&import.id, repos, ask)?;
+    Ok(Done {})
 }
 
 /// After the move. The old system charged for the last time, so ours may begin.
 fn start_billing(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-    if import.state != ImportState::Moved || import.bills_from.is_some() {
+    // A step writes the import back as it read it, and would lose this.
+    if import.step.is_some() {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    if !bills_wait(import, repos)? {
         return Err(ProblemCode::NotOpen.into());
     }
     repos.imports().release_bills(&import.id)?;
@@ -240,6 +291,9 @@ impl Command for RunImport {
         if self.work == ImportWork::StartBilling {
             return start_billing(&found(&self.import_id, repos)?, repos, ask);
         }
+        if self.work == ImportWork::Stop {
+            return stop(found(&self.import_id, repos)?, repos, ask);
+        }
         if self.work == ImportWork::Undo {
             let import = undoable(&self.import_id, repos)?;
             is_not_live(&import, repos)?;
@@ -254,7 +308,9 @@ impl Command for RunImport {
         match self.work {
             ImportWork::Read => read(import, repos, ask),
             ImportWork::Apply => apply(import, repos, ask),
-            ImportWork::Undo | ImportWork::StartBilling => begin(import, Step::Undo, repos, ask),
+            ImportWork::Undo | ImportWork::Stop | ImportWork::StartBilling => {
+                begin(import, Step::Undo, repos, ask)
+            }
         }
     }
 }
@@ -364,13 +420,24 @@ fn is_unclear(counts: &[Count], compared: &[Compared]) -> bool {
     counts.iter().any(has_problem) || compared.iter().any(Compared::is_off)
 }
 
+/// Each of these still follows. None at all is right once: the studio goes live, and all of its lines
+/// follow.
+fn are_to_move(lines: Option<&BTreeSet<Business>>, seller: &MerchantRow) -> bool {
+    let Some(lines) = lines else {
+        return true;
+    };
+    let is_first = !seller.lines.follow_any();
+    let mut all = lines.iter();
+    (is_first || !lines.is_empty()) && all.all(|line| is_first || seller.lines.follows(*line))
+}
+
 impl Command for CutOver {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "cut_over",
         path: "/api/v1/imports/cut-over",
         title: "Change over",
-        description: "From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
+        description: "From now on the studio runs here, or only some lines of its business while the others go on following the old system: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -381,6 +448,7 @@ impl Command for CutOver {
             import_id: Id::example(1),
             autopay_off_on: None,
             note: None,
+            lines: None,
         }
     }
 
@@ -391,19 +459,35 @@ impl Command for CutOver {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let import = waiting(&self.import_id, repos)?;
         let counts = import.counts.clone();
-        if import.state != ImportState::Applied || counts.iter().any(|one| is_waiting(one.verdict))
-        {
+        let files = repos.imports().files(&import.id)?;
+        // A file that nobody read may say something else.
+        let is_unread = files.iter().any(|file| file.read_in.is_none());
+        let waits = counts.iter().any(|one| is_waiting(one.verdict));
+        if import.state != ImportState::Applied || waits || is_unread {
             return Err(ProblemCode::WrongMoment.into());
         }
-        let today = merchant(repos, Some(&import.merchant))?.zone.day(ask.now);
-        let has_members = counts
-            .iter()
-            .any(|one| one.part == ImportPart::Memberships && is_maybe_here(one.verdict));
-        let compared = repos.imports().compare(&import.id)?;
+        let seller = merchant(repos, Some(&import.merchant))?;
         let mut form = Form::default();
+        let lines = self
+            .lines
+            .as_ref()
+            .map(|lines| lines.iter().copied().collect());
+        let lines: Option<BTreeSet<Business>> = lines;
+        form.check("lines", are_to_move(lines.as_ref(), &seller));
+        let with_members = lines
+            .as_ref()
+            .is_none_or(|lines| lines.contains(&Business::Classes));
+        let has_members = with_members
+            && counts
+                .iter()
+                .any(|one| one.part == ImportPart::Memberships && is_maybe_here(one.verdict));
+        let today = seller.zone.day(ask.now);
+        let compared = repos.imports().compare(&import.id)?;
         let note = self.note.as_deref().unwrap_or_default();
         let note = form.lines("note", note, LONGEST_NOTE);
-        form.check("note", !note.is_empty() || !is_unclear(&counts, &compared));
+        let is_unclear = is_unclear(&counts, &compared)
+            || practice::differs((&import, &seller), lines.as_ref(), repos)?;
+        form.check("note", !note.is_empty() || !is_unclear);
         // Tomorrow, when the old system charged this morning.
         let tomorrow = today.tomorrow().unwrap_or(today);
         let is_off = self.autopay_off_on;
@@ -413,6 +497,7 @@ impl Command for CutOver {
         let signed = SignedOff {
             autopay_off_on: self.autopay_off_on,
             note: (!note.is_empty()).then_some(note),
+            lines,
         };
         let import = ImportRow {
             signed: Some(signed),

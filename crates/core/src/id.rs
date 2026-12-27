@@ -64,6 +64,9 @@ kinds! {
     Refund = "rfd",
     Payout = "pyt",
     CashCount = "csh",
+    PayAgreement = "agr",
+    PayStatement = "stm",
+    PayExtra = "xtr",
     JournalEntry = "jrn",
     EffectRow = "eff",
     ApiClient = "apc",
@@ -110,6 +113,7 @@ kinds! {
     SiteSession = "sis",
     Import = "imp",
     Export = "xpt",
+    SiteKey = "sik",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the

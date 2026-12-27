@@ -4,8 +4,8 @@ Studio management on one platform: scheduling for classes and instructors, clien
 tags and tracking, analytics, financial statements, hosted video and live sessions, and social
 media. A faster, more cohesive alternative to Mindbody.
 
-The backend is Rust on Cloudflare Workers. One front end is to serve the web and the iPhone and
-Android apps; it is not started yet.
+The backend is Rust on Cloudflare Workers. One front end serves the web, and is to
+serve the iPhone and Android apps too.
 
 ## Layout
 
@@ -20,8 +20,9 @@ Android apps; it is not started yet.
 | `crates/store` | The database: migrations and SQL |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
-| `web` | The app in React. Today one screen: who the instance belongs to |
+| `web` | The app in React, for clients and for staff |
 | `packages/cli` | The command line tool `openmind`, for people and their assistants. [How to use it](packages/cli/README.md) |
+| `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |

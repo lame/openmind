@@ -38,8 +38,9 @@ export function weekOf(day: string): string[] {
   return [0, 1, 2, 3, 4, 5, 6].map((days) => later(monday, days));
 }
 
+/** Not the 30th of February either, which JavaScript reads as a day in March. */
 export const isDay = (text: string): boolean =>
-  /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(inUtc(text).getTime());
+  !Number.isNaN(inUtc(text).getTime()) && written(inUtc(text)) === text;
 
 /** `18:30` as people write it. */
 export const timeText = (time: string, language: string): string =>

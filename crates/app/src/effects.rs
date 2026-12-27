@@ -18,6 +18,7 @@ use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
+use openmind_ports::texts::Texting;
 
 use crate::action::Secrets;
 use crate::card_accounts;
@@ -29,6 +30,8 @@ use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
 use crate::saved_cards;
 use crate::telling::{self, sending};
+use crate::texts::planning::Beside;
+use crate::texts::sending::{self as sending_texts, Wanted};
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -51,6 +54,7 @@ pub struct Outside<'a> {
     pub files: &'a dyn Files,
     pub accounts: &'a dyn PaymentAccounts,
     pub apps: &'a dyn OutsideApps,
+    pub texting: &'a dyn Texting,
     pub entropy: &'a dyn Entropy,
 }
 
@@ -158,6 +162,19 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         };
         return sending_marketing::send(outside, batch, claimed).await;
     }
+    if let Effect::SendText {
+        person,
+        merchant,
+        about,
+    } = &claimed.effect
+    {
+        let wanted = Wanted {
+            person,
+            merchant,
+            about,
+        };
+        return sending_texts::send(outside, wanted, claimed).await;
+    }
     if let Some(written) = act_outside(outside, claimed).await? {
         let now = outside.clock.now();
         return Ok(written.map_or(EffectResult::Dropped, |written| {
@@ -186,15 +203,27 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     Ok(result(written, outside.clock.now(), claimed.attempt))
 }
 
+/// For the texts that go beside an email.
+fn beside<'a>(claimed: &'a ClaimedEffect, outside: Outside<'a>) -> Beside<'a> {
+    Beside {
+        email: &claimed.id,
+        ids: outside.ids,
+        now: outside.clock.now(),
+    }
+}
+
 /// The message, from what is true now. `None` when there is nothing to say.
 fn write(
     repos: &dyn Repos,
     outside: Outside<'_>,
     claimed: &ClaimedEffect,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let now = outside.clock.now();
+    let beside = beside(claimed, outside);
     match &claimed.effect {
         Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
+        Effect::SendCardCode(challenge) => card_code(repos, outside, challenge),
         Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
         Effect::SendLastNotice {
             person,
@@ -207,39 +236,34 @@ fn write(
             (person, address),
             (language.as_deref(), *notice),
         ),
-        Effect::TellOfBookings(person) => {
-            sending::news(repos, person, &claimed.id, outside.clock.now())
-        }
+        Effect::TellOfBookings(person) => sending::news(repos, person, &beside),
         Effect::RemindOfVisit {
             booking,
             starts_at,
             at,
-        } => {
-            let now = outside.clock.now();
-            sending::reminder(repos, booking, (*starts_at, *at), now)
-        }
+        } => sending::reminder(repos, booking, (*starts_at, *at), &beside),
         Effect::TellOfRequest {
             person,
             request,
             version,
-        } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        } => telling::requests::letter(repos, person, (request, *version), now),
         Effect::TellOfSubstitute {
             person,
             substitution,
             news,
-        } => {
-            telling::substitutes::letter(repos, person, (substitution, *news), outside.clock.now())
-        }
+        } => telling::substitutes::letter(repos, person, (substitution, *news), &beside),
         Effect::SendReceipt { order, refund } => {
-            telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
+            telling::receipts::letter(repos, order, refund.as_ref(), now)
         }
-        Effect::TellOfBill { order, nth } => {
-            telling::bills::letter(repos, (order, *nth), outside.clock.now())
+        Effect::TellOfBill { order, nth } => telling::bills::letter(repos, (order, *nth), now),
+        Effect::SendNumbers { person, until } => {
+            telling::numbers::letter(repos, person, *until, now)
         }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendText { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
         | Effect::SetUpCardAccount { .. }
@@ -262,6 +286,16 @@ fn news_of_flag(
     Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
 }
 
+/// The same for one order that a saved card is to pay.
+fn card_code(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    challenge: &Id<Challenge>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let root = &outside.secrets.root;
+    telling::card_code::message(repos, challenge, root, outside.clock.now())
+}
+
 /// It waited so long, such as for a merchant that was paused, that it helps no one any more.
 fn is_news(effect: &Effect) -> bool {
     match effect {
@@ -271,9 +305,11 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
         | Effect::TellOfFlag { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
+        | Effect::SendCardCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
         | Effect::DeleteFile { .. }
@@ -288,6 +324,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendText { .. }
         | Effect::RemindToPost { .. } => false,
     }
 }
@@ -330,6 +367,7 @@ async fn act_outside(
         }
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
+        | Effect::SendCardCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
         | Effect::TellOfBookings(_)
@@ -337,10 +375,12 @@ async fn act_outside(
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendText { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
 }
@@ -481,7 +521,7 @@ pub(crate) fn address(root: &RootKey, sealed: Option<&str>) -> Result<Email, DbF
 }
 
 /// Every effect so far may be sent twice, so a lost answer is simply tried again.
-fn result(written: Written<()>, now: Timestamp, attempt: u32) -> EffectResult {
+pub(crate) fn result(written: Written<()>, now: Timestamp, attempt: u32) -> EffectResult {
     let again = |fault: ServiceFault| EffectResult::TryAgain {
         at: after(now, fault.retry_after.unwrap_or_else(|| wait(attempt))),
         fault,

@@ -129,6 +129,25 @@ export const pay = both(
       'This card was not charged, and this order is over. Go back if you want to begin again.',
     boxGone:
       'This can not be shown any more. Look in your account before you pay again: if you paid, it is there.',
+    boxSavedCard: 'Use a card you saved',
+    boxNewCard: 'Type a new card',
+    boxCodeWhy: (email: string) =>
+      `To use a card you saved, we first make sure that it is you. We send 8 digits to ${email}.`,
+    boxSendCode: 'Send the digits',
+    boxNewCode: 'Send new digits',
+    boxCodeSent: (email: string, { minutes, count }: { minutes: number; count: number }) =>
+      `We sent ${count > 1 ? 'new digits' : '8 digits'} to ${email}. They are good for ${minutes} minutes.${count > 1 ? ' The ones before no longer work.' : ''}`,
+    boxCodeElse:
+      'Without the email, go back to the website and begin again. Nothing was charged yet.',
+    boxCode: 'The 8 digits from the email',
+    boxCodeHint: 'Type them only here, and only if you are paying this now.',
+    boxShowCards: 'Go on',
+    boxWhichCard: 'Which card?',
+    boxNoCards: 'There is no saved card that can pay this.',
+    boxCardForAll:
+      'From now on, all memberships that you pay for here are charged to this card by themselves, also a bill that failed before. You can change that in your account.',
+    repeats: (price: string, often: string, from: string) =>
+      `After that, ${price} ${often}, from ${from}, until you end it.`,
     keepsCard:
       'We keep this card with Stripe. From now on, all memberships that you pay for here are charged to it by themselves, also a bill that failed before. You can change that in your account.',
     saveTitle: 'Save a card',
@@ -193,6 +212,24 @@ export const pay = both(
       'No se cobró nada a esta tarjeta, y este pedido terminó. Vuelve atrás si quieres empezar de nuevo.',
     boxGone:
       'Esto ya no se puede mostrar. Mira en tu cuenta antes de pagar otra vez: si pagaste, está ahí.',
+    boxSavedCard: 'Usar una tarjeta guardada',
+    boxNewCard: 'Escribir otra tarjeta',
+    boxCodeWhy: (email) =>
+      `Para usar una tarjeta guardada, primero confirmamos que eres tú. Enviamos 8 dígitos a ${email}.`,
+    boxSendCode: 'Enviar los dígitos',
+    boxNewCode: 'Enviar otros dígitos',
+    boxCodeSent: (email, { minutes, count }) =>
+      `Enviamos ${count > 1 ? 'otros dígitos' : '8 dígitos'} a ${email}. Funcionan durante ${minutes} minutos.${count > 1 ? ' Los de antes ya no sirven.' : ''}`,
+    boxCodeElse: 'Sin el correo, vuelve al sitio web y empieza de nuevo. Todavía no se cobró nada.',
+    boxCode: 'Los 8 dígitos del correo',
+    boxCodeHint: 'Escríbelos solo aquí, y solo si estás pagando esto ahora.',
+    boxShowCards: 'Seguir',
+    boxWhichCard: '¿Qué tarjeta?',
+    boxNoCards: 'No hay ninguna tarjeta guardada que pueda pagar esto.',
+    boxCardForAll:
+      'Desde ahora se le cobran solas a esta tarjeta todas las membresías que pagas aquí, también una cuenta que falló antes. Puedes cambiarlo en tu cuenta.',
+    repeats: (price, often, from) =>
+      `Después, ${price} ${often}, desde el ${from}, hasta que la termines.`,
     keepsCard:
       'Guardamos esta tarjeta en Stripe. Desde ahora se le cobran solas todas las membresías que pagas aquí, también una cuenta que falló antes. Puedes cambiarlo en tu cuenta.',
     saveTitle: 'Guardar una tarjeta',

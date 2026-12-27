@@ -20,6 +20,12 @@ export default {
     only('box', ['api', 'domain', 'i18n', 'parts', 'platform', 'testing', 'ui']),
     only('parts', ['api', 'domain', 'i18n', 'platform', 'ui']),
     {
+      name: 'the-kit-for-websites-stands-alone',
+      severity: 'error',
+      from: { path: '^packages/sdk/' },
+      to: { path: '^(web|tools|tests)/' },
+    },
+    {
       name: 'a-feature-uses-no-other-feature',
       severity: 'error',
       from: { path: '^web/src/features/([^/]+)/', pathNot: '\\.test\\.tsx?$' },

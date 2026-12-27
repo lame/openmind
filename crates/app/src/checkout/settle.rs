@@ -2,6 +2,7 @@
 
 use openmind_contract::problem::ProblemCode;
 use openmind_core::books::{SourceKind, Tender, payment};
+use openmind_core::id::{Id, PaymentMethod};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
@@ -10,6 +11,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::payments::{DeclineReason, PaymentSeen, WaitsFor};
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::orders::{OrderRow, SoldLine, SoldThrough};
+use openmind_ports::repos::payment_box::BoxCard;
 use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::{DomainEvent, Repos};
 
@@ -21,7 +23,7 @@ use crate::courses::joining::check_order;
 use crate::due::keep_again;
 use crate::memberships::charge;
 use crate::sales::{check_people, complete, moves, source, take_one};
-use crate::saved_cards::plan_to_read;
+use crate::saved_cards::{plan_to_read, use_for_memberships};
 
 /// Whether an answer of the provider is about this payment.
 pub fn is_of(seen: &PaymentSeen, row: &CardPaymentRow) -> bool {
@@ -258,6 +260,14 @@ fn is_yes(asked: Result<(), Stop>) -> Result<bool, DbFault> {
     }
 }
 
+/// The saved card that someone chose in the payment box.
+pub fn chosen_in_box(row: &CardPaymentRow) -> Option<&Id<PaymentMethod>> {
+    match row.here.as_ref().map(|here| &here.with) {
+        Some(BoxCard::Saved(card)) => Some(card),
+        Some(BoxCard::Typed(_)) | None => None,
+    }
+}
+
 /// The money came. If what it was for can still be given, it is.
 fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let mut order = order_of(&row, repos)?;
@@ -290,6 +300,10 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
     if credit > Cents::ZERO {
         take_one((Tender::Credit, credit), &order, &books, repos, ask)?;
     }
+    let is_membership = |one: &SoldLine| one.line.gives == Fulfilment::Membership;
+    if let Some(card) = chosen_in_box(&row).filter(|_| lines.iter().any(is_membership)) {
+        use_for_memberships(card, repos)?;
+    }
     if let Some(payer) = kept_for(&row, &order, &lines) {
         plan_to_read(&payer, ask.now, repos, ask)?;
     }
@@ -299,7 +313,7 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
 /// Whose card is kept when it is filled in to pay this: a membership is charged to it later.
 pub fn kept_for(row: &CardPaymentRow, order: &OrderRow, lines: &[SoldLine]) -> Option<Payer> {
     let mut lines = lines.iter().map(|one| one.line.gives);
-    let is_typed = row.card.is_none() && row.reader.is_none();
+    let is_typed = row.card.is_none() && row.reader.is_none() && chosen_in_box(row).is_none();
     let is_kept = is_typed && lines.any(|gives| gives == Fulfilment::Membership);
     order.buyer.clone().filter(|_| is_kept).map(|person| Payer {
         person,

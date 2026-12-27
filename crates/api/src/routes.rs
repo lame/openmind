@@ -14,7 +14,8 @@ use openmind_app::imports::files;
 use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
-use openmind_contract::problem::{Problem, ProblemCode};
+use openmind_app::texts::mine::hear_answer;
+use openmind_contract::problem::{Param, Problem, ProblemCode};
 use openmind_core::access::Actor;
 use openmind_core::variable::Variable;
 use openmind_platform::ambient::IDS;
@@ -327,13 +328,44 @@ pub async fn mail_news(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -
     }
 }
 
+/// Hears what someone wrote back to a text. The answer is an empty reply in Twilio's own form, so that
+/// nothing goes back to them.
+pub async fn answered(
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (name, mut request): (&str, Request),
+) -> Result<Response> {
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let body = request.bytes().await?;
+    if body.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    match hear_answer(store, ask, (name, &String::from_utf8_lossy(&body))) {
+        Ok(true) => {
+            let headers = Headers::new();
+            headers.set("Content-Type", "text/xml; charset=utf-8")?;
+            Ok(Response::ok("<Response/>")?.with_headers(headers))
+        }
+        Ok(false) => problem(ProblemCode::NotFound),
+        Err(fault) => {
+            worker::console_error!("answers: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
 /// A refusal that comes before any action.
 pub fn problem(code: ProblemCode) -> Result<Response> {
+    // The limits in wrangler.jsonc count for a minute.
+    let waits =
+        (code == ProblemCode::TooManyRequests).then(|| ("minutes".to_owned(), Param::Number(1)));
     respond(Err(Failed {
         problem: Problem {
             code,
             status: code.status(),
-            params: std::collections::BTreeMap::new(),
+            params: waits.into_iter().collect(),
             fields: Vec::new(),
             reference: IDS.next("ref"),
         },

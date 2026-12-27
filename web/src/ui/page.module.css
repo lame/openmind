@@ -75,22 +75,16 @@
 }
 
 .tabs {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0 1.25rem;
   margin-bottom: var(--gap);
   border-bottom: 1px solid var(--line);
 }
 
-.tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--ink);
-  text-decoration: none;
+.tabs[data-folded] {
+  border: 0;
 }
 
-.tabs a[aria-current="page"] {
+.tabs:not([data-folded]) a[aria-current="page"] {
   border-bottom: 3px solid var(--accent);
   font-weight: 600;
 }

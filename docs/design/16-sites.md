@@ -24,7 +24,7 @@ This section says what a site is and what may happen on it. The requirements, th
 
 **No second RPC system.** A change is already a call to a named action with typed input, and `@openmind/sdk` makes it look like a function. Another protocol would add work and no ability.
 
-**The SDK has no look.** It holds the typed calls, the sign-in and its renewal, the idempotency keys, the steps of booking and buying as plain states (`booking-flow`), and `mountPaymentBox`. It comes from npm, and for sites without a build step as one file from the instance, `/sdk/v1.js`. `v1` only gets additions. Everything also works with `fetch` alone, except that the payment box is then an `<iframe>` the site writes itself.
+**The SDK has no look.** It holds the typed calls, the sign-in and its renewal, the idempotency keys, the steps of booking and buying as plain states (`bookingFlow`), and `mountPaymentBox`. It comes from npm, and for sites without a build step as one file from the instance, `/sdk/v1.js`. `v1` only gets additions. Everything also works with `fetch` alone, except that the payment box is then an `<iframe>` the site writes itself.
 
 ```ts
 import { connect } from '@openmind/sdk';
@@ -90,7 +90,7 @@ The instance's own cookie never counts for a call from another address, not even
 
 Someone with a second factor goes to the instance's page and comes back with a one-use code and PKCE, as a program does in section 15. So does whoever prefers a password or Google. They press a button there each time, since a script could have sent them. We send people back only to a listed origin.
 
-**A site's server** may carry the session itself, in its own `HttpOnly` cookie. That is the safest way, because then the page's scripts never hold a token. Its API key needs the scope `ServeSite`, which opens nothing by itself: it names the site, and lets limits count the visitor and not the one server.
+**A site's server** may carry the session itself, in its own `HttpOnly` cookie. That is the safest way, because then the page's scripts never hold a token. It has a key of its own (`site_keys`), which opens nothing by itself: it names the site, and lets limits count the visitor and not the one server.
 
 ### The payment box
 

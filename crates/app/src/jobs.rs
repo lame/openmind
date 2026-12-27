@@ -91,12 +91,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     again(pay_due(repos, ask, PAID_AT_ONCE).map_err(fault)?, ask)
                 }
                 JobName::EndPasses => end_passes(repos, ask)?,
-                JobName::ForgetArrivals => {
-                    results::forget_old(repos, ask.now)?;
-                    in_box::forget_old(repos, ask)?;
-                    repos.consents().forget_returned()?;
-                    after(ask.now, DAY)
-                }
+                JobName::ForgetArrivals => forget_arrivals(repos, ask)?,
                 JobName::RewardFriends => again(
                     referrals::reward(REWARDED_AT_ONCE, repos, ask).map_err(fault)?,
                     ask,
@@ -108,6 +103,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::SeekSubstitutes => substitutes::seek(repos, ask).map_err(fault)?,
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
+                JobName::PlanNumbers => plan_numbers(repos, ask)?,
                 JobName::ReadBalances => {
                     read_all(repos, ask)?;
                     after(ask.now, QUARTER)
@@ -140,6 +136,18 @@ fn settle_visits(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
     let more = settle(repos, ask, SETTLED_AT_ONCE)?;
     let more_fees = make_due(SETTLED_AT_ONCE, repos, ask)?;
     Ok(more || more_fees)
+}
+
+fn forget_arrivals(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    results::forget_old(repos, ask.now)?;
+    in_box::forget_old(repos, ask)?;
+    repos.consents().forget_returned()?;
+    Ok(after(ask.now, DAY))
+}
+
+fn plan_numbers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    crate::reports::email::plan(repos, ask)?;
+    Ok(after(ask.now, HOUR))
 }
 
 /// Soon if there is more to do.

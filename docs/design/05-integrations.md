@@ -91,6 +91,8 @@ A lost answer, a crash or a closed tab is mended by `FollowPayment` as above: sa
 | `requires_action` | The bank's check. Only then does anyone get the client secret |
 | `requires_confirmation` | Our turn. If the tab was closed after the bank's check, `FollowPayment` confirms, once, while the order is open. Otherwise it cancels |
 
+- A saved card is sent with `use_stripe_sdk`, so that what the bank asks opens in Stripe's script. A ConfirmationToken says that by itself. **[check]**
+- A saved card that is removed before it was asked is not charged.
 - The customer goes along only when a card is kept or a saved one is used. A token that would keep a card, when the order keeps none, is refused.
 - The PaymentIntent holds no email and no address. What a browser can read of it with the client secret **[check]**, so for a saved card that secret needs the one of the code as well.
 
@@ -202,9 +204,14 @@ Planning, approval, the queue, the feed and the inbox are in [section 14](14-mar
 
 For companies that want to keep it. People with consent, with their name and language, go there. Unsubscribes come back and change our consent row ([section 23](23-connections.md)). The seam has no "add without consent" call.
 
-## SMS → `MessageSender` (Twilio)
+## SMS → `Texting` (Twilio)
 
 An option, built in M7: the studio connects its own Twilio account and pays for it. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default. What is sent and when: [section 24](24-everyday-needs.md).
+
+- **Keys:** the account, an API key with its secret, and the messaging service that holds the numbers. They are tried before they are kept, and the service has to belong to the account. If the registration as a sender cannot be read, the page says so, and texts go all the same. The secret is sealed.
+- **Sending:** Twilio drops no repeats, so each text is written down as on its way first and sent once. If the answer is lost, it is not sent again. The email went out anyway. Texts go after everything else that is due, and one waits 5 seconds at most, so a slow Twilio holds up no sign-in code for long.
+- **Answers:** if the messaging service has no address for incoming messages yet, ours is set. One of another program is never replaced; the page then shows ours, to write it there by hand. The address holds a mark that only we can make (HMAC-SHA-256). We do not check Twilio's own signature, because it uses SHA-1. Whoever knew the address could only end texts, never read or send any.
+- **Someone who stopped at Twilio** (error 21610) becomes a no with us.
 
 ## Text models → `TextModel` (OpenRouter)
 

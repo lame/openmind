@@ -21,13 +21,22 @@ interface Moving {
   readonly onGo: (place: Place) => void;
 }
 
+/** A studio with private sessions alone has no timetable, and no empty one is shown. */
+export const withTimetable = (studios: readonly Studio[]): readonly Studio[] =>
+  studios.filter((studio) => studio.style !== 'private');
+
+export const weekToRead = (studio: Studio, days: readonly string[]) => ({
+  studio_id: studio.studio_id,
+  from: days[0] ?? '',
+  to: days[6] ?? '',
+});
+
 /** The week as everyone sees it. */
 export function PublicWeek(moving: Moving) {
   return (
     <Shown reading={useRead('/api/v1/studios')}>
       {({ items }) => {
-        // A studio with private sessions alone has no timetable, and no empty one is shown.
-        const studios = items.filter((studio) => studio.style !== 'private');
+        const studios = withTimetable(items);
         return studios.length === 0 ? null : <Weeks studios={studios} {...moving} />;
       }}
     </Shown>
@@ -101,11 +110,7 @@ function OneWeek({
   const facts = useFacts();
   const booked = useBooked();
   const [opened, setOpened] = useState<string>();
-  const reading = useRead('/api/v1/schedule', {
-    studio_id: studio.studio_id,
-    from: days[0] ?? '',
-    to: days[6] ?? '',
-  });
+  const reading = useRead('/api/v1/schedule', weekToRead(studio, days));
   const { outcome } = reading;
   const sessions = outcome?.type === 'ok' ? outcome.value.items : [];
   const session = sessions.find(({ session_id }) => session_id === opened);

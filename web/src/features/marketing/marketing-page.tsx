@@ -42,7 +42,7 @@ export function MarketingPage({ children }: { children?: ReactNode }) {
   );
   return (
     <Page title={texts.title} part={open && texts[open.name]} wide>
-      <Tabs label={texts.title}>
+      <Tabs label={texts.title} open={open && texts[open.name]}>
         {PARTS.map(({ to, name }) => (
           <Link
             key={to}

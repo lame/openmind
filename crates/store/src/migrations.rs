@@ -259,6 +259,34 @@ pub const ALL: &[Migration] = &[
         name: "card_readers",
         sql: include_str!("../migrations/0101_card_readers.sql"),
     },
+    Migration {
+        name: "site_keys",
+        sql: include_str!("../migrations/0054_site_keys.sql"),
+    },
+    Migration {
+        name: "texts",
+        sql: include_str!("../migrations/0096_texts.sql"),
+    },
+    Migration {
+        name: "reports",
+        sql: include_str!("../migrations/0091_reports.sql"),
+    },
+    Migration {
+        name: "report_sales",
+        sql: include_str!("../migrations/0092_report_sales.sql"),
+    },
+    Migration {
+        name: "pay",
+        sql: include_str!("../migrations/0125_pay.sql"),
+    },
+    Migration {
+        name: "lines",
+        sql: include_str!("../migrations/0110_lines.sql"),
+    },
+    Migration {
+        name: "practice",
+        sql: include_str!("../migrations/0111_practice.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "

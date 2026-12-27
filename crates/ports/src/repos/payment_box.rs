@@ -1,19 +1,40 @@
 //! Orders that are paid in the payment box of a website.
 
 use jiff::Timestamp;
-use openmind_core::id::{Id, Order, Payment, Person};
+use openmind_core::id::{Challenge, Id, Order, Payment, PaymentMethod, Person};
 use openmind_core::money::Cents;
+use openmind_core::sign_in::ChallengeFacts;
 
 use crate::database::DbFault;
 use crate::payments::ConfirmationToken;
+use crate::repos::site_sessions::SitePlace;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BoxCard {
+    Typed(ConfirmationToken),
+    Saved(Id<PaymentMethod>),
+}
 
 /// What a payment in the box is made with, so that a lost request can be sent again just the same.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InBox {
-    pub typed: ConfirmationToken,
+    pub with: BoxCard,
     pub keeps_card: bool,
     /// Of the network that it was typed in. `None` after a day.
     pub network: Option<String>,
+}
+
+/// A code that lets the buyer of one order pay it with a card they keep here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardCodeRow {
+    pub id: Id<Challenge>,
+    pub place: SitePlace,
+    /// The buyer.
+    pub person: Id<Person>,
+    pub order: Id<Order>,
+    pub facts: ChallengeFacts,
+    /// Of what the box got for the right code.
+    pub opened_hash: Option<String>,
 }
 
 pub trait PaymentBoxRepo {
@@ -33,6 +54,20 @@ pub trait PaymentBoxRepo {
     ) -> Result<(), DbFault>;
     fn declines_of(&self, person: &Id<Person>, since: Timestamp) -> Result<u32, DbFault>;
     fn declines_from(&self, network: &str, since: Timestamp) -> Result<u32, DbFault>;
-    /// Forgets the declines and the networks from before then.
+    /// With a keyed hash of the address that it goes to.
+    fn add_card_code(
+        &self,
+        new: &CardCodeRow,
+        address_hash: &str,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
+    fn card_code(&self, id: &Id<Challenge>) -> Result<Option<CardCodeRow>, DbFault>;
+    /// Only the newest one of an order counts.
+    fn newest_card_code(&self, order: &Id<Order>) -> Result<Option<CardCodeRow>, DbFault>;
+    fn card_codes_for(&self, order: &Id<Order>) -> Result<u32, DbFault>;
+    fn card_codes_to(&self, person: &Id<Person>, since: Timestamp) -> Result<u32, DbFault>;
+    /// The code was right, so it is used up, and what has this hash counts from now on.
+    fn open_cards(&self, id: &Id<Challenge>, hash: &str, at: Timestamp) -> Result<(), DbFault>;
+    /// Forgets the declines, the codes and the networks from before then.
     fn forget_networks(&self, before: Timestamp) -> Result<(), DbFault>;
 }

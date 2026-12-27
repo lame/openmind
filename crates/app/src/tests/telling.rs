@@ -20,6 +20,7 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
 use super::booking::{Desk, EVE, FLO, GUS};
 use super::cards::{no_apps, no_cards};
@@ -55,6 +56,11 @@ pub fn give_addresses(office: &Office) {
 
 /// Runs our own jobs and then what is due, at that time.
 fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
+    post_and_text(office, now, (mail, &Phones::default()));
+}
+
+/// The same with a phone network, for a studio that sends texts.
+pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox, &Phones)) {
     let actor = Actor::Job(OwnWork::TimedJobs);
     let ask = Ask {
         now,
@@ -70,6 +76,7 @@ fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
         files: &MemoryFiles::default(),
         accounts: &no_cards(),
         apps: &no_apps(),
+        texting: phones,
         entropy: &CountedBytes::default(),
     };
     effects::run_due(outside).now_or_never().unwrap().unwrap();

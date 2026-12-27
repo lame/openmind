@@ -4,6 +4,8 @@ import { dirname } from 'node:path';
 import openapiTS, { astToString } from 'openapi-typescript';
 import { report } from './files.ts';
 import { problemTexts, readFiles, staleFiles } from './generated.ts';
+import { nextTable, readProblems } from './problems.ts';
+import { forSites } from './site-part.ts';
 
 // Writes the files made from the list of actions. With --check it only says which are out of date.
 const files = readFiles(
@@ -16,8 +18,12 @@ const description = files.get('generated/openapi.json');
 if (description === undefined) {
   throw new Error('openmind-gen made no API description');
 }
-const types = astToString(await openapiTS(description, { alphabetize: true, immutable: true }));
-files.set('web/src/api/generated.ts', `// Made by \`npm run gen\`. Do not edit.\n${types}`);
+files.set('web/src/api/generated.ts', await typesOf(description));
+files.set('packages/sdk/src/generated.ts', await typesOf(forSites(description), false));
+files.set(
+  'packages/sdk/src/next/generated.ts',
+  nextTable(readProblems(files.get('generated/problems.json') ?? '')),
+);
 
 files.set('packages/cli/src/generated.ts', problemTexts(description));
 
@@ -28,6 +34,14 @@ if (process.argv.includes('--check')) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
   }
+}
+
+/** With `false`, a field that has a default can be left out of what is sent. */
+async function typesOf(api: string, defaultNonNullable = true): Promise<string> {
+  const types = astToString(
+    await openapiTS(api, { alphabetize: true, immutable: true, defaultNonNullable }),
+  );
+  return `// Made by \`npm run gen\`. Do not edit.\n${types}`;
 }
 
 function read(path: string): string | null {

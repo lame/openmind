@@ -4,6 +4,7 @@
     { "path": "tools" },
     { "path": "tests" },
     { "path": "packages/cli" },
+    { "path": "packages/sdk" },
     { "path": "web" }
   ]
 }

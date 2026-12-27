@@ -230,7 +230,7 @@ fn given_back(paper: &Paper<'_>, back: &GivenBack, tender: Tender) -> Letter {
 }
 
 /// The name of the studio, its language and the day there.
-fn place(
+pub(super) fn place(
     order: &OrderRow,
     locale: &Locale,
     at: Timestamp,

@@ -97,6 +97,8 @@ pub enum OwnWork {
     PullFlagTriggers,
     /// Hears from an email service what became of an email.
     HearOfMail,
+    /// Sends texts, and learns there that someone wants no more.
+    SendTexts,
 }
 
 impl OwnWork {
@@ -108,6 +110,7 @@ impl OwnWork {
             Self::SendCampaigns => "send_campaigns",
             Self::PullFlagTriggers => "pull_flag_triggers",
             Self::HearOfMail => "hear_of_mail",
+            Self::SendTexts => "send_texts",
         }
     }
 }

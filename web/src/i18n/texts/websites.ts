@@ -44,6 +44,23 @@ export const websites = both(
     onlyShows: 'Only shows what anyone may see',
     dayOnly: 'Visitors sign in again each day, because this app is under another name',
     changeThis: (name: string) => `Change ${name}`,
+    keys: 'Keys for its server',
+    keysOf: (name: string) => `Keys for the server of ${name}`,
+    keysWhy:
+      'Only for a website with a server of its own that asks for its visitors. A key opens nothing by itself, but it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
+    keyName: 'Where it is used',
+    keyNameHint: 'Such as "Our server".',
+    makeKey: 'Make a key for a year',
+    keyOnce: 'Copy the key now. It is shown only this once.',
+    copyKey: 'Copy the key',
+    keyHow:
+      'The server sends it in Openmind-Site-Key, with the address of the website in Origin and the network address of the visitor in Openmind-Visitor.',
+    keysFull: 'End a key to make another one.',
+    keyEndsSoon:
+      'Make a new key and give it to the server. With one that is over, visitors can no longer sign in, book or buy there.',
+    keyUntil: (day: string) => `until ${day}`,
+    endIt: 'End',
+    endKey: (name: string) => `End the key "${name}"`,
     remove: 'Remove',
     removeThis: (name: string) => `Remove ${name}`,
     removes:
@@ -91,6 +108,23 @@ export const websites = both(
     onlyShows: 'Solo muestra lo que cualquiera puede ver',
     dayOnly: 'Los visitantes entran de nuevo cada día, porque esta app está bajo otro nombre',
     changeThis: (name) => `Cambiar ${name}`,
+    keys: 'Claves para su servidor',
+    keysOf: (name) => `Claves para el servidor de ${name}`,
+    keysWhy:
+      'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave no abre nada por sí sola, pero nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
+    keyName: 'Dónde se usa',
+    keyNameHint: 'Como "Nuestro servidor".',
+    makeKey: 'Crear una clave para un año',
+    keyOnce: 'Copia la clave ahora. Se muestra solo esta vez.',
+    copyKey: 'Copiar la clave',
+    keyHow:
+      'El servidor la envía en Openmind-Site-Key, con la dirección del sitio web en Origin y la dirección de red del visitante en Openmind-Visitor.',
+    keysFull: 'Termina una clave para crear otra.',
+    keyEndsSoon:
+      'Crea una clave nueva y dásela al servidor. Con una vencida, los visitantes ya no pueden entrar, reservar ni comprar ahí.',
+    keyUntil: (day) => `hasta el ${day}`,
+    endIt: 'Terminar',
+    endKey: (name) => `Terminar la clave "${name}"`,
     remove: 'Quitar',
     removeThis: (name) => `Quitar ${name}`,
     removes:

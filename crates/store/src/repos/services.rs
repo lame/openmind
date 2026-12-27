@@ -5,7 +5,7 @@ use openmind_core::id::{Id, Service};
 use openmind_core::slug::Slug;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::services::{ServiceRepo, ServiceRow};
+use openmind_ports::repos::services::{Kinds, ServiceRepo, ServiceRow};
 
 use super::SqlRepos;
 use crate::columns::{as_json, at, chosen, json, number, parsed, saved, word};
@@ -29,6 +29,13 @@ impl<S: Sql> ServiceRepo for SqlRepos<'_, S> {
                 })
             },
         )
+    }
+
+    fn kinds(&self) -> Result<Kinds, DbFault> {
+        self.0
+            .rows("SELECT service_id, kind FROM services", &[], |row| {
+                Ok((parsed(row, "service_id")?, chosen(row, "kind")?))
+            })
     }
 
     fn slugs(&self) -> Result<Vec<Slug>, DbFault> {

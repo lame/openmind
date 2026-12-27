@@ -15,6 +15,7 @@ use openmind_contract::sales::{
 };
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{Sale, SoldAs, SourceKind, Tender, payment, sale};
+use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
 use openmind_core::id::{Discount as DiscountKind, Id, Merchant, Order, Person, Studio};
 use openmind_core::measure::ORDER_PAID;
@@ -75,8 +76,19 @@ pub fn seller(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, Live
     let mut merchants = repos.books().merchants()?.into_iter();
     let row = merchants.find(|one| one.id == *id);
     let row = row.ok_or(ProblemCode::NotFound)?;
-    let live = LiveMerchant::check(row.id.clone(), row.zone.clone(), row.state);
+    let live = row.live(None);
     Ok((row, live.ok_or(ProblemCode::NotLive)?))
+}
+
+/// The same for something of one line of business, which must run here too.
+pub fn seller_in(
+    line: Business,
+    id: &Id<Merchant>,
+    repos: &dyn Repos,
+) -> Result<(MerchantRow, LiveMerchant), Stop> {
+    let (row, _) = seller(id, repos)?;
+    let of_line = row.live(Some(line)).ok_or(ProblemCode::NotLive)?;
+    Ok((row, of_line))
 }
 
 /// What a sale gets off, and what says so.

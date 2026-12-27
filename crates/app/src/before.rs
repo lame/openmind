@@ -9,11 +9,13 @@ use openmind_contract::linked::{ConnectWithKey, FinishConnection};
 use openmind_contract::outside::FinishOutsideSignIn;
 use openmind_contract::payment_box::GoOnInBox;
 use openmind_contract::saved_cards::{CheckMyCards, GetSaveCardForm};
+use openmind_contract::texts::{CheckTexts, ConnectTexts};
 use openmind_ports::linked::OutsideApps;
 use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
 use openmind_ports::repos::{Repos, Store};
+use openmind_ports::texts::Texting;
 
 use crate::action::{Ask, Command, Query, Said, Stop};
 use crate::actions::{Failed, Input};
@@ -27,6 +29,7 @@ use crate::run::{failed, read};
 use crate::sales::own;
 use crate::saved_cards::{cards_at, form_for};
 use crate::sign_in::identify;
+use crate::texts;
 
 #[derive(Clone, Copy)]
 pub struct Services<'a> {
@@ -34,6 +37,7 @@ pub struct Services<'a> {
     pub programs: &'a dyn Programs,
     pub accounts: &'a dyn PaymentAccounts,
     pub apps: &'a dyn OutsideApps,
+    pub texting: &'a dyn Texting,
 }
 
 impl std::fmt::Debug for Services<'_> {
@@ -68,7 +72,29 @@ async fn said(
         let allow: AllowAgent = read(Input::Json(input))?;
         describe(services.programs, &allow.asked, ask).await
     } else {
-        said_of_apps(services, store, ask, (path, input)).await
+        match said_of_texts(services.texting, store, ask, (path, input)).await? {
+            Some(said) => Ok(Some(said)),
+            None => said_of_apps(services, store, ask, (path, input)).await,
+        }
+    }
+}
+
+async fn said_of_texts(
+    texting: &dyn Texting,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if path == ConnectTexts::FACTS.path {
+        let wanted = read(Input::Json(input))?;
+        texts::accounts::try_keys(texting, store, &wanted, ask)
+            .await
+            .map(Some)
+    } else if path == CheckTexts::FACTS.path {
+        let wanted = read(Input::Json(input))?;
+        texts::accounts::look(texting, store, &wanted, ask).await
+    } else {
+        Ok(None)
     }
 }
 

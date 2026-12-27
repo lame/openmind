@@ -33,6 +33,7 @@ use crate::card_accounts::takes_cards;
 use crate::checkout::{With, begin};
 use crate::deposits::{deposit_of, has_money};
 use crate::family::on_behalf_of;
+use crate::lines::of_session;
 use crate::plan::setting;
 use crate::sales::billing::{Owed, order_of, tax_today};
 use crate::sales::refund::all_back;
@@ -374,7 +375,7 @@ fn with_tax(
     ask: &Ask<'_>,
 ) -> Result<Cents, DbFault> {
     let tax = match repos.fees().product(&seller.id, reason)? {
-        Some(product) => tax_today(&product, seller, repos, ask)?,
+        Some(product) => tax_today(&product, seller, repos, ask.now)?,
         None => TaxRate::NONE,
     };
     let priced = price_order(&OrderAsk {
@@ -397,13 +398,17 @@ fn with_tax(
 fn can_cost(
     booking: &Id<Booking>,
     person: &Id<Person>,
-    policy: &BookingPolicy,
+    (policy, seller): (&BookingPolicy, &MerchantRow),
     repos: &dyn Repos,
 ) -> Result<bool, Stop> {
     let row = repos.bookings().get(booking)?;
     let row = row.filter(|row| row.person == *person);
     let row = row.ok_or(ProblemCode::NotFound)?;
-    pays_a_fee(&row.id, policy, repos).map_err(Stop::from)
+    let session = repos.schedule().session(&row.session)?;
+    let session = session.ok_or(ProblemCode::NotFound)?;
+    // What the old system still runs is settled there.
+    let is_ours = !seller.lines.follows(of_session(&session, repos)?);
+    Ok(is_ours && pays_a_fee(&row.id, policy, repos)?)
 }
 
 impl Query for GetFeeTerms {
@@ -436,7 +441,7 @@ impl Query for GetFeeTerms {
         let rules = rules.ok_or(ProblemCode::NotFound)?;
         let seller = merchant_of(&rules.merchant, repos)?;
         let is_free = match &self.booking_id {
-            Some(booking) => !can_cost(booking, &person, &rules.booking, repos)?,
+            Some(booking) => !can_cost(booking, &person, (&rules.booking, &seller), repos)?,
             None => false,
         };
         let told = |reason| {
