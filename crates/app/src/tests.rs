@@ -41,6 +41,7 @@ mod deposits;
 mod desk;
 mod discounts;
 mod experiments;
+mod exports;
 mod feeds;
 mod flag_plans;
 mod flag_tests;
@@ -439,6 +440,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_site_sign_in_asked", ProblemCode::OriginNotListed),
     ("allow_site_sign_in", ProblemCode::OriginNotListed),
     ("end_my_site_session", ProblemCode::NotFound),
+    ("read_export", ProblemCode::NotFound),
+    ("read_all_tables", ProblemCode::NotFound),
     ("sign_in_with_password", ProblemCode::WrongPassword),
     ("finish_passkey_sign_in", ProblemCode::CodeOver),
     ("finish_passkey", ProblemCode::CodeOver),

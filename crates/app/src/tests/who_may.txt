@@ -499,6 +499,9 @@ agents: never
   forget_deployment *
   make_test_key
   remove_test_key
+  read_export *
+  read_all_tables *
+  start_export
   start_import
   start_import_file *
   set_import_file *
@@ -527,6 +530,7 @@ agents: never
   list_backups
   compare_backup *
   list_variables
+  list_exports
   get_import
   list_import_rows *
 

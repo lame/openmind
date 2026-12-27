@@ -2360,6 +2360,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who took everything along
+         * @description The last times that someone took everything along, the newest first.
+         */
+        readonly get: operations["list_exports"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/exports/rows": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * One list to take along
+         * @description Some rows about one thing, with the columns that an import reads. Ask again with `next` until it is missing.
+         */
+        readonly get: operations["read_export"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/exports/start": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take everything along
+         * @description Lets the one who asks read everything that the studio keeps here for a day: clients, passes, memberships, bookings, visits and sales as another Openmind reads them, and every table. Every owner sees that they did.
+         */
+        readonly post: operations["start_export"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/exports/tables": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Every table to take along
+         * @description Some rows of every table, one after the other, without what only opens doors, such as passwords and keys. Ask again with `next` until it is missing.
+         */
+        readonly get: operations["read_all_tables"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/flags": {
         readonly parameters: {
             readonly query?: never;
@@ -10883,6 +10963,29 @@ export interface components {
             /** @constant */
             readonly says: "no_real_difference";
         };
+        readonly ExportInfo: {
+            readonly at: string;
+            readonly by_name: string;
+            readonly export_id: string;
+        };
+        readonly ExportLines: {
+            /** @description Each a JSON object with the name of its `table` and the `row`, by column. */
+            readonly lines: readonly string[];
+            readonly next?: string | null;
+        };
+        readonly ExportRows: {
+            readonly headers: readonly components["schemas"]["Field"][];
+            /** @description Missing after the last ones. */
+            readonly next?: string | null;
+            readonly rows: readonly (readonly string[])[];
+        };
+        readonly Exports: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["ExportInfo"][];
+        };
+        readonly ExportStarted: {
+            readonly export_id: string;
+        };
         readonly Family: {
             /** @description Whether the caller may book and pay for them stands with each. */
             readonly items: readonly components["schemas"]["Guardianship"][];
@@ -15083,6 +15186,8 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Begins to take everything along. The files can be read for a day. */
+        readonly StartExport: Record<string, never>;
         readonly StartFlagTest: {
             readonly flag_test_id: string;
             /** Format: uint32 */
@@ -20765,6 +20870,139 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DiscountCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_exports: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Exports"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly read_export: {
+        readonly parameters: {
+            readonly query: {
+                readonly after?: string | null;
+                readonly export_id: string;
+                readonly merchant_id?: string | null;
+                readonly part: components["schemas"]["ImportPart"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ExportRows"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly start_export: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StartExport"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ExportStarted"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly read_all_tables: {
+        readonly parameters: {
+            readonly query: {
+                readonly after?: string | null;
+                readonly export_id: string;
+                readonly with_sensitive?: boolean;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ExportLines"];
                 };
             };
             /** @description A problem */

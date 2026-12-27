@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use futures_util::future::{join, join3};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
@@ -26,6 +26,7 @@ use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_app::variables;
 use openmind_contract::problem::ProblemCode;
+use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
@@ -53,6 +54,11 @@ use crate::{routes, settings};
 const TRY_AGAIN: Duration = Duration::from_secs(60);
 /// Between two looks for something to send, while longer work runs.
 const BETWEEN: Duration = Duration::from_secs(1);
+/// Between two steps of an import, for everyone who waits meanwhile.
+const BREATH: Duration = Duration::from_millis(10);
+const LONGEST_BREATH: Duration = Duration::from_millis(500);
+/// How long an import goes on without starting anew.
+const IMPORTS_FOR: SignedDuration = SignedDuration::from_secs(60);
 /// A code of our own for a closed WebSocket: what this page may hear of has changed.
 const COME_AGAIN: u16 = 4000;
 
@@ -164,7 +170,7 @@ impl DurableObject for CompanyStore {
         let ends = || still.set(still.get().saturating_sub(1));
         let longer = async {
             let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
-            let went = join(backups::run_due(tools, &ask), imports::run_due(kept, &ask)).await;
+            let went = join(backups::run_due(tools, &ask), import(kept, &with)).await;
             ends();
             went
         };
@@ -441,6 +447,24 @@ impl CompanyStore {
     async fn wake_in(&self, wait: Duration) -> Result<Response> {
         self.state.storage().set_alarm(wait).await?;
         Response::empty()
+    }
+}
+
+/// Takes many short steps of an import, and lets others in between them. After a while it starts
+/// anew, so that what it knows of the settings is never old.
+async fn import(kept: (&dyn Store, &dyn Files), with: &Loaded) -> Went {
+    let until = after(WorkerClock.now(), IMPORTS_FOR);
+    loop {
+        let now = WorkerClock.now();
+        let next = imports::run_due(kept, &with.ask(&Caller::JOB, now, "")).await?;
+        if next > now || now > until {
+            return Ok(next);
+        }
+        // The clock moves only while we wait. What others did meanwhile counts too, so it steps back
+        // further the busier the studio is.
+        Delay::from(BREATH).await;
+        let took = WorkerClock.now().duration_since(now).unsigned_abs();
+        Delay::from(took.clamp(BREATH, LONGEST_BREATH)).await;
     }
 }
 

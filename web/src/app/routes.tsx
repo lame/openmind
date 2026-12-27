@@ -602,6 +602,14 @@ const settingsParts = [
       'ImportSettings',
     ),
   }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/export',
+    component: lazyRouteComponent(
+      () => import('../features/export/export-settings.tsx'),
+      'ExportSettings',
+    ),
+  }),
 ] as const;
 
 const Board = lazyRouteComponent(() => import('../features/board/board-page.tsx'), 'BoardPage');

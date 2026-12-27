@@ -125,6 +125,9 @@ fn person(row: &StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>) -> Looke
         Some(id) => ours(Some(id))?,
         None => people::make(&row.record, round)?,
     };
+    if row.verdict == Verdict::Link {
+        people::bring_back(&id, round)?;
+    }
     let before = row.applied.clone().unwrap_or_default();
     notes.extend(people::update(&id, (&before, &row.record), round)?);
     Ok(id.to_string())

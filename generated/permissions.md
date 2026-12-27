@@ -414,6 +414,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `make_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_test_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `read_test_variables` | Draft | `Public` | only a person | OwnPages |
+| `list_exports` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `read_export` | Reads | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `read_all_tables` | Reads | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `start_export` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `get_import` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `list_import_rows` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `list_past_visits` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |

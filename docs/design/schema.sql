@@ -2507,7 +2507,8 @@ CREATE TABLE imports (
   started_by TEXT NOT NULL REFERENCES people,
   started_at INTEGER NOT NULL,
   moved_at INTEGER,
-  bills_from INTEGER                        -- when a person let the first bills go out
+  bills_from INTEGER,                       -- when a person let the first bills go out
+  counts_json TEXT                          -- list of Count, as of when it last came to rest
 ) STRICT;
 CREATE UNIQUE INDEX one_import ON imports (merchant_id) WHERE state <> 'undone';
 
@@ -2546,8 +2547,11 @@ CREATE TABLE import_rows (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX import_rows_verdict ON import_rows (import_id, part, verdict, sort);
 CREATE INDEX import_rows_other ON import_rows (import_id, part, other_name) WHERE other_name IS NOT NULL;
-CREATE INDEX import_rows_who ON import_rows (import_id, part, who) WHERE who IS NOT NULL;
+CREATE INDEX import_rows_who ON import_rows (import_id, part, who)
+  WHERE who IS NOT NULL AND part NOT IN ('past_visits', 'past_sales');
 CREATE INDEX import_rows_ours ON import_rows (our_id) WHERE our_id IS NOT NULL;
+CREATE INDEX import_rows_troubled ON import_rows (import_id, part, outside_id) WHERE troubles_json <> '[]';
+CREATE INDEX import_rows_round ON import_rows (import_id, part, round);
 
 -- What the names of the old system stand for. A person decides each.
 CREATE TABLE import_names (
@@ -2586,6 +2590,15 @@ CREATE TABLE past_sales (
   PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_sales_person ON past_sales (person_id, on_day);
+
+-- Who took everything along, and when. The files are made while they are read, so nothing else is
+-- kept of it.
+CREATE TABLE exports (
+  export_id TEXT PRIMARY KEY,
+  by_person_id TEXT NOT NULL REFERENCES people,
+  at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX exports_at ON exports (at);
 
 ---------------------------------------------------------------- engine room
 -- Work for the outside world, written in the same transaction as the change that needs it.

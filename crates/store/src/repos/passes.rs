@@ -59,7 +59,7 @@ fn cents(row: &dyn Row, column: &'static str) -> Result<Cents, DbFault> {
 }
 
 /// How long it is good for, once it is used.
-fn lasts(terms: &ProductTerms) -> Lasts {
+pub(super) fn lasts(terms: &ProductTerms) -> Lasts {
     match terms {
         ProductTerms::DropIn { valid } | ProductTerms::Pack { valid, .. } => valid.lasts,
         ProductTerms::Membership(_)

@@ -45,6 +45,7 @@ use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
+use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
 use openmind_contract::flag_tests::{
     ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, NoteFlagSeen, StartFlagTest,
@@ -650,6 +651,10 @@ fn flags(visitor: &mut impl Visit) {
 }
 
 fn imports(visitor: &mut impl Visit) {
+    visitor.query::<ListExports>();
+    visitor.query::<ReadExport>();
+    visitor.query::<ReadAllTables>();
+    visitor.command::<StartExport>();
     visitor.query::<GetImport>();
     visitor.query::<ListImportRows>();
     visitor.query::<ListPastVisits>();

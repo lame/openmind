@@ -14,7 +14,7 @@ use openmind_core::import::{
 };
 use openmind_core::merchant::MerchantState;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::imports::{Again, ImportFileRow, ImportRow, NameRow};
+use openmind_ports::repos::imports::{ImportFileRow, ImportRow, NameRow};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
@@ -145,6 +145,7 @@ impl Command for StartImport {
             started_at: ask.now,
             moved_at: None,
             bills_from: None,
+            counts: Vec::new(),
         };
         let mut all = repos.imports().all()?.into_iter();
         if all.any(|one| one.merchant == import.merchant && one.state != ImportState::Undone) {
@@ -338,10 +339,7 @@ impl Command for DecideImportNames {
                 .imports()
                 .decide(&import.id, &new, Some(ask.person()?))?;
         }
-        for part in ImportPart::ALL {
-            repos.imports().uncheck(&import.id, part, Again::Open)?;
-        }
-        begin(import, Step::Check, repos, ask)
+        begin(import, Step::Sweep, repos, ask)
     }
 }
 
@@ -392,7 +390,7 @@ impl Command for CutOver {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let import = waiting(&self.import_id, repos)?;
-        let counts = repos.imports().counts(&import.id)?;
+        let counts = import.counts.clone();
         if import.state != ImportState::Applied || counts.iter().any(|one| is_waiting(one.verdict))
         {
             return Err(ProblemCode::WrongMoment.into());

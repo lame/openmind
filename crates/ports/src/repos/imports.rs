@@ -31,6 +31,8 @@ pub struct ImportRow {
     pub started_at: Timestamp,
     pub moved_at: Option<Timestamp>,
     pub bills_from: Option<Timestamp>,
+    /// How many rows there were of each kind when it last came to rest.
+    pub counts: Vec<Count>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,9 +182,9 @@ pub trait ImportRepo {
         after: &str,
         most: u32,
     ) -> Result<Vec<StagedRow>, DbFault>;
-    /// Everything that came over is to go again, and what was of the past goes at once. `false`: it
-    /// was so already.
-    fn give_up(&self, import: &Id<Import>) -> Result<bool, DbFault>;
+    /// So many of those that came over are to go again, and what was of the past goes at once.
+    /// `false`: all of it was so already.
+    fn give_up(&self, import: &Id<Import>, most: u32) -> Result<bool, DbFault>;
     /// Its verdict and troubles, and what ours is.
     fn mark(&self, import: &Id<Import>, row: &StagedRow) -> Result<(), DbFault>;
     /// They are looked at again. Gone ones stay gone.
@@ -194,10 +196,24 @@ pub trait ImportRepo {
         part: ImportPart,
         outside_id: &str,
     ) -> Result<(), DbFault>;
-    /// They are looked at again, but for those that a person or a day settled for good.
-    fn uncheck(&self, import: &Id<Import>, part: ImportPart, how: Again) -> Result<(), DbFault>;
-    /// What was not in this round is gone. What never came over is forgotten.
-    fn sweep(&self, import: &Id<Import>, part: ImportPart, round: u32) -> Result<(), DbFault>;
+    /// So many are looked at again, but none that a person or a day settled for good. Of
+    /// the past only what was a problem. `false`: there were none left.
+    fn uncheck(
+        &self,
+        import: &Id<Import>,
+        part: ImportPart,
+        how: Again,
+        most: u32,
+    ) -> Result<bool, DbFault>;
+    /// So many that were not in this round are gone. What never came over is forgotten. `false`:
+    /// there were none left.
+    fn sweep(
+        &self,
+        import: &Id<Import>,
+        part: ImportPart,
+        round: u32,
+        most: u32,
+    ) -> Result<bool, DbFault>;
     fn counts(&self, import: &Id<Import>) -> Result<Vec<Count>, DbFault>;
     /// Both sides of what must be equal.
     fn compare(&self, import: &Id<Import>) -> Result<Vec<Compared>, DbFault>;
