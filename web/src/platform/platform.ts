@@ -49,6 +49,15 @@ export interface Passkeys {
   readonly works: boolean;
   /** `null` when the person closed it, or has none that fits. */
   use(ask: Schemas['PasskeyAsk']): Promise<Schemas['PasskeyProof'] | null>;
+  /** Whether the browser can offer one among what it fills in. */
+  canOffer(): Promise<boolean>;
+  /**
+   * Offers one in the field for the email address, without a question. `null` once that is over: by
+   * `until`, or because one was asked for in another way.
+   */
+  offer(ask: Schemas['PasskeyAsk'], until: AbortSignal): Promise<Schemas['PasskeyProof'] | null>;
+  /** Tells the device which ones still open this account, so that it offers no removed one. */
+  tellKept(site: string, personId: string, ids: readonly string[]): Promise<void>;
   make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | null>;
 }
 

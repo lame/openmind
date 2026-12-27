@@ -3,11 +3,13 @@
 use std::collections::BTreeMap;
 
 use openmind_contract::imports::{
-    GetImport, ImportBusy, ImportField, ImportFileInfo, ImportInfo, ImportName, ImportRowInfo,
-    ImportRows, ImportTemplate, ImportView, ListImportRows, ListPastVisits, PastVisit, PastVisits,
+    GetImport, ImportBusy, ImportCards, ImportField, ImportFileInfo, ImportInfo, ImportName,
+    ImportRowInfo, ImportRows, ImportTemplate, ImportView, ListImportRows, ListPastVisits,
+    PastVisit, PastVisits,
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::business::Business;
 use openmind_core::id::Id;
 use openmind_core::import::columns::{Columns, fields_of, guess, suggest};
 use openmind_core::import::plan::{Head, ImportState, Layout, Step};
@@ -18,7 +20,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::imports::{ImportFileRow, ImportRow};
 
 use super::names::Ours;
-use super::{MOST_ASKED, direct, files, found, sees_it};
+use super::{MOST_ASKED, bills_wait, direct, files, found, sees_it};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::books::merchant;
 use crate::card_accounts::takes_cards;
@@ -43,7 +45,9 @@ fn busy(step: &Step) -> ImportBusy {
         Step::Fetch(_) => ImportBusy::Fetching,
         Step::Read { .. } | Step::Sweep => ImportBusy::Reading,
         Step::Check => ImportBusy::Checking,
-        Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } => ImportBusy::Applying,
+        Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } | Step::Practise => {
+            ImportBusy::Applying
+        }
         Step::Switch => ImportBusy::Switching,
         Step::Undo => ImportBusy::Undoing,
     }
@@ -111,7 +115,11 @@ fn info(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportInf
     }
     let ours = Ours::read(&import, repos)?;
     let has_members = counts.iter().any(|one| one.part == ImportPart::Memberships);
-    let is_waiting = import.state == ImportState::Moved && import.bills_from.is_none();
+    let is_waiting = bills_wait(&import, repos)?;
+    let seller = merchant(repos, Some(&import.merchant))?;
+    let live = seller.keeps_books(None).is_some();
+    let follows = Business::ALL.into_iter();
+    let follows = follows.filter(|line| !is_over && (!live || seller.lines.follows(*line)));
     // Before the first bills they matter. After that, a bill without a card says so itself.
     let without_card = if import.bills_from.is_none() && import.step.is_none() {
         repos.imports().without_card(&import.id, MOST_ASKED)?
@@ -127,12 +135,11 @@ fn info(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportInf
         counts,
         compared,
         bills_wait: is_waiting && has_members,
-        without_card: u32::try_from(without_card.len()).unwrap_or(u32::MAX),
-        cards_asked_at: import.cards_asked_at,
-        takes_cards: takes_cards(&import.merchant, repos)?,
-        currency: merchant(repos, Some(&import.merchant))?
-            .currency
-            .to_string(),
+        cards: ImportCards {
+            missing: u32::try_from(without_card.len()).unwrap_or(u32::MAX),
+            asked_at: import.cards_asked_at,
+            taken: takes_cards(&import.merchant, repos)?,
+        },
         direct: direct::way(import.source, ask),
         account: direct::account(&import, repos)?,
         fetched_at: import.fetched.as_ref().map(|fetched| fetched.at),
@@ -140,6 +147,9 @@ fn info(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportInf
             Some(Step::Fetch(fetch)) => Some(fetch.asked),
             Some(_) | None => None,
         },
+        follows: follows.collect(),
+        live,
+        currency: seller.currency.to_string(),
         import_id: import.id,
         studio_id: import.studio,
         source: import.source,

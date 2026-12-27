@@ -8,6 +8,7 @@ use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
 use openmind_core::board::TaskState;
 use openmind_core::booking::BookingState;
+use openmind_core::business::Business;
 use openmind_core::campaign::CampaignState;
 use openmind_core::card_account::AccountState;
 use openmind_core::consent::{ConsentState, Evidence};
@@ -16,9 +17,9 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
     Discount, Experiment, Export, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem, Membership,
-    Merchant, Order, Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series,
-    Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime, Studio,
-    Substitution, Tag, Task,
+    Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel, Product, Project, Refund,
+    RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime,
+    Studio, Substitution, Tag, Task,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -48,6 +49,7 @@ pub mod bookings;
 pub mod books;
 pub mod campaigns;
 pub mod card_payments;
+pub mod card_readers;
 pub mod card_refunds;
 pub mod change_sets;
 pub mod codes;
@@ -61,6 +63,7 @@ pub mod experiments;
 pub mod exports;
 pub mod factors;
 pub mod feeds;
+pub mod fees;
 pub mod flag_plans;
 pub mod flag_tests;
 pub mod flags;
@@ -81,11 +84,16 @@ pub mod notes;
 pub mod orders;
 pub mod outside;
 pub mod passes;
+pub mod pay;
 pub mod payment_box;
 pub mod people;
 pub mod places;
+pub mod practice;
 pub mod products;
 pub mod referrals;
+pub mod report_emails;
+pub mod report_sales;
+pub mod reports;
 pub mod requests;
 pub mod saved_cards;
 pub mod schedule;
@@ -97,6 +105,7 @@ pub mod standing;
 pub mod substitutes;
 pub mod tags;
 pub mod team;
+pub mod texts;
 pub mod time_cards;
 pub mod variables;
 
@@ -110,6 +119,7 @@ use bookings::BookingRepo;
 use books::BookRepo;
 use campaigns::CampaignRepo;
 use card_payments::CardPaymentRepo;
+use card_readers::CardReaderRepo;
 use card_refunds::CardRefundRepo;
 use change_sets::ChangeSetRepo;
 use codes::CodeRepo;
@@ -123,6 +133,7 @@ use experiments::{ExperimentRepo, LinkRepo};
 use exports::ExportRepo;
 use factors::FactorRepo;
 use feeds::FeedRepo;
+use fees::FeeRepo;
 use flag_plans::FlagPlanRepo;
 use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
@@ -143,11 +154,16 @@ use notes::NoteRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
+use pay::PayRepo;
 use payment_box::PaymentBoxRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
+use practice::PracticeRepo;
 use products::ProductRepo;
 use referrals::ReferralRepo;
+use report_emails::ReportEmailRepo;
+use report_sales::ReportSalesRepo;
+use reports::ReportRepo;
 use requests::RequestRepo;
 use saved_cards::SavedCardRepo;
 use schedule::ScheduleRepo;
@@ -159,6 +175,7 @@ use standing::StandingRepo;
 use substitutes::SubstituteRepo;
 use tags::TagRepo;
 use team::TeamRepo;
+use texts::{TextPurpose, TextRepo};
 use time_cards::TimeCardRepo;
 use variables::VariableRepo;
 
@@ -190,13 +207,19 @@ pub trait Repos {
     fn courses(&self) -> &dyn CourseRepo;
     fn homes(&self) -> &dyn HomeRepo;
     fn exports(&self) -> &dyn ExportRepo;
+    fn practice(&self) -> &dyn PracticeRepo;
     fn imports(&self) -> &dyn ImportRepo;
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
+    fn reports(&self) -> &dyn ReportRepo;
+    fn report_sales(&self) -> &dyn ReportSalesRepo;
+    fn report_emails(&self) -> &dyn ReportEmailRepo;
     fn requests(&self) -> &dyn RequestRepo;
     fn substitutes(&self) -> &dyn SubstituteRepo;
+    fn texts(&self) -> &dyn TextRepo;
     fn board(&self) -> &dyn BoardRepo;
     fn time_cards(&self) -> &dyn TimeCardRepo;
+    fn pay(&self) -> &dyn PayRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
@@ -207,7 +230,9 @@ pub trait Repos {
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
     fn referrals(&self) -> &dyn ReferralRepo;
+    fn fees(&self) -> &dyn FeeRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
+    fn card_readers(&self) -> &dyn CardReaderRepo;
     fn payment_box(&self) -> &dyn PaymentBoxRepo;
     fn card_refunds(&self) -> &dyn CardRefundRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
@@ -470,6 +495,34 @@ pub enum DomainEvent {
     NotesChanged {
         person: Id<Person>,
     },
+    /// What was agreed with someone, or for how long.
+    PayTermsChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+    },
+    /// Something was added to what someone is owed, or taken away.
+    PayExtraChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        extra: Id<PayExtra>,
+    },
+    /// The statement of the pay period that begins on this day waits, or goes on.
+    PayHeld {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        from: Date,
+        is_held: bool,
+    },
+    PayReleased {
+        person: Id<Person>,
+        statement: Id<PayStatement>,
+    },
+    /// Or not after all.
+    PayPaid {
+        person: Id<Person>,
+        statement: Id<PayStatement>,
+        is_paid: bool,
+    },
     PersonTagged {
         person: Id<Person>,
         tag: Id<Tag>,
@@ -485,6 +538,11 @@ pub enum DomainEvent {
     /// Someone takes everything along.
     ExportStarted {
         export: Id<Export>,
+    },
+    /// One line of business runs here from now on.
+    LineMoved {
+        merchant: Id<Merchant>,
+        line: Business,
     },
     /// Something of it is done, or a person has to look at it.
     ImportMoved {
@@ -663,6 +721,21 @@ pub enum DomainEvent {
         state: ConsentState,
         evidence: Evidence,
     },
+    /// The same for texts about what they booked, or for news by text.
+    TextConsentChanged {
+        person: Id<Person>,
+        purpose: TextPurpose,
+        state: ConsentState,
+        evidence: Evidence,
+    },
+    TextAccountMoved {
+        merchant: Id<Merchant>,
+        to: AccountState,
+    },
+    TextLimitSet {
+        merchant: Id<Merchant>,
+        monthly_parts: u32,
+    },
     ClientLevelGiven {
         person: Id<Person>,
         level: Id<ClientLevel>,
@@ -759,7 +832,8 @@ impl DomainEvent {
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
+            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | LineMoved
+                | CardAccountMoved | TextAccountMoved | TextLimitSet;
             import import: ImportMoved;
             export export: ExportStarted;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
@@ -790,9 +864,10 @@ impl DomainEvent {
             post post: PostChanged;
             campaign campaign: CampaignChanged;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
-                | PersonTagged | NotesChanged | RecordsJoined | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
+                | PersonTagged | NotesChanged | RecordsJoined | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
-                | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
+                | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
@@ -810,7 +885,7 @@ pub struct Happened {
     pub subject_id: String,
     /// The sign-in it is about, if it is about one.
     pub session: Option<String>,
-    /// Whose booking or pass it is about.
+    /// Whose booking or pass it is about, or whose record went into another.
     pub owner: Option<String>,
 }
 

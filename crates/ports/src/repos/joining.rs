@@ -33,6 +33,8 @@ pub trait JoiningRepo {
     fn join(&self, keep: &Id<Person>, other: &Id<Person>, now: Timestamp) -> Result<(), DbFault>;
     /// Whose record this is by now: their own, or the one that it went into.
     fn now_of(&self, person: &Id<Person>) -> Result<Id<Person>, DbFault>;
+    /// Their own id, and those of the records that went into theirs.
+    fn all_of(&self, person: &Id<Person>) -> Result<Vec<Id<Person>>, DbFault>;
     /// Pairs of those who still come, without those that were said to be different people.
     fn doubles(&self, alike: Alike, most: u32) -> Result<Vec<DoubleRow>, DbFault>;
     fn keep_apart(

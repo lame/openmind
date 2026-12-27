@@ -1,6 +1,7 @@
 //! What will become of a row: found out before anything changes, and shown to a person.
 
-use openmind_core::id::{AppointmentOption, Id, Person};
+use openmind_core::business::Business;
+use openmind_core::id::{AppointmentOption, Id, Person, Product, Service};
 use openmind_core::import::columns::Field;
 use openmind_core::import::matching::is_same_name;
 use openmind_core::import::plan::value_left;
@@ -22,11 +23,17 @@ use openmind_ports::repos::imports::StagedRow;
 use super::cards;
 use super::names::{plain, terms_of};
 use super::round::{Looked, Not, Round, ours};
+use crate::lines;
 use crate::plan::slot_on;
 
 /// Looks at a row, and answers with what was found out about it.
 pub(super) fn check(row: StagedRow, round: &Round<'_>) -> Result<StagedRow, DbFault> {
     let mut row = row;
+    if row.is_ours {
+        row.verdict = Verdict::Same;
+        row.troubles.clear();
+        return Ok(row);
+    }
     if row.applied.is_none() {
         // It was only planned to be the same as one of ours.
         row.our_id = None;
@@ -72,7 +79,8 @@ fn is_of_bringing(part: ImportPart, trouble: Trouble) -> bool {
         | TroubleKind::Unknown
         | TroubleKind::Repeated
         | TroubleKind::NotSupported
-        | TroubleKind::Owed => false,
+        | TroubleKind::Owed
+        | TroubleKind::RunsHere => false,
     }
 }
 
@@ -102,6 +110,7 @@ fn look(row: &mut StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>) -> Loo
     }
     look_at_names(row, round)?;
     look_closely(row, round, notes)?;
+    check_line(row, round)?;
     if let Some(applied) = &row.applied {
         let is_same = *applied == said(row.part, &row.record, round)?;
         return Ok(if is_same {
@@ -117,6 +126,58 @@ fn look(row: &mut StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>) -> Loo
     } else {
         Verdict::Create
     })
+}
+
+/// Fails if its line of business runs here by now. Then it is a mistake in the old system, such as a
+/// place that someone booked where nobody looks any more.
+fn check_line(row: &StagedRow, round: &Round<'_>) -> Looked<()> {
+    if round.seller.lines.is_empty() {
+        return Ok(());
+    }
+    let line = line_of(row, round)?;
+    if line.is_none_or(|line| round.seller.lines.follows(line)) {
+        return Ok(());
+    }
+    let field = Record::name_field(row.part);
+    Err(Trouble::of(TroubleKind::RunsHere, field).into())
+}
+
+/// The line of business of a row. `None`: clients and what is over belong to all.
+fn line_of(row: &StagedRow, round: &Round<'_>) -> Looked<Option<Business>> {
+    Ok(match row.part {
+        ImportPart::People
+        | ImportPart::PastVisits
+        | ImportPart::PastSales
+        | ImportPart::SavedCards => None,
+        ImportPart::Credit | ImportPart::GiftCards | ImportPart::Memberships => {
+            Some(Business::Classes)
+        }
+        ImportPart::Appointments => Some(Business::PrivateSessions),
+        ImportPart::Sessions => Some(line_of_class(&row.record, round)?),
+        ImportPart::Bookings => {
+            let class = round.class_row(&row.record)?;
+            Some(line_of_class(&class.record, round)?)
+        }
+        ImportPart::Passes => {
+            let product: Option<Id<Product>> =
+                round.named(&row.record, (NameKind::Pass, Field::Product))?;
+            let products = round.repos.products().with_archived()?;
+            let known = products
+                .iter()
+                .find(|one| Some(&one.id) == product.as_ref());
+            let kinds = round.repos.services().kinds()?;
+            // One that is made for it is good for all classes.
+            known.map_or(Some(Business::Classes), |one| {
+                lines::of_product(one, &kinds)
+            })
+        }
+    })
+}
+
+fn line_of_class(record: &Record, round: &Round<'_>) -> Looked<Business> {
+    let service: Option<Id<Service>> = round.named(record, (NameKind::Service, Field::Service))?;
+    let kinds = round.repos.services().kinds()?;
+    Ok(service.map_or(Business::Classes, |id| lines::of_service(&id, &kinds)))
 }
 
 /// Whether it is over or used up. A pass without visits still matters when the visit of a class to
@@ -349,6 +410,9 @@ pub(super) fn said(
     round: &Round<'_>,
 ) -> Result<Record, DbFault> {
     let mut said = record.clone();
+    // When it was done changes nothing about what is here.
+    said.take(Field::BookedAt);
+    said.take(Field::CancelledAt);
     if part == ImportPart::Passes {
         let left = record.count(Field::VisitsLeft);
         let total = match record.count(Field::VisitsTotal) {

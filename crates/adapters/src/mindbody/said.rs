@@ -631,15 +631,15 @@ fn is_of_other(said: Option<&Id>, person: &str) -> bool {
 }
 
 impl ServiceList {
-    pub fn rows(self, person: &str) -> Option<Vec<ToldRow>> {
+    pub fn rows(self, person: &str, today: Date) -> Option<Vec<ToldRow>> {
         let mut rows = Vec::new();
         for pass in self.client_services {
             if is_of_other(pass.client_id.as_ref(), person) {
                 return None;
             }
-            if pass.returned {
-                continue;
-            }
+            // One that was given back is over. To say nothing of it would leave ours as it is.
+            let over = pass.returned.then(|| today.yesterday().ok()).flatten();
+            let ends = over.map(|day| day.to_string()).or(pass.expiration_date);
             // Below zero, someone came more often than they had paid for. Nothing is left then.
             let count = |count: Option<i64>| count.map(|count| count.max(0).to_string());
             rows.push(row(
@@ -652,7 +652,7 @@ impl ServiceList {
                     (Field::VisitsTotal, count(pass.count)),
                     (Field::BoughtOn, pass.payment_date),
                     (Field::StartsOn, pass.active_date),
-                    (Field::ExpiresOn, pass.expiration_date),
+                    (Field::ExpiresOn, ends),
                 ],
             ));
         }

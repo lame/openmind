@@ -27,6 +27,7 @@ use openmind_testkit::http::Reply;
 use openmind_testkit::mailchimp::FakeMailchimp;
 use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::Mishap;
+use openmind_testkit::texts::Phones;
 
 use super::cards::{Nobody, apps_through, no_cards, no_old_systems};
 use super::office::{ANA, BO};
@@ -216,6 +217,7 @@ impl Rig {
             ..studio.ask(&actor)
         };
         let services = Services {
+            texting: &Phones::default(),
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &no_cards(),
@@ -279,6 +281,7 @@ impl Rig {
     fn does_effects(&self) {
         let studio = &self.classes.office.studio;
         let outside = Outside {
+            texting: &Phones::default(),
             store: &studio.store,
             clock: &*self.clock,
             secrets: &studio.secrets,

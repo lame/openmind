@@ -271,7 +271,7 @@ impl Mindbody {
             .query("request.endDate", &today.to_string());
         let read = self.list::<ServiceList>(door, (SERVICES, url), (from, PAGE));
         let (list, next) = read.await?;
-        let rows = list.rows(person);
+        let rows = list.rows(person, today);
         Ok(Page {
             rows: rows.ok_or(fault(SERVICES, FaultKind::ChangedFormat))?,
             next,

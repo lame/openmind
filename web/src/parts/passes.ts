@@ -9,12 +9,13 @@ export function usePassText(): (pass: Schemas['PassInfo']) => string {
   const texts = useMessages().bookingPage;
   const language = useLanguage();
   const own = useOwnLanguage();
-  return ({ name, left, from, until }) =>
+  return ({ name, left, from, until, followed }) =>
     [
       inLanguage(name, language, own),
       left == null ? texts.noLimit : texts.left(left),
       from == null ? undefined : texts.from(dateText(from, language)),
       until == null ? undefined : texts.until(dateText(until, language)),
+      followed ? texts.notHereYet : undefined,
     ]
       .filter((fact) => fact !== undefined)
       .join(' · ');

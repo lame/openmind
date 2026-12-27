@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use openmind_contract::sites::SiteAllows;
-use openmind_core::id::{Id, Order, Site, Studio};
+use openmind_core::id::{Id, Order, Site, SiteKey, Studio};
 use openmind_core::site::Origin;
+use openmind_core::site_key::KeyFacts;
 
 use super::Saved;
 use crate::database::DbFault;
@@ -31,7 +32,19 @@ pub struct OrderFrom {
     pub data: BTreeMap<String, String>,
 }
 
+/// A key of a website's own server. The key itself is kept nowhere.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteKeyRow {
+    pub facts: KeyFacts,
+    pub name: String,
+}
+
 pub trait SiteRepo {
+    /// Those that nobody ended and whose last day is after this time, of websites that are still
+    /// there.
+    fn site_keys(&self, since: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault>;
+    fn add_site_key(&self, key: &SiteKeyRow, at: Timestamp) -> Result<(), DbFault>;
+    fn end_site_key(&self, key: &Id<SiteKey>, at: Timestamp) -> Result<(), DbFault>;
     /// Those that were not removed.
     fn list(&self) -> Result<Vec<SiteRow>, DbFault>;
     fn add(&self, site: &SiteRow, at: Timestamp) -> Result<(), DbFault>;

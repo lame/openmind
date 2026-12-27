@@ -2,11 +2,14 @@
 //! change that needs it, and carried out afterwards. So a crash loses neither.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_core::id::{
-    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
-    Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile, Substitution,
+    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, FlagTest,
+    Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
+    Substitution,
 };
 use openmind_core::linked::AppProvider;
+use openmind_core::texting::TextKind;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -19,6 +22,8 @@ pub enum Effect {
     SendSignInCode(Id<Challenge>),
     /// The same for a website of the studio.
     SendSiteCode(Id<Challenge>),
+    /// A code that lets a saved card pay one order on a website.
+    SendCardCode(Id<Challenge>),
     /// Tells a person that someone, they hope they themselves, changed how they sign in.
     SendNotice {
         person: Id<Person>,
@@ -45,6 +50,11 @@ pub enum Effect {
     RemindToPost {
         post: Id<SocialPost>,
         at: Timestamp,
+    },
+    /// Tells someone who answers for a flag what a test did to it by itself.
+    TellOfFlag {
+        test: Id<FlagTest>,
+        person: Id<Person>,
     },
     /// Sends the next few emails of an approved campaign.
     SendCampaign {
@@ -75,6 +85,12 @@ pub enum Effect {
         substitution: Id<Substitution>,
         news: SubstituteNews,
     },
+    /// Sends a text beside an email, if they still want them and it is still so.
+    SendText {
+        person: Id<Person>,
+        merchant: Id<Merchant>,
+        about: TextAbout,
+    },
     /// Sends the buyer the receipt of an order, or tells them of money that went back.
     SendReceipt {
         order: Id<Order>,
@@ -92,6 +108,11 @@ pub enum Effect {
         merchant: Id<Merchant>,
         /// The page where a card is saved.
         page: String,
+    },
+    /// Sends someone the numbers of their last week or month, up to this day.
+    SendNumbers {
+        person: Id<Person>,
+        until: Date,
     },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
@@ -125,6 +146,28 @@ pub enum Effect {
     FollowRefund {
         refund: Id<Refund>,
         asked: Option<u32>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum TextAbout {
+    /// That they get texts from now on, and how to end them.
+    Welcome {
+        /// When they said yes. A later yes brings one of its own.
+        since: Timestamp,
+    },
+    Visit {
+        booking: Id<Booking>,
+        news: TextKind,
+        starts_at: Timestamp,
+        /// How many other pieces of news are in the same email.
+        more: usize,
+    },
+    /// Whether they can give a class for someone else.
+    Substitute {
+        substitution: Id<Substitution>,
+        version: u32,
     },
 }
 
@@ -188,20 +231,24 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendSiteCode(_) => "SendSiteCode",
+            Self::SendCardCode(_) => "SendCardCode",
             Self::SendNotice { .. } => "SendNotice",
             Self::SendLastNotice { .. } => "SendLastNotice",
             Self::DeleteFile { .. } => "DeleteFile",
             Self::GiveUpClip(_) => "GiveUpClip",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
+            Self::TellOfFlag { .. } => "TellOfFlag",
             Self::SendCampaign { .. } => "SendCampaign",
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
             Self::TellOfSubstitute { .. } => "TellOfSubstitute",
+            Self::SendText { .. } => "SendText",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",
             Self::AskForCard { .. } => "AskForCard",
+            Self::SendNumbers { .. } => "SendNumbers",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",

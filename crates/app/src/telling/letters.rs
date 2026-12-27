@@ -5,6 +5,7 @@ use openmind_core::locale::Locale;
 use openmind_core::telling::{Audience, BookingNews};
 
 use super::dates::{city, day, moment, time};
+use super::receipts::price;
 use super::visit::{Visit, Where};
 use crate::words::{Language, Letter, language};
 
@@ -13,14 +14,14 @@ const IN_FULL: usize = 3;
 
 /// Why the email is written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum About {
+pub(crate) enum About {
     News(BookingNews),
     Reminder,
 }
 
 /// Who gets it, and from whom.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Header<'a> {
+pub(crate) struct Header<'a> {
     pub given_name: &'a str,
     pub company: &'a str,
     pub locale: &'a Locale,
@@ -28,7 +29,7 @@ pub(super) struct Header<'a> {
 }
 
 impl Header<'_> {
-    pub(super) fn say(&self, english: &str, spanish: &str) -> String {
+    pub(crate) fn say(&self, english: &str, spanish: &str) -> String {
         let words = match language(self.locale) {
             Language::English => english,
             Language::Spanish => spanish,
@@ -37,7 +38,7 @@ impl Header<'_> {
     }
 
     /// The whole email, with a greeting and who it is from.
-    pub(super) fn letter(&self, subject: String, parts: &[String]) -> Letter {
+    pub(crate) fn letter(&self, subject: String, parts: &[String]) -> Letter {
         // Whoever signed up with a code by email may have given no name yet.
         let hello = format!("{} {}", self.say("Hi", "Hola"), self.given_name);
         Letter {
@@ -52,7 +53,7 @@ impl Header<'_> {
     }
 }
 
-pub(super) type Told = (Audience, About, Visit);
+pub(crate) type Told = (Audience, About, Visit);
 
 fn heading(audience: Audience, about: About, header: &Header<'_>) -> String {
     use BookingNews as N;
@@ -184,6 +185,26 @@ fn facts((audience, about, visit): &Told, header: &Header<'_>) -> Vec<String> {
     lines
 }
 
+/// What a late cancel cost them.
+fn cost(visit: &Visit, header: &Header<'_>) -> Option<String> {
+    if let Some(fee) = &visit.fee {
+        let mut amount = price(fee.amount, fee.currency);
+        if fee.is_before_tax {
+            amount.push_str(&header.say(" plus tax", " más impuestos"));
+        }
+        return Some(header.say(
+            &format!("It was too late to cancel for free. The fee is {amount}. It is charged or billed a day after the session."),
+            &format!("Ya había pasado el plazo para cancelar gratis. El cargo es de {amount}. Se cobra o se factura un día después de la sesión."),
+        ));
+    }
+    visit.used_up.then(|| {
+        header.say(
+            "It was too late to cancel for free, so the visit is used up.",
+            "Ya había pasado el plazo para cancelar gratis, así que la visita se descuenta.",
+        )
+    })
+}
+
 /// What they can still do about it, or what it cost them.
 fn rule((audience, about, visit): &Told, header: &Header<'_>) -> Option<String> {
     use BookingNews as N;
@@ -208,12 +229,7 @@ fn rule((audience, about, visit): &Told, header: &Header<'_>) -> Option<String> 
             );
             format!("{} {take}", sentence(&format!("{kept} {}", moment(until))))
         }),
-        About::News(N::Cancelled) => visit.used_up.then(|| {
-            header.say(
-                "It was too late to cancel for free, so the visit is used up.",
-                "Ya había pasado el plazo para cancelar gratis, así que la visita se descuenta.",
-            )
-        }),
+        About::News(N::Cancelled) => cost(visit, header),
         About::News(N::CalledOff) => Some(header.say(
             "If you used a pass, the visit is back on it.",
             "Si usaste un pase, la visita vuelve a estar disponible.",
@@ -222,7 +238,7 @@ fn rule((audience, about, visit): &Told, header: &Header<'_>) -> Option<String> 
 }
 
 /// With a full stop, unless "p. m." already ends with one.
-pub(super) fn sentence(words: &str) -> String {
+pub(crate) fn sentence(words: &str) -> String {
     let stop = if words.ends_with('.') { "" } else { "." };
     format!("{words}{stop}")
 }
@@ -253,7 +269,7 @@ fn subject(told: &[Told], header: &Header<'_>) -> String {
 }
 
 /// One email for all of it. What is of one kind stands together.
-pub(super) fn letter(told: &[Told], header: &Header<'_>) -> Letter {
+pub(crate) fn letter(told: &[Told], header: &Header<'_>) -> Letter {
     let mut parts = Vec::new();
     let mut last = String::new();
     let mut coming = told.iter().skip(1);

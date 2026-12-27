@@ -312,6 +312,14 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
              WHERE state = 'open' AND channel = 'desk' AND expires_at <= ?",
             &[at(now)],
         )?;
+        // At the desk, another way to pay can follow a card that was not taken.
+        self.0.run(
+            "UPDATE orders SET state = 'void', version = version + 1
+             WHERE state = 'awaiting_payment' AND channel = 'desk' AND expires_at <= ?
+               AND order_id NOT IN (SELECT order_id FROM payments WHERE state IN
+                 ('starting','needs_client','processing','cancelling','uncertain'))",
+            &[at(now)],
+        )?;
         // In the payment box nobody has to begin to pay. Any other order of the web is over with
         // its payment.
         self.0.run(

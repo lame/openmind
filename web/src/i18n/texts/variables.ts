@@ -27,6 +27,7 @@ export const variables = both(
       MAILCHIMP_APP_ID: 'The ID of the app you registered with Mailchimp.',
       MAILCHIMP_APP_SECRET: 'The secret that belongs to that ID.',
       MINDBODY_APP_KEY: 'The key that Mindbody gave you as a developer.',
+      RESEND_NEWS_KEY: 'Shows that news about your emails really comes from Resend.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
@@ -37,6 +38,8 @@ export const variables = both(
       MAILCHIMP_APP_ID: 'Without it, Mailchimp can only be connected with a pasted key.',
       MAILCHIMP_APP_SECRET: 'Without it, Mailchimp can only be connected with a pasted key.',
       MINDBODY_APP_KEY: 'Without it, a studio can only be brought over from Mindbody with files.',
+      RESEND_NEWS_KEY:
+        'Without it, nobody here hears that an address does not work or that someone marked an email as spam.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
@@ -48,6 +51,8 @@ export const variables = both(
       MAILCHIMP_APP_ID: 'A long number. Connected apps says how to register one.',
       MAILCHIMP_APP_SECRET: 'Mailchimp shows it when you register the app.',
       MINDBODY_APP_KEY: 'Mindbody shows it on its page for developers, under API keys.',
+      RESEND_NEWS_KEY:
+        'It begins with whsec_. Resend shows it when you add a webhook there. Its address is that of this app with /hooks/resend at the end, and it is for the events bounced, complained and suppressed.',
     },
     value: 'Value',
     set: 'Set',
@@ -135,6 +140,7 @@ export const variables = both(
       MAILCHIMP_APP_ID: 'El ID de la app que registraste con Mailchimp.',
       MAILCHIMP_APP_SECRET: 'El secreto que corresponde a ese ID.',
       MINDBODY_APP_KEY: 'La clave que Mindbody te dio como desarrollador.',
+      RESEND_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Resend.',
     },
     without: {
       EMAIL_FROM:
@@ -146,6 +152,8 @@ export const variables = both(
       MAILCHIMP_APP_ID: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
       MAILCHIMP_APP_SECRET: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
       MINDBODY_APP_KEY: 'Sin ella, un estudio solo se puede traer de Mindbody con archivos.',
+      RESEND_NEWS_KEY:
+        'Sin ella nadie se entera aquí de que una dirección no funciona o de que alguien marcó un correo como spam.',
     },
     hints: {
       EMAIL_FROM:
@@ -160,6 +168,8 @@ export const variables = both(
       MAILCHIMP_APP_SECRET: 'Mailchimp lo muestra cuando registras la app.',
       MINDBODY_APP_KEY:
         'Mindbody la muestra en su página para desarrolladores, en las claves de API.',
+      RESEND_NEWS_KEY:
+        'Empieza con whsec_. Resend la muestra cuando agregas allí un webhook. Su dirección es la de esta app con /hooks/resend al final, y es para los eventos bounced, complained y suppressed.',
     },
     value: 'Valor',
     set: 'Poner',

@@ -9,6 +9,7 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, ApiScope, Need, Permission};
 use openmind_core::consent::{Consent, ConsentState, Evidence, read_stop_token, staff_may_note};
+use openmind_core::contact::Email;
 use openmind_core::id::{Id, Person};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
@@ -24,6 +25,7 @@ fn read(person: &Id<Person>, repos: &dyn Repos) -> Result<Consents, DbFault> {
         marketing_email: consent.map_or(ConsentState::Unknown, |consent| consent.state),
         evidence: consent.map(|consent| consent.evidence),
         at: consent.map(|consent| consent.at),
+        comes_back_since: repos.consents().comes_back(person)?,
     })
 }
 
@@ -71,6 +73,25 @@ pub(crate) fn stop(
     let person = repos.joining().now_of(person)?;
     for person in repos.consents().same_mailbox(&person)? {
         note(&person, said, by, repos)?;
+    }
+    Ok(())
+}
+
+/// The same for everyone whose emails go to the address, when an email service tells of it. A no
+/// that is there already stays as it was said, and so does what was said after it happened.
+pub(crate) fn refuse_at(
+    address: &Email,
+    (evidence, at): (Evidence, Timestamp),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    for person in repos.consents().at_address(address)? {
+        let now = repos.consents().marketing_email(&person)?;
+        let is_news = now.is_none_or(|now| now.at <= at);
+        if is_news && staff_may_note(now.as_ref(), ConsentState::Granted).is_ok() {
+            let refused = (ConsentState::Refused, evidence);
+            note(&person, refused, (ask.actor, ask.now), repos)?;
+        }
     }
     Ok(())
 }

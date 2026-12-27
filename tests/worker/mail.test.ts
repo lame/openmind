@@ -4,12 +4,14 @@ import { classFor, mailSince, openStudio, textAt } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
 afterAll(() => server.close());
+/** It can be set up once. */
+const studio = openStudio(server);
 
 // News is gathered for a minute before it is told.
 it('tells a client that they are booked, with a file for their calendar', {
   timeout: 120_000,
 }, async () => {
-  const owner = await openStudio(server);
+  const owner = await studio;
   await owner.post('/api/v1/company/go-live', {});
   const where = await classFor(owner, 5);
   const details = { given_name: 'Zoë', family_name: 'Test' };
@@ -26,4 +28,44 @@ it('tells a client that they are booked, with a file for their calendar', {
   const file = mailSince(since, '.ics');
   expect(file).toMatch(/^BEGIN:VCALENDAR\r\n/);
   expect(file).toContain('SUMMARY:Morning flow\r\n');
+});
+
+/** As Resend signs: base64 of an HMAC over the id, the time and the body. */
+async function signed(secret: string, body: string): Promise<Record<string, string>> {
+  const [id, at] = [
+    'msg_1',
+    String(Math.floor((performance.timeOrigin + performance.now()) / 1000)),
+  ];
+  const bytes = Uint8Array.from(atob(secret), (letter) => letter.charCodeAt(0));
+  const how = { name: 'HMAC', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey('raw', bytes, how, false, ['sign']);
+  const text = new TextEncoder().encode(`${id}.${at}.${body}`);
+  const signature = Buffer.from(await crypto.subtle.sign('HMAC', key, text)).toString('base64');
+  return { 'svix-id': id, 'svix-timestamp': at, 'svix-signature': `v1,${signature}` };
+}
+
+it('hears from Resend that an address is gone, and from nobody else', {
+  timeout: 60_000,
+}, async () => {
+  const owner = await studio;
+  const secret = btoa('a made-up secret of Resend');
+  const details = { given_name: 'Yves', family_name: 'Test' };
+  const person_id = textAt(await owner.post('/api/v1/people/create', { details }), 'person_id');
+  const address = { type: 'email', email: 'yves@example.com' };
+  await owner.post('/api/v1/people/contacts/add', { person_id, address });
+  const data = { to: ['yves@example.com'], bounce: { type: 'Permanent' } };
+  const body = JSON.stringify({ type: 'email.bounced', data });
+  const tell = async (key: string) => {
+    const headers = await signed(key, body);
+    return (await server.fetch('/hooks/resend', { method: 'POST', headers, body })).status;
+  };
+  expect(await tell(secret)).toBe(404);
+  const place = { of: 'live' };
+  const value = `whsec_${secret}`;
+  await owner.post('/api/v1/variables/save', { name: 'RESEND_NEWS_KEY', place, value });
+  expect(await tell(btoa('another secret'))).toBe(403);
+  const read = () => owner.get(`/api/v1/people/consents?person_id=${person_id}`);
+  expect(await read()).toMatchObject({ comes_back_since: null });
+  expect(await tell(secret)).toBe(200);
+  expect(textAt(await read(), 'comes_back_since')).toMatch(/^20/);
 });

@@ -3,11 +3,13 @@
 
 use openmind_contract::marketing::PostBody;
 use openmind_contract::places::Address;
+use openmind_core::flag::Environment;
 use openmind_core::locale::Locale;
 use openmind_core::social::Network;
 use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::marketing::ChannelRow;
 
+use crate::flags::telling::FlagNews;
 use crate::marketing::sending::EndOfLetter;
 
 pub(crate) mod books;
@@ -336,6 +338,110 @@ pub fn time_to_post(locale: &Locale, channel: &ChannelRow, body: &PostBody) -> L
     Letter {
         subject,
         text: format!("{start}\n{link}\n----\n\n{words}\n\n----\n\n{end}\n"),
+    }
+}
+
+/// What a test did to a flag by itself, and what the reader can do now.
+pub fn news_of_flag(
+    locale: &Locale,
+    (flag, test): (&str, &str),
+    environment: Environment,
+    news: &FlagNews,
+) -> Letter {
+    let language = language(locale);
+    let (what, why, next) = match language {
+        Language::English => flag_news(news),
+        Language::Spanish => flag_news_in_spanish(news),
+    };
+    let (place, labels, end) = match (language, environment) {
+        (Language::English, Environment::Live) => (
+            "on the live site",
+            ["Flag", "Test"],
+            "You find both in the marketing hub, under Flags.",
+        ),
+        (Language::English, Environment::Test) => (
+            "in the test environment",
+            ["Flag", "Test"],
+            "You find both in the marketing hub, under Flags.",
+        ),
+        (Language::Spanish, Environment::Live) => (
+            "en el sitio publicado",
+            ["Interruptor", "Prueba"],
+            "Encuentras los dos en el centro de marketing, en Interruptores.",
+        ),
+        (Language::Spanish, Environment::Test) => (
+            "en el entorno de pruebas",
+            ["Interruptor", "Prueba"],
+            "Encuentras los dos en el centro de marketing, en Interruptores.",
+        ),
+    };
+    let [of_flag, of_test] = labels;
+    Letter {
+        subject: format!("{flag}: {what}"),
+        text: format!(
+            "{why}\n\n{of_flag}: {flag}, {place}\n{of_test}: {test}\n\n{next}\n\n{end}\n"
+        ),
+    }
+}
+
+/// What happened, why, and what to do now.
+fn flag_news(news: &FlagNews) -> (&'static str, String, &'static str) {
+    match news {
+        FlagNews::WentBack { metric } => (
+            "the change was taken back",
+            format!("“{metric}” got worse with the new variation, so everyone has the old one again."),
+            "Look at the results before you try again.",
+        ),
+        FlagNews::HeldForWorse { metric } => (
+            "the change stands still",
+            format!("“{metric}” got worse with the new variation, so it stands still where it was."),
+            "The page of the flag says who has it. Look at the results, and then let the change go on or go back.",
+        ),
+        FlagNews::HeldForShares => (
+            "the change stands still",
+            "The numbers of visitors do not fit the shares, so something counts wrong and nobody can say whether the change does harm.".to_owned(),
+            "Check whether the page works with the new variation, and then let the change go on or go back.",
+        ),
+        FlagNews::HeldForVisitors => (
+            "the change stands still",
+            "Too few visitors came to say whether the change does harm, so it waits before everyone gets it. The test goes on.".to_owned(),
+            "Let the change go on when enough visitors came, or go back.",
+        ),
+        FlagNews::TooFew => (
+            "everyone has the new variation",
+            "The change reached everyone before enough visitors came to say whether it does harm.".to_owned(),
+            "Look at the numbers yourself, and go back if something is wrong.",
+        ),
+    }
+}
+
+fn flag_news_in_spanish(news: &FlagNews) -> (&'static str, String, &'static str) {
+    match news {
+        FlagNews::WentBack { metric } => (
+            "el cambio se deshizo",
+            format!("“{metric}” empeoró con la variación nueva, así que todos tienen otra vez la anterior."),
+            "Mira los resultados antes de intentarlo de nuevo.",
+        ),
+        FlagNews::HeldForWorse { metric } => (
+            "el cambio está detenido",
+            format!("“{metric}” empeoró con la variación nueva, así que el cambio se detuvo donde estaba."),
+            "La página del interruptor dice quién la tiene. Mira los resultados y decide si el cambio sigue o vuelve atrás.",
+        ),
+        FlagNews::HeldForShares => (
+            "el cambio está detenido",
+            "La cantidad de visitantes no corresponde a las partes: algo se cuenta mal y nadie puede decir si el cambio hace daño.".to_owned(),
+            "Revisa si la página funciona con la variación nueva y decide si el cambio sigue o vuelve atrás.",
+        ),
+        FlagNews::HeldForVisitors => (
+            "el cambio está detenido",
+            "Vinieron muy pocos visitantes para decir si el cambio hace daño, así que espera antes de llegar a todos. La prueba continúa.".to_owned(),
+            "Deja que el cambio siga cuando haya suficientes visitantes, o vuelve atrás.",
+        ),
+        FlagNews::TooFew => (
+            "todos tienen la variación nueva",
+            "El cambio llegó a todos antes de que vinieran suficientes visitantes para decir si hace daño.".to_owned(),
+            "Mira los números y vuelve atrás si algo anda mal.",
+        ),
     }
 }
 

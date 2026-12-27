@@ -83,11 +83,11 @@ fn a_moved_card_is_there_and_the_others_say_why_not() {
             (TroubleKind::Unknown, Field::PersonId),
         ]
     );
-    assert_eq!((view.without_card, both.moving.counts(CARDS)), (2, 0));
+    assert_eq!((view.cards.missing, both.moving.counts(CARDS)), (2, 0));
     both.till.stripe.saves_card("cus_Flo1");
     both.goes_out();
     assert_eq!(
-        (both.moving.view().without_card, both.moving.counts(CARDS)),
+        (both.moving.view().cards.missing, both.moving.counts(CARDS)),
         (1, 1)
     );
 }
@@ -105,7 +105,7 @@ fn who_has_no_card_is_asked_once_a_day_after_the_move() {
     assert!(both.moving.runs(ImportWork::AskForCards).is_ok());
     let again = both.moving.runs(ImportWork::AskForCards);
     assert_eq!(code(again), Some(ProblemCode::WrongMoment));
-    assert!(both.moving.view().cards_asked_at.is_some());
+    assert!(both.moving.view().cards.asked_at.is_some());
     both.goes_out();
     let sent = both.till.mail.sent.borrow_mut().split_off(before);
     let [letter] = &sent[..] else {
@@ -137,7 +137,7 @@ fn an_undo_forgets_the_moved_cards() {
 #[test]
 fn a_studio_without_an_account_has_nowhere_to_keep_cards() {
     let moving = Moving::begin();
-    assert!(!moving.view().takes_cards);
+    assert!(!moving.view().cards.taken);
     let file = moving.sends("Client ID,Stripe Customer ID\n101,cus_1\n");
     let layout = moving.file(&file).likely.unwrap();
     assert_eq!(layout.part, ImportPart::SavedCards);

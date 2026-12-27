@@ -4,7 +4,7 @@ import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { Note, Row, Section } from '../../ui/page.tsx';
+import { Alert, Note, Row, Section } from '../../ui/page.tsx';
 
 type Consents = Schemas['Consents'];
 
@@ -24,6 +24,7 @@ export function NewsOf({ person, canEdit }: { person: string; canEdit: boolean }
       <Shown reading={useRead('/api/v1/people/consents', { person_id: person })}>
         {(consents) => (
           <>
+            {consents.comes_back_since != null && <Alert>{texts.comesBackOf}</Alert>}
             <Said consents={consents} />
             {canEdit && <Change person={person} consents={consents} />}
           </>

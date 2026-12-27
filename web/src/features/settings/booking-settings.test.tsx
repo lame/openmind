@@ -289,6 +289,9 @@ const rules: Schemas['RuleSet'] = {
   cancel_minutes: 720,
   late_cancel: 'keep_use',
   no_show: 'keep_use',
+  late_fee: 0,
+  no_show_fee: 0,
+  fee_for: 'no_limit',
   waitlist: 'book_them',
   waitlist_most: 20,
   offer_minutes: 120,
@@ -301,7 +304,7 @@ const rules: Schemas['RuleSet'] = {
 it('changes the booking rules of a studio, and leaves the rest as it was', async () => {
   const sent = open('/settings/rules', {
     ...answers,
-    '/api/v1/studios/booking-rules': { rules, version: 5 },
+    '/api/v1/studios/booking-rules': { rules, version: 5, currency: 'USD' },
     '/api/v1/studios/booking-rules/set': {},
   });
   expect(await screen.findByText('12 hours')).toBeTruthy();
@@ -320,11 +323,30 @@ it('changes the booking rules of a studio, and leaves the rest as it was', async
   ]);
 });
 
+it('sets a fee for a late cancel, and says who pays it', async () => {
+  const withFee = { ...rules, no_show: 'fee', no_show_fee: 2_000 };
+  const sent = open('/settings/rules', {
+    ...answers,
+    '/api/v1/studios/booking-rules': { rules: withFee, version: 5, currency: 'USD' },
+    '/api/v1/studios/booking-rules/set': {},
+  });
+  expect(await screen.findByText('They pay $20.00, and get the visit back')).toBeTruthy();
+  expect(screen.getByText(/Only who has a pass without a limit/)).toBeTruthy();
+  await press('Change');
+  await pick('After a late cancel', 'fee');
+  await pick(/^Fee for a late cancel/, '15');
+  await pick('Who pays a fee', 'everyone');
+  await press('Save');
+  expect(sent.at(-1)?.input).toMatchObject({
+    rules: { late_cancel: 'fee', late_fee: 1_500, no_show_fee: 2_000, fee_for: 'everyone' },
+  });
+});
+
 it('keeps that people pay online when another rule changes', async () => {
   const online = { ...rules, without_pass: 'pay_online' };
   const sent = open('/settings/rules', {
     ...answers,
-    '/api/v1/studios/booking-rules': { rules: online, version: 5 },
+    '/api/v1/studios/booking-rules': { rules: online, version: 5, currency: 'USD' },
     '/api/v1/studios/booking-rules/set': {},
   });
   expect(await screen.findByText('They pay online while the place is kept')).toBeTruthy();

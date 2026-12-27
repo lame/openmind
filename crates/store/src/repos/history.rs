@@ -8,12 +8,18 @@ use openmind_ports::repos::history::{HistoryRepo, HistoryRow, SessionThen};
 use super::SqlRepos;
 use crate::columns::{at, chosen, maybe_parsed, parsed, time};
 
+/// Of the records that went into theirs too. What those had is theirs by now, but not what was said
+/// of them.
+///
 /// Whatever is not named here is not told, such as that someone signed in or that a note was
 /// written: not everyone may read that note.
 const HISTORY: &str = "
-WITH happened AS (
-  SELECT e.*, NULL AS session_id FROM events AS e
-    WHERE e.subject_kind = 'person' AND e.subject_id = ?1
+WITH who AS (
+  SELECT ?1 AS id UNION ALL SELECT person_id FROM people WHERE merged_into = ?1
+),
+happened AS (
+  SELECT e.*, NULL AS session_id FROM who
+    CROSS JOIN events AS e ON e.subject_kind = 'person' AND e.subject_id = who.id
   UNION ALL
   SELECT e.*, b.session_id FROM bookings AS b
     CROSS JOIN events AS e ON e.subject_kind = 'booking' AND e.subject_id = b.booking_id
@@ -90,7 +96,7 @@ told AS (
     END
   FROM effects
   WHERE state = 'done' AND lane IN (
-    SELECT 'person:' || ?1
+    SELECT 'person:' || id FROM who
     UNION ALL SELECT 'receipt:' || order_id FROM orders WHERE buyer_id = ?1
     UNION ALL SELECT 'bill:' || order_id FROM orders WHERE buyer_id = ?1)
   UNION ALL

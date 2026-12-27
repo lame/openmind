@@ -14,6 +14,7 @@ use openmind_contract::flags::{
 use openmind_core::flag::{By, Environment, Serve, Who};
 use openmind_core::id::FlagTest;
 use openmind_core::measure::{Counting, Measure, Method, Says};
+use openmind_testkit::messages::Mailbox;
 use serde_json::{Value, json};
 
 use super::flags::{Site, everyone, sent};
@@ -171,6 +172,21 @@ fn fields(outcome: Outcome) -> Vec<String> {
     wrong(outcome).into_iter().map(|(field, _)| field).collect()
 }
 
+/// Sends what waits, and answers to whom and about what.
+fn told(site: &Site) -> Vec<String> {
+    let address = "INSERT OR IGNORE INTO contact_points
+        (contact_point_id, person_id, kind, value, is_primary)
+        VALUES ('cpt_ana', 'per_00000000010000000000000000', 'email', 'ana@example.com', 1)";
+    site.0.studio.script(address);
+    let mail = Mailbox::default();
+    super::marketing::runs_at(&site.0, &site.0.now.to_string(), &mail);
+    let sent = mail.sent.borrow();
+    let lines = sent
+        .iter()
+        .map(|one| format!("{} {}", one.to.as_str(), one.subject));
+    lines.collect()
+}
+
 #[test]
 fn a_test_counts_who_saw_what_and_finds_the_better_one() {
     let mut site = Site::testing(&half());
@@ -238,6 +254,26 @@ fn a_release_goes_back_by_itself_when_a_measure_gets_worse() {
     assert_eq!(over.worse_metric.as_deref(), Some("trial-booked"));
     let variation = "off".to_owned();
     assert_eq!(site.serves(), Serve::One { variation });
+    assert_eq!(
+        told(&site),
+        ["ana@example.com New heading: the change was taken back"]
+    );
+}
+
+#[test]
+fn an_email_that_helps_no_one_any_more_is_not_sent() {
+    let mut site = Site::testing(&half());
+    site.set(&json!([gradual(&site, 4_000)]));
+    let test = site.runs(plan(|plan| plan.when_worse = Some(WhenWorse::GoBack)));
+    site.crowd(10, "nobody");
+    site.passes(55);
+    site.set(&json!([{ "type": "go_on" }]));
+    assert_eq!(told(&site), [""; 0], "a person let it go on already");
+    site.passes(5);
+    assert_eq!(site.test(&test).why_ended, Some(WhyEnded::TooFew));
+    let gone = "DELETE FROM role_grants WHERE person_id = 'per_00000000010000000000000000'";
+    site.0.studio.script(gone);
+    assert_eq!(told(&site), [""; 0], "they do no marketing any more");
 }
 
 #[test]
@@ -262,6 +298,10 @@ fn a_release_that_hardly_anyone_saw_is_held_before_it_reaches_everyone() {
     site.passes(55);
     let held_at = Some(site.0.now);
     assert!(matches!(site.serves(), Serve::Gradual(gradual) if gradual.held_at == held_at));
+    assert_eq!(
+        told(&site),
+        ["ana@example.com New heading: the change stands still"]
+    );
     // It goes on counting.
     site.passes(60);
     assert_eq!(site.test(&test).state, FlagTestState::Running);

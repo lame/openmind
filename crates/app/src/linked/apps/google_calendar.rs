@@ -16,6 +16,7 @@ use openmind_core::sign_in::after;
 use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
 use openmind_ports::linked::{CalendarEvent, OurCalendar, Put};
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::linked::{CalendarLink, LinkRow};
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::schedule::SessionRow;
@@ -26,6 +27,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::{ConnectedApp, Reached, Standing, Turn};
+use crate::lines;
 use crate::telling::visit::{copy_in, instructor_name, room_and_address};
 use crate::words::{Language, language};
 
@@ -147,20 +149,20 @@ fn is_for_all(session: &SessionRow, now: Timestamp) -> bool {
     session.state == SessionState::Open && session.private.is_none() && session.slot.ends_at > now
 }
 
-fn merchant_state(
-    studio: &Id<Studio>,
-    repos: &dyn Repos,
-) -> Result<Option<MerchantState>, DbFault> {
+fn merchant_of(studio: &Id<Studio>, repos: &dyn Repos) -> Result<Option<MerchantRow>, DbFault> {
     let rules = repos.places().rules(studio)?;
     let mut merchants = repos.books().merchants()?.into_iter();
-    let merchant = rules.and_then(|rules| merchants.find(|one| one.id == rules.merchant));
-    Ok(merchant.map(|merchant| merchant.state))
+    Ok(rules.and_then(|rules| merchants.find(|one| one.id == rules.merchant)))
 }
 
-/// Until a studio is live, its old system still shows people the schedule.
-fn is_shown(studio: &StudioRow, repos: &dyn Repos) -> Result<bool, DbFault> {
-    Ok(studio.state == StudioState::Open
-        && merchant_state(&studio.id, repos)? == Some(MerchantState::Live))
+/// Whose schedule people see here. Until a studio is live, and until a line of its business is
+/// ours, its old system still shows it.
+fn shows(studio: &StudioRow, repos: &dyn Repos) -> Result<Option<MerchantRow>, DbFault> {
+    let merchant = merchant_of(&studio.id, repos)?;
+    Ok(
+        merchant
+            .filter(|one| studio.state == StudioState::Open && one.state == MerchantState::Live),
+    )
 }
 
 fn wanted(
@@ -178,17 +180,24 @@ fn wanted(
         people: BTreeMap::new(),
         places: BTreeMap::new(),
     };
+    let kinds = repos.services().kinds()?;
     let mut all = Vec::new();
     for studio in repos.places().studios()? {
-        if !is_shown(&studio, repos)? {
+        let Some(merchant) = shows(&studio, repos)? else {
             continue;
-        }
+        };
         // One that began yesterday may still go on.
         let from = now.checked_sub(DAY).unwrap_or(now);
         let days = [from, after(now, AHEAD)].map(|at| studio.time_zone.day(at));
         let [from, to] = days;
         let sessions = repos.schedule().sessions(&studio.id, from, to)?;
         for session in sessions.iter().filter(|session| is_for_all(session, now)) {
+            if merchant
+                .live(Some(lines::of_session_among(session, &kinds)))
+                .is_none()
+            {
+                continue;
+            }
             let Some(title) = names.title(session, &studio)? else {
                 continue;
             };
@@ -223,7 +232,8 @@ fn is_paused(session: &Id<Session>, repos: &dyn Repos) -> Result<bool, DbFault> 
     let Some(session) = repos.schedule().session(session)? else {
         return Ok(false);
     };
-    Ok(merchant_state(&session.studio, repos)? == Some(MerchantState::Paused))
+    let merchant = merchant_of(&session.studio, repos)?;
+    Ok(merchant.is_some_and(|one| one.state == MerchantState::Paused))
 }
 
 /// What differs.

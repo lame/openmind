@@ -1,8 +1,9 @@
 //! Takes back what the import made: a row that is gone in the old system, or everything.
 
-use openmind_core::id::{Id, Membership, Person};
+use openmind_core::id::{Id, Membership, Pass, Person};
 use openmind_core::import::ImportPart;
 use openmind_core::import::plan::ImportState;
+use openmind_core::import::record::OutsideBooking;
 use openmind_core::merchant::MerchantState;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -12,6 +13,7 @@ use openmind_ports::repos::imports::{ImportRow, StagedRow};
 use super::bring::session_of;
 use super::round::{Round, ours};
 use super::{cards, direct};
+use crate::passes::worth::bring_up_to_date;
 
 /// Does it, unless something of ours stands in the way. `false`: something does.
 fn try_it(
@@ -23,6 +25,49 @@ fn try_it(
         Err(DbFault::Constraint(_)) => Ok(false),
         Err(fault) => Err(fault),
     }
+}
+
+/// The pass of ours that a booking took from, where the pass runs here by now and the booking does
+/// not.
+fn pass_of_ours(row: &StagedRow, round: &Round<'_>) -> Result<Option<Id<Pass>>, DbFault> {
+    let is_booking = matches!(row.part, ImportPart::Bookings | ImportPart::Appointments);
+    if !is_booking || !row.made || round.seller.lines.is_empty() {
+        return Ok(None);
+    }
+    let passes = round.repos.passes();
+    let Some(held) = passes.used_by(&ours(row.our_id.as_deref())?)? else {
+        return Ok(None);
+    };
+    let pass = passes.get(&held.pass)?.filter(|pass| !pass.followed);
+    Ok(pass.map(|pass| pass.facts.id))
+}
+
+/// Whether a row that is not in the files any more stays, because the class is over and the visit
+/// was taken from a pass of ours. It is settled when its line changes over.
+pub(super) fn stays(row: &StagedRow, round: &Round<'_>) -> Result<bool, DbFault> {
+    let session = match row.part {
+        ImportPart::Sessions => ours(row.our_id.as_deref())?,
+        ImportPart::Bookings | ImportPart::Appointments => {
+            let is_cancelled = row.record.booking_state() == Some(OutsideBooking::Cancelled);
+            if is_cancelled || pass_of_ours(row, round)?.is_none() {
+                return Ok(false);
+            }
+            match session_of(row.our_id.as_deref(), round)? {
+                Some(session) => session,
+                None => return Ok(false),
+            }
+        }
+        ImportPart::People
+        | ImportPart::Credit
+        | ImportPart::GiftCards
+        | ImportPart::Passes
+        | ImportPart::Memberships
+        | ImportPart::PastVisits
+        | ImportPart::PastSales
+        | ImportPart::SavedCards => return Ok(false),
+    };
+    let session = round.repos.schedule().session(&session)?;
+    Ok(session.is_some_and(|session| session.slot.ends_at <= round.ask.now))
 }
 
 /// Removes what a row stands for, if the import made it. `false`: something here needs it, so it
@@ -37,7 +82,13 @@ pub(super) fn remove(row: &StagedRow, round: &Round<'_>) -> Result<bool, DbFault
             repos.schedule().remove_session(&session)
         });
     }
-    remove_wholly(row.part, our_id, round).map(|()| true)
+    let pass = pass_of_ours(row, round)?;
+    remove_wholly(row.part, our_id, round)?;
+    if let Some(pass) = pass {
+        // The visit is back, and is lost if the pass ran out meanwhile.
+        bring_up_to_date(&pass, round.repos, round.ask)?;
+    }
+    Ok(true)
 }
 
 fn remove_wholly(part: ImportPart, our_id: &str, round: &Round<'_>) -> Result<(), DbFault> {

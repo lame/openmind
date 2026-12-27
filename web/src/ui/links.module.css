@@ -1,0 +1,95 @@
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.opens[hidden] {
+  display: none;
+}
+
+.links:not([data-folded]) .list {
+  display: contents;
+}
+
+/* The name beside the button breaks in two before the button goes under it. */
+.links[data-folded] {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+.opens {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--quiet);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.opens::after {
+  content: " ▾";
+}
+
+/* Read aloud, the arrow says nothing. */
+@supports (content: "*" / "") {
+  .opens::after {
+    content: " ▾" / "";
+  }
+}
+
+.opens:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.list:popover-open {
+  box-sizing: border-box;
+  display: grid;
+  width: min(20rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0.5rem 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--quiet);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.list:popover-open a {
+  padding: 0 1.25rem;
+}
+
+.list:popover-open a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Beside the mark of colour and weight, for whoever sees no colour. */
+.list:popover-open a[aria-current="page"] {
+  box-shadow: inset 4px 0 var(--accent);
+  font-weight: 600;
+}
+
+/* Without this, it opens in the middle of the screen. */
+@supports (position-area: block-end) {
+  .list:popover-open {
+    position-area: block-end span-all;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    max-height: calc(100% - 1rem);
+    margin: 0.25rem 1rem;
+  }
+}

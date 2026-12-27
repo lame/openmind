@@ -144,7 +144,7 @@ pub enum FetchKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fetch {
     pub kind: FetchKind,
-    /// Nobody asked for it, so what it finds comes over by itself.
+    /// Nobody asked for it, and nothing waited for a person, so what it finds comes over by itself.
     pub by_itself: bool,
     /// How many questions were asked. The other company may count them too.
     pub asked: u32,
@@ -327,13 +327,13 @@ pub fn is_due(last: Timestamp, now: Timestamp) -> bool {
 
 /// Whether so much is gone all at once that a person should look first. An old system that answers
 /// too little must not empty the studio.
-pub fn loses_too_much(counts: &[Count]) -> bool {
+pub fn loses_too_much(counts: &[Count], missed: &BTreeMap<ImportPart, u32>) -> bool {
     ImportPart::ALL.iter().any(|part| {
-        let of_part = || counts.iter().filter(|count| count.part == *part);
-        let sum = |rows: u32, count: &Count| rows.saturating_add(count.rows);
-        let gone = of_part().filter(|count| count.verdict == Verdict::Gone);
-        let gone = gone.fold(0, sum);
-        let all = of_part().fold(0, sum);
+        let of_part = counts.iter().filter(|count| count.part == *part);
+        // What is over goes by the way, and is no part of what was still to come.
+        let still = of_part.filter(|count| !matches!(count.verdict, Verdict::Gone | Verdict::Over));
+        let gone = missed.get(part).copied().unwrap_or_default();
+        let all = still.fold(gone, |rows, count| rows.saturating_add(count.rows));
         gone > FEW && gone.saturating_mul(5) > all
     })
 }
@@ -462,8 +462,12 @@ mod tests {
             rows,
             troubled: 0,
         };
-        let lost =
-            |gone, same| loses_too_much(&[count(Verdict::Gone, gone), count(Verdict::Same, same)]);
+        let lost = |gone, same| {
+            loses_too_much(
+                &[count(Verdict::Gone, 500), count(Verdict::Same, same)],
+                &BTreeMap::from([(ImportPart::Bookings, gone)]),
+            )
+        };
         assert!(!lost(20, 0));
         assert!(lost(21, 0));
         assert!(!lost(30, 120));

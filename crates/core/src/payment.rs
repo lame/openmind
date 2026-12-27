@@ -212,6 +212,13 @@ pub enum PaymentFailure {
     GivenUp,
     /// It was paid, but what it was for could not be given any more. So the money goes back.
     SentBack,
+    /// The card reader on the counter is off, or has no network.
+    ReaderOff,
+    /// The card reader is at work for something else.
+    ReaderBusy,
+    /// We could not ask about a card at a reader any more. Whether it was taken shows only at the
+    /// provider.
+    NotKnown,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

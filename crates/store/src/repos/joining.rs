@@ -45,6 +45,8 @@ const OBSTACLES: &str = concat!(
        OR EXISTS (SELECT 1 FROM session_staff WHERE person_id = ?2)
        OR EXISTS (SELECT 1 FROM appointment_staff WHERE person_id = ?2)
        OR EXISTS (SELECT 1 FROM service_teachers WHERE person_id = ?2)
+       OR EXISTS (SELECT 1 FROM pay_agreements WHERE person_id = ?2)
+       OR EXISTS (SELECT 1 FROM pay_extras WHERE person_id = ?2)
      UNION ALL
      SELECT 'family' WHERE EXISTS (SELECT 1 FROM guardianships
        WHERE (guardian_id = ?1 AND dependent_id = ?2) OR (guardian_id = ?2 AND dependent_id = ?1))
@@ -64,6 +66,10 @@ const OBSTACLES: &str = concat!(
          p.state IN ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain')
          OR EXISTS (SELECT 1 FROM refunds AS r WHERE r.payment_id = p.payment_id
            AND r.state IN ('starting', 'processing', 'uncertain'))))
+       OR EXISTS (SELECT 1 FROM merchants AS m CROSS JOIN people AS p
+         CROSS JOIN effects AS e INDEXED BY effects_lane
+           ON e.lane = 'cards:' || m.merchant_id || ':' || p.person_id
+         WHERE p.person_id IN (?1, ?2) AND e.state IN ('waiting', 'running'))
      UNION ALL
      SELECT 'both_have_cards' WHERE EXISTS (SELECT 1 FROM payment_methods AS mine
        JOIN payment_methods AS theirs USING (merchant_id)
@@ -174,6 +180,9 @@ pub(super) const MOVES: &[&str] = &[
     "UPDATE course_enrolments SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE bookings SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE bookings SET booked_by = ?1 WHERE booked_by = ?2",
+    "UPDATE fee_agreements SET person_id = ?1 WHERE person_id = ?2",
+    "UPDATE practice SET person_id = ?1 WHERE person_id = ?2",
+    "UPDATE texts SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE booking_news SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE appointment_requests SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE standing_appointments SET person_id = ?1 WHERE person_id = ?2",
@@ -295,6 +304,16 @@ impl<S: Sql> JoiningRepo for SqlRepos<'_, S> {
         Ok(first(found).unwrap_or_else(|| person.clone()))
     }
 
+    fn all_of(&self, person: &Id<Person>) -> Result<Vec<Id<Person>>, DbFault> {
+        let mut all = vec![person.clone()];
+        all.extend(self.0.rows(
+            "SELECT person_id FROM people WHERE merged_into = ? ORDER BY person_id",
+            &[person.as_str().into()],
+            |row| parsed(row, "person_id"),
+        )?);
+        Ok(all)
+    }
+
     fn doubles(&self, alike: Alike, most: u32) -> Result<Vec<DoubleRow>, DbFault> {
         let sql = match alike {
             Alike::Address => SAME_ADDRESS,
@@ -351,8 +370,11 @@ mod tests {
         entitlement_uses.actor_id exports.by_person_id flag_plans.decided_by flag_plans.made_by
         flag_settings.changed_by flag_triggers.made_by flags.keeper_id form_answers.noted_by
         hour_limits.person_id ideas.author_id import_names.decided_by imports.started_by
-        notes.author_id orders.sold_by people_apart.said_by person_levels.given_by
-        person_tags.added_by projects.led_by refunds.by_person_id role_grants.granted_by
+        notes.author_id orders.sold_by pay_agreements.agreed_by pay_agreements.person_id
+        pay_extras.added_by pay_extras.person_id pay_extras.removed_by pay_holds.held_by
+        pay_holds.person_id pay_statements.paid_by pay_statements.person_id
+        pay_statements.released_by people_apart.said_by person_levels.given_by
+        person_tags.added_by practice.noted_by projects.led_by refunds.by_person_id report_emails.person_id role_grants.granted_by
         role_grants.person_id series.instructor_id session_staff.person_id session_staff.replaces
         service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
         staff_profiles.person_id standing_appointments.instructor_id

@@ -41,6 +41,7 @@ interface Texts {
   enterIt: string;
   elsewhere: string;
   stripe: string;
+  twilio: string;
   networks: string;
   returning: string;
   saidNo: string;
@@ -126,6 +127,7 @@ export const connections = both<Texts>(
     enterIt: 'Enter the ID and the secret',
     elsewhere: 'Connected on other pages',
     stripe: 'Stripe, to take cards',
+    twilio: 'Twilio, to send text messages',
     networks: 'Instagram and other networks',
     returning: 'Connecting…',
     saidNo: 'Nothing was connected, because you did not say yes there.',
@@ -208,6 +210,7 @@ export const connections = both<Texts>(
     enterIt: 'Poner el ID y el secreto',
     elsewhere: 'Conectadas en otras páginas',
     stripe: 'Stripe, para cobrar con tarjeta',
+    twilio: 'Twilio, para enviar mensajes de texto',
     networks: 'Instagram y otras redes',
     returning: 'Conectando…',
     saidNo: 'No se conectó nada, porque allí no dijiste que sí.',

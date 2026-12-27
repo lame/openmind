@@ -60,13 +60,13 @@ const fresh: Import = {
   compared: [],
   currency: 'USD',
   bills_wait: false,
-  without_card: 0,
-  cards_asked_at: null,
-  takes_cards: true,
+  cards: { missing: 0, asked_at: null, taken: true },
   direct: 'files_only',
   account: null,
   fetched_at: null,
   asked: null,
+  live: false,
+  follows: ['workshops', 'private_sessions', 'classes'],
 };
 
 const names: Partial<Import> = {
@@ -97,6 +97,14 @@ const applied: Partial<Import> = {
   ],
 };
 
+const unpractised: Schemas['Practice'] = {
+  lines: [],
+  differences: [],
+  next: null,
+  time_zone: 'America/New_York',
+  currency: 'USD',
+};
+
 const owner: Schemas['Me'] = {
   ...ana,
   permissions: [{ permission: 'company.edit', studio_id: null }],
@@ -123,6 +131,8 @@ const shows = (known: Partial<Import> | null, more = {}, platform = {}) =>
       '/api/v1/imports/connect': {},
       '/api/v1/imports/disconnect': {},
       '/api/v1/imports/names': {},
+      '/api/v1/imports/practice': unpractised,
+      '/api/v1/imports/practice/explain': {},
       '/api/v1/imports/cut-over': {},
       '/api/v1/imports/files/set': {},
       ...more,
@@ -328,6 +338,14 @@ it('can be taken back while a step does not work', async () => {
   await isSent(sent, 'run', { work: 'undo' });
 });
 
+it('gives up only the step once something runs here', async () => {
+  const sent = shows({ ...applied, live: true, busy: 'reading', fault: 'a stored value is wrong' });
+  await press('Give this step up');
+  await pressLast('Give this step up');
+  await isSent(sent, 'run', { work: 'stop' });
+  expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+});
+
 it('changes over with the day of the last charge and a note', async () => {
   const sent = shows(applied);
   await press('Change over');
@@ -340,6 +358,7 @@ it('changes over with the day of the last charge and a note', async () => {
     import_id: 'imp_1',
     autopay_off_on: '2027-01-04',
     note: 'Two left long ago',
+    lines: ['workshops', 'private_sessions', 'classes'],
   });
 });
 
@@ -352,15 +371,14 @@ it('lets the first bills go out after the move', async () => {
 });
 
 it('asks members without a card for one, only after the move', async () => {
-  shows({ ...applied, without_card: 3 });
+  shows({ ...applied, cards: { missing: 3, asked_at: null, taken: true } });
   expect(await screen.findByText(/3 members have no card here/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
   cleanup();
   const sent = shows({
     state: 'moved',
     bills_wait: true,
-    without_card: 1,
-    cards_asked_at: '2027-01-05T15:00:00Z',
+    cards: { missing: 1, asked_at: '2027-01-05T15:00:00Z', taken: true },
   });
   expect(await screen.findByText(/One member has no card here/)).toBeTruthy();
   expect(screen.getByText(/They were asked/)).toBeTruthy();
@@ -370,7 +388,7 @@ it('asks members without a card for one, only after the move', async () => {
 });
 
 it('says what is missing before a card can be kept', async () => {
-  shows({ state: 'moved', bills_wait: true, without_card: 2, takes_cards: false });
+  shows({ state: 'moved', bills_wait: true, cards: { missing: 2, asked_at: null, taken: false } });
   expect(await screen.findByText(/Connect the studio's Stripe account first/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
 });
@@ -436,4 +454,89 @@ it('says what a person has to do before it goes on', async () => {
   const enter = await screen.findByRole('link', { name: 'Enter the key' });
   expect(enter.getAttribute('href')).toBe('/settings/variables#MINDBODY_APP_KEY');
   expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+});
+
+it('changes over with one line of business, and goes on with the others', async () => {
+  const sent = shows(applied);
+  await press('Change over');
+  fireEvent.click(screen.getByLabelText(/^Private sessions/));
+  fireEvent.click(screen.getByLabelText(/^Classes, with/));
+  await pressLast('Change over');
+  await isSent(sent, 'cut-over', { lines: ['workshops'], autopay_off_on: null });
+});
+
+it('says what still follows, and takes nothing back once a part runs here', async () => {
+  shows({ ...applied, live: true, follows: ['classes'], bills_wait: true });
+  expect(await screen.findByText(/You changed over in part/)).toBeTruthy();
+  expect(screen.getByText(/still follow the old system.*: Classes, with/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Let the bills go out' })).toBeTruthy();
+  await press('Change over');
+  expect(screen.queryByLabelText(/^Workshops/)).toBeNull();
+});
+
+const difference: Schemas['PracticeDifference'] = {
+  question: 'booking',
+  part: 'bookings',
+  outside_id: '4711',
+  line: 'classes',
+  person_id: 'per_5',
+  person_name: 'Eve Hill',
+  service_name: 'Flow',
+  starts_at: '2027-01-06T23:00:00Z',
+  at: '2027-01-05T13:15:00Z',
+  theirs: { type: 'booked', paid_with: { name: { en: 'Ten classes' }, last_day: '2027-03-01' } },
+  ours: { type: 'refused', why: 'full' },
+  note: null,
+  noted_by: null,
+};
+
+it('shows what would have gone differently here, and keeps why that is fine', async () => {
+  const practised: Schemas['Practice'] = {
+    ...unpractised,
+    lines: [
+      {
+        line: 'classes',
+        asked: 40,
+        differ: 3,
+        unexplained: 2,
+        since: '2027-01-02T15:00:00Z',
+        last_unexplained_at: null,
+      },
+    ],
+    differences: [
+      difference,
+      {
+        ...difference,
+        question: 'bill',
+        part: 'memberships',
+        service_name: null,
+        starts_at: null,
+        theirs: { type: 'next_bill', on: '2027-02-19', amount: 15_500 },
+        ours: { type: 'next_bill', on: '2027-02-20', amount: 15_500 },
+        note: 'They moved the day',
+      },
+    ],
+    next: '1799240100000 4711',
+  };
+  const sent = shows(applied, { '/api/v1/imports/practice': practised });
+  expect(
+    await screen.findByText(/Eve Hill · booked Jan 5, 2027, 8:15.* · Flow, Jan 6/),
+  ).toBeTruthy();
+  expect(screen.getByText(/paid with Ten classes \(until March 1, 2027\)/)).toBeTruthy();
+  expect(screen.getByText(/because it is full/)).toBeTruthy();
+  expect(screen.getByText(/next bill of \$155\.00 on February 20, 2027/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Older ones' })).toBeTruthy();
+  await press('Say why it is fine: Eve Hill, booked');
+  fireEvent.change(screen.getByLabelText('Why it is fine'), {
+    target: { value: 'The front desk booked it' },
+  });
+  await press('Save the note');
+  await isSent(sent, 'practice/explain', {
+    import_id: 'imp_1',
+    question: 'booking',
+    part: 'bookings',
+    outside_id: '4711',
+    note: 'The front desk booked it',
+  });
 });

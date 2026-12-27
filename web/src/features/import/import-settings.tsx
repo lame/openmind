@@ -11,6 +11,7 @@ import { Direct } from './direct.tsx';
 import { Files } from './files.tsx';
 import { Names } from './names.tsx';
 import { FirstBills, GoOn, MissingCards } from './go-on.tsx';
+import { Practice } from './practice.tsx';
 import { Report } from './report.tsx';
 
 type Import = Schemas['ImportInfo'];
@@ -41,7 +42,9 @@ export function ImportSettings() {
             <Report known={known} />
             <MissingCards known={known} />
             {known.state !== 'open' && <Doubles />}
-            {known.state === 'moved' ? <FirstBills known={known} /> : <GoOn known={known} />}
+            {known.state === 'applied' && <Practice importId={known.import_id} />}
+            {known.state !== 'moved' && <GoOn known={known} />}
+            <FirstBills known={known} />
           </>
         )
       }
@@ -108,9 +111,13 @@ function Standing({ known }: { known: Import }) {
   const texts = useMessages().importPage;
   // Some wait for a person. All others go away by themselves.
   const faults = new Map(Object.entries(texts.faults));
+  const isPartly = known.live && known.state === 'applied';
   return (
     <Section title={`${texts.title}: ${texts.sources[known.source]}`}>
-      <Note>{texts.states[known.state]}</Note>
+      <Note>{texts.states[isPartly ? 'partly' : known.state]}</Note>
+      {isPartly && (
+        <Note>{texts.stillFollow(known.follows.map((line) => texts.business[line]))}</Note>
+      )}
       {known.busy != null && <p role="status">{texts.busy[known.busy]}</p>}
       {known.asked != null && <Note>{texts.asked(known.asked)}</Note>}
       {known.fault != null && <Alert>{faults.get(known.fault) ?? texts.fault}</Alert>}

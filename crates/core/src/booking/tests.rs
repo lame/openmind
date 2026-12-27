@@ -519,3 +519,30 @@ fn never_more_people_than_places_unless_the_desk_says_so() {
         prop_assert!(!gets_place || taken < places);
     });
 }
+
+#[test]
+fn a_fee_has_an_amount_up_to_a_limit_and_counts_only_where_the_rule_is_one() {
+    use policy::{FeeReason, LateRule, MissedRule};
+    let fee = |cents: i64| BookingPolicy {
+        late_cancel: LateRule::Fee,
+        late_fee: Cents::new(cents).unwrap(),
+        no_show_fee: Cents::new(700).unwrap(),
+        ..BookingPolicy::default()
+    };
+    for (cents, wrong) in [
+        (0, Some("late_fee")),
+        (1, None),
+        (50_000, None),
+        (50_001, Some("late_fee")),
+    ] {
+        assert_eq!(fee(cents).wrong_field(), wrong, "{cents}");
+    }
+    let asked = fee(1_500);
+    assert_eq!(asked.fee(FeeReason::LateCancel), Cents::new(1_500).ok());
+    assert_eq!(asked.fee(FeeReason::NoShow), None);
+    let both = BookingPolicy {
+        no_show: MissedRule::Fee,
+        ..asked
+    };
+    assert_eq!(both.fee(FeeReason::NoShow), Cents::new(700).ok());
+}

@@ -71,6 +71,9 @@ pub enum ProblemCode {
     OnOurPagesOnly,
     /// The page has another address than the ones that the studio wrote down. For its builder.
     OriginNotListed,
+    /// The key of a website's server ended, was never ours, or is for another address than the one in
+    /// `Origin`. For its builder.
+    SiteKeyOver,
     /// The studio does not let visitors do this on that website. For its builder.
     TurnedOffHere,
     NotFound,
@@ -142,6 +145,8 @@ pub enum ProblemCode {
     NeedsSecondPerson,
     /// The studio takes no cards here at the moment.
     NoCards,
+    /// The card reader still asks for another card.
+    ReaderAtWork,
     /// No email service that takes marketing is connected here.
     NoMarketingEmail,
     /// A marketing email has to name the studio's postal address, and it has none yet.
@@ -164,6 +169,8 @@ pub enum ProblemCode {
     UnknownGiftCard,
     /// The gift card was used or paid back, or nobody used it in time.
     GiftCardOver,
+    /// The studios have different currencies, so their amounts have no sum. Ask about one of them.
+    TwoCurrencies,
     /// A colleague who may has to look at it first.
     NeedsReview,
     /// The set-up was done before, so it is closed for good.
@@ -192,6 +199,7 @@ impl ProblemCode {
             | Self::NeedsPerson
             | Self::OnOurPagesOnly
             | Self::OriginNotListed
+            | Self::SiteKeyOver
             | Self::TurnedOffHere => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
@@ -221,6 +229,7 @@ impl ProblemCode {
             | Self::NotLive
             | Self::NeedsSecondPerson
             | Self::NoCards
+            | Self::ReaderAtWork
             | Self::NoMarketingEmail
             | Self::NoPostalAddress
             | Self::TheirOwnNo
@@ -232,6 +241,7 @@ impl ProblemCode {
             | Self::GiftCardOver
             | Self::RightsNotGiven
             | Self::AppNotRegistered
+            | Self::TwoCurrencies
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::DoesNotFit

@@ -18,8 +18,16 @@ export const imports = both(
       open: 'Nothing was brought over yet.',
       applied:
         'It is here, and follows the old system. Clients cannot book here yet, and nobody is charged or gets an email.',
+      partly: 'You changed over in part. What runs here now is no longer read from the old system.',
       moved: 'You changed over. The studio runs here now.',
       undone: 'All of it was taken back.',
+    },
+    stillFollow: (lines: readonly string[]) =>
+      `These still follow the old system, so clients cannot book them here, and nobody is charged for them: ${lines.join('; ')}.`,
+    business: {
+      workshops: 'Workshops and courses',
+      private_sessions: 'Private sessions, and passes that are only for them',
+      classes: 'Classes, with passes, memberships, gift cards and credit',
     },
     busy: {
       fetching:
@@ -101,7 +109,8 @@ export const imports = both(
     decimals: 'Amounts are written',
     decimalSigns: { point: '1,234.50', comma: '1.234,50' },
     countryCode: 'Country code of phone numbers',
-    countryCodeHint: 'For numbers without one, such as 1. Without it, they are left out.',
+    countryCodeHint:
+      'For numbers without one, such as 1. Without it, they are left out. If you connect again, leave this empty to keep what you said before.',
     readThem: 'Read the files',
     takenWhenBooked: 'Is a visit taken off the pass when a class is booked?',
     takenHint: 'It decides how many visits clients have left here.',
@@ -185,6 +194,7 @@ export const imports = both(
       not_supported: 'cannot be brought over',
       assumed: 'was not said, so we chose',
       owed: 'has money owed for it',
+      runs_here: 'is new in the old system, but this part of the studio runs here now',
     },
     fields: {
       person_id: 'Client number',
@@ -227,6 +237,8 @@ export const imports = both(
       booking_id: 'Number of the booking',
       booking_state: 'State of the booking',
       waitlist_place: 'Place in line',
+      booked_at: 'When it was booked',
+      cancelled_at: 'When it was cancelled',
       sale_id: 'Number of the sale',
       description: 'What was bought',
       paid_with: 'Paid with',
@@ -238,6 +250,8 @@ export const imports = both(
     applyAgain: 'Bring the changes over',
     applyWhy:
       'It makes the clients, passes, memberships and classes here. Nobody is charged or gets an email. From then on the studio only follows the old system, until you change over.',
+    applyMoreWhy:
+      'It brings what is new about the parts that still follow the old system. What runs here already stays as it is.',
     applyTakes: (rows: number) =>
       rows === 1
         ? 'One row is not in the old system any more, and is taken away here. Look at the report first.'
@@ -245,14 +259,22 @@ export const imports = both(
     undo: 'Take all of it back',
     undoWhy:
       'Everything that was brought over is removed, with the files. What you made here yourself stays. Clients whom someone needs meanwhile are archived.',
+    stop: 'Give this step up',
+    stopWhy: 'What was brought over so far stays. Then you can read fresh files and try again.',
     cutOver: 'Change over',
     cutOverWhy:
       'Do this after the last class of a day, and after you read everything once more. First turn off autopay in the old system, or members pay twice. From then on clients can book here, and the books begin with what they still have to get. It cannot be undone.',
+    lines: 'What changes over now',
+    linesHint:
+      'What you leave out goes on following the old system, and can come later. Leave the bookings of what changes over as they are in the old system, so it still takes their visits from its passes.',
+    firstLinesHint:
+      'What you leave out goes on following the old system, and can come later. Choose nothing to begin with emails to groups of clients and things from the shelf. Leave the bookings of what changes over as they are in the old system, so it still takes their visits from its passes.',
     autopayOff: 'Since when the old system charges nobody',
     autopayOffHint:
-      'Needed when you have members. The first day on which it charges nobody: today, or tomorrow if it charged already this morning.',
+      'Needed when classes change over and you have members. The first day on which it charges nobody: today, or tomorrow if it charged already this morning.',
     note: 'Why what differs may stay so',
-    noteHint: 'Needed when the numbers differ, or something was left out or has a problem.',
+    noteHint:
+      'Needed when the numbers differ, something was left out or has a problem, or the practice shows a difference that nobody explained.',
     bills: 'The first bills',
     billsWhy:
       'The memberships wait. Look at the list of members first. When you let the bills go out, each member is charged on their next billing day, and from then on it goes by itself.',
@@ -293,8 +315,17 @@ export const imports = both(
       open: 'Todavía no se trajo nada.',
       applied:
         'Ya está aquí y sigue al sistema anterior. Los clientes todavía no pueden reservar aquí, y a nadie se le cobra ni se le escribe.',
+      partly:
+        'Ya hiciste una parte del cambio. Lo que ya funciona aquí no se vuelve a leer del sistema anterior.',
       moved: 'Ya hiciste el cambio. El estudio funciona aquí.',
       undone: 'Se deshizo todo.',
+    },
+    stillFollow: (lines) =>
+      `Esto todavía sigue al sistema anterior, así que los clientes no lo pueden reservar aquí y a nadie se le cobra por ello: ${lines.join('; ')}.`,
+    business: {
+      workshops: 'Talleres y cursos',
+      private_sessions: 'Sesiones privadas, y los pases que son solo para ellas',
+      classes: 'Clases, con pases, membresías, tarjetas de regalo y crédito',
     },
     busy: {
       fetching:
@@ -377,7 +408,8 @@ export const imports = both(
     decimals: 'Los montos se escriben',
     decimalSigns: { point: '1,234.50', comma: '1.234,50' },
     countryCode: 'Código de país de los teléfonos',
-    countryCodeHint: 'Para los números que no lo tienen, como 1. Sin él, no se traen.',
+    countryCodeHint:
+      'Para los números que no lo tienen, como 1. Sin él, no se traen. Si vuelves a conectar, déjalo vacío para conservar el de antes.',
     readThem: 'Leer los archivos',
     takenWhenBooked: '¿Se descuenta la visita del pase al reservar la clase?',
     takenHint: 'De esto depende cuántas visitas les quedan aquí a los clientes.',
@@ -461,6 +493,7 @@ export const imports = both(
       not_supported: 'no se puede traer',
       assumed: 'no se dijo, así que elegimos',
       owed: 'tiene dinero pendiente',
+      runs_here: 'es nuevo en el sistema anterior, pero esta parte del estudio ya funciona aquí',
     },
     fields: {
       person_id: 'Número de cliente',
@@ -503,6 +536,8 @@ export const imports = both(
       booking_id: 'Número de la reserva',
       booking_state: 'Estado de la reserva',
       waitlist_place: 'Lugar en la lista de espera',
+      booked_at: 'Cuándo se reservó',
+      cancelled_at: 'Cuándo se canceló',
       sale_id: 'Número de la venta',
       description: 'Qué se compró',
       paid_with: 'Pagado con',
@@ -514,6 +549,8 @@ export const imports = both(
     applyAgain: 'Traer los cambios',
     applyWhy:
       'Crea aquí los clientes, pases, membresías y clases. A nadie se le cobra ni se le escribe. Desde entonces el estudio solo sigue al sistema anterior, hasta que hagas el cambio.',
+    applyMoreWhy:
+      'Trae lo nuevo de las partes que todavía siguen al sistema anterior. Lo que ya funciona aquí se queda como está.',
     applyTakes: (rows) =>
       rows === 1
         ? 'Una fila ya no está en el sistema anterior y se quita aquí. Mira primero el informe.'
@@ -521,14 +558,23 @@ export const imports = both(
     undo: 'Deshacerlo todo',
     undoWhy:
       'Se quita todo lo que se trajo, y también los archivos. Lo que tú hiciste aquí se queda. Los clientes que alguien ya necesita se archivan.',
+    stop: 'Dejar este paso',
+    stopWhy:
+      'Lo que ya se trajo se queda. Después puedes leer archivos recientes e intentarlo otra vez.',
     cutOver: 'Hacer el cambio',
     cutOverWhy:
       'Hazlo después de la última clase del día, y después de leerlo todo una vez más. Primero apaga el cobro automático en el sistema anterior, o tus miembros pagan dos veces. Desde entonces los clientes pueden reservar aquí, y los libros empiezan con lo que todavía se les debe. No se puede deshacer.',
+    lines: 'Qué cambia ahora',
+    linesHint:
+      'Lo que dejes fuera sigue al sistema anterior y puede venir después. Deja las reservas de lo que cambia como están en el sistema anterior, para que siga descontando sus visitas de sus pases.',
+    firstLinesHint:
+      'Lo que dejes fuera sigue al sistema anterior y puede venir después. No elijas nada para empezar con los correos a grupos de clientes y los artículos de la tienda. Deja las reservas de lo que cambia como están en el sistema anterior, para que siga descontando sus visitas de sus pases.',
     autopayOff: 'Desde cuándo el sistema anterior no le cobra a nadie',
     autopayOffHint:
-      'Hace falta si tienes miembros. El primer día en que no le cobra a nadie: hoy, o mañana si esta mañana ya cobró.',
+      'Hace falta si cambian las clases y tienes miembros. El primer día en que no le cobra a nadie: hoy, o mañana si esta mañana ya cobró.',
     note: 'Por qué puede quedar así lo que no coincide',
-    noteHint: 'Hace falta si los números no coinciden, o si algo no se trae o tiene un problema.',
+    noteHint:
+      'Hace falta si los números no coinciden, si algo no se trae o tiene un problema, o si la práctica muestra algo distinto que nadie explicó.',
     bills: 'Los primeros cobros',
     billsWhy:
       'Las membresías esperan. Mira primero la lista de miembros. Cuando dejes salir los cobros, a cada uno se le cobra en su próxima fecha, y desde entonces sigue solo.',

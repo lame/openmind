@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU8;
 
+use jiff::Timestamp;
 use jiff::civil::{Date, Time};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -90,6 +91,10 @@ impl Record {
     }
 
     pub fn day(&self, field: Field) -> Option<Date> {
+        self.text(field)?.parse().ok()
+    }
+
+    pub fn moment(&self, field: Field) -> Option<Timestamp> {
         self.text(field)?.parse().ok()
     }
 

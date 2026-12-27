@@ -1,36 +1,45 @@
 //! The payment box on a website of the studio. Any script there can read its ticket, so there is
 //! nothing at Stripe that a browser could confirm: our own key does it, each time.
 
-use std::net::IpAddr;
-
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::checkout::BoxTicket;
-use openmind_contract::payment_box::{BoxAnswer, BoxBuyer, BoxNow, BoxShown, GoOnInBox, PayInBox};
+use openmind_contract::payment_box::{
+    BoxAnswer, BoxBuyer, BoxNow, BoxShown, GoOnInBox, PayInBox, PayWith, Repeats,
+};
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
+use openmind_core::books::SoldAs;
 use openmind_core::box_ticket::{read_ticket, ticket};
 use openmind_core::id::{Id, Order, Person};
 use openmind_core::keys::Purpose;
+use openmind_core::membership::Rhythm;
+use openmind_core::network::household_of;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentFailure, PaymentState};
+use openmind_core::product::ProductTerms;
 use openmind_core::secret::Secret;
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::{PaymentSeen, WaitsFor};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::orders::{OrderRow, SoldThrough};
-use openmind_ports::repos::payment_box::InBox;
+use openmind_ports::repos::payment_box::{BoxCard, InBox};
+use openmind_ports::repos::site_sessions::SitePlace;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::box_cards::{cards_for, choose, is_opened};
 use super::box_page::PAGE;
 use super::follow::look_once;
+use super::settle::chosen_in_box;
 use super::{With, begin, settle};
 use crate::action::{Ask, AtBox, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
 use crate::card_accounts::account_of;
 use crate::form::{Form, too_many};
+use crate::sales::billing::price_bill;
 use crate::sales::lists::info;
+use crate::sales::shelf::price_later;
 use crate::sales::{moves, seller};
 
 /// Cards that can be tried for one order.
@@ -62,12 +71,12 @@ pub fn ticket_for(
     }))
 }
 
-fn at_box<'a>(ask: &Ask<'a>) -> Result<&'a AtBox, Stop> {
+pub fn at_box<'a>(ask: &Ask<'a>) -> Result<&'a AtBox, Stop> {
     Ok(ask.at_box.ok_or(ProblemCode::NeedsSignIn)?)
 }
 
 /// The order of the ticket, to pay it.
-fn order_to_pay(repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
+pub fn order_to_pay(repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
     order_until(ask.now, repos, ask)
 }
 
@@ -84,20 +93,29 @@ fn order_until(now: Timestamp, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Order
 }
 
 /// The address where the order began, if the studio still lets it sell.
-fn page_of(order: &Id<Order>, repos: &dyn Repos) -> Result<String, Stop> {
+pub fn place_of_box(order: &Id<Order>, repos: &dyn Repos) -> Result<SitePlace, Stop> {
     let from = repos.sites().order_from(order)?;
     let from = from.ok_or(ProblemCode::NotFound)?;
     let mut sites = repos.sites().list()?.into_iter();
     let site = sites.find(|site| site.id == from.site);
     let site = site.ok_or(ProblemCode::OriginNotListed)?;
-    if !site.origins.iter().any(|own| own.as_str() == from.origin) {
-        return Err(ProblemCode::OriginNotListed.into());
+    let mut origins = site.origins.into_iter();
+    let origin = origins.find(|own| own.as_str() == from.origin);
+    let origin = origin.ok_or(ProblemCode::OriginNotListed)?;
+    if !site.allows.payment {
+        return Err(ProblemCode::TurnedOffHere.into());
     }
-    if site.allows.payment {
-        Ok(from.origin)
-    } else {
-        Err(ProblemCode::TurnedOffHere.into())
-    }
+    Ok(SitePlace {
+        site: site.id,
+        origin,
+    })
+}
+
+pub fn check_takes_cards(order: &OrderRow, repos: &dyn Repos) -> Result<(), Stop> {
+    let (seller, _) = seller(&order.merchant, repos)?;
+    let account = account_of(&seller.id, repos)?;
+    let takes_cards = account.is_some_and(|account| account.state.takes_cards());
+    Ok(takes_cards.then_some(()).ok_or(ProblemCode::NoCards)?)
 }
 
 /// Whether another card can be tried after this one. The order stays open for it.
@@ -114,7 +132,14 @@ pub fn takes_another(
             | PaymentFailure::NeedsPerson
             | PaymentFailure::NotTaken,
         ) => true,
-        Some(PaymentFailure::GivenUp | PaymentFailure::SentBack) | None => false,
+        Some(
+            PaymentFailure::GivenUp
+            | PaymentFailure::SentBack
+            | PaymentFailure::ReaderOff
+            | PaymentFailure::ReaderBusy
+            | PaymentFailure::NotKnown,
+        )
+        | None => false,
     };
     let is_open = row.here.is_some()
         && was_refused
@@ -133,18 +158,7 @@ pub fn leave(id: &Id<Order>, repos: &dyn Repos) -> Result<(), Stop> {
     moves(&mut { order }, OrderEvent::GivenUp, repos)
 }
 
-/// One household has a whole range of the newer addresses, so they count as one.
-fn network_of(address: &str) -> String {
-    match address.parse() {
-        Ok(IpAddr::V6(address)) => {
-            let [one, two, three, four, ..] = address.segments();
-            format!("{one:x}:{two:x}:{three:x}:{four:x}")
-        }
-        Ok(IpAddr::V4(_)) | Err(_) => address.to_owned(),
-    }
-}
-
-fn before(at: Timestamp, time: SignedDuration) -> Timestamp {
+pub fn before(at: Timestamp, time: SignedDuration) -> Timestamp {
     at.checked_sub(time).unwrap_or(at)
 }
 
@@ -182,7 +196,7 @@ fn check_declines(
 fn now(
     order: &OrderRow,
     payment: Option<&CardPaymentRow>,
-    seen: Option<&PaymentSeen>,
+    (seen, is_opened): (Option<&PaymentSeen>, bool),
     ask: &Ask<'_>,
 ) -> BoxNow {
     if order.paid_at.is_some() {
@@ -192,7 +206,9 @@ fn now(
         || order.expires_at.is_none_or(|until| until <= ask.now);
     match payment {
         Some(row) if row.failure == Some(PaymentFailure::SentBack) => BoxNow::SentBack,
-        Some(row) if row.state.is_open() => bank_check(row, seen).unwrap_or(BoxNow::Working),
+        Some(row) if row.state.is_open() => {
+            bank_check(row, seen, is_opened).unwrap_or(BoxNow::Working)
+        }
         Some(row) if row.failure != Some(PaymentFailure::GivenUp) => BoxNow::Declined {
             try_again: !is_over,
         },
@@ -201,12 +217,15 @@ fn now(
     }
 }
 
-fn bank_check(row: &CardPaymentRow, seen: Option<&PaymentSeen>) -> Option<BoxNow> {
+/// A script of the website can ask too, so what opens the check of a saved card is shown only to the
+/// box that had the code.
+fn bank_check(row: &CardPaymentRow, seen: Option<&PaymentSeen>, is_opened: bool) -> Option<BoxNow> {
     let seen = seen.filter(|seen| settle::is_of(seen, row))?;
     let is_asked = row.state == PaymentState::NeedsClient && seen.waits_for == Some(WaitsFor::Bank);
     let secret = seen.client_secret.clone().filter(|_| is_asked)?;
+    let may_see = is_opened || chosen_in_box(row).is_none();
     Some(BoxNow::BankCheck {
-        client_secret: Token(secret),
+        client_secret: may_see.then_some(Token(secret)),
     })
 }
 
@@ -227,13 +246,47 @@ fn stands(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxNow, 
         Some(Said::Payment(seen)) => Some(&**seen),
         Some(_) | None => None,
     };
-    Ok(now(order, payment.as_ref(), seen, ask))
+    let is_opened = is_opened(order, repos, ask)?;
+    Ok(now(order, payment.as_ref(), (seen, is_opened), ask))
 }
 
 fn keeps_card(order: &Id<Order>, repos: &dyn Repos) -> Result<bool, DbFault> {
     let lines = repos.orders().lines(order)?;
     let mut lines = lines.iter();
     Ok(lines.any(|one| one.line.gives == Fulfilment::Membership))
+}
+
+/// What a membership costs again, and when.
+pub fn repeats(
+    order: &OrderRow,
+    repos: &dyn Repos,
+    ask_at: Timestamp,
+) -> Result<Option<Repeats>, DbFault> {
+    let lines = repos.orders().lines(&order.id)?;
+    let mut lines = lines.iter().map(|one| &one.line);
+    let Some(line) = lines.find(|line| line.gives == Fulfilment::Membership) else {
+        return Ok(None);
+    };
+    let terms = repos.products().terms(&line.product)?;
+    let mut merchants = repos.books().merchants()?.into_iter();
+    let zone = merchants.find(|one| one.id == order.merchant);
+    let (Some(ProductTerms::Membership(terms)), Some(merchant)) = (terms, zone) else {
+        return Ok(None);
+    };
+    let today = merchant.zone.day(ask_at);
+    let first = Rhythm::from_day(terms.every, today).period(today);
+    let price = price_later(line, repos, order.created_at)?;
+    let priced = price_bill(
+        (&line.product, price, SoldAs::Memberships),
+        &merchant,
+        repos,
+        ask_at,
+    )?;
+    Ok(Some(Repeats {
+        price: priced.total,
+        every: terms.every,
+        next_on: first.until,
+    }))
 }
 
 fn shorten(email: &str) -> String {
@@ -286,10 +339,12 @@ impl Query for ShowBox {
         let by_card = order.total.minus(credit);
         Ok(BoxShown {
             studio: studio.ok_or(ProblemCode::NotFound)?.name,
-            page: page_of(&order.id, repos)?,
+            page: place_of_box(&order.id, repos)?.origin.as_str().to_owned(),
             by_card: by_card.map_err(|_| DbFault::TooLarge)?,
             buyer: buyer_of(&order, repos)?,
             keeps_card: keeps_card(&order.id, repos)?,
+            repeats: repeats(&order, repos, ask.now)?,
+            has_saved_card: !cards_for(&order, repos)?.is_empty(),
             public_key: account.map(|account| account.public.as_str().to_owned()),
             ends_at: order.expires_at,
             now: stands(&order, repos, ask)?,
@@ -309,12 +364,12 @@ fn check_email(typed: Option<&str>, buyer: &Id<Person>, repos: &dyn Repos) -> Re
     let typed = typed.map(str::trim).unwrap_or_default();
     let mut form = Form::default();
     if typed.is_empty() {
-        form.refuse("email", FieldCode::Missing);
+        form.refuse("with.email", FieldCode::Missing);
     } else {
         let mailbox = repos.people().mailbox(buyer)?;
         let is_theirs =
             mailbox.is_some_and(|mailbox| mailbox.email.as_str().eq_ignore_ascii_case(typed));
-        form.check("email", is_theirs);
+        form.check("with.email", is_theirs);
     }
     Ok(form.finish()?)
 }
@@ -325,7 +380,7 @@ impl Command for PayInBox {
         name: "pay_in_box",
         path: "/api/v1/checkout/box/pay",
         title: "Pay in the payment box",
-        description: "For our payment box only, with its ticket: begins to take the money from the card that was typed.",
+        description: "For our payment box only, with its ticket: begins to take the money from the card that was typed, or from a saved one after the emailed code.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -333,8 +388,10 @@ impl Command for PayInBox {
 
     fn example() -> Self {
         Self {
-            confirmation_token: "ctoken_1Example".to_owned(),
-            email: None,
+            with: PayWith::NewCard {
+                confirmation_token: "ctoken_1Example".to_owned(),
+                email: None,
+            },
         }
     }
 
@@ -344,7 +401,7 @@ impl Command for PayInBox {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxAnswer, Stop> {
         let order = order_to_pay(repos, ask)?;
-        page_of(&order.id, repos)?;
+        place_of_box(&order.id, repos)?;
         let credit = repos.payment_box().credit_in_box(&order.id)?;
         let credit = credit.ok_or(ProblemCode::NotFound)?;
         let last = repos.card_payments().last_of(&order.id)?;
@@ -352,21 +409,26 @@ impl Command for PayInBox {
         if is_paying || order.state != OrderState::AwaitingPayment {
             return Err(ProblemCode::WrongMoment.into());
         }
-        let (seller, _) = seller(&order.merchant, repos)?;
-        let account = account_of(&seller.id, repos)?;
-        if !account.is_some_and(|account| account.state.takes_cards()) {
-            return Err(ProblemCode::NoCards.into());
-        }
+        check_takes_cards(&order, repos)?;
         let buyer = order.buyer.as_ref().ok_or(ProblemCode::NotFound)?;
-        let keeps_card = keeps_card(&order.id, repos)?;
-        if keeps_card {
-            check_email(self.email.as_deref(), buyer, repos)?;
-        }
+        let (with, keeps_card) = match &self.with {
+            PayWith::NewCard {
+                confirmation_token,
+                email,
+            } => {
+                let keeps_card = keeps_card(&order.id, repos)?;
+                if keeps_card {
+                    check_email(email.as_deref(), buyer, repos)?;
+                }
+                (BoxCard::Typed(typed(confirmation_token)?), keeps_card)
+            }
+            PayWith::SavedCard { card_id } => (choose(card_id, &order, repos, ask)?, false),
+        };
         let root = &ask.secrets.root;
-        let network = root.mark_text(Purpose::NetworkHash, &network_of(&at_box(ask)?.network));
+        let network = root.mark_text(Purpose::NetworkHash, &household_of(&at_box(ask)?.network));
         check_declines(buyer, &network, repos, ask)?;
         let here = InBox {
-            typed: typed(&self.confirmation_token)?,
+            with,
             keeps_card,
             network: Some(network),
         };
@@ -380,7 +442,7 @@ impl Command for PayInBox {
 fn typed(token: &str) -> Result<openmind_ports::payments::ConfirmationToken, Stop> {
     let typed = token.parse().ok();
     let typed = typed.filter(|_| token.starts_with("ctoken_"));
-    Ok(typed.ok_or(crate::action::Refusal::wrong("confirmation_token"))?)
+    Ok(typed.ok_or(crate::action::Refusal::wrong("with.confirmation_token"))?)
 }
 
 impl Command for GoOnInBox {

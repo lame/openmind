@@ -50,12 +50,17 @@ export const ana: Schemas['Me'] = {
   strong: false,
 };
 
+export const noPasskeys: Platform['passkeys'] = {
+  works: false,
+  use: () => Promise.resolve(null),
+  make: () => Promise.resolve(null),
+  canOffer: () => Promise.resolve(false),
+  offer: () => Promise.resolve(null),
+  tellKept: () => Promise.resolve(),
+};
+
 const device: Platform = {
-  passkeys: {
-    works: false,
-    use: () => Promise.resolve(null),
-    make: () => Promise.resolve(null),
-  },
+  passkeys: noPasskeys,
   kept: keeper(),
   origin: 'https://studio.example',
   leave: () => undefined,
@@ -114,8 +119,19 @@ export function open(
     '/api/v1/change-sets': { items: [] },
     '/api/v1/me/bills': { items: [] },
     '/api/v1/me/memberships': { items: [] },
-    '/api/v1/me/consents': { marketing_email: 'unknown', evidence: null, at: null },
-    '/api/v1/people/consents': { marketing_email: 'unknown', evidence: null, at: null },
+    '/api/v1/me/consents': {
+      marketing_email: 'unknown',
+      evidence: null,
+      at: null,
+      comes_back_since: null,
+    },
+    '/api/v1/me/texts': { offered: false, phone: null, wanted: false, stopped: false },
+    '/api/v1/people/consents': {
+      marketing_email: 'unknown',
+      evidence: null,
+      at: null,
+      comes_back_since: null,
+    },
     '/api/v1/me/passes': { items: [] },
     '/api/v1/me/credit': { items: [] },
     '/api/v1/me/referrals': { code: null, link: null, items: [] },

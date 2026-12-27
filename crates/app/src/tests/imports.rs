@@ -71,9 +71,12 @@ const ALL: &[(ImportPart, &str)] = &[
     (ImportPart::PastSales, SALES),
 ];
 
+mod across;
 mod direct;
 mod edges;
 mod joined;
+mod lines;
+mod practice;
 mod saved_cards;
 
 pub(super) struct Moving {
@@ -295,6 +298,7 @@ const ABOUT_IT: &[&str] = &[
     "events",
     "import_files",
     "import_names",
+    "practice_readings",
     "import_rows",
     "imports",
     "jobs",
@@ -397,6 +401,7 @@ impl Moving {
             import_id: self.import.clone(),
             autopay_off_on: off.map(|day| day.parse().unwrap()),
             note: note.map(str::to_owned),
+            lines: None,
         };
         self.office.act(ANA, &cut_over)
     }

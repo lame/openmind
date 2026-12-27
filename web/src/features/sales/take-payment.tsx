@@ -5,6 +5,7 @@ import { amountOf, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { WithReader } from '../../parts/card-reader.tsx';
 import { creditAt } from '../../parts/credit.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { Note, Row, Section } from '../../ui/page.tsx';
@@ -26,7 +27,7 @@ function useCreditOf({ buyer_id, studio_id }: Order): number {
 const waysWith = (credit: number, least: number): readonly Way[] =>
   WAYS.filter((way) => way !== 'credit' || credit >= least);
 
-/** Notes how a sale was paid. Nothing is charged here. */
+/** Takes a card at the reader, or notes how a sale was paid in another way. */
 export function TakePayment({
   order,
   more,
@@ -51,28 +52,30 @@ export function TakePayment({
     );
   }
   return (
-    <Section title={texts.toPay}>
-      <ActForm
-        path={PAY}
-        submit={texts.took(moneyText(total, currency, language))}
-        read={(typed) => ({
-          order_id,
-          payments: [{ with: wayOf(typed.text('with')), amount: total }],
-        })}
-        onDone={onPaid}
-      >
-        <SelectField
-          name="with"
-          label={texts.with}
-          value="cash"
-          choices={waysWith(credit, total).map((way) => [way, texts.waysOf[way]])}
-        />
-      </ActForm>
-      <Row>
-        <InSeveralWays order={order} credit={credit} onPaid={onPaid} />
-        {more}
-      </Row>
-    </Section>
+    <WithReader order={order} onPaid={onPaid}>
+      <Section title={texts.toPay}>
+        <ActForm
+          path={PAY}
+          submit={texts.took(moneyText(total, currency, language))}
+          read={(typed) => ({
+            order_id,
+            payments: [{ with: wayOf(typed.text('with')), amount: total }],
+          })}
+          onDone={onPaid}
+        >
+          <SelectField
+            name="with"
+            label={texts.with}
+            value="cash"
+            choices={waysWith(credit, total).map((way) => [way, texts.waysOf[way]])}
+          />
+        </ActForm>
+        <Row>
+          <InSeveralWays order={order} credit={credit} onPaid={onPaid} />
+          {more}
+        </Row>
+      </Section>
+    </WithReader>
   );
 }
 

@@ -87,8 +87,13 @@ fn sort(happened: &Happened, news: &mut News) {
             return;
         }
         // The new roles count from the next time they come in.
-        ("RoleGiven" | "RoleTaken" | "PersonArchived" | "RecordsJoined", _) => {
+        ("RoleGiven" | "RoleTaken" | "PersonArchived", _) => {
             news.close.insert(of_person(id));
+        }
+        // Neither of the two is who they were.
+        ("RecordsJoined", _) => {
+            news.close.insert(of_person(id));
+            news.close.extend(happened.owner.as_deref().map(of_person));
         }
         ("CustomRoleSaved" | "CustomRoleArchived", _) => {
             news.close.insert(OFFICE.to_owned());

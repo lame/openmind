@@ -138,6 +138,24 @@ fn only_a_live_studio_fills_the_calendar() {
     );
 }
 
+/// While a studio changes over one line at a time, its old system still shows the others.
+#[test]
+fn a_line_that_still_follows_is_not_in_the_calendar() {
+    let rig = Rig::open();
+    rig.classes.planned("2027-01-06", "18:00");
+    rig.connects(CALENDAR);
+    let studio = &rig.classes.office.studio;
+    studio.script(
+        "INSERT INTO merchant_lines (merchant_id, line)
+         SELECT merchant_id, 'classes' FROM merchants",
+    );
+    rig.works();
+    assert_eq!(rig.google.calendars(), [("Harbour Yoga".to_owned(), 0)]);
+    studio.script("UPDATE merchant_lines SET live_from_at = 1");
+    rig.works_later();
+    assert_eq!(rig.titles().len(), 1);
+}
+
 #[test]
 fn many_classes_go_there_a_few_at_a_time() {
     let rig = Rig::open();

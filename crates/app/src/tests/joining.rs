@@ -18,6 +18,7 @@ use super::office::{ANA, BO, CY, Office};
 use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
+use crate::live::{newest, news};
 
 /// Flo's record goes into Eve's.
 fn join(desk: &Desk, by: u8) -> Outcome {
@@ -195,6 +196,49 @@ fn the_history_and_the_notes_of_both_are_there() {
     let office = &desk.classes.office;
     let told: ClientHistory = read(office.ask::<GetClientHistory>(CY, pairs(&asked)));
     assert_eq!(told.items[0].what, HistoryKind::RecordsJoined);
+}
+
+#[test]
+fn what_was_said_of_the_one_that_goes_is_still_told() {
+    let desk = Desk::open();
+    let tagged = SetPersonConsents {
+        person_id: id(FLO),
+        marketing_email: true,
+    };
+    assert!(desk.act(CY, &tagged).is_ok());
+    assert!(join(&desk, CY).is_ok());
+    let asked = format!("person_id={}", id::<Person>(EVE));
+    let office = &desk.classes.office;
+    let told: ClientHistory = read(office.ask::<GetClientHistory>(CY, pairs(&asked)));
+    let kinds: Vec<_> = told.items.iter().map(|item| item.what).collect();
+    assert!(kinds.contains(&HistoryKind::ConsentChanged), "{kinds:?}");
+}
+
+#[test]
+fn both_of_the_two_come_in_again() {
+    let desk = Desk::open();
+    let store = &desk.classes.office.studio.store;
+    let before = newest(store).unwrap();
+    assert!(join(&desk, CY).is_ok());
+    let both = [EVE, FLO].map(|who| format!("person:{}", id::<Person>(who)));
+    assert_eq!(news(store, before).unwrap().close, both.into());
+}
+
+/// Whoever is at the form of a card would lose it. The question to Stripe is over in minutes.
+#[test]
+fn a_card_that_is_being_saved_is_waited_for() {
+    let desk = Desk::open();
+    let studio = &desk.classes.office.studio;
+    studio.script(
+        "INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane, state,
+           run_after, give_up_at, created_at)
+         SELECT 'eff_1', 'ReadCards', '{}', 'background', 'cards:1', 'safe',
+           'cards:' || merchant_id || ':per_00000000060000000000000000', 'waiting', 0, 0, 0
+         FROM merchants LIMIT 1",
+    );
+    assert_eq!(compared(&desk).obstacles, [Obstacle::PaymentUnderWay]);
+    studio.script("UPDATE effects SET state = 'done'");
+    assert_eq!(compared(&desk).obstacles, []);
 }
 
 #[test]

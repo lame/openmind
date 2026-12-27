@@ -248,6 +248,46 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0082_import_speed.sql"),
     },
     Migration {
+        name: "returned_mail",
+        sql: include_str!("../migrations/0091_returned_mail.sql"),
+    },
+    Migration {
+        name: "fees",
+        sql: include_str!("../migrations/0100_fees.sql"),
+    },
+    Migration {
+        name: "card_readers",
+        sql: include_str!("../migrations/0101_card_readers.sql"),
+    },
+    Migration {
+        name: "site_keys",
+        sql: include_str!("../migrations/0054_site_keys.sql"),
+    },
+    Migration {
+        name: "texts",
+        sql: include_str!("../migrations/0096_texts.sql"),
+    },
+    Migration {
+        name: "reports",
+        sql: include_str!("../migrations/0091_reports.sql"),
+    },
+    Migration {
+        name: "report_sales",
+        sql: include_str!("../migrations/0092_report_sales.sql"),
+    },
+    Migration {
+        name: "pay",
+        sql: include_str!("../migrations/0125_pay.sql"),
+    },
+    Migration {
+        name: "lines",
+        sql: include_str!("../migrations/0110_lines.sql"),
+    },
+    Migration {
+        name: "practice",
+        sql: include_str!("../migrations/0111_practice.sql"),
+    },
+    Migration {
         name: "card_asks",
         sql: include_str!("../migrations/0083_card_asks.sql"),
     },

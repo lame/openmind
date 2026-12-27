@@ -98,6 +98,10 @@ fields! {
     BookingId: ["visit id", "booking id", "reservation id", "appointment id"],
     BookingState: ["status", "booking status", "reservation status", "visit status", "attendance",
         "signed in"],
+    /// When the client booked, with the time of day.
+    BookedAt: ["booked at", "booking date", "booked on", "created at", "reserved at"],
+    /// When the client cancelled, with the time of day.
+    CancelledAt: ["cancelled at", "canceled at", "cancelled on", "canceled on"],
     /// Their place in line.
     WaitlistPlace: ["waitlist position", "position", "waitlist"],
     SaleId: ["sale id", "transaction id", "order id", "invoice", "payment id", "sale number"],
@@ -122,6 +126,8 @@ impl Field {
                 | Self::LastVisitOn
                 | Self::Room
                 | Self::PaidWith
+                | Self::BookedAt
+                | Self::CancelledAt
         )
     }
 }
@@ -228,6 +234,8 @@ const BOOKINGS: Listed = &[
     (Field::PassId, Wanted::Optional),
     (Field::BookingState, Wanted::Optional),
     (Field::WaitlistPlace, Wanted::Optional),
+    (Field::BookedAt, Wanted::Optional),
+    (Field::CancelledAt, Wanted::Optional),
 ];
 const APPOINTMENTS: Listed = &[
     (Field::PersonId, Wanted::OneOf),
@@ -241,6 +249,8 @@ const APPOINTMENTS: Listed = &[
     (Field::Minutes, Wanted::Optional),
     (Field::PassId, Wanted::Optional),
     (Field::BookingState, Wanted::Optional),
+    (Field::BookedAt, Wanted::Optional),
+    (Field::CancelledAt, Wanted::Optional),
 ];
 const PAST_VISITS: Listed = &[
     (Field::PersonId, Wanted::OneOf),

@@ -12,6 +12,7 @@ use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::campaigns::CampaignRepo;
 use openmind_ports::repos::card_payments::CardPaymentRepo;
+use openmind_ports::repos::card_readers::CardReaderRepo;
 use openmind_ports::repos::card_refunds::CardRefundRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::codes::CodeRepo;
@@ -25,6 +26,7 @@ use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
+use openmind_ports::repos::fees::FeeRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
 use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
@@ -47,11 +49,16 @@ use openmind_ports::repos::notes::NoteRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
+use openmind_ports::repos::pay::PayRepo;
 use openmind_ports::repos::payment_box::PaymentBoxRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
+use openmind_ports::repos::practice::PracticeRepo;
 use openmind_ports::repos::products::ProductRepo;
 use openmind_ports::repos::referrals::ReferralRepo;
+use openmind_ports::repos::report_emails::ReportEmailRepo;
+use openmind_ports::repos::report_sales::ReportSalesRepo;
+use openmind_ports::repos::reports::ReportRepo;
 use openmind_ports::repos::requests::RequestRepo;
 use openmind_ports::repos::saved_cards::SavedCardRepo;
 use openmind_ports::repos::schedule::ScheduleRepo;
@@ -63,6 +70,7 @@ use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::substitutes::SubstituteRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
+use openmind_ports::repos::texts::TextRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::variables::VariableRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
@@ -78,6 +86,7 @@ mod bookings;
 mod books;
 mod campaigns;
 mod card_payments;
+mod card_readers;
 mod card_refunds;
 pub mod change_sets;
 pub mod codes;
@@ -94,6 +103,7 @@ mod experiments;
 mod exports;
 mod factors;
 mod feeds;
+mod fees;
 mod flag_plans;
 mod flag_tests;
 mod flags;
@@ -116,13 +126,18 @@ mod notes;
 mod orders;
 mod outside;
 mod passes;
+mod pay;
 mod payment_box;
 mod people;
 mod places;
 mod posts;
+mod practice;
 mod products;
 mod receipts;
 mod referrals;
+mod report_emails;
+mod report_sales;
+mod reports;
 mod requests;
 mod saved_cards;
 mod schedule;
@@ -134,6 +149,7 @@ mod standing;
 mod substitutes;
 mod tags;
 mod team;
+mod texts;
 mod time_cards;
 mod variables;
 mod words;
@@ -195,6 +211,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn exports(&self) -> &dyn ExportRepo {
         self
     }
+    fn practice(&self) -> &dyn PracticeRepo {
+        self
+    }
     fn imports(&self) -> &dyn ImportRepo {
         self
     }
@@ -204,10 +223,17 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn requests(&self) -> &dyn RequestRepo {
         self
     }
+    fn texts(&self) -> &dyn TextRepo {
+        self
+    }
+
     fn substitutes(&self) -> &dyn SubstituteRepo {
         self
     }
     fn time_cards(&self) -> &dyn TimeCardRepo {
+        self
+    }
+    fn pay(&self) -> &dyn PayRepo {
         self
     }
 
@@ -232,7 +258,20 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn discounts(&self) -> &dyn DiscountRepo {
         self
     }
+    fn reports(&self) -> &dyn ReportRepo {
+        self
+    }
+    fn report_sales(&self) -> &dyn ReportSalesRepo {
+        self
+    }
+    fn report_emails(&self) -> &dyn ReportEmailRepo {
+        self
+    }
+
     fn referrals(&self) -> &dyn ReferralRepo {
+        self
+    }
+    fn fees(&self) -> &dyn FeeRepo {
         self
     }
     fn books(&self) -> &dyn BookRepo {
@@ -254,6 +293,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn card_readers(&self) -> &dyn CardReaderRepo {
+        self
+    }
     fn payment_box(&self) -> &dyn PaymentBoxRepo {
         self
     }

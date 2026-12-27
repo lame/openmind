@@ -210,6 +210,26 @@ it('says what would be sold, for how much and to whom', async () => {
   });
 });
 
+it('says only what is asked of the clients an email is for', async () => {
+  const service = `svc_${'0'.repeat(26)}`;
+  const audience = {
+    of: 'studio',
+    tag_ids: [],
+    service_ids: [service],
+    max_visits: 0,
+    holds: null,
+  };
+  const changes = [change('create_campaign', { name: 'Come back', audience })];
+  const names = { [service]: 'Gentle' };
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes, names } });
+  expect(await region('1. Write an email to clients')).toEqual({
+    Name: 'Come back',
+    Clients: 'Who has booked at this studio',
+    'Only who came to one of these': 'Gentle',
+    'Came at most so many times': '0',
+  });
+});
+
 it('says what a discount code does', async () => {
   const plan = { from: null, until: null, most_uses: null, most_each: 1 };
   const changes = [
@@ -387,7 +407,7 @@ it('says what a task is about', async () => {
 
 it('has words for every change that can be proposed', () => {
   const named = Object.keys(messagesIn('en').proposalsPage.actions);
-  const own = ['propose_changes', 'apply_changes', 'refuse_changes'];
+  const own = ['propose_changes', 'preview_changes', 'apply_changes', 'refuse_changes'];
   const changes = tools.filter(({ annotations }) => !annotations.readOnlyHint);
   const names = changes.map(({ name }) => name).filter((name) => !own.includes(name));
   expect(named.toSorted()).toEqual(names.toSorted());

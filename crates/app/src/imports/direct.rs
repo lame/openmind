@@ -1,6 +1,8 @@
 //! Reads the system that a studio leaves directly, instead of files. What it says goes the same way
 //! as the rows of a file, so all that comes after is the same. We only ever read there.
 
+use std::collections::BTreeMap;
+
 use openmind_contract::imports::{ConnectOldSystem, DirectWay, DisconnectOldSystem, OldAccount};
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
@@ -11,8 +13,8 @@ use openmind_core::import::columns::Columns;
 use openmind_core::import::fetch::{Errand, Fetch, Want, Whom, is_due, loses_too_much};
 use openmind_core::import::plan::{Fetched, ImportState, Step};
 use openmind_core::import::read::{DayOrder, DecimalSign, Writing};
-use openmind_core::import::translate::{Reading, translate};
-use openmind_core::import::{ImportPart, ImportSource};
+use openmind_core::import::translate::{Reading, is_over, is_used_up, translate};
+use openmind_core::import::{ImportPart, ImportSource, Verdict};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::linked::LinkState;
 use openmind_core::secret::Secret;
@@ -20,7 +22,7 @@ use openmind_core::variable::Variable;
 use openmind_ports::database::DbFault;
 use openmind_ports::old_system::{self, OldDoor, OldSystem, OldSystems, Page, ToldRow};
 use openmind_ports::repos::connections::OldAccountRow;
-use openmind_ports::repos::imports::ImportRow;
+use openmind_ports::repos::imports::{ImportRow, StagedRow};
 use openmind_ports::repos::{Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault};
 use serde::{Deserialize, Serialize};
@@ -28,7 +30,7 @@ use serde::{Deserialize, Serialize};
 use super::job::{Went, change, in_step};
 use super::reading::{add_said_before, read_row};
 use super::round::Round;
-use super::{begin, found, is_not_live, note, runs_it, waiting};
+use super::{begin, found, is_waiting, note, runs_it, waiting};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Said, Stop};
 use crate::form::Form;
 use crate::run::require;
@@ -36,6 +38,7 @@ use crate::run::require;
 const LONGEST_SITE: usize = 20;
 const LONGEST_USER: usize = 200;
 const LONGEST_COUNTRY: usize = 3;
+const LOOKED_AT_ONCE: u32 = 500;
 /// It let us in and still refuses to answer, so that person may not see enough there.
 const NOT_ALLOWED: &str = "not_allowed_there";
 /// It answers in a way that we do not know.
@@ -182,12 +185,20 @@ impl Command for ConnectOldSystem {
         };
         let import = waiting(&self.import_id, repos)?;
         let before = repos.connections().old_account(&import.merchant)?;
+        // Whoever only types the password again takes nothing back that was said before.
+        let kept = before
+            .as_ref()
+            .and_then(|row| unseal(row, &ask.secrets.root));
+        let code = self
+            .country_code
+            .clone()
+            .or(kept.and_then(|kept| kept.country_code));
         let id = before.map_or_else(|| ask.new_id(), |row| Ok(row.id))?;
         let kept = Kept {
             user: self.user.trim().to_owned(),
             password: self.password.clone(),
             access: Token(access.clone()),
-            country_code: self.country_code.clone().filter(|code| !code.is_empty()),
+            country_code: code.filter(|code| !code.is_empty()),
         };
         let row = OldAccountRow {
             sealed: Some(seal(&id, &kept, ask)?),
@@ -326,7 +337,9 @@ pub(super) fn begin_due(
         let Ok(mut fetch) = questions(import, repos, ask) else {
             continue;
         };
-        fetch.by_itself = true;
+        // What waits for a person already must not come over with it.
+        let counts = repos.imports().counts(&import.id)?;
+        fetch.by_itself = !counts.iter().any(|count| is_waiting(count.verdict));
         repos.imports().change(&ImportRow {
             round: import.round.saturating_add(1),
             step: Some(Step::Fetch(fetch)),
@@ -385,14 +398,24 @@ fn open<'a>(
     let row = change(store, |repos| {
         repos.connections().old_account(&import.merchant)
     })?;
-    let row = row.filter(|row| row.state == LinkState::Working);
-    Ok(row.and_then(|row| {
-        Some(Opened {
-            system: systems.of(import.source)?,
-            app_key: app_key(import.source, ask)?,
-            kept: unseal(&row, &ask.secrets.root)?,
-            row,
-        })
+    let Some(row) = row.filter(|row| row.state == LinkState::Working) else {
+        return Ok(None);
+    };
+    let Some(kept) = unseal(&row, &ask.secrets.root) else {
+        // It would not open tomorrow either. A person signs in there again.
+        let after = OldAccountRow {
+            state: LinkState::NeedsSignIn,
+            ..row.clone()
+        };
+        keep_account(store, &row, &after, ask)?;
+        return Ok(None);
+    };
+    let way = systems.of(import.source).zip(app_key(import.source, ask));
+    Ok(way.map(|(system, app_key)| Opened {
+        system,
+        app_key,
+        row,
+        kept,
     }))
 }
 
@@ -584,13 +607,44 @@ fn keep(
         let Some(mut said) = translate(&cells, reading) else {
             continue;
         };
-        if row.part == ImportPart::People && import.round > 1 {
-            add_said_before(&mut said.record, &columns, round)?;
+        if !row.part.is_history() && import.round > 1 {
+            add_said_before(&mut said, (row.part, &columns), round)?;
         }
         let new = read_row(row.part, said);
         round.repos.imports().keep(&import.id, &new, import.round)?;
     }
     Ok(())
+}
+
+/// How much of each part went that was still to come. A class that is over or a pass that is used up
+/// goes every day.
+fn missed(round: &Round<'_>) -> Result<BTreeMap<ImportPart, u32>, DbFault> {
+    let mut missed = BTreeMap::new();
+    for part in ImportPart::ALL {
+        let mut last: Option<StagedRow> = None;
+        loop {
+            let after = last.as_ref();
+            let after = after.map(|row| (row.sort.as_str(), row.outside_id.as_str()));
+            let imports = round.repos.imports();
+            let rows = imports.rows(
+                &round.import.id,
+                (part, Verdict::Gone),
+                after,
+                LOOKED_AT_ONCE,
+            )?;
+            let is_missed = |row: &&StagedRow| {
+                !is_over(part, &row.record, round.today) && !is_used_up(part, &row.record)
+            };
+            let count = u32::try_from(rows.iter().filter(is_missed).count()).unwrap_or(u32::MAX);
+            let sum: &mut u32 = missed.entry(part).or_default();
+            *sum = sum.saturating_add(count);
+            last = rows.into_iter().next_back();
+            if last.is_none() {
+                break;
+            }
+        }
+    }
+    Ok(missed)
 }
 
 /// What comes after the rows were looked at. By itself it goes on only with what was brought over
@@ -604,11 +658,11 @@ pub(super) fn after_check(round: &Round<'_>) -> Result<ImportRow, DbFault> {
     };
     let last = import.fetched.as_ref();
     let goes_on = last.is_some_and(|last| last.goes_on && last.round == import.round);
-    if !goes_on || is_not_live(import, round.repos).is_err() {
+    if !goes_on {
         return Ok(rests);
     }
     let counts = round.repos.imports().counts(&import.id)?;
-    Ok(if loses_too_much(&counts) {
+    Ok(if loses_too_much(&counts, &missed(round)?) {
         ImportRow {
             fault: Some(GONE_MUCH.to_owned()),
             ..rests

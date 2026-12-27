@@ -27,6 +27,7 @@ pub mod posts;
 pub mod referrals;
 pub(crate) mod reminders;
 pub mod results;
+pub mod returned;
 pub mod sending;
 pub mod small;
 

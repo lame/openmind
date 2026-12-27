@@ -15,7 +15,7 @@ pub enum Obstacle {
     BothSignIn,
     /// Each has a membership of the same kind that has not ended.
     SameMembership,
-    /// A payment or a refund of one of them is not settled.
+    /// A payment or a refund of one of them is not settled, or a card is being saved.
     PaymentUnderWay,
     /// Each has a saved card at the same merchant.
     BothHaveCards,

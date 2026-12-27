@@ -11,7 +11,8 @@ const english: Obstacles = {
   both_sign_in:
     'Both can sign in. Ask them which email they use, and take the sign-in away from the other record.',
   same_membership: 'Both have the same membership. End one of the two first.',
-  payment_under_way: 'A payment or a refund is not finished yet. Try again when it is.',
+  payment_under_way:
+    'A payment, a refund or a new card is not finished yet. Try again in 15 minutes.',
   both_have_cards: 'Both have a saved card. Remove one of the two first.',
   same_session: 'Both have a place in the same class or session. Cancel one of the two first.',
   same_course: 'Both are in the same course. Take one of the two out first.',
@@ -25,7 +26,8 @@ const spanish: Obstacles = {
   both_sign_in:
     'Las dos pueden iniciar sesión. Pregúntale qué correo usa y quita el acceso de la otra ficha.',
   same_membership: 'Las dos tienen la misma membresía. Termina una primero.',
-  payment_under_way: 'Un pago o un reembolso no ha terminado. Prueba otra vez cuando termine.',
+  payment_under_way:
+    'Un pago, un reembolso o una tarjeta nueva no ha terminado. Prueba otra vez en 15 minutos.',
   both_have_cards: 'Las dos tienen una tarjeta guardada. Quita una primero.',
   same_session: 'Las dos tienen lugar en la misma clase o sesión. Cancela una primero.',
   same_course: 'Las dos están en el mismo curso. Saca una primero.',

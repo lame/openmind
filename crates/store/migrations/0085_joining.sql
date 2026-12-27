@@ -7,3 +7,6 @@ CREATE TABLE people_apart (
   PRIMARY KEY (one_id, two_id),
   CHECK (one_id < two_id)
 ) STRICT, WITHOUT ROWID;
+
+-- Finds the records that went into another.
+CREATE INDEX people_merged ON people (merged_into) WHERE merged_into IS NOT NULL;

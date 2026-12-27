@@ -66,10 +66,16 @@ pub enum Purpose {
     SiteToken,
     /// What the browser brings to get the next one.
     SiteRenewal,
+    /// Shows that a website's own server sends a request.
+    SiteKey,
     /// Opens the payment box for one order.
     BoxTicket,
     /// Counts the declined cards of a network without storing its address.
     NetworkHash,
+    /// Lets a saved card pay one order.
+    CardCode,
+    /// Shows that an address where answers to texts arrive is ours.
+    IncomingTexts,
 }
 
 impl Purpose {
@@ -101,8 +107,11 @@ impl Purpose {
             Self::StopMarketing => "stop marketing",
             Self::SiteToken => "site token",
             Self::SiteRenewal => "site renewal",
+            Self::SiteKey => "site key",
             Self::BoxTicket => "box ticket",
             Self::NetworkHash => "network hash",
+            Self::CardCode => "card code",
+            Self::IncomingTexts => "incoming texts",
         }
     }
 }

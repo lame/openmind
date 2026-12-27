@@ -287,6 +287,7 @@ pub enum Effect {
     AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
     ForgetVisitors(Id<Experiment>),
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
+    TellOfFlag { test: Id<FlagTest>, person: Id<Person> }, // what a test did to a release by itself
     SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
     SendReceipt { order: Id<Order>, refund: Option<Id<Refund>> },
     TellOfBill { order: Id<Order>, nth: u8 },      // with the bill, then 1 and 8 days after its last day

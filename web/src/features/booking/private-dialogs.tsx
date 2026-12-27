@@ -2,11 +2,14 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { dayText, momentOn, timeText } from '../../domain/days.ts';
+import { moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
-import type { Messages } from '../../i18n/messages.ts';
+import type { AppLanguage, Messages } from '../../i18n/messages.ts';
 import { ActForm } from '../../parts/act.tsx';
+import { WithFees } from '../../parts/fees.tsx';
 import { LongTextField, TextField } from '../../parts/form.tsx';
+import { PayWhatIsDue } from '../../parts/offers.tsx';
 import { useInstructors } from '../../parts/instructors.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
 import { Button, Dialog, Note, Row, Stack } from '../../ui/page.tsx';
@@ -67,11 +70,12 @@ export function AskDialog(about: About) {
   );
 }
 
-type Done = 'booked' | 'asked';
+type Done = 'booked' | 'asked' | { readonly toPay: string };
 
 /** What both have around them: who asks, and what came of it. */
 function Asked({
   option,
+  studio,
   person,
   entry,
   title,
@@ -94,7 +98,7 @@ function Asked({
           </Known>
         ) : (
           <>
-            <p role="status">{done === 'booked' ? texts.bookedNow : texts.asked}</p>
+            <CameOf done={done} studioId={studio.studio_id} />
             <p>
               <Link to="/bookings">{texts.toBookings}</Link>
             </p>
@@ -110,6 +114,21 @@ function Asked({
   );
 }
 
+function CameOf({ done, studioId }: { done: Done; studioId: string }) {
+  const texts = useMessages().bookingPage;
+  if (typeof done === 'object') {
+    return (
+      <>
+        <p role="status">{texts.payToBook}</p>
+        <Row>
+          <PayWhatIsDue studioId={studioId} bookingId={done.toPay} />
+        </Row>
+      </>
+    );
+  }
+  return <p role="status">{done === 'booked' ? texts.bookedNow : texts.asked}</p>;
+}
+
 interface Acting extends About {
   readonly person: string;
   readonly onDone: (done: Done) => void;
@@ -123,13 +142,33 @@ const wishOf = ({ option, studio, instructor, place, person }: Acting) => ({
   client_place_id: place,
 });
 
+/** What it costs with whoever was chosen. `null` where nobody can pay for it here. */
+function dueFor(
+  { takes_cards, price, instructors }: Option,
+  instructor: string | null,
+): number | null {
+  const own = instructors.find(({ instructor_id }) => instructor_id === instructor)?.own_price;
+  return takes_cards ? (own ?? price ?? null) : null;
+}
+
 /** What happens at once, and what when there is no pass. */
-function howPaid({ paid, pay_days }: Acting['option'], texts: Messages['bookingPage']): string {
+function howPaid(
+  { option: { paid, pay_days, deposit, currency, adds_tax }, option, instructor }: About,
+  { bookingPage: texts, shopPage: { plusTax } }: Messages,
+  language: AppLanguage,
+): string {
+  const amount = (cents: number) =>
+    moneyText(cents, currency, language) + (adds_tax ? ` ${plusTax}` : '');
+  const price = dueFor(option, instructor);
   switch (paid) {
-    // Clients cannot pay a deposit while they book yet, so they need a pass.
     case 'deposit':
     case 'at_booking':
-      return texts.passOrPay;
+      if (price === null) {
+        return texts.passOnly;
+      }
+      return deposit != null && deposit.amount < price
+        ? texts.passOrDeposit(amount(deposit.amount))
+        : texts.passOrPay(amount(price));
     case 'after':
       return texts.passOrAfter;
     case 'invoice':
@@ -138,22 +177,38 @@ function howPaid({ paid, pay_days }: Acting['option'], texts: Messages['bookingP
 }
 
 function Book({ startsAt, ...acting }: Acting & { startsAt: string }) {
-  const texts = useMessages().bookingPage;
-  const { option, onDone } = acting;
+  const messages = useMessages();
+  const texts = messages.bookingPage;
+  const language = useLanguage();
+  const { option, studio, person, onDone } = acting;
   return (
-    <ActForm
-      path="/api/v1/appointments/book"
-      submit={texts.book}
-      read={() => ({ ...wishOf(acting), starts_at: startsAt, pass_id: null })}
-      onDone={() => {
-        onDone('booked');
-      }}
+    <WithFees
+      studioId={studio.studio_id}
+      person={person}
+      hint={option.paid === 'deposit' ? texts.feeWithPass : ''}
     >
-      <p>
-        {howPaid(option, texts)} {option.uses > 1 && texts.usesVisits(option.uses)}
-      </p>
-      <Note>{texts.cancelLater}</Note>
-    </ActForm>
+      {(fees, readYes) => (
+        <ActForm
+          path="/api/v1/appointments/book"
+          submit={texts.book}
+          read={(typed) => ({
+            ...wishOf(acting),
+            starts_at: startsAt,
+            pass_id: null,
+            agrees_to_fees: readYes(typed),
+          })}
+          onDone={({ state, booking_id }) => {
+            onDone(state === 'held' ? { toPay: booking_id } : 'booked');
+          }}
+        >
+          <p>
+            {howPaid(acting, messages, language)} {option.uses > 1 && texts.usesVisits(option.uses)}
+          </p>
+          <Note>{texts.cancelLater}</Note>
+          {fees}
+        </ActForm>
+      )}
+    </WithFees>
   );
 }
 

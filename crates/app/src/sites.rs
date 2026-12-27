@@ -1,16 +1,23 @@
 //! The studio's own websites. A page may only do something for a visitor if its address stands
 //! here, and only a person can write it down.
 
+use jiff::{SignedDuration, Timestamp};
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::sign_in::Token;
 use openmind_contract::sites::{
-    ChangeSite, CreateSite, RemoveSite, SiteAllows, SiteCreated, SiteInfo, SiteOrigin, Sites,
+    ChangeSite, CreateSite, CreateSiteKey, EndSiteKey, RemoveSite, SiteAllows, SiteCreated,
+    SiteInfo, SiteKeyInfo, SiteKeyMade, SiteOrigin, Sites,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Site};
+use openmind_core::keys::RootKey;
+use openmind_core::sign_in::after;
 use openmind_core::site::{NotAnOrigin, Origin};
-use openmind_ports::repos::sites::SiteRow;
-use openmind_ports::repos::{DomainEvent, Repos};
+use openmind_core::site_key::{KeyFacts, read_site_key, site_key};
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::sites::{SiteKeyRow, SiteRow};
+use openmind_ports::repos::{DomainEvent, Repos, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +29,10 @@ const MOST_ORIGINS: usize = 10;
 const MOST_RETURNS: usize = 20;
 /// Of one company. A franchise has one for each studio at most times.
 const MOST_SITES: usize = 200;
+/// Of one website: enough to change one for another.
+const MOST_KEYS: usize = 5;
+const MOST_DAYS: u16 = 400;
+const MONTH: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// The same people as for the rest of the company's settings, also for the site of one studio.
 fn edits() -> Need {
@@ -124,13 +135,28 @@ impl Query for ListSites {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Sites, Stop> {
         let sites = repos.sites().list()?.into_iter();
+        let keys = keys_to_show(repos, ask)?;
         Ok(Sites {
-            items: sites.map(|site| info(site, ask)).collect(),
+            items: sites.map(|site| info(site, &keys, ask)).collect(),
         })
     }
 }
 
-fn info(site: SiteRow, ask: &Ask<'_>) -> SiteInfo {
+/// Also those that ran out not long ago, so that people see why a website stopped working.
+fn keys_to_show(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<SiteKeyRow>, DbFault> {
+    let since = ask.now.checked_sub(MONTH).unwrap_or(ask.now);
+    repos.sites().site_keys(since)
+}
+
+fn info(site: SiteRow, keys: &[SiteKeyRow], ask: &Ask<'_>) -> SiteInfo {
+    let keys = keys.iter().filter(|key| key.facts.site == site.id);
+    let keys = keys.map(|key| SiteKeyInfo {
+        site_key_id: key.facts.id.clone(),
+        name: key.name.clone(),
+        ends_at: key.facts.ends_at,
+        ends_soon: key.facts.ends_at <= after(ask.now, MONTH),
+    });
+    let keys = keys.collect();
     let origins = site.origins.iter().map(|origin| SiteOrigin {
         origin: origin.as_str().to_owned(),
         keeps_sign_in: origin.is_one_site_with(ask.origin),
@@ -142,6 +168,7 @@ fn info(site: SiteRow, ask: &Ask<'_>) -> SiteInfo {
         name: site.name,
         returns: site.returns,
         allows: site.allows,
+        keys,
         version: site.version,
     }
 }
@@ -308,4 +335,116 @@ impl Command for RemoveSite {
         repos.events().add(&event, ask.actor, ask.now)?;
         Ok(Done {})
     }
+}
+
+impl Command for CreateSiteKey {
+    type Done = SiteKeyMade;
+    const FACTS: Facts = Facts {
+        name: "create_site_key",
+        path: "/api/v1/sites/keys/create",
+        title: "Make a key for a website's server",
+        description: "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+    const SHOWN_ONCE: bool = true;
+
+    fn example() -> Self {
+        Self {
+            site_id: Id::example(1),
+            name: "Our server".to_owned(),
+            days: 365,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Strong(Box::new(edits()))
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SiteKeyMade, Stop> {
+        let site = find(&self.site_id, repos)?.id;
+        let mut form = Form::default();
+        let name = form.text("name", &self.name, LONGEST_NAME);
+        form.check("days", (1..=MOST_DAYS).contains(&self.days));
+        form.finish()?;
+        let keys = repos.sites().site_keys(ask.now)?;
+        if keys.iter().filter(|key| key.facts.site == site).count() >= MOST_KEYS {
+            return Err(ProblemCode::WrongMoment.into());
+        }
+        let ends_at = after(
+            ask.now,
+            SignedDuration::from_hours(i64::from(self.days).saturating_mul(24)),
+        );
+        let facts = KeyFacts {
+            id: ask.new_id()?,
+            site,
+            // The key says its end in whole seconds.
+            ends_at: Timestamp::from_second(ends_at.as_second()).unwrap_or(ends_at),
+        };
+        let row = SiteKeyRow { facts, name };
+        repos.sites().add_site_key(&row, ask.now)?;
+        changed(row.facts.site.clone(), repos, ask)?;
+        Ok(SiteKeyMade {
+            key: Token(site_key(&ask.secrets.root, &row.facts)),
+            site_key_id: row.facts.id,
+            ends_at: row.facts.ends_at,
+        })
+    }
+}
+
+impl Command for EndSiteKey {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "end_site_key",
+        path: "/api/v1/sites/keys/end",
+        title: "End a key of a website's server",
+        description: "The key stops working at once. A server that still sends it is refused, so give it the new one first.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Access;
+
+    fn example() -> Self {
+        Self {
+            site_key_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Strong(Box::new(edits()))
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let mut keys = keys_to_show(repos, ask)?.into_iter();
+        let key = keys.find(|key| key.facts.id == self.site_key_id);
+        let facts = key.ok_or(ProblemCode::NotFound)?.facts;
+        repos.sites().end_site_key(&facts.id, ask.now)?;
+        changed(facts.site, repos, ask)
+    }
+}
+
+/// Whether a request with this key, for a page at this address, comes from the server of that
+/// website. A server is told about a wrong key, or it would never find out why its visitors are
+/// slowed down.
+pub fn serves(
+    store: &dyn Store,
+    (key, origin): (&str, Option<&str>),
+    root: &RootKey,
+    now: Timestamp,
+) -> Result<bool, DbFault> {
+    let Some(facts) = read_site_key(root, key, now) else {
+        return Ok(false);
+    };
+    let mut serves = false;
+    store.look(&mut |repos| {
+        let keys = repos.sites().site_keys(now)?;
+        let sites = repos.sites().list()?;
+        let site = sites.iter().find(|site| site.id == facts.site);
+        let origins = site.map(|site| site.origins.as_slice()).unwrap_or_default();
+        let is_here = origins.iter().any(|own| Some(own.as_str()) == origin);
+        serves = is_here && keys.iter().any(|key| key.facts == facts);
+        Ok(())
+    })?;
+    Ok(serves)
 }

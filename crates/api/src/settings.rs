@@ -11,6 +11,7 @@ use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::twilio::TwilioAccounts;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
 use openmind_core::variable::{Deployment, Values, Variable};
@@ -108,6 +109,10 @@ pub fn old_systems() -> AllOldSystems {
 
 pub fn apps() -> AllApps {
     AllApps::new(&outside())
+}
+
+pub fn text_accounts() -> TwilioAccounts {
+    TwilioAccounts::new(outside())
 }
 
 pub fn programs() -> DescribedPrograms {

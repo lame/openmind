@@ -60,6 +60,9 @@ pub enum Permission {
     MoneyView,
     #[serde(rename = "money.edit")]
     MoneyEdit,
+    /// How many came, who comes back, and how full the classes are.
+    #[serde(rename = "reports.view")]
+    ReportsView,
     #[serde(rename = "marketing.edit")]
     MarketingEdit,
     #[serde(rename = "marketing.approve")]
@@ -76,10 +79,16 @@ pub enum Permission {
     /// Write on the time cards of others, approve them, and say how much someone should work.
     #[serde(rename = "team.edit")]
     TeamEdit,
+    /// See what others are paid.
+    #[serde(rename = "pay.view")]
+    PayView,
+    /// Say what someone is paid, release statements, and say that they were paid.
+    #[serde(rename = "pay.edit")]
+    PayEdit,
 }
 
 impl Permission {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 25] = [
         Self::CompanyEdit,
         Self::ConnectionsEdit,
         Self::RolesEdit,
@@ -96,12 +105,15 @@ impl Permission {
         Self::MoneyRefund,
         Self::MoneyView,
         Self::MoneyEdit,
+        Self::ReportsView,
         Self::MarketingEdit,
         Self::MarketingApprove,
         Self::TasksEdit,
         Self::TasksApprove,
         Self::TeamView,
         Self::TeamEdit,
+        Self::PayView,
+        Self::PayEdit,
     ];
 
     /// Only for owners and admins, because whoever holds it could soon hold all the others.
@@ -120,12 +132,15 @@ impl Permission {
             | Self::MoneyRefund
             | Self::MoneyView
             | Self::MoneyEdit
+            | Self::ReportsView
             | Self::MarketingEdit
             | Self::MarketingApprove
             | Self::TasksEdit
             | Self::TasksApprove
             | Self::TeamView
-            | Self::TeamEdit => false,
+            | Self::TeamEdit
+            | Self::PayView
+            | Self::PayEdit => false,
         }
     }
 }
@@ -143,36 +158,36 @@ impl Role {
 
     /// The table of docs/design/06-api.md, "Roles".
     pub fn holds(self, permission: Permission) -> bool {
+        if self.is_administrator() {
+            return true;
+        }
         match permission {
             Permission::CompanyEdit
             | Permission::ConnectionsEdit
             | Permission::RolesEdit
-            | Permission::UpkeepAct => self.is_administrator(),
+            | Permission::UpkeepAct => false,
             // Everyone who works here has something to do.
             Permission::TasksEdit => true,
-            Permission::ScheduleView => !matches!(self, Self::Bookkeeper),
-            Permission::MarketingEdit => {
-                self.is_administrator() || matches!(self, Self::Manager | Self::Marketer)
-            }
+            Permission::ScheduleView => self != Self::Bookkeeper,
+            Permission::MarketingEdit => matches!(self, Self::Manager | Self::Marketer),
             Permission::ScheduleEdit
             | Permission::OfferEdit
             | Permission::PassesAdjust
             | Permission::PeopleSensitive
             | Permission::MarketingApprove
             | Permission::TasksApprove
-            | Permission::TeamEdit => self.is_administrator() || self == Self::Manager,
+            | Permission::TeamEdit => self == Self::Manager,
             Permission::PeopleView
             | Permission::PeopleEdit
             | Permission::BookingsEdit
-            | Permission::SalesCreate => {
-                self.is_administrator() || matches!(self, Self::Manager | Self::FrontDesk)
-            }
+            | Permission::SalesCreate => matches!(self, Self::Manager | Self::FrontDesk),
             Permission::MoneyView
             | Permission::MoneyEdit
             | Permission::MoneyRefund
-            | Permission::TeamView => {
-                self.is_administrator() || matches!(self, Self::Manager | Self::Bookkeeper)
-            }
+            | Permission::ReportsView
+            | Permission::TeamView
+            | Permission::PayView => matches!(self, Self::Manager | Self::Bookkeeper),
+            Permission::PayEdit => self == Self::Bookkeeper,
         }
     }
 

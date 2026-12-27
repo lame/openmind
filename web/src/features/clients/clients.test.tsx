@@ -230,6 +230,7 @@ it('writes down what a client said about news by email, but not over their own n
     marketing_email,
     evidence,
     at: evidence === null ? null : '2027-01-04T15:00:00Z',
+    comes_back_since: evidence === 'staff' ? '2027-01-04T16:00:00Z' : null,
   });
   const sent = open(`/clients/${dee.person_id}`, {
     ...answers,
@@ -242,6 +243,7 @@ it('writes down what a client said about news by email, but not over their own n
   });
   await press('They said yes');
   expect(await screen.findByText(/^Written down by the team/)).toBeTruthy();
+  expect(screen.getByText(/^News and offers do not arrive at their address/)).toBeTruthy();
   await press('They said no');
   expect(await screen.findByText(/only they can say yes again/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'They said yes' })).toBeNull();
