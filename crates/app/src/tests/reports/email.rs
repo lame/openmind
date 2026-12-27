@@ -1,6 +1,6 @@
 //! The numbers by email.
 
-use openmind_contract::reports::{GetMyReportEmail, ReportEmail, SetMyReportEmail};
+use openmind_contract::reports::{GetMyReportEmail, GetSalesReport, ReportEmail, SetMyReportEmail};
 use openmind_core::report::Every;
 use openmind_ports::messages::OutgoingMessage;
 
@@ -27,7 +27,9 @@ impl Desk {
     fn numbers_by(&self, now: &str) -> Vec<OutgoingMessage> {
         self.office().studio.script("UPDATE jobs SET next_at = 0;");
         let mail = mail_at(self.office(), now).into_iter();
-        mail.filter(|one| one.subject.contains("numbers")).collect()
+        let is_about =
+            |one: &OutgoingMessage| ["numbers", "números"].map(|word| one.subject.contains(word));
+        mail.filter(|one| is_about(one).contains(&true)).collect()
     }
 }
 
@@ -80,4 +82,68 @@ fn whoever_stops_it_or_may_not_see_it_any_more_gets_none() {
         .script("UPDATE role_grants SET revoked_at = 1 WHERE role = 'manager';");
     assert_eq!(desk.wants(ANA, None), None);
     assert_eq!(desk.numbers_by("2027-01-12T15:00:00Z").len(), 0);
+}
+
+/// The one email there is by then.
+fn only(desk: &Desk, now: &str) -> String {
+    let mut mail = desk.numbers_by(now);
+    assert_eq!(mail.len(), 1);
+    mail.remove(0).text
+}
+
+/// Studio 1 takes dollars, and this other one too until `sql` changes it.
+fn with_another_studio(sql: &'static str) -> Desk {
+    let desk = Desk::with_an_address();
+    desk.office().studio.script(
+        "INSERT INTO studios (studio_id, style, merchant_id, slug, name, time_zone, locale, policy_json, state, created_at, version)
+         SELECT 'stu_00000000020000000000000000', style, merchant_id, 'y', 'Y', time_zone, locale, policy_json, state, created_at, version
+         FROM studios WHERE studio_id = 'stu_00000000010000000000000000';",
+    );
+    desk.office().studio.script(sql);
+    desk
+}
+
+#[test]
+fn the_month_of_one_studio_comes_in_their_language() {
+    let desk = Desk::with_an_address();
+    desk.office().studio.script(
+        "UPDATE people SET locale = 'es-US' WHERE person_id = 'per_00000000010000000000000000';",
+    );
+    let wish = SetMyReportEmail {
+        every: Some(Every::Month),
+        studio_id: Some(id(1)),
+    };
+    assert_eq!(code(desk.act(ANA, &wish)), None);
+    assert_eq!(desk.numbers_by("2027-02-01T15:00:00Z").len(), 0);
+    let text = only(&desk, "2027-02-02T12:05:00Z");
+    for wanted in [
+        "Tu mes en números",
+        "1 de enero de 2027",
+        "31 de enero",
+        "Vendido",
+        "\nX\n",
+    ] {
+        assert!(text.contains(wanted), "{wanted} in {text}");
+    }
+}
+
+#[test]
+fn studios_with_different_currencies_have_no_sum() {
+    let desk = with_another_studio(
+        "INSERT INTO merchants SELECT 'mer_00000000020000000000000000', 'Bay', 'EUR', time_zone, tax_mode, state, live_from_at, created_at
+         FROM merchants LIMIT 1;
+         UPDATE studios SET merchant_id = 'mer_00000000020000000000000000' WHERE slug = 'y';",
+    );
+    let month = asked("2027-01-01", "2027-01-31");
+    let look = |more: &str| {
+        let asked = format!("{month}{more}");
+        code(desk.office().ask::<GetSalesReport>(ANA, pairs(&asked)))
+    };
+    assert_eq!(look(""), Some(ProblemCode::TwoCurrencies));
+    assert_eq!(look("&studio_id=stu_00000000020000000000000000"), None);
+    assert_eq!(desk.wants(ANA, Some(Every::Week)), None);
+    assert_eq!(desk.numbers_by("2027-01-11T15:00:00Z").len(), 0);
+    let text = only(&desk, "2027-01-12T12:05:00Z");
+    assert!(text.contains("different currencies"), "{text}");
+    assert!(text.contains("Visits to classes: 0"), "{text}");
 }

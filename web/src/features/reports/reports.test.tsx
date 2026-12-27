@@ -208,12 +208,15 @@ it('shows what was sold only to who may see money', async () => {
   expect((await figure('Number of sales')).textContent).toContain('6');
   // Nobody bought a gift card.
   expect(screen.queryByText('Gift cards sold')).toBeNull();
-  expect(screen.getByRole('row', { name: /^Ten visits 3 \$450\.00.* \$25\.00$/ })).toBeTruthy();
+  expect(
+    screen.getByRole('row', { name: /^Ten visits 3 \$450\.00.* \$25\.00.*Ten visits$/ }),
+  ).toBeTruthy();
   expect(screen.getByRole('row', { name: 'Slow Flow $300.00' })).toBeTruthy();
   cleanup();
   open('/reports?view=sales', reporting());
   expect(await figure('Visits to classes')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Sales' })).toBeNull();
+  expect(document.title).toBe('Attendance · Reports');
 });
 
 it('opens the sales behind a number, and goes on where the list stopped', async () => {
@@ -252,5 +255,25 @@ it('sends the numbers by email to who wants them', async () => {
       { every: 'week', studio_id: null },
       { every: 'week', studio_id: 'stu_2' },
     ]);
+  });
+});
+
+it('asks for one studio when the currencies differ', async () => {
+  open('/reports?view=sales', {
+    ...reporting(WITH_MONEY),
+    '/api/v1/reports/sales': refused('two_currencies'),
+  });
+  expect(await screen.findByText(/different currencies/)).toBeTruthy();
+});
+
+it('does not show a choice of email that was not kept', async () => {
+  open('/reports', {
+    ...reporting(),
+    '/api/v1/me/report-email/set': refused('not_allowed'),
+  });
+  await pick('How often', 'week');
+  await screen.findByRole('alert');
+  await waitFor(() => {
+    expect(screen.getByLabelText<HTMLSelectElement>('How often').value).toBe('');
   });
 });

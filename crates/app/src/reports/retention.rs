@@ -49,6 +49,15 @@ fn sum(
     })
 }
 
+/// The sums of these days and of those before, without the passes that ended, which take the longest.
+pub(crate) fn sums(wanted: &Wanted, repos: &dyn Repos) -> Result<[RetentionSum; 2], Stop> {
+    let of = |days| -> Result<RetentionSum, DbFault> {
+        let asked = wanted.asked(days);
+        sum(&repos.reports().first_visits(asked)?, asked, repos)
+    };
+    Ok([of(wanted.days)?, of(wanted.before()?)?])
+}
+
 pub(crate) fn report(wanted: &Wanted, repos: &dyn Repos) -> Result<RetentionReport, Stop> {
     let before = wanted.before()?;
     let now = wanted.asked(wanted.days);

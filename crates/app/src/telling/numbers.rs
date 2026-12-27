@@ -3,7 +3,8 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_contract::reports::{AttendanceReport, RetentionReport, SalesReport, SalesSum};
+use openmind_contract::problem::ProblemCode;
+use openmind_contract::reports::{AttendanceReport, RetentionSum, SalesReport, SalesSum};
 use openmind_core::access::{Actor, Permission, Strength};
 use openmind_core::id::{Id, Person};
 use openmind_core::money::{Cents, Currency};
@@ -24,8 +25,35 @@ use crate::reports::{Reader, Wanted, attendance, retention, sales};
 /// What this person may see of these days, now that it is sent. `None` if that is nothing.
 struct Numbers {
     attendance: AttendanceReport,
-    retention: RetentionReport,
-    sales: Option<(SalesReport, Currency)>,
+    retention: [RetentionSum; 2],
+    sales: Option<Money>,
+}
+
+enum Money {
+    Sums {
+        report: Box<SalesReport>,
+        currency: Currency,
+        /// They may see reports in more studios than they may see money in.
+        is_of_fewer: bool,
+    },
+    TwoCurrencies,
+}
+
+impl Money {
+    fn read(money: &Wanted, visits: &Wanted, repos: &dyn Repos) -> Result<Self, DbFault> {
+        let report = match sales::report(money, repos) {
+            Err(Stop::Refused(why)) if why.code == ProblemCode::TwoCurrencies => {
+                return Ok(Self::TwoCurrencies);
+            }
+            report => report.map_err(fault)?,
+        };
+        let currency = report.currency.parse();
+        Ok(Self::Sums {
+            currency: currency.map_err(|_| DbFault::Corrupt { column: "currency" })?,
+            report: Box::new(report),
+            is_of_fewer: money.has_fewer_studios_than(visits),
+        })
+    }
 }
 
 /// Nothing for what they may not see any more.
@@ -51,15 +79,11 @@ impl Numbers {
         let Some(visits) = allowed(wanted(&[Permission::ReportsView]))? else {
             return Ok(None);
         };
-        let money = wanted(&sales::NEEDED).and_then(|money| sales::report(&money, repos));
-        let money = allowed(money)?.map(|report| {
-            let currency = report.currency.parse();
-            let currency = currency.map_err(|_| DbFault::Corrupt { column: "currency" })?;
-            Ok::<_, DbFault>((report, currency))
-        });
+        let money = allowed(wanted(&sales::NEEDED))?;
+        let money = money.map(|money| Money::read(&money, &visits, repos));
         Ok(Some(Self {
             attendance: attendance::report(&visits, repos).map_err(fault)?,
-            retention: retention::report(&visits, repos).map_err(fault)?,
+            retention: retention::sums(&visits, repos).map_err(fault)?,
             sales: money.transpose()?,
         }))
     }
@@ -114,8 +138,7 @@ fn visits(report: &AttendanceReport, header: &Header<'_>) -> String {
     lines.join("\n")
 }
 
-fn stay(report: &RetentionReport, header: &Header<'_>) -> String {
-    let (now, then) = (&report.total, &report.before.sum);
+fn stay([now, then]: &[RetentionSum; 2], header: &Header<'_>) -> String {
     let count = |english, spanish, now: u32, before: u32| {
         let name = header.say(english, spanish);
         line(&name, &now.to_string(), &before.to_string(), header)
@@ -156,18 +179,31 @@ fn stay(report: &RetentionReport, header: &Header<'_>) -> String {
     lines.join("\n")
 }
 
-fn money((report, currency): &(SalesReport, Currency), header: &Header<'_>) -> String {
+fn money(money: &Money, header: &Header<'_>) -> String {
+    let title = header.say(
+        "Sales, without tax and tips",
+        "Ventas, sin impuestos ni propinas",
+    );
+    let Money::Sums {
+        report,
+        currency,
+        is_of_fewer,
+    } = money
+    else {
+        let why = header.say(
+            "Your studios have different currencies, so there is no sum. Choose one studio for this email under Reports.",
+            "Tus estudios tienen monedas distintas, así que no hay una suma. Elige un estudio para este correo en Informes.",
+        );
+        return format!("{title}\n{why}");
+    };
     let (now, then) = (&report.total, &report.before.sum);
     let amount = |english, spanish, of: fn(&SalesSum) -> Cents| {
         let name = header.say(english, spanish);
         let [now, then] = [now, then].map(|sum| price(of(sum), *currency));
         line(&name, &now, &then, header)
     };
-    let lines = [
-        header.say(
-            "Sales, without tax and tips",
-            "Ventas, sin impuestos ni propinas",
-        ),
+    let mut lines = vec![
+        title,
         amount("Sold", "Vendido", |sum| sum.sold),
         amount("Paid back", "Devuelto", |sum| sum.refunded),
         amount("Gift cards sold", "Tarjetas de regalo vendidas", |sum| {
@@ -179,6 +215,12 @@ fn money((report, currency): &(SalesReport, Currency), header: &Header<'_>) -> S
             |sum| sum.visits_worth,
         ),
     ];
+    if *is_of_fewer {
+        lines.push(header.say(
+            "Only of the studios whose money you may see.",
+            "Solo de los estudios cuyo dinero puedes ver.",
+        ));
+    }
     lines.join("\n")
 }
 

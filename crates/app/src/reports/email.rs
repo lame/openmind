@@ -45,7 +45,8 @@ fn morning_after(last: Date, zone: &Zone) -> Option<Timestamp> {
 
 /// Plans one email for each who wants one and whose week or month is over.
 pub fn plan(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
-    for row in repos.report_emails().all()? {
+    // Each is counted on its own, so they come a minute after one another and bookings never wait long.
+    for (place, row) in (0..60).cycle().zip(repos.report_emails().all()?) {
         let zone = clock(row.studio.as_ref(), repos)?;
         let last = last_day(row.every, &zone, ask.now).filter(|last| *last > row.sent_until);
         let Some((last, at)) = last.and_then(|last| Some((last, morning_after(last, &zone)?)))
@@ -61,7 +62,7 @@ pub fn plan(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
                 until: last,
             },
             merchant: None,
-            run_after: at,
+            run_after: after(at, SignedDuration::from_mins(place)),
             give_up_at: after(at.max(ask.now), HELPS_FOR),
         };
         repos.effects().add(&effect, ask.now)?;

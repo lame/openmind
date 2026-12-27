@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -30,40 +30,55 @@ function Choose({ wish, studios }: { wish: Wish; studios: readonly OneStudio[] }
   const texts = useMessages().reportsPage;
   const acting = useAct('/api/v1/me/report-email/set');
   const [chosen, setChosen] = useState(wish);
-  const choose = (next: Wish) => {
+  const [refusals, setRefusals] = useState(0);
+  const fields = useRef<HTMLDivElement>(null);
+  // The fields were drawn anew, and the keyboard was in one of them.
+  useEffect(() => {
+    if (refusals > 0) {
+      fields.current?.querySelector('select')?.focus();
+    }
+  }, [refusals]);
+  const choose = async (next: Wish) => {
     setChosen(next);
-    void acting.act(next);
+    const { type } = await acting.act(next);
+    if (type !== 'ok') {
+      // It is still as it was, so it must not look saved.
+      setChosen(chosen);
+      setRefusals((before) => before + 1);
+    }
   };
   return (
     <>
-      <Row>
-        <Select
-          name="every"
-          label={texts.howOften}
-          value={chosen.every ?? ''}
-          choices={[
-            ['', texts.everyNever],
-            ...EVERY.map((one) => [one, texts.every[one]] as const),
-          ]}
-          onPick={(picked) => {
-            choose({ ...chosen, every: EVERY.find((one) => one === picked) ?? null });
-          }}
-        />
-        {studios.length > 1 && chosen.every !== null && (
+      <div ref={fields}>
+        <Row key={refusals}>
           <Select
-            name="email_studio"
-            label={texts.emailStudio}
-            value={chosen.studio_id ?? ''}
+            name="every"
+            label={texts.howOften}
+            value={chosen.every ?? ''}
             choices={[
-              ['', texts.allStudios],
-              ...studios.map(({ studio_id, name }) => [studio_id, name] as const),
+              ['', texts.everyNever],
+              ...EVERY.map((one) => [one, texts.every[one]] as const),
             ]}
-            onPick={(studio) => {
-              choose({ ...chosen, studio_id: studio === '' ? null : studio });
+            onPick={(picked) => {
+              void choose({ ...chosen, every: EVERY.find((one) => one === picked) ?? null });
             }}
           />
-        )}
-      </Row>
+          {studios.length > 1 && chosen.every !== null && (
+            <Select
+              name="email_studio"
+              label={texts.emailStudio}
+              value={chosen.studio_id ?? ''}
+              choices={[
+                ['', texts.allStudios],
+                ...studios.map(({ studio_id, name }) => [studio_id, name] as const),
+              ]}
+              onPick={(studio) => {
+                void choose({ ...chosen, studio_id: studio === '' ? null : studio });
+              }}
+            />
+          )}
+        </Row>
+      </div>
       <Failed failure={acting.failure} />
     </>
   );

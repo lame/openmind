@@ -72,6 +72,7 @@ export function readReportsPlace(search: Record<string, unknown>): ReportsPlace 
     const value = text(name);
     return value !== undefined && isDay(value) ? value : undefined;
   };
+  const orders = SALES_BEHIND.find((one) => one === search['orders']);
   // An address can have "30" as a number.
   const period = String(search['period']);
   return tidy({
@@ -83,8 +84,9 @@ export function readReportsPlace(search: Record<string, unknown>): ReportsPlace 
     who: BEHIND.find((one) => one === search['who']),
     service: text('service'),
     instructor: text('instructor'),
-    orders: SALES_BEHIND.find((one) => one === search['orders']),
-    product: text('product'),
+    orders,
+    // A tip is for the whole order.
+    product: orders === 'tips' ? undefined : text('product'),
   });
 }
 

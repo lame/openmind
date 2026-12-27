@@ -34,6 +34,7 @@ export const problems = both<Texts>(
     already_there: 'It is there already. Remove it first.',
     unknown_program:
       'This program does not say who it is, or wants to send you somewhere it did not name.',
+    two_currencies: 'These studios have different currencies, so there is no sum. Choose one.',
     last_owner: 'Someone has to stay the owner.',
     wrong_moment: 'That does not fit any more, because it has moved on since.',
     post_not_ready: 'The network would not take this post yet.',
@@ -106,6 +107,7 @@ export const problems = both<Texts>(
     use_email_code: 'Esta vez entra con un código por correo.',
     already_there: 'Ya está ahí. Primero quítalo.',
     unknown_program: 'Este programa no dice quién es, o quiere enviarte a un lugar que no nombró.',
+    two_currencies: 'Estos estudios tienen monedas distintas, así que no hay una suma. Elige uno.',
     last_owner: 'Alguien tiene que seguir siendo la persona dueña.',
     wrong_moment: 'Eso ya no corresponde, porque algo cambió desde entonces.',
     post_not_ready: 'La red todavía no aceptaría esta publicación.',

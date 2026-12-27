@@ -1,5 +1,7 @@
 //! The money of the year, for a second count.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use openmind_contract::reports::{GetSalesReport, ListReportSales, ReportSales, SalesReport};
 use openmind_core::id::{Order, OrderLine, Payment, Product, Refund};
@@ -34,6 +36,7 @@ pub struct Sale {
     lines: Vec<Bought>,
     tip: i64,
     channel: &'static str,
+    state: &'static str,
 }
 
 fn moment((day, hour): (Date, i8)) -> Timestamp {
@@ -79,6 +82,7 @@ pub fn made_up_sales(dice: &mut Dice) -> Vec<Sale> {
             .collect(),
         tip: dice.pick([0, 0, 200]),
         channel: dice.pick(["desk", "web", "billing", "import"]),
+        state: dice.pick(["paid", "paid", "part_refunded", "void"]),
     });
     sales.collect()
 }
@@ -88,13 +92,14 @@ fn write_sale(tx: &impl Sql, number: u64, sale: &Sale) -> Result<(), DbFault> {
     tx.run(
         "INSERT INTO orders (order_id, number, merchant_id, studio_id, buyer_id, channel, state, currency,
            subtotal_cents, discount_cents, tax_cents, tip_cents, total_cents, created_at, paid_at, version)
-         VALUES (?, ?, 'mer_00000000010000000000000000', ?, ?, ?, 'paid', 'USD', 0, 0, ?, ?, 0, 0, ?, 1)",
+         VALUES (?, ?, 'mer_00000000010000000000000000', ?, ?, ?, ?, 'USD', 0, 0, ?, ?, 0, 0, ?, 1)",
         &[
             text(order.as_str()),
             i64::try_from(number).unwrap().into(),
             text(id::<openmind_core::id::Studio>(sale.studio).as_str()),
             text(numbered::<Person>(CLIENTS_FROM).as_str()),
             text(sale.channel),
+            text(sale.state),
             sale.lines.iter().map(|line| line.tax).sum::<i64>().into(),
             sale.tip.into(),
             moment(sale.when).as_millisecond().into(),
@@ -227,7 +232,7 @@ impl Money {
         let mut money = Self::default();
         let sales = year.sales.iter();
         for sale in sales.filter(|sale| studios.contains(&sale.studio)) {
-            if has(days, sale.when.0) && sale.channel != "import" {
+            if has(days, sale.when.0) && sale.channel != "import" && sale.state != "void" {
                 money.sells(sale);
             }
             money.pays_back(sale, days);
@@ -261,6 +266,40 @@ fn listed(office: &Office, number: &str, days: &str) -> i64 {
     }
 }
 
+/// What the visits to each instructor's sessions were worth.
+fn by_instructor(year: &Year, studios: &[u8], days: Days) -> BTreeMap<String, i64> {
+    let mut worths = BTreeMap::new();
+    for (number, pack) in (1_u64..).zip(&year.packs) {
+        for lesson in pack.used.iter().map(|(lesson, _)| &year.lessons[*lesson]) {
+            let is_asked = studios.contains(&lesson.studio) && has(days, lesson.day);
+            if let Some(who) = lesson.instructor.filter(|_| is_asked) {
+                let who = id::<Person>(who).to_string();
+                add(worths.entry(who).or_default(), worth(number));
+            }
+        }
+    }
+    worths.retain(|_, worth| *worth != 0);
+    worths
+}
+
+/// How many of each product, and what was taken off their price.
+fn by_product(year: &Year, studios: &[u8], days: Days) -> BTreeMap<String, (i64, i64)> {
+    let mut found = BTreeMap::new();
+    let sales = year.sales.iter().filter(|sale| {
+        let counts = sale.channel != "import" && sale.state != "void";
+        counts && studios.contains(&sale.studio) && has(days, sale.when.0)
+    });
+    for line in sales.flat_map(|sale| &sale.lines) {
+        let of: &mut (i64, i64) = found
+            .entry(id::<Product>(line.product).to_string())
+            .or_default();
+        add(&mut of.0, line.count);
+        add(&mut of.1, line.discount);
+    }
+    found.remove(id::<Product>(GIFT).as_str());
+    found
+}
+
 fn all(amounts: impl Iterator<Item = Cents>) -> i64 {
     amounts.map(Cents::get).sum()
 }
@@ -291,6 +330,21 @@ pub fn check_sales(year: &Year, office: &Office, studios: &[u8], days: Days) {
     assert_eq!(
         all(shown.by_service.iter().map(|line| line.worth)),
         expected.worth
+    );
+    let shown_by = shown.by_instructor.iter();
+    let shown_by = shown_by.map(|line| (line.id.clone(), line.worth.get()));
+    assert_eq!(
+        shown_by.collect::<BTreeMap<_, _>>(),
+        by_instructor(year, studios, days)
+    );
+    let sold = lines.iter().filter(|line| line.count > 0);
+    let sold = sold.map(|line| {
+        let of = (i64::from(line.count), line.discounts.get());
+        (line.product_id.to_string(), of)
+    });
+    assert_eq!(
+        sold.collect::<BTreeMap<_, _>>(),
+        by_product(year, studios, days)
     );
     for (number, expected) in [
         ("sold", expected.sold),

@@ -92,22 +92,25 @@ function Products({ report, around }: { report: Sales; around: Around }) {
   return (
     <Table
       heads={[texts.product, texts.howMany, texts.names.sold, texts.names.refunded]}
-      rows={report.by_product.map(({ product_id: product, name, ...line }) => ({
-        id: product,
-        cells: [
-          name,
-          count(line.count),
-          <Link
-            key="sold"
-            to="/reports"
-            search={tidy({ ...around.place, orders: 'sold', product })}
-            aria-label={`${money(line.sold)}. ${texts.moreOf(texts.orders.sold, name)}`}
-          >
-            {money(line.sold)}
-          </Link>,
-          money(line.refunded),
-        ],
-      }))}
+      rows={report.by_product.map((line) => {
+        const amount = (orders: 'sold' | 'refunded') =>
+          line[orders] === 0 ? (
+            money(0)
+          ) : (
+            <Link
+              key={orders}
+              to="/reports"
+              search={tidy({ ...around.place, orders, product: line.product_id })}
+              aria-label={`${money(line[orders])}. ${texts.moreOf(texts.orders[orders], line.name)}`}
+            >
+              {money(line[orders])}
+            </Link>
+          );
+        return {
+          id: line.product_id,
+          cells: [line.name, count(line.count), amount('sold'), amount('refunded')],
+        };
+      })}
     />
   );
 }

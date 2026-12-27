@@ -16,7 +16,7 @@ import { InstructorsReport } from './instructors.tsx';
 import { Orders } from './orders.tsx';
 import { People } from './people.tsx';
 import { PeriodChoice } from './period.tsx';
-import { daysOf, type ReportsPlace, tidy, VIEWS } from './place.ts';
+import { daysOf, type ReportsPlace, tidy, type View, VIEWS } from './place.ts';
 import { SalesReport } from './sales.tsx';
 import { StayReport } from './stay.tsx';
 
@@ -25,26 +25,18 @@ interface Facts {
   readonly onGo: (place: ReportsPlace) => void;
 }
 
-function titleOf({ who, orders, view }: ReportsPlace, texts: Messages['reportsPage']): string {
+function titleOf(around: Around, texts: Messages['reportsPage']): string {
+  const { who, orders } = around.place;
   if (who !== undefined) {
     return texts.who[who];
   }
-  return orders === undefined ? texts.views[view ?? 'attendance'] : texts.orders[orders];
+  return orders === undefined ? texts.views[viewOf(around)] : texts.orders[orders];
 }
 
 /** How the studios are doing. */
 export function ReportsPage({ place, onGo }: Facts) {
   const texts = useMessages().reportsPage;
   const me = useMe();
-  const part = titleOf(place, texts);
-  // Among many open tabs, this one can be told from the others.
-  useEffect(() => {
-    const before = document.title;
-    document.title = `${part} · ${texts.title}`;
-    return () => {
-      document.title = before;
-    };
-  }, [part, texts.title]);
   return (
     <Page title={texts.title} wide>
       <Shown reading={useRead('/api/v1/places')}>
@@ -64,6 +56,23 @@ export function ReportsPage({ place, onGo }: Facts) {
   );
 }
 
+/** Among many open tabs, this one can be told from the others. */
+function useTitle(part: string) {
+  const { title } = useMessages().reportsPage;
+  useEffect(() => {
+    const before = document.title;
+    document.title = `${part} · ${title}`;
+    return () => {
+      document.title = before;
+    };
+  }, [part, title]);
+}
+
+/** Without the money, whoever may not see it gets the first one. */
+const viewsFor = ({ seesMoney }: Around) => VIEWS.filter((one) => one !== 'sales' || seesMoney);
+const viewOf = (around: Around): View =>
+  viewsFor(around).find((one) => one === around.place.view) ?? 'attendance';
+
 function OfStudios({ studios, place, onGo }: Facts & { studios: readonly OneStudio[] }) {
   const texts = useMessages().reportsPage;
   const me = useMe();
@@ -81,6 +90,7 @@ function OfStudios({ studios, place, onGo }: Facts & { studios: readonly OneStud
     seesMoney: can(me, 'money.view', chosen),
     missesMoney: misses('money.view'),
   };
+  useTitle(titleOf(around, texts));
   const report = useRef<HTMLDivElement>(null);
   const list = place.who ?? place.orders;
   const listed = useRef(list);
@@ -133,12 +143,11 @@ function OfStudios({ studios, place, onGo }: Facts & { studios: readonly OneStud
 function Report({ around }: { around: Around }) {
   const texts = useMessages().reportsPage;
   const { place } = around;
-  const views = VIEWS.filter((one) => one !== 'sales' || around.seesMoney);
-  const view = views.find((one) => one === place.view) ?? 'attendance';
+  const view = viewOf(around);
   return (
     <>
       <Tabs label={texts.which}>
-        {views.map((one) => {
+        {viewsFor(around).map((one) => {
           const current = one === view ? 'page' : undefined;
           return (
             <Link

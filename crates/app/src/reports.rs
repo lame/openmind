@@ -96,6 +96,11 @@ impl Wanted {
         }
     }
 
+    /// Whether the other is about more studios.
+    pub(crate) fn has_fewer_studios_than(&self, other: &Self) -> bool {
+        self.studios.len() < other.studios.len()
+    }
+
     /// The days to hold these against.
     fn before(&self) -> Result<Days, Stop> {
         let before = self.days.before();

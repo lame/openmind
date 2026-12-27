@@ -1,7 +1,7 @@
 //! What was sold, what went back, and what the visits to each instructor's sessions were worth.
 
 use jiff::civil::Date;
-use openmind_contract::problem::FieldCode;
+use openmind_contract::problem::ProblemCode;
 use openmind_contract::reports::{
     GetSalesReport, ListReportSales, ReportSale, ReportSales, SalesBefore, SalesReport, SalesSum,
     SoldOf, WorthOf,
@@ -66,7 +66,7 @@ fn currency(wanted: &Wanted, repos: &dyn Repos) -> Result<String, Stop> {
     let first = currencies.first().copied();
     match first.filter(|first| currencies.iter().all(|one| one == first)) {
         Some(currency) => Ok(currency.to_string()),
-        None => Err(Refusal::fields(&[("studio_id", FieldCode::WrongForm)]).into()),
+        None => Err(ProblemCode::TwoCurrencies.into()),
     }
 }
 

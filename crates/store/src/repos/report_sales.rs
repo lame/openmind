@@ -59,17 +59,25 @@ const SOLD: &str = concat!(
 );
 
 /// `?1` are the studios, `?2` to `?3` the days, and `?4` is now. A visit that a pass got back is
-/// worth nothing: its value was taken back too.
+/// worth nothing: its value was taken back too. What is paid after a deposit gives no pass, so it is
+/// added from its own order.
 const WORTH: &str = "
-    SELECT s.service_id, (SELECT t.person_id FROM session_staff AS t
-        WHERE t.session_id = s.session_id AND t.duty = 'lead') AS instructor_id,
-      sum(u.value_cents) AS worth_cents
-    FROM sessions AS s JOIN bookings AS b USING (session_id)
-      JOIN entitlement_uses AS u USING (booking_id)
-    WHERE s.studio_id IN (SELECT value FROM json_each(?1)) AND s.local_on BETWEEN ?2 AND ?3
-      AND s.ends_at <= ?4
-    GROUP BY s.service_id, instructor_id HAVING worth_cents <> 0
-    ORDER BY s.service_id, instructor_id";
+    WITH over AS MATERIALIZED (
+      SELECT session_id, service_id, appointment_option_id IS NOT NULL AS is_private FROM sessions
+      WHERE studio_id IN (SELECT value FROM json_each(?1)) AND local_on BETWEEN ?2 AND ?3
+        AND ends_at <= ?4),
+    worth AS (
+      SELECT over.session_id, over.service_id, u.value_cents AS cents
+      FROM over JOIN bookings USING (session_id) JOIN entitlement_uses AS u USING (booking_id)
+      UNION ALL SELECT over.session_id, over.service_id, l.total_cents - l.tax_cents
+      FROM over JOIN bookings USING (session_id) JOIN booking_orders AS r USING (booking_id)
+        JOIN orders AS o USING (order_id) JOIN order_lines AS l USING (order_id)
+      WHERE over.is_private AND r.part = 'rest' AND o.paid_at IS NOT NULL AND o.state <> 'void')
+    SELECT service_id, (SELECT t.person_id FROM session_staff AS t
+        WHERE t.session_id = worth.session_id AND t.duty = 'lead') AS instructor_id,
+      sum(cents) AS worth_cents
+    FROM worth GROUP BY service_id, instructor_id HAVING worth_cents <> 0
+    ORDER BY service_id, instructor_id";
 
 /// One page of orders, from a statement with an amount for each. `?2` is the product, `?3` the number
 /// of the last order of the page before, and `?4` how many.

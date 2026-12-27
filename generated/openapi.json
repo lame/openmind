@@ -16504,6 +16504,11 @@
             "type": "string"
           },
           {
+            "const": "two_currencies",
+            "description": "The studios have different currencies, so their amounts have no sum. Ask about one of them.",
+            "type": "string"
+          },
+          {
             "const": "needs_review",
             "description": "A colleague who may has to look at it first.",
             "type": "string"
