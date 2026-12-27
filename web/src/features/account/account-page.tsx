@@ -36,7 +36,7 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Name me={me} />
             <News />
             <Password me={me} />
-            <Passkeys onCodes={setCodes} />
+            <Passkeys me={me} onCodes={setCodes} />
             <Authenticator me={me} onCodes={setCodes} />
             <Recovery me={me} codes={codes} onCodes={setCodes} />
             <Programs me={me} />

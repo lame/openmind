@@ -115,6 +115,8 @@ What every screen gets from the shared parts, so none has to do it itself:
 - **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
 - **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
 - **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`.
+- **`Links`,** and `Tabs` made from it, fold into one button where they would fill too many lines: more than two for the menu, more than three for tabs. It measures that, so no width is written down anywhere. A page with many tabs passes `open`, which the button then says.
+- **A field for a password** has a button that shows what was typed.
 - **When what has the focus leaves the screen,** `app/focus.ts` moves it to what was around it. A step that starts with a field may still go there itself, as sign-in does.
 
 ## Speed targets
@@ -124,6 +126,7 @@ First schedule view 1.8 s or less, JavaScript for a client page 170 KB or less c
 What keeps the first load light:
 
 - **Texts are loaded in one language, and those of the staff apart.** `i18n/client.ts` has what everyone reads, and `i18n/staff.ts` what only the staff do. A new page puts its texts in one of them. `useMessages()` stays the same: it waits where a text is not there yet. `web/one-language.ts` leaves the other language out when the app is built.
+- **A file that does not come is asked for once.** `ui/not-loaded.tsx` says so in both languages and offers to try again, which starts the page anew. That is also what someone sees whose page is from before a release.
 - **What each page asks for first is asked for with the program** (`web/index.html`), and the week of the start page before its screen is there (`app/read-early.ts`).
 - **`tools/gates/page-weight.test.ts`** builds the app and fails when the first load of the app or of the payment box is over 150 KB with Brotli.
 

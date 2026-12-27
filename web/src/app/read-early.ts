@@ -17,7 +17,7 @@ interface Around {
 /**
  * Asks for the week of the start page as soon as the program runs. The page itself would ask only
  * after its texts are there and each thing before it was shown, which a slow phone feels. What was
- * asked here waits for the page, and a failure is asked again there.
+ * asked here waits for the page. What failed is asked again there, unless the page is waiting for it already.
  */
 export async function readStartEarly({ api, queries, history, platform }: Around): Promise<void> {
   const { pathname, search } = history.location;

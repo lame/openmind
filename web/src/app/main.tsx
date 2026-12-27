@@ -2,9 +2,9 @@ import { createBrowserHistory } from '@tanstack/react-router';
 import { createRoot } from 'react-dom/client';
 import { loadTexts, pickLanguage } from '../i18n/messages.ts';
 import { browser } from '../platform/browser.ts';
+import { NotLoaded } from '../ui/not-loaded.tsx';
 import '../ui/tokens.css';
 import { App } from './app.tsx';
-import { NotLoaded } from './not-loaded.tsx';
 
 const place = document.getElementById('app');
 if (place === null) {

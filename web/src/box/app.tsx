@@ -3,7 +3,8 @@ import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { connect } from '../api/client.ts';
 import { ApiProvider } from '../api/context.ts';
 import { LanguageProvider, useMessages } from '../i18n/context.ts';
-import { type AppLanguage, pickLanguage } from '../i18n/messages.ts';
+import { type AppLanguage, loadTexts, pickLanguage } from '../i18n/messages.ts';
+import { Guard, NotLoaded } from '../ui/not-loaded.tsx';
 import { WordsProvider } from '../ui/words.ts';
 import type { BoxStripe } from '../platform/box-form.ts';
 import { PayBox } from './box.tsx';
@@ -78,19 +79,30 @@ export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Su
     <QueryClientProvider client={queries}>
       <ApiProvider value={api}>
         <LanguageProvider value={spoken}>
-          <Suspense fallback={null}>
-            <Worded>
-              <main className={style['box']}>
-                <PayBox
-                  page={page}
-                  look={look}
-                  stripe={stripe}
-                  time={now}
-                  outside={`${window.location.origin}/pay/box#${ticket}`}
-                />
-              </main>
-            </Worded>
-          </Suspense>
+          <Guard
+            key={spoken}
+            instead={(again) => (
+              <NotLoaded
+                onAgain={() => {
+                  void loadTexts(spoken).then(again, again);
+                }}
+              />
+            )}
+          >
+            <Suspense fallback={null}>
+              <Worded>
+                <main className={style['box']}>
+                  <PayBox
+                    page={page}
+                    look={look}
+                    stripe={stripe}
+                    time={now}
+                    outside={`${window.location.origin}/pay/box#${ticket}`}
+                  />
+                </main>
+              </Worded>
+            </Suspense>
+          </Guard>
         </LanguageProvider>
       </ApiProvider>
     </QueryClientProvider>

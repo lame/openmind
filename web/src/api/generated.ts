@@ -12953,6 +12953,8 @@ export interface components {
         };
         readonly Passkeys: {
             readonly items: readonly components["schemas"]["PasskeyInfo"][];
+            /** @description The host they belong to: the "relying party id". */
+            readonly site: string;
         };
         readonly PasskeySignInStarted: {
             readonly challenge_id: string;

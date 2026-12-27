@@ -32,7 +32,7 @@ export function MarketingPage({ children }: { children?: ReactNode }) {
   const open = PARTS.find(({ to }) => to === pathname);
   return (
     <Page title={texts.title} part={open && texts[open.name]} wide>
-      <Tabs label={texts.title}>
+      <Tabs label={texts.title} open={open && texts[open.name]}>
         {PARTS.map(({ to, name }) => (
           <Link key={to} to={to} activeOptions={{ exact: true, includeSearch: false }}>
             {texts[name]}

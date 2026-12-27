@@ -15507,9 +15507,14 @@
               "$ref": "#/components/schemas/PasskeyInfo"
             },
             "type": "array"
+          },
+          "site": {
+            "description": "The host they belong to: the \"relying party id\".",
+            "type": "string"
           }
         },
         "required": [
+          "site",
           "items"
         ],
         "type": "object"

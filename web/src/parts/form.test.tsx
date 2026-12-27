@@ -43,7 +43,7 @@ function Fields({ from }: { from: string }) {
 
 const show = (from: string) =>
   render(
-    <WordsProvider value={{ needed: '* Needed', typed: '', keepOn: '', closeAnyway: '' }}>
+    <WordsProvider value={{ needed: '* Needed', typed: '', keepOn: '', closeAnyway: '', show: '' }}>
       <Form
         acting={{ busy: false, failure: undefined }}
         submit="Send"

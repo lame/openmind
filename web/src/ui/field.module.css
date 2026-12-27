@@ -69,6 +69,40 @@
   font-size: max(1rem, 16px);
 }
 
+.show {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.show::before {
+  content: "☐ ";
+}
+
+.show[aria-pressed="true"]::before {
+  content: "☑ ";
+}
+
+@supports (content: "*" / "") {
+  .show::before {
+    content: "☐ " / "";
+  }
+
+  .show[aria-pressed="true"]::before {
+    content: "☑ " / "";
+  }
+}
+
+.show:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .input:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 1px;

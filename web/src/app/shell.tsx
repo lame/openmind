@@ -7,6 +7,8 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
 import { can, canFor, useMe } from '../parts/me.ts';
+import { Links } from '../ui/links.tsx';
+import { Guard } from '../ui/not-loaded.tsx';
 import { AroundPagesProvider } from '../ui/page.tsx';
 import { WordsProvider } from '../ui/words.ts';
 import { useArrival } from './arrival.ts';
@@ -99,10 +101,13 @@ function Menu() {
   const isHere = ['/', '/sign-in', '/sign-in/return'].includes(pathname);
   return (
     <>
-      <Suspense fallback={null}>
-        {(me?.permissions.length ?? 0) > 0 && <StaffMenu />}
-        {me != null && <ToDecide />}
-      </Suspense>
+      {/* Without the texts of the staff, the links of everyone still stand. */}
+      <Guard instead={() => null}>
+        <Suspense fallback={null}>
+          {(me?.permissions.length ?? 0) > 0 && <StaffMenu />}
+          {me != null && <ToDecide />}
+        </Suspense>
+      </Guard>
       {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       <Link to="/prices">{messages.shopPage.title}</Link>
       {me === null && (
@@ -155,12 +160,19 @@ export function Shell() {
             {instance !== undefined && (
               <>
                 <SkipMenu />
-                <nav className={style['bar']} aria-label={messages.menu}>
-                  <Link to="/" className={style['home']}>
-                    {instance.name}
-                  </Link>
+                <Links
+                  label={messages.menu}
+                  folded={messages.menuButton}
+                  look={style['bar']}
+                  most={2}
+                  first={
+                    <Link to="/" className={style['home']}>
+                      {instance.name}
+                    </Link>
+                  }
+                >
                   <Menu />
-                </nav>
+                </Links>
               </>
             )}
             {isOld && <p role="status">{messages.outOfDate}</p>}

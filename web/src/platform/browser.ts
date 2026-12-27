@@ -20,17 +20,73 @@ async function asked(credential: Promise<Credential | null>): Promise<PublicKeyC
   }
 }
 
+const wanted = (ask: Schemas['PasskeyAsk']): PublicKeyCredentialRequestOptions => ({
+  challenge: toBytes(ask.challenge),
+  rpId: ask.site,
+  allowCredentials: known(ask.credential_ids),
+  userVerification: 'required',
+});
+
+/** A browser has one question for a passkey at a time. So an offer ends when something else asks. */
+let offered = new AbortController();
+function endOffer(): AbortController {
+  offered.abort();
+  offered = new AbortController();
+  return offered;
+}
+
 async function use(ask: Schemas['PasskeyAsk']): Promise<Schemas['PasskeyProof'] | null> {
-  const given = await asked(
-    navigator.credentials.get({
-      publicKey: {
-        challenge: toBytes(ask.challenge),
-        rpId: ask.site,
-        allowCredentials: known(ask.credential_ids),
-        userVerification: 'required',
-      },
-    }),
-  );
+  endOffer();
+  return proofOf(await asked(navigator.credentials.get({ publicKey: wanted(ask) })));
+}
+
+async function canOffer(): Promise<boolean> {
+  try {
+    return (
+      'PublicKeyCredential' in window &&
+      'isConditionalMediationAvailable' in PublicKeyCredential &&
+      (await PublicKeyCredential.isConditionalMediationAvailable())
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function offer(
+  ask: Schemas['PasskeyAsk'],
+  until: AbortSignal,
+): Promise<Schemas['PasskeyProof'] | null> {
+  const own = endOffer();
+  const end = () => {
+    own.abort();
+  };
+  until.addEventListener('abort', end);
+  const given = navigator.credentials.get({
+    publicKey: wanted(ask),
+    mediation: 'conditional',
+    signal: own.signal,
+  });
+  const passkey = await asked(given);
+  until.removeEventListener('abort', end);
+  return proofOf(passkey);
+}
+
+async function tellKept(site: string, personId: string, ids: readonly string[]): Promise<void> {
+  if (!('PublicKeyCredential' in window && 'signalAllAcceptedCredentials' in PublicKeyCredential)) {
+    return;
+  }
+  try {
+    await PublicKeyCredential.signalAllAcceptedCredentials({
+      rpId: site,
+      userId: toText(new TextEncoder().encode(personId).buffer),
+      allAcceptedCredentialIds: [...ids],
+    });
+  } catch {
+    // It only keeps the list of the device tidy. A removed passkey opens nothing in any case.
+  }
+}
+
+function proofOf(given: PublicKeyCredential | null): Schemas['PasskeyProof'] | null {
   if (!(given?.response instanceof AuthenticatorAssertionResponse)) {
     return null;
   }
@@ -43,6 +99,7 @@ async function use(ask: Schemas['PasskeyAsk']): Promise<Schemas['PasskeyProof'] 
 }
 
 async function make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | null> {
+  endOffer();
   const given = await asked(
     navigator.credentials.create({
       publicKey: {
@@ -108,7 +165,7 @@ const kept: Kept = {
 export const browser: Platform = {
   copy,
   cardForm,
-  passkeys: { works: 'PublicKeyCredential' in window, use, make },
+  passkeys: { works: 'PublicKeyCredential' in window, use, make, canOffer, offer, tellKept },
   kept,
   origin: window.location.origin,
   leave: (address) => {

@@ -31,6 +31,7 @@ import { useMessages } from '../i18n/context.ts';
 import type { AskedSite } from '../features/settings/website-settings.tsx';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
+import { NotLoaded } from '../ui/not-loaded.tsx';
 import { Page } from '../ui/page.tsx';
 import { Shell } from './shell.tsx';
 
@@ -919,6 +920,14 @@ export const makeRouter = (history: RouterHistory) =>
   createRouter({
     routeTree,
     history,
+    // Such as after a release, when a file of the last one is gone. A new start finds the new ones.
+    defaultErrorComponent: () => (
+      <NotLoaded
+        onAgain={() => {
+          window.location.reload();
+        }}
+      />
+    ),
     // Codes and secrets stand in addresses as they are, never as JSON.
     parseSearch: (search) => {
       const pairs = new URLSearchParams(search);

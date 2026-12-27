@@ -49,11 +49,17 @@ export async function readEarly<Path extends ReadPath>(
   path: Path,
   ...input: ReadInput<Path>
 ): Promise<Outcome<ReadAnswer<Path>>> {
-  return queries.query({
-    queryKey: [path, ...input],
+  const queryKey = [path, ...input];
+  const outcome = await queries.query({
+    queryKey,
     structuralSharing: false,
     queryFn: () => api.read(path, ...input),
   });
+  if (outcome.type !== 'ok') {
+    // The screen asks again itself. One that is there already shows why, and how to try again.
+    queries.removeQueries({ queryKey, exact: true, type: 'inactive' });
+  }
+  return outcome;
 }
 
 /** What was read before someone came in or went out. */

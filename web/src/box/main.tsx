@@ -14,7 +14,7 @@ if (place === null) {
 const ticket = window.location.hash.slice(1);
 window.history.replaceState(null, '', window.location.pathname);
 const language = pickLanguage(navigator.languages);
-// The box shows nothing before them.
+// The box shows nothing before them. If they do not come, it says so itself.
 loadTexts(language).catch(() => undefined);
 createRoot(place).render(
   <BoxApp

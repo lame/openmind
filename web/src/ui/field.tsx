@@ -84,6 +84,8 @@ export function Input({
   ...facts
 }: InputFacts) {
   const list = useId();
+  const words = useWords();
+  const [isShown, setIsShown] = useState(false);
   return (
     <Field facts={facts}>
       {(ids) => (
@@ -92,7 +94,8 @@ export function Input({
             {...ids}
             className={style['input']}
             name={facts.name}
-            type={type}
+            type={isShown ? 'text' : type}
+            {...(type === 'password' && { spellCheck: false, autoCapitalize: 'none' })}
             defaultValue={value}
             autoComplete={autoComplete}
             inputMode={inputMode}
@@ -105,6 +108,26 @@ export function Input({
               }
             }}
           />
+          {type === 'password' && (
+            <button
+              type="button"
+              className={style['show']}
+              aria-pressed={isShown}
+              onClick={({ currentTarget }) => {
+                setIsShown((before) => !before);
+                // Sent as a plain text, a browser would keep it among what it suggests.
+                currentTarget.form?.addEventListener(
+                  'submit',
+                  () => {
+                    setIsShown(false);
+                  },
+                  { once: true },
+                );
+              }}
+            >
+              {words.show}
+            </button>
+          )}
           {suggestions !== undefined && (
             <datalist id={list}>
               {suggestions.map((one) => (

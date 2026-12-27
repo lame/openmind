@@ -18,6 +18,7 @@ export const general = both(
     account: 'Your account',
     signIn: 'Sign in',
     menu: 'Main menu',
+    menuButton: 'Menu',
     notHere: 'There is nothing at this address.',
     toStart: 'Go to the start',
     toContent: 'Skip to the page',
@@ -26,6 +27,7 @@ export const general = both(
       typed: 'What you typed is not saved yet.',
       keepOn: 'Keep typing',
       closeAnyway: 'Close without saving',
+      show: 'Show what I typed',
     },
   },
   {
@@ -45,6 +47,7 @@ export const general = both(
     account: 'Tu cuenta',
     signIn: 'Entrar',
     menu: 'Menú principal',
+    menuButton: 'Menú',
     notHere: 'No hay nada en esta dirección.',
     toStart: 'Ir al inicio',
     toContent: 'Saltar a la página',
@@ -53,6 +56,7 @@ export const general = both(
       typed: 'Lo que escribiste todavía no se ha guardado.',
       keepOn: 'Seguir escribiendo',
       closeAnyway: 'Cerrar sin guardar',
+      show: 'Mostrar lo que escribí',
     },
   },
 );

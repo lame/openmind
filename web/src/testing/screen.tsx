@@ -50,12 +50,17 @@ export const ana: Schemas['Me'] = {
   strong: false,
 };
 
+export const noPasskeys: Platform['passkeys'] = {
+  works: false,
+  use: () => Promise.resolve(null),
+  make: () => Promise.resolve(null),
+  canOffer: () => Promise.resolve(false),
+  offer: () => Promise.resolve(null),
+  tellKept: () => Promise.resolve(),
+};
+
 const device: Platform = {
-  passkeys: {
-    works: false,
-    use: () => Promise.resolve(null),
-    make: () => Promise.resolve(null),
-  },
+  passkeys: noPasskeys,
   kept: keeper(),
   origin: 'https://studio.example',
   leave: () => undefined,
