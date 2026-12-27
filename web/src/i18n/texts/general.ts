@@ -18,6 +18,13 @@ export const general = both(
     menu: 'Main menu',
     notHere: 'There is nothing at this address.',
     toStart: 'Go to the start',
+    toContent: 'Skip to the page',
+    words: {
+      needed: '* Needed',
+      typed: 'What you typed is not saved yet.',
+      keepOn: 'Keep typing',
+      closeAnyway: 'Close without saving',
+    },
   },
   {
     loading: 'Un momento…',
@@ -36,5 +43,12 @@ export const general = both(
     menu: 'Menú principal',
     notHere: 'No hay nada en esta dirección.',
     toStart: 'Ir al inicio',
+    toContent: 'Saltar a la página',
+    words: {
+      needed: '* Necesario',
+      typed: 'Lo que escribiste todavía no se ha guardado.',
+      keepOn: 'Seguir escribiendo',
+      closeAnyway: 'Cerrar sin guardar',
+    },
   },
 );

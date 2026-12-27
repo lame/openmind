@@ -110,6 +110,13 @@ Public pages (schedule, class, course, instructor, video) get their title, descr
 - English and Spanish from the start. A missing text fails the type check. Dates and money use `Intl` with the studio's zone, and say the zone when it differs from the device's.
 - WCAG 2.2 AA is the target. Automatic checks run on every page test, and each milestone has a pass by keyboard and by screen reader.
 
+What every screen gets from the shared parts, so none has to do it itself:
+
+- **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
+- **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
+- **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`.
+- **When what has the focus leaves the screen,** `app/focus.ts` moves it to what was around it. A step that starts with a field may still go there itself, as sign-in does.
+
 ## Speed targets
 
 Measured in CI on a slowed-down phone profile: first schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.

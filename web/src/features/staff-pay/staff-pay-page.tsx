@@ -21,7 +21,7 @@ export function StaffPayPage({ place, onGo }: Facts) {
   const seesAll = can(useMe(), 'pay.view');
   const view = seesAll ? (place.view ?? 'period') : 'own';
   return (
-    <Page title={texts.title}>
+    <Page title={texts.title} part={seesAll ? texts.views[view] : undefined}>
       {seesAll && <Views place={place} view={view} />}
       {view === 'own' ? (
         <OwnPay />

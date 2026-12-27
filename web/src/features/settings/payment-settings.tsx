@@ -66,6 +66,7 @@ function Connect({ seller, label }: { seller: Seller; label: string }) {
         >
           <TextField
             name="secret_key"
+            required
             type="password"
             label={texts.secretKey}
             hint={texts.secretKeyHint}
@@ -73,6 +74,7 @@ function Connect({ seller, label }: { seller: Seller; label: string }) {
           />
           <TextField
             name="public_key"
+            required
             label={texts.publicKey}
             hint={texts.publicKeyHint}
             autoComplete="off"
