@@ -128,6 +128,48 @@ impl Origin {
     }
 }
 
+/// An address on the open net that this instance calls by itself. Whoever knows it can often do the
+/// same, so it is not printed. It has no `?`, and no port of its own.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CalledAddress(String);
+
+impl fmt::Debug for CalledAddress {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("CalledAddress(..)")
+    }
+}
+
+const LONGEST_ADDRESS: usize = 500;
+
+impl FromStr for CalledAddress {
+    type Err = NotAnOrigin;
+
+    fn from_str(text: &str) -> Result<Self, NotAnOrigin> {
+        let text = text.trim();
+        let rest = text
+            .strip_prefix("https://")
+            .ok_or(NotAnOrigin::WrongForm)?;
+        let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+        let is_plain = |byte: u8| byte.is_ascii_graphic() && !b"?#\\@".contains(&byte);
+        let fits = text.len() <= LONGEST_ADDRESS && host.len() <= LONGEST_HOST;
+        if !fits || !is_public(&host.to_ascii_lowercase()) || !path.bytes().all(is_plain) {
+            return Err(NotAnOrigin::WrongForm);
+        }
+        Ok(Self(text.to_owned()))
+    }
+}
+
+impl CalledAddress {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// What may be shown of it.
+    pub fn host(&self) -> &str {
+        host_of(&self.0).unwrap_or_default()
+    }
+}
+
 /// Where a whole address leads, as a browser says it. Only for comparing: it is not checked.
 pub fn origin_of(address: &str) -> Option<&str> {
     const START: &str = "https://";
@@ -211,6 +253,31 @@ mod tests {
             ("https://harbour.github.io", "https://harbour.github.io"),
         ] {
             assert_eq!(read(typed).as_deref(), Ok(expected), "{typed}");
+        }
+    }
+
+    #[test]
+    fn we_call_only_what_is_on_the_open_net() {
+        let good = "https://api.example.com/hooks/A1-b2";
+        let address: CalledAddress = format!(" {good} ").parse().unwrap();
+        assert_eq!(
+            (address.as_str(), address.host()),
+            (good, "api.example.com")
+        );
+        assert!(!format!("{address:?}").contains("hooks"));
+        for bad in [
+            "",
+            "http://api.example.com/hooks",
+            "https://10.0.0.1/hooks",
+            "https://localhost/hooks",
+            "https://build.internal/hooks",
+            "https://api.example.com:8080/hooks",
+            "https://ana@api.example.com/hooks",
+            "https://api.example.com/hooks?key=1",
+            "https://api.example.com/ho oks",
+            "https://api.example.com\\@evil.example/",
+        ] {
+            assert!(bad.parse::<CalledAddress>().is_err(), "{bad}");
         }
     }
 

@@ -9,6 +9,7 @@ use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::websites::CalledWebsites;
 use openmind_app::try_out::keep_mail;
 use openmind_core::contact::Email;
 use openmind_core::keys::RootKey;
@@ -128,6 +129,10 @@ pub fn outside_sign_in(env: &Env) -> OpenIdConnect {
 
 pub fn card_accounts(env: &Env) -> StripeAccounts {
     StripeAccounts::new(outside(env))
+}
+
+pub fn websites(env: &Env) -> CalledWebsites {
+    CalledWebsites::new(outside(env))
 }
 
 pub fn programs(env: &Env) -> DescribedPrograms {

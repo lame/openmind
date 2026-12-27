@@ -85,6 +85,7 @@ impl Desk {
             files: &MemoryFiles::default(),
             accounts: &no_cards(),
             entropy: &CountedBytes::default(),
+            websites: &SomeWebsites::default(),
         };
         run_due(outside).now_or_never().unwrap().unwrap()
     }

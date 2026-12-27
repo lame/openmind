@@ -451,6 +451,7 @@ agents: never
   remove_site *
   create_site_key *
   end_site_key *
+  set_site_build *
   create_role
   change_role *
   archive_role *

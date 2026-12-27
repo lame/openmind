@@ -1,6 +1,10 @@
 //! The studio's own websites. A page may only do something for a visitor if its address stands
 //! here, and only a person can write it down.
 
+pub mod builds;
+
+use std::collections::BTreeMap;
+
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
@@ -136,8 +140,18 @@ impl Query for ListSites {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Sites, Stop> {
         let sites = repos.sites().list()?.into_iter();
         let keys = keys_to_show(repos, ask)?;
+        let mut builds: BTreeMap<_, _> = repos
+            .sites()
+            .builds()?
+            .into_iter()
+            .map(|build| (build.site.clone(), builds::told(build)))
+            .collect();
+        let items = sites.map(|site| SiteInfo {
+            build: builds.remove(&site.id),
+            ..info(site, &keys, ask)
+        });
         Ok(Sites {
-            items: sites.map(|site| info(site, &keys, ask)).collect(),
+            items: items.collect(),
         })
     }
 }
@@ -169,6 +183,7 @@ fn info(site: SiteRow, keys: &[SiteKeyRow], ask: &Ask<'_>) -> SiteInfo {
         returns: site.returns,
         allows: site.allows,
         keys,
+        build: None,
         version: site.version,
     }
 }
@@ -330,6 +345,7 @@ impl Command for RemoveSite {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let site = find(&self.site_id, repos)?.id;
         repos.sites().remove(&site, ask.now)?;
+        repos.sites().stop_build(&site)?;
         repos.site_sessions().end_elsewhere(&site, &[], ask.now)?;
         let event = DomainEvent::SiteRemoved { site };
         repos.events().add(&event, ask.actor, ask.now)?;

@@ -46,10 +46,12 @@ pub enum JobName {
     CheckBooks,
     /// Makes the changes to flags whose time has come.
     ChangeFlags,
+    /// Starts the build of websites when something changed that they show.
+    WatchForSites,
 }
 
 impl JobName {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -67,11 +69,12 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchForSites,
         Self::BackUp,
         Self::TryBackup,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 17] = [
+    pub const INSIDE: [Self; 18] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -89,6 +92,7 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchForSites,
     ];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }

@@ -16,6 +16,7 @@ use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
+use openmind_ports::websites::Websites;
 
 use crate::action::Secrets;
 use crate::card_accounts;
@@ -24,6 +25,7 @@ use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
 use crate::saved_cards;
+use crate::sites::builds;
 use crate::telling::{self, sending};
 use crate::words;
 
@@ -47,6 +49,7 @@ pub struct Outside<'a> {
     pub files: &'a dyn Files,
     pub accounts: &'a dyn PaymentAccounts,
     pub entropy: &'a dyn Entropy,
+    pub websites: &'a dyn Websites,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -217,7 +220,8 @@ fn write(
         | Effect::FollowRefund { .. }
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
-        | Effect::RemoveCard(_) => Ok(None),
+        | Effect::RemoveCard(_)
+        | Effect::RebuildSite(_) => Ok(None),
     }
 }
 
@@ -243,6 +247,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
+        | Effect::RebuildSite(_)
         | Effect::SendCampaign { .. }
         | Effect::RemindToPost { .. } => false,
     }
@@ -281,6 +286,7 @@ async fn act_outside(
         }
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
+        Effect::RebuildSite(site) => builds::start(outside, site).await?,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendCardCode(_)

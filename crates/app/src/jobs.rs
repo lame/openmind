@@ -30,6 +30,7 @@ use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
+use crate::sites::builds;
 use crate::telling::reminders::plan_reminders;
 
 /// In one go, so a request never waits long for a job.
@@ -111,6 +112,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 }
                 JobName::CheckBooks => check_books(repos, ask)?,
                 JobName::ChangeFlags => plans::make_due(repos, ask)?,
+                JobName::WatchForSites => builds::watch(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.

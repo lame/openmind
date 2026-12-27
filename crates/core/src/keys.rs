@@ -74,6 +74,8 @@ pub enum Purpose {
     NetworkHash,
     /// Lets a saved card pay one order.
     CardCode,
+    /// Where the build of a website is started.
+    SiteBuild,
 }
 
 impl Purpose {
@@ -109,6 +111,7 @@ impl Purpose {
             Self::BoxTicket => "box ticket",
             Self::NetworkHash => "network hash",
             Self::CardCode => "card code",
+            Self::SiteBuild => "site build",
         }
     }
 }

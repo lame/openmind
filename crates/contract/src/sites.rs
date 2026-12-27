@@ -64,6 +64,38 @@ pub struct RemoveSite {
     pub site_id: Id<Site>,
 }
 
+/// For a website whose pages are built ahead, such as with Hugo or Astro.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetSiteBuild {
+    pub site_id: Id<Site>,
+    /// The address that starts the build, which the host of the website gives: a "deploy hook" or
+    /// "build hook". Whole, with `https`, without a `?`. Without it, no build is started any more.
+    #[schemars(with = "Option<String>")]
+    pub address: Option<Token>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum BuildState {
+    /// About to be started.
+    Waiting,
+    /// The host said yes. Whether the build went well is to be seen there.
+    Started,
+    /// The host said no, or nothing. It is tried again for an hour, and then with the next change.
+    Failed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SiteBuildInfo {
+    /// The address itself is not shown again.
+    pub host: String,
+    pub state: BuildState,
+    /// When it was last started, or tried.
+    #[schemars(with = "Option<String>")]
+    pub at: Option<Timestamp>,
+}
+
 /// For the website's own server, if it has one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -120,6 +152,8 @@ pub struct SiteInfo {
     pub allows: SiteAllows,
     /// Of its own server, also those that ran out within the last month.
     pub keys: Vec<SiteKeyInfo>,
+    /// `None`: nobody wants its build started.
+    pub build: Option<SiteBuildInfo>,
     pub version: u32,
 }
 

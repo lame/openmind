@@ -61,6 +61,21 @@ export const websites = both(
     keyUntil: (day: string) => `until ${day}`,
     endIt: 'End',
     endKey: (name: string) => `End the key "${name}"`,
+    build: 'Start its build',
+    buildOf: (name: string) => `Start the build of ${name}`,
+    buildWhy:
+      'Only for a website whose pages are built ahead, such as with Hugo or Astro. When a price, a class or a text changes, its build is started, every 10 minutes at most, and once a day.',
+    buildAt: 'Address that starts the build',
+    buildAtHint:
+      'The host of the website gives it, as a "deploy hook" or "build hook". Whoever knows it can start a build, so it is not shown here again.',
+    buildIs: {
+      waiting: (host: string) => `Its build is about to be started at ${host}.`,
+      started: (host: string, at: string) => `Its build was last started at ${host}, ${at}.`,
+      failed: (host: string, at: string) =>
+        `${host} did not start the build, ${at}. Set the address again to try once more.`,
+    },
+    stopBuild: 'No longer start it',
+    stopBuildOf: (name: string) => `No longer start the build of ${name}`,
     remove: 'Remove',
     removeThis: (name: string) => `Remove ${name}`,
     removes:
@@ -125,6 +140,21 @@ export const websites = both(
     keyUntil: (day) => `hasta el ${day}`,
     endIt: 'Terminar',
     endKey: (name) => `Terminar la clave "${name}"`,
+    build: 'Iniciar su compilación',
+    buildOf: (name) => `Iniciar la compilación de ${name}`,
+    buildWhy:
+      'Solo para un sitio web cuyas páginas se crean de antemano, por ejemplo con Hugo o Astro. Cuando cambia un precio, una clase o un texto, se inicia su compilación, como máximo cada 10 minutos, y una vez al día.',
+    buildAt: 'Dirección que inicia la compilación',
+    buildAtHint:
+      'La da quien aloja el sitio web, como "deploy hook" o "build hook". Quien la conoce puede iniciar una compilación, por eso no se vuelve a mostrar aquí.',
+    buildIs: {
+      waiting: (host) => `Su compilación está por iniciarse en ${host}.`,
+      started: (host, at) => `Su compilación se inició por última vez en ${host}, ${at}.`,
+      failed: (host, at) =>
+        `${host} no inició la compilación, ${at}. Pon la dirección otra vez para volver a intentarlo.`,
+    },
+    stopBuild: 'Dejar de iniciarla',
+    stopBuildOf: (name) => `Dejar de iniciar la compilación de ${name}`,
     remove: 'Quitar',
     removeThis: (name) => `Quitar ${name}`,
     removes:

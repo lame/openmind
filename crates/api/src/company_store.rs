@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::websites::CalledWebsites;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
@@ -67,6 +68,7 @@ pub struct CompanyStore {
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
     accounts: StripeAccounts,
+    websites: CalledWebsites,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -103,6 +105,7 @@ impl DurableObject for CompanyStore {
             outside_sign_in: settings::outside_sign_in(&env),
             programs: settings::programs(&env),
             accounts: settings::card_accounts(&env),
+            websites: settings::websites(&env),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -419,6 +422,7 @@ impl CompanyStore {
             files: &*self.files,
             accounts: &self.accounts,
             entropy: &WorkerEntropy,
+            websites: &self.websites,
         }
     }
 

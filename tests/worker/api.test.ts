@@ -128,6 +128,7 @@ it("runs every action's example on the platform's database", async () => {
     'remove_site failed: NotFound',
     'create_site_key failed: NotFound',
     'end_site_key failed: NotFound',
+    'set_site_build failed: NotFound',
     'change_role failed: NotFound',
     'archive_role failed: NotFound',
     'take_role failed: NotFound',

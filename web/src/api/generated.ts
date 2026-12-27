@@ -6640,6 +6640,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/sites/build/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start the build of a website
+         * @description For a website whose pages are built ahead. From now on we call this address when something changed that the pages show, such as a price or a class, every 10 minutes at most, and once a day, because the days it shows move on. It is also called right away.
+         */
+        readonly post: operations["set_site_build"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/sites/change": {
         readonly parameters: {
             readonly query?: never;
@@ -8460,6 +8480,7 @@ export interface components {
             readonly reward: number;
             readonly state: components["schemas"]["ReferralState"];
         };
+        readonly BuildState: "waiting" | "started" | "failed";
         /** @description What stays together in a draw. */
         readonly By: {
             /**
@@ -13454,6 +13475,15 @@ export interface components {
             readonly provider: components["schemas"]["Provider"];
             readonly secret: components["schemas"]["ServiceSecret"];
         };
+        /** @description For a website whose pages are built ahead, such as with Hugo or Astro. */
+        readonly SetSiteBuild: {
+            /**
+             * @description The address that starts the build, which the host of the website gives: a "deploy hook" or
+             *     "build hook". Whole, with `https`, without a `?`. Without it, no build is started any more.
+             */
+            readonly address?: string | null;
+            readonly site_id: string;
+        };
         /** @description Replaces how one person wants to be booked. It counts in every studio. */
         readonly SetTimeRules: {
             readonly person_id: string;
@@ -13641,6 +13671,13 @@ export interface components {
             /** @description Sign in there, see their own classes and passes, and book. */
             readonly sign_in: boolean;
         };
+        readonly SiteBuildInfo: {
+            /** @description When it was last started, or tried. */
+            readonly at?: string | null;
+            /** @description The address itself is not shown again. */
+            readonly host: string;
+            readonly state: components["schemas"]["BuildState"];
+        };
         readonly SiteCreated: {
             readonly site_id: string;
         };
@@ -13674,6 +13711,8 @@ export interface components {
         };
         readonly SiteInfo: {
             readonly allows: components["schemas"]["SiteAllows"];
+            /** @description `None`: nobody wants its build started. */
+            readonly build?: components["schemas"]["SiteBuildInfo"] | null;
             /** @description Of its own server, also those that ran out within the last month. */
             readonly keys: readonly components["schemas"]["SiteKeyInfo"][];
             readonly name: string;
@@ -28007,6 +28046,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Sites"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_site_build: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": "https://api.example.com/deploy-hooks/a1b2c3",
+                 *       "site_id": "sit_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetSiteBuild"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

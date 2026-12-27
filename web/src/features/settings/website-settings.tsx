@@ -10,6 +10,7 @@ import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
 import { Button, Code, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import { Build, BuildNote } from './website-build.tsx';
 
 type Site = Schemas['SiteInfo'];
 
@@ -233,6 +234,9 @@ function OneSite({ site }: { site: Site }) {
               </>
             )}
           </OpenForm>
+          <OpenForm label={texts.build} said={texts.buildOf(name)}>
+            {(close, cancel) => <Build site={site} onDone={close} more={cancel} />}
+          </OpenForm>
           <OpenForm label={texts.remove} said={texts.removeThis(name)}>
             {(close, cancel) => (
               <ActForm
@@ -254,6 +258,7 @@ function OneSite({ site }: { site: Site }) {
         <div key={origin}>{origin}</div>
       ))}
       <Note>{factsOf(site, texts).join(' · ')}</Note>
+      <BuildNote build={site.build} />
     </Item>
   );
 }

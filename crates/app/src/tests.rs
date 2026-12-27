@@ -13,6 +13,7 @@ use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use openmind_testkit::ambient::{CountedBytes, CountedIds, EXAMPLE_ROOT};
 use openmind_testkit::sqlite::Sqlite;
+use openmind_testkit::websites::SomeWebsites;
 use schemars::JsonSchema;
 
 use crate::action::{Ask, Command, Query, Secrets};
@@ -536,6 +537,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("remove_site", ProblemCode::NotFound),
     ("create_site_key", ProblemCode::NotFound),
     ("end_site_key", ProblemCode::NotFound),
+    ("set_site_build", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),

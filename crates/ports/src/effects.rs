@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
-    Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
+    Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -101,6 +101,8 @@ pub enum Effect {
     ReadBalance(Id<Connection>),
     /// Asks the provider to forget a card.
     RemoveCard(Id<PaymentMethod>),
+    /// Starts the build of a website, because something changed that it shows.
+    RebuildSite(Id<Site>),
     /// Asks the provider to pay money back, and then what became of it, in the same way.
     FollowRefund {
         refund: Id<Refund>,
@@ -169,6 +171,7 @@ impl Effect {
             Self::ReadBalance(_) => "ReadBalance",
             Self::ReadCards { .. } => "ReadCards",
             Self::RemoveCard(_) => "RemoveCard",
+            Self::RebuildSite(_) => "RebuildSite",
         }
     }
 }

@@ -2226,6 +2226,25 @@
         ],
         "type": "object"
       },
+      "BuildState": {
+        "oneOf": [
+          {
+            "const": "waiting",
+            "description": "About to be started.",
+            "type": "string"
+          },
+          {
+            "const": "started",
+            "description": "The host said yes. Whether the build went well is to be seen there.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "The host said no, or nothing. It is tried again for an hour, and then with the next change.",
+            "type": "string"
+          }
+        ]
+      },
       "By": {
         "additionalProperties": false,
         "description": "What stays together in a draw.",
@@ -19234,6 +19253,27 @@
         ],
         "type": "object"
       },
+      "SetSiteBuild": {
+        "additionalProperties": false,
+        "description": "For a website whose pages are built ahead, such as with Hugo or Astro.",
+        "properties": {
+          "address": {
+            "description": "The address that starts the build, which the host of the website gives: a \"deploy hook\" or\n\"build hook\". Whole, with `https`, without a `?`. Without it, no build is started any more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
       "SetTimeRules": {
         "additionalProperties": false,
         "description": "Replaces how one person wants to be booked. It counts in every studio.",
@@ -19780,6 +19820,29 @@
         ],
         "type": "object"
       },
+      "SiteBuildInfo": {
+        "properties": {
+          "at": {
+            "description": "When it was last started, or tried.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "description": "The address itself is not shown again.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BuildState"
+          }
+        },
+        "required": [
+          "host",
+          "state"
+        ],
+        "type": "object"
+      },
       "SiteCreated": {
         "properties": {
           "site_id": {
@@ -19875,6 +19938,17 @@
         "properties": {
           "allows": {
             "$ref": "#/components/schemas/SiteAllows"
+          },
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteBuildInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None`: nobody wants its build started."
           },
           "keys": {
             "description": "Of its own server, also those that ran out within the last month.",
@@ -41044,6 +41118,63 @@
           }
         },
         "summary": "The studio's websites",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/sites/build/set": {
+      "post": {
+        "description": "For a website whose pages are built ahead. From now on we call this address when something changed that the pages show, such as a price or a class, every 10 minutes at most, and once a day, because the days it shows move on. It is also called right away.",
+        "operationId": "set_site_build",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": "https://api.example.com/deploy-hooks/a1b2c3",
+                "site_id": "sit_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteBuild"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start the build of a website",
         "x-studio-sites": false
       }
     },

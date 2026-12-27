@@ -123,7 +123,9 @@ use openmind_contract::site_sessions::{
     AllowSiteSignIn, EndMySiteSession, EndSiteSession, FinishSiteSignIn, GetSiteSignInAsked,
     RenewSiteSession, StartSiteSignIn,
 };
-use openmind_contract::sites::{ChangeSite, CreateSite, CreateSiteKey, EndSiteKey, RemoveSite};
+use openmind_contract::sites::{
+    ChangeSite, CreateSite, CreateSiteKey, EndSiteKey, RemoveSite, SetSiteBuild,
+};
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StartStandingTime,
 };
@@ -424,6 +426,7 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<RemoveSite>();
     visitor.command::<CreateSiteKey>();
     visitor.command::<EndSiteKey>();
+    visitor.command::<SetSiteBuild>();
 }
 
 fn roles(visitor: &mut impl Visit) {
