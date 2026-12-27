@@ -76,7 +76,12 @@ function Missing({ form, person }: { form: ToSign; person: string }) {
                 <Ask key={question.key} question={question} />
               ))}
               {isWaiver && (
-                <TextField name="signed_name" label={texts.signedName} autoComplete="name" />
+                <TextField
+                  name="signed_name"
+                  required
+                  label={texts.signedName}
+                  autoComplete="name"
+                />
               )}
             </ActForm>
           )}
@@ -100,7 +105,7 @@ function Ask({ question }: { question: Question }) {
   const name = nameOf(question);
   const { kind } = question;
   if (kind.type === 'text') {
-    return <LongTextField name={name} label={label} />;
+    return <LongTextField name={name} label={label} required={question.required} />;
   }
   const choices =
     kind.type === 'yes_no'
@@ -110,6 +115,7 @@ function Ask({ question }: { question: Question }) {
     <ChoicesField
       kind="one"
       name={name}
+      required={question.required}
       label={label}
       chosen={[]}
       choices={

@@ -77,7 +77,12 @@ function CopyFields({
   const texts = useMessages().settingsPage;
   return (
     <>
-      <TextField name={`${fields}.name`} label={label(texts.name)} value={now?.name} />
+      <TextField
+        name={`${fields}.name`}
+        required={fields === COPY}
+        label={label(texts.name)}
+        value={now?.name}
+      />
       <TextField name={`${fields}.summary`} label={label(texts.summary)} value={now?.summary} />
       <LongTextField
         name={`${fields}.description`}

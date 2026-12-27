@@ -43,10 +43,12 @@ function around(field: Element): HTMLElement[] {
   return main === -1 ? [] : all.slice(0, main + 1);
 }
 
+const isShown = (one: Element): boolean => one.isConnected && one.closest('[hidden]') === null;
+
 /**
  * What has the focus can leave the screen: a button that made way for the next step, a row that was
- * removed. The browser then starts again at the top of the page. This puts the focus on what was
- * around it and is still there.
+ * removed, a part that is hidden now. The browser then starts again at the top of the page. This puts
+ * the focus on what was around it and is still there.
  */
 export function keepFocus(page: Document): () => void {
   let last: { readonly field: Element; readonly places: readonly HTMLElement[] } | undefined;
@@ -56,16 +58,18 @@ export function keepFocus(page: Document): () => void {
   const onBlur = ({ target }: FocusEvent) => {
     // Only once it is clear whether it left the screen, or the person left it.
     queueMicrotask(() => {
-      if (last?.field === target && last.field.isConnected && page.activeElement !== target) {
+      if (last?.field === target && isShown(last.field) && page.activeElement !== target) {
         last = undefined;
       }
     });
   };
   const watcher = new MutationObserver(() => {
-    if (last === undefined || last.field.isConnected || page.activeElement !== page.body) {
+    const at = page.activeElement;
+    // What is hidden keeps the focus until the browser draws again.
+    if (last === undefined || isShown(last.field) || (at !== page.body && at !== last.field)) {
       return;
     }
-    const place = last.places.find((one) => one.isConnected);
+    const place = last.places.find(isShown);
     last = undefined;
     if (place !== undefined) {
       goTo(place, { preventScroll: true });
@@ -73,7 +77,7 @@ export function keepFocus(page: Document): () => void {
   });
   page.addEventListener('focusin', onFocus);
   page.addEventListener('focusout', onBlur);
-  watcher.observe(page.body, { childList: true, subtree: true });
+  watcher.observe(page.body, { childList: true, subtree: true, attributeFilter: ['hidden'] });
   return () => {
     page.removeEventListener('focusin', onFocus);
     page.removeEventListener('focusout', onBlur);

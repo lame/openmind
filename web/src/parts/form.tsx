@@ -2,10 +2,13 @@ import {
   type ComponentProps,
   createContext,
   type ReactNode,
+  type RefObject,
+  useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { Failure, Schemas } from '../api/client.ts';
 import type { ActPath } from '../api/client.ts';
@@ -53,6 +56,33 @@ function useWrong(failure: Failure | undefined, marks: Marks): ReadonlyMap<strin
   );
 }
 
+/**
+ * The names of the fields that may not stay empty. They follow from what the form shows, so it is read
+ * again when someone types, and when fields come or go.
+ */
+function useNeeded(
+  needs: ((typed: Typed) => readonly string[]) | undefined,
+): [RefObject<HTMLFormElement | null>, readonly string[]] {
+  const place = useRef<HTMLFormElement>(null);
+  const watch = useCallback((again: () => void) => {
+    const form = place.current;
+    if (form === null) {
+      return () => undefined;
+    }
+    const watcher = new MutationObserver(again);
+    watcher.observe(form, { childList: true, subtree: true });
+    form.addEventListener('input', again);
+    return () => {
+      watcher.disconnect();
+      form.removeEventListener('input', again);
+    };
+  }, []);
+  const names = useSyncExternalStore(watch, () =>
+    place.current === null ? '' : (needs?.(typed(new FormData(place.current))) ?? []).join('\n'),
+  );
+  return [place, names.split('\n')];
+}
+
 /** A form that sends one action. Its fields have the names that the server uses. */
 export function Form({
   acting,
@@ -87,12 +117,18 @@ export function Form({
   const [changed, setChanged] = useState<readonly string[]>([]);
   const wrong = new Map([...all].filter(([name]) => !changed.includes(name)));
   const isMended = all.size > 0 && wrong.size === 0;
-  const [now, setNow] = useState(() => typed(new FormData()));
-  const place = useRef<HTMLFormElement>(null);
-  const isSent = useRef(false);
+  const [place, needed] = useNeeded(needs);
+  // Where the person was when they sent it, until they type on.
+  const sentFrom = useRef<Element | null>(null);
   useEffect(() => {
-    if (isSent.current && !acting.busy && failure !== undefined && place.current !== null) {
-      isSent.current = false;
+    const from = sentFrom.current;
+    if (from === null || acting.busy || failure === undefined || place.current === null) {
+      return;
+    }
+    sentFrom.current = null;
+    const at = document.activeElement;
+    // An answer can take a while, and whoever went on meanwhile must not be moved.
+    if (at === from || at === document.body) {
       toWrong(place.current);
     }
   });
@@ -102,9 +138,7 @@ export function Form({
       noValidate
       onInput={(event) => {
         onTyped?.();
-        if (needs !== undefined) {
-          setNow(typed(new FormData(event.currentTarget)));
-        }
+        sentFrom.current = null;
         const name = event.target instanceof Element ? event.target.getAttribute('name') : null;
         if (name !== null && wrong.has(name)) {
           setChanged([...changed, name]);
@@ -112,7 +146,7 @@ export function Form({
       }}
       onSubmit={(event) => {
         event.preventDefault();
-        isSent.current = true;
+        sentFrom.current = document.activeElement;
         setChanged([]);
         const found = unreadIn(event.currentTarget);
         setUnread(found);
@@ -122,7 +156,7 @@ export function Form({
       }}
     >
       <Wrong value={wrong}>
-        <Needed value={needs?.(now) ?? []}>
+        <Needed value={needed}>
           <FormBody>{children}</FormBody>
         </Needed>
       </Wrong>

@@ -130,9 +130,10 @@ function NewLinkFields() {
         ]}
         onPick={setPlace}
       />
-      {place === ELSEWHERE && <TextField name="source" label={texts.placeName} />}
+      {place === ELSEWHERE && <TextField name="source" required label={texts.placeName} />}
       <TextField
         name="target"
+        required
         label={texts.leadsTo}
         hint={texts.leadsToHint}
         value={`${origin}/`}
@@ -209,7 +210,13 @@ function LeadElsewhere({
       more={cancel}
     >
       <p>{texts.leadsElsewhere}</p>
-      <TextField name="target" label={texts.leadsTo} hint={texts.leadsToHint} value={target} />
+      <TextField
+        name="target"
+        required
+        label={texts.leadsTo}
+        hint={texts.leadsToHint}
+        value={target}
+      />
     </ActForm>
   );
 }

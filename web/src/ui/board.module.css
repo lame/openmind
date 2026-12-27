@@ -29,7 +29,7 @@
   outline-offset: -3px;
 }
 
-.column h3 {
+.head {
   margin: 0 0 0.5rem;
   color: var(--quiet);
   font-size: 0.95rem;

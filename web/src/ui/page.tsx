@@ -1,6 +1,7 @@
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -169,12 +170,31 @@ export function Alert({ children }: { children: ReactNode }) {
 }
 
 /** Asked once, before what someone typed is gone. */
-function Losing({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+function Losing({
+  onStay,
+  onBack,
+  onLeave,
+}: {
+  onStay: () => void;
+  /** Someone went back to a field by themselves. The next Escape asks again. */
+  onBack: () => void;
+  onLeave: () => void;
+}) {
   const words = useWords();
   const place = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     place.current?.querySelector('button')?.focus();
   }, []);
+  useEffect(() => {
+    const dialog = place.current?.closest('dialog');
+    const onFocus = ({ target }: FocusEvent) => {
+      if (target instanceof Node && place.current?.contains(target) === false) {
+        onBack();
+      }
+    };
+    dialog?.addEventListener('focusin', onFocus);
+    return () => dialog?.removeEventListener('focusin', onFocus);
+  }, [onBack]);
   return (
     <div ref={place} className={style['losing']}>
       <Alert>{words.typed}</Alert>
@@ -202,6 +222,9 @@ export function Dialog({
   const id = useId();
   // Where the person was when they pressed Escape over something that is not saved.
   const [losing, setLosing] = useState<Element | null>(null);
+  const forget = useCallback(() => {
+    setLosing(null);
+  }, []);
   // Before the browser takes it off the screen. Later, it could not give the focus back.
   const isLeaving = useRef(false);
   useLayoutEffect(() => {
@@ -253,6 +276,7 @@ export function Dialog({
               losing.focus();
             }
           }}
+          onBack={forget}
           onLeave={() => {
             setLosing(null);
             onClose();

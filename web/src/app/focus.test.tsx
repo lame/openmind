@@ -103,6 +103,14 @@ it('asks before Escape loses what was typed, and only then', async () => {
   expect(focused()).toBe(field);
   expect(field).toHaveProperty('value', 'Dee');
 
+  // Who typed on by themselves is asked again.
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+  await screen.findByRole('button', { name: 'Keep typing' });
+  within(dialog).getByLabelText('Last name').focus();
+  await waitFor(() => {
+    expect(screen.queryByRole('button', { name: 'Keep typing' })).toBeNull();
+  });
+
   // Twice means it.
   fireEvent(dialog, new Event('cancel', { cancelable: true }));
   await screen.findByRole('button', { name: 'Keep typing' });
@@ -186,6 +194,38 @@ it('goes to the first wrong field, and takes the mark off once it is changed', a
   await press('Save');
   await waitFor(() => {
     expect(isWrong(first)).toBe('true');
+  });
+});
+
+it('leaves someone alone who typed on while the answer was on its way', async () => {
+  let answer: (response: Response) => void = () => undefined;
+  open('/clients', {
+    ...answers,
+    '/api/v1/people/create': new Promise<Response>((done) => {
+      answer = done;
+    }),
+  });
+  await press('Add a client');
+  const dialog = await screen.findByRole('dialog');
+  await press('Save');
+  const email = within(dialog).getByLabelText('Email');
+  email.focus();
+  answer(refused('wrong_fields', [{ field: 'details.given_name', code: 'missing' }]));
+  await waitFor(() => {
+    expect(within(dialog).getByLabelText('First name').getAttribute('aria-invalid')).toBe('true');
+  });
+  expect(focused()).toBe(email);
+});
+
+it('goes to what was around a part that is hidden now', async () => {
+  open('/clients', answers);
+  const search = await screen.findByRole('search');
+  const button = within(search).getByRole('button');
+  button.focus();
+  const around = button.parentElement;
+  button.hidden = true;
+  await waitFor(() => {
+    expect(focused()).toBe(around);
   });
 });
 

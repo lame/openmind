@@ -43,7 +43,14 @@ export function Board({ rows, ...facts }: Facts & { rows: Heads }) {
           {rows.length > 1 && <h2>{name}</h2>}
           <div className={style['columns']}>
             {facts.columns.map(([column, head]) => (
-              <Column key={column} {...facts} row={row} column={column} head={head} />
+              <Column
+                key={column}
+                Head={rows.length > 1 ? 'h3' : 'h2'}
+                {...facts}
+                row={row}
+                column={column}
+                head={head}
+              />
             ))}
           </div>
         </section>
@@ -55,6 +62,7 @@ export function Board({ rows, ...facts }: Facts & { rows: Heads }) {
 const TYPE = 'text/plain';
 
 function Column({
+  Head,
   row,
   column,
   head,
@@ -62,7 +70,7 @@ function Column({
   onOpen,
   onDrop,
   isBusy,
-}: Facts & { row: string; column: string; head: string }) {
+}: Facts & { Head: 'h2' | 'h3'; row: string; column: string; head: string }) {
   const [isOver, setIsOver] = useState(false);
   const own = cards.filter((card) => card.column === column && card.row === row);
   const drop = (event: DragEvent, before: string | null) => {
@@ -92,9 +100,9 @@ function Column({
           drop(event, null);
         }}
       >
-        <h3>
+        <Head className={style['head']}>
           {head} · {own.length}
-        </h3>
+        </Head>
         <ul role="list">
           {own.map((card) => (
             <li key={card.id}>

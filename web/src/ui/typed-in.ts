@@ -9,13 +9,18 @@ function isChanged(field: Element): boolean {
     return field.options.length > 0 && field.value !== firstPick(field);
   }
   if (field instanceof HTMLTextAreaElement) {
-    return field.value !== field.defaultValue;
+    // A browser counts each end of a line as one letter.
+    return field.value !== field.defaultValue.replaceAll('\r\n', '\n');
   }
   if (!(field instanceof HTMLInputElement) || field.type === 'search') {
     return false;
   }
-  return field.type === 'checkbox' || field.type === 'radio'
-    ? field.checked !== field.defaultChecked
+  if (field.type === 'checkbox' || field.type === 'radio') {
+    return field.checked !== field.defaultChecked;
+  }
+  // A browser writes a colour in small letters.
+  return field.type === 'color'
+    ? field.value.toLowerCase() !== field.defaultValue.toLowerCase()
     : field.value !== field.defaultValue;
 }
 

@@ -1,4 +1,4 @@
-import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId } from 'react';
+import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId, useState } from 'react';
 import style from './field.module.css';
 import { useWords } from './words.ts';
 
@@ -159,6 +159,8 @@ export function Select({
   readonly choices: readonly Choice[];
   readonly onPick?: (value: string) => void;
 }) {
+  // Some screens give back what was picked.
+  const [first] = useState(value);
   return (
     <Field facts={facts}>
       {(ids) => (
@@ -167,7 +169,7 @@ export function Select({
           className={style['input']}
           name={facts.name}
           defaultValue={value}
-          data-first={value}
+          data-first={first}
           onChange={(event) => onPick?.(event.target.value)}
         >
           {choices.map(([one, label]) => (
@@ -195,14 +197,24 @@ export function Choices({
   readonly onPick?: (value: string) => void;
 }) {
   const id = useId();
-  const { hint, wrong } = facts;
+  const { hint, wrong, required = false } = facts;
+  const words = useWords();
+  // One dot can say it by itself. For boxes, one of which is enough, the group says it.
+  const isSaid = required && kind === 'any';
   return (
     <fieldset
       className={style['field']}
-      aria-describedby={saidAbout(id, facts)}
+      aria-describedby={
+        [isSaid && `${id}-needed`, saidAbout(id, facts)].filter(Boolean).join(' ') || undefined
+      }
       data-wrong={wrong !== undefined || undefined}
     >
       <legend className={nameLook(facts)}>{facts.label}</legend>
+      {isSaid && (
+        <span id={`${id}-needed`} hidden>
+          {words.needed}
+        </span>
+      )}
       {hint !== undefined && (
         <span id={`${id}-hint`} className={style['hint']}>
           {hint}
@@ -215,6 +227,7 @@ export function Choices({
               type={kind === 'one' ? 'radio' : 'checkbox'}
               name={facts.name}
               value={value}
+              required={required && kind === 'one'}
               defaultChecked={chosen.includes(value)}
               onChange={() => onPick?.(value)}
             />

@@ -422,6 +422,7 @@ function OptionFields({
           <>
             <TextField
               name={`${fields}.name`}
+              required={fields === COPY}
               label={label(texts.name)}
               hint={texts.nameHint}
               value={plan.copy[tag]?.name}
