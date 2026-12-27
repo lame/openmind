@@ -14,11 +14,12 @@ const PARTS = [
   { to: '/marketing/channels', name: 'channels' },
   { to: '/marketing/feeds', name: 'feeds' },
   { to: '/marketing/tests', name: 'tests' },
+  { to: '/marketing/flags', name: 'flags' },
 ] as const;
 
 /** What the parts of the hub have around them. */
 export function MarketingPage({ children }: { children?: ReactNode }) {
-  const { marketingPage, emailsPage, feedsPage, codesPage, referralsPage, testsPage } =
+  const { marketingPage, emailsPage, feedsPage, codesPage, referralsPage, testsPage, flagsPage } =
     useMessages();
   const texts = {
     ...marketingPage,
@@ -27,12 +28,17 @@ export function MarketingPage({ children }: { children?: ReactNode }) {
     codes: codesPage.title,
     friends: referralsPage.tab,
     tests: testsPage.title,
+    flags: flagsPage.title,
   };
   return (
     <Page title={texts.title} wide>
       <Tabs label={texts.title}>
         {PARTS.map(({ to, name }) => (
-          <Link key={to} to={to} activeOptions={{ exact: true, includeSearch: false }}>
+          <Link
+            key={to}
+            to={to}
+            activeOptions={{ exact: to === '/marketing', includeSearch: false }}
+          >
             {texts[name]}
           </Link>
         ))}

@@ -22,6 +22,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use crate::action::Secrets;
 use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
+use crate::flags;
 use crate::linked;
 use crate::marketing::clips;
 use crate::marketing::reminders;
@@ -229,6 +230,10 @@ fn write(
             telling::bills::letter(repos, (order, *nth), outside.clock.now())
         }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
+        Effect::TellOfFlag { test, person } => {
+            let letter = flags::telling::letter(repos, test, person)?;
+            Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
+        }
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
         | Effect::GiveUpClip(_)
@@ -251,6 +256,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
         | Effect::TellOfBill { .. }
+        | Effect::TellOfFlag { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
@@ -318,6 +324,7 @@ async fn act_outside(
         | Effect::TellOfBill { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
+        | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))

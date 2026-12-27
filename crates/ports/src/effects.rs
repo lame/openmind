@@ -3,8 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
-    Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
+    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, FlagTest,
+    Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
 };
 use openmind_core::linked::AppProvider;
 use serde::{Deserialize, Serialize};
@@ -45,6 +45,11 @@ pub enum Effect {
     RemindToPost {
         post: Id<SocialPost>,
         at: Timestamp,
+    },
+    /// Tells someone who answers for a flag what a test did to it by itself.
+    TellOfFlag {
+        test: Id<FlagTest>,
+        person: Id<Person>,
     },
     /// Sends the next few emails of an approved campaign.
     SendCampaign {
@@ -163,6 +168,7 @@ impl Effect {
             Self::GiveUpClip(_) => "GiveUpClip",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
+            Self::TellOfFlag { .. } => "TellOfFlag",
             Self::SendCampaign { .. } => "SendCampaign",
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",

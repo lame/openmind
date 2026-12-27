@@ -63,12 +63,15 @@ it("shows posts on the studio's own site, and asks us only now and then", async 
   expect(fresh.headers.get('Access-Control-Allow-Origin')).toBe('*');
 });
 
-it('gives other sites the script for it, in one piece', async () => {
-  const script = await server.fetch('/embed/v1.js');
+it.each([
+  ['v1.js', 'openmind-feed'],
+  ['flags-v1.js', 'openFlags'],
+])('gives other sites %s, in one piece', async (name, has) => {
+  const script = await server.fetch(`/embed/${name}`);
   expect(script.headers.get('Access-Control-Allow-Origin')).toBe('*');
   expect(script.headers.get('Cache-Control')).toBe('public, max-age=3600');
   const text = await script.text();
-  expect(text).toContain('openmind-feed');
+  expect(text).toContain(has);
   // Another file would come from the site's own address, or without leave to be read there.
   expect(text).not.toMatch(/\bimport\s*(?:\(|["'{*]|\w+\s+from)/);
   expect(text.length).toBeLessThan(15_000);

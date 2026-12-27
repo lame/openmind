@@ -130,7 +130,7 @@ export function ActButton<Path extends ActPath>({
 export function OpenForm({
   label,
   said,
-  title = label,
+  title = said ?? label,
   isShow = false,
   children,
 }: {

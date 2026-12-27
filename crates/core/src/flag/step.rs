@@ -91,7 +91,9 @@ fn change(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result<(), N
         FlagStep::TurnOn => setting.is_on = true,
         FlagStep::TurnOff => setting.is_on = false,
         FlagStep::SetOff { variation } => setting.off = variation,
-        FlagStep::SetOtherwise { serve } => setting.otherwise = serve,
+        FlagStep::SetOtherwise { serve } => {
+            setting.otherwise = begun(serve, Some(&setting.otherwise), now);
+        }
         FlagStep::SetNeeds { needs } => setting.needs = needs,
         FlagStep::DrawAgain => setting.draw = setting.draw.saturating_add(1),
         FlagStep::Replace { setting: other } => {
@@ -123,12 +125,14 @@ fn unchoose(setting: &mut Setting, kind: &str, key: &str) {
 
 fn change_rules(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result<(), NoSuchRule> {
     match step {
-        FlagStep::AddRule { rule, place } => {
+        FlagStep::AddRule { mut rule, place } => {
+            rule.serve = begun(rule.serve, None, now);
             put(setting, rule, place.unwrap_or(usize::MAX));
         }
-        FlagStep::ChangeRule { rule } => {
-            let id = rule.id.clone();
-            *find(setting, &id)? = rule;
+        FlagStep::ChangeRule { mut rule } => {
+            let before = find(setting, &rule.id)?;
+            rule.serve = begun(rule.serve, Some(&before.serve), now);
+            *before = rule;
         }
         FlagStep::RemoveRule { rule_id } => {
             take(setting, &rule_id)?;
@@ -161,6 +165,20 @@ fn change_rules(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result
         | FlagStep::Unchoose { .. } => {}
     }
     Ok(())
+}
+
+/// A gradual change starts when it is made, at the earliest. One that waited for its hour or for a
+/// second person would otherwise begin in the middle, or reach everyone at once. One that already
+/// runs in this place, or that is held, keeps its start.
+fn begun(serve: Serve, before: Option<&Serve>, now: Timestamp) -> Serve {
+    let Serve::Gradual(mut gradual) = serve else {
+        return serve;
+    };
+    let runs = matches!(before, Some(Serve::Gradual(old)) if old.starts_at == gradual.starts_at);
+    if !runs && gradual.held_at.is_none() {
+        gradual.starts_at = gradual.starts_at.max(now);
+    }
+    Serve::Gradual(gradual)
 }
 
 fn find<'a>(setting: &'a mut Setting, id: &str) -> Result<&'a mut Rule, NoSuchRule> {

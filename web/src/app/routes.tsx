@@ -678,9 +678,37 @@ const plan = createRoute({
     return <Plan key={id} planId={id} />;
   },
 });
+const Flag = lazyRouteComponent(() => import('../features/flags/flag-page.tsx'), 'FlagPage');
+const flag = createRoute({
+  getParentRoute: () => marketing,
+  path: '/flags/$flag',
+  component: function FlagRoute() {
+    const { flag: key } = flag.useParams();
+    return <Flag key={key} flagKey={key} />;
+  },
+});
 const marketingParts = [
   posts,
   plan,
+  flag,
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/flags',
+    component: lazyRouteComponent(() => import('../features/flags/flags-tab.tsx'), 'FlagsTab'),
+  }),
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/segments',
+    component: lazyRouteComponent(
+      () => import('../features/flags/segments-tab.tsx'),
+      'SegmentsTab',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/metrics',
+    component: lazyRouteComponent(() => import('../features/flags/metrics-tab.tsx'), 'MetricsTab'),
+  }),
   createRoute({
     getParentRoute: () => marketing,
     path: '/plans',

@@ -25,7 +25,7 @@ The first of these that applies:
 5. The first rule whose questions are all true. A question compares an attribute (one of, starts with, ends with, contains, pattern, numbers, times, version numbers) or asks for a segment, and can be turned around. Someone without the attribute never fits, either way.
 6. Everyone else.
 
-Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` stops it where it is or `go_back` ends it, at once. `go_on` lets a change that was held grow again from the share it has, as if no time had passed.
+Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` stops it where it is or `go_back` ends it, at once. `go_on` lets a change that was held grow again from the share it has, as if no time had passed. A change that waited for its hour or for a second person starts when it is made, never in the middle.
 
 The draw is a keyed hash of the flag, the kind and the key, or of an attribute, so that a family or a device gets the same. Whoever has the new variation keeps it while the share grows. A visitor without an id gets the first variation of a split, and the old one during a gradual change.
 
@@ -52,6 +52,27 @@ A change is a list of steps, with the versions of the setting and of the flag th
 - **The reason is never sent to a page**, because it could tell a client which tag staff gave them. The variation itself can hint at it: do not write a rule on a tag whose effect its bearer should not see.
 - **Nothing is stored** about a visitor by asking.
 - `who` stands in the address, so it is for coarse things such as a country, never for names or addresses of people.
+
+## The script for websites
+
+`/embed/flags-v1.js` on the instance is one small file without a look of its own. A static page imports it from there, and so can a build. It is the calls above, with what every site would have to write again:
+
+```js
+import { openFlags, rememberVisitor } from 'https://book.example.com/embed/flags-v1.js';
+const flags = openFlags({ flags: ['new-heading'], visitor: rememberVisitor() });
+await flags.ready;                                   // 0.8 seconds at most, and it never fails
+heading.textContent = flags.value('new-heading', 'Move with us');
+flags.shown('new-heading');                          // tests, and whether the flag is still in use
+form.addEventListener('submit', () => flags.track('trial-form-sent'));
+```
+
+- **The page always has something to show.** Without an answer, or with a value of another kind than the page has, `value` gives what the page has.
+- **The next page waits for nothing.** The last answer is kept in the browser for a day and used at once, and the new one is asked for behind it. `onChange` says when a flag gives something else, such as one that was turned off in a hurry. Every five minutes it asks again.
+- **`rememberVisitor` keeps a random id** in the browser. It is for visitors who agreed to that. Without `visitor` nobody is drawn and nothing is kept. `forgetVisitor` takes both away.
+- **Someone who signed in:** `token` gives the site session, and `change` asks anew.
+- What was seen arrives before what was done after it, or the event would count for nobody. An event that got no answer is sent once more with the same id.
+
+The page of a flag shows this code ready to paste. The packages of section 19 will bring the same with types.
 
 ## Who may
 
@@ -137,7 +158,7 @@ The draw of each flag is its own, so none of this makes the groups of a test une
 
 **Is it still in use?** A page can say once, when the visitor leaves, how often it showed each variation (`POST /api/v1/flags/shown`). `get_flag_use` tells it by day, for a year. Nothing about the visitor is kept. It also says when any page last said so at all, because an empty list means something only if the pages do. Then a flag that no page showed for weeks can go from the code. A request that comes twice counts twice, and whoever wants to could make the numbers up, so they decide nothing.
 
-**Going back by itself** (`when_worse`), for a gradual change. Every five minutes a job (`WatchFlagTests`) looks at the tests that ask for it, always with the `sequential` way, because it looks so often. If a metric got worse, everyone gets the variation of today again (`go_back`), or the change stands still (`hold`). If the shares are wrong, or fewer visitors came than the plan asks for by the time everyone would get it, the change is held too. The history says why. If the job itself came too late for that, the test ends with `too_few`.
+**Going back by itself** (`when_worse`), for a gradual change. Every five minutes a job (`WatchFlagTests`) looks at the tests that ask for it, always with the `sequential` way, because it looks so often. If a metric got worse, everyone gets the variation of today again (`go_back`), or the change stands still (`hold`). If the shares are wrong, or fewer visitors came than the plan asks for by the time everyone would get it, the change is held too. The history says why. If the job itself came too late for that, the test ends with `too_few`. Each time, the keeper of the flag and whoever changed its setting last get an email, in their own language, if they still do marketing.
 
 This needs no approval, also for a flag that needs two people, because whoever approved the change approved what it starts from, and going back only takes something away. Of a split nobody approved that everyone gets one of its parts, so a test on a split does nothing by itself. Then a person decides (`stop_flag_test` with `keep`).
 
@@ -159,7 +180,8 @@ A start shows nobody anything new, so it needs no approval. Pages must be able t
 1. **Flags**: all of the above. Built.
 2. **Safe releases**: changes planned for a time, changes that a second person approves, and addresses that turn a flag on or off when another service calls them. Built.
 3. **Tests on a flag**: metrics, tests, and releases that go back by themselves, as above. Groups, less noise, holdouts and exclusion, export, and how often a flag is used. Built. Webhooks for changes come with those for everything else ([section 19](19-site-interface.md), step 9).
-4. **Screens** in the marketing hub, and the packages for sites of [section 19](19-site-interface.md), with an answer kept for the next page and a rule set for servers.
+4. **Screens** in the marketing hub, an email when a release goes back by itself, and the script for websites, with an answer kept for the next page. Built.
+5. **Deciding on a website's own server**, without a question to Openmind for each visitor. It needs the keys for servers of [section 19](19-site-interface.md).
 
 ## What is left out, and why
 
@@ -171,7 +193,7 @@ A start shows nobody anything new, so it needs no approval. Pages must be able t
 | Relay proxy | It spares servers a connection to LaunchDarkly. Here the instance is the studio's own |
 | Shares of a test on a flag that move to the better variation by themselves | Tests of words do that. A flag keeps no visitor on what they saw first, so moving its shares would change what people see in the middle of a test |
 | Migration flags | They move a database between two systems with code on both sides. A text flag can hold the stages |
-| About 30 SDKs | TypeScript packages, the REST API and MCP |
+| About 30 SDKs | A script for websites, the REST API and MCP |
 | Removing old flags from code by itself; finding flags in code | Needs access to the site's code. The studio's agent has that, and `can_go` tells it which |
 | Workflows and release policies | LaunchDarkly is retiring them |
 | Deleting a flag for good | Archiving keeps the history |
