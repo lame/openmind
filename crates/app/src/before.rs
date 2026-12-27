@@ -4,9 +4,11 @@
 use openmind_contract::agents::{AllowAgent, GetAccessAsked};
 use openmind_contract::card_accounts::ConnectCardAccount;
 use openmind_contract::checkout::{CheckCheckout, GetCardForm};
+use openmind_contract::linked::{ConnectWithKey, FinishConnection};
 use openmind_contract::outside::FinishOutsideSignIn;
 use openmind_contract::payment_box::GoOnInBox;
 use openmind_contract::saved_cards::{CheckMyCards, GetSaveCardForm};
+use openmind_ports::linked::OutsideApps;
 use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
@@ -18,6 +20,7 @@ use crate::agents::describe;
 use crate::card_accounts::try_keys;
 use crate::checkout::in_box::{self, ShowBox};
 use crate::checkout::{glimpse, glimpse_of};
+use crate::linked;
 use crate::run::{failed, read};
 use crate::saved_cards::{cards_at, form_for};
 use crate::sign_in::identify;
@@ -27,6 +30,7 @@ pub struct Services<'a> {
     pub sign_in: &'a dyn OutsideSignIn,
     pub programs: &'a dyn Programs,
     pub accounts: &'a dyn PaymentAccounts,
+    pub apps: &'a dyn OutsideApps,
 }
 
 impl std::fmt::Debug for Services<'_> {
@@ -60,6 +64,23 @@ async fn said(
     } else if path == AllowAgent::FACTS.path {
         let allow: AllowAgent = read(Input::Json(input))?;
         describe(services.programs, &allow.asked, ask).await
+    } else {
+        said_of_apps(services, store, ask, (path, input)).await
+    }
+}
+
+async fn said_of_apps(
+    services: Services<'_>,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if path == FinishConnection::FACTS.path {
+        let granted = linked::exchange(services.apps, store, ask, input).await?;
+        Ok(Some(granted))
+    } else if path == ConnectWithKey::FACTS.path {
+        let granted = linked::try_key(services.apps, store, ask, input).await?;
+        Ok(Some(granted))
     } else {
         said_of_cards(services.accounts, store, ask, (path, input)).await
     }

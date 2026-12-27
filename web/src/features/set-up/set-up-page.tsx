@@ -42,8 +42,14 @@ export function SetUpPage({ onDone }: { onDone: () => void }) {
     <Page title={texts.title}>
       <Note>{texts.intro}</Note>
       <Form acting={acting} submit={texts.submit} onSend={(typed) => void send(read(typed))}>
-        <TextField name="code" label={texts.code} hint={texts.codeHint} autoComplete="off" />
-        <TextField name="company_name" label={texts.company} autoComplete="organization" />
+        <TextField
+          name="code"
+          required
+          label={texts.code}
+          hint={texts.codeHint}
+          autoComplete="off"
+        />
+        <TextField name="company_name" required label={texts.company} autoComplete="organization" />
         <TextField name="studio_name" label={texts.studio} hint={texts.studioHint} />
         <ChoicesField
           name="studio_style"
@@ -53,9 +59,20 @@ export function SetUpPage({ onDone }: { onDone: () => void }) {
           choices={STYLES.map((style) => [style, texts.styles[style]])}
         />
         <Note>{texts.you}</Note>
-        <TextField name="owner.given_name" label={names.givenName} autoComplete="given-name" />
+        <TextField
+          name="owner.given_name"
+          required
+          label={names.givenName}
+          autoComplete="given-name"
+        />
         <TextField name="owner.family_name" label={names.familyName} autoComplete="family-name" />
-        <TextField name="owner.email" type="email" label={names.email} autoComplete="email" />
+        <TextField
+          name="owner.email"
+          required
+          type="email"
+          label={names.email}
+          autoComplete="email"
+        />
         <SelectField
           name="language"
           label={texts.language}
@@ -67,6 +84,7 @@ export function SetUpPage({ onDone }: { onDone: () => void }) {
         />
         <TextField
           name="time_zone"
+          required
           label={texts.timeZone}
           value={timeZone}
           suggestions={Intl.supportedValuesOf('timeZone')}

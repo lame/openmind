@@ -1,5 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -19,9 +19,33 @@ type Step =
   | { readonly at: 'second'; readonly step: Schemas['SecondStep'] }
   | { readonly at: 'name' };
 
-/** Every way to sign in, one step at a time. */
+/** Every way to sign in, one step at a time. Each step after the first starts in its first field. */
 export function SignIn({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<Step>({ at: 'start' });
+  const place = useRef<HTMLDivElement>(null);
+  const shown = useRef(step.at);
+  useEffect(() => {
+    if (shown.current !== step.at) {
+      shown.current = step.at;
+      place.current?.querySelector('input')?.focus();
+    }
+  }, [step.at]);
+  return (
+    <div ref={place}>
+      <OneStep step={step} setStep={setStep} onDone={onDone} />
+    </div>
+  );
+}
+
+function OneStep({
+  step,
+  setStep,
+  onDone,
+}: {
+  step: Step;
+  setStep: (step: Step) => void;
+  onDone: () => void;
+}) {
   const startOver = () => {
     setStep({ at: 'start' });
   };
@@ -82,7 +106,13 @@ function Start({
         submit={texts.sendCode}
         onSend={(typed) => void send(typed.text('email'))}
       >
-        <TextField name="email" type="email" label={texts.email} autoComplete="username webauthn" />
+        <TextField
+          name="email"
+          type="email"
+          label={texts.email}
+          autoComplete="username webauthn"
+          required
+        />
       </Form>
       <Section title={texts.otherWays}>
         <Row>
@@ -212,6 +242,7 @@ function CodeStep({
       >
         <TextField
           name="code"
+          required
           label={texts.code}
           hint={texts.codeHint}
           inputMode="numeric"
@@ -244,9 +275,10 @@ function PasswordStep({
       onSend={(typed) => void sign(typed.text('email'), typed.exact('password'))}
       more={<StartOver onPress={onStartOver} />}
     >
-      <TextField name="email" type="email" label={texts.email} autoComplete="username" />
+      <TextField name="email" type="email" label={texts.email} autoComplete="username" required />
       <TextField
         name="password"
+        required
         type="password"
         label={texts.password}
         autoComplete="current-password"
@@ -289,7 +321,7 @@ export function NameStep({ onDone }: { onDone: () => void }) {
         submit={texts.goOn}
         onSend={(typed) => void save(typed)}
       >
-        <TextField name="given_name" label={texts.givenName} autoComplete="given-name" />
+        <TextField name="given_name" label={texts.givenName} autoComplete="given-name" required />
         <TextField name="family_name" label={texts.familyName} autoComplete="family-name" />
         <Tick name="marketing_email" label={emailsPage.wantIt} on={false} />
       </Form>

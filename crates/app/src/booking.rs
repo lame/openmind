@@ -13,6 +13,7 @@ use openmind_core::booking::{
     CanWait, Ended, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
 };
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::measure::CLASS_BOOKED;
 use openmind_core::merchant::{KeepsBooks, LiveMerchant, MerchantState};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, UsesLeft, Wish};
@@ -34,6 +35,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, Refusal, Stop};
 use crate::card_accounts::takes_cards;
 use crate::deposits::{ask_for, deposit_of};
+use crate::flags::counting::happened;
 use crate::lines;
 use crate::passes;
 use crate::places::kept;
@@ -576,6 +578,13 @@ fn moved(
         to: row.state,
     };
     repos.events().add(&event, ask.actor, ask.now)?;
+    if news == Some(BookingNews::Booked) && row.source == BookingSource::Client {
+        let session = repos.schedule().session(&row.session)?;
+        // A course counts once, when they join it.
+        if session.is_none_or(|session| session.course.is_none()) {
+            happened(&row.person, CLASS_BOOKED, None, repos, ask)?;
+        }
+    }
     match news {
         Some(news) => telling::of_booking(row, news, repos, ask),
         None => Ok(()),

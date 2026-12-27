@@ -11,14 +11,21 @@ use openmind_ports::repos::schedule::SessionRow;
 
 /// The line of a session, also when its service was archived since.
 pub fn of_session(session: &SessionRow, repos: &dyn Repos) -> Result<Business, DbFault> {
+    if session.private.is_some() || session.course.is_some() {
+        return Ok(of_session_among(session, &[]));
+    }
+    Ok(of_session_among(session, &repos.services().kinds()?))
+}
+
+/// The same for many sessions, with the services read once.
+pub fn of_session_among(session: &SessionRow, kinds: &[(Id<Service>, ServiceKind)]) -> Business {
     if session.private.is_some() {
-        return Ok(Business::PrivateSessions);
+        return Business::PrivateSessions;
     }
     if session.course.is_some() {
-        return Ok(Business::Workshops);
+        return Business::Workshops;
     }
-    let kinds = repos.services().kinds()?;
-    Ok(of_service(&session.service, &kinds))
+    of_service(&session.service, kinds)
 }
 
 /// The line of the classes of a service.

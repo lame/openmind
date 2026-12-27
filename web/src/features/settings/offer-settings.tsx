@@ -8,9 +8,12 @@ import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { WhoCanGive } from './substitute-rules.tsx';
 import { InLanguages, readCopies, untitled, useCopyLanguages } from '../../parts/copy-fields.tsx';
 
 const KINDS = ['class', 'course', 'workshop', 'appointment', 'rental'] as const;
+/** Someone else can take these over. A private session is with the person who was chosen. */
+const GIVEN_TO_MANY = ['class', 'course', 'workshop'];
 const DELIVERIES = ['in_person', 'hybrid', 'online_group', 'online_one_to_one'] as const;
 
 const COPY = 'copy';
@@ -77,7 +80,12 @@ function CopyFields({
   const texts = useMessages().settingsPage;
   return (
     <>
-      <TextField name={`${fields}.name`} label={label(texts.name)} value={now?.name} />
+      <TextField
+        name={`${fields}.name`}
+        required={fields === COPY}
+        label={label(texts.name)}
+        value={now?.name}
+      />
       <TextField name={`${fields}.summary`} label={label(texts.summary)} value={now?.summary} />
       <LongTextField
         name={`${fields}.description`}
@@ -138,6 +146,9 @@ function OneService({ service, canEdit }: { service: Service; canEdit: boolean }
           </ActForm>
         )}
       </OpenForm>
+      {GIVEN_TO_MANY.some((kind) => kind === service.kind) && (
+        <WhoCanGive serviceId={service_id} name={name} />
+      )}
       <ActButton path="/api/v1/services/archive" input={{ service_id }}>
         {messages.remove}
       </ActButton>

@@ -1,6 +1,7 @@
 //! Sales and refunds at the desk, and what the books say about them.
 
 mod codes;
+pub mod counted;
 mod members;
 mod receipts;
 mod referrals;

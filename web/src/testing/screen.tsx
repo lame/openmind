@@ -95,6 +95,9 @@ function reply(answer: unknown): Promise<Response> {
   if (answer === NEVER) {
     return new Promise(() => undefined);
   }
+  if (answer instanceof Promise) {
+    return answer.then(reply);
+  }
   return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
 }
 

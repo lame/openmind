@@ -24,6 +24,7 @@ import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
 import { practice } from './texts/practice.ts';
+import { connections } from './texts/connections.ts';
 import { products } from './texts/products.ts';
 import { held } from './texts/held.ts';
 import { books } from './texts/books.ts';
@@ -34,6 +35,7 @@ import { discounts } from './texts/discounts.ts';
 import { sales } from './texts/sales.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
+import { substitutes } from './texts/substitutes.ts';
 import { testsPage } from './texts/tests.ts';
 import { variables } from './texts/variables.ts';
 
@@ -61,6 +63,7 @@ const inOne = (language: AppLanguage) => ({
   optionsPage: options[language],
   rulesPage: rules[language],
   formsPage: forms[language],
+  substitutesPage: substitutes[language],
   schedulePage: schedule[language],
   marketingPage: marketing[language],
   emailsPage: emailsPage[language],
@@ -75,6 +78,7 @@ const inOne = (language: AppLanguage) => ({
   shopPage: shop[language],
   salesPage: sales[language],
   booksPage: books[language],
+  connectionsPage: connections[language],
   creditPage: credit[language],
   discountsPage: discounts[language],
   heldPage: held[language],

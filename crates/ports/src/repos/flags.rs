@@ -1,7 +1,8 @@
 //! Feature flags, every setting they had, and segments.
 
 use jiff::Timestamp;
-use openmind_contract::flags::{FlagChange, FlagState, SegmentKey};
+use jiff::civil::Date;
+use openmind_contract::flags::{FlagChange, FlagState, FlagUseDay, SegmentKey};
 use openmind_core::flag::{Environment, Purpose, Segment, Setting, ValueKind, Variation, Who};
 use openmind_core::id::{Id, Person};
 
@@ -68,6 +69,14 @@ pub enum Audience {
     Staff,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct ShownOn<'a> {
+    pub flag: &'a str,
+    pub environment: Environment,
+    pub variation: &'a str,
+    pub day: Date,
+}
+
 pub trait FlagRepo {
     /// By key.
     fn flags(&self) -> Result<Vec<FlagRow>, DbFault>;
@@ -125,4 +134,17 @@ pub trait FlagRepo {
     ) -> Result<Vec<SegmentKey>, DbFault>;
     /// The segments that name one of these now, and whether as in it. Out of it wins.
     fn naming(&self, who: &Who, now: Timestamp) -> Result<Vec<(String, bool)>, DbFault>;
+
+    /// Adds to how often pages showed this variation on a day.
+    fn note_shown(&self, shown: &ShownOn<'_>, times: u32) -> Result<(), DbFault>;
+    /// From this day on, the newest day first.
+    fn shown(
+        &self,
+        flag: &str,
+        environment: Environment,
+        since: Date,
+    ) -> Result<Vec<FlagUseDay>, DbFault>;
+    /// The last day on which a page said it of any flag.
+    fn last_shown(&self, environment: Environment) -> Result<Option<String>, DbFault>;
+    fn forget_shown(&self, before: Date) -> Result<(), DbFault>;
 }

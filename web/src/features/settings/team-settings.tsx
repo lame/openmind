@@ -153,7 +153,7 @@ function RoleFields({ roles, now }: { roles: Roles; now?: Schemas['CustomRoleInf
   const texts = useMessages().settingsPage;
   return (
     <>
-      <TextField name="name" label={texts.name} value={now?.name} />
+      <TextField name="name" required label={texts.name} value={now?.name} />
       <ChoicesField
         name="permissions"
         kind="any"
@@ -299,6 +299,7 @@ function InstructorForm({
           >
             <TextField
               name="copy.name"
+              required
               label={texts.publicName}
               value={now?.copy?.[own]?.name ?? member.given_name}
             />

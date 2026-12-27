@@ -153,6 +153,13 @@ pub trait BookRepo {
     /// Fails if there is one about the same already.
     fn write(&self, row: &EntryRow, at: Timestamp) -> Result<(), DbFault>;
     fn last(&self, kind: EntryKind, source: &Source) -> Result<Option<LastEntry>, DbFault>;
+    /// Whether anything was written down for these days, also if it adds up to nothing.
+    fn has_entries(
+        &self,
+        merchant: &Id<Merchant>,
+        from: Date,
+        until: Date,
+    ) -> Result<bool, DbFault>;
     /// The sum of each account over some days, both included. `None`: from the start.
     fn totals(
         &self,

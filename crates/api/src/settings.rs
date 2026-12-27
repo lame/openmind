@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use openmind_adapters::client::Outside;
+use openmind_adapters::linked::AllApps;
 use openmind_adapters::live_variables::LiveVariables;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
@@ -98,6 +99,10 @@ pub fn outside_sign_in() -> OpenIdConnect {
 
 pub fn card_accounts() -> StripeAccounts {
     StripeAccounts::new(outside())
+}
+
+pub fn apps() -> AllApps {
+    AllApps::new(&outside())
 }
 
 pub fn programs() -> DescribedPrograms {

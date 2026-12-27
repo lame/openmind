@@ -16,6 +16,7 @@ use openmind_core::secret::Secret;
 use openmind_core::variable::Values;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
+use openmind_ports::linked::Granted;
 use openmind_ports::payments::{MethodSeen, PaymentSeen};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sites::SiteRow;
@@ -51,6 +52,8 @@ pub enum Said {
     SaveForm(Secret),
     /// The cards that Stripe keeps of the caller.
     Cards(Vec<MethodSeen>),
+    /// The account that apps are connected to, and its keys.
+    Granted(Granted),
 }
 
 /// A web page with another address than ours, from which something was asked.

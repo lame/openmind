@@ -424,6 +424,21 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
         Ok(first(found).map(|(row, standing)| LastEntry { row, standing }))
     }
 
+    fn has_entries(
+        &self,
+        merchant: &Id<Merchant>,
+        from: Date,
+        until: Date,
+    ) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM journal_entries
+             WHERE merchant_id = ? AND on_day >= ? AND on_day <= ? LIMIT 1",
+            &[merchant.as_str().into(), day(from), day(until)],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
     fn totals(
         &self,
         merchant: &Id<Merchant>,

@@ -220,6 +220,26 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0080_imports.sql"),
     },
     Migration {
+        name: "linked_apps",
+        sql: include_str!("../migrations/0070_linked_apps.sql"),
+    },
+    Migration {
+        name: "audiences",
+        sql: include_str!("../migrations/0071_audiences.sql"),
+    },
+    Migration {
+        name: "folder_files",
+        sql: include_str!("../migrations/0072_folder_files.sql"),
+    },
+    Migration {
+        name: "flag_tests",
+        sql: include_str!("../migrations/0062_flag_tests.sql"),
+    },
+    Migration {
+        name: "substitutes",
+        sql: include_str!("../migrations/0095_substitutes.sql"),
+    },
+    Migration {
         name: "exports",
         sql: include_str!("../migrations/0081_exports.sql"),
     },
@@ -502,5 +522,36 @@ mod tests {
             });
             assert!(!of_ours || built.contains(name), "{name} is missing");
         }
+    }
+
+    /// Tables that are made anew keep their rows, and what points to them.
+    #[test]
+    fn a_connection_from_before_the_apps_is_still_there() {
+        let database = Sqlite::new().unwrap();
+        let at = ALL.iter().position(|step| step.name == "linked_apps");
+        migrate(&database, &ALL[..at.unwrap()], Timestamp::UNIX_EPOCH).unwrap();
+        let filled = database.transact(|tx| {
+            tx.script(
+                "INSERT INTO merchants VALUES ('mer_1', 'X', 'USD', 'UTC', 'none', 'setup', NULL, 0);
+                 INSERT INTO connections (connection_id, service, merchant_id, outside_account,
+                   credentials_sealed, via, state, switches_json, created_at)
+                 VALUES ('con_1', 'stripe', 'mer_1', 'pk_1', 'sealed', 'key', 'working', '{}', 7);
+                 INSERT INTO balance_reads VALUES ('con_1', 0, 0, 0, 0);",
+            )
+        });
+        filled.unwrap();
+        migrate(&database, ALL, Timestamp::UNIX_EPOCH).unwrap();
+        let kept = database.look(|tx| {
+            tx.rows(
+                "SELECT credentials_sealed AS sealed FROM connections JOIN balance_reads
+                 USING (connection_id) WHERE app_version = 1 AND created_at = 7",
+                &[],
+                |row| row.text("sealed"),
+            )
+        });
+        assert_eq!(kept, Ok(vec!["sealed".to_owned()]));
+        let refused: Result<_, DbFault> =
+            database.transact(|tx| tx.script("DELETE FROM connections"));
+        assert!(refused.is_err());
     }
 }

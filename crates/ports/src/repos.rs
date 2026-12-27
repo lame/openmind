@@ -15,17 +15,20 @@ use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
-    Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
-    Experiment, Export, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order,
-    Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
-    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
+    Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
+    Discount, Experiment, Export, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem, Membership,
+    Merchant, Order, Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series,
+    Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime, Studio,
+    Substitution, Tag, Task,
 };
+use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
 use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
+use openmind_core::substitute::SubstituteState;
 use openmind_core::time_card::WeekState;
 use openmind_core::variable::Variable;
 use openmind_core::zone::Zone;
@@ -60,6 +63,7 @@ pub mod exports;
 pub mod factors;
 pub mod feeds;
 pub mod flag_plans;
+pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
@@ -67,6 +71,7 @@ pub mod homes;
 pub mod imports;
 pub mod jobs;
 pub mod levels;
+pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
@@ -88,6 +93,7 @@ pub mod sign_in;
 pub mod site_sessions;
 pub mod sites;
 pub mod standing;
+pub mod substitutes;
 pub mod tags;
 pub mod team;
 pub mod time_cards;
@@ -117,6 +123,7 @@ use exports::ExportRepo;
 use factors::FactorRepo;
 use feeds::FeedRepo;
 use flag_plans::FlagPlanRepo;
+use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
@@ -124,6 +131,7 @@ use homes::HomeRepo;
 use imports::ImportRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
+use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
@@ -145,6 +153,7 @@ use sign_in::SignInRepo;
 use site_sessions::SiteSessionRepo;
 use sites::SiteRepo;
 use standing::StandingRepo;
+use substitutes::SubstituteRepo;
 use tags::TagRepo;
 use team::TeamRepo;
 use time_cards::TimeCardRepo;
@@ -183,6 +192,7 @@ pub trait Repos {
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
+    fn substitutes(&self) -> &dyn SubstituteRepo;
     fn board(&self) -> &dyn BoardRepo;
     fn time_cards(&self) -> &dyn TimeCardRepo;
     fn bookings(&self) -> &dyn BookingRepo;
@@ -207,10 +217,15 @@ pub trait Repos {
     fn factors(&self) -> &dyn FactorRepo;
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo;
+    fn audience_links(&self) -> &dyn AudienceLinkRepo;
+    fn folder_files(&self) -> &dyn FolderFileRepo;
+    fn linked(&self) -> &dyn LinkedRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
     fn flags(&self) -> &dyn FlagRepo;
     fn flag_plans(&self) -> &dyn FlagPlanRepo;
+    fn flag_tests(&self) -> &dyn FlagTestRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -324,6 +339,12 @@ pub enum DomainEvent {
     CardAccountMoved {
         merchant: Id<Merchant>,
         to: AccountState,
+    },
+    /// An app was connected, or its connection changed.
+    LinkMoved {
+        connection: Id<Connection>,
+        app: LinkedApp,
+        to: LinkState,
     },
     CustomRoleSaved {
         role: Id<CustomRole>,
@@ -528,6 +549,11 @@ pub enum DomainEvent {
         standing: Id<StandingTime>,
         day: Date,
     },
+    /// Someone is looked for, was found, or is not looked for any more.
+    SubstituteMoved {
+        substitution: Id<Substitution>,
+        to: SubstituteState,
+    },
     RequestMoved {
         request: Id<AppointmentRequest>,
         to: RequestState,
@@ -594,6 +620,12 @@ pub enum DomainEvent {
     /// The flag itself, or how it decides somewhere.
     FlagChanged {
         flag: String,
+    },
+    MetricChanged {
+        metric: String,
+    },
+    FlagTestChanged {
+        test: Id<FlagTest>,
     },
     FlagSegmentChanged {
         segment: String,
@@ -709,10 +741,12 @@ impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
+            connection connection: LinkMoved;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
+            substitution substitution: SubstituteMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
@@ -737,6 +771,8 @@ impl DomainEvent {
             site site: SiteChanged | SiteRemoved;
             flag flag: FlagChanged;
             flag_segment segment: FlagSegmentChanged;
+            metric metric: MetricChanged;
+            flag_test test: FlagTestChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;

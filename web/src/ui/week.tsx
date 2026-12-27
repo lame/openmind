@@ -49,7 +49,7 @@ export function Week({
             {own.length === 0 ? (
               <p className={style['empty']}>{empty}</p>
             ) : (
-              <ul>
+              <ul role="list">
                 {own.map((card) => (
                   <li key={card.id}>
                     <CardBox card={card} />
