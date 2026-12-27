@@ -1,0 +1,46 @@
+import type { Files } from './tar.ts';
+
+/** What one call of Wrangler used, said and changed. */
+export interface Ran {
+  readonly code: number;
+  readonly out: string;
+  readonly err: string;
+  /** The addresses Wrangler said it deployed to. */
+  readonly deployed_to: readonly string[];
+}
+
+/** Options for one call of Wrangler. */
+export interface WranglerMore {
+  readonly stdin?: string;
+  readonly account?: string;
+  readonly is_talk?: boolean;
+}
+
+/** One request to an address of an instance. */
+export interface AskRequest {
+  readonly method: 'GET' | 'POST';
+  readonly key?: string;
+}
+
+/** What an address answered, or null when there was no answer. */
+export interface AskAnswer {
+  readonly status: number;
+  readonly body: string;
+}
+
+/**
+ * Everything outside this tool, as one interface: the tests use a made-up Cloudflare behind it, and
+ * the real one starts Wrangler and requests over the network.
+ */
+export interface World {
+  wrangler(args: readonly string[], more?: WranglerMore): Promise<Ran>;
+  ask(address: string, request: AskRequest): Promise<AskAnswer | null>;
+  download(address: string): Promise<Uint8Array | null>;
+  read(path: string): Uint8Array | null;
+  /** Writes files into a new private folder, runs work there, and always removes the folder. */
+  unpacked<T>(files: Files, work: (folder: string) => Promise<T>): Promise<T>;
+  random(bytes: number): Uint8Array;
+  now(): number;
+  wait(ms: number): Promise<void>;
+  say(line: string): void;
+}

@@ -7,5 +7,14 @@
   "type": "module",
   "engines": {
     "node": ">=22.18"
+  },
+  "bin": {
+    "openmind-host": "dist/openmind-host.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "wrangler": "4.177.0"
   }
 }
