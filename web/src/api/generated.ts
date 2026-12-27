@@ -6080,6 +6080,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/public/snapshot": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Everything for a build
+         * @description The facts for a website with the classes and courses of the next 60 days of every studio, in one answer, and ready schema.org data for search engines. For whatever builds the pages of a website. Everything in it is public.
+         */
+        readonly get: operations["get_snapshot"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/public/studio": {
         readonly parameters: {
             readonly query?: never;
@@ -13730,6 +13750,18 @@ export interface components {
             readonly given_name: string;
             readonly level?: components["schemas"]["LevelNow"] | null;
         };
+        readonly Snapshot: {
+            readonly facts: components["schemas"]["SiteFacts"];
+            readonly schedules: readonly components["schemas"]["StudioSchedule"][];
+            /**
+             * @description Ready data for search engines (schema.org), under the `studio_id`, `session_id` or
+             *     `course_run_id` of what it tells of. A page puts in, as `application/ld+json`, only what it
+             *     shows.
+             */
+            readonly schema_org: {
+                readonly [key: string]: unknown;
+            };
+        };
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
             /** @description One for each currency. */
@@ -13964,6 +13996,14 @@ export interface components {
         /** @description The studios that are open, for everyone. */
         readonly Studios: {
             readonly items: readonly components["schemas"]["StudioInfo"][];
+        };
+        /** @description Of one studio. Places left change all the time, so a page asks for them again when it is opened. */
+        readonly StudioSchedule: {
+            readonly courses: readonly components["schemas"]["PublicCourse"][];
+            readonly from: string;
+            readonly sessions: readonly components["schemas"]["PublicSession"][];
+            readonly studio_id: string;
+            readonly to: string;
         };
         readonly StudioState: "open" | "setup" | "closed";
         /**
@@ -26793,6 +26833,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SiteHere"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_snapshot: {
+        readonly parameters: {
+            readonly query?: {
+                readonly language?: string | null;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Snapshot"];
                 };
             };
             /** @description A problem */

@@ -189,6 +189,7 @@ use crate::sites::ListSites;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
 use crate::variables::ListVariables;
+use openmind_contract::snapshot::GetSnapshot;
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -414,6 +415,7 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<EndSiteSession>();
     visitor.query::<GetSiteHere>();
     visitor.query::<GetSiteFacts>();
+    visitor.query::<GetSnapshot>();
     visitor.query::<GetSiteSignInAsked>();
     visitor.command::<AllowSiteSignIn>();
     visitor.command::<EndMySiteSession>();

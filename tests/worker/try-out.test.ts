@@ -80,25 +80,21 @@ it('takes over what anyone can read at a real studio, under the same ids', async
   });
   const read = async (of: typeof real, path: string): Promise<unknown> =>
     (await of.fetch(path)).json();
-  const day = (later: number) =>
-    new Date(performance.timeOrigin + later * 86_400_000).toISOString().slice(0, 10);
-  const schedule = `/api/v1/schedule?studio_id=${studio_id}&from=${day(0)}&to=${day(7)}`;
-  const facts = await read(real, '/api/v1/public/studio');
-  const items = at(await read(real, schedule), ['items']);
+  const all = '/api/v1/public/snapshot';
+  const from = await read(real, all);
   const fill = (of: typeof real) =>
-    of.fetch('/api/try-out/fill', {
-      method: 'POST',
-      body: JSON.stringify({ facts, schedules: [{ studio_id, items }] }),
-    });
+    of.fetch('/api/try-out/fill', { method: 'POST', body: JSON.stringify(from) });
   expect((await fill(empty)).status).toBe(200);
-  expect(await read(empty, schedule)).toMatchObject({ items: [{ session_id, places_left: 7 }] });
-  const copied = await read(empty, '/api/v1/public/studio');
+  const copied = await read(empty, all);
   expect(copied).toMatchObject({
-    company: { name: 'Harbour Yoga', features: ['try_out'] },
-    products: { items: [{ price: 15_000 }] },
+    facts: {
+      company: { name: 'Harbour Yoga', features: ['try_out'] },
+      products: { items: [{ price: 15_000 }] },
+    },
+    schedules: [{ studio_id, sessions: [{ session_id, places_left: 7 }] }],
   });
   for (const part of ['studios', 'services', 'products']) {
-    expect(at(copied, [part])).toEqual(at(facts, [part]));
+    expect(at(copied, ['facts', part])).toEqual(at(from, ['facts', part]));
   }
 
   expect((await fill(empty)).status).toBe(409);

@@ -15,7 +15,7 @@ use openmind_contract::places::StudioInfo;
 use openmind_contract::products::{CoverageLine, Offer, ProductCopy};
 use openmind_contract::schedule::PublicSession;
 use openmind_contract::services::ServiceInfo;
-use openmind_contract::try_out::FillTryOut;
+use openmind_contract::snapshot::Snapshot;
 use openmind_core::access::{HeldRole, Role, RoleAt, Scope};
 use openmind_core::appointment::hours::{Hours, OpenLine, OpenOn, OpenTimes, Opening};
 use openmind_core::appointment::{Around, TimeRules};
@@ -58,7 +58,7 @@ impl From<DbFault> for NotFilled {
 }
 
 struct Filling<'a> {
-    from: &'a FillTryOut,
+    from: &'a Snapshot,
     repos: &'a dyn Repos,
     ids: &'a dyn IdSource,
     now: Timestamp,
@@ -66,7 +66,7 @@ struct Filling<'a> {
 
 pub fn fill(
     store: &dyn Store,
-    from: &FillTryOut,
+    from: &Snapshot,
     ids: &dyn IdSource,
     now: Timestamp,
 ) -> Result<(), NotFilled> {
@@ -158,7 +158,7 @@ impl Filling<'_> {
             self.option(option, position, &merchant)?;
         }
         for schedule in &self.from.schedules {
-            for session in &schedule.items {
+            for session in &schedule.sessions {
                 self.session(session, &schedule.studio_id)?;
             }
         }

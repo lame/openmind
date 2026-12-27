@@ -540,6 +540,7 @@ sign-in: usual
 agents: with ReadPublic
   get_instance
   get_site_facts
+  get_snapshot
   list_studios
   list_services
   list_for_sale

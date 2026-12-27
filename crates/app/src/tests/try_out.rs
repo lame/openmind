@@ -1,21 +1,17 @@
 //! What makes a try-out studio one, and keeps every other from being one.
 
 use openmind_contract::instructors::SetInstructor;
-use openmind_contract::schedule::{GetSchedule, Schedule};
 use openmind_contract::site_facts::SiteFacts;
-use openmind_contract::try_out::{FillTryOut, StudioSchedule};
+use openmind_contract::snapshot::{GetSnapshot, Snapshot};
 use openmind_core::access::Actor;
-use openmind_core::id::Studio as StudioKind;
 use openmind_core::site::Origin;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::try_out::TryOutMail;
 
 use super::office::{ANA, BO, Office};
 use super::private::Private;
-use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
-use crate::site_facts::GetSiteFacts;
 use crate::try_out::fill::{NotFilled, fill};
 use crate::try_out::{CannotStart, keep_mail, let_in, mails, settle};
 
@@ -82,20 +78,9 @@ fn its_mail_takes_only_addresses_that_are_nobodys() {
     assert_eq!(subjects, ["two", "one"]);
 }
 
-const DAYS: &str = "from=2027-01-05&to=2027-01-08";
-
 /// Of the studio of `Private`, whose instructor has a page.
-fn told(private: &Private) -> FillTryOut {
-    let office = &private.desk.classes.office;
-    let asked = format!("studio_id={}&{DAYS}", id::<StudioKind>(1));
-    let schedule: Schedule = read(office.ask::<GetSchedule>(ANA, pairs(&asked)));
-    FillTryOut {
-        facts: read(office.look::<GetSiteFacts>(ANA)),
-        schedules: vec![StudioSchedule {
-            studio_id: id(1),
-            items: schedule.items,
-        }],
-    }
+fn told(private: &Private) -> Snapshot {
+    read(private.desk.classes.office.look::<GetSnapshot>(ANA))
 }
 
 #[test]
@@ -121,20 +106,18 @@ fn it_shows_the_same_as_the_real_studio_under_the_same_ids() {
         now,
         ..copy.ask(&Actor::Visitor)
     };
-    let facts: SiteFacts = read(answer::<GetSiteFacts>(&copy.store, &ask, NOTHING));
+    let shown: Snapshot = read(answer::<GetSnapshot>(&copy.store, &ask, NOTHING));
     let same = SiteFacts {
-        company: facts.company.clone(),
-        products: facts.products.clone(),
+        company: shown.facts.company.clone(),
+        products: shown.facts.products.clone(),
         ..from.facts
     };
-    assert_eq!(facts, same);
-    let asked = format!("studio_id={}&{DAYS}", id::<StudioKind>(1));
-    let schedule: Schedule = read(answer::<GetSchedule>(&copy.store, &ask, pairs(&asked)));
-    let classes = schedule.items.into_iter();
+    assert_eq!(shown.facts, same);
+    let classes = shown.schedules.iter().flat_map(|studio| &studio.sessions);
     let classes: Vec<_> = classes
-        .map(|one| (one.session_id, one.instructor_id))
+        .map(|one| (&one.session_id, one.instructor_id.clone()))
         .collect();
-    assert_eq!(classes, [(class, Some(id(BO)))]);
+    assert_eq!(classes, [(&class, Some(id(BO)))]);
 }
 
 #[test]

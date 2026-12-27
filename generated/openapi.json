@@ -20134,6 +20134,30 @@
         ],
         "type": "object"
       },
+      "Snapshot": {
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/SiteFacts"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/StudioSchedule"
+            },
+            "type": "array"
+          },
+          "schema_org": {
+            "additionalProperties": true,
+            "description": "Ready data for search engines (schema.org), under the `studio_id`, `session_id` or\n`course_run_id` of what it tells of. A page puts in, as `application/ld+json`, only what it\nshows.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "facts",
+          "schedules",
+          "schema_org"
+        ],
+        "type": "object"
+      },
       "SourceResult": {
         "properties": {
           "counts": {
@@ -20807,6 +20831,41 @@
           "state",
           "version",
           "rooms"
+        ],
+        "type": "object"
+      },
+      "StudioSchedule": {
+        "description": "Of one studio. Places left change all the time, so a page asks for them again when it is opened.",
+        "properties": {
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/PublicCourse"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSession"
+            },
+            "type": "array"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "from",
+          "to",
+          "sessions",
+          "courses"
         ],
         "type": "object"
       },
@@ -39423,6 +39482,51 @@
           }
         },
         "summary": "What this page may do",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/public/snapshot": {
+      "get": {
+        "description": "The facts for a website with the classes and courses of the next 60 days of every studio, in one answer, and ready schema.org data for search engines. For whatever builds the pages of a website. Everything in it is public.",
+        "operationId": "get_snapshot",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Of the names and texts in `schema_org`, such as `es`. Without it, the company's own. Where\nsomething was not translated, it is in the company's own too.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Everything for a build",
         "x-studio-sites": true
       }
     },

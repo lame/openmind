@@ -45,6 +45,11 @@ impl Zone {
         self.0.to_datetime(at).time()
     }
 
+    /// An instant as this clock shows it, with its distance to UTC: `2027-01-06T09:30:00-05:00`.
+    pub fn stamp(&self, at: Timestamp) -> String {
+        at.display_with_offset(self.0.to_offset(at)).to_string()
+    }
+
     /// The first instant of a day. Where the clock skips midnight, that is a little later.
     pub fn start_of(&self, day: Date) -> Option<Timestamp> {
         let midnight = self

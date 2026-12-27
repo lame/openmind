@@ -153,7 +153,7 @@ What an agent does for each, by search results of 2026-12-26. **[check]** each o
 
 ## Data for a build
 
-`GET /api/v1/public/snapshot.json?locale=en` gives services, prices, instructors, courses and the next 60 days in one file, with ready schema.org data. A build reads it, so the page is complete for search engines and without scripts. When something in it changes, `RebuildSite` calls the site's build address. Places left are asked from the browser. They are a hint: only the booking decides.
+`GET /api/v1/public/snapshot?language=en` gives services, prices, instructors, courses and the next 60 days in one file, with ready schema.org data, each under the id of what it tells of. A build reads it, so the page is complete for search engines and without scripts. When something in it changes, `RebuildSite` calls the site's build address. Places left are asked from the browser. They are a hint: only the booking decides.
 
 **A/B tests on sites with a server:**
 

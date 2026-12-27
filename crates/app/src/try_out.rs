@@ -20,7 +20,7 @@ use openmind_ports::repos::{Ending, Store};
 /// Only a try-out studio has what is in here.
 pub const FOLDER: &str = "/api/try-out/";
 pub const MAIL: &str = "/api/try-out/mail";
-/// Fills an empty one with what anyone can read at a real studio.
+/// Fills an empty one with the snapshot of a real studio.
 pub const FILL: &str = "/api/try-out/fill";
 /// The word in `features` of the instance.
 pub const FEATURE: &str = "try_out";
