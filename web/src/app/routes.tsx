@@ -230,7 +230,10 @@ const sell = createRoute({
   path: '/sell',
   validateSearch: (search: Record<string, unknown>): SellPlace => {
     const [studio, person] = [text(search['studio']), text(search['person'])];
-    return { ...(studio !== '' && { studio }), ...(person !== '' && { person }) };
+    return {
+      ...(studio !== '' && { studio }),
+      ...(person !== '' && { person }),
+    };
   },
   component: function SellRoute() {
     const navigate = useNavigate();
@@ -277,7 +280,10 @@ const books = createRoute({
   path: '/books',
   validateSearch: (search: Record<string, unknown>): BooksPlace => {
     const [merchant, month] = [text(search['merchant']), text(search['month'])];
-    return { ...(merchant !== '' && { merchant }), ...(isMonth(month) && { month }) };
+    return {
+      ...(merchant !== '' && { merchant }),
+      ...(isMonth(month) && { month }),
+    };
   },
   component: function BooksRoute() {
     const navigate = useNavigate();
@@ -540,6 +546,14 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
+    path: '/texts',
+    component: lazyRouteComponent(
+      () => import('../features/settings/text-settings.tsx'),
+      'TextSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
     path: '/private',
     component: lazyRouteComponent(
       () => import('../features/settings/private-settings.tsx'),
@@ -685,7 +699,10 @@ const posts = createRoute({
       <Posts
         day={posts.useSearch().day}
         onGo={(day) =>
-          void navigate({ to: '/marketing', search: day === undefined ? {} : { day } })
+          void navigate({
+            to: '/marketing',
+            search: day === undefined ? {} : { day },
+          })
         }
       />
     );

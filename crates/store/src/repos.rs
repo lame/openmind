@@ -59,6 +59,7 @@ use openmind_ports::repos::standing::StandingRepo;
 use openmind_ports::repos::substitutes::SubstituteRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
+use openmind_ports::repos::texts::TextRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::variables::VariableRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
@@ -126,6 +127,7 @@ mod standing;
 mod substitutes;
 mod tags;
 mod team;
+mod texts;
 mod time_cards;
 mod variables;
 mod words;
@@ -193,6 +195,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn requests(&self) -> &dyn RequestRepo {
         self
     }
+    fn texts(&self) -> &dyn TextRepo {
+        self
+    }
+
     fn substitutes(&self) -> &dyn SubstituteRepo {
         self
     }

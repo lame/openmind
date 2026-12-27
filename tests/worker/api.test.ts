@@ -84,6 +84,12 @@ it('hears no news from a service that nobody connected', async () => {
   });
   expect(await news.json()).toEqual(problem('not_found', 404));
   expect((await server.fetch('/hooks/x')).status).toBe(404);
+  const answer = await server.fetch('/hooks/texts/mer_00000000010000000000000000.x', {
+    method: 'POST',
+    body: 'From=%2B13055550123&Body=STOP',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+  expect(await answer.json()).toEqual(problem('not_found', 404));
 });
 
 it('serves the web app, which may load nothing from elsewhere', async () => {
@@ -186,6 +192,11 @@ it("runs every action's example on the platform's database", async () => {
     'move_post failed: NotFound',
     'cancel_post failed: NotFound',
     'mark_posted failed: NotFound',
+    'connect_texts failed: ServiceUnavailable',
+    'check_texts failed: NotFound',
+    'set_text_limit failed: NotFound',
+    'disconnect_texts failed: NotFound',
+    'set_my_texts failed: NotFound',
     'stop_marketing failed: NotFound',
     'count_audience failed: NotFound',
     'create_campaign failed: NotFound',

@@ -63,6 +63,7 @@ pub mod studio;
 pub mod substitute;
 pub mod tax;
 pub mod telling;
+pub mod texting;
 pub mod time_card;
 pub mod totp;
 pub mod variable;

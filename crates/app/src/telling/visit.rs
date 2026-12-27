@@ -22,7 +22,7 @@ use crate::words::{Language, language};
 
 /// Where it takes place, for whoever goes there. The address of a client is never in an email.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Where {
+pub(crate) enum Where {
     Studio,
     AtClient,
     Online,
@@ -30,7 +30,7 @@ pub(super) enum Where {
 
 /// What was different before, as far as the reader can see it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Was {
+pub(crate) struct Was {
     pub time: Option<(Timestamp, Timestamp)>,
     /// "with Ana" or "Blue room", in the reader's language.
     pub rest: Vec<String>,
@@ -38,7 +38,7 @@ pub(super) struct Was {
 
 /// All that a letter can say about a booking.
 #[derive(Clone, Debug)]
-pub(super) struct Visit {
+pub(crate) struct Visit {
     pub booking: Id<Booking>,
     pub state: BookingState,
     /// Goes up when the session changes.
@@ -63,7 +63,7 @@ pub(super) struct Visit {
 }
 
 /// Whoever signed up with a code by email may have given no name yet.
-pub(super) fn full_name(name: &PersonName, locale: &Locale) -> String {
+pub(crate) fn full_name(name: &PersonName, locale: &Locale) -> String {
     let full = format!("{} {}", name.given, name.family);
     match (full.trim(), language(locale)) {
         ("", Language::English) => "Someone without a name yet".to_owned(),
@@ -101,7 +101,7 @@ pub(crate) fn instructor_name(
 }
 
 /// What was booked, by name.
-pub(super) fn what(place: &Place, locale: &Locale, repos: &dyn Repos) -> Result<String, DbFault> {
+pub(crate) fn what(place: &Place, locale: &Locale, repos: &dyn Repos) -> Result<String, DbFault> {
     let studio = &place.studio.locale;
     let mut services = repos.services().all()?.into_iter();
     let service = services.find(|row| row.id == place.session.service);
@@ -159,7 +159,7 @@ fn place_kind(row: &BookingRow, session: &SessionRow) -> Where {
 }
 
 /// Who reads it.
-pub(super) struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     pub person: &'a Id<Person>,
     pub locale: &'a Locale,
     pub audience: Audience,
@@ -182,7 +182,7 @@ fn with(
 
 /// What the reader knew otherwise. `None` if all that they can see is as it was, such as when an
 /// instructor whom clients do not know was replaced.
-pub(super) fn known_before(
+pub(crate) fn known_before(
     before: &Before,
     visit: &Visit,
     reader: &Reader<'_>,
@@ -221,7 +221,7 @@ pub(super) fn known_before(
 }
 
 /// `None` if the session is no longer there.
-pub(super) fn visit(
+pub(crate) fn visit(
     row: &BookingRow,
     reader: &Reader<'_>,
     repos: &dyn Repos,

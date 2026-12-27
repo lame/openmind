@@ -96,7 +96,7 @@ pub(super) fn time(time: Time, locale: &Locale) -> String {
 }
 
 /// Both, for a moment in the studio's day.
-pub(super) fn moment(at: jiff::Timestamp, zone: &Zone, locale: &Locale) -> String {
+pub(crate) fn moment(at: jiff::Timestamp, zone: &Zone, locale: &Locale) -> String {
     let (on, hour) = (day(zone.day(at), locale), time(zone.time(at), locale));
     match language(locale) {
         Language::English => format!("{on} at {hour}"),

@@ -489,6 +489,8 @@ agents: never
   change_studio
   open_studio
   close_studio
+  connect_texts
+  disconnect_texts *
   go_live
   create_api_key
   add_program
@@ -522,6 +524,9 @@ agents: never
   list_roles
   list_card_accounts
   list_connections
+  list_text_accounts
+  check_texts *
+  set_text_limit *
   list_programs
   remove_program *
   list_backups
@@ -625,6 +630,8 @@ agents: never
   get_site_visitor *
   allow_site_sign_in
   end_my_site_session *
+  get_my_texts
+  set_my_texts *
   get_my_consents
   set_my_consents
   note_arrival

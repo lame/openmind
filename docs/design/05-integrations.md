@@ -192,9 +192,14 @@ Planning, approval, the queue, the feed and the inbox are in [section 14](14-mar
 
 For companies that want to keep it. People with consent, with their name and language, go there. Unsubscribes come back and change our consent row ([section 23](23-connections.md)). The seam has no "add without consent" call.
 
-## SMS → `MessageSender` (Twilio)
+## SMS → `Texting` (Twilio)
 
 An option, built in M7: the studio connects its own Twilio account and pays for it. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default. What is sent and when: [section 24](24-everyday-needs.md).
+
+- **Keys:** the account, an API key with its secret, and the messaging service that holds the numbers. They are tried before they are kept, and the service has to belong to the account. If the registration as a sender cannot be read, the page says so, and texts go all the same. The secret is sealed.
+- **Sending:** Twilio drops no repeats, so each text is written down as on its way first and sent once. If the answer is lost, it is not sent again. The email went out anyway. Texts go after everything else that is due, and one waits 5 seconds at most, so a slow Twilio holds up no sign-in code for long.
+- **Answers:** if the messaging service has no address for incoming messages yet, ours is set. One of another program is never replaced; the page then shows ours, to write it there by hand. The address holds a mark that only we can make (HMAC-SHA-256). We do not check Twilio's own signature, because it uses SHA-1. Whoever knew the address could only end texts, never read or send any.
+- **Someone who stopped at Twilio** (error 21610) becomes a no with us.
 
 ## Text models → `TextModel` (OpenRouter)
 

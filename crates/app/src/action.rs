@@ -13,6 +13,7 @@ use openmind_core::id::{AuthSession, Id, Kind, Person, Site};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
+use openmind_core::texting::TextKeys;
 use openmind_core::variable::Values;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
@@ -20,6 +21,7 @@ use openmind_ports::linked::Granted;
 use openmind_ports::payments::{MethodSeen, PaymentSeen};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sites::SiteRow;
+use openmind_ports::texts::AccountSeen;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -54,6 +56,14 @@ pub enum Said {
     Cards(Vec<MethodSeen>),
     /// The account that apps are connected to, and its keys.
     Granted(Granted),
+    /// These keys open an account that sends texts, and how it stands.
+    TextKeys(TextKeys, AccountSeen),
+    /// How such an account stands. `None` if it no longer takes our keys.
+    TextAccount {
+        /// The keys that were tried, as they are kept. There may be others by now.
+        sealed: Option<String>,
+        seen: Option<AccountSeen>,
+    },
 }
 
 /// A web page with another address than ours, from which something was asked.

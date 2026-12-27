@@ -1335,6 +1335,22 @@ CREATE TABLE message_wishes (
   PRIMARY KEY (person_id, what)
 ) STRICT, WITHOUT ROWID;
 
+-- Text messages, without the words and without the number they went to.
+CREATE TABLE texts (
+  effect_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES people,
+  merchant_id TEXT NOT NULL REFERENCES merchants,
+  kind TEXT NOT NULL CHECK (kind IN ('welcome','place_offered','called_off','moved','reminder','substitute_asked')),
+  month TEXT NOT NULL,
+  parts INTEGER NOT NULL CHECK (parts > 0),
+  state TEXT NOT NULL CHECK (state IN ('sending','sent','refused','unknown')),
+  outside_id TEXT,
+  at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX texts_of_month ON texts (merchant_id, month);
+CREATE INDEX texts_of_person ON texts (person_id, at);
+
 CREATE TABLE suppressions (
   address_hash TEXT PRIMARY KEY,
   reason TEXT NOT NULL CHECK (reason IN ('bounce','complaint','unsubscribed','erased')),
@@ -1500,6 +1516,17 @@ CREATE UNIQUE INDEX one_stripe ON connections (merchant_id) WHERE service = 'str
 -- The whole company has one of each app that is connected on the page for it.
 CREATE UNIQUE INDEX one_link ON connections (service)
   WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
+
+CREATE UNIQUE INDEX one_twilio ON connections (merchant_id) WHERE service = 'twilio' AND state <> 'removed';
+
+-- The studio's own account at Twilio, beside its keys.
+CREATE TABLE text_accounts (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  registration TEXT NOT NULL CHECK (registration IN ('none','waiting','approved','refused','unknown')),
+  hears INTEGER NOT NULL CHECK (hears IN (0,1)),
+  checked_at INTEGER NOT NULL,
+  monthly_parts INTEGER NOT NULL CHECK (monthly_parts >= 0)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE calendar_links (
   connection_id TEXT NOT NULL REFERENCES connections,

@@ -26,6 +26,7 @@ use crate::agents::oauth::{Reply, about_server, give_token, take_back};
 use crate::agents::{ListGrants, ListPrograms};
 use crate::before::{Services, before};
 use crate::sign_in::caller;
+use openmind_testkit::texts::Phones;
 
 const HERE: &str = "https://studio.example";
 const BACK: &str = "https://assistant.example/back";
@@ -542,6 +543,7 @@ fn meet(office: &Office, actor: &Actor, site: &Site) -> Result<Option<Said>, Fai
         programs: site,
         accounts: &no_cards(),
         apps: &no_apps(),
+        texting: &Phones::default(),
     };
     let path = GetAccessAsked::FACTS.path;
     let said = before(services, &office.studio.store, &ask, (path, &input));

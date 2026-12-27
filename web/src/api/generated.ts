@@ -5200,6 +5200,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/texts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Whether I get texts
+         * @description Whether the studio sends texts, whether the person who asks wants them, and to which number.
+         */
+        readonly get: operations["get_my_texts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/texts/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose whether I get texts
+         * @description Says yes or no to texts about what the person who asks booked or gives, such as reminders. Emails come either way. A first text says that they come and how to end them.
+         */
+        readonly post: operations["set_my_texts"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/update": {
         readonly parameters: {
             readonly query?: never;
@@ -7960,6 +8000,106 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/text-accounts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Accounts that send texts
+         * @description Which account at Twilio sends the texts of each merchant, how it stands, and how many parts of texts went out this month. No key is ever shown.
+         */
+        readonly get: operations["list_text_accounts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/text-accounts/check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * See how the account that sends texts stands
+         * @description Asks Twilio whether the keys still work, how far the studio is with registering as a sender, and whether answers come to Openmind.
+         */
+        readonly post: operations["check_texts"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/text-accounts/connect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Connect an account that sends texts
+         * @description Keeps the keys of a merchant's own Twilio account, after they were tried there. The secret is sealed and never shown again. If nobody gets the answers to the texts yet, they come to Openmind.
+         */
+        readonly post: operations["connect_texts"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/text-accounts/disconnect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Disconnect an account that sends texts
+         * @description Forgets the keys of a merchant's Twilio account. Everything goes by email then. The account, its numbers and the address that answers go to stay as they are at Twilio, and who wanted texts stays on record.
+         */
+        readonly post: operations["disconnect_texts"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/text-accounts/limit": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Limit the texts of a month
+         * @description Sets how many parts of texts a merchant pays for in a month at most. Above it, only emails go out.
+         */
+        readonly post: operations["set_text_limit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/time-cards": {
         readonly parameters: {
             readonly query?: never;
@@ -9780,6 +9920,10 @@ export interface components {
             /** @description The place that the order is for, if there is one. */
             readonly place?: components["schemas"]["PaidPlace"] | null;
         };
+        /** @description Asks Twilio again how the account stands. */
+        readonly CheckTexts: {
+            readonly connection_id: string;
+        };
         readonly Chosen: {
             readonly key: string;
             /** @description The kind of thing the keys name, such as `visitor` or `person`. */
@@ -10021,6 +10165,18 @@ export interface components {
             readonly browser_secret: string;
             /** @description The provider sends the same text back as `state`. */
             readonly challenge_id: string;
+        };
+        /** @description Connects an account, or brings new keys for the one that is there. */
+        readonly ConnectTexts: {
+            /** @description Begins with `AC`. */
+            readonly account: string;
+            /** @description The name of an API key, which begins with `SK`. */
+            readonly key: string;
+            readonly merchant_id: string;
+            /** @description The secret of that key. */
+            readonly secret: string;
+            /** @description The messaging service that holds the studio's numbers. It begins with `MG`. */
+            readonly service: string;
         };
         /** @description Connects an app with a key that the person made in their account there. */
         readonly ConnectWithKey: {
@@ -10684,6 +10840,9 @@ export interface components {
              * @default false
              */
             readonly even_if_open: boolean;
+        };
+        readonly DisconnectTexts: {
+            readonly connection_id: string;
         };
         readonly DiscountCreated: {
             readonly discount_id: string;
@@ -12232,6 +12391,11 @@ export interface components {
             readonly state: components["schemas"]["MerchantState"];
         };
         readonly MerchantState: ("setup" | "live" | "paused") | "shadow";
+        readonly MerchantTexts: {
+            readonly account?: components["schemas"]["TextAccount"] | null;
+            readonly merchant_id: string;
+            readonly merchant_name: string;
+        };
         /** @description How a test is judged. */
         readonly Method: "chances" | "fixed" | "sequential";
         /** @description What is counted of each visitor. */
@@ -12424,6 +12588,15 @@ export interface components {
             readonly items: readonly components["schemas"]["MyReferral"][];
             /** @description The page of prices with the code filled in. */
             readonly link?: string | null;
+        };
+        readonly MyTexts: {
+            /** @description Whether the studio sends texts at all. */
+            readonly offered: boolean;
+            /** @description Where they go. */
+            readonly phone?: string | null;
+            /** @description They wrote STOP. Before they get any again, they have to write START to the same number. */
+            readonly stopped: boolean;
+            readonly wanted: boolean;
         };
         /** @description What a person decided about an outside name. */
         readonly NameDecision: "open" | "ours" | "create" | "leave_out";
@@ -13809,6 +13982,11 @@ export interface components {
         readonly RefuseChanges: {
             readonly change_set_id: string;
         };
+        /**
+         * @description How far the studio is with registering at the phone companies of the United States. They stop texts
+         *     from local numbers of whoever did not. Free-phone and short numbers are registered elsewhere.
+         */
+        readonly Registration: ("none" | "waiting" | "approved" | "refused") | "unknown";
         readonly Reminders: {
             /**
              * Format: uint16
@@ -14611,6 +14789,15 @@ export interface components {
              */
             readonly person_id: string | null;
         };
+        readonly SetMyTexts: {
+            /**
+             * @description The number with its country, such as `+13055550123`. It becomes the main one.
+             * @default null
+             */
+            readonly phone: string | null;
+            /** @description Whether the studio may send texts about what the person booked or gives. */
+            readonly wanted: boolean;
+        };
         /** @description Another last day. A pass that has not started yet then starts today. */
         readonly SetPassEnd: {
             readonly pass_id: string;
@@ -14703,6 +14890,14 @@ export interface components {
             readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly SetTextLimit: {
+            readonly connection_id: string;
+            /**
+             * Format: uint32
+             * @description The most parts of texts in a month. A long text has several. Above it, only emails go out.
+             */
+            readonly monthly_parts: number;
         };
         /** @description Replaces how one person wants to be booked. It counts in every studio. */
         readonly SetTimeRules: {
@@ -15479,6 +15674,33 @@ export interface components {
         };
         readonly TestVariables: {
             readonly values: readonly components["schemas"]["TestVariable"][];
+        };
+        readonly TextAccount: {
+            readonly answers_at: string;
+            readonly checked_at: string;
+            readonly connection_id: string;
+            /**
+             * @description Whether answers are brought to Openmind. If not, someone has to write `answers_at` into the
+             *     messaging service.
+             */
+            readonly hears: boolean;
+            /** Format: uint32 */
+            readonly monthly_parts: number;
+            /**
+             * @description How far the studio is with registering as a sender in the United States. Free-phone and short
+             *     numbers are registered in another way, which does not show here.
+             */
+            readonly registration: components["schemas"]["Registration"];
+            readonly state: components["schemas"]["AccountState"];
+            /**
+             * Format: uint32
+             * @description In this month.
+             */
+            readonly used_parts: number;
+        };
+        readonly TextAccounts: {
+            /** @description Every merchant, also one without an account. */
+            readonly items: readonly components["schemas"]["MerchantTexts"][];
         };
         readonly TextLimit: {
             readonly counting: components["schemas"]["Counting"];
@@ -26520,6 +26742,77 @@ export interface operations {
             };
         };
     };
+    readonly get_my_texts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyTexts"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_my_texts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "phone": "+13055550123",
+                 *       "wanted": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetMyTexts"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly update_me: {
         readonly parameters: {
             readonly query?: never;
@@ -32094,6 +32387,204 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["TakeRole"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_text_accounts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TextAccounts"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly check_texts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "connection_id": "con_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CheckTexts"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly connect_texts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "account": "AC00000000000000000000000000000000",
+                 *       "key": "SK00000000000000000000000000000000",
+                 *       "merchant_id": "mer_00000000010000000000000000",
+                 *       "secret": "from-twilio",
+                 *       "service": "MG00000000000000000000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ConnectTexts"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly disconnect_texts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "connection_id": "con_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DisconnectTexts"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_text_limit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "connection_id": "con_00000000010000000000000000",
+                 *       "monthly_parts": 1000
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetTextLimit"];
             };
         };
         readonly responses: {

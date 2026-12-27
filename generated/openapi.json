@@ -4414,6 +4414,20 @@
         ],
         "type": "object"
       },
+      "CheckTexts": {
+        "additionalProperties": false,
+        "description": "Asks Twilio again how the account stands.",
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "type": "object"
+      },
       "CheckedPart": {
         "description": "What of the books is counted a second time each night.",
         "oneOf": [
@@ -5088,6 +5102,40 @@
           "merchant_id",
           "secret_key",
           "public_key"
+        ],
+        "type": "object"
+      },
+      "ConnectTexts": {
+        "additionalProperties": false,
+        "description": "Connects an account, or brings new keys for the one that is there.",
+        "properties": {
+          "account": {
+            "description": "Begins with `AC`.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The name of an API key, which begins with `SK`.",
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "secret": {
+            "description": "The secret of that key.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The messaging service that holds the studio's numbers. It begins with `MG`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "account",
+          "key",
+          "secret",
+          "service"
         ],
         "type": "object"
       },
@@ -7205,6 +7253,19 @@
             "default": false,
             "description": "For a key that will never work again. Payments under way count as not made then, and refunds\nthat Stripe did not confirm as not sent. Whether it was so shows only at Stripe.",
             "type": "boolean"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "type": "object"
+      },
+      "DisconnectTexts": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
           }
         },
         "required": [
@@ -12949,6 +13010,32 @@
           }
         ]
       },
+      "MerchantTexts": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "merchant_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "merchant_name"
+        ],
+        "type": "object"
+      },
       "Method": {
         "description": "How a test is judged.",
         "oneOf": [
@@ -13609,6 +13696,34 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "MyTexts": {
+        "properties": {
+          "offered": {
+            "description": "Whether the studio sends texts at all.",
+            "type": "boolean"
+          },
+          "phone": {
+            "description": "Where they go.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stopped": {
+            "description": "They wrote STOP. Before they get any again, they have to write START to the same number.",
+            "type": "boolean"
+          },
+          "wanted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "offered",
+          "wanted",
+          "stopped"
         ],
         "type": "object"
       },
@@ -18705,6 +18820,25 @@
         ],
         "type": "object"
       },
+      "Registration": {
+        "description": "How far the studio is with registering at the phone companies of the United States. They stop texts\nfrom local numbers of whoever did not. Free-phone and short numbers are registered elsewhere.",
+        "oneOf": [
+          {
+            "enum": [
+              "none",
+              "waiting",
+              "approved",
+              "refused"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "It could not be read.",
+            "type": "string"
+          }
+        ]
+      },
       "Reminders": {
         "properties": {
           "hours_before": {
@@ -21211,6 +21345,27 @@
         },
         "type": "object"
       },
+      "SetMyTexts": {
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "default": null,
+            "description": "The number with its country, such as `+13055550123`. It becomes the main one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wanted": {
+            "description": "Whether the studio may send texts about what the person booked or gives.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "wanted"
+        ],
+        "type": "object"
+      },
       "SetPassEnd": {
         "additionalProperties": false,
         "description": "Another last day. A pass that has not started yet then starts today.",
@@ -21475,6 +21630,26 @@
           "studio_id",
           "rules",
           "version"
+        ],
+        "type": "object"
+      },
+      "SetTextLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "monthly_parts": {
+            "description": "The most parts of texts in a month. A long text has several. Above it, only emails go out.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection_id",
+          "monthly_parts"
         ],
         "type": "object"
       },
@@ -23993,6 +24168,68 @@
         },
         "required": [
           "values"
+        ],
+        "type": "object"
+      },
+      "TextAccount": {
+        "properties": {
+          "answers_at": {
+            "type": "string"
+          },
+          "checked_at": {
+            "type": "string"
+          },
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "hears": {
+            "description": "Whether answers are brought to Openmind. If not, someone has to write `answers_at` into the\nmessaging service.",
+            "type": "boolean"
+          },
+          "monthly_parts": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "registration": {
+            "$ref": "#/components/schemas/Registration",
+            "description": "How far the studio is with registering as a sender in the United States. Free-phone and short\nnumbers are registered in another way, which does not show here."
+          },
+          "state": {
+            "$ref": "#/components/schemas/AccountState"
+          },
+          "used_parts": {
+            "description": "In this month.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection_id",
+          "state",
+          "registration",
+          "hears",
+          "answers_at",
+          "monthly_parts",
+          "used_parts",
+          "checked_at"
+        ],
+        "type": "object"
+      },
+      "TextAccounts": {
+        "properties": {
+          "items": {
+            "description": "Every merchant, also one without an account.",
+            "items": {
+              "$ref": "#/components/schemas/MerchantTexts"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -39635,6 +39872,91 @@
         "summary": "My standing times"
       }
     },
+    "/api/v1/me/texts": {
+      "get": {
+        "description": "Whether the studio sends texts, whether the person who asks wants them, and to which number.",
+        "operationId": "get_my_texts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyTexts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Whether I get texts"
+      }
+    },
+    "/api/v1/me/texts/set": {
+      "post": {
+        "description": "Says yes or no to texts about what the person who asks booked or gives, such as reminders. Emails come either way. A first text says that they come and how to end them.",
+        "operationId": "set_my_texts",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "phone": "+13055550123",
+                "wanted": true
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyTexts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose whether I get texts"
+      }
+    },
     "/api/v1/me/update": {
       "post": {
         "description": "Replaces the name of the person who asks.",
@@ -47039,6 +47361,260 @@
           }
         },
         "summary": "Take a role away"
+      }
+    },
+    "/api/v1/text-accounts": {
+      "get": {
+        "description": "Which account at Twilio sends the texts of each merchant, how it stands, and how many parts of texts went out this month. No key is ever shown.",
+        "operationId": "list_text_accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextAccounts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Accounts that send texts"
+      }
+    },
+    "/api/v1/text-accounts/check": {
+      "post": {
+        "description": "Asks Twilio whether the keys still work, how far the studio is with registering as a sender, and whether answers come to Openmind.",
+        "operationId": "check_texts",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "connection_id": "con_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckTexts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "See how the account that sends texts stands"
+      }
+    },
+    "/api/v1/text-accounts/connect": {
+      "post": {
+        "description": "Keeps the keys of a merchant's own Twilio account, after they were tried there. The secret is sealed and never shown again. If nobody gets the answers to the texts yet, they come to Openmind.",
+        "operationId": "connect_texts",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "account": "AC00000000000000000000000000000000",
+                "key": "SK00000000000000000000000000000000",
+                "merchant_id": "mer_00000000010000000000000000",
+                "secret": "from-twilio",
+                "service": "MG00000000000000000000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectTexts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an account that sends texts"
+      }
+    },
+    "/api/v1/text-accounts/disconnect": {
+      "post": {
+        "description": "Forgets the keys of a merchant's Twilio account. Everything goes by email then. The account, its numbers and the address that answers go to stay as they are at Twilio, and who wanted texts stays on record.",
+        "operationId": "disconnect_texts",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "connection_id": "con_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectTexts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Disconnect an account that sends texts"
+      }
+    },
+    "/api/v1/text-accounts/limit": {
+      "post": {
+        "description": "Sets how many parts of texts a merchant pays for in a month at most. Above it, only emails go out.",
+        "operationId": "set_text_limit",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "connection_id": "con_00000000010000000000000000",
+                "monthly_parts": 1000
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetTextLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Limit the texts of a month"
       }
     },
     "/api/v1/time-cards": {

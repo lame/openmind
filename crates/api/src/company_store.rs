@@ -11,6 +11,7 @@ use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::twilio::TwilioAccounts;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
@@ -24,6 +25,7 @@ use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
+use openmind_app::texts::accounts::ANSWERS;
 use openmind_app::variables;
 use openmind_contract::problem::ProblemCode;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
@@ -70,6 +72,7 @@ pub struct CompanyStore {
     programs: DescribedPrograms,
     accounts: StripeAccounts,
     apps: AllApps,
+    texting: TwilioAccounts,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -100,6 +103,7 @@ impl DurableObject for CompanyStore {
             programs: settings::programs(),
             accounts: settings::card_accounts(),
             apps: settings::apps(),
+            texting: settings::text_accounts(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -133,6 +137,12 @@ impl DurableObject for CompanyStore {
         }
         if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
             return self.stop_marketing(store, &with, token);
+        }
+        if let Some(name) = path.strip_prefix(ANSWERS) {
+            let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
+            let heard = routes::answered(store, &ask, (name, request)).await;
+            self.tell(store);
+            return heard;
         }
         match path.strip_prefix(news::FOLDER) {
             Some(name) => self.hear(store, &with, (name, request)).await,
@@ -399,6 +409,7 @@ impl CompanyStore {
                 programs: &self.programs,
                 accounts: &self.accounts,
                 apps: &self.apps,
+                texting: &self.texting,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -427,6 +438,7 @@ impl CompanyStore {
             files: &*self.files,
             accounts: &self.accounts,
             apps: &self.apps,
+            texting: &self.texting,
             entropy: &WorkerEntropy,
         }
     }

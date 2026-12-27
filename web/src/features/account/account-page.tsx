@@ -15,6 +15,7 @@ import { Friends } from './friends.tsx';
 import { Memberships, Passes } from './owned.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
 import { News } from './news.tsx';
+import { OwnTexts } from './texts.tsx';
 import { Passkeys } from './passkeys.tsx';
 
 export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
@@ -35,6 +36,7 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Cards />
             <Name me={me} />
             <News />
+            <OwnTexts />
             <Password me={me} />
             <Passkeys onCodes={setCodes} />
             <Authenticator me={me} onCodes={setCodes} />

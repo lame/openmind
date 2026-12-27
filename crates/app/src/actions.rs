@@ -143,6 +143,9 @@ use openmind_contract::substitutes::{
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
+use openmind_contract::texts::{
+    CheckTexts, ConnectTexts, DisconnectTexts, SetMyTexts, SetTextLimit,
+};
 use openmind_contract::time_card::{
     ApproveWeek, GetPayHours, GetTimeCard, GiveBackWeek, ListTimeCards, RemoveTimeLine,
     SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod,
@@ -206,6 +209,8 @@ use crate::sites::ListSites;
 use crate::substitutes::rules::ListTeachers;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
+use crate::texts::accounts::ListTextAccounts;
+use crate::texts::mine::GetMyTexts;
 use crate::variables::ListVariables;
 use openmind_contract::flags::NoteFlagsShown;
 
@@ -512,6 +517,13 @@ fn money(visitor: &mut impl Visit) {
 
 /// Who agreed to emails with news, and those emails.
 fn campaigns(visitor: &mut impl Visit) {
+    visitor.query::<ListTextAccounts>();
+    visitor.command::<ConnectTexts>();
+    visitor.command::<CheckTexts>();
+    visitor.command::<SetTextLimit>();
+    visitor.command::<DisconnectTexts>();
+    visitor.query::<GetMyTexts>();
+    visitor.command::<SetMyTexts>();
     visitor.query::<GetMyConsents>();
     visitor.command::<SetMyConsents>();
     visitor.command::<StopMarketing>();

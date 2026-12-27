@@ -151,6 +151,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `move_post` | ReachesPeople | `CanSomewhere(MarketingEdit)` | Publish | OwnPages |
 | `cancel_post` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `mark_posted` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `list_text_accounts` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `connect_texts` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `check_texts` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `set_text_limit` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `disconnect_texts` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_my_texts` | Reads | `SignedIn` | only a person | OwnPages |
+| `set_my_texts` | Change | `SignedIn` | only a person | OwnPages |
 | `get_my_consents` | Reads | `SignedIn` | only a person | OwnPages |
 | `set_my_consents` | Change | `SignedIn` | only a person | OwnPages |
 | `stop_marketing` | Change | `Public` | only a person | OwnPages |

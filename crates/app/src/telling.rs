@@ -19,8 +19,8 @@ use crate::action::{Ask, Stop};
 
 pub(crate) mod bills;
 mod calendar;
-mod dates;
-mod letters;
+pub(crate) mod dates;
+pub(crate) mod letters;
 pub(crate) mod receipts;
 pub mod reminders;
 pub mod requests;

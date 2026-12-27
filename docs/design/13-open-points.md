@@ -102,7 +102,11 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | If the address of one person becomes that of another while an email goes out, that address can get it twice | A key by address | When it happens |
 | A restore of an old backup brings back a yes that was taken back since, and an email that had gone out since | The addresses that said no are kept apart (`suppressions`) and read again after a restore | Before a restore over live data |
 | Worker Previews at Cloudflare for test deployments: that a Preview reaches the live Worker by a service binding, that its address has the form we read its name from, and that it takes the part `previews` of our settings as it is. Read in Cloudflare's documentation of 2026-12, and tried with two Workers in its local runtime | The values are given to each Preview with a command | Before the first test deployment |
-| Twilio: terms, prices, sender registration | Another provider behind the same port | M7 |
+| Twilio: nothing was tried with a real account. The adapter follows the types of its library and search results of 2026-12. Unproven: that an API key may read and change the messaging service, that the state of the registration reads as we expect, that the messaging service names its account, and that answers arrive as a form | Another provider behind the same port | Before the first studio connects one |
+| Twilio: terms, prices, sender registration | Another provider behind the same port | Before the first studio connects one |
+| Whoever turns on texts could type the number of someone else. That person gets one text, which says how to end them | A code by text first | If it is misused |
+| A class of the early morning is moved to another day during the night before: the text waits until 8:00, too late for whoever sets out. The email goes at once | Texts know the time from before | If it goes wrong |
+| If staff change a client's number, texts go to the new one without a new yes | The yes is kept with the number | If it goes wrong |
 | OpenRouter: which providers keep nothing, limits for each key, tools with the models on offer | Another provider behind the same port | Before the front desk |
 | The laws and network rules that [section 24](24-everyday-needs.md) marks **[check]**: fees charged to a saved card, card fees passed on, asking for reviews | That part stays off where it is not allowed | Before each part |
 

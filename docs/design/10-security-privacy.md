@@ -82,6 +82,7 @@ A backup needs no pair of keys, because the instance that seals it also opens it
 | HTTPS, the exchange of keys | X25519 with ML-KEM-768, where both sides can | Cloudflare does this for every visitor with a browser that can. To Stripe, Google and others it does so if they can. It must not be required for calls out: a service that cannot would stop working |
 | HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed wherever the exchange above was used |
 | Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
+| Answers to texts, from Twilio | A mark in the address, HMAC-SHA-256 | Twilio signs with SHA-1 only, so we do not rely on that. The address can end texts and do nothing else |
 | Push messages and the app stores | whatever Apple and Google ask for | when it is built |
 
 An instance so has two pairs of keys: one to sign (ML-DSA) and one to be sealed for (ML-KEM). No one pair does both.

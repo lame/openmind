@@ -70,6 +70,8 @@ pub enum Purpose {
     BoxTicket,
     /// Counts the declined cards of a network without storing its address.
     NetworkHash,
+    /// Shows that an address where answers to texts arrive is ours.
+    IncomingTexts,
 }
 
 impl Purpose {
@@ -103,6 +105,7 @@ impl Purpose {
             Self::SiteRenewal => "site renewal",
             Self::BoxTicket => "box ticket",
             Self::NetworkHash => "network hash",
+            Self::IncomingTexts => "incoming texts",
         }
     }
 }

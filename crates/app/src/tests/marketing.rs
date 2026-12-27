@@ -16,6 +16,7 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
 use super::cards::{no_apps, no_cards};
 use super::office::{ANA, BO, CY, Office, wrong};
@@ -497,6 +498,7 @@ fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
         files: &MemoryFiles::default(),
         accounts: &no_cards(),
         apps: &no_apps(),
+        texting: &Phones::default(),
         entropy: &CountedBytes::default(),
     };
     run_due(outside).now_or_never().unwrap().unwrap();

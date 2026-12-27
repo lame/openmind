@@ -79,6 +79,7 @@ mod standing;
 mod substitutes;
 mod tax_rates;
 mod telling;
+mod texts;
 mod time_cards;
 mod variables;
 
@@ -510,6 +511,11 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("count_cash", ProblemCode::NotFound),
     // Nobody asked Stripe about the keys.
     ("connect_card_account", ProblemCode::ServiceUnavailable),
+    ("connect_texts", ProblemCode::ServiceUnavailable),
+    ("check_texts", ProblemCode::NotFound),
+    ("set_text_limit", ProblemCode::NotFound),
+    ("disconnect_texts", ProblemCode::NotFound),
+    ("set_my_texts", ProblemCode::NotFound),
     ("disconnect_card_account", ProblemCode::NotFound),
     ("finish_connection", ProblemCode::CodeOver),
     ("disconnect_app", ProblemCode::NotFound),

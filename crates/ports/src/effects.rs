@@ -7,6 +7,7 @@ use openmind_core::id::{
     Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile, Substitution,
 };
 use openmind_core::linked::AppProvider;
+use openmind_core::texting::TextKind;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -75,6 +76,12 @@ pub enum Effect {
         substitution: Id<Substitution>,
         news: SubstituteNews,
     },
+    /// Sends a text beside an email, if they still want them and it is still so.
+    SendText {
+        person: Id<Person>,
+        merchant: Id<Merchant>,
+        about: TextAbout,
+    },
     /// Sends the buyer the receipt of an order, or tells them of money that went back.
     SendReceipt {
         order: Id<Order>,
@@ -118,6 +125,28 @@ pub enum Effect {
     FollowRefund {
         refund: Id<Refund>,
         asked: Option<u32>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum TextAbout {
+    /// That they get texts from now on, and how to end them.
+    Welcome {
+        /// When they said yes. A later yes brings one of its own.
+        since: Timestamp,
+    },
+    Visit {
+        booking: Id<Booking>,
+        news: TextKind,
+        starts_at: Timestamp,
+        /// How many other pieces of news are in the same email.
+        more: usize,
+    },
+    /// Whether they can give a class for someone else.
+    Substitute {
+        substitution: Id<Substitution>,
+        version: u32,
     },
 }
 
@@ -192,6 +221,7 @@ impl Effect {
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
             Self::TellOfSubstitute { .. } => "TellOfSubstitute",
+            Self::SendText { .. } => "SendText",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",

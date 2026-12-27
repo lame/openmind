@@ -70,7 +70,8 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
                          AND (mine.attempt = 0 OR other.effect_id < mine.effect_id))
                        OR (mine.attempt = 0 AND other.run_after <= ?1
                          AND other.effect_id < mine.effect_id)))))
-             ORDER BY run_after, effect_id LIMIT ?2",
+             -- A text goes beside an email, so it lets everything else go first.
+             ORDER BY kind = 'SendText', run_after, effect_id LIMIT ?2",
             &[
                 at(now),
                 i64::from(at_most).into(),

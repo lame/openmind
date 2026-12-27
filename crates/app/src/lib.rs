@@ -61,6 +61,7 @@ pub mod substitutes;
 pub mod tags;
 pub mod team;
 pub mod telling;
+pub mod texts;
 pub mod time_cards;
 pub mod variables;
 mod version;

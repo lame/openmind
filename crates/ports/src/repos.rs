@@ -93,6 +93,7 @@ pub mod standing;
 pub mod substitutes;
 pub mod tags;
 pub mod team;
+pub mod texts;
 pub mod time_cards;
 pub mod variables;
 
@@ -151,6 +152,7 @@ use standing::StandingRepo;
 use substitutes::SubstituteRepo;
 use tags::TagRepo;
 use team::TeamRepo;
+use texts::{TextPurpose, TextRepo};
 use time_cards::TimeCardRepo;
 use variables::VariableRepo;
 
@@ -186,6 +188,7 @@ pub trait Repos {
     fn standing(&self) -> &dyn StandingRepo;
     fn requests(&self) -> &dyn RequestRepo;
     fn substitutes(&self) -> &dyn SubstituteRepo;
+    fn texts(&self) -> &dyn TextRepo;
     fn board(&self) -> &dyn BoardRepo;
     fn time_cards(&self) -> &dyn TimeCardRepo;
     fn bookings(&self) -> &dyn BookingRepo;
@@ -638,6 +641,21 @@ pub enum DomainEvent {
         state: ConsentState,
         evidence: Evidence,
     },
+    /// The same for texts about what they booked, or for news by text.
+    TextConsentChanged {
+        person: Id<Person>,
+        purpose: TextPurpose,
+        state: ConsentState,
+        evidence: Evidence,
+    },
+    TextAccountMoved {
+        merchant: Id<Merchant>,
+        to: AccountState,
+    },
+    TextLimitSet {
+        merchant: Id<Merchant>,
+        monthly_parts: u32,
+    },
     ClientLevelGiven {
         person: Id<Person>,
         level: Id<ClientLevel>,
@@ -734,7 +752,8 @@ impl DomainEvent {
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
+            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved
+                | TextAccountMoved | TextLimitSet;
             import import: ImportMoved;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
@@ -764,7 +783,7 @@ impl DomainEvent {
             post post: PostChanged;
             campaign campaign: CampaignChanged;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
-                | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
+                | PersonTagged | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
