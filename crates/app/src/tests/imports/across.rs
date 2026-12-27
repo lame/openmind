@@ -2,7 +2,7 @@
 
 use openmind_core::business::Business;
 
-use super::lines::{BATH_DAY, BATH_PASS, BOTH_OTHERS};
+use super::lines::{BATH, BATH_DAY, BATH_PASS, BOTH_OTHERS, IN_BATH};
 use super::*;
 
 /// Eve is in the workshop with her ten classes.
@@ -37,6 +37,15 @@ impl Moving {
     fn goes_round(&self) {
         let view = self.catches_up(ImportPart::Passes, PASSES);
         assert!(!counted(&view).contains("Passes Problem"));
+    }
+
+    /// Fresh files, first all of them and then one reading.
+    fn reads(&self, files: &[(ImportPart, &str)]) -> ImportInfo {
+        for (part, text) in files {
+            self.brings(*part, text);
+        }
+        self.does(ImportWork::Read);
+        self.does(ImportWork::Apply)
     }
 
     fn worth(&self) -> (i64, i64, i64) {
@@ -164,6 +173,142 @@ fn a_step_that_does_not_work_can_be_given_up_once_a_line_runs_here() {
     assert_eq!(code(undone), Some(ProblemCode::NotOpen));
     assert!(moving.runs(ImportWork::Stop).is_ok());
     assert!(moving.view().busy.is_none());
+    // Its files are read again first.
+    moving.does(ImportWork::Read);
+    moving.does(ImportWork::Apply);
     moving.starts(&BOTH_OTHERS, OFF);
     assert_eq!(moving.view().state, ImportState::Moved);
+}
+
+#[test]
+fn a_visit_stays_taken_when_the_files_forget_a_class_that_is_over() {
+    for (is_taken, left) in [(true, 7), (false, 5)] {
+        for passes in [
+            PASSES.to_owned(),
+            PASSES.replace("7,10,12/1/2026,3/1", "7,10,12/1/2026,1/9"),
+        ] {
+            let mut moving = Moving::read_with("", EVE_TOO);
+            moving.brings(ImportPart::Passes, &passes);
+            moving.does(ImportWork::Read);
+            moving.brings_over(is_taken);
+            moving.starts(&BOTH_OTHERS, OFF);
+            moving.at("2027-01-12T14:00:00Z");
+            moving.reads(&[
+                (
+                    ImportPart::Sessions,
+                    "Class Name,Class Date,Start Time,End Time,Staff,Capacity\n\
+                    Flow,1/20/2027,6:00 PM,7:00 PM,Ana Diaz,12\n",
+                ),
+                (
+                    ImportPart::Bookings,
+                    "Client ID,Class Name,Class Date,Start Time,Status\n",
+                ),
+            ]);
+            assert_eq!(moving.worth().0, left);
+            assert!(moving.books_are_right());
+            moving.starts(&[Business::Workshops], None);
+            assert_eq!((moving.worth().0, moving.worth().1), (left, 2));
+            assert!(moving.books_are_right());
+        }
+    }
+}
+
+#[test]
+fn a_place_that_changes_or_goes_there_changes_what_our_pass_paid() {
+    for (is_taken, left) in [(true, 7), (false, 5)] {
+        let moving = Moving::with_eve(is_taken);
+        moving.starts(&BOTH_OTHERS, OFF);
+        let later = |text: &str| text.replace("1/9/2027,6:00 PM", "1/9/2027,7:00 PM");
+        let class = later(&format!("{CLASSES}{BATH}")).replace("7:00 PM,7:30", "7:00 PM,8:30");
+        let places = later(&format!("{BOOKINGS}{EVE_TOO}"));
+        moving.reads(&[
+            (ImportPart::Sessions, &class),
+            (ImportPart::Bookings, &places),
+        ]);
+        assert_eq!((moving.worth().0, moving.worth().1), (left, 2));
+        assert!(moving.books_are_right());
+        let without = later(&format!("{BOOKINGS}{IN_BATH}"));
+        moving.reads(&[(ImportPart::Bookings, &without)]);
+        assert_eq!((moving.worth().0, moving.worth().1), (left + 1, 1));
+        assert!(moving.books_are_right());
+    }
+}
+
+#[test]
+fn a_visit_is_held_back_until_the_old_system_took_it() {
+    let six = PASSES.replace("classes,7", "classes,6");
+    for is_taken in [true, false] {
+        let at_once = Moving::with_eve(is_taken);
+        at_once.reads(&[(ImportPart::Passes, &six)]);
+        at_once.moves("Gus pays.");
+        let moving = Moving::with_eve(is_taken);
+        moving.starts(&[Business::Workshops], None);
+        moving.reads(&[(ImportPart::Passes, &six)]);
+        moving.starts(&BOTH_OTHERS, OFF);
+        assert_eq!(moving.worth().0, at_once.worth().0, "{is_taken}");
+        assert!(moving.books_are_right());
+    }
+}
+
+#[test]
+fn nothing_changes_over_with_files_that_nobody_looked_at() {
+    let moving = Moving::with_workshop("");
+    moving.starts(&[Business::Workshops], None);
+    moving.brings(
+        ImportPart::Passes,
+        &PASSES.replace("classes,7", "classes,6"),
+    );
+    moving.does(ImportWork::Read);
+    let stuck = "UPDATE import_rows SET verdict = 'unchecked' WHERE part = 'passes';
+        UPDATE imports SET step_json = '\"check\"', fault = 'lost'";
+    moving.office.studio.script(stuck);
+    assert!(moving.runs(ImportWork::Stop).is_ok());
+    let early = moving.cuts(&BOTH_OTHERS, OFF);
+    assert_eq!(code(early), Some(ProblemCode::WrongMoment));
+    moving.does(ImportWork::Read);
+    moving.does(ImportWork::Apply);
+    moving.starts(&BOTH_OTHERS, OFF);
+    assert_eq!(moving.counts(LEFT), 6);
+}
+
+#[test]
+fn a_member_with_so_many_visits_a_month_has_them_once() {
+    let members = "Client ID,Membership,Price,Next Billing Date,Billing Cycle,Status,Remaining,Count\n\
+        101,Four a month,$80.00,1/20/2027,Monthly,Active,3,4\n";
+    let left = "SELECT sum(uses_granted - coalesce((SELECT sum(uses) FROM entitlement_uses AS u
+          WHERE u.entitlement_id = e.entitlement_id), 0)) AS n
+        FROM entitlements AS e WHERE source = 'membership'";
+    for (is_taken, day) in [
+        (true, "1/9/2027"),
+        (false, "1/9/2027"),
+        (true, "1/22/2027"),
+        (false, "1/22/2027"),
+    ] {
+        let begin = || {
+            let moving = Moving::begin();
+            moving.office.studio.script(super::lines::WORKSHOP);
+            let bath = BATH.replace("1/9/2027", day);
+            let place = format!("101,Sound bath,{day},6:00 PM,Booked\n");
+            moving.brings(ImportPart::People, PEOPLE);
+            moving.brings(ImportPart::Memberships, members);
+            moving.brings(ImportPart::Sessions, &format!("{CLASSES}{bath}"));
+            moving.brings(ImportPart::Bookings, &format!("{BOOKINGS}{place}"));
+            moving.does(ImportWork::Read);
+            moving.decides();
+            moving.brings_over(is_taken);
+            moving
+        };
+        let at_once = begin();
+        at_once.moves("Fine.");
+        let moving = begin();
+        moving.starts(&[Business::Workshops], None);
+        moving.reads(&[(ImportPart::Memberships, members)]);
+        moving.starts(&BOTH_OTHERS, OFF);
+        assert_eq!(
+            moving.counts(left),
+            at_once.counts(left),
+            "{is_taken} {day}"
+        );
+        assert!(moving.books_are_right());
+    }
 }

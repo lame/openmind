@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use jiff::civil::Date;
 use openmind_core::books::{Account, CheckedPart, Line, SourceKind, opening};
 use openmind_core::business::Business;
-use openmind_core::id::{Booking, Id, Membership, Pass, Service};
+use openmind_core::id::{Booking, Id, Membership, Pass, Person, Service};
 use openmind_core::import::columns::Field;
 use openmind_core::import::plan::{ImportState, Step};
 use openmind_core::import::record::OutsideMembership;
@@ -232,6 +232,31 @@ fn named_pass(row: &StagedRow, round: &Round<'_>) -> Result<Option<Id<Pass>>, Db
     }
 }
 
+/// The passes of someone that may have paid for a booking that follows.
+struct Payers {
+    held: Vec<PassFacts>,
+    /// Those of them that run here by now.
+    moved: BTreeSet<Id<Pass>>,
+}
+
+/// What was brought over pays for a visit wherever it was booked, or the client would have it
+/// for nothing. What was sold here does not.
+fn payers(person: &Id<Person>, round: &Round<'_>) -> Result<Payers, DbFault> {
+    let mut passes = round.repos.passes().of(person)?;
+    let is_apart = !round.seller.lines.is_empty();
+    passes.retain(|pass| {
+        let is_brought = matches!(
+            pass.facts.source,
+            PassSource::Import | PassSource::Membership
+        );
+        pass.merchant == round.import.merchant && (pass.followed || !is_apart || is_brought)
+    });
+    let ours = passes.iter().filter(|pass| is_apart && !pass.followed);
+    let moved = ours.map(|pass| pass.facts.id.clone()).collect();
+    let held = passes.into_iter().map(|pass| pass.facts).collect();
+    Ok(Payers { held, moved })
+}
+
 /// Takes the visit of a booking from a pass. Says so when we chose the pass, or found none.
 fn pay_one(row: &StagedRow, round: &Round<'_>) -> Result<Option<Trouble>, DbFault> {
     let repos = round.repos;
@@ -239,18 +264,12 @@ fn pay_one(row: &StagedRow, round: &Round<'_>) -> Result<Option<Trouble>, DbFaul
     let booking = repos.bookings().get(&id)?.ok_or_else(not_there)?;
     let place = Place::read(&booking.session, repos).map_err(fault)?;
     let session = place.facts();
-    let mut held = Vec::new();
-    for pass in repos.passes().of(&booking.person)? {
-        // One of a line that runs here by now pays for nothing there.
-        let is_theirs = pass.followed || round.seller.lines.is_empty();
-        if is_theirs && pass.merchant == round.import.merchant {
-            held.push(pass.facts);
-        }
-    }
-    // The visit is off already where the old system counted, and not on a pass that staff made here
-    // or of a period to come.
+    let Payers { held, moved } = payers(&booking.person, round)?;
+    // The visit is off already where the old system counted, and not on a pass that runs here by now,
+    // that staff made, or of a period to come.
     let is_taken = |pass: &Id<Pass>| {
-        let is_taken = round.import.future_uses == FutureUses::AlreadyTaken;
+        let is_taken =
+            round.import.future_uses == FutureUses::AlreadyTaken && !moved.contains(pass);
         Ok::<_, DbFault>(is_taken && repos.imports().is_as_said(&round.import.id, pass)?)
     };
     let mut open = held.clone();

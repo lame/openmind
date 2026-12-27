@@ -67,8 +67,9 @@ A merchant has one import, from before it takes bookings until all of it has cha
 - What an import made for a line that moved is ours from that moment (`import_rows.ours_since`). No later round changes it, takes it away or compares it.
 - Something new of such a line in a later file is a problem on that row, `runs_here`: someone booked in the old system where nobody looks any more. A person puts it right.
 - Each time, the opening entry holds what the lines that moved add to the count of the books. All of them together are the same as one entry for the whole move, and a test holds it to that.
-- A booking that moved keeps what paid for it, also when that pass follows until later (section 2). So its place in the old system stays booked there: the old system goes on taking the visit from its own pass, and here it is taken off a pass that follows for as long as the old system has yet to do it. For a membership with a number of visits a month this is not done, so such a member shows one visit too many until that day.
-- A step that keeps failing can be given up. What is here stays, and fresh files can be read.
+- A booking that moved keeps what paid for it, also when that pass follows until later (section 2). So its place in the old system stays booked there: the old system goes on taking the visit from its own pass, and here it is taken off a pass that follows for as long as the old system has yet to do it. A late cancel in the old system of a place that a pass of ours paid for gives the visit back; staff take it off again if the studio wants that.
+- If the pass moved first, what a place in the old system took from it stays taken, also when the class is over and the files do not name it any more. A place that is cancelled there gives the visit back, and a new one takes from the pass that was brought over.
+- A step that keeps failing can be given up. What is here stays, and fresh files can be read. If a reading was given up, its files count as not read, and nothing changes over before they are read and looked at.
 - The day on which the old system stops charging is asked for only when classes are among them, because memberships come with the classes. The first bills wait from then on.
 - With the first part the button to take all of it back is gone. The import is over, and its files are deleted 60 days later, once the last line has moved.
 

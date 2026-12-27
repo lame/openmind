@@ -2396,6 +2396,18 @@ CREATE VIEW followed AS
 SELECT our_id FROM import_rows JOIN imports USING (import_id)
 WHERE our_id IS NOT NULL AND made = 1 AND ours_since IS NULL AND state IN ('open','applied');
 
+-- What a booking that runs here took from a pass that the old system still keeps: a pass of its own.
+-- For as long as that system has yet to take the visit, it is held back from the other one.
+CREATE TABLE split_passes (
+  entitlement_id TEXT PRIMARY KEY REFERENCES entitlements,
+  import_id TEXT NOT NULL REFERENCES imports,
+  part TEXT NOT NULL CHECK (part IN ('passes','memberships')), -- the row of the other pass
+  outside_id TEXT NOT NULL,
+  on_day TEXT NOT NULL,                     -- of the place in the old system, whatever changes here
+  ends_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+CREATE INDEX split_passes_import ON split_passes (import_id);
+
 -- What the names of the old system stand for. A person decides each.
 CREATE TABLE import_names (
   import_id TEXT NOT NULL REFERENCES imports,

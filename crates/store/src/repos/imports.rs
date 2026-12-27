@@ -986,6 +986,10 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                  'appointments')",
             &[id.as_str().into(), at(now)],
         )?;
+        self.0.run(
+            "DELETE FROM split_passes WHERE import_id = ?",
+            &[id.as_str().into()],
+        )?;
         Ok(())
     }
 
@@ -1018,10 +1022,12 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         now: Timestamp,
     ) -> Result<(), DbFault> {
         let (booking, pass) = (what.booking.as_str(), what.pass.as_str());
+        // Where the visit is off there already, it was put back to take it for this booking.
+        let is_put_back = self.is_as_said(id, &what.pass)?;
         self.0.run(
             "INSERT INTO entitlements (entitlement_id, person_id, product_id, merchant_id, source,
                source_id, uses_granted, value_cents, starts_on, expires_on, state, created_at)
-             SELECT ?1, person_id, product_id, merchant_id, 'import', 'split/' || ?2 || '/' || ?3,
+             SELECT ?1, person_id, product_id, merchant_id, 'import', 'split/' || ?3,
                (SELECT sum(uses) FROM entitlement_uses WHERE entitlement_id = ?2 AND booking_id = ?3),
                (SELECT sum(value_cents) FROM entitlement_uses
                 WHERE entitlement_id = ?2 AND booking_id = ?3),
@@ -1033,36 +1039,57 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
             "UPDATE entitlement_uses SET entitlement_id = ? WHERE entitlement_id = ? AND booking_id = ?",
             &[new.as_str().into(), pass.into(), booking.into()],
         )?;
-        // Where the visit is off there already, it was put back to take it for this booking.
+        self.0.run(
+            "INSERT INTO split_passes (entitlement_id, import_id, part, outside_id, on_day, ends_at)
+             SELECT ?1, r.import_id, r.part, r.outside_id, s.local_on, s.ends_at
+             FROM entitlements AS e JOIN import_rows AS r ON r.our_id = iif(e.source = 'membership',
+                 substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id)
+               JOIN bookings AS b ON b.booking_id = ?3 JOIN sessions AS s USING (session_id)
+             WHERE e.entitlement_id = ?2 AND r.import_id = ?4
+               AND r.part IN ('passes', 'memberships')",
+            &[
+                new.as_str().into(),
+                pass.into(),
+                booking.into(),
+                id.as_str().into(),
+            ],
+        )?;
         self.0.run(
             "UPDATE entitlements SET uses_granted = entitlements.uses_granted - new.uses_granted,
                value_cents = entitlements.value_cents - new.value_cents
              FROM entitlements AS new
-             WHERE entitlements.entitlement_id = ? AND new.entitlement_id = ?
+             WHERE entitlements.entitlement_id = ? AND new.entitlement_id = ? AND ?
                AND (SELECT future_uses FROM imports WHERE import_id = ?) = 'already_taken'",
-            &[pass.into(), new.as_str().into(), id.as_str().into()],
+            &[
+                pass.into(),
+                new.as_str().into(),
+                i64::from(is_put_back).into(),
+                id.as_str().into(),
+            ],
         )?;
         Ok(())
     }
 
     fn hold_back(&self, id: &Id<Import>, now: Timestamp) -> Result<(), DbFault> {
-        // Each has one line at most, so its id comes from the pass that was split off.
+        // Each has one line at most, so its id comes from the pass that was split off. The other
+        // one is made anew when its row changes, so it is found by that. How many visits a member
+        // has left is said for this period only, so the next one has none taken off yet.
         self.0.run(
             "INSERT OR IGNORE INTO entitlement_uses
                (use_id, entitlement_id, uses, reason, assumed, value_cents, at)
-             SELECT 'use_' || substr(own.entitlement_id, 5), e.entitlement_id, own.uses_granted,
+             SELECT 'use_' || substr(x.entitlement_id, 5), e.entitlement_id, own.uses_granted,
                'adjustment', 1, own.value_cents, ?2
-             FROM entitlements AS own
-               JOIN entitlements AS e ON e.entitlement_id
-                 = substr(own.source_id, 7, instr(substr(own.source_id, 7), '/') - 1)
-               JOIN bookings AS b ON b.booking_id
-                 = substr(own.source_id, 8 + length(e.entitlement_id))
-               JOIN sessions AS s USING (session_id)
-               JOIN imports AS i ON i.import_id = ?1 AND i.merchant_id = own.merchant_id
-             WHERE own.source = 'import' AND own.source_id >= 'split/' AND own.source_id < 'split0'
-               AND s.ends_at > ?2 AND i.future_uses = 'not_yet'
-               AND EXISTS (SELECT 1 FROM followed WHERE our_id = iif(e.source = 'membership',
-                 substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id))",
+             FROM split_passes AS x JOIN entitlements AS own USING (entitlement_id)
+               JOIN imports AS i USING (import_id)
+               JOIN import_rows AS r ON r.import_id = x.import_id AND r.part = x.part
+                 AND r.outside_id = x.outside_id
+               JOIN entitlements AS e ON (r.part = 'passes' AND e.entitlement_id = r.our_id)
+                 OR (r.part = 'memberships' AND e.source = 'membership'
+                   AND e.source_id IN (r.our_id || '/1', r.our_id || '/2')
+                   AND x.on_day BETWEEN e.starts_on AND e.expires_on)
+             WHERE x.import_id = ?1 AND x.ends_at > ?2 AND r.ours_since IS NULL
+               AND (i.future_uses = 'not_yet'
+                 OR (r.part = 'memberships' AND e.source_id = r.our_id || '/2'))",
             &[id.as_str().into(), at(now)],
         )?;
         Ok(())

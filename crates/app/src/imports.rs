@@ -223,10 +223,18 @@ fn stop(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Sto
     if !is_stuck || is_not_live(&import, repos).is_ok() {
         return Err(ProblemCode::WrongMoment.into());
     }
+    if matches!(
+        import.step,
+        Some(Step::Read { .. } | Step::Sweep | Step::Check)
+    ) {
+        // Not all of this round was looked at, so the change-over waits for the next one.
+        reading::forget_round(&import, repos)?;
+    }
     let import = ImportRow {
         step: None,
         fault: None,
         signed: None,
+        counts: repos.imports().counts(&import.id)?,
         ..import
     };
     repos.imports().change(&import)?;
@@ -449,8 +457,11 @@ impl Command for CutOver {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let import = waiting(&self.import_id, repos)?;
         let counts = import.counts.clone();
-        if import.state != ImportState::Applied || counts.iter().any(|one| is_waiting(one.verdict))
-        {
+        let files = repos.imports().files(&import.id)?;
+        // A file that nobody read may say something else.
+        let is_unread = files.iter().any(|file| file.read_in.is_none());
+        let waits = counts.iter().any(|one| is_waiting(one.verdict));
+        if import.state != ImportState::Applied || waits || is_unread {
             return Err(ProblemCode::WrongMoment.into());
         }
         let seller = merchant(repos, Some(&import.merchant))?;

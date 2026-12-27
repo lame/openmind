@@ -104,9 +104,9 @@ pub(super) async fn read(
 }
 
 /// The files of this round count as not read, so all of them are read again with the next one.
-fn stop(import: &ImportRow, repos: &dyn Repos) -> Result<Went, DbFault> {
+pub(super) fn forget_round(import: &ImportRow, repos: &dyn Repos) -> Result<(), DbFault> {
     for file in repos.imports().files(&import.id)? {
-        if file.read_in == Some(import.round) {
+        if file.read_in.is_none_or(|round| round == import.round) {
             let file = ImportFileRow {
                 read_in: None,
                 rows_read: 0,
@@ -115,6 +115,11 @@ fn stop(import: &ImportRow, repos: &dyn Repos) -> Result<Went, DbFault> {
             repos.imports().put_file(&file)?;
         }
     }
+    Ok(())
+}
+
+fn stop(import: &ImportRow, repos: &dyn Repos) -> Result<Went, DbFault> {
+    forget_round(import, repos)?;
     Ok(Went::from(ImportRow {
         step: None,
         fault: Some("unreadable_file".to_owned()),

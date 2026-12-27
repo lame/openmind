@@ -8,7 +8,7 @@ use openmind_core::id::{Product, Session};
 use super::*;
 
 /// A workshop of ours, and passes that are only for it.
-const WORKSHOP: &str = "INSERT INTO services VALUES ('svc_00000000900000000000000000', 'workshop',
+pub const WORKSHOP: &str = "INSERT INTO services VALUES ('svc_00000000900000000000000000', 'workshop',
        'sound-bath', '{\"en\":{\"name\":\"Sound bath\",\"summary\":\"\",\"description\":\"\"}}', 90, 10,
        'in_person', NULL, NULL, 1);
      INSERT INTO products VALUES ('prd_00000000900000000000000000', 'mer_00000000010000000000000000',
@@ -18,7 +18,7 @@ const WORKSHOP: &str = "INSERT INTO services VALUES ('svc_0000000090000000000000
      INSERT INTO product_coverage (product_id, line, service_id)
      VALUES ('prd_00000000900000000000000000', 1, 'svc_00000000900000000000000000');";
 pub const BATH_PASS: &str = "100,Two baths,2,2,12/1/2026,3/1/2027,$60.00\n";
-const BATH: &str = "Sound bath,1/9/2027,6:00 PM,7:30 PM,Ana Diaz,10\n";
+pub const BATH: &str = "Sound bath,1/9/2027,6:00 PM,7:30 PM,Ana Diaz,10\n";
 pub const IN_BATH: &str = "102,Sound bath,1/9/2027,6:00 PM,Booked\n";
 const USES: &str = "SELECT coalesce(sum(uses), 0) AS n FROM entitlement_uses
     JOIN entitlements USING (entitlement_id) WHERE product_id = 'prd_00000000900000000000000000'";
@@ -52,7 +52,7 @@ impl Moving {
         moving
     }
 
-    fn cuts(&self, lines: &[Business], off: Option<&str>) -> Outcome {
+    pub fn cuts(&self, lines: &[Business], off: Option<&str>) -> Outcome {
         let cut_over = CutOver {
             import_id: self.import.clone(),
             autopay_off_on: off.map(|day| day.parse().unwrap()),

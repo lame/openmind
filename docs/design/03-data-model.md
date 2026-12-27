@@ -26,7 +26,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
 | Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, daily_measures |
-| Import and export | imports, import_files, import_rows, import_names, past_visits, past_sales, exports |
+| Import and export | imports, import_files, import_rows, import_names, split_passes, past_visits, past_sales, exports |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 
 ## Choices worth knowing
