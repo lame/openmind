@@ -21,6 +21,7 @@ use openmind_ports::repos::schedule::SessionRow;
 use super::{Place, is_over, leads_it, sees_who_comes};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
+use crate::fees::waiting;
 use crate::instructors::shown_instructors;
 use crate::plan::when;
 
@@ -67,8 +68,8 @@ fn line(
     row: RosterRow,
     place: &Place,
     unsigned: &BTreeSet<Id<Person>>,
-    now: Timestamp,
-) -> RosterLine {
+    (repos, now): (&dyn Repos, Timestamp),
+) -> Result<RosterLine, Stop> {
     let payment = payment(&row.booking, row.payment);
     let limit = place.cancel_until();
     let has_place = match row.booking.state {
@@ -81,7 +82,8 @@ fn line(
         | BookingState::LateCancelled
         | BookingState::NoShow => false,
     };
-    RosterLine {
+    Ok(RosterLine {
+        fee: waiting(&row.booking, place, repos)?,
         form_missing: has_place && unsigned.contains(&row.booking.person),
         paid_from: paid_from(&place.session, payment, limit, now),
         payment,
@@ -92,7 +94,7 @@ fn line(
         attendance: row.booking.mode,
         state: row.booking.state,
         first_visit: row.is_first_visit,
-    }
+    })
 }
 
 impl Query for GetRoster {
@@ -127,9 +129,9 @@ impl Query for GetRoster {
         let unsigned = repos.forms().unsigned(&place.session.id, ask.now)?;
         let items = rows
             .into_iter()
-            .map(|row| line(row, &place, &unsigned, ask.now));
+            .map(|row| line(row, &place, &unsigned, (repos, ask.now)));
         Ok(Roster {
-            items: items.collect(),
+            items: items.collect::<Result<_, Stop>>()?,
             check_in_open: can_check_in(&place.facts(), ask.now),
         })
     }

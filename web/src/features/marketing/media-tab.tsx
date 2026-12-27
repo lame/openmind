@@ -209,7 +209,7 @@ function Describe({
       more={cancel}
     >
       <Thumb medium={medium} large />
-      <TextField name="title" label={texts.name} value={title} />
+      <TextField name="title" required label={texts.name} value={title} />
       <LongTextField name="alt_text" label={texts.altText} value={alt_text} />
       <TextField
         name="tags"

@@ -20,10 +20,26 @@ export default {
     only('box', ['api', 'domain', 'i18n', 'parts', 'platform', 'testing', 'ui']),
     only('parts', ['api', 'domain', 'i18n', 'platform', 'ui']),
     {
+      name: 'the-kit-for-websites-stands-alone',
+      severity: 'error',
+      from: { path: '^packages/sdk/' },
+      to: { path: '^(web|tools|tests)/' },
+    },
+    {
       name: 'a-feature-uses-no-other-feature',
       severity: 'error',
       from: { path: '^web/src/features/([^/]+)/', pathNot: '\\.test\\.tsx?$' },
       to: { path: '^web/src/(features|app)/', pathNot: '^web/src/features/$1/' },
+    },
+    {
+      // It is one small file for Node, and speaks to an instance only as other programs do.
+      name: 'the-command-line-tool-stands-alone',
+      severity: 'error',
+      from: { path: '^packages/cli/src/' },
+      to: {
+        path: ['^(web|tools|tests)/', '^packages/(?!cli/)', '^node_modules/'],
+        pathNot: '^node_modules/(@types/node|vitest)/',
+      },
     },
     { name: 'no-circles', severity: 'error', from: {}, to: { circular: true } },
     { name: 'no-lost-imports', severity: 'error', from: {}, to: { couldNotResolve: true } },

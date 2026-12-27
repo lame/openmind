@@ -114,6 +114,52 @@ export function AboutOffer({ offer }: { offer: Offer }) {
   );
 }
 
+/** For a private session whose time is kept. The server knows what is due: all of it, or a deposit. */
+export function PayWhatIsDue({ studioId, bookingId }: { studioId: string; bookingId: string }) {
+  const texts = useMessages().bookingPage;
+  return (
+    <StartToPay studioId={studioId} bookingId={bookingId} lines={[]}>
+      {texts.payNow}
+    </StartToPay>
+  );
+}
+
+function StartToPay({
+  studioId,
+  bookingId,
+  lines,
+  said,
+  children,
+}: {
+  studioId: string;
+  bookingId: string;
+  lines: Schemas['SaleLine'][];
+  said?: string;
+  children: string;
+}) {
+  const { leave } = usePlatform();
+  return (
+    <ActButton
+      path="/api/v1/checkout/start"
+      {...(said === undefined ? {} : { said })}
+      input={{
+        studio_id: studioId,
+        lines,
+        code: null,
+        use_credit: false,
+        booking_id: bookingId,
+        site_data: {},
+      }}
+      onDone={({ order }) => {
+        // That page may load a form of Stripe, so it is loaded anew.
+        leave(`/pay/${order.order_id}`);
+      }}
+    >
+      {children}
+    </ActButton>
+  );
+}
+
 /** Each of the things that pay for a place that is kept, with a button that goes on to paying. */
 export function PayForPlace({
   studioId,
@@ -128,7 +174,6 @@ export function PayForPlace({
   offers: readonly string[];
 }) {
   const texts = useMessages();
-  const { leave } = usePlatform();
   const nameOf = useOfferName();
   const reading = useRead('/api/v1/products', { studio_id: studioId });
   if (offers.length === 0) {
@@ -144,31 +189,21 @@ export function PayForPlace({
               <Item
                 key={offer.product_id}
                 actions={
-                  <ActButton
-                    path="/api/v1/checkout/start"
+                  <StartToPay
+                    studioId={studioId}
+                    bookingId={bookingId}
                     said={texts.shopPage.buyThis(nameOf(offer))}
-                    input={{
-                      studio_id: studioId,
-                      lines: [
-                        {
-                          product_id: offer.product_id,
-                          quantity: 1,
-                          for_person_id: person,
-                          amount: null,
-                        },
-                      ],
-                      code: null,
-                      use_credit: false,
-                      booking_id: bookingId,
-                      site_data: {},
-                    }}
-                    onDone={({ order }) => {
-                      // That page may load a form of Stripe, so it is loaded anew.
-                      leave(`/pay/${order.order_id}`);
-                    }}
+                    lines={[
+                      {
+                        product_id: offer.product_id,
+                        quantity: 1,
+                        for_person_id: person,
+                        amount: null,
+                      },
+                    ]}
                   >
                     {texts.shopPage.buy}
-                  </ActButton>
+                  </StartToPay>
                 }
               >
                 <AboutOffer offer={offer} />

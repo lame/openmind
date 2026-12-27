@@ -1,6 +1,7 @@
 //! From a request to an action of `openmind-app`, and back.
 
 use crate::caller::cookie;
+use openmind_adapters::resend;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
 use openmind_app::agents::oauth;
@@ -10,13 +11,16 @@ use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
 use openmind_app::flags::triggers;
 use openmind_app::imports::files;
-use openmind_app::marketing::{clips, feeds, links, media, small};
+use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
-use openmind_contract::problem::{Problem, ProblemCode};
+use openmind_app::texts::mine::hear_answer;
+use openmind_contract::problem::{Param, Problem, ProblemCode};
 use openmind_core::access::Actor;
+use openmind_core::variable::Variable;
 use openmind_platform::ambient::IDS;
 use openmind_ports::ambient::IdSource;
+use openmind_ports::messages::SignedNews;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::Store;
 use worker::{FormEntry, Headers, Method, Request, Response, Result};
@@ -288,13 +292,80 @@ pub async fn news(
     }
 }
 
+/// Hears what became of the emails that Resend took. Without the secret that it signs with, nobody
+/// is here.
+pub async fn mail_news(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
+    let secret = ask.secrets.variables.get(Variable::ResendNewsKey);
+    let (Method::Post, Some(secret)) = (request.method(), secret) else {
+        return problem(ProblemCode::NotFound);
+    };
+    let headers = request.headers().clone();
+    let header = |name| headers.get(name).map(Option::unwrap_or_default);
+    let (id, at, signatures) = (
+        header("svix-id")?,
+        header("svix-timestamp")?,
+        header("svix-signature")?,
+    );
+    let body = request.bytes().await?;
+    if body.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let signed = SignedNews {
+        id: &id,
+        at: &at,
+        signatures: &signatures,
+        body: &body,
+    };
+    let Ok(news) = resend::news::read(secret, &signed, ask.now) else {
+        return problem(ProblemCode::NotAllowed);
+    };
+    match returned::hear(store, ask, &news) {
+        Ok(()) => Response::empty(),
+        Err(fault) => {
+            worker::console_error!("mail news: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
+/// Hears what someone wrote back to a text. The answer is an empty reply in Twilio's own form, so that
+/// nothing goes back to them.
+pub async fn answered(
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (name, mut request): (&str, Request),
+) -> Result<Response> {
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let body = request.bytes().await?;
+    if body.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    match hear_answer(store, ask, (name, &String::from_utf8_lossy(&body))) {
+        Ok(true) => {
+            let headers = Headers::new();
+            headers.set("Content-Type", "text/xml; charset=utf-8")?;
+            Ok(Response::ok("<Response/>")?.with_headers(headers))
+        }
+        Ok(false) => problem(ProblemCode::NotFound),
+        Err(fault) => {
+            worker::console_error!("answers: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
 /// A refusal that comes before any action.
 pub fn problem(code: ProblemCode) -> Result<Response> {
+    // The limits in wrangler.jsonc count for a minute.
+    let waits =
+        (code == ProblemCode::TooManyRequests).then(|| ("minutes".to_owned(), Param::Number(1)));
     respond(Err(Failed {
         problem: Problem {
             code,
             status: code.status(),
-            params: std::collections::BTreeMap::new(),
+            params: waits.into_iter().collect(),
             fields: Vec::new(),
             reference: IDS.next("ref"),
         },

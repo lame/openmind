@@ -73,7 +73,7 @@ pub enum DeliveryState {
     Sending,
     /// The email service has taken it. Whether it arrived is not known.
     Sent,
-    /// They took their yes back, or have no address any more.
+    /// They took their yes back, or no email reaches them any more.
     Skipped,
     Failed,
 }

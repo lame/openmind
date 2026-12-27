@@ -26,6 +26,7 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'The secret that belongs to that ID.',
       MAILCHIMP_APP_ID: 'The ID of the app you registered with Mailchimp.',
       MAILCHIMP_APP_SECRET: 'The secret that belongs to that ID.',
+      RESEND_NEWS_KEY: 'Shows that news about your emails really comes from Resend.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
@@ -35,6 +36,8 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Without it, no app of Google can be connected.',
       MAILCHIMP_APP_ID: 'Without it, Mailchimp can only be connected with a pasted key.',
       MAILCHIMP_APP_SECRET: 'Without it, Mailchimp can only be connected with a pasted key.',
+      RESEND_NEWS_KEY:
+        'Without it, nobody here hears that an address does not work or that someone marked an email as spam.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
@@ -45,6 +48,8 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Google shows it when you make the client.',
       MAILCHIMP_APP_ID: 'A long number. Connected apps says how to register one.',
       MAILCHIMP_APP_SECRET: 'Mailchimp shows it when you register the app.',
+      RESEND_NEWS_KEY:
+        'It begins with whsec_. Resend shows it when you add a webhook there. Its address is that of this app with /hooks/resend at the end, and it is for the events bounced, complained and suppressed.',
     },
     value: 'Value',
     set: 'Set',
@@ -131,6 +136,7 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'El secreto que corresponde a ese ID.',
       MAILCHIMP_APP_ID: 'El ID de la app que registraste con Mailchimp.',
       MAILCHIMP_APP_SECRET: 'El secreto que corresponde a ese ID.',
+      RESEND_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Resend.',
     },
     without: {
       EMAIL_FROM:
@@ -141,6 +147,8 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Sin él no se puede conectar ninguna app de Google.',
       MAILCHIMP_APP_ID: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
       MAILCHIMP_APP_SECRET: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
+      RESEND_NEWS_KEY:
+        'Sin ella nadie se entera aquí de que una dirección no funciona o de que alguien marcó un correo como spam.',
     },
     hints: {
       EMAIL_FROM:
@@ -153,6 +161,8 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Google lo muestra cuando creas el cliente.',
       MAILCHIMP_APP_ID: 'Un número largo. En Apps conectadas dice cómo registrar una.',
       MAILCHIMP_APP_SECRET: 'Mailchimp lo muestra cuando registras la app.',
+      RESEND_NEWS_KEY:
+        'Empieza con whsec_. Resend la muestra cuando agregas allí un webhook. Su dirección es la de esta app con /hooks/resend al final, y es para los eventos bounced, complained y suppressed.',
     },
     value: 'Valor',
     set: 'Poner',

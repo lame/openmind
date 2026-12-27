@@ -88,7 +88,7 @@ function FeedFields({ feed }: { feed?: Feed }) {
   const texts = useMessages().feedsPage;
   return (
     <>
-      <TextField name="name" label={texts.name} hint={texts.nameHint} value={feed?.name} />
+      <TextField name="name" required label={texts.name} hint={texts.nameHint} value={feed?.name} />
       <TextField
         name="most"
         type="number"

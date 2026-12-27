@@ -8,11 +8,19 @@ use crate::outside::code_challenge;
 
 /// From the person's yes to the program's first call.
 pub const AUTH_CODE_LASTS: SignedDuration = SignedDuration::from_mins(2);
+/// The same when the person carries the code over by hand.
+pub const SHOWN_CODE_LASTS: SignedDuration = SignedDuration::from_mins(10);
 pub const ACCESS_LASTS: SignedDuration = SignedDuration::from_hours(1);
 /// If an answer is lost, the program asks once more with the token it had.
 pub const REFRESH_AGAIN: SignedDuration = SignedDuration::from_mins(1);
 /// The longest that a person can let a program act for them.
 pub const LONGEST_DAYS: u16 = 365;
+
+/// The page of ours that shows a code, for a program that runs where there is no browser.
+pub const CODE_PAGE: &str = "/oauth/code";
+/// Our own command line tool. Every instance knows it, so that nobody has to write it down first.
+/// Any program can use this name, so it gives no right by itself.
+pub const COMMAND_LINE: &str = "openmind-cli";
 
 const LONGEST_ADDRESS: usize = 500;
 /// The length of a SHA-256 in base64url.
@@ -25,6 +33,18 @@ pub struct Program {
     pub id: String,
     pub name: String,
     pub returns: Vec<String>,
+}
+
+/// A program that comes with Openmind.
+pub fn built_in(id: &str, origin: &str) -> Option<Program> {
+    (id == COMMAND_LINE).then(|| Program {
+        id: COMMAND_LINE.to_owned(),
+        name: "Openmind command line".to_owned(),
+        returns: vec![
+            "http://127.0.0.1/back".to_owned(),
+            format!("{origin}{CODE_PAGE}"),
+        ],
+    })
 }
 
 /// Where a person goes after the answer.
@@ -216,6 +236,22 @@ mod tests {
         ] {
             assert!(!may_return(&named, other), "{other}");
         }
+    }
+
+    #[test]
+    fn our_command_line_tool_returns_to_this_computer_or_to_our_own_page() {
+        let origin = "https://studio.example";
+        let tool = built_in(COMMAND_LINE, origin).unwrap();
+        assert!(may_return(&tool.returns, "http://127.0.0.1:4711/back"));
+        assert!(may_return(
+            &tool.returns,
+            "https://studio.example/oauth/code"
+        ));
+        assert!(!may_return(
+            &tool.returns,
+            "https://another.example/oauth/code"
+        ));
+        assert_eq!(built_in("openmind", origin), None);
     }
 
     #[test]

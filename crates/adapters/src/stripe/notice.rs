@@ -3,7 +3,8 @@
 use jiff::Timestamp;
 use openmind_core::secret::Secret;
 use openmind_core::signed::signed_by;
-use openmind_ports::payments::{NotGenuine, PaymentNotice};
+use openmind_ports::payments::PaymentNotice;
+use openmind_ports::service::NotGenuine;
 use serde::Deserialize;
 
 /// Seconds between Stripe's clock and ours. Stripe's own library allows as much.
@@ -37,8 +38,8 @@ fn is_genuine(secret: &Secret, header: &str, body: &[u8], now: Timestamp) -> boo
         .parse::<i64>()
         .is_ok_and(|sent| sent.abs_diff(now.as_second()) <= TOLERANCE);
     let message = [sent.as_bytes(), b".", body];
-    let signed = |(name, signature)| name == "v1" && signed_by(secret, &message, signature);
-    recent && parts().any(signed)
+    let signatures = parts().filter(|(name, _)| *name == "v1");
+    recent && signed_by(secret, &message, signatures.map(|(_, signature)| signature))
 }
 
 pub fn read(

@@ -94,6 +94,9 @@ function Paying({ form, again }: { form: CardForm; again: () => void }) {
       keepCode(kept, '');
     }
   }, [stage, kept]);
+  if (form.pays_at === 'desk') {
+    return <AtDesk />;
+  }
   if (stage !== 'fill_in' || secret === null || form.public_key == null) {
     return <Became stage={stage} form={form} />;
   }
@@ -108,6 +111,11 @@ function Paying({ form, again }: { form: CardForm; again: () => void }) {
       }}
     />
   );
+}
+
+/** The card reader at the desk asks for a card, so there is nothing to fill in here. */
+function AtDesk() {
+  return <p role="status">{useMessages().payPage.atDesk}</p>;
 }
 
 function FillIn({
@@ -153,7 +161,7 @@ function FillIn({
 type Place = NonNullable<CardForm['place']>;
 
 /** Until when the place is kept, which ends before the time to pay does. */
-function Kept({ place: { state, kept_until } }: { place: Place }) {
+function Kept({ place: { state, kept_until, for_this_alone } }: { place: Place }) {
   const texts = useMessages().payPage;
   const language = useLanguage();
   const { now } = usePlatform();
@@ -161,10 +169,13 @@ function Kept({ place: { state, kept_until } }: { place: Place }) {
     return <p>{texts.placeBooked}</p>;
   }
   const isKept = state === 'held' && kept_until != null && now() < new Date(kept_until);
-  return <p>{isKept ? texts.keptUntil(hereText(kept_until, language)) : texts.keptNoMore}</p>;
+  const [until, noMore] = for_this_alone
+    ? [texts.timeKeptUntil, texts.timeKeptNoMore]
+    : [texts.keptUntil, texts.keptNoMore];
+  return <p>{isKept ? until(hereText(kept_until, language)) : noMore}</p>;
 }
 
-function useOutcome({ state }: Place): string {
+function useOutcome({ state, for_this_alone }: Place): string {
   const texts = useMessages().payPage;
   switch (state) {
     case 'booked':
@@ -178,7 +189,7 @@ function useOutcome({ state }: Place): string {
     case 'held':
     case 'cancelled':
     case 'late_cancelled':
-      return texts.placeGone;
+      return for_this_alone ? texts.timeGone : texts.placeGone;
   }
 }
 

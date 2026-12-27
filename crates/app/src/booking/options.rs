@@ -5,13 +5,13 @@ use jiff::civil::Date;
 use openmind_contract::bookings::{BookingOptions, GetBookingOptions, Outlook, PassChoice};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::booking::policy::{LateRule, WaitlistRule};
+use openmind_core::booking::policy::WaitlistRule;
 use openmind_core::booking::{
     AskedBy, BookingAsk, BookingFacts, BookingPlan, BookingRefusal, BookingState, CanWait, IfFull,
     PayWish, PayWith, decide_booking,
 };
 use openmind_core::id::{Id, Pass, Person};
-use openmind_core::pass::Wish;
+use openmind_core::pass::{UsesLeft, Wish};
 use openmind_ports::repos::Repos;
 
 use super::paying::offers;
@@ -71,11 +71,17 @@ fn choices(
         pass.use_for(&session.cover, session.uses).err()
     };
     let passes = repos.passes().of(person)?.into_iter();
+    let passes = passes.filter(|pass| !pass.followed);
     let choices = passes.map(|pass| PassChoice {
         problem: problem(&pass.facts.id),
         pass: told(pass, today),
     });
     Ok(choices.collect())
+}
+
+fn is_without_limit(pass: Option<&Id<Pass>>, facts: &BookingFacts) -> bool {
+    let mut passes = facts.passes.iter();
+    passes.any(|one| Some(&one.id) == pass && one.left == UsesLeft::Unlimited)
 }
 
 impl Query for GetBookingOptions {
@@ -133,6 +139,7 @@ impl Query for GetBookingOptions {
             problem = Some(why.code);
         }
         let policy = &place.rules.booking;
+        let has_no_limit = is_without_limit(found.pass.as_ref(), &facts);
         Ok(BookingOptions {
             outlook: found.outlook,
             state,
@@ -145,7 +152,7 @@ impl Query for GetBookingOptions {
             pass_id: found.pass,
             passes: choices(&facts, &person, repos, earliest_today(repos, ask.now)?)?,
             cancel_until: policy.cancel_until(place.session.slot.starts_at),
-            late_cancel_costs_visit: policy.late_cancel == LateRule::KeepUse,
+            late_cancel_costs_visit: policy.late_cancel_costs_visit(has_no_limit),
             waitlist_books: policy.waitlist == WaitlistRule::BookThem,
             offers: if found.outlook == Outlook::PayNow || state == Some(BookingState::Held) {
                 offers(&place, &person, repos, ask)?

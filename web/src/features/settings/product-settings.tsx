@@ -158,7 +158,12 @@ function CopyFields({
     <InLanguages path={COPY} languages={languages}>
       {({ tag, fields, label }) => (
         <>
-          <TextField name={`${fields}.name`} label={label(texts.name)} value={now[tag]?.name} />
+          <TextField
+            name={`${fields}.name`}
+            required={fields === COPY}
+            label={label(texts.name)}
+            value={now[tag]?.name}
+          />
           <TextField
             name={`${fields}.summary`}
             label={label(texts.summary)}

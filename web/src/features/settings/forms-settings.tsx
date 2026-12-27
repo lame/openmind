@@ -105,7 +105,7 @@ function FactFields({
   const texts = useMessages().formsPage;
   return (
     <>
-      <TextField name="name" label={texts.name} hint={texts.nameHint} value={name} />
+      <TextField name="name" required label={texts.name} hint={texts.nameHint} value={name} />
       <BodyFields now={now.content} languages={languages} />
       <TextField
         name="valid_days"

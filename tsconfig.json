@@ -1,4 +1,11 @@
 {
   "files": [],
-  "references": [{ "path": "deploy" }, { "path": "tools" }, { "path": "tests" }, { "path": "web" }]
+  "references": [
+    { "path": "deploy" },
+    { "path": "tools" },
+    { "path": "tests" },
+    { "path": "packages/cli" },
+    { "path": "packages/sdk" },
+    { "path": "web" }
+  ]
 }

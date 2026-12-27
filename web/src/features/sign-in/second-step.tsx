@@ -99,6 +99,7 @@ function TypedStep({
       <TextField
         key={way}
         name="code"
+        required
         label={way === 'authenticator' ? texts.authenticatorCode : texts.recoveryCode}
         autoComplete={way === 'authenticator' ? 'one-time-code' : 'off'}
         inputMode={way === 'authenticator' ? 'numeric' : 'text'}

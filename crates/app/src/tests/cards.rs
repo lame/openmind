@@ -24,15 +24,19 @@ use openmind_testkit::google::FakeGoogle;
 use openmind_testkit::http::{Reports, SameByte};
 use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
+use openmind_testkit::texts::Phones;
 
+mod at_reader;
 mod balance;
 mod balance_odd;
 mod boxed;
+mod boxed_saved;
 pub mod buying;
 mod codes;
 mod courses;
 mod credit;
 mod failing;
+mod fees;
 mod gifts;
 mod giving_back;
 mod keeping;
@@ -145,6 +149,7 @@ impl Till {
             programs: &Nobody,
             accounts: &self.accounts,
             apps: &no_apps(),
+            texting: &Phones::default(),
         };
         let store = &self.office.studio.store;
         let said = before(services, store, ask, (path, input));
@@ -189,6 +194,7 @@ impl Till {
             files: &MemoryFiles::default(),
             accounts: &self.accounts,
             apps: &no_apps(),
+            texting: &Phones::default(),
             entropy: &self.office.studio.bytes,
         };
         run_due(outside).now_or_never().unwrap().unwrap();

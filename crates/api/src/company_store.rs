@@ -6,11 +6,12 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use futures_util::future::{join, join3};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::twilio::TwilioAccounts;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
@@ -21,11 +22,15 @@ use openmind_app::imports::job as imports;
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
+use openmind_app::marketing::returned;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
+use openmind_app::sites::serves;
+use openmind_app::texts::accounts::ANSWERS;
 use openmind_app::variables;
 use openmind_contract::problem::ProblemCode;
+use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
@@ -53,6 +58,11 @@ use crate::{routes, settings};
 const TRY_AGAIN: Duration = Duration::from_secs(60);
 /// Between two looks for something to send, while longer work runs.
 const BETWEEN: Duration = Duration::from_secs(1);
+/// Between two steps of an import, for everyone who waits meanwhile.
+const BREATH: Duration = Duration::from_millis(10);
+const LONGEST_BREATH: Duration = Duration::from_millis(500);
+/// How long an import goes on without starting anew.
+const IMPORTS_FOR: SignedDuration = SignedDuration::from_secs(60);
 /// A code of our own for a closed WebSocket: what this page may hear of has changed.
 const COME_AGAIN: u16 = 4000;
 
@@ -71,6 +81,7 @@ pub struct CompanyStore {
     programs: DescribedPrograms,
     accounts: StripeAccounts,
     apps: AllApps,
+    texting: TwilioAccounts,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -101,6 +112,7 @@ impl DurableObject for CompanyStore {
             programs: settings::programs(),
             accounts: settings::card_accounts(),
             apps: settings::apps(),
+            texting: settings::text_accounts(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
             env,
@@ -139,6 +151,12 @@ impl DurableObject for CompanyStore {
         if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
             return self.stop_marketing(store, &with, token);
         }
+        if let Some(name) = path.strip_prefix(ANSWERS) {
+            let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
+            let heard = routes::answered(store, &ask, (name, request)).await;
+            self.tell(store);
+            return heard;
+        }
         match path.strip_prefix(news::FOLDER) {
             Some(name) => self.hear(store, &with, (name, request)).await,
             None => self.answer(store, &with, request).await,
@@ -169,7 +187,7 @@ impl DurableObject for CompanyStore {
         let ends = || still.set(still.get().saturating_sub(1));
         let longer = async {
             let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
-            let went = join(backups::run_due(tools, &ask), imports::run_due(kept, &ask)).await;
+            let went = join(backups::run_due(tools, &ask), import(kept, &with)).await;
             ends();
             went
         };
@@ -332,6 +350,12 @@ impl CompanyStore {
         with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
+        if news.0 == returned::RESEND {
+            let ask = with.ask(&Caller::MAIL, WorkerClock.now(), "");
+            let heard = routes::mail_news(store, &ask, news.1).await;
+            self.tell(store);
+            return heard;
+        }
         let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
         let heard = routes::news(store, &self.accounts, &ask, news).await;
         // Anyone can send something here. Only what was signed gives us work.
@@ -404,6 +428,7 @@ impl CompanyStore {
                 programs: &self.programs,
                 accounts: &self.accounts,
                 apps: &self.apps,
+                texting: &self.texting,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -432,6 +457,7 @@ impl CompanyStore {
             files: &*self.files,
             accounts: &self.accounts,
             apps: &self.apps,
+            texting: &self.texting,
             entropy: &WorkerEntropy,
         }
     }
@@ -449,6 +475,24 @@ impl CompanyStore {
     }
 }
 
+/// Takes many short steps of an import, and lets others in between them. After a while it starts
+/// anew, so that what it knows of the settings is never old.
+async fn import(kept: (&dyn Store, &dyn Files), with: &Loaded) -> Went {
+    let until = after(WorkerClock.now(), IMPORTS_FOR);
+    loop {
+        let now = WorkerClock.now();
+        let next = imports::run_due(kept, &with.ask(&Caller::JOB, now, "")).await?;
+        if next > now || now > until {
+            return Ok(next);
+        }
+        // The clock moves only while we wait. What others did meanwhile counts too, so it steps back
+        // further the busier the studio is.
+        Delay::from(BREATH).await;
+        let took = WorkerClock.now().duration_since(now).unsigned_abs();
+        Delay::from(took.clamp(BREATH, LONGEST_BREATH)).await;
+    }
+}
+
 /// Who sent this, and from which page.
 fn who_asks(
     store: &SqlStore<DurableDatabase>,
@@ -456,6 +500,20 @@ fn who_asks(
     (now, origin): (Timestamp, &str),
     secrets: &Secrets,
 ) -> Result<std::result::Result<Caller, ProblemCode>> {
+    // What anyone may see needs no key, and a wrong one does no harm there.
+    let key = caller::site_key(request)?;
+    if let Some(key) = key.filter(|_| !request.path().starts_with(crate::PUBLIC)) {
+        let page = request.headers().get("Origin")?;
+        let asked = (key.as_str(), page.as_deref());
+        match serves(store, asked, &secrets.root, now) {
+            Ok(true) => {}
+            Ok(false) => return Ok(Err(ProblemCode::SiteKeyOver)),
+            Err(fault) => {
+                worker::console_error!("site key: {fault}");
+                return Ok(Err(ProblemCode::Unavailable));
+            }
+        }
+    }
     let from = caller::page(request)?;
     let who = match &from {
         // A program says for itself who it is, wherever it runs.

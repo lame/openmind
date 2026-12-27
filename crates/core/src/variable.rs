@@ -13,11 +13,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::contact::Email;
 use crate::secret::Secret;
+use crate::signed::is_key_in_base64;
 
 /// Long enough for a private key in text.
 const LONGEST_VALUE: usize = 4_000;
 /// One part of a web address.
 const LONGEST_DEPLOYMENT: usize = 63;
+const NEWS_KEY_START: &str = "whsec_";
 
 /// Closed, because a value that nothing reads would only look as if it did something. A new one is
 /// a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
@@ -38,6 +40,8 @@ pub enum Variable {
     /// The app registered with Mailchimp. A pasted key works without.
     MailchimpAppId,
     MailchimpAppSecret,
+    /// Shows that news of emails that came back are from Resend.
+    ResendNewsKey,
 }
 
 /// What a value has to look like.
@@ -54,7 +58,7 @@ pub enum ValueForm {
 }
 
 impl Variable {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::EmailFrom,
         Self::MarketingFrom,
         Self::ResendKey,
@@ -62,6 +66,7 @@ impl Variable {
         Self::GoogleAppSecret,
         Self::MailchimpAppId,
         Self::MailchimpAppSecret,
+        Self::ResendNewsKey,
     ];
 
     /// As it is called at Cloudflare too.
@@ -74,6 +79,7 @@ impl Variable {
             Self::GoogleAppSecret => "GOOGLE_APP_SECRET",
             Self::MailchimpAppId => "MAILCHIMP_APP_ID",
             Self::MailchimpAppSecret => "MAILCHIMP_APP_SECRET",
+            Self::ResendNewsKey => "RESEND_NEWS_KEY",
         }
     }
 
@@ -90,6 +96,7 @@ impl Variable {
             Self::GoogleAppId => ValueForm::EndsWith(".apps.googleusercontent.com"),
             Self::MailchimpAppId => ValueForm::EndsWith(""),
             Self::GoogleAppSecret | Self::MailchimpAppSecret => ValueForm::Key(""),
+            Self::ResendNewsKey => ValueForm::Key(NEWS_KEY_START),
         }
     }
 
@@ -103,8 +110,15 @@ impl Variable {
         let fits = !text.is_empty()
             && text.len() <= LONGEST_VALUE
             && !text.contains(char::is_control)
-            && self.form().takes(text);
+            && self.form().takes(text)
+            && self.has_good_key(text);
         fits.then(|| Secret::new(text.to_owned()))
+    }
+
+    /// With half of a key, nothing that Resend says would be believed, and nobody would see why.
+    fn has_good_key(self, text: &str) -> bool {
+        let key = text.strip_prefix(NEWS_KEY_START);
+        self != Self::ResendNewsKey || key.is_some_and(is_key_in_base64)
     }
 }
 
@@ -307,6 +321,17 @@ mod tests {
         }
         let long = format!("re_{}", "a".repeat(LONGEST_VALUE));
         assert_eq!(Variable::ResendKey.read(&long), None);
+        for (key, is_good) in [
+            ("whsec_AAAA", true),
+            ("whsec_AAA", false),
+            ("whsec_", false),
+        ] {
+            assert_eq!(
+                Variable::ResendNewsKey.read(key).is_some(),
+                is_good,
+                "{key}"
+            );
+        }
         let kept = Variable::EmailFrom.read(" studio@example.com ").unwrap();
         assert_eq!(kept.reveal(), "studio@example.com");
     }

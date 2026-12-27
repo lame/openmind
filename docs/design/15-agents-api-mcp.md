@@ -26,7 +26,7 @@ It is written in Rust on the registry. The protocol part we need is small: disco
 | Kind | Tools |
 |---|---|
 | Look | Each query that agents may use, such as `get_office_schedule`, `list_services`, `list_people` |
-| Propose | `propose_changes`, `get_change_set`, `list_change_sets`, `apply_changes`, `refuse_changes` |
+| Propose | `preview_changes` by `run_action` (a dry run, which makes no proposal), `propose_changes`, `get_change_set`, `list_change_sets`, `apply_changes`, `refuse_changes` |
 | Everything else | `find_actions` (search by words), `describe_action` (its types and an example), `run_action` |
 
 Tools made for real tasks, such as `studio_overview`, `person_summary` or `draft_posts`, come with the parts they are about.
@@ -41,7 +41,7 @@ Tools carry the protocol's hints (read only, destructive, repeatable), taken fro
 
 **Signing in.** Each instance is its own OAuth 2.1 server: authorization code with PKCE, tokens bound to this instance's address, one hour, with refresh. `/mcp` answers 401 to anyone without such a token, and says where to get one. The sign-in of a person does not work there.
 
-- **Who asks.** A program introduces itself by a metadata document at its own address, which must be a page of a public site. We read it only for someone who has signed in, in one short try. A program without one is written down by an admin and gets a client id. There is no registration by strangers.
+- **Who asks.** A program introduces itself by a metadata document at its own address, which must be a page of a public site. We read it only for someone who has signed in, in one short try. A program without one is written down by an admin and gets a client id. Every instance knows our own command line tool, `openmind-cli`. There is no registration by strangers.
 - **The consent page** is `/oauth/authorize` in our own app. It shows the program's name and site, where the person goes afterwards, each thing it may do, and for how long. The person can take things away. A person is never sent to an address the program did not name, and never without pressing a button. Clients are offered only what is of use to a client.
 - **Tokens.** An access token is stored as a hash. A refresh token is a number that we signed, so only the number is stored. The one before still works for a minute, in case an answer was lost. An older one, or a code that comes twice, ends the whole grant.
 - **API keys** exist for servers. An owner or admin makes one, with the same scopes and an end date. It acts for that person, and is shown once.
@@ -53,7 +53,6 @@ Tools carry the protocol's hints (read only, destructive, repeatable), taken fro
 pub enum ApiScope { ReadPublic, ReadStudio, ReadPeople, ReadSensitive, ReadMoney,
                     Draft, EditSite, EditOffer, EditSchedule, EditPeople, BookForPeople,
                     Publish, SendMessages, MoveMoney,
-                    ServeSite,           // a website's server, for its visitors' site sessions. Opens nothing by itself
                     MySchedule, BookForMe }   // for a client's own assistant
 // Comes with the first command that an owner may let an agent run without asking.
 pub struct GrantLimits { pub people_reached_a_day: u32, pub money_moved_a_day: Cents }
@@ -101,7 +100,7 @@ A client can connect an assistant too, with client scopes only: see the schedule
 
 - **SDK** `@openmind/sdk`: typed, small, without a look, works in browsers, Node and Workers.
 - **A guide for building a website** on the API, for agents, with examples to copy and `check-site` (section 16).
-- **CLI** `npx openmind`: the same commands, made from the registry, with `--dry-run` and JSON output.
+- **CLI** `openmind`: the same actions, with `--dry-run` and JSON output. It asks the instance what there is, so it fits every version ([section 25](25-command-line.md)).
 - **Webhooks out:** signed, repeated for a day with growing waits, then paused with a task. Each has a `seq`, so a receiver can ask for what it missed: `GET /events?after=`. Public event kinds are a chosen list, with ids and no contact details: booking made, moved, cancelled; order paid, refunded; class changed, cancelled; offer changed. A receiver reads the rest with its key.
 - **A try-out studio:** a separate instance, made from a copy of the set-up with made-up clients, to try an agent or a website on. It can book and sell, and nothing leaves it, because every port has a made-up adapter for good (section 19). `npx openmind try-out` starts one on one's own computer, the managed service makes one in the net with a button, and `openmind-host create --try-out` does for self-hosters.
 - `/llms.txt`, `/openapi.json` and readable API pages on every instance.

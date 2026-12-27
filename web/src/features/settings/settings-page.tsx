@@ -1,4 +1,4 @@
-import { Link, Navigate } from '@tanstack/react-router';
+import { Link, Navigate, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMessages } from '../../i18n/context.ts';
 import { useMe } from '../../parts/me.ts';
@@ -7,11 +7,13 @@ import { settingsFor } from './parts.ts';
 
 export function SettingsPage({ children }: { children?: ReactNode }) {
   const texts = useMessages().settingsPage;
-  const me = useMe();
+  const parts = settingsFor(useMe());
+  const { pathname } = useLocation();
+  const open = parts.find(({ to }) => to === pathname);
   return (
-    <Page title={texts.title}>
-      <Tabs label={texts.title}>
-        {settingsFor(me).map(({ to, name }) => (
+    <Page title={texts.title} part={open && texts[open.name]}>
+      <Tabs label={texts.title} open={open && texts[open.name]}>
+        {parts.map(({ to, name }) => (
           <Link key={to} to={to}>
             {texts[name]}
           </Link>

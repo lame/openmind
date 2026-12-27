@@ -9,6 +9,7 @@ mod earning;
 mod freeze;
 mod leave;
 
+use openmind_core::business::Business;
 use std::fmt;
 
 use openmind_contract::me::Done;
@@ -29,10 +30,9 @@ use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::memberships::{MembershipRow, PeriodRow, PeriodState};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
-use crate::books::keeper;
 use crate::family::on_behalf_of;
 use crate::passes::office::check_seller;
-use crate::sales::seller;
+use crate::sales::seller_in;
 use freeze::By;
 
 /// All that the work on a membership needs.
@@ -75,10 +75,10 @@ fn change(
     let row = repos.memberships().get(id)?;
     let mut row = row.ok_or(ProblemCode::NotFound)?;
     match by {
-        By::Staff => check_seller(&row.merchant, repos, ask)?,
+        By::Staff => check_seller(&row.merchant, Some(Business::Classes), repos, ask)?,
         By::Member => check_member(&row, repos, ask)?,
     }
-    let (merchant, live) = seller(&row.merchant, repos)?;
+    let (merchant, live) = seller_in(Business::Classes, &row.merchant, repos)?;
     let work = Work {
         seller: &merchant,
         books: &KeepsBooks::from(&live),
@@ -122,8 +122,8 @@ fn keeps(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, KeepsBook
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|one| one.id == *id);
     let merchant = merchant.ok_or(ProblemCode::NotFound)?;
-    let books = keeper(repos, id)?.ok_or(ProblemCode::NotLive)?;
-    Ok((merchant, books))
+    let books = merchant.keeps_books(Some(Business::Classes));
+    Ok((merchant, books.ok_or(ProblemCode::NotLive)?))
 }
 
 /// A refund of this period did not arrive, so it is worth again what was taken from it. If the

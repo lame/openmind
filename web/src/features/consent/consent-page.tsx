@@ -5,11 +5,31 @@ import { fullName } from '../../domain/names.ts';
 import { useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { ActForm } from '../../parts/act.tsx';
+import { CopyButton } from '../../parts/copy-button.tsx';
 import { PowerFields, readPower } from '../../parts/grants.tsx';
 import { type Me, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Button, Facts, Note, Page } from '../../ui/page.tsx';
+
+/** Shows the code that a person types into a program which can't open a browser. */
+export function CodePage({ code }: { code: string }) {
+  const texts = useMessages().programsPage;
+  return code === '' ? (
+    <Page title={texts.noCodeTitle}>
+      <p>{texts.noCode}</p>
+    </Page>
+  ) : (
+    <Page title={texts.codeTitle}>
+      <p>{texts.typeCode}</p>
+      <p>
+        <code>{code}</code>
+      </p>
+      <CopyButton text={code} label={texts.copyCode} />
+      <Note>{texts.keepCode}</Note>
+    </Page>
+  );
+}
 
 /** What a program put in the address. */
 export type Asked = Schemas['GetAccessAsked'];
@@ -83,6 +103,8 @@ function placeText(place: Schemas['ReturnPlace'], texts: Messages['programsPage'
       return place.host;
     case 'this_computer':
       return texts.thisComputer;
+    case 'shown_code':
+      return texts.shownCode;
     case 'app':
       return texts.app(place.scheme);
   }
@@ -104,7 +126,7 @@ function Question({ asked, info, me }: { asked: Asked; info: Info; me: Me }) {
           [texts.returnsTo, placeText(info.returns_to, texts)],
         ]}
       />
-      {info.site == null && <Note>{texts.noSite}</Note>}
+      {info.site == null && <Note>{info.is_built_in ? texts.builtIn : texts.noSite}</Note>}
       <p>{texts.beware}</p>
       <ActForm
         path="/api/v1/agents/allow"

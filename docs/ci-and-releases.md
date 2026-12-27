@@ -3,6 +3,24 @@
 How a change gets from a branch to a release. The checks themselves, and why each is there, are in
 [docs/design/11-quality-gates.md](design/11-quality-gates.md).
 
+## Batches
+
+The checks cost minutes, so they run once for many changes. Finished pull requests are joined into one large
+batch, by feature where that is possible, and only the batch is marked ready.
+
+- **Each pull request stays a draft.** Its author runs the commit hooks, gets the fresh review and says that it
+  is final. It never starts the checks by itself.
+- **The batch is one branch from `main`.** The branches are merged into it one after the other, each with a merge
+  commit of its own, so one part can be found or taken back. The pull request of the batch lists them in order.
+- **Join by hand what git can't see:** the order of the migrations (those on `main` stay first), lists that count
+  their lines, and rules that one branch added and another does not know. Generated files are never joined by
+  hand: take either side, then `npm run gen`.
+- **The fresh review of the batch** covers how the parts were joined. The parts had theirs.
+- **Run everything locally first.** If a check fails on GitHub, find all that is wrong locally before the next run.
+- When the batch is merged, GitHub closes the pull requests in it as merged by itself.
+
+A change that can't wait may still go alone. The steps below hold for a batch, and for such a change.
+
 ## The way of a change
 
 1. **Open a draft.** Every pull request starts as a draft. A draft runs no checks, so push to it as often
@@ -14,7 +32,7 @@ How a change gets from a branch to a release. The checks themselves, and why eac
    Do not click right after a push: the draft's empty run can then start last and cancel the real one. If it
    did, make it a draft again and wait half a minute before the next click.
 5. **Merge,** with a merge commit, when the six checks are green on the newest commit, the branch is up to
-   date with `main`, and no finding is open. The thread that built the change merges it.
+   date with `main`, and no finding is open. The thread that built the change, or that joined the batch, merges it.
    A pull request from outside waits for Ryan.
 
 More than a small fix to do after it was marked ready? Turn it back into a draft first. If `main` moved,

@@ -13,6 +13,7 @@ use openmind_ports::repos::Saved;
 use openmind_ports::repos::bookings::{
     BookingRepo, BookingRow, Filled, PaidWith, Reached, RosterRow, VisitRow,
 };
+use openmind_ports::repos::orders::BookingPart;
 use openmind_ports::repos::people::PersonName;
 
 use super::SqlRepos;
@@ -30,11 +31,11 @@ macro_rules! booking_columns {
          CASE
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state = 'awaiting_payment'
-               AND orders.channel = 'billing')
+               AND orders.channel = 'billing' AND o.part <> 'fee')
              THEN 'bill'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')
-               AND o.part <> 'deposit'
+               AND o.part NOT IN ('deposit', 'fee')
                AND NOT EXISTS (SELECT 1 FROM order_lines AS l WHERE l.order_id = o.order_id
                  AND l.fulfil_json IN ('\"pass\"', '\"membership\"')))
              THEN 'order'
@@ -46,7 +47,7 @@ macro_rules! booking_columns {
              THEN 'pass'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state = 'void'
-               AND orders.channel = 'billing')
+               AND orders.channel = 'billing' AND o.part <> 'fee')
              THEN 'let_go'
            ELSE 'nothing'
          END AS payment"
@@ -288,19 +289,29 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         )
     }
 
-    fn tie(&self, booking: &Id<Booking>, order: &Id<Order>) -> Result<(), DbFault> {
+    fn tie(
+        &self,
+        booking: &Id<Booking>,
+        order: &Id<Order>,
+        part: BookingPart,
+    ) -> Result<(), DbFault> {
         self.0.run(
-            "INSERT INTO booking_orders (booking_id, order_id, part) VALUES (?, ?, 'whole')
+            "DELETE FROM booking_orders WHERE booking_id = ? AND order_id IN (
+               SELECT order_id FROM orders WHERE paid_at IS NULL AND channel <> 'billing')",
+            &[booking.as_str().into()],
+        )?;
+        self.0.run(
+            "INSERT INTO booking_orders (booking_id, order_id, part) VALUES (?, ?, ?)
              ON CONFLICT (booking_id, part) WHERE part <> 'fee' DO UPDATE
              SET order_id = excluded.order_id",
-            &[booking.as_str().into(), order.as_str().into()],
+            &[booking.as_str().into(), order.as_str().into(), word(&part)?],
         )?;
         Ok(())
     }
 
     fn untie(&self, booking: &Id<Booking>) -> Result<(), DbFault> {
         self.0.run(
-            "DELETE FROM booking_orders WHERE part = 'whole' AND booking_id IN (
+            "DELETE FROM booking_orders WHERE part IN ('whole', 'deposit') AND booking_id IN (
                SELECT o.booking_id FROM bookings AS b
                JOIN bookings AS o USING (session_id, person_id) WHERE b.booking_id = ?)
                AND order_id IN (SELECT order_id FROM orders
@@ -313,7 +324,7 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
     fn order_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Order>>, DbFault> {
         let found = self.0.rows(
             "SELECT order_id FROM booking_orders JOIN orders USING (order_id)
-             WHERE booking_id = ? AND part = 'whole' AND channel <> 'billing'",
+             WHERE booking_id = ? AND part IN ('whole', 'deposit') AND channel <> 'billing'",
             &[booking.as_str().into()],
             |row| parsed(row, "order_id"),
         )?;
@@ -328,7 +339,7 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         self.0.rows(
             "SELECT t.order_id FROM bookings AS b JOIN booking_orders AS t USING (booking_id)
              JOIN orders AS o USING (order_id)
-             WHERE b.session_id = ? AND b.person_id = ? AND t.part = 'whole'
+             WHERE b.session_id = ? AND b.person_id = ? AND t.part IN ('whole', 'deposit')
                AND o.state = 'awaiting_payment' AND o.channel <> 'billing' ORDER BY t.order_id",
             &[session.as_str().into(), person.as_str().into()],
             |row| parsed(row, "order_id"),
@@ -342,7 +353,7 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
                 booking_columns!(),
                 " FROM bookings AS b JOIN booking_orders AS t USING (booking_id)
                   JOIN orders AS o USING (order_id)
-                  WHERE t.order_id = ? AND t.part = 'whole' AND o.channel <> 'billing'
+                  WHERE t.order_id = ? AND t.part IN ('whole', 'deposit') AND o.channel <> 'billing'
                   ORDER BY b.booking_id"
             ),
             &[order.as_str().into()],

@@ -3,7 +3,8 @@
 use jiff::SignedDuration;
 use openmind_contract::change_sets::{
     ApplyChanges, ChangeSetInfo, ChangeSetLine, ChangeSetState, ChangeSets, ChangesApplied,
-    GetChangeSet, ListChangeSets, ProposeChanges, ProposedChange, RefuseChanges,
+    ChangesPreview, GetChangeSet, ListChangeSets, PreviewChanges, ProposeChanges, ProposedChange,
+    RefuseChanges,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::{Param, ProblemCode};
@@ -96,17 +97,7 @@ fn info(
     ask: &Ask<'_>,
 ) -> Result<ChangeSetInfo, Stop> {
     let preview_hash = tried.hash(ask)?;
-    if let Actor::Agent { scopes, .. } = ask.actor
-        && !scopes.contains(&ApiScope::ReadPeople)
-    {
-        // It reads about people only if it may.
-        let Tried {
-            names,
-            about_people,
-            ..
-        } = &mut tried;
-        names.retain(|key, _| !about_people.contains(key));
-    }
+    hide_people(&mut tried, ask);
     Ok(ChangeSetInfo {
         about: line(row, ask),
         address: format!("{}/proposals/{}", ask.origin, row.set.id),
@@ -115,6 +106,20 @@ fn info(
         names: tried.names,
         currency: currency(repos)?,
     })
+}
+
+/// An agent reads about people only if it may.
+fn hide_people(tried: &mut Tried, ask: &Ask<'_>) {
+    if let Actor::Agent { scopes, .. } = ask.actor
+        && !scopes.contains(&ApiScope::ReadPeople)
+    {
+        let Tried {
+            names,
+            about_people,
+            ..
+        } = tried;
+        names.retain(|key, _| !about_people.contains(key));
+    }
 }
 
 /// What the changes would do now. Nothing of it stays.
@@ -237,6 +242,48 @@ impl Command for ProposeChanges {
         let set = new.id.clone();
         note(&DomainEvent::ChangesProposed { set }, repos, ask)?;
         info(&visible(&new.id, repos, ask)?, tried, repos, ask)
+    }
+}
+
+impl Command for PreviewChanges {
+    type Done = ChangesPreview;
+    const FACTS: Facts = Facts {
+        name: "preview_changes",
+        path: "/api/v1/change-sets/preview",
+        title: "Try changes without making them",
+        description: "A dry run: says what up to 50 changes would do together, or refuses them with \
+                      the number of the one that cannot be made. Nothing is changed, and nothing is proposed.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::Draft),
+    };
+    const RISK: Risk = Risk::Draft;
+
+    fn example() -> Self {
+        Self {
+            changes: ProposeChanges::example().changes,
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangesPreview, Stop> {
+        let mut form = Form::default();
+        form.check("changes", (1..=MOST_CHANGES).contains(&self.changes.len()));
+        form.finish()?;
+        check_scopes(&self.changes, ask.actor)?;
+        let mut tried = try_out(&self.changes, repos, ask)?;
+        // As with a proposal: whoever may not make them learns nothing about what they name.
+        refusal_of(&tried)?;
+        let needs_person = tried.needs_person || is_beyond_an_agent(&self.changes, repos, ask)?;
+        hide_people(&mut tried, ask);
+        Ok(ChangesPreview {
+            needs_person,
+            changes: tried.previews,
+            names: tried.names,
+            currency: currency(repos)?,
+        })
     }
 }
 

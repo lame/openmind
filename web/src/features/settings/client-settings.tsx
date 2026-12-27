@@ -45,7 +45,7 @@ function TagFields({ now }: { now?: Tag }) {
   const messages = useMessages();
   return (
     <>
-      <TextField name="name" label={messages.settingsPage.name} value={now?.name} />
+      <TextField name="name" required label={messages.settingsPage.name} value={now?.name} />
       <TextField
         name="color"
         type="color"
@@ -137,7 +137,7 @@ function Levels({ levels }: { levels: readonly Level[] }) {
                         onDone={close}
                         more={cancel}
                       >
-                        <TextField name="name" label={settings.name} value={name} />
+                        <TextField name="name" required label={settings.name} value={name} />
                       </ActForm>
                     )}
                   </OpenForm>
@@ -160,7 +160,7 @@ function Levels({ levels }: { levels: readonly Level[] }) {
             onDone={close}
             more={cancel}
           >
-            <TextField name="name" label={settings.name} />
+            <TextField name="name" required label={settings.name} />
           </ActForm>
         )}
       </OpenForm>

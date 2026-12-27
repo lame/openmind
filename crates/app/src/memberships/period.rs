@@ -24,6 +24,7 @@ use super::charge::charge;
 use super::{Work, earning};
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, call_off, sums, write};
+use crate::checkout::off_the_reader;
 use crate::sales::billing::{Owed, order_of};
 use crate::sales::{moves, source};
 
@@ -413,6 +414,7 @@ pub fn let_go(row: &MembershipRow, mut period: PeriodRow, work: &Work<'_>) -> Re
             OrderEvent::GivenUp,
             repos,
         )?;
+        off_the_reader(id, repos, ask)?;
         let what = sale_of(id, row, books, ask);
         call_off(repos, ask, &what, EntryKind::Sale)?;
     }

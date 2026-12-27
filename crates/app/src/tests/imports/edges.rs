@@ -1,6 +1,8 @@
 //! What goes wrong between two readings: rows that turn bad, families with one address, classes that
 //! are called off, and passes that staff made here.
 
+use std::fmt::Write as _;
+
 use openmind_contract::bookings::GoLive;
 
 use super::*;
@@ -320,4 +322,113 @@ fn more_of_one_kind_than_anyone_buys_is_a_mistake() {
     let (moving, _) = Moving::with(&files);
     let repeated = (TroubleKind::Repeated, Field::PassId);
     assert!(found(&moving.rows(ImportPart::Passes)).contains(&repeated));
+}
+
+#[test]
+fn a_visit_is_not_lost_when_its_client_cannot_come_over_after_all() {
+    let files = [
+        (ImportPart::People, PEOPLE),
+        (ImportPart::PastVisits, VISITS),
+    ];
+    let (moving, view) = Moving::with(&files);
+    assert!(counted(&view).contains("PastVisits Create 1"));
+    let refused =
+        "UPDATE import_rows SET verdict = 'problem' WHERE part = 'people' AND outside_id = '100'";
+    moving.office.studio.script(refused);
+    let view = moving.does(ImportWork::Apply);
+    assert!(counted(&view).contains("PastVisits Problem 1"), "{view:?}");
+    let why = found(&moving.rows(ImportPart::PastVisits));
+    assert_eq!(why, [(TroubleKind::Unknown, Field::PersonId)]);
+}
+
+#[test]
+fn more_visits_than_fit_in_a_step_come_over_once_and_go_away_again() {
+    let mut visits = "Client ID,Class Name,Visit Date,Booking ID\n".to_owned();
+    for number in 0..1_300 {
+        writeln!(visits, "100,Flow,12/2/2026,{number}").unwrap();
+    }
+    let moving = Moving::begin();
+    let before = moving.all();
+    let kept = "SELECT count(*) AS n FROM past_visits";
+    for _ in 0..2 {
+        moving.brings(ImportPart::People, PEOPLE);
+        moving.brings(ImportPart::PastVisits, &visits);
+        moving.does(ImportWork::Read);
+        let view = moving.does(ImportWork::Apply);
+        assert_eq!(counted(&view), "People Same 3, PastVisits Same 1300");
+        assert_eq!(moving.counts(kept), 1_300);
+    }
+    assert!(moving.does_undo());
+    assert_eq!(moving.counts(kept), 0);
+    assert_eq!(moving.all().get("people"), before.get("people"));
+}
+
+#[test]
+fn a_visit_waits_for_a_person_when_a_later_list_shares_its_address() {
+    let one = "Client ID,First Name,Last Name,Email\n1,Al,Eng,eng@example.com\n";
+    let visits = "Email,Class Name,Visit Date,Visit Status\n\
+        eng@example.com,Flow,12/2/2026,Attended\n";
+    let files = [(ImportPart::People, one), (ImportPart::PastVisits, visits)];
+    let (moving, view) = Moving::with(&files);
+    assert_eq!(counted(&view), "People Create 1, PastVisits Create 1");
+    let both = format!("{one}2,Cy,Eng,eng@example.com\n");
+    let view = moving.catches_up(ImportPart::People, &both);
+    assert_eq!(counted(&view), "People Same 2, PastVisits Problem 1");
+    let shared = (TroubleKind::Conflict, Field::PersonId);
+    assert_eq!(found(&moving.rows(ImportPart::PastVisits)), [shared]);
+    // The address is only of one again.
+    let apart = both.replace("2,Cy,Eng,eng", "2,Cy,Eng,cy");
+    moving.brings(ImportPart::People, &apart);
+    let view = moving.does(ImportWork::Read);
+    assert!(counted(&view).contains("PastVisits Create 1"), "{view:?}");
+    assert_eq!(found(&moving.rows(ImportPart::PastVisits)), []);
+}
+
+#[test]
+fn a_visit_without_a_readable_day_says_so_however_often_it_is_read() {
+    let visits = "Client ID,Class Name,Visit Date,Visit Status\n100,Flow,sometime,Attended\n";
+    let files = [
+        (ImportPart::People, PEOPLE),
+        (ImportPart::PastVisits, visits),
+    ];
+    let (moving, _) = Moving::with(&files);
+    let before = found(&moving.rows(ImportPart::PastVisits));
+    assert!(before.contains(&(TroubleKind::Unreadable, Field::Day)));
+    let view = moving.catches_up(ImportPart::People, PEOPLE);
+    assert!(counted(&view).contains("PastVisits Problem 1"), "{view:?}");
+    assert_eq!(found(&moving.rows(ImportPart::PastVisits)), before);
+}
+
+#[test]
+fn a_client_we_had_put_away_is_back_with_what_they_have() {
+    let moving = Moving::begin();
+    moving.office.studio.script(
+        "INSERT INTO contact_points VALUES ('cnt_00000000090000000000000000',
+           'per_00000000020000000000000000', 'email', 'bo@example.com', 1, 1, 0);
+         UPDATE people SET state = 'archived' WHERE person_id = 'per_00000000020000000000000000';",
+    );
+    let text = "Client ID,First Name,Last Name,Email\n7,Bo,Eng,bo@example.com\n";
+    moving.brings(ImportPart::People, text);
+    assert_eq!(counted(&moving.does(ImportWork::Read)), "People Link 1");
+    let hidden = "SELECT count(*) AS n FROM people
+                  WHERE state = 'archived' AND given_name = 'Bo'";
+    assert_eq!(moving.counts(hidden), 1);
+    moving.does(ImportWork::Apply);
+    assert_eq!(moving.counts(hidden), 0);
+}
+
+#[test]
+fn an_import_at_rest_before_the_release_that_keeps_counts_has_them() {
+    let (moving, view) = Moving::all_read();
+    // The last lines of the step, which are only for what was there before it.
+    let step = include_str!("../../../../store/migrations/0082_import_speed.sql");
+    let (_, counts) = step.split_once("UPDATE imports").unwrap();
+    let counts: &'static str = Box::leak(format!("UPDATE imports{counts}").into_boxed_str());
+    moving
+        .office
+        .studio
+        .script("UPDATE imports SET counts_json = NULL");
+    assert_eq!(counted(&moving.view()), "");
+    moving.office.studio.script(counts);
+    assert_eq!(moving.view().counts, view.counts);
 }

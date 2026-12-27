@@ -24,7 +24,7 @@ use crate::action::{Ask, AtBox, Page, SessionChange, Stop};
 use crate::agents;
 
 pub mod authenticator;
-mod email;
+pub(crate) mod email;
 pub mod on_site;
 mod outside;
 mod passkey;
@@ -276,6 +276,13 @@ impl Caller {
     /// Another service, at an address that turns a flag on or off.
     pub const TRIGGER: Self = Self {
         actor: Actor::Job(OwnWork::PullFlagTriggers),
+        session: None,
+        page: None,
+        at_box: None,
+    };
+    /// An email service, with news of the emails it took.
+    pub const MAIL: Self = Self {
+        actor: Actor::Job(OwnWork::HearOfMail),
         session: None,
         page: None,
         at_box: None,

@@ -28,7 +28,7 @@ use crate::checkout::news::{News, hear_news};
 /// Bo, at a shop with a pack for $100.
 pub struct Shop {
     pub till: Till,
-    pack: Id<Product>,
+    pub pack: Id<Product>,
 }
 
 pub fn minutes(count: i64) -> SignedDuration {
@@ -153,11 +153,14 @@ pub const PAID: (OrderState, PaymentState, Option<PaymentFailure>) =
 
 pub fn over(failure: PaymentFailure) -> (OrderState, PaymentState, Option<PaymentFailure>) {
     let state = match failure {
-        PaymentFailure::GivenUp => PaymentState::Cancelled,
+        PaymentFailure::GivenUp | PaymentFailure::ReaderOff | PaymentFailure::ReaderBusy => {
+            PaymentState::Cancelled
+        }
         PaymentFailure::DeclinedForGood
         | PaymentFailure::NeedsPerson
         | PaymentFailure::Declined
         | PaymentFailure::NotTaken
+        | PaymentFailure::NotKnown
         | PaymentFailure::SentBack => PaymentState::Failed,
     };
     (OrderState::Void, state, Some(failure))

@@ -13,3 +13,4 @@ pub mod http;
 pub mod mailchimp;
 pub mod messages;
 pub mod stripe;
+pub mod texts;

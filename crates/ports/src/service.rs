@@ -155,3 +155,7 @@ mod tests {
         }
     }
 }
+
+/// News that a service sends by itself: the signature is wrong, too old, or not there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotGenuine;

@@ -20,6 +20,11 @@ a {
   color: var(--accent);
 }
 
+/* Only a script puts the focus on these, so that reading goes on from there. They do nothing. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
 body {
   margin: 0;
 }

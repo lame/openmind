@@ -4,7 +4,7 @@ use openmind_core::id::{Id, Merchant, Order, Payment, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::payments::ProviderPayment;
 use openmind_ports::repos::card_payments::{CardPaymentRepo, CardPaymentRow};
-use openmind_ports::repos::payment_box::InBox;
+use openmind_ports::repos::payment_box::{BoxCard, InBox};
 
 use super::SqlRepos;
 use crate::columns::{
@@ -15,10 +15,11 @@ macro_rules! payments {
     ($rest:literal) => {
         concat!(
             "SELECT payment_id, order_id, merchant_id, amount_cents, platform_fee_base_cents, state,
-               provider_ref, attempt, failure, created_at, settled_at, saved.payment_method_id, confirmation_token, keeps_card,
-               network_hash
+               provider_ref, attempt, failure, created_at, settled_at, saved.payment_method_id, confirmation_token,
+               box_payments.payment_method_id AS box_card, keeps_card, network_hash, reader_id
              FROM payments LEFT JOIN saved_card_payments AS saved USING (payment_id)
-             LEFT JOIN box_payments USING (payment_id) WHERE tender = 'card' AND ",
+             LEFT JOIN box_payments USING (payment_id)
+             LEFT JOIN reader_payments USING (payment_id) WHERE tender = 'card' AND ",
             $rest
         )
     };
@@ -37,6 +38,7 @@ fn payment(row: &dyn Row) -> Result<CardPaymentRow, DbFault> {
         attempt: number(row, "attempt")?,
         card: maybe_parsed(row, "payment_method_id")?,
         here: here(row)?,
+        reader: maybe_parsed(row, "reader_id")?,
         failure: failure.map(|_| chosen(row, "failure")).transpose()?,
         created_at: time(row, "created_at")?,
         settled_at: maybe_time(row, "settled_at")?,
@@ -44,11 +46,16 @@ fn payment(row: &dyn Row) -> Result<CardPaymentRow, DbFault> {
 }
 
 fn here(row: &dyn Row) -> Result<Option<InBox>, DbFault> {
-    let Some(typed) = maybe_parsed(row, "confirmation_token")? else {
+    let typed = maybe_parsed(row, "confirmation_token")?.map(BoxCard::Typed);
+    let with = match typed {
+        Some(typed) => Some(typed),
+        None => maybe_parsed(row, "box_card")?.map(BoxCard::Saved),
+    };
+    let Some(with) = with else {
         return Ok(None);
     };
     Ok(Some(InBox {
-        typed,
+        with,
         keeps_card: row.int("keeps_card")? != 0,
         network: row.maybe_text("network_hash")?,
     }))
@@ -85,13 +92,25 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
                 &[row.id.as_str().into(), card.as_str().into()],
             )?;
         }
-        if let Some(here) = &row.here {
+        if let Some(reader) = &row.reader {
             self.0.run(
-                "INSERT INTO box_payments (payment_id, confirmation_token, keeps_card, network_hash)
-                 VALUES (?, ?, ?, ?)",
+                "INSERT INTO reader_payments (payment_id, reader_id) VALUES (?, ?)",
+                &[row.id.as_str().into(), reader.as_str().into()],
+            )?;
+        }
+        if let Some(here) = &row.here {
+            let (typed, saved) = match &here.with {
+                BoxCard::Typed(typed) => (Some(typed.as_str()), None),
+                BoxCard::Saved(card) => (None, Some(card.as_str())),
+            };
+            self.0.run(
+                "INSERT INTO box_payments (payment_id, confirmation_token, payment_method_id,
+                   keeps_card, network_hash)
+                 VALUES (?, ?, ?, ?, ?)",
                 &[
                     row.id.as_str().into(),
-                    here.typed.as_str().into(),
+                    typed.into(),
+                    saved.into(),
                     i64::from(here.keeps_card).into(),
                     here.network.as_deref().into(),
                 ],

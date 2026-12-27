@@ -153,7 +153,13 @@ function WithKey({ info }: { info: AppInfo }) {
           more={cancel}
         >
           <p>{texts.keySteps[info.provider]}</p>
-          <TextField name="key" type="password" label={texts.keyField} autoComplete="off" />
+          <TextField
+            name="key"
+            required
+            type="password"
+            label={texts.keyField}
+            autoComplete="off"
+          />
         </ActForm>
       )}
     </OpenForm>
@@ -218,6 +224,9 @@ function Elsewhere() {
       <List>
         <Item>
           <Link to="/settings/payments">{texts.stripe}</Link>
+        </Item>
+        <Item>
+          <Link to="/settings/texts">{texts.twilio}</Link>
         </Item>
         {can(me, 'marketing.edit') && (
           <Item>

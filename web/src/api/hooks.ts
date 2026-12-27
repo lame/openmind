@@ -43,6 +43,25 @@ export function useReadIf<Path extends ReadPath>(
   return useKept([path, ...input], () => api.read(path, ...input), isWanted);
 }
 
+/** Reads something before the screen that shows it is there, so that it need not wait for it. */
+export async function readEarly<Path extends ReadPath>(
+  { api, queries }: { readonly api: Api; readonly queries: QueryClient },
+  path: Path,
+  ...input: ReadInput<Path>
+): Promise<Outcome<ReadAnswer<Path>>> {
+  const queryKey = [path, ...input];
+  const outcome = await queries.query({
+    queryKey,
+    structuralSharing: false,
+    queryFn: () => api.read(path, ...input),
+  });
+  if (outcome.type !== 'ok') {
+    // The screen asks again itself. One that is there already shows why, and how to try again.
+    queries.removeQueries({ queryKey, exact: true, type: 'inactive' });
+  }
+  return outcome;
+}
+
 /** What was read before someone came in or went out. */
 const fromBefore = new WeakSet<object>();
 
@@ -120,10 +139,10 @@ export type Confirming = 'fresh' | 'strong';
 /** Asks the person to show again who they are. Answers whether they did. */
 export type Confirm = (needs: Confirming) => Promise<boolean>;
 
-const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
+export const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
 export const ConfirmProvider = Confirmation.Provider;
 
-function needed(outcome: Outcome<unknown>): Confirming | null {
+export function needed(outcome: Outcome<unknown>): Confirming | null {
   if (outcome.type !== 'problem') {
     return null;
   }

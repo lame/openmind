@@ -102,6 +102,12 @@ impl fmt::Display for Cents {
     }
 }
 
+impl From<u32> for Cents {
+    fn from(cents: u32) -> Self {
+        Self(cents.into())
+    }
+}
+
 impl Cents {
     /// The largest whole number JavaScript holds exactly, so no amount changes on its way to a
     /// screen.

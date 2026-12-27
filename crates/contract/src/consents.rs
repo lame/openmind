@@ -13,6 +13,9 @@ pub struct Consents {
     pub evidence: Option<Evidence>,
     #[schemars(with = "Option<String>")]
     pub at: Option<Timestamp>,
+    /// Since when emails to their address come back. Until one arrives, no news go out to it.
+    #[schemars(with = "Option<String>")]
+    pub comes_back_since: Option<Timestamp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

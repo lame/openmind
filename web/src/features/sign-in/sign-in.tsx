@@ -1,5 +1,5 @@
 import { useLocation } from '@tanstack/react-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -7,7 +7,8 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
-import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
+import { Button, Note, Row, Section } from '../../ui/page.tsx';
+import { PasskeyWay } from './passkey-way.tsx';
 import { SecondStep } from './second-step.tsx';
 
 type Answer = Schemas['SignInAnswer'];
@@ -19,9 +20,33 @@ type Step =
   | { readonly at: 'second'; readonly step: Schemas['SecondStep'] }
   | { readonly at: 'name' };
 
-/** Every way to sign in, one step at a time. */
+/** Every way to sign in, one step at a time. Each step after the first starts in its first field. */
 export function SignIn({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState<Step>({ at: 'start' });
+  const place = useRef<HTMLDivElement>(null);
+  const shown = useRef(step.at);
+  useEffect(() => {
+    if (shown.current !== step.at) {
+      shown.current = step.at;
+      place.current?.querySelector('input')?.focus();
+    }
+  }, [step.at]);
+  return (
+    <div ref={place}>
+      <OneStep step={step} setStep={setStep} onDone={onDone} />
+    </div>
+  );
+}
+
+function OneStep({
+  step,
+  setStep,
+  onDone,
+}: {
+  step: Step;
+  setStep: (step: Step) => void;
+  onDone: () => void;
+}) {
   const startOver = () => {
     setStep({ at: 'start' });
   };
@@ -82,11 +107,21 @@ function Start({
         submit={texts.sendCode}
         onSend={(typed) => void send(typed.text('email'))}
       >
-        <TextField name="email" type="email" label={texts.email} autoComplete="username webauthn" />
+        <TextField
+          name="email"
+          type="email"
+          label={texts.email}
+          autoComplete="username webauthn"
+          required
+        />
       </Form>
       <Section title={texts.otherWays}>
         <Row>
-          <PasskeyButton onAnswer={onAnswer} />
+          <PasskeyWay
+            onIn={(done) => {
+              onAnswer({ type: 'signed_in', ...done });
+            }}
+          />
           <Button
             quiet
             onPress={() => {
@@ -98,43 +133,6 @@ function Start({
           <Services />
         </Row>
       </Section>
-    </>
-  );
-}
-
-function PasskeyButton({ onAnswer }: { onAnswer: (answer: Answer) => void }) {
-  const texts = useMessages().signInPage;
-  const { passkeys } = usePlatform();
-  const starting = useAct('/api/v1/auth/passkey/start');
-  const finishing = useAct('/api/v1/auth/passkey/finish');
-  const [wasClosed, setWasClosed] = useState(false);
-  if (!passkeys.works) {
-    return null;
-  }
-  const use = async () => {
-    setWasClosed(false);
-    const started = await starting.act({});
-    if (started.type !== 'ok') {
-      return;
-    }
-    const passkey = await passkeys.use(started.value.passkey);
-    if (passkey === null) {
-      setWasClosed(true);
-      return;
-    }
-    const { challenge_id } = started.value;
-    const outcome = await finishing.act({ challenge_id, passkey, client: 'web' });
-    if (outcome.type === 'ok') {
-      onAnswer({ type: 'signed_in', ...outcome.value });
-    }
-  };
-  return (
-    <>
-      <Button quiet busy={starting.busy || finishing.busy} onPress={() => void use()}>
-        {texts.withPasskey}
-      </Button>
-      {wasClosed && <Alert>{texts.noPasskey}</Alert>}
-      <Failed failure={starting.failure ?? finishing.failure} />
     </>
   );
 }
@@ -212,6 +210,7 @@ function CodeStep({
       >
         <TextField
           name="code"
+          required
           label={texts.code}
           hint={texts.codeHint}
           inputMode="numeric"
@@ -244,9 +243,10 @@ function PasswordStep({
       onSend={(typed) => void sign(typed.text('email'), typed.exact('password'))}
       more={<StartOver onPress={onStartOver} />}
     >
-      <TextField name="email" type="email" label={texts.email} autoComplete="username" />
+      <TextField name="email" type="email" label={texts.email} autoComplete="username" required />
       <TextField
         name="password"
+        required
         type="password"
         label={texts.password}
         autoComplete="current-password"
@@ -289,7 +289,7 @@ export function NameStep({ onDone }: { onDone: () => void }) {
         submit={texts.goOn}
         onSend={(typed) => void save(typed)}
       >
-        <TextField name="given_name" label={texts.givenName} autoComplete="given-name" />
+        <TextField name="given_name" label={texts.givenName} autoComplete="given-name" required />
         <TextField name="family_name" label={texts.familyName} autoComplete="family-name" />
         <Tick name="marketing_email" label={emailsPage.wantIt} on={false} />
       </Form>

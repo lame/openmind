@@ -9,7 +9,7 @@ use openmind_core::import::record::Record;
 use openmind_core::import::{Trouble, TroubleKind};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::directory::{ContactRow, Details, DirectoryRow, Reach};
+use openmind_ports::repos::directory::{ContactRow, Details, DirectoryRow, Presence, Reach};
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::tags::TagRow;
 
@@ -123,6 +123,16 @@ pub(super) fn update(
     agree(person, (before, record), &mut notes, round)?;
     give_tags(person, record, round)?;
     Ok(notes)
+}
+
+/// Whoever is a client there is one here, so what they have there is not hidden with them.
+pub(super) fn bring_back(person: &Id<Person>, round: &Round<'_>) -> Result<(), DbFault> {
+    let directory = round.repos.directory();
+    let known = directory.get(person)?;
+    if known.is_some_and(|known| known.presence == Presence::Archived) {
+        directory.set_presence(person, Presence::Active, round.ask.now)?;
+    }
+    Ok(())
 }
 
 fn reach_in(record: &Record, field: Field) -> Option<Reach> {

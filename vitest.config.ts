@@ -6,12 +6,25 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['tools/**/*.test.ts', 'deploy/**/*.test.ts'],
+          include: ['deploy/**/*.test.ts', 'tools/**/*.test.ts', 'packages/cli/**/*.test.ts'],
           exclude: ['tools/hooks/**'],
         },
       },
       // Longer than a screen is waited for: web/src/testing/screen.tsx.
-      { test: { name: 'web', include: ['web/src/**/*.test.{ts,tsx}'], testTimeout: 30_000 } },
+      {
+        // The example of the kit for websites loads it as a website does.
+        resolve: {
+          alias: {
+            'https://book.example.com/sdk/v1.js': `${import.meta.dirname}/packages/sdk/src/index.ts`,
+          },
+        },
+        test: {
+          name: 'web',
+          include: ['web/src/**/*.test.{ts,tsx}', 'packages/sdk/src/**/*.test.ts'],
+          setupFiles: 'web/src/testing/texts.ts',
+          testTimeout: 30_000,
+        },
+      },
       // Inside Cloudflare's runtime, on this machine.
       {
         test: {
