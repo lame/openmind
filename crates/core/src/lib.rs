@@ -41,6 +41,7 @@ pub mod outside;
 pub mod pass;
 pub mod passkey;
 pub mod password;
+pub mod pay;
 pub mod payment;
 pub mod picture;
 pub mod posting;

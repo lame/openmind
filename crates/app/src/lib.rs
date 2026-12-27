@@ -41,6 +41,7 @@ pub mod me;
 pub mod memberships;
 mod parts;
 pub mod passes;
+pub mod pay;
 pub mod payouts;
 pub mod people;
 pub mod places;

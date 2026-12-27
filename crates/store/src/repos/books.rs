@@ -51,6 +51,7 @@ impl<S: Sql> SqlRepos<'_, S> {
             CheckedPart::DeferredRevenue => Account::DeferredRevenue,
             CheckedPart::GiftCardLiability => Account::GiftCardLiability,
             CheckedPart::ClientCredit => Account::ClientCredit,
+            CheckedPart::InstructorPayable => Account::InstructorPayable,
         };
         self.one_sum(
             "SELECT coalesce(sum(amount_cents), 0) AS n
@@ -80,7 +81,7 @@ impl<S: Sql> SqlRepos<'_, S> {
 /// What each part of the books should say. A pass that is over has nothing left but the visits that
 /// are not final yet. The price of a membership is with its periods. A gift card that several
 /// payments paid is void once the first of them goes back, and the rest is still owed.
-const COUNTED: [(CheckedPart, &str); 5] = [
+const COUNTED: [(CheckedPart, &str); 6] = [
     (CheckedPart::Entries, "SELECT 0 AS n WHERE ?1 IS NOT NULL"),
     (
         CheckedPart::Receivable,
@@ -114,6 +115,11 @@ const COUNTED: [(CheckedPart, &str); 5] = [
     (
         CheckedPart::ClientCredit,
         "SELECT -coalesce(sum(amount_cents), 0) AS n FROM credit_moves WHERE merchant_id = ?1",
+    ),
+    (
+        CheckedPart::InstructorPayable,
+        "SELECT coalesce(sum(iif(paid_on IS NULL, 0, to_pay_cents) - total_cents), 0) AS n
+         FROM pay_statements JOIN studios USING (studio_id) WHERE merchant_id = ?1",
     ),
 ];
 

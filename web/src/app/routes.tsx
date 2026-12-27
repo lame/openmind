@@ -15,6 +15,7 @@ import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
 import { AccountPage } from '../features/account/account-page.tsx';
 import { readBoardPlace } from '../features/board/place.ts';
+import { readPayPlace } from '../features/staff-pay/place.ts';
 import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
@@ -636,6 +637,25 @@ const hours = createRoute({
   },
 });
 
+const StaffPay = lazyRouteComponent(
+  () => import('../features/staff-pay/staff-pay-page.tsx'),
+  'StaffPayPage',
+);
+const staffPay = createRoute({
+  getParentRoute: () => root,
+  path: '/staff-pay',
+  validateSearch: readPayPlace,
+  component: function StaffPayRoute() {
+    const navigate = useNavigate();
+    return (
+      <StaffPay
+        place={staffPay.useSearch()}
+        onGo={(place) => void navigate({ to: '/staff-pay', search: place })}
+      />
+    );
+  },
+});
+
 const Marketing = lazyRouteComponent(
   () => import('../features/marketing/marketing-page.tsx'),
   'MarketingPage',
@@ -881,6 +901,7 @@ const routeTree = root.addChildren([
   connectionReturn,
   board,
   hours,
+  staffPay,
   marketing.addChildren(marketingParts),
   stop,
   setUp,

@@ -322,6 +322,7 @@ pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
             CheckedPart::DeferredRevenue => Account::DeferredRevenue,
             CheckedPart::GiftCardLiability => Account::GiftCardLiability,
             CheckedPart::ClientCredit => Account::ClientCredit,
+            CheckedPart::InstructorPayable => Account::InstructorPayable,
         };
         let amount = check.counted.minus(check.books);
         let amount = amount.map_err(|_| DbFault::TooLarge)?;

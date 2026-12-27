@@ -59,6 +59,7 @@ mod on_site;
 mod outside;
 mod passes;
 mod passkeys;
+mod pay;
 mod people;
 mod permissions;
 mod places;
@@ -463,6 +464,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_room", ProblemCode::NotFound),
     ("archive_room", ProblemCode::NotFound),
     ("list_at_desk", ProblemCode::NotFound),
+    ("list_pay", ProblemCode::NotFound),
+    ("get_pay_statement", ProblemCode::NotFound),
+    ("list_pay_terms", ProblemCode::NotFound),
+    ("agree_pay", ProblemCode::NotFound),
+    ("end_pay_terms", ProblemCode::NotFound),
+    ("add_pay_extra", ProblemCode::NotFound),
+    ("remove_pay_extra", ProblemCode::NotFound),
+    ("hold_pay", ProblemCode::NotFound),
+    ("release_pay", ProblemCode::NotFound),
+    ("mark_pay_paid", ProblemCode::NotFound),
     ("change_product", ProblemCode::NotFound),
     ("archive_product", ProblemCode::NotFound),
     ("set_price", ProblemCode::NotFound),

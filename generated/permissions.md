@@ -234,6 +234,17 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `give_back_week` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_hour_limits` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `set_pay_period` | Money | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `list_pay` | Reads | `Can(PayView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `get_pay_statement` | Reads | `Can(PayView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `get_my_pay` | Reads | `SignedIn` | ReadMoney | OwnPages |
+| `list_pay_terms` | Reads | `Can(PayView, Studio(stu_00000000010000000000000000))` | ReadMoney | OwnPages |
+| `agree_pay` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `end_pay_terms` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `add_pay_extra` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `remove_pay_extra` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `hold_pay` | Money | `Can(PayEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `release_pay` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `mark_pay_paid` | Money | `Strong(Can(PayEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
 | `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |

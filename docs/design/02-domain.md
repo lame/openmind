@@ -298,7 +298,8 @@ Every money event writes a balanced entry through one function per event, in `co
 | Credit given for nothing | other_expense | client_credit |
 | Membership month | receivable | deferred_revenue, then revenue_memberships for each day passed |
 | Refund | tax_payable in proportion; deferred_revenue and revenue by the rule below | provider_clearing, or how it is paid back |
-| Instructor statement released | instructor_cost | instructor_payable |
+| Pay statement released, on the last day of its period | instructor_cost | instructor_payable |
+| Pay statement paid | instructor_payable | cash_on_hand, or bank |
 
 - **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with credit and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
 - **What a use is worth:** an equal share of what is left on the pass. So the last use takes the last cent, also when a refund lowered the value halfway. Visits of a membership are worth nothing by themselves, because its days are.
@@ -309,25 +310,38 @@ Every money event writes a balanced entry through one function per event, in `co
 - When an amount is corrected, the right entry stands on the day of the wrong one, or on today when that month is closed.
 - A wrong entry is reversed, then posted again with the next `revision`.
 - A closed month (`book_closings`) takes no new entries. A late correction is dated today and points to the original.
-- A nightly job (`CheckBooks`, at three by the company's clock, one merchant at a time) counts the books a second time, from what they should follow from. Both sides of each entry are equal; `receivable` is the sum of the open bills; `deferred_revenue` is the value left on passes, visits that are not final yet, and what is not earned yet of billing periods; `gift_card_liability` is the cards nobody used, less what was paid back of them; `client_credit` is the sum of the clients' credit. `provider_clearing` is compared with the provider each time its balance is read (the account may have other sales, from the old website for example). What differs is kept in `book_checks` and shown on top of the books, until there is a card for it on the task board. It is never put right by itself. The same count runs after every test of the app.
+- A nightly job (`CheckBooks`, at three by the company's clock, one merchant at a time) counts the books a second time, from what they should follow from. Both sides of each entry are equal; `receivable` is the sum of the open bills; `deferred_revenue` is the value left on passes, visits that are not final yet, and what is not earned yet of billing periods; `gift_card_liability` is the cards nobody used, less what was paid back of them; `client_credit` is the sum of the clients' credit; `instructor_payable` is the pay statements that are released and not paid. `provider_clearing` is compared with the provider each time its balance is read (the account may have other sales, from the old website for example). What differs is kept in `book_checks` and shown on top of the books, until there is a card for it on the task board. It is never put right by itself. The same count runs after every test of the app.
 - **Franchise passes:** when a pass sold by one merchant is used at another's studio, the use posts to `due_between_studios` on both sides. The report shows who owes whom. Openmind does not move that money.
 
 These are management accounts, not a tax filing. An export for the company's accountant is part of milestone 7.
 
-### Instructor pay
+### Pay for people who work here
+
+Built (`core::pay`, `app::pay`).
 
 ```rust
 pub enum PayTerms {
-    PerSession   { base: Cents, bonus: Option<HeadcountBonus> },
-    PerHead      { each: Cents, floor: Cents, cap: Option<Cents>, counts: HeadcountRule },
-    RevenueShare { share: Bps, of: ShareBase, minus: Vec<Deduction>, floor: Cents },
-    Hourly       { rate: Cents, rounding_minutes: NonZeroU8 },
-    PassThrough,
+    PerSession    { base: Cents, bonus: Option<Bonus>, who: WhoCounts },
+    PerPerson     { each: Cents, least: Cents, most: Option<Cents>, who: WhoCounts },
+    PerTaughtHour { rate: Cents, who: WhoCounts },
+    Share         { share: Bps, fees: Bps, costs: Cents, member_visit: Cents, least: Cents },
+    Hourly        { rate: Cents },
+    Salary        { yearly: Cents },
+    NotPaidHere,
 }
-pub enum PayResult { Computed(PayCalculation), CannotCompute(PayGap) }
 ```
 
-A statement keeps to these rules: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one. Where the hours of `Hourly` come from: [section 20](20-board-and-time.md).
+- **Terms are agreed with a person in a studio, from a day on.** One set for teaching, one for a single service, one for approved hours, and one for all the rest (`Salary` or `NotPaidHere`). They are never edited: the next ones begin on a day, also one in the past. A salary covers each class and hour without terms of its own, so a manager on a salary who also teaches can be paid for classes or not, as agreed.
+- **A statement is for one person, studio and pay period.** The pay period is a setting of the studio ([section 20](20-board-and-time.md)). Until it is released it is worked out each time it is read, and nothing of it is stored.
+- **Each line is about one thing**: a session, the hours of a week, a week of salary, or an extra that someone added with a reason. It holds what the thing is worth now, less what earlier statements paid for it. So nothing is paid twice, and what changes after a release comes on the next statement by itself, for half a year.
+- **What is missing is a named gap** (`PayGap`), never a guess: no terms, a week that is not approved, a class that is not final, a period that is not over. A statement with a gap cannot be released.
+- **A balance of nothing or less pays nothing** and goes on to the next statement.
+- **A person releases.** They send the totals they saw, and if one of them has changed since, nothing is released. A statement can be held back with a reason. A released one never changes. Then it is marked as paid, by bank, cash, check or payroll, and that can be taken back.
+- **A session's money** is what its visits took from passes, without tax, and never what was sold that day. A visit with a membership has no price of its own, so `Share` says what it counts as. Only who leads the session is paid for it. Who did not come, or cancelled too late, counts where the terms say so.
+- **A salary** is spread over the days of the year, 364 of them, so each week is the 52nd part.
+- **Nobody changes their own pay**, except owners and admins. Managers and bookkeepers see the pay of their studios. Everyone else sees only their own released statements. A program can read pay with the right for money, and can change nothing.
+
+Amounts are before taxes. Openmind files nothing, withholds nothing, and does not work out overtime. The payroll service does, from a file with the lines.
 
 ### Segments and tags
 

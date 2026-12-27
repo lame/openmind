@@ -89,6 +89,10 @@ use openmind_contract::outside::{
 use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
 };
+use openmind_contract::pay::{
+    AddPayExtra, AgreePay, EndPayTerms, GetMyPay, GetPayStatement, HoldPay, ListPay, ListPayTerms,
+    MarkPayPaid, ReleasePay, RemovePayExtra,
+};
 use openmind_contract::payment_box::{GoOnInBox, PayInBox};
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
@@ -210,6 +214,7 @@ pub fn visit(visitor: &mut impl Visit) {
     visit_marketing(visitor);
     board(visitor);
     time_cards(visitor);
+    pay(visitor);
     schedule(visitor);
     bookings(visitor);
     sales(visitor);
@@ -522,6 +527,20 @@ fn time_cards(visitor: &mut impl Visit) {
     visitor.command::<GiveBackWeek>();
     visitor.command::<SetHourLimits>();
     visitor.command::<SetPayPeriod>();
+}
+
+fn pay(visitor: &mut impl Visit) {
+    visitor.query::<ListPay>();
+    visitor.query::<GetPayStatement>();
+    visitor.query::<GetMyPay>();
+    visitor.query::<ListPayTerms>();
+    visitor.command::<AgreePay>();
+    visitor.command::<EndPayTerms>();
+    visitor.command::<AddPayExtra>();
+    visitor.command::<RemovePayExtra>();
+    visitor.command::<HoldPay>();
+    visitor.command::<ReleasePay>();
+    visitor.command::<MarkPayPaid>();
 }
 
 fn board(visitor: &mut impl Visit) {

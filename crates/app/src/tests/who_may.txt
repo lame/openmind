@@ -1,6 +1,21 @@
 * It is not there in this test. Some of these look at whose it is only then, so the list may
   show more here than they allow. Tests of their own cover that.
 
+people: Owner Admin Bookkeeper; of the studio: Owner Admin Bookkeeper; of another: nobody
+sign-in: again, with all factors
+agents: never
+  agree_pay
+  end_pay_terms *
+  add_pay_extra
+  remove_pay_extra *
+  release_pay *
+  mark_pay_paid
+
+people: Owner Admin Bookkeeper; of the studio: Owner Admin Bookkeeper; of another: nobody
+sign-in: usual
+agents: never
+  hold_pay *
+
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: Owner Admin Manager Bookkeeper
 sign-in: again, with all factors
 agents: never
@@ -17,6 +32,9 @@ sign-in: usual
 agents: with ReadMoney
   list_time_cards
   get_pay_hours *
+  list_pay *
+  get_pay_statement *
+  list_pay_terms
 
 people: Owner Admin Manager Bookkeeper; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -660,6 +678,11 @@ agents: with MySchedule
   list_my_passes
   list_my_requests
   list_my_standing_times
+
+people: anyone signed in
+sign-in: usual
+agents: with ReadMoney
+  get_my_pay
 
 people: nobody; of the studio: nobody; of another: nobody
 sign-in: usual

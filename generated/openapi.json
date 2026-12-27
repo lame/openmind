@@ -239,6 +239,42 @@
         ],
         "type": "object"
       },
+      "AddPayExtra": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Below zero, it is taken off.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "day": {
+            "type": "string"
+          },
+          "label": {
+            "description": "What it is for. The person reads it too.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "day",
+          "label",
+          "amount"
+        ],
+        "type": "object"
+      },
       "AddProgram": {
         "additionalProperties": false,
         "description": "For a program that does not describe itself at an address of its own.",
@@ -358,6 +394,83 @@
         },
         "required": [
           "address"
+        ],
+        "type": "object"
+      },
+      "AgreePay": {
+        "additionalProperties": false,
+        "description": "Says what someone is paid from a day on. What was agreed for the same before ends there.",
+        "properties": {
+          "from": {
+            "description": "Also a day before today. What was released since is then put right on the next statement.",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "service_id": {
+            "default": null,
+            "description": "Only this service. Nothing means every one without terms of its own.",
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/PayTerms"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "terms",
+          "from"
+        ],
+        "type": "object"
+      },
+      "AgreedPay": {
+        "properties": {
+          "agreement_id": {
+            "pattern": "^agr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "service": {
+            "description": "Its name, in the company's own language.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/PayTerms"
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "agreement_id",
+          "terms",
+          "from"
         ],
         "type": "object"
       },
@@ -1530,6 +1643,29 @@
           "people",
           "tasks",
           "version"
+        ],
+        "type": "object"
+      },
+      "Bonus": {
+        "additionalProperties": false,
+        "description": "More for each person above a number.",
+        "properties": {
+          "above": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "each": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "above",
+          "each"
         ],
         "type": "object"
       },
@@ -4315,6 +4451,11 @@
             "const": "client_credit",
             "description": "By what each client has to spend.",
             "type": "string"
+          },
+          {
+            "const": "instructor_payable",
+            "description": "What those who work here still have to get, by their statements.",
+            "type": "string"
           }
         ]
       },
@@ -4445,6 +4586,26 @@
           "day",
           "time",
           "minutes"
+        ],
+        "type": "object"
+      },
+      "ClassIncome": {
+        "properties": {
+          "brought_in": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "member_visits": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "brought_in",
+          "member_visits"
         ],
         "type": "object"
       },
@@ -6718,6 +6879,26 @@
         ],
         "type": "string"
       },
+      "DaysOfSalary": {
+        "properties": {
+          "days": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "yearly": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "yearly",
+          "days"
+        ],
+        "type": "object"
+      },
       "DecideExperiment": {
         "additionalProperties": false,
         "properties": {
@@ -7180,6 +7361,29 @@
         },
         "required": [
           "pass_id"
+        ],
+        "type": "object"
+      },
+      "EndPayTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "agreement_id": {
+            "pattern": "^agr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "description": "The last day. The day before the first one takes it back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "agreement_id",
+          "until"
         ],
         "type": "object"
       },
@@ -10236,6 +10440,39 @@
         ],
         "type": "object"
       },
+      "HoldPay": {
+        "additionalProperties": false,
+        "properties": {
+          "because": {
+            "default": null,
+            "description": "Why it has to wait. Nothing means that it goes on.",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "day": {
+            "description": "Any day of the pay period.",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "day"
+        ],
+        "type": "object"
+      },
       "HourLimits": {
         "additionalProperties": false,
         "description": "How much someone should work in a week. Nothing means that nobody said.",
@@ -10263,6 +10500,26 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "HoursAtRate": {
+        "properties": {
+          "minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rate": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rate",
+          "minutes"
+        ],
         "type": "object"
       },
       "IdeaCreated": {
@@ -11579,6 +11836,41 @@
         ],
         "type": "object"
       },
+      "MarkPayPaid": {
+        "additionalProperties": false,
+        "properties": {
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayPaid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nothing takes it back: they were not paid after all."
+          },
+          "statement_ids": {
+            "items": {
+              "pattern": "^stm_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "statement_ids"
+        ],
+        "type": "object"
+      },
       "MarkPosted": {
         "additionalProperties": false,
         "description": "A person has posted it by hand.",
@@ -12536,6 +12828,93 @@
         "required": [
           "to_sign",
           "signed"
+        ],
+        "type": "object"
+      },
+      "MyPay": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyPayStatement"
+            },
+            "type": "array"
+          },
+          "older": {
+            "description": "What to send as `before` for older ones. Nothing means that there are none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "MyPayStatement": {
+        "properties": {
+          "carried": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/OwedLine"
+            },
+            "type": "array"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayPaid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statement_id": {
+            "pattern": "^stm_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio": {
+            "type": "string"
+          },
+          "to_pay": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_id",
+          "studio",
+          "from",
+          "until",
+          "currency",
+          "total",
+          "carried",
+          "to_pay",
+          "lines"
         ],
         "type": "object"
       },
@@ -14005,6 +14384,51 @@
         ],
         "type": "object"
       },
+      "OwedLine": {
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/PayAbout"
+          },
+          "amount": {
+            "description": "What this statement pays. Below zero, it was paid too much before.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/PayBasis"
+          },
+          "day": {
+            "type": "string"
+          },
+          "label": {
+            "description": "The name of the service, or what a person wrote. Empty for hours and a salary.",
+            "type": "string"
+          },
+          "paid_before": {
+            "description": "What an earlier statement paid for it.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "worth": {
+            "description": "What it is worth altogether.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "about",
+          "label",
+          "day",
+          "basis",
+          "worth",
+          "paid_before",
+          "amount"
+        ],
+        "type": "object"
+      },
       "OwedPeriod": {
         "description": "A period that is not paid.",
         "properties": {
@@ -14075,6 +14499,32 @@
           "email"
         ],
         "type": "object"
+      },
+      "PaidHow": {
+        "description": "How the money got to someone.",
+        "oneOf": [
+          {
+            "enum": [
+              "check"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "bank",
+            "description": "By a transfer.",
+            "type": "string"
+          },
+          {
+            "const": "cash",
+            "description": "From the drawer of the studio.",
+            "type": "string"
+          },
+          {
+            "const": "payroll",
+            "description": "By the service that runs the payroll, from the bank.",
+            "type": "string"
+          }
+        ]
       },
       "PaidPlace": {
         "description": "A place in a class that an order is for, as it is now. An order can be paid and the place be\ngone: then they have the pass, and the page must say so.",
@@ -14600,6 +15050,347 @@
         ],
         "type": "object"
       },
+      "PayAbout": {
+        "description": "What a line is about. One thing is paid once.",
+        "oneOf": [
+          {
+            "properties": {
+              "of": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "session",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The week that begins on this Monday.",
+            "properties": {
+              "of": {
+                "type": "string"
+              },
+              "type": {
+                "const": "hours",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "of": {
+                "type": "string"
+              },
+              "type": {
+                "const": "salary",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "of"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "of": {
+                "pattern": "^xtr_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "extra",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "of"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PayAgreed": {
+        "properties": {
+          "agreement_id": {
+            "pattern": "^agr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agreement_id"
+        ],
+        "type": "object"
+      },
+      "PayBasis": {
+        "description": "What something is worth, and how that was worked out. It is kept with the statement as it was\nshown.",
+        "oneOf": [
+          {
+            "properties": {
+              "income": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ClassIncome"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Only where pay is a share of it."
+              },
+              "minutes": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "people": {
+                "description": "The people who count.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "terms": {
+                "$ref": "#/components/schemas/PayTerms"
+              },
+              "type": {
+                "const": "session",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "terms",
+              "people",
+              "minutes"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Approved hours of a week, by rate.",
+            "properties": {
+              "parts": {
+                "items": {
+                  "$ref": "#/components/schemas/HoursAtRate"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "hours",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "parts"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A week of a salary, by the days it held.",
+            "properties": {
+              "parts": {
+                "items": {
+                  "$ref": "#/components/schemas/DaysOfSalary"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "salary",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "parts"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Something a person added.",
+            "properties": {
+              "type": {
+                "const": "extra",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It was paid and does not count any more, such as a class that someone else gave after all.",
+            "properties": {
+              "type": {
+                "const": "gone",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PayDetail": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "lines": {
+            "description": "By day.",
+            "items": {
+              "$ref": "#/components/schemas/OwedLine"
+            },
+            "type": "array"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/PaySum"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "currency",
+          "sum",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "PayExtraAdded": {
+        "properties": {
+          "pay_extra_id": {
+            "pattern": "^xtr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pay_extra_id"
+        ],
+        "type": "object"
+      },
+      "PayGap": {
+        "description": "Why a statement cannot be released yet.",
+        "oneOf": [
+          {
+            "description": "Its last day is not over.",
+            "properties": {
+              "type": {
+                "const": "not_over",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Nobody said what a class is paid.",
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "no_terms_for_session",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "session_id",
+              "label",
+              "day"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Nobody said what an hour is paid, or for how long.",
+            "properties": {
+              "monday": {
+                "type": "string"
+              },
+              "type": {
+                "const": "no_terms_for_hours",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "monday"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "monday": {
+                "type": "string"
+              },
+              "type": {
+                "const": "hours_not_approved",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "monday"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Who came, and what that brought in, is final a day after the class.",
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "session_id": {
+                "pattern": "^ses_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "not_final",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "session_id",
+              "label",
+              "day"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "PayHours": {
         "properties": {
           "from": {
@@ -14645,6 +15436,30 @@
         },
         "required": [
           "confirmation_token"
+        ],
+        "type": "object"
+      },
+      "PayLeftBehind": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "person": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "from",
+          "until"
         ],
         "type": "object"
       },
@@ -14704,6 +15519,22 @@
         ],
         "type": "object"
       },
+      "PayPaid": {
+        "additionalProperties": false,
+        "properties": {
+          "how": {
+            "$ref": "#/components/schemas/PaidHow"
+          },
+          "on": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "how"
+        ],
+        "type": "object"
+      },
       "PayPeriod": {
         "additionalProperties": false,
         "description": "How often the studio pays: every so many weeks, counted from a Monday.",
@@ -14744,6 +15575,351 @@
         "required": [
           "order_id",
           "payments"
+        ],
+        "type": "object"
+      },
+      "PayState": {
+        "description": "Where a statement stands.",
+        "oneOf": [
+          {
+            "enum": [
+              "paid"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "Something is missing. Its gaps say what.",
+            "type": "string"
+          },
+          {
+            "const": "ready",
+            "description": "A person can release it.",
+            "type": "string"
+          },
+          {
+            "const": "held",
+            "description": "A person said that it has to wait.",
+            "type": "string"
+          },
+          {
+            "const": "released",
+            "description": "It is right, and never changes any more.",
+            "type": "string"
+          }
+        ]
+      },
+      "PaySum": {
+        "description": "What one person is owed for a pay period.",
+        "properties": {
+          "carried": {
+            "description": "Paid too much before. Below zero, or nothing.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "gaps": {
+            "description": "What is missing before it can be released.",
+            "items": {
+              "$ref": "#/components/schemas/PayGap"
+            },
+            "type": "array"
+          },
+          "held_because": {
+            "description": "Why it waits.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "may_change": {
+            "description": "Whether the caller can change what this person is paid. Only owners and admins change their\nown.",
+            "type": "boolean"
+          },
+          "paid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayPaid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PayState"
+          },
+          "statement_id": {
+            "description": "Once it is released.",
+            "pattern": "^stm_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_pay": {
+            "description": "Never below zero: what is left of that goes to the next statement.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "description": "The sum of its lines. Until it is released it can change.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "state",
+          "total",
+          "carried",
+          "to_pay",
+          "gaps",
+          "may_change"
+        ],
+        "type": "object"
+      },
+      "PayTerms": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The same for each class or private session.",
+            "properties": {
+              "base": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "bonus": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Bonus"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "type": {
+                "const": "per_session",
+                "type": "string"
+              },
+              "who": {
+                "$ref": "#/components/schemas/WhoCounts"
+              }
+            },
+            "required": [
+              "type",
+              "base",
+              "who"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "For each person in it.",
+            "properties": {
+              "each": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "least": {
+                "description": "At least this much, also when nobody came.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "most": {
+                "default": null,
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "per_person",
+                "type": "string"
+              },
+              "who": {
+                "$ref": "#/components/schemas/WhoCounts"
+              }
+            },
+            "required": [
+              "type",
+              "each",
+              "least",
+              "who"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "By how long the class or private session is.",
+            "properties": {
+              "rate": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "type": {
+                "const": "per_taught_hour",
+                "type": "string"
+              },
+              "who": {
+                "$ref": "#/components/schemas/WhoCounts"
+              }
+            },
+            "required": [
+              "type",
+              "rate",
+              "who"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A part of what the session brought in, without tax.",
+            "properties": {
+              "costs": {
+                "description": "Taken off after that, such as for materials.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "fees": {
+                "description": "Taken off first, for what the payment provider keeps, in hundredths of a percent.",
+                "format": "uint16",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "least": {
+                "description": "At least this much.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "member_visit": {
+                "description": "What a visit counts as that somebody made with a membership or another pass without a\nlimit, because no single visit has a price there.",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "share": {
+                "description": "In hundredths of a percent.",
+                "format": "uint16",
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "share",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "share",
+              "fees",
+              "costs",
+              "member_visit",
+              "least"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "For approved hours on the time card.",
+            "properties": {
+              "rate": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "type": {
+                "const": "hourly",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "rate"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "By the year, whatever was done. It covers every session and hour without terms of its own.",
+            "properties": {
+              "type": {
+                "const": "salary",
+                "type": "string"
+              },
+              "yearly": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "type",
+              "yearly"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Openmind pays them nothing for what has no terms of its own, such as an owner.",
+            "properties": {
+              "type": {
+                "const": "not_paid_here",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PayToRelease": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "total": {
+            "description": "The sum of the lines as it was shown, so that nobody releases what they did not see.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "total"
         ],
         "type": "object"
       },
@@ -15008,6 +16184,41 @@
         ],
         "type": "string"
       },
+      "PeriodPay": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "items": {
+            "description": "Everyone who is owed something, or for whom something is missing.",
+            "items": {
+              "$ref": "#/components/schemas/PaySum"
+            },
+            "type": "array"
+          },
+          "left_behind": {
+            "description": "What was left open for pay periods before, although others got their statement then.",
+            "items": {
+              "$ref": "#/components/schemas/PayLeftBehind"
+            },
+            "type": "array"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "currency",
+          "items",
+          "left_behind"
+        ],
+        "type": "object"
+      },
       "Permission": {
         "description": "What a role can hold. Each one comes with the first command that needs it.",
         "oneOf": [
@@ -15072,6 +16283,16 @@
           {
             "const": "team.edit",
             "description": "Write on the time cards of others, approve them, and say how much someone should work.",
+            "type": "string"
+          },
+          {
+            "const": "pay.view",
+            "description": "See what others are paid.",
+            "type": "string"
+          },
+          {
+            "const": "pay.edit",
+            "description": "Say what someone is paid, release statements, and say that they were paid.",
             "type": "string"
           }
         ]
@@ -15170,6 +16391,34 @@
           "family_name",
           "tag_ids",
           "archived"
+        ],
+        "type": "object"
+      },
+      "PersonPayTerms": {
+        "properties": {
+          "agreed": {
+            "description": "The newest first. Without those that were taken back.",
+            "items": {
+              "$ref": "#/components/schemas/AgreedPay"
+            },
+            "type": "array"
+          },
+          "may_change": {
+            "type": "boolean"
+          },
+          "person": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "person",
+          "agreed",
+          "may_change"
         ],
         "type": "object"
       },
@@ -17651,6 +18900,34 @@
         ],
         "type": "object"
       },
+      "ReleasePay": {
+        "additionalProperties": false,
+        "description": "Releases the statements of a pay period, all or none.",
+        "properties": {
+          "day": {
+            "description": "Any day of the pay period.",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PayToRelease"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "day",
+          "people"
+        ],
+        "type": "object"
+      },
       "Reminders": {
         "properties": {
           "hours_before": {
@@ -17819,6 +19096,25 @@
         },
         "required": [
           "credential_id"
+        ],
+        "type": "object"
+      },
+      "RemovePayExtra": {
+        "additionalProperties": false,
+        "description": "If it was paid already, the next statement takes it back.",
+        "properties": {
+          "pay_extra_id": {
+            "pattern": "^xtr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "pay_extra_id"
         ],
         "type": "object"
       },
@@ -21756,6 +23052,30 @@
         ],
         "type": "object"
       },
+      "StudioPayTerms": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "items": {
+            "description": "Everyone who works there, and those with whom something was agreed before.",
+            "items": {
+              "$ref": "#/components/schemas/PersonPayTerms"
+            },
+            "type": "array"
+          },
+          "today": {
+            "description": "The day it is in the studio.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "today",
+          "items"
+        ],
+        "type": "object"
+      },
       "StudioPlaces": {
         "properties": {
           "rooms": {
@@ -23968,6 +25288,21 @@
           {
             "const": "add_place",
             "description": "Book one more than there are places.",
+            "type": "string"
+          }
+        ]
+      },
+      "WhoCounts": {
+        "description": "Who counts where pay follows how many people there were. It also says whether a private session\nis paid that its client called off too late.",
+        "oneOf": [
+          {
+            "const": "came",
+            "description": "Only those who came.",
+            "type": "string"
+          },
+          {
+            "const": "had_a_place",
+            "description": "Also those who did not come or cancelled too late.",
             "type": "string"
           }
         ]
@@ -36754,6 +38089,50 @@
         "summary": "My passes"
       }
     },
+    "/api/v1/me/pay": {
+      "get": {
+        "description": "The caller's own pay statements that were released, the newest first, with every line and whether it was paid.",
+        "operationId": "get_my_pay",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only those that ended before this day. Nothing means the newest.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPay"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My pay"
+      }
+    },
     "/api/v1/me/places": {
       "get": {
         "description": "The addresses that the person who asks, or someone they look after, keeps for private sessions at their place.",
@@ -38379,6 +39758,573 @@
           }
         },
         "summary": "Add visits to a pass, or take some away"
+      }
+    },
+    "/api/v1/pay": {
+      "get": {
+        "description": "For one pay period of a studio: what each person who works there is owed for classes, approved hours, a salary and extras, what is missing before it can be released, and whether it was paid. Amounts are before taxes. A studio without a pay period has none of this.",
+        "operationId": "list_pay",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Nothing means the last period that is over.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodPay"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What everyone is owed"
+      }
+    },
+    "/api/v1/pay/extras/add": {
+      "post": {
+        "description": "Adds an amount to what a person is owed, such as a bonus or something they bought for the studio. Below zero, it is taken off.",
+        "operationId": "add_pay_extra",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 1850,
+                "day": "2027-01-04",
+                "label": "Candles for the studio",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddPayExtra"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayExtraAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add something to someone's pay"
+      }
+    },
+    "/api/v1/pay/extras/remove": {
+      "post": {
+        "description": "Takes away what was added to a person's pay. If it was on a statement that was released, the next one takes it back.",
+        "operationId": "remove_pay_extra",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pay_extra_id": "xtr_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemovePayExtra"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take an extra away"
+      }
+    },
+    "/api/v1/pay/hold": {
+      "post": {
+        "description": "Says that what a person is owed for a pay period has to wait, and why. Without a reason it goes on.",
+        "operationId": "hold_pay",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "because": "We are still talking about Tuesday's class.",
+                "day": "2027-01-04",
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HoldPay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Hold a statement back"
+      }
+    },
+    "/api/v1/pay/mark-paid": {
+      "post": {
+        "description": "Says on which day people got what their statements say, and how. Without that, it takes back that they were paid. It moves no money itself.",
+        "operationId": "mark_pay_paid",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "paid": {
+                  "how": "bank",
+                  "on": "2027-01-20"
+                },
+                "statement_ids": [
+                  "stm_00000000010000000000000000"
+                ],
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MarkPayPaid"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say that people were paid"
+      }
+    },
+    "/api/v1/pay/release": {
+      "post": {
+        "description": "Says that what people are owed for a pay period is right. Each can read their own from then on, it is a cost in the books, and it never changes any more. It moves no money.",
+        "operationId": "release_pay",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "day": "2027-01-04",
+                "people": [
+                  {
+                    "person_id": "per_00000000010000000000000000",
+                    "total": 12500
+                  }
+                ],
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReleasePay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Release pay statements"
+      }
+    },
+    "/api/v1/pay/statement": {
+      "get": {
+        "description": "The statement of one person for a pay period, with how every amount was worked out. Until it is released it follows what happens. After that it never changes: what turns out different later is a line on the next one.",
+        "operationId": "get_pay_statement",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "description": "Any day of the pay period.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayDetail"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What one person is owed, line by line"
+      }
+    },
+    "/api/v1/pay/terms": {
+      "get": {
+        "description": "What everyone who works in a studio is paid, for all classes or for one service, by the hour or by the year, and from when until when.",
+        "operationId": "list_pay_terms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioPayTerms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What was agreed about pay"
+      }
+    },
+    "/api/v1/pay/terms/agree": {
+      "post": {
+        "description": "Sets what a person is paid from a day on: for each class, for each person in it, by the taught hour, a share of what it brought in, by the hour of the time card, or a yearly salary. It takes the place of what was agreed for the same before.",
+        "operationId": "agree_pay",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "from": "2027-01-04",
+                "person_id": "per_00000000010000000000000000",
+                "service_id": null,
+                "studio_id": "stu_00000000010000000000000000",
+                "terms": {
+                  "rate": 2200,
+                  "type": "hourly"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AgreePay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayAgreed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say what someone is paid"
+      }
+    },
+    "/api/v1/pay/terms/end": {
+      "post": {
+        "description": "Sets the last day of what was agreed with a person. The day before it began takes it back altogether. What was agreed before it does not come back.",
+        "operationId": "end_pay_terms",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "agreement_id": "agr_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "until": "2027-01-31"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndPayTerms"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End what was agreed about pay"
       }
     },
     "/api/v1/payment-methods": {

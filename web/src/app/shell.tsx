@@ -52,13 +52,16 @@ function ToSales() {
 
 /** Clients, tasks, hours and marketing. */
 function ToWork() {
-  const { clientsPage, boardPage, timePage, marketingPage } = useMessages();
+  const { clientsPage, boardPage, timePage, staffPayPage, marketingPage } = useMessages();
   const me = useMe();
   return (
     <>
       {can(me, 'people.view') && <Link to="/clients">{clientsPage.title}</Link>}
       {can(me, 'tasks.edit') && <Link to="/board">{boardPage.title}</Link>}
       {(can(me, 'tasks.edit') || can(me, 'team.view')) && <Link to="/hours">{timePage.title}</Link>}
+      {(can(me, 'tasks.edit') || can(me, 'pay.view')) && (
+        <Link to="/staff-pay">{staffPayPage.title}</Link>
+      )}
       {can(me, 'marketing.edit') && <Link to="/marketing">{marketingPage.title}</Link>}
     </>
   );

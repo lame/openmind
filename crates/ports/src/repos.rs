@@ -16,8 +16,8 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
     Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
     Discount, Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order,
-    Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
-    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
+    Pass, PayExtra, PayStatement, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series,
+    Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -74,6 +74,7 @@ pub mod news;
 pub mod orders;
 pub mod outside;
 pub mod passes;
+pub mod pay;
 pub mod payment_box;
 pub mod people;
 pub mod places;
@@ -130,6 +131,7 @@ use news::NewsRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
+use pay::PayRepo;
 use payment_box::PaymentBoxRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
@@ -181,6 +183,7 @@ pub trait Repos {
     fn requests(&self) -> &dyn RequestRepo;
     fn board(&self) -> &dyn BoardRepo;
     fn time_cards(&self) -> &dyn TimeCardRepo;
+    fn pay(&self) -> &dyn PayRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
@@ -440,6 +443,34 @@ pub enum DomainEvent {
     },
     PayPeriodSet {
         studio: Id<Studio>,
+    },
+    /// What was agreed with someone, or for how long.
+    PayTermsChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+    },
+    /// Something was added to what someone is owed, or taken away.
+    PayExtraChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        extra: Id<PayExtra>,
+    },
+    /// The statement of the pay period that begins on this day waits, or goes on.
+    PayHeld {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        from: Date,
+        is_held: bool,
+    },
+    PayReleased {
+        person: Id<Person>,
+        statement: Id<PayStatement>,
+    },
+    /// Or not after all.
+    PayPaid {
+        person: Id<Person>,
+        statement: Id<PayStatement>,
+        is_paid: bool,
     },
     PersonTagged {
         person: Id<Person>,
@@ -744,7 +775,8 @@ impl DomainEvent {
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
                 | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
-                | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
+                | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged

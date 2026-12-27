@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::id::{Id, Merchant};
 use crate::money::{AmountError, Cents};
+use crate::pay::PaidHow;
 
 macro_rules! accounts {
     ($($(#[$about:meta])* $name:ident = $word:literal),+ $(,)?) => {
@@ -220,6 +221,10 @@ pub enum SourceKind {
     GiftCard,
     CreditMove,
     CashCount,
+    /// What someone who works here is owed, when it was released.
+    PayStatement,
+    /// The same one, when it was paid.
+    PaidStatement,
     ImportRun,
     /// The entry that is taken back.
     JournalEntry,
@@ -530,6 +535,28 @@ pub fn cash_counted(expected: Cents, counted: Cents, banked: Cents) -> Posting {
     BalancedEntry::new(EntryKind::Adjustment, lines)
 }
 
+/// What someone who works here is owed from now on. Below zero, it was too much before.
+pub fn pay_released(amount: Cents) -> Posting {
+    let lines = [
+        debit(Account::InstructorCost, amount),
+        credit(Account::InstructorPayable, amount),
+    ];
+    BalancedEntry::new(EntryKind::InstructorPay, lines)
+}
+
+/// They got it.
+pub fn pay_paid(how: PaidHow, amount: Cents) -> Posting {
+    let from = match how {
+        PaidHow::Cash => Account::CashOnHand,
+        PaidHow::Bank | PaidHow::Check | PaidHow::Payroll => Account::Bank,
+    };
+    let lines = [
+        debit(Account::InstructorPayable, amount),
+        credit(from, amount),
+    ];
+    BalancedEntry::new(EntryKind::InstructorPay, lines)
+}
+
 /// What the books start with, when a studio comes from another system.
 pub fn opening(balances: impl IntoIterator<Item = Line>) -> Posting {
     let mut lines: Vec<_> = balances.into_iter().collect();
@@ -562,6 +589,8 @@ pub enum CheckedPart {
     GiftCardLiability,
     /// By what each client has to spend.
     ClientCredit,
+    /// What those who work here still have to get, by their statements.
+    InstructorPayable,
 }
 
 /// A part of the books next to what it should be by another count. Debits are above zero, so what
