@@ -81,6 +81,7 @@ function Confirming({
       >
         <TextField
           name="code"
+          required
           label={texts.appCode}
           inputMode="numeric"
           autoComplete="one-time-code"

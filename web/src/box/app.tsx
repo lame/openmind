@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { connect } from '../api/client.ts';
 import { ApiProvider } from '../api/context.ts';
 import { LanguageProvider } from '../i18n/context.ts';
-import { type AppLanguage, pickLanguage } from '../i18n/messages.ts';
+import { type AppLanguage, messagesIn, pickLanguage } from '../i18n/messages.ts';
+import { WordsProvider } from '../ui/words.ts';
 import type { BoxStripe } from '../platform/box-form.ts';
 import { PayBox } from './box.tsx';
 import style from './box.module.css';
@@ -73,15 +74,17 @@ export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Su
     <QueryClientProvider client={queries}>
       <ApiProvider value={api}>
         <LanguageProvider value={spoken}>
-          <main className={style['box']}>
-            <PayBox
-              page={page}
-              look={look}
-              stripe={stripe}
-              time={now}
-              outside={`${window.location.origin}/pay/box#${ticket}`}
-            />
-          </main>
+          <WordsProvider value={messagesIn(spoken).words}>
+            <main className={style['box']}>
+              <PayBox
+                page={page}
+                look={look}
+                stripe={stripe}
+                time={now}
+                outside={`${window.location.origin}/pay/box#${ticket}`}
+              />
+            </main>
+          </WordsProvider>
         </LanguageProvider>
       </ApiProvider>
     </QueryClientProvider>

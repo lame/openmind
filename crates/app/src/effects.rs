@@ -3,7 +3,7 @@
 use futures_util::future::join_all;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
+use openmind_core::id::{Challenge, FlagTest, Id, Person, SocialPost, StoredFile};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
@@ -223,6 +223,13 @@ fn write(
             request,
             version,
         } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        Effect::TellOfSubstitute {
+            person,
+            substitution,
+            news,
+        } => {
+            telling::substitutes::letter(repos, person, (substitution, *news), outside.clock.now())
+        }
         Effect::SendReceipt { order, refund } => {
             telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
         }
@@ -230,10 +237,7 @@ fn write(
             telling::bills::letter(repos, (order, *nth), outside.clock.now())
         }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
-        Effect::TellOfFlag { test, person } => {
-            let letter = flags::telling::letter(repos, test, person)?;
-            Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
-        }
+        Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
         | Effect::GiveUpClip(_)
@@ -249,12 +253,22 @@ fn write(
     }
 }
 
+fn news_of_flag(
+    repos: &dyn Repos,
+    test: &Id<FlagTest>,
+    person: &Id<Person>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let letter = flags::telling::letter(repos, test, person)?;
+    Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
+}
+
 /// It waited so long, such as for a merchant that was paused, that it helps no one any more.
 fn is_news(effect: &Effect) -> bool {
     match effect {
         Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendReceipt { .. } => true,
@@ -321,6 +335,7 @@ async fn act_outside(
         | Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }

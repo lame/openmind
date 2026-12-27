@@ -17,8 +17,8 @@ const PARTS = [
   { to: '/marketing/flags', name: 'flags' },
 ] as const;
 
-/** They belong to the flags, and have addresses of their own. */
-const OF_FLAGS = ['/marketing/segments', '/marketing/metrics'];
+/** Some of the pages about flags have addresses of their own. */
+const OF_FLAGS = ['/marketing/flags', '/marketing/segments', '/marketing/metrics'];
 
 /** What the parts of the hub have around them. */
 export function MarketingPage({ children }: { children?: ReactNode }) {
@@ -35,8 +35,13 @@ export function MarketingPage({ children }: { children?: ReactNode }) {
   };
   const { pathname } = useLocation();
   const isOfFlags = OF_FLAGS.some((path) => pathname.startsWith(path));
+  const open = PARTS.find(({ to, name }) =>
+    name === 'flags'
+      ? isOfFlags
+      : pathname === to || (to !== '/marketing' && pathname.startsWith(`${to}/`)),
+  );
   return (
-    <Page title={texts.title} wide>
+    <Page title={texts.title} part={open && texts[open.name]} wide>
       <Tabs label={texts.title}>
         {PARTS.map(({ to, name }) => (
           <Link

@@ -4,19 +4,44 @@ use jiff::Timestamp;
 use openmind_core::booking::policy::BookingPolicy;
 use openmind_core::id::{Id, Location, Room, Studio};
 use openmind_core::studio::StudioState;
-use openmind_ports::database::{DbFault, Sql};
+use openmind_core::substitute::SubstitutePolicy;
+use openmind_ports::database::{DbFault, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::places::{LocationRow, PlaceRepo, RoomRow, StudioRow, StudioRules};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::SqlRepos;
 use crate::columns::{as_json, at, chosen, first, json, number, parsed, saved, word};
 
 /// `policy_json`. What is not in it has its usual value.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(default)]
 struct Policy {
     booking: BookingPolicy,
+    substitutes: SubstitutePolicy,
+}
+
+impl<S: Sql> SqlRepos<'_, S> {
+    /// Replaces one part of the policy, and leaves the others.
+    fn set_policy(
+        &self,
+        (part, policy): (&'static str, SqlValue),
+        studio: &Id<Studio>,
+        version: u32,
+    ) -> Result<Saved, DbFault> {
+        let changed = self.0.run(
+            "UPDATE studios SET policy_json = json_set(policy_json, ?, json(?)),
+               version = version + 1
+             WHERE studio_id = ? AND version = ?",
+            &[
+                part.into(),
+                policy,
+                studio.as_str().into(),
+                i64::from(version).into(),
+            ],
+        )?;
+        Ok(saved(changed))
+    }
 }
 
 impl<S: Sql> PlaceRepo for SqlRepos<'_, S> {
@@ -88,6 +113,7 @@ impl<S: Sql> PlaceRepo for SqlRepos<'_, S> {
                 Ok(StudioRules {
                     merchant: parsed(row, "merchant_id")?,
                     booking: policy.booking,
+                    substitutes: policy.substitutes,
                     version: number(row, "version")?,
                 })
             },
@@ -101,17 +127,16 @@ impl<S: Sql> PlaceRepo for SqlRepos<'_, S> {
         policy: &BookingPolicy,
         version: u32,
     ) -> Result<Saved, DbFault> {
-        let policy = Policy { booking: *policy };
-        let changed = self.0.run(
-            "UPDATE studios SET policy_json = ?, version = version + 1
-             WHERE studio_id = ? AND version = ?",
-            &[
-                as_json(&policy)?,
-                studio.as_str().into(),
-                i64::from(version).into(),
-            ],
-        )?;
-        Ok(saved(changed))
+        self.set_policy(("$.booking", as_json(policy)?), studio, version)
+    }
+
+    fn set_substitute_policy(
+        &self,
+        studio: &Id<Studio>,
+        policy: SubstitutePolicy,
+        version: u32,
+    ) -> Result<Saved, DbFault> {
+        self.set_policy(("$.substitutes", as_json(&policy)?), studio, version)
     }
 
     fn set_state(&self, studio: &Id<Studio>, state: StudioState) -> Result<(), DbFault> {

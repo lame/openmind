@@ -159,6 +159,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::ForgetArrivals
             | JobName::RewardFriends
             | JobName::MoveShares
+            | JobName::SeekSubstitutes
             | JobName::ForgetAnswers
             | JobName::PlanReminders
             | JobName::ReadBalances

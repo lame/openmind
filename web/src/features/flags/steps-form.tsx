@@ -70,6 +70,9 @@ function useSend({ flag, environment }: Place, way: When | undefined, close: () 
   return { send, busy, failure };
 }
 
+const neededIn = (way: When | undefined): readonly string[] =>
+  way === 'at' ? ['day', 'time'] : [];
+
 /** One change of a setting: at once, at a time, or once someone else approved it. */
 export function StepsForm({
   place,
@@ -108,6 +111,7 @@ export function StepsForm({
   const soon = onClock(timeZone, new Date(now().getTime() + DAY));
   const { send, ...acting } = useSend(seen, picked, close);
   const failure = wrongIn(wrong.map((field) => ({ field, code: 'wrong_form' })));
+  const needed = neededIn(picked);
   if (picked === undefined) {
     return (
       <>
@@ -121,8 +125,8 @@ export function StepsForm({
       acting={wrong.length > 0 ? { busy: false, failure } : acting}
       submit={submit ?? messages.save}
       marks={{ at: ['day', 'time'], chosen: ['key'] }}
+      needs={() => needed}
       onSend={(typed) => {
-        const needed = picked === 'at' ? ['day', 'time'] : [];
         const found = needed.filter((name) => typed.text(name) === '');
         setWrong(found);
         if (found.length === 0) {

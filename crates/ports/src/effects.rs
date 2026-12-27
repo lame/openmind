@@ -5,6 +5,7 @@ use jiff::Timestamp;
 use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, FlagTest,
     Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
+    Substitution,
 };
 use openmind_core::linked::AppProvider;
 use serde::{Deserialize, Serialize};
@@ -74,6 +75,12 @@ pub enum Effect {
         /// Of the answer. Empty for a request that waits for one, however it changed since then.
         version: Option<u32>,
     },
+    /// Tells someone how it stands with a substitute for a class, if it is still so.
+    TellOfSubstitute {
+        person: Id<Person>,
+        substitution: Id<Substitution>,
+        news: SubstituteNews,
+    },
     /// Sends the buyer the receipt of an order, or tells them of money that went back.
     SendReceipt {
         order: Id<Order>,
@@ -118,6 +125,24 @@ pub enum Effect {
         refund: Id<Refund>,
         asked: Option<u32>,
     },
+}
+
+/// What someone hears about a class that needs someone else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubstituteNews {
+    /// Whether they can give it.
+    Asked,
+    /// For managers: someone said yes, and waits for them.
+    Waiting,
+    /// For managers: nobody has said yes, and it is not long until then.
+    NobodyYet,
+    /// They give it now.
+    Yours,
+    /// Someone else gives the class that was theirs, or for which they asked.
+    Found,
+    /// They said yes, and are not needed after all.
+    NotNeeded,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,6 +198,7 @@ impl Effect {
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
+            Self::TellOfSubstitute { .. } => "TellOfSubstitute",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",

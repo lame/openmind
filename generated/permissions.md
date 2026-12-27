@@ -257,6 +257,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `open_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `cancel_session` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `list_substitutions` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadStudio | OwnPages |
+| `ask_for_substitute` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditSchedule | OwnPages |
+| `answer_substitute` | ReachesPeople | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `decide_substitute` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `stop_substitute` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditSchedule | OwnPages |
+| `get_substitute_rules` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `set_substitute_rules` | Change | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `list_teachers` | Reads | `CanSomewhere(ScheduleView)` | ReadStudio | OwnPages |
+| `set_service_teachers` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_courses` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_course_runs` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `list_course_people` | Reads | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | ReadPeople | OwnPages |
