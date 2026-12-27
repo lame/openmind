@@ -3,7 +3,13 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'unit', include: ['tools/**/*.test.ts'], exclude: ['tools/hooks/**'] } },
+      {
+        test: {
+          name: 'unit',
+          include: ['tools/**/*.test.ts', 'deploy/**/*.test.ts'],
+          exclude: ['tools/hooks/**'],
+        },
+      },
       // Longer than a screen is waited for: web/src/testing/screen.tsx.
       { test: { name: 'web', include: ['web/src/**/*.test.{ts,tsx}'], testTimeout: 30_000 } },
       // Inside Cloudflare's runtime, on this machine.

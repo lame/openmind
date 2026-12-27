@@ -1,0 +1,11 @@
+{
+  "name": "openmind-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Installs and looks after a self-hosted Openmind",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  }
+}
