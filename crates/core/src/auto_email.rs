@@ -146,12 +146,12 @@ pub enum AutoOffer {
 
 /// By how many days a pass can last longer.
 pub const MORE_DAYS: RangeInclusive<u16> = 1..=90;
-/// For so many days from when it was planned, an offer can be taken.
+/// For so many days from when it was planned, a free class can be taken.
 const OFFER_LASTS: i32 = 30;
 /// And an answer can be given or changed.
 const ANSWER_LASTS: i32 = 90;
 
-/// The last day on which its offer can be taken.
+/// The last day on which its free class can be taken.
 pub fn offer_until(on: Date) -> Date {
     days_from(on, OFFER_LASTS)
 }

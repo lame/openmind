@@ -228,7 +228,10 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
             "SELECT EXISTS (SELECT 1 FROM entitlements WHERE product_id = ?1)
                OR EXISTS (SELECT 1 FROM order_lines JOIN orders USING (order_id)
                  WHERE product_id = ?1 AND state <> 'void'
-                   AND NOT (state = 'open' AND channel = 'desk' AND expires_at <= ?2)) AS found",
+                   AND NOT (state = 'open' AND channel = 'desk' AND expires_at <= ?2))
+               OR EXISTS (SELECT 1 FROM auto_email_offers JOIN auto_emails USING (studio_id, occasion)
+                 WHERE product_id = ?1 AND is_on = 1)
+               OR EXISTS (SELECT 1 FROM auto_email_promises WHERE product_id = ?1) AS found",
             &[product.as_str().into(), at(now)],
         )
     }

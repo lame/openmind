@@ -130,7 +130,8 @@ pub trait AutoEmailRepo {
     /// `false` if they had the same one already.
     fn add(&self, one: &AutoEmailToOne, once_key: &str, now: Timestamp) -> Result<bool, DbFault>;
     fn get(&self, id: &Id<AutoEmail>) -> Result<Option<AutoEmailToOne>, DbFault>;
-    /// Notes that it is about to be handed over, and what it offers. The first time stays.
+    /// Notes that it is about to be handed over, and what it offers. The first time stays, also of the
+    /// offer.
     fn hand_over(
         &self,
         id: &Id<AutoEmail>,
@@ -149,6 +150,8 @@ pub trait AutoEmailRepo {
     fn drop_it(&self, id: &Id<AutoEmail>) -> Result<(), DbFault>;
 
     fn promise(&self, one: &AutoEmailToOne) -> Result<Option<Promise>, DbFault>;
+    /// Whether they took more time on the pass it is about, from any email.
+    fn has_more_time(&self, one: &AutoEmailToOne) -> Result<bool, DbFault>;
     fn take(&self, id: &Id<AutoEmail>, now: Timestamp) -> Result<(), DbFault>;
     /// Replaces an earlier answer to the same email.
     fn answer(

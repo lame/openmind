@@ -142,8 +142,10 @@ pub struct LetterPage {
     pub language: String,
     /// And in which it could.
     pub languages: Vec<String>,
-    /// To choose from, in that language. Empty when it asks nothing, or not any more.
+    /// To choose from. Empty when it asks nothing, or not any more.
     pub answers: Vec<String>,
+    /// The language of those answers, if they were not written in the reader's.
+    pub answers_in: String,
     pub is_answered: bool,
     pub offer: Option<LetterOffer>,
 }

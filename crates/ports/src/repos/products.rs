@@ -70,7 +70,7 @@ pub trait ProductRepo {
     /// row, and adds one to it.
     fn change(&self, product: &ProductRow) -> Result<Saved, DbFault>;
     fn archive(&self, product: &Id<Product>, at: Timestamp) -> Result<(), DbFault>;
-    /// Whether anyone has it.
+    /// Whether anyone has it, or was promised it in an email.
     fn is_sold(&self, product: &Id<Product>, now: Timestamp) -> Result<bool, DbFault>;
     /// Whether a private service is still paid for with it.
     fn is_asked_for(&self, product: &Id<Product>) -> Result<bool, DbFault>;

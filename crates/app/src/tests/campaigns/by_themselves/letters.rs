@@ -8,6 +8,12 @@ use openmind_contract::auto_emails::{
     TakeOffer,
 };
 
+use openmind_contract::team::{CreateRole, GiveRole, RoleChoice, RoleCreated};
+use openmind_core::access::Permission;
+use openmind_core::auto_email::page_token;
+use openmind_ports::database::DbFault;
+use openmind_ports::repos::Store;
+
 use super::*;
 
 /// Each press is one of its own.
@@ -80,6 +86,24 @@ impl Office {
         )
     }
 
+    fn offers_more_days(&self) {
+        let more = Some(AutoOffer::MoreDays { days: 1 });
+        for occasion in [Occasion::PassEndsSoon, Occasion::PassEndsLast] {
+            assert!(self.offers_with(occasion, more.clone()).is_ok());
+            assert!(self.turns(ANA, occasion, true).is_ok());
+        }
+    }
+
+    fn only_email(&self) -> Id<openmind_core::id::AutoEmail> {
+        let sql = "SELECT auto_email_id FROM auto_email_people";
+        let found = self
+            .studio
+            .store
+            .0
+            .look(|tx| tx.rows(sql, &[], |row| row.text("auto_email_id")));
+        found.unwrap()[0].parse().unwrap()
+    }
+
     fn days_later(&mut self, days: i64) {
         let days = SignedDuration::from_hours(days.checked_mul(24).unwrap());
         self.now = self.now.checked_add(days).unwrap();
@@ -138,13 +162,95 @@ fn a_free_class_is_taken_once_by_whom_it_was_sent_to() {
 fn a_promise_lasts_thirty_days_whatever_the_studio_changes() {
     let (mut office, mail) = after_long();
     let token = page_of(&mail, "kai");
-    assert!(office.turns(ANA, Occasion::FreeClass, false).is_ok());
-    office.days_later(30);
-    assert!(office.sees_page(&token).offer.is_some());
-    office.days_later(1);
+    office.studio.script(
+        r#"INSERT INTO products SELECT 'prd_00000000020000000000000000', merchant_id, kind,
+             '{"en":{"name":"Another"}}', terms_json, digital, client_level_id, tax_rate_id, on_sale, 1, NULL
+           FROM products"#,
+    );
+    let other = AutoOffer::FreeClass { product_id: id(2) };
+    assert!(office.offers_with(Occasion::FreeClass, Some(other)).is_ok());
+    office.days_later(31);
     assert_eq!(office.sees_page(&token).offer, None);
     assert_eq!(code(office.takes(&token)), ProblemCode::WrongMoment);
+    office.days_later(-1);
+    assert!(office.takes(&token).is_ok());
+    let promised = "SELECT count(*) AS n FROM entitlements WHERE source = 'courtesy'
+       AND product_id = 'prd_00000000010000000000000000'";
+    assert_eq!(
+        (office.passes_given(), office.studio.count(promised)),
+        (1, 1)
+    );
+}
+
+/// It may have arrived the first time, so its reader may have taken the class before the second.
+#[test]
+fn an_email_that_is_sent_again_gives_nothing_twice() {
+    let office = studio();
+    office.agrees(KAI, true);
+    office.came(KAI, &[95]);
+    office.turns_all_on();
+    let mail = Mailbox::default();
+    let unsure = Written::Maybe(fault(FaultKind::Down));
+    mail.outcomes.borrow_mut().push_back(unsure);
+    office.writes_what_is_due(&mail);
+    let email = office.only_email();
+    let token = page_token(&office.studio.ask(&Actor::Visitor).secrets.root, &email);
+    assert!(office.takes(&token).is_ok());
+    office.post_in(30, &mail);
+    assert_eq!(page_of(&mail, "kai"), token);
+    assert!(office.sees_page(&token).offer.unwrap().is_taken);
+    assert!(office.takes(&token).is_ok());
+    assert_eq!(office.passes_given(), 1);
+}
+
+#[test]
+fn nothing_is_given_where_the_old_system_still_counts_or_to_who_is_gone() {
+    let (office, mail) = after_long();
+    let token = page_of(&mail, "kai");
+    office
+        .studio
+        .script("UPDATE merchants SET state = 'paused'");
+    assert_eq!(code(office.takes(&token)), ProblemCode::NotLive);
+    office
+        .studio
+        .script("UPDATE merchants SET state = 'live'; UPDATE people SET state = 'archived' WHERE given_name = 'Kai'");
+    assert_eq!(code(office.takes(&token)), ProblemCode::NotFound);
     assert_eq!(office.passes_given(), 0);
+}
+
+#[test]
+fn a_product_that_is_promised_stays_what_it_is() {
+    let (office, _mail) = after_long();
+    let is_kept = |office: &Office| -> Result<bool, DbFault> {
+        let mut found = Ok(false);
+        let store = &office.studio.store;
+        store.look(&mut |repos| {
+            found = repos.products().is_sold(&id(1), office.now);
+            Ok(())
+        })?;
+        found
+    };
+    assert_eq!(is_kept(&office), Ok(true));
+    office
+        .studio
+        .script("DELETE FROM auto_email_promises; UPDATE auto_emails SET is_on = 0");
+    assert_eq!(is_kept(&office), Ok(false));
+}
+
+#[test]
+fn more_time_that_was_taken_is_not_offered_again() {
+    let mut office = studio();
+    office.holds_a_pass(HAL, 20);
+    office.offers_more_days();
+    let mail = Mailbox::default();
+    office.writes_what_is_due(&mail);
+    assert!(office.takes(&page_of(&mail, "hal")).is_ok());
+    office.days_later(15);
+    office.writes_what_is_due(&mail);
+    let sent = mail.marketing.borrow();
+    assert_eq!(sent.len(), 2);
+    assert!(sent[0].text.contains("Agrega 1 día"));
+    assert!(!sent[1].text.contains("Agrega 1 día"));
 }
 
 #[test]
@@ -163,11 +269,7 @@ fn a_gift_that_was_taken_off_the_list_is_promised_to_nobody() {
 fn a_pass_lasts_longer_once_whichever_email_it_was_asked_in() {
     let mut office = studio();
     office.holds_a_pass(HAL, 20);
-    let more = Some(AutoOffer::MoreDays { days: 1 });
-    for occasion in [Occasion::PassEndsSoon, Occasion::PassEndsLast] {
-        assert!(office.offers_with(occasion, more.clone()).is_ok());
-        assert!(office.turns(ANA, occasion, true).is_ok());
-    }
+    office.offers_more_days();
     let mail = Mailbox::default();
     office.writes_what_is_due(&mail);
     let first = page_of(&mail, "hal");
@@ -305,4 +407,30 @@ fn answers_are_the_same_in_each_language_and_only_where_one_asks() {
         }
     });
     assert_eq!(wrong_fields(asks), ["letters.answers"; 2]);
+}
+
+#[test]
+fn only_who_may_give_passes_turns_on_what_gives_something_away() {
+    let office = studio();
+    let role = CreateRole {
+        permissions: [Permission::MarketingEdit, Permission::MarketingApprove].into(),
+        ..CreateRole::example()
+    };
+    let made: RoleCreated = read(office.act(ANA, &role));
+    let given = GiveRole {
+        person_id: id(CY),
+        role: RoleChoice::Custom {
+            custom_role_id: made.custom_role_id,
+        },
+        studio_id: None,
+    };
+    assert!(office.act(ANA, &given).is_ok());
+    assert!(
+        office
+            .offers_with(Occasion::FreeClass, Some(gift()))
+            .is_ok()
+    );
+    let free = office.turns(CY, Occasion::FreeClass, true);
+    assert_eq!(code(free), ProblemCode::NotAllowed);
+    assert!(office.turns(CY, Occasion::FirstVisit, true).is_ok());
 }

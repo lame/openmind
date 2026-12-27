@@ -336,10 +336,15 @@ fn others(
     language: &Locale,
     repos: &dyn Repos,
 ) -> Result<Vec<Locale>, DbFault> {
-    let mut found = languages(repos)?;
+    let mut tongues = Vec::new();
     let is_written = |one: &Locale| setting.letters.keys().any(|name| is_same_tongue(name, one));
-    found.retain(|one| !is_same_tongue(language.as_str(), one) && is_written(one));
-    Ok(found)
+    for one in languages(repos)? {
+        let is_new = |known: &Locale| !is_same_tongue(known.as_str(), &one);
+        if is_new(language) && is_written(&one) && tongues.iter().all(is_new) {
+            tongues.push(one);
+        }
+    }
+    Ok(tongues)
 }
 
 /// What the page behind it is for, besides the button.
@@ -365,9 +370,25 @@ fn fill(text: &str, given_name: &str, pass: Option<&LastPass>, language: &Locale
         .replace(LAST_DAY, &dates::day(pass.ends_on, language))
 }
 
+/// What it offers. One that is sent again offers what it did at first, because that may have arrived.
+/// More time on a pass is not offered to someone who took it from an earlier email.
+fn offer(now: &Now, repos: &dyn Repos) -> Result<Option<AutoOffer>, DbFault> {
+    if now.one.first_sent_at.is_some() {
+        let promise = repos.auto_emails().promise(&now.one)?;
+        return Ok(promise.map(|promise| promise.offer));
+    }
+    match &now.setting.offer {
+        Some(AutoOffer::MoreDays { .. }) if repos.auto_emails().has_more_time(&now.one)? => {
+            Ok(None)
+        }
+        offer => Ok(offer.clone()),
+    }
+}
+
 /// `None` for someone who has no address any more, and where the studio has none.
 fn message(
     now: &Now,
+    offer: Option<&AutoOffer>,
     repos: &dyn Repos,
     outside: Outside<'_>,
 ) -> Result<Option<MarketingMessage>, DbFault> {
@@ -405,7 +426,7 @@ fn message(
     let page = format!("{origin}{LETTER_PAGE}{page}");
     let others = others(&now.setting, &language, repos)?;
     let top = words::in_another_language(&others, &page);
-    let more = more(letter, now.setting.offer.as_ref(), &language, &page);
+    let more = more(letter, offer, &language, &page);
     let (text, link) = (filled(&letter.text), button(&now.setting, origin, &page));
     Ok(Some(MarketingMessage {
         to: mailbox.email,
@@ -444,8 +465,10 @@ fn next(
         still(one, repos, now)?
     };
     let zone = still.as_ref().map(|now| now.zone.clone());
-    let offer = still.as_ref().and_then(|now| now.setting.offer.clone());
-    let message = still.map(|now| message(&now, repos, outside)).transpose()?;
+    let offer = still.as_ref().map(|now| offer(now, repos)).transpose()?;
+    let offer = offer.flatten();
+    let message = still.map(|now| message(&now, offer.as_ref(), repos, outside));
+    let message = message.transpose()?;
     let message = message.flatten().zip(zone);
     match (&message, first) {
         (Some(_), _) => repos.auto_emails().hand_over(id, offer.as_ref(), now)?,

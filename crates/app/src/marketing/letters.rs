@@ -71,8 +71,7 @@ impl Opened {
         can_answer(self.one.on, self.studio.time_zone.day(ask.now))
     }
 
-    /// Whether what it offers can still be taken. More time only while the pass is good, or the page
-    /// would wake one that was over.
+    /// Whether a free class can still be taken. More time can be, as long as the pass is good.
     fn is_in_time(&self, ask: &Ask<'_>) -> bool {
         self.studio.time_zone.day(ask.now) <= offer_until(self.one.on)
     }
@@ -99,6 +98,7 @@ impl Opened {
             AutoOffer::FreeClass { product_id } => {
                 let mut all = repos.products().all()?.into_iter();
                 let gift = all.find(|row| row.id == product_id);
+                let gift = gift.filter(|_| is_taken || self.is_in_time(ask));
                 gift.map(|row| LetterGives::FreeClass {
                     name: row
                         .copy
@@ -114,7 +114,6 @@ impl Opened {
                 ends_on.map(|ends_on| LetterGives::MoreDays { days, ends_on })
             }
         };
-        let gives = gives.filter(|_| is_taken || self.is_in_time(ask));
         Ok(gives.map(|gives| LetterOffer { gives, is_taken }))
     }
 }
@@ -155,12 +154,13 @@ impl Query for LookAtLetter {
         let mut letters = opened.letters(repos)?;
         let read = opened.language.as_ref();
         let name = in_language(&letters, read, &own).map(|(name, _)| name.to_owned());
-        let letter = name.and_then(|name| letters.remove(&name));
+        let letter = name.as_ref().and_then(|name| letters.remove(name));
         let letter = letter.filter(|_| opened.can_answer(ask));
         let languages = languages(repos)?;
         Ok(LetterPage {
             occasion: opened.one.occasion,
             language: nearest(read, &languages).unwrap_or_else(|| own.as_str().to_owned()),
+            answers_in: name.unwrap_or_else(|| own.as_str().to_owned()),
             languages: languages
                 .iter()
                 .map(|one| one.as_str().to_owned())
@@ -177,9 +177,11 @@ impl Query for LookAtLetter {
 fn for_the_studio(
     answer: &str,
     letters: &BTreeMap<String, AutoLetter>,
-    company: &Locale,
+    (reader, company): (Option<&Locale>, &Locale),
 ) -> Option<String> {
-    let mut all = letters.values();
+    // Theirs first: another language may use the same word for something else.
+    let theirs = in_language(letters, reader, company).map(|(_, letter)| letter);
+    let mut all = theirs.into_iter().chain(letters.values());
     let place = all.find_map(|letter| letter.answers.iter().position(|one| one == answer))?;
     let (_, own) = in_language(letters, None, company)?;
     own.answers.get(place).cloned()
@@ -216,7 +218,11 @@ impl Command for AnswerLetter {
         }
         let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
         let letters = opened.letters(repos)?;
-        let answer = for_the_studio(&self.answer, &letters, &company.default_locale);
+        let answer = for_the_studio(
+            &self.answer,
+            &letters,
+            (opened.language.as_ref(), &company.default_locale),
+        );
         let mut form = Form::default();
         form.check("answer", answer.is_some());
         let note = form.lines("note", &self.note, LONGEST_NOTE);
@@ -249,7 +255,7 @@ impl Command for TakeOffer {
         name: "take_letter_offer",
         path: "/api/v1/letters/take",
         title: "Take what an email offers",
-        description: "Takes the free class or the longer pass that an email offers, for whoever it was sent to. Each can be taken once, for 30 days, and only the person the email went to gets it.",
+        description: "Takes the free class or the longer pass that an email offers, for whoever it was sent to. Each can be taken once: a free class for 30 days, more time while the pass is good. Only the person the email went to gets it.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -274,11 +280,11 @@ impl Command for TakeOffer {
             return Ok(Done {});
         }
         check_live(&opened.studio, repos)?;
-        if !opened.is_in_time(ask) {
-            return Err(ProblemCode::WrongMoment.into());
-        }
         match offer {
             AutoOffer::FreeClass { product_id } => {
+                if !opened.is_in_time(ask) {
+                    return Err(ProblemCode::WrongMoment.into());
+                }
                 let gift = product(&product_id, repos)?;
                 give(opened.one.person.clone(), gift, repos, ask)?;
             }

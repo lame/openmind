@@ -4,7 +4,8 @@ import { both } from '../both.ts';
 export const letterPage = both(
   {
     title: 'Your email',
-    wrongLink: 'This link is not whole. Open it once more from the email.',
+    wrongLink:
+      'This link does not work. If it was cut off, open it once more from the email. If not, ask the studio.',
     over: 'There is nothing more to do here. You are always welcome.',
     seeClasses: 'See the next classes',
     freeClass: {
@@ -35,7 +36,8 @@ export const letterPage = both(
   },
   {
     title: 'Tu correo',
-    wrongLink: 'Este enlace no está completo. Ábrelo otra vez desde el correo.',
+    wrongLink:
+      'Este enlace no funciona. Si está cortado, ábrelo otra vez desde el correo. Si no, pregunta en el estudio.',
     over: 'Aquí ya no hay nada más que hacer. Siempre hay lugar para ti.',
     seeClasses: 'Ver las próximas clases',
     freeClass: {

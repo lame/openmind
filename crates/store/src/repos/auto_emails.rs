@@ -388,11 +388,10 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
              WHERE auto_email_id = ?",
             &[at(now), id.as_str().into()],
         )?;
-        let gone = "DELETE FROM auto_email_promises WHERE auto_email_id = ?";
-        self.0.run(gone, &[id.as_str().into()])?;
         if offer.is_some() {
             let [product, days] = offered(offer);
-            let sql = "INSERT INTO auto_email_promises (auto_email_id, product_id, more_days)
+            let sql =
+                "INSERT OR IGNORE INTO auto_email_promises (auto_email_id, product_id, more_days)
                        VALUES (?, ?, ?)";
             self.0.run(sql, &[id.as_str().into(), product, days])?;
         }
@@ -400,6 +399,8 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
     }
 
     fn take_back(&self, id: &Id<AutoEmail>) -> Result<(), DbFault> {
+        let gone = "DELETE FROM auto_email_promises WHERE auto_email_id = ?";
+        self.0.run(gone, &[id.as_str().into()])?;
         self.0.run(
             "UPDATE auto_email_people SET state = 'queued', first_sent_at = NULL
              WHERE auto_email_id = ? AND state = 'sending'",
@@ -433,21 +434,35 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
 
     fn promise(&self, one: &AutoEmailToOne) -> Result<Option<Promise>, DbFault> {
         let found = self.0.rows(
-            "SELECT own.product_id, own.more_days, own.taken_at IS NOT NULL OR EXISTS (
-               SELECT 1 FROM auto_email_people AS p JOIN auto_email_promises USING (auto_email_id)
-               WHERE p.person_id = ?2 AND p.entitlement_id = ?3 AND taken_at IS NOT NULL) AS is_taken
-             FROM auto_email_promises AS own WHERE own.auto_email_id = ?1",
-            &[
-                one.id.as_str().into(),
-                one.person.as_str().into(),
-                one.pass.as_ref().map(Id::as_str).into(),
-            ],
+            "SELECT product_id, more_days, taken_at IS NOT NULL AS is_taken
+             FROM auto_email_promises WHERE auto_email_id = ?",
+            &[one.id.as_str().into()],
             |row| {
                 let is_taken = row.int("is_taken")? != 0;
                 Ok(offer(row)?.map(|offer| Promise { offer, is_taken }))
             },
         )?;
-        Ok(first(found).flatten())
+        let Some(promise) = first(found).flatten() else {
+            return Ok(None);
+        };
+        let is_taken = promise.is_taken || self.has_more_time(one)?;
+        Ok(Some(Promise {
+            is_taken,
+            ..promise
+        }))
+    }
+
+    fn has_more_time(&self, one: &AutoEmailToOne) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 FROM auto_email_people JOIN auto_email_promises USING (auto_email_id)
+             WHERE person_id = ? AND entitlement_id = ? AND taken_at IS NOT NULL",
+            &[
+                one.person.as_str().into(),
+                one.pass.as_ref().map(Id::as_str).into(),
+            ],
+            |_| Ok(()),
+        )?;
+        Ok(!found.is_empty())
     }
 
     fn take(&self, id: &Id<AutoEmail>, now: Timestamp) -> Result<(), DbFault> {

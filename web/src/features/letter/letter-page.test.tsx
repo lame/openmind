@@ -15,6 +15,7 @@ const letter: Schemas['LetterPage'] = {
   language: 'en',
   languages: ['en'],
   answers: [],
+  answers_in: 'en',
   is_answered: false,
   offer: null,
 };
@@ -75,6 +76,7 @@ it('lets someone change an answer they gave', async () => {
 it('changes the language of all emails, each said in its own', async () => {
   const sent = show({ languages: ['en', 'es'] });
   expect(await screen.findByText('Now: English')).toBeTruthy();
+  expect(screen.getByText(/^There is nothing more to do here/)).toBeTruthy();
   await press('Español');
   await waitFor(() => {
     expect(sent.at(-1)?.input).toEqual({ token, language: 'es' });
@@ -83,5 +85,11 @@ it('changes the language of all emails, each said in its own', async () => {
 
 it('says so when the link is not whole', async () => {
   open(`/hello/${token}`, { [`${LETTERS}/look`]: refused('not_found') }, { language: 'es' });
-  expect(await screen.findByText(/^Este enlace no está completo/)).toBeTruthy();
+  expect(await screen.findByText(/^Este enlace no funciona/)).toBeTruthy();
+});
+
+it('shows only the languages when that is all there was', async () => {
+  show({ occasion: 'review', languages: ['en', 'es'] });
+  expect(await screen.findByText('Now: English')).toBeTruthy();
+  expect(screen.queryByText(/^There is nothing more to do here/)).toBeNull();
 });

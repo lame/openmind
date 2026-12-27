@@ -90,10 +90,11 @@ type Step = 'look' | 'turnOn' | 'turnOff' | 'change';
 
 function stepsOf(
   me: Me | null | undefined,
-  { studio_id, is_on }: Auto,
+  { studio_id, is_on, offer }: Auto,
   canSend: boolean,
 ): readonly Step[] {
-  const mayTurnOn = canSend && canFor(me, 'marketing.approve', studio_id);
+  const mayGive = offer == null || canFor(me, 'passes.adjust', studio_id);
+  const mayTurnOn = canSend && mayGive && canFor(me, 'marketing.approve', studio_id);
   if (is_on) {
     return ['look', 'turnOff', 'change'];
   }

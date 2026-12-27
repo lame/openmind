@@ -3111,7 +3111,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Take what an email offers
-         * @description Takes the free class or the longer pass that an email offers, for whoever it was sent to. Each can be taken once, for 30 days, and only the person the email went to gets it.
+         * @description Takes the free class or the longer pass that an email offers, for whoever it was sent to. Each can be taken once: a free class for 30 days, more time while the pass is good. Only the person the email went to gets it.
          */
         readonly post: operations["take_letter_offer"];
         readonly delete?: never;
@@ -11594,8 +11594,10 @@ export interface components {
             readonly is_taken: boolean;
         };
         readonly LetterPage: {
-            /** @description To choose from, in that language. Empty when it asks nothing, or not any more. */
+            /** @description To choose from. Empty when it asks nothing, or not any more. */
             readonly answers: readonly string[];
+            /** @description The language of those answers, if they were not written in the reader's. */
+            readonly answers_in: string;
             readonly is_answered: boolean;
             /** @description In which language the studio writes to them now. */
             readonly language: string;

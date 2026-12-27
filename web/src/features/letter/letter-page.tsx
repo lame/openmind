@@ -12,6 +12,9 @@ import { Button, Note, Page, Row, Section } from '../../ui/page.tsx';
 
 type Letter = Schemas['LetterPage'];
 
+/** Those that always ask or offer something, so there was more here before. */
+const ENDS: readonly Letter['occasion'][] = ['first_visit', 'stayed_away', 'free_class'];
+
 /**
  * Where the link in an email that sent itself leads. Programs that check emails open every link in
  * them, so nothing happens here until someone presses.
@@ -38,11 +41,12 @@ function Parts({ letter, token }: { letter: Letter; token: string }) {
   const texts = useMessages().letterPage;
   const { offer, answers, languages } = letter;
   const isBare = offer == null && answers.length === 0;
+  const wasMore = ENDS.includes(letter.occasion) || languages.length <= 1;
   return (
     <>
       {offer != null && <Offer offer={offer} token={token} />}
       {answers.length > 0 && <Answer letter={letter} token={token} />}
-      {isBare && <p>{texts.over}</p>}
+      {isBare && wasMore && <p>{texts.over}</p>}
       {languages.length > 1 && <Languages letter={letter} token={token} />}
     </>
   );
@@ -96,7 +100,7 @@ function useOfferTexts(gives: Schemas['LetterGives']) {
 function Answer({ letter, token }: { letter: Letter; token: string }) {
   const texts = useMessages().letterPage;
   const [isAgain, setIsAgain] = useState(false);
-  const { occasion, answers, language, is_answered } = letter;
+  const { occasion, answers, answers_in, is_answered } = letter;
   const question = occasion === 'stayed_away' ? texts.whyAway : texts.whatHope;
   const isDone = is_answered && !isAgain;
   return (
@@ -127,7 +131,7 @@ function Answer({ letter, token }: { letter: Letter; token: string }) {
           <ChoicesField
             name="answer"
             kind="one"
-            lang={language}
+            lang={answers_in}
             label={texts.choose}
             chosen={[]}
             choices={answers.map((answer) => [answer, answer] as const)}

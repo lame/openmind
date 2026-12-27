@@ -72,7 +72,8 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
         language: &Locale,
         now: Timestamp,
     ) -> Result<(), DbFault> {
-        let sql = "UPDATE people SET locale = ?, updated_at = ? WHERE person_id = ?";
+        let sql = "UPDATE people SET locale = ?, updated_at = ?, version = version + 1
+                   WHERE person_id = ?";
         let values = [language.as_str().into(), at(now), person.as_str().into()];
         self.0.run(sql, &values)?;
         Ok(())
