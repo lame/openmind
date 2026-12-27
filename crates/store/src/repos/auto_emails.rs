@@ -24,6 +24,13 @@ use crate::columns::{
 /// ?9: the same for the last visit, ?10 and ?11 for the end of the last pass. ?12: the fewest visits
 /// lately.
 ///
+/// Someone who booked and was not checked in counts as here, or they would be missed too early. Only
+/// for the first visit, which is thanked for, it must be sure: a day after the class nobody marks
+/// them as missing any more. Whoever the import brought over is no new client.
+///
+/// Visits count at all studios of the company, and only the entity where someone was last writes
+/// about them. Whoever shares an address with someone who said no has said nothing else, or no too.
+///
 /// `$whose` picks those worth a look, from the table `$some` if it is not one person. Without it the
 /// database would read all bookings there ever were, for an answer about a few people. `$of_those`
 /// leaves out who has no pass that ends in time, before their visits are read.
@@ -43,40 +50,59 @@ macro_rules! clients {
                FROM usable WHERE person_id NOT IN members
                GROUP BY person_id HAVING count(*) = count(ends_on)
              ), visits AS (
-               SELECT person_id, s.studio_id, b.state, s.starts_at, s.local_on AS on_day
+               SELECT person_id, s.studio_id, b.state, s.starts_at, s.local_on AS on_day,
+                 b.state = 'attended' OR s.ends_at <= ?2 - 86400000 AS is_sure
                FROM bookings AS b JOIN sessions AS s USING (session_id)
-               WHERE s.studio_id IN places AND s.state <> 'cancelled' AND ",
+               WHERE s.state <> 'cancelled' AND ",
             $of_those,
             " UNION ALL
-               SELECT person_id, i.studio_id, 'attended', unixepoch(p.on_day) * 1000, p.on_day
+               SELECT person_id, i.studio_id, 'attended', unixepoch(p.on_day) * 1000, p.on_day, 1
                FROM past_visits AS p JOIN imports AS i USING (import_id)
-               WHERE i.studio_id IN places AND p.outcome IN ('attended', 'unknown') AND ",
+               WHERE p.outcome IN ('attended', 'unknown') AND ",
             $of_those,
             "), over AS (
                SELECT * FROM visits WHERE state IN ('booked', 'attended') AND starts_at <= ?2
-             ), came AS (
-               SELECT person_id, min(on_day) AS first_on, max(on_day) AS last_on,
-                 count(*) FILTER (WHERE on_day >= ?3) AS lately
-               FROM over GROUP BY person_id
              ), latest AS (
-               SELECT person_id, studio_id, max(starts_at) FROM over GROUP BY person_id
+               SELECT person_id, max(starts_at) AS starts_at FROM over GROUP BY person_id
+             ), here AS (
+               SELECT person_id, studio_id, max(starts_at) AS starts_at FROM over
+               WHERE studio_id IN places GROUP BY person_id
+             ), came AS (
+               SELECT person_id, iif(person_id IN (
+                   SELECT r.our_id FROM import_rows AS r JOIN imports AS i USING (import_id)
+                   WHERE r.part = 'people' AND r.our_id = person_id AND i.state <> 'undone'),
+                 NULL, min(on_day) FILTER (WHERE is_sure)) AS first_on,
+                 max(on_day) AS last_on, count(*) FILTER (WHERE on_day >= ?3) AS lately
+               FROM over
+               WHERE person_id IN (SELECT person_id FROM here JOIN latest USING (person_id, starts_at))
+               GROUP BY person_id
+             ), refused AS (
+               SELECT other.person_id FROM consents AS no
+               JOIN contact_points AS theirs ON theirs.person_id = no.person_id
+               JOIN contact_points AS other ON other.kind = 'email' AND other.value = theirs.value
+               WHERE no.channel = 'email' AND no.purpose = 'marketing' AND no.state = 'refused'
+                 AND theirs.kind = 'email' AND theirs.contact_point_id = (
+                   SELECT contact_point_id FROM contact_points AS chosen
+                   WHERE chosen.person_id = no.person_id AND chosen.kind = 'email'
+                   ORDER BY is_primary DESC, sign_in DESC LIMIT 1)
              )
              SELECT p.person_id, came.first_on, came.last_on, coalesce(came.lately, 0) AS lately,
-               coalesce(latest.studio_id, iif(p.home_studio_id IN places, p.home_studio_id, NULL),
+               coalesce(here.studio_id, iif(p.home_studio_id IN places, p.home_studio_id, NULL),
                  (SELECT min(studio_id) FROM places)) AS studio_id,
                l.entitlement_id, l.begins_on, l.ends_on, l.uses_left,
                p.person_id IN (SELECT person_id FROM visits WHERE starts_at > ?2
                  AND state IN ('booked', 'held', 'offered', 'waitlisted')) AS comes_again,
                coalesce((SELECT said.state FROM consents AS said
                  WHERE said.person_id = p.person_id AND said.channel = 'email'
-                   AND said.purpose = 'marketing'), 'unknown') AS said,
+                   AND said.purpose = 'marketing'),
+                 iif(p.person_id IN refused, 'refused', 'unknown')) AS said,
                EXISTS (SELECT 1 FROM message_wishes AS wish
                  WHERE wish.person_id = p.person_id AND wish.what = 'no_we_miss_you') AS is_paused,
                coalesce((SELECT c.value NOT IN (SELECT address FROM returned_mail)
                  FROM contact_points AS c WHERE c.person_id = p.person_id AND c.kind = 'email'
                  ORDER BY c.is_primary DESC, c.sign_in DESC LIMIT 1), 0) AS has_mailbox
              FROM people AS p LEFT JOIN came USING (person_id)
-             LEFT JOIN latest USING (person_id)
+             LEFT JOIN here USING (person_id)
              LEFT JOIN last_pass AS l USING (person_id)
              WHERE p.state = 'active' AND ",
             $which,
@@ -88,10 +114,10 @@ macro_rules! clients {
 /// Whoever came first, or last, between two days also came between them, and that is quick to find.
 /// Passes that are over are read only to look back.
 const NEAR: &str = clients!(
-    "lately AS (
+    "everywhere AS (SELECT studio_id FROM studios), lately AS (
        SELECT person_id FROM (
          SELECT person_id FROM sessions JOIN bookings USING (session_id)
-         WHERE ?12 IS NOT NULL AND studio_id IN places AND local_on >= ?3 AND starts_at <= ?2
+         WHERE ?12 IS NOT NULL AND studio_id IN everywhere AND local_on >= ?3 AND starts_at <= ?2
          UNION ALL
          SELECT person_id FROM past_visits WHERE ?12 IS NOT NULL AND on_day >= ?3)
        GROUP BY person_id HAVING count(*) >= ?12
@@ -99,7 +125,7 @@ const NEAR: &str = clients!(
      came_then AS MATERIALIZED (
        SELECT person_id FROM lately
        UNION SELECT person_id FROM days CROSS JOIN sessions
-         ON studio_id IN places AND local_on BETWEEN earliest AND latest
+         ON studio_id IN everywhere AND local_on BETWEEN earliest AND latest
          JOIN bookings USING (session_id)
        UNION SELECT person_id FROM past_visits
        WHERE on_day BETWEEN ?6 AND ?7 OR on_day BETWEEN ?8 AND ?9
@@ -133,9 +159,10 @@ fn asked(among: AmongClients<'_>, person: Option<&Id<Person>>) -> Vec<SqlValue> 
 }
 
 fn visits(row: &dyn Row) -> Result<Option<Visits>, DbFault> {
-    let days = maybe_parsed(row, "first_on")?.zip(maybe_parsed(row, "last_on")?);
+    let first_on = maybe_parsed(row, "first_on")?;
+    let last_on = maybe_parsed(row, "last_on")?;
     let lately = number(row, "lately")?;
-    Ok(days.map(|(first_on, last_on)| Visits {
+    Ok(last_on.map(|last_on| Visits {
         first_on,
         last_on,
         lately,
@@ -313,6 +340,15 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
              SET state = 'sending', first_sent_at = coalesce(first_sent_at, ?)
              WHERE auto_email_id = ?",
             &[at(now), id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn take_back(&self, id: &Id<AutoEmail>) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE auto_email_people SET state = 'queued', first_sent_at = NULL
+             WHERE auto_email_id = ? AND state = 'sending'",
+            &[id.as_str().into()],
         )?;
         Ok(())
     }

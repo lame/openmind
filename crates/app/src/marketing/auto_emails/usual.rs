@@ -60,12 +60,12 @@ fn spanish(occasion: Occasion) -> Words {
         ),
         Occasion::PassEndsSoon => (
             "Tu pase vale hasta el {last_day}",
-            "Hola, {name}:\n\nEn tu pase te quedan {left}. Su último día es el {last_day}, así que todavía hay tiempo para usarlo.",
+            "Hola, {name}:\n\nEn tu pase tienes {left}. Su último día es el {last_day}, así que todavía hay tiempo para usarlo.",
             "Reservar una clase",
         ),
         Occasion::PassEndsLast => (
             "Tu pase termina el {last_day}",
-            "Hola, {name}:\n\nUn recordatorio corto: en tu pase todavía te quedan {left}, y su último día es el {last_day}.\n\nSi no puedes venir antes, habla con nosotros.",
+            "Hola, {name}:\n\nUn recordatorio corto: en tu pase todavía tienes {left}, y su último día es el {last_day}.\n\nSi no puedes venir antes, habla con nosotros.",
             "Reservar una clase",
         ),
         Occasion::BringFriend => (

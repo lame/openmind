@@ -38,7 +38,7 @@ export function News() {
               />
               <Note>{texts.ownStay}</Note>
             </Form>
-            {no_we_miss_you && <Paused />}
+            {no_we_miss_you === true && <Paused />}
           </>
         )}
       </Shown>

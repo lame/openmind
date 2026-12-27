@@ -105,6 +105,8 @@ pub trait AutoEmailRepo {
     fn get(&self, id: &Id<AutoEmail>) -> Result<Option<AutoEmailToOne>, DbFault>;
     /// Notes that it is about to be handed over. The first time stays.
     fn hand_over(&self, id: &Id<AutoEmail>, now: Timestamp) -> Result<(), DbFault>;
+    /// It did not get through, for sure, so it is as if it had never been handed over.
+    fn take_back(&self, id: &Id<AutoEmail>) -> Result<(), DbFault>;
     fn settle(
         &self,
         id: &Id<AutoEmail>,

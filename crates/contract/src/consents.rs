@@ -17,7 +17,9 @@ pub struct Consents {
     #[schemars(with = "Option<String>")]
     pub comes_back_since: Option<Timestamp>,
     /// They want no emails that ask them to come back.
-    pub no_we_miss_you: bool,
+    /// `None` for anyone who reads about someone else: it is between them and their mailbox.
+    #[serde(default)]
+    pub no_we_miss_you: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

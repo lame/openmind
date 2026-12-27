@@ -5223,13 +5223,16 @@
             "$ref": "#/components/schemas/ConsentState"
           },
           "no_we_miss_you": {
-            "description": "They want no emails that ask them to come back.",
-            "type": "boolean"
+            "default": null,
+            "description": "They want no emails that ask them to come back.\n`None` for anyone who reads about someone else: it is between them and their mailbox.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
-          "marketing_email",
-          "no_we_miss_you"
+          "marketing_email"
         ],
         "type": "object"
       },

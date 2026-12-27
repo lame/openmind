@@ -27,7 +27,7 @@ fn read(person: &Id<Person>, repos: &dyn Repos) -> Result<Consents, DbFault> {
         evidence: consent.map(|consent| consent.evidence),
         at: consent.map(|consent| consent.at),
         comes_back_since: repos.consents().comes_back(person)?,
-        no_we_miss_you: repos.auto_emails().is_paused(person)?,
+        no_we_miss_you: None,
     })
 }
 
@@ -115,7 +115,11 @@ impl Query for GetMyConsents {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Consents, Stop> {
-        Ok(read(ask.person()?, repos)?)
+        let person = ask.person()?;
+        Ok(Consents {
+            no_we_miss_you: Some(repos.auto_emails().is_paused(person)?),
+            ..read(person, repos)?
+        })
     }
 }
 

@@ -363,6 +363,7 @@ agents: with Draft
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
 agents: never
+  turn_auto_email
   approve_week
   give_back_week
   set_hour_limits
@@ -392,11 +393,6 @@ agents: proposes with EditSchedule
   end_series *
   set_bookable_hours
   set_time_rules
-
-people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
-sign-in: usual
-agents: proposes with SendMessages
-  turn_auto_email
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual

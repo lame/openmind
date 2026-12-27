@@ -60,7 +60,9 @@ it('is turned on by someone who has seen its words and whom it would have reache
   const sent = show([first]);
   await press('Turn it on: After a first visit');
   const dialog = within(screen.getByRole('dialog'));
-  expect(await dialog.findByText(/for 12 clients, and 1 of them would have got it/)).toBeTruthy();
+  expect(
+    await dialog.findByText(/for about 12 clients. Of them would have got it: about 1/),
+  ).toBeTruthy();
   expect(dialog.getByText('Gracias').closest('[lang]')?.getAttribute('lang')).toBe('es');
   expect(dialog.getByText(/every client who has not said no/)).toBeTruthy();
   expect(sent).toEqual([]);

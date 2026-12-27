@@ -9,21 +9,45 @@ use super::*;
 const LATELY: i64 = 40;
 
 impl Someone {
+    fn came_anywhere(&self) -> Vec<Visit> {
+        let elsewhere = self.visits.iter().filter(|visit| {
+            visit.place == 3 && !visit.is_called_off && visit.is_kept() && visit.ago >= 0
+        });
+        let mut all = self.came(AudienceOf::Company);
+        all.extend(elsewhere);
+        all
+    }
+
+    /// The last one, or all at that time. Those from before the move have no hour.
+    fn latest(came: &[Visit]) -> Vec<Visit> {
+        let when = |visit: &Visit| (visit.ago.checked_neg().unwrap(), visit.class != 9);
+        let last = came.iter().map(when).max();
+        let latest = came.iter().filter(|visit| Some(when(visit)) == last);
+        latest.copied().collect()
+    }
+
     fn expected_visits(&self) -> Option<Visits> {
-        let came = self.came(AudienceOf::Company);
+        let came = self.came_anywhere();
+        if Self::latest(&came).iter().all(|visit| visit.place == 3) {
+            return None;
+        }
+        // An hour after its beginning a class of today may still be checked in for a day.
+        let sure = came
+            .iter()
+            .filter(|visit| visit.state == "attended" || visit.ago > 0);
+        let first = sure.map(|visit| days_on(visit.ago.checked_neg().unwrap()));
         let days = came.iter().map(|visit| visit.ago);
         let lately = came.iter().filter(|visit| visit.ago <= LATELY).count();
         Some(Visits {
-            first_on: days_on(days.clone().max()?.checked_neg().unwrap()),
+            first_on: first.min(),
             last_on: days_on(days.min()?.checked_neg().unwrap()),
             lately: u32::try_from(lately).unwrap(),
         })
     }
 
     fn comes_again(&self) -> bool {
-        let all = self.visits_at(AudienceOf::Company);
-        all.iter()
-            .any(|visit| visit.ago < 0 && matches!(visit.state, "booked" | "waitlisted"))
+        let mut all = self.visits.iter().filter(|visit| !visit.is_called_off);
+        all.any(|visit| visit.ago < 0 && matches!(visit.state, "booked" | "waitlisted"))
     }
 
     /// The first day, the last day and the visits left of each that may be the last one. None if any
@@ -53,12 +77,8 @@ impl Someone {
 
     /// Any of those where they were last.
     fn last_studios(&self) -> Vec<u8> {
-        let hour = |visit: &Visit| if visit.class == 9 { 0 } else { 13 };
-        let came = self.came(AudienceOf::Company);
-        let when = |visit: &Visit| (visit.ago.checked_neg().unwrap(), hour(visit));
-        let last = came.iter().map(when).max();
-        let there = came.iter().filter(|visit| Some(when(visit)) == last);
-        let there: Vec<_> = there.map(|visit| visit.place).collect();
+        let there = Self::latest(&self.came(AudienceOf::Company));
+        let there: Vec<_> = there.iter().map(|visit| visit.place).collect();
         if there.is_empty() {
             let home = self.home.filter(|home| *home != 3);
             return vec![home.unwrap_or(1)];
@@ -91,7 +111,7 @@ fn is_near(client: &NearClient, near: Near) -> bool {
     let visits = client.facts.visits;
     let pass = client.facts.pass.as_ref();
     let fewest = near.visits.map(u32::from);
-    is_between(visits.map(|visits| visits.first_on), near.first)
+    is_between(visits.and_then(|visits| visits.first_on), near.first)
         || is_between(visits.map(|visits| visits.last_on), near.last)
         || is_between(pass.map(|pass| pass.ends_on), near.pass_ends)
         || visits

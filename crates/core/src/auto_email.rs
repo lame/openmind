@@ -108,10 +108,11 @@ impl Occasion {
     }
 }
 
-/// How someone has come to a merchant's studios so far, by the days there.
+/// How someone has come to the company's studios so far, by the days there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Visits {
-    pub first_on: Date,
+    /// `None` while it is not sure that they came, and for someone who came before the move.
+    pub first_on: Option<Date>,
     pub last_on: Date,
     /// In the last [`LATELY`] days.
     pub lately: u32,
@@ -187,10 +188,12 @@ pub fn is_true(occasion: Occasion, number: u16, client: &ClientFacts, asked: Ask
     let stays = occasion.stays_due();
     let visits = client.visits;
     match occasion {
-        Occasion::FirstVisit => visits.is_some_and(|visits| {
-            visits.first_on >= asked.live_on
-                && asked.is_in_time(days_from(visits.first_on, days), stays)
-        }),
+        Occasion::FirstVisit => {
+            let first = visits.and_then(|visits| visits.first_on);
+            first.is_some_and(|first| {
+                first >= asked.live_on && asked.is_in_time(days_from(first, days), stays)
+            })
+        }
         Occasion::StayedAway => visits.is_some_and(|visits| {
             !client.comes_again
                 && visits.last_on >= asked.live_on
@@ -338,7 +341,7 @@ mod tests {
     fn came(first: i32, last: i32, lately: u32) -> ClientFacts {
         ClientFacts {
             visits: Some(Visits {
-                first_on: ago(first),
+                first_on: Some(ago(first)),
                 last_on: ago(last),
                 lately,
             }),

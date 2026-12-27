@@ -9633,8 +9633,12 @@ export interface components {
             /** @description Missing when nobody ever said anything. */
             readonly evidence?: components["schemas"]["Evidence"] | null;
             readonly marketing_email: components["schemas"]["ConsentState"];
-            /** @description They want no emails that ask them to come back. */
-            readonly no_we_miss_you: boolean;
+            /**
+             * @description They want no emails that ask them to come back.
+             *     `None` for anyone who reads about someone else: it is between them and their mailbox.
+             * @default null
+             */
+            readonly no_we_miss_you: boolean | null;
         };
         readonly ConsentState: ("granted" | "refused") | "unknown";
         readonly Contact: {

@@ -717,7 +717,14 @@ fn staff_write_down_a_yes_and_take_it_back() {
         idempotency_key: None,
     };
     let seen: Consents = read(office.ask::<GetPersonConsents>(ANA, sent));
-    assert_eq!(seen, office.consents(EVE));
+    let own = office.consents(EVE);
+    assert_eq!(own.no_we_miss_you, Some(false));
+    // Staff do not read what someone wished for in an email.
+    let for_staff = Consents {
+        no_we_miss_you: None,
+        ..own
+    };
+    assert_eq!(seen, for_staff);
     let kept = "SELECT count(*) AS n FROM events WHERE kind = 'ConsentChanged'";
     assert_eq!(office.studio.count(kept), 2);
 }

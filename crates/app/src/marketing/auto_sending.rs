@@ -12,6 +12,7 @@ use openmind_core::id::{AutoEmail, Id, Merchant, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
+use openmind_core::studio::StudioState;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, NewEffect};
@@ -21,7 +22,7 @@ use openmind_ports::repos::auto_emails::{
     AmongClients, AutoEmailRow, AutoEmailToOne, Near, NearClient,
 };
 use openmind_ports::repos::books::MerchantRow;
-use openmind_ports::service::IdempotencyKey;
+use openmind_ports::service::{IdempotencyKey, Written};
 
 use super::auto_emails::rewards_friends;
 use super::sending::{STOP_AT_ONCE, STOP_PAGE, became, ending_of, work};
@@ -32,8 +33,8 @@ use crate::words::{self, WhyAnEmail};
 
 /// Where someone pauses only the emails that ask them to come back.
 pub const PAUSE_PAGE: &str = "/pause/";
-/// Tomorrow another one may be more pressing.
-const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(24);
+/// Long enough for one that did not get through in the evening to go out the next morning.
+const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(30);
 
 /// Whose clients, and when.
 #[derive(Clone, Copy, Debug)]
@@ -119,7 +120,8 @@ fn studios_that_write(
     let mut found = Vec::new();
     for studio in repos.places().studios()? {
         let rules = repos.places().rules(&studio.id)?;
-        if rules.is_none_or(|rules| rules.merchant != *merchant) {
+        let is_theirs = rules.is_some_and(|rules| rules.merchant == *merchant);
+        if !is_theirs || studio.state != StudioState::Open {
             continue;
         }
         let own = settings.iter().filter(|row| {
@@ -236,8 +238,9 @@ fn plan_one(
     let effect = NewEffect {
         id: ask.new_id()?,
         once_key: format!("auto_email:{}", one.id),
-        // One after the other, so a code to sign in with never waits for all of them.
-        lane: "auto_emails".to_owned(),
+        // One after the other, so a code to sign in with never waits for all of them. When one has to
+        // wait until morning, no other studio waits with it.
+        lane: format!("auto_emails:{}", studio.studio),
         effect: Effect::SendAutoEmail(one.id),
         merchant: Some(merchant.id.clone()),
         run_after,
@@ -252,9 +255,11 @@ struct Now {
     one: AutoEmailToOne,
     setting: AutoEmailRow,
     client: NearClient,
+    zone: Zone,
 }
 
-/// Reads it again. `None` if it is not true any more, or was turned off since.
+/// Reads it again. `None` if it is not true any more, or was turned off since. Also at night: one that
+/// was held up until then is taken back, and the next morning's look finds it again.
 fn still(one: AutoEmailToOne, repos: &dyn Repos, now: Timestamp) -> Result<Option<Now>, DbFault> {
     let settings = repos.auto_emails().settings()?;
     let rules = repos.places().rules(&one.studio)?;
@@ -271,7 +276,8 @@ fn still(one: AutoEmailToOne, repos: &dyn Repos, now: Timestamp) -> Result<Optio
     };
     let mut turned_on = studio.turned_on.iter();
     let number = turned_on.find(|(occasion, _)| *occasion == one.occasion);
-    let asked = asked_at(&studio.zone, &merchant, now);
+    let is_day = good_time(&studio.zone, now) == now;
+    let asked = asked_at(&studio.zone, &merchant, now).filter(|_| is_day);
     let Some((number, asked)) = number.zip(asked) else {
         return Ok(None);
     };
@@ -292,6 +298,7 @@ fn still(one: AutoEmailToOne, repos: &dyn Repos, now: Timestamp) -> Result<Optio
         one,
         setting,
         client,
+        zone: studio.zone,
     }))
 }
 
@@ -367,6 +374,14 @@ fn message(
     }))
 }
 
+/// One that is handed over now.
+struct Handed {
+    message: MarketingMessage,
+    zone: Zone,
+    /// It can't have arrived before.
+    is_first: bool,
+}
+
 /// The email, if it is to go out. One that never will is taken out of the way, so that the client
 /// can get another one, or this one when it comes true again.
 fn next(
@@ -374,7 +389,7 @@ fn next(
     give_up_at: Timestamp,
     (repos, now): (&dyn Repos, Timestamp),
     outside: Outside<'_>,
-) -> Result<Option<MarketingMessage>, DbFault> {
+) -> Result<Option<Handed>, DbFault> {
     let Some(one) = repos.auto_emails().get(id)?.filter(is_open) else {
         return Ok(None);
     };
@@ -385,15 +400,20 @@ fn next(
     } else {
         still(one, repos, now)?
     };
+    let zone = still.as_ref().map(|now| now.zone.clone());
     let message = still.map(|now| message(&now, repos, outside)).transpose()?;
-    let message = message.flatten();
+    let message = message.flatten().zip(zone);
     match (&message, first) {
         (Some(_), _) => repos.auto_emails().hand_over(id, now)?,
         (None, None) => repos.auto_emails().drop_it(id)?,
         // It may have arrived, so it counts as one they had.
         (None, Some(_)) => repos.auto_emails().settle(id, DeliveryState::Failed, now)?,
     }
-    Ok(message)
+    Ok(message.map(|(message, zone)| Handed {
+        message,
+        zone,
+        is_first: first.is_none(),
+    }))
 }
 
 fn is_open(one: &AutoEmailToOne) -> bool {
@@ -408,7 +428,7 @@ pub(crate) async fn send(
     let message = work(outside, |work| {
         next(id, claimed.give_up_at, (work.repos, work.now), outside)
     })?;
-    let Some(message) = message.flatten() else {
+    let Some(handed) = message.flatten() else {
         return Ok(EffectResult::Dropped);
     };
     let settle = |state| {
@@ -416,18 +436,27 @@ pub(crate) async fn send(
             work.repos.auto_emails().settle(id, state, work.now)
         })
     };
-    match became(outside.messages.send_marketing(&message).await) {
+    let written = outside.messages.send_marketing(&handed.message).await;
+    let is_nowhere = handed.is_first && matches!(written, Written::Not(_));
+    match became(written) {
         Ok(state) => {
             settle(state)?;
             Ok(EffectResult::Done)
         }
         Err(fault) => {
             let pause = fault.retry_after.unwrap_or_else(|| wait(claimed.attempt));
-            let at = after(outside.clock.now(), pause);
+            let at = good_time(&handed.zone, after(outside.clock.now(), pause));
+            if is_nowhere {
+                work(outside, |work| work.repos.auto_emails().take_back(id))?;
+            }
             if at < claimed.give_up_at {
                 return Ok(EffectResult::TryAgain { at, fault });
             }
-            settle(DeliveryState::Failed)?;
+            if is_nowhere {
+                work(outside, |work| work.repos.auto_emails().drop_it(id))?;
+            } else {
+                settle(DeliveryState::Failed)?;
+            }
             Ok(EffectResult::Failed(fault))
         }
     }

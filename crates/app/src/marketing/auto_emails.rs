@@ -12,8 +12,10 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::auto_email::{AskedOn, Occasion, can_fill, is_true, may_get};
 use openmind_core::id::{Id, Merchant, Studio};
+use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::auto_emails::{AutoEmailRow, SentAuto};
+use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -312,6 +314,11 @@ fn check_ready(
         return Err(ProblemCode::NoMarketingEmail.into());
     }
     check_live(merchant, repos)?;
+    let mut studios = repos.places().studios()?.into_iter();
+    let is_open = |one: &StudioRow| one.id == row.studio && one.state == StudioState::Open;
+    if !studios.any(|one| is_open(&one)) {
+        return Err(ProblemCode::WrongMoment.into());
+    }
     sending::ending_of(&row.studio, repos)?.ok_or(ProblemCode::NoPostalAddress)?;
     let lacks_offer = row.occasion == Occasion::BringFriend && !rewards_friends(merchant, repos)?;
     let lacks_link = row.occasion == Occasion::Review && row.link.is_none();
@@ -330,7 +337,9 @@ impl Command for TurnAutoEmail {
         title: "Turn an email that sends itself on or off",
         description: "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link.",
         from: CalledFrom::OwnPages,
-        scope: Some(ApiScope::SendMessages),
+        // Whoever turns one on has seen its words and whom it would have reached, and a proposal shows
+        // neither.
+        scope: None,
     };
     const RISK: Risk = Risk::ReachesPeople;
 

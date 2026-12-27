@@ -229,7 +229,7 @@ fn it_says_what_is_left_why_it_came_and_how_to_stop_it() {
     let (eve, hal) = (to("eve"), to("hal"));
     let stop = token(hal);
     let wanted = format!(
-        "Hola, Hal:\n\nUn recordatorio corto: en tu pase todavía te quedan 4 visitas, y su último día es el martes 12 de enero.\n\nSi no puedes venir antes, habla con nosotros.\n\nReservar una clase: https://studio.example/\n\n--\nX\n1 Pier Road\nNewport RI 02840\nUS\n\nRecibes este correo porque eres cliente de Harbour Yoga.\nDejar de recibir estos correos, y también novedades y ofertas: https://studio.example/stop/{stop}\n"
+        "Hola, Hal:\n\nUn recordatorio corto: en tu pase todavía tienes 4 visitas, y su último día es el martes 12 de enero.\n\nSi no puedes venir antes, habla con nosotros.\n\nReservar una clase: https://studio.example/\n\n--\nX\n1 Pier Road\nNewport RI 02840\nUS\n\nRecibes este correo porque eres cliente de Harbour Yoga.\nDejar de recibir estos correos, y también novedades y ofertas: https://studio.example/stop/{stop}\n"
     );
     assert_eq!(hal.text, wanted);
     let stop = token(eve);
@@ -294,6 +294,106 @@ fn an_email_that_did_not_get_through_is_tried_again() {
     assert_eq!(arrived(&mail).len(), 1);
 }
 
+/// The evening class of yesterday is over, and nobody was checked in yet.
+#[test]
+fn nobody_is_thanked_for_a_visit_until_it_is_sure_that_they_came() {
+    let mut office = studio();
+    office.came(IDA, &[1]);
+    office.came(LEA, &[1]);
+    office.studio.script(
+        "UPDATE sessions SET ends_at = ends_at + 36000000 WHERE local_on = '2027-01-04';
+         UPDATE bookings SET state = 'booked' WHERE created_at = 0 AND session_id LIKE 'ses_2%';",
+    );
+    office.turns_all_on();
+    let mail = Mailbox::default();
+    office.writes_what_is_due(&mail);
+    assert_eq!(arrived(&mail).len(), 0);
+    office.studio.script(
+        "UPDATE bookings SET state = 'attended' WHERE person_id = 'per_000000000c0000000000000000'",
+    );
+    office.a_day_later();
+    office.writes_what_is_due(&mail);
+    assert_eq!(reached(&mail), ["lea@example.com"]);
+}
+
+#[test]
+fn a_no_counts_for_everyone_who_shares_the_address_and_did_not_say_yes() {
+    let office = studio();
+    office.agrees(JON, false);
+    office.studio.script(
+        "UPDATE contact_points SET value = 'jon@example.com'
+         WHERE value IN ('kai@example.com', 'lea@example.com')",
+    );
+    office.agrees(LEA, true);
+    office.came(KAI, &[1]);
+    office.came(LEA, &[1]);
+    office.turns_all_on();
+    let mail = Mailbox::default();
+    office.writes_what_is_due(&mail);
+    let to = "SELECT count(*) AS n FROM auto_email_people
+       WHERE person_id = 'per_000000000c0000000000000000' AND state = 'sent'";
+    assert_eq!(arrived(&mail).len(), 1);
+    assert_eq!(office.studio.count(to), 1);
+}
+
+#[test]
+fn what_was_held_up_until_night_waits_for_the_morning() {
+    let mut office = studio();
+    office.came(IDA, &[1]);
+    office.came(LEA, &[1]);
+    office.turns_all_on();
+    office.looks();
+    let mail = Mailbox::default();
+    let down = Written::Not(fault(FaultKind::Down));
+    mail.outcomes.borrow_mut().push_back(down);
+    // At 18:59 one can't get through, and the other has not had its turn at 19:01.
+    office.post_in(9 * 60 + 59, &mail);
+    assert_eq!(arrived(&mail).len(), 0);
+    office.post_in(10 * 60 + 1, &mail);
+    office.post_in(23 * 60, &mail);
+    assert_eq!(arrived(&mail).len(), 0);
+    office.a_day_later();
+    office.writes_what_is_due(&mail);
+    office.post_in(1, &mail);
+    let mut to = reached(&mail);
+    to.sort();
+    assert_eq!(to, ["ida@example.com", "lea@example.com"]);
+}
+
+#[test]
+fn a_studio_that_closed_writes_to_nobody() {
+    let office = studio();
+    office.came(IDA, &[1]);
+    office.turns_all_on();
+    office.looks();
+    office.studio.script(
+        "UPDATE studios SET state = 'closed' WHERE studio_id = 'stu_00000000010000000000000000'",
+    );
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    office.writes_what_is_due(&mail);
+    assert_eq!(arrived(&mail).len(), 0);
+    let again = office.turns(ANA, Occasion::FirstVisit, true);
+    assert_eq!(code(again), ProblemCode::WrongMoment);
+}
+
+#[test]
+fn whoever_came_before_the_move_is_not_thanked_for_a_first_visit() {
+    let office = studio();
+    office.came(IDA, &[1]);
+    office.studio.script(
+        "INSERT INTO imports (import_id, merchant_id, studio_id, source, future_uses, state, round, started_by, started_at)
+         VALUES ('imp_00000000010000000000000000', 'mer_00000000010000000000000000', 'stu_00000000010000000000000000',
+           'csv', 'not_yet', 'moved', 1, 'per_00000000010000000000000000', 0);
+         INSERT INTO import_rows (import_id, part, outside_id, record_json, record_hash, troubles_json, verdict, sort, round, our_id)
+         VALUES ('imp_00000000010000000000000000', 'people', '7', '{}', '', '[]', 'same', '', 1, 'per_00000000090000000000000000');",
+    );
+    office.turns_all_on();
+    let mail = Mailbox::default();
+    office.writes_what_is_due(&mail);
+    assert_eq!(arrived(&mail).len(), 0);
+}
+
 #[test]
 fn an_address_that_does_not_work_gets_nothing() {
     let office = studio();
@@ -332,7 +432,7 @@ fn one_tap_ends_only_the_emails_that_ask_someone_back() {
     let ask = office.studio.ask(&Actor::Visitor);
     assert!(execute::<PauseWeMissYou>(&office.studio.store, &ask, sent).is_ok());
     let eve = office.consents(EVE);
-    assert!(eve.no_we_miss_you);
+    assert_eq!(eve.no_we_miss_you, Some(true));
     assert_eq!(eve.marketing_email, ConsentState::Granted);
 }
 

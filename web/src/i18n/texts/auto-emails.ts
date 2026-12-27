@@ -46,7 +46,7 @@ export const autoEmailsPage = both(
     needsYes: 'It goes only to clients who agreed to news and offers by email.',
     needsNoNo: 'It goes to every client who has not said no to news by email.',
     reach: (people: number, emails: number) =>
-      `In the last 30 days it would have been for ${people} ${people === 1 ? 'client' : 'clients'}, and ${emails} of them would have got it.`,
+      `In the last 30 days it would have been for about ${people} ${people === 1 ? 'client' : 'clients'}. Of them would have got it: about ${emails}.`,
     link: 'Link to where people write reviews',
     linkHint:
       'It starts with https://. Ask everyone in the same way, and give nothing for a review.',
@@ -102,7 +102,7 @@ export const autoEmailsPage = both(
     range: (least, most) => `De ${least} a ${most}.`,
     isOn: 'Encendido',
     isOff: 'Apagado',
-    sent: (count) => `${count} enviados en 30 días`,
+    sent: (count) => `Enviados en 30 días: ${count}`,
     look: 'Verlo',
     turnOn: 'Encenderlo',
     turnOff: 'Apagarlo',
@@ -113,7 +113,7 @@ export const autoEmailsPage = both(
     needsYes: 'Solo les llega a clientes que aceptaron novedades y ofertas por correo.',
     needsNoNo: 'Les llega a todos los clientes que no dijeron que no a las novedades por correo.',
     reach: (people, emails) =>
-      `En los últimos 30 días habría sido para ${people} ${people === 1 ? 'cliente' : 'clientes'}, y ${emails} lo habrían recibido.`,
+      `En los últimos 30 días habría sido para unos ${people} clientes. De ellos lo habrían recibido: unos ${emails}.`,
     link: 'Enlace a donde se escriben las reseñas',
     linkHint: 'Empieza con https://. Pídeselo a todos de la misma manera y no des nada a cambio.',
     needsLink: 'Le falta el enlace a donde se escriben las reseñas. Cámbialo para ponerlo.',
