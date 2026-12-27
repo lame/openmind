@@ -221,7 +221,7 @@ pub const ALL: &[Migration] = &[
     },
     Migration {
         name: "try_outs",
-        sql: include_str!("../migrations/0125_try_outs.sql"),
+        sql: include_str!("../migrations/0130_try_outs.sql"),
     },
 ];
 
