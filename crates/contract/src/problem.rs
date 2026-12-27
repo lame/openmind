@@ -115,6 +115,8 @@ pub enum ProblemCode {
     /// Someone else took that time, or it is not free. `closest` has up to three that are, with a
     /// space between them.
     TimeTaken,
+    /// Someone else has said yes to this class already.
+    SomeoneSaidYes,
     /// This time can only be asked for.
     AskFirst,
     /// It is cancelled or over.
@@ -172,6 +174,10 @@ pub enum ProblemCode {
     Unavailable,
     /// Another service that this needs did not answer as it should.
     ServiceUnavailable,
+    /// The person said yes, but took out the rights that the app needs.
+    RightsNotGiven,
+    /// No app is registered with that provider for this instance.
+    AppNotRegistered,
 }
 
 impl ProblemCode {
@@ -194,6 +200,7 @@ impl ProblemCode {
             Self::KeyUsedBefore
             | Self::ChangedMeanwhile
             | Self::TimeTaken
+            | Self::SomeoneSaidYes
             | Self::AskFirst
             | Self::AlreadySetUp
             | Self::ShownOnce
@@ -224,6 +231,8 @@ impl ProblemCode {
             | Self::CodeGivesNothing
             | Self::DiscountNotForThis
             | Self::GiftCardOver
+            | Self::RightsNotGiven
+            | Self::AppNotRegistered
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::DoesNotFit

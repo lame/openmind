@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{Account, BalancedEntry, Check, CheckedPart, EntryKind, Line};
 use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
+use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::books::{
@@ -266,6 +267,14 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn set_state(&self, merchant: &Id<Merchant>, state: MerchantState) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE merchants SET state = ? WHERE merchant_id = ?",
+            &[word(&state)?, merchant.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn closed_through(&self, merchant: &Id<Merchant>) -> Result<Option<Date>, DbFault> {
         let found = self.0.rows(
             "SELECT max(through_on) AS through_on FROM book_closings WHERE merchant_id = ?",
@@ -350,6 +359,21 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
             |row| head(row, source, entry.clone()),
         )?;
         Ok(first(found).map(|(row, standing)| LastEntry { row, standing }))
+    }
+
+    fn has_entries(
+        &self,
+        merchant: &Id<Merchant>,
+        from: Date,
+        until: Date,
+    ) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM journal_entries
+             WHERE merchant_id = ? AND on_day >= ? AND on_day <= ? LIMIT 1",
+            &[merchant.as_str().into(), day(from), day(until)],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
     }
 
     fn totals(

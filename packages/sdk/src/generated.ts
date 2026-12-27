@@ -320,6 +320,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/flags/seen": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * What a flag gave was seen
+         * @description Counts a visitor once in the test that came with the value of the flag, when it was on their screen. Say it again after they sign in, so that what they buy counts too.
+         */
+        readonly post: operations["note_flag_seen"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/shown": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * How often a page showed its flags
+         * @description Counts which variations a page showed, when the visitor leaves it. Nothing about the visitor is kept. The same request again counts again, so send it once. It decides nothing: it only tells the studio which flags are still in use.
+         */
+        readonly post: operations["note_flags_shown"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/track": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Something happened that a test counts
+         * @description Tells the running tests what a visitor did after they saw what a flag gave. It counts for each test that has a metric with this event. `order-paid` and `class-booked` come from Openmind itself.
+         */
+        readonly post: operations["track_flag_event"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/instructors": {
         readonly parameters: {
             readonly query?: never;
@@ -1405,6 +1465,8 @@ export interface components {
             readonly verifier: string;
         };
         readonly FlagValue: {
+            /** @description The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen. */
+            readonly flag_test_id?: string | null;
             readonly value: unknown;
             readonly variation: string;
         };
@@ -1642,6 +1704,36 @@ export interface components {
             readonly medium: string;
             /** @description `utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it. */
             readonly source: string;
+        };
+        /** @description A visitor had on their screen what the flag gave them. */
+        readonly NoteFlagSeen: {
+            /** @description As it came with the value of the flag. */
+            readonly flag_test_id: string;
+            readonly variation: string;
+            /**
+             * @description The same random id as the flag was asked with. Not needed for someone who is signed in,
+             *     where the flag draws by person.
+             * @default null
+             */
+            readonly visitor?: string | null;
+            /**
+             * @description What the flag was asked with. Only what the test wants to know is kept.
+             * @default null
+             */
+            readonly who?: components["schemas"]["Who"] | null;
+        };
+        /** @description How often the page showed each variation of each flag since it last said so. */
+        readonly NoteFlagsShown: {
+            readonly environment: components["schemas"]["Environment"];
+            /**
+             * @description By the key of the flag, and then of the variation. Up to 50 flags, and
+             *     100 variations of all of them together.
+             */
+            readonly shown: {
+                readonly [key: string]: {
+                    readonly [key: string]: number;
+                };
+            };
         };
         readonly NoteGoalReached: {
             readonly goal: components["schemas"]["ExperimentGoal"];
@@ -1903,7 +1995,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -2401,6 +2493,33 @@ export interface components {
         readonly TaxMode: "none" | "exclusive" | "inclusive";
         /** @description How money comes in. */
         readonly Tender: ("card" | "cash" | "check" | "gift_card" | "credit") | "bank" | "external";
+        readonly TrackFlagEvent: {
+            /**
+             * Format: int64
+             * @description A whole number for metrics that add up amounts: money in cents, time in milliseconds.
+             * @default null
+             */
+            readonly amount?: number | null;
+            /** @description Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`. */
+            readonly event: string;
+            /**
+             * @description A random id that the page makes for each event. The same one again counts nothing, so a
+             *     request that got no answer can be sent once more.
+             */
+            readonly event_id: string;
+            /** @default null */
+            readonly visitor?: string | null;
+        };
+        /** @description What is known of one thing: a visitor, a person, a device, a studio. */
+        readonly Traits: {
+            /**
+             * @description Empty where it is not known, such as for a visitor who did not agree to an id.
+             * @default
+             */
+            readonly key?: string;
+        } & {
+            readonly [key: string]: unknown;
+        };
         readonly UpdateMe: {
             /** @description May be empty. */
             readonly family_name: string;
@@ -2480,6 +2599,10 @@ export interface components {
             readonly starts_at: string;
             /** @description Such as `09:30`. */
             readonly time: string;
+        };
+        /** @description Everything known of the one who asks, by kind. Often only a visitor. */
+        readonly Who: {
+            readonly [key: string]: components["schemas"]["Traits"];
         };
         /** @description Takes a request back, or says no to what the studio offered. */
         readonly WithdrawRequest: {
@@ -3121,6 +3244,140 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["FlagValues"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_flag_seen: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "flag_test_id": "fts_00000000010000000000000000",
+                 *       "variation": "on",
+                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a",
+                 *       "who": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteFlagSeen"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_flags_shown: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "environment": "live",
+                 *       "shown": {
+                 *         "new-heading": {
+                 *           "on": 1
+                 *         }
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NoteFlagsShown"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly track_flag_event: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "amount": null,
+                 *       "event": "trial-form-sent",
+                 *       "event_id": "0b9d7c1e-5a34-4f0e-8d21-6c7b8a9f0e1d",
+                 *       "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TrackFlagEvent"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

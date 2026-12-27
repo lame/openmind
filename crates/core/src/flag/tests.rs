@@ -292,6 +292,20 @@ fn holding_a_change_moves_nobody_and_going_back_moves_all() {
         ..after(FlagStep::Hold { rule_id: None })
     };
     assert_eq!(later.count("new"), studio.count("new"));
+    let share = |studio: &Studio, hours: i64| {
+        let Serve::Gradual(gradual) = &studio.flags["heading"].otherwise else {
+            panic!("no longer gradual");
+        };
+        gradual.share_at(studio.now + SignedDuration::from_hours(hours))
+    };
+    let go_on = [FlagStep::GoOn { rule_id: None }];
+    let goes_on = apply(&later.flags["heading"], &go_on, later.now).unwrap();
+    let mut on = Studio::new(&json!({}));
+    on.flags.insert("heading".to_owned(), goes_on);
+    on.now = later.now;
+    for hours in 0..60 {
+        assert_eq!(share(&on, hours), share(&studio, hours), "{hours}");
+    }
     let back = after(FlagStep::GoBack { rule_id: None });
     assert_eq!(back.count("new"), 0);
     let not_gradual = &back.flags["heading"];
@@ -550,4 +564,33 @@ fn a_new_flag_is_off_and_a_finished_one_says_so() {
     let done = now + SignedDuration::from_hours(2);
     assert_eq!(change.same_for_all(done), Some("new"));
     assert_eq!(change.names(), ["old", "old", "new"]);
+}
+
+#[test]
+fn a_group_is_never_one_person() {
+    let by = |attribute: &str| By {
+        attribute: Some(attribute.to_owned()),
+        ..By::default()
+    };
+    for names in [
+        "key",
+        "Email",
+        "user_email",
+        "userEmail",
+        "full-name",
+        "/email",
+        "id",
+    ] {
+        assert!(by(names).names_someone(), "{names}");
+    }
+    assert!(By::default().names_someone());
+    for says in ["country", "level", "has_pass", "video"] {
+        assert!(!by(says).names_someone(), "{says}");
+    }
+    let who: Who = serde_json::from_value(json!({ "visitor": {
+        "key": "x", "from": "ana@example.com", "call": "+1 555 010 0199", "country": "US",
+    }}))
+    .unwrap();
+    let said = ["from", "call", "country"].map(|name| who.says(&by(name)));
+    assert_eq!(said, [None, None, Some("US".to_owned())]);
 }

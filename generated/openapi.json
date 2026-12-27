@@ -402,6 +402,20 @@
         ],
         "type": "object"
       },
+      "AmountOf": {
+        "oneOf": [
+          {
+            "const": "total",
+            "description": "All of one visitor added up.",
+            "type": "string"
+          },
+          {
+            "const": "average",
+            "description": "The average of one visitor.",
+            "type": "string"
+          }
+        ]
+      },
       "Answer": {
         "oneOf": [
           {
@@ -491,6 +505,36 @@
         ],
         "type": "object"
       },
+      "AnswerSubstitute": {
+        "additionalProperties": false,
+        "description": "Says yes or no for the person who asks. The first yes counts.",
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "As it was read, so nobody says yes to a time they did not see.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "yes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "studio_id",
+          "substitution_id",
+          "yes",
+          "version"
+        ],
+        "type": "object"
+      },
       "Answers": {
         "additionalProperties": {
           "$ref": "#/components/schemas/Answer"
@@ -558,6 +602,58 @@
           "newest"
         ],
         "type": "object"
+      },
+      "AppInfo": {
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/LinkedApp"
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing if it is not connected."
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/AppProvider"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "registered": {
+            "description": "Whether an app is registered with the provider for this instance. Nobody can connect before.",
+            "type": "boolean"
+          },
+          "takes_key": {
+            "description": "Whether a person can paste a key of their account instead. Then nothing has to be registered.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "app",
+          "name",
+          "provider",
+          "provider_name",
+          "registered",
+          "takes_key"
+        ],
+        "type": "object"
+      },
+      "AppProvider": {
+        "description": "Where a person says yes. One visit is enough for all apps of one provider.",
+        "enum": [
+          "google",
+          "mailchimp"
+        ],
+        "type": "string"
       },
       "ApplyChanges": {
         "additionalProperties": false,
@@ -1012,6 +1108,31 @@
         "required": [
           "post_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "AskForSubstitute": {
+        "additionalProperties": false,
+        "description": "Asks everyone who can give this class, and is free then, to take it over. Whoever was to give it\nstays in the schedule until someone does.",
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "Everyone who is asked can read it.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "session_id"
         ],
         "type": "object"
       },
@@ -3240,6 +3361,30 @@
         ],
         "type": "object"
       },
+      "ChangeFlagTest": {
+        "additionalProperties": false,
+        "description": "Only before the start.",
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FlagTestPlan"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeForm": {
         "additionalProperties": false,
         "description": "Replaces the name and the draft. What is published stays as it is until the draft is.",
@@ -3440,6 +3585,39 @@
           "media_id",
           "title",
           "people",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeMetric": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "is_archived": {
+            "description": "Not to be used for new tests any more. Those that run go on with it.",
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "is_archived",
           "version"
         ],
         "type": "object"
@@ -4827,6 +5005,26 @@
         ],
         "type": "object"
       },
+      "Colleague": {
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name"
+        ],
+        "type": "object"
+      },
       "CommentOnTask": {
         "additionalProperties": false,
         "properties": {
@@ -4895,6 +5093,28 @@
         ],
         "type": "object"
       },
+      "Compared": {
+        "properties": {
+          "measure": {
+            "$ref": "#/components/schemas/Measure"
+          },
+          "ours": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "theirs": {
+            "description": "By the files of the old system, without what is over.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "measure",
+          "theirs",
+          "ours"
+        ],
+        "type": "object"
+      },
       "ConfirmAuthenticator": {
         "additionalProperties": false,
         "properties": {
@@ -4929,6 +5149,129 @@
           "merchant_id",
           "secret_key",
           "public_key"
+        ],
+        "type": "object"
+      },
+      "ConnectWithKey": {
+        "additionalProperties": false,
+        "description": "Connects an app with a key that the person made in their account there.",
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/LinkedApp"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "key"
+        ],
+        "type": "object"
+      },
+      "Connected": {
+        "properties": {
+          "apps": {
+            "description": "Those that work now. It can be fewer than were asked for, if the person took rights out.",
+            "items": {
+              "$ref": "#/components/schemas/LinkedApp"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "type": "object"
+      },
+      "ConnectionInfo": {
+        "properties": {
+          "account": {
+            "description": "What the account is known by there, such as an address.",
+            "type": "string"
+          },
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "last_ok_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newer_version": {
+            "description": "We can do more with this app than when it was connected. To connect again brings it.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LinkState"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkTrouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last try did not work. Missing if it did."
+          }
+        },
+        "required": [
+          "connection_id",
+          "account",
+          "state",
+          "newer_version"
+        ],
+        "type": "object"
+      },
+      "ConnectionStarted": {
+        "properties": {
+          "address": {
+            "description": "Where to send the person.",
+            "type": "string"
+          },
+          "browser_secret": {
+            "description": "To keep in this browser until the person comes back. So nobody can be made to connect an\naccount that is not theirs.",
+            "type": "string"
+          },
+          "challenge_id": {
+            "description": "The provider sends the same text back as `state`.",
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "address",
+          "browser_secret"
+        ],
+        "type": "object"
+      },
+      "Connections": {
+        "properties": {
+          "is_test": {
+            "description": "This is a deployment for tests. It still writes in the account that is connected here.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Every app there could be.",
+            "items": {
+              "$ref": "#/components/schemas/AppInfo"
+            },
+            "type": "array"
+          },
+          "return_address": {
+            "description": "To enter at a provider as the place where people come back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "is_test",
+          "items",
+          "return_address"
         ],
         "type": "object"
       },
@@ -5050,6 +5393,56 @@
             "type": "object"
           }
         ]
+      },
+      "Correction": {
+        "description": "Many comparisons find something by chance sooner or later. How that is made up for. It does not\ntouch `chances`.",
+        "oneOf": [
+          {
+            "enum": [
+              "none"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "bonferroni",
+            "description": "Hardly any wrong answer among all comparisons.",
+            "type": "string"
+          },
+          {
+            "const": "benjamini_hochberg",
+            "description": "Only a small part of the answers is wrong. Finds more.",
+            "type": "string"
+          }
+        ]
+      },
+      "Count": {
+        "description": "How many of a part have a verdict.",
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          },
+          "rows": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "troubled": {
+            "description": "How many of them have something that a person should look at.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "part",
+          "verdict",
+          "rows",
+          "troubled"
+        ],
+        "type": "object"
       },
       "CountCash": {
         "additionalProperties": false,
@@ -5719,6 +6112,36 @@
         ],
         "type": "object"
       },
+      "CreateFlagTest": {
+        "additionalProperties": false,
+        "description": "A test counts what comes of a split or of a gradual change that the flag already has.",
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "key": {
+            "description": "Of the flag.",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FlagTestPlan"
+          },
+          "rule_id": {
+            "default": null,
+            "description": "The rule whose split or gradual change is tested. Without it, that of everyone else.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "environment",
+          "plan"
+        ],
+        "type": "object"
+      },
       "CreateFlagTrigger": {
         "additionalProperties": false,
         "description": "Makes an address that turns a flag on or off when another service calls it.",
@@ -5857,6 +6280,34 @@
           "name",
           "first_day",
           "last_day"
+        ],
+        "type": "object"
+      },
+      "CreateMetric": {
+        "additionalProperties": false,
+        "description": "What tests are judged by. How it counts never changes, so make another one for that.",
+        "properties": {
+          "description": {
+            "default": "",
+            "type": "string"
+          },
+          "key": {
+            "description": "Such as `trial-booked`. Small letters, digits and dashes. It never changes.",
+            "type": "string"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/MetricMeasure"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "measure"
         ],
         "type": "object"
       },
@@ -6530,6 +6981,37 @@
         ],
         "type": "object"
       },
+      "CutOver": {
+        "additionalProperties": false,
+        "description": "The studio changes over: from now on it runs here. It cannot be undone.",
+        "properties": {
+          "autopay_off_on": {
+            "default": null,
+            "description": "Since when the old system charges nobody. Needed when there are memberships.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "note": {
+            "default": null,
+            "description": "Why what differs or did not come over may stay so. Needed when there is any.",
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
       "Day": {
         "enum": [
           "monday",
@@ -6539,6 +7021,14 @@
           "friday",
           "saturday",
           "sunday"
+        ],
+        "type": "string"
+      },
+      "DayOrder": {
+        "description": "What comes first in a day of three numbers.",
+        "enum": [
+          "month_first",
+          "day_first"
         ],
         "type": "string"
       },
@@ -6566,6 +7056,95 @@
           "version"
         ],
         "type": "object"
+      },
+      "DecideImportNames": {
+        "additionalProperties": false,
+        "description": "Says what names of the old system stand for here.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/DecidedName"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "import_id",
+          "names"
+        ],
+        "type": "object"
+      },
+      "DecideSubstitute": {
+        "additionalProperties": false,
+        "description": "Agrees to whoever said yes, or goes on looking without them.",
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "As it was read, so nobody agrees to another person than the one they saw.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "substitution_id",
+          "accept",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DecidedName": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/NameDecision"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NameKind"
+          },
+          "our_id": {
+            "default": null,
+            "description": "Which one of ours, if it is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plain": {
+            "description": "As the import wrote it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "plain",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "DecimalSign": {
+        "enum": [
+          "point",
+          "comma"
+        ],
+        "type": "string"
       },
       "Delivery": {
         "description": "Where people take part.",
@@ -6690,6 +7269,19 @@
           "mixed"
         ],
         "type": "string"
+      },
+      "DisconnectApp": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "pattern": "^con_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection_id"
+        ],
+        "type": "object"
       },
       "DisconnectCardAccount": {
         "additionalProperties": false,
@@ -7587,6 +8179,97 @@
         ],
         "type": "object"
       },
+      "Field": {
+        "description": "What a column can hold.",
+        "oneOf": [
+          {
+            "enum": [
+              "given_name",
+              "family_name",
+              "email",
+              "phone",
+              "born_on",
+              "tags",
+              "last_visit_on",
+              "pass_id",
+              "visits_left",
+              "visits_total",
+              "bought_on",
+              "starts_on",
+              "expires_on",
+              "membership_id",
+              "next_bill_on",
+              "committed_until",
+              "ends_on",
+              "membership_state",
+              "frozen_until",
+              "amount",
+              "gift_code",
+              "session_id",
+              "service",
+              "staff",
+              "day",
+              "time",
+              "end_time",
+              "minutes",
+              "capacity",
+              "room",
+              "booking_id",
+              "booking_state",
+              "sale_id",
+              "description",
+              "paid_with",
+              "total"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "person_id",
+            "description": "The number or code that the other system knows a client by.",
+            "type": "string"
+          },
+          {
+            "const": "full_name",
+            "description": "Both names in one column.",
+            "type": "string"
+          },
+          {
+            "const": "marketing",
+            "description": "Whether they agreed to get news.",
+            "type": "string"
+          },
+          {
+            "const": "product",
+            "description": "What the pass or membership is called.",
+            "type": "string"
+          },
+          {
+            "const": "price",
+            "description": "What was paid for it.",
+            "type": "string"
+          },
+          {
+            "const": "value_left",
+            "description": "The money that is still to be earned.",
+            "type": "string"
+          },
+          {
+            "const": "billed_every",
+            "description": "How often it is billed.",
+            "type": "string"
+          },
+          {
+            "const": "waitlist_place",
+            "description": "Their place in line.",
+            "type": "string"
+          },
+          {
+            "const": "card_customer",
+            "description": "The client at Stripe, such as `cus_1`.",
+            "type": "string"
+          }
+        ]
+      },
       "FieldCode": {
         "oneOf": [
           {
@@ -7681,6 +8364,28 @@
           "by_guardian",
           "on_paper",
           "signed_at"
+        ],
+        "type": "object"
+      },
+      "FinishConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "browser_secret": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "code": {
+            "description": "What the provider gave the person to bring back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "browser_secret",
+          "code"
         ],
         "type": "object"
       },
@@ -8556,6 +9261,27 @@
           },
           {
             "additionalProperties": false,
+            "description": "Lets a gradual change that was held go on from the share it has.",
+            "properties": {
+              "rule_id": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "go_on",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
             "description": "Everything at once, such as what it was before or what it is in the other environment.",
             "properties": {
               "setting": {
@@ -8573,6 +9299,331 @@
             "type": "object"
           }
         ]
+      },
+      "FlagTestCreated": {
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag_test_id"
+        ],
+        "type": "object"
+      },
+      "FlagTestFound": {
+        "description": "What a test found so far, or in the end.",
+        "properties": {
+          "days": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "groups": {
+            "default": [],
+            "description": "The 20 largest groups of each of `groups_by`, of 10 visitors or more. The correction for many\ncomparisons counts all of them together. Still, take them for ideas and not for proof.",
+            "items": {
+              "$ref": "#/components/schemas/GroupFound"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricFound"
+            },
+            "type": "array"
+          },
+          "says": {
+            "$ref": "#/components/schemas/Says"
+          },
+          "seen": {
+            "description": "How many saw each variation, in the order of `compared`.",
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "shares_fit": {
+            "description": "How likely chance alone ever makes these numbers as uneven as they are.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "says",
+          "seen",
+          "shares_fit",
+          "days",
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "FlagTestInfo": {
+        "properties": {
+          "compared": {
+            "description": "The variations that are compared, with their shares. Empty before the start.",
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "type": "array"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/FlagTestPlan"
+          },
+          "rule_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/FlagTestState"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why_ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhyEnded"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worse_metric": {
+            "description": "The metric that got worse.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "key",
+          "environment",
+          "plan",
+          "state",
+          "compared",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FlagTestPlan": {
+        "additionalProperties": false,
+        "description": "Everything about a test that a person decides.",
+        "properties": {
+          "days": {
+            "description": "How long it must run before `chances` and `fixed` say anything. Two full weeks are usual.",
+            "format": "uint16",
+            "maximum": 92,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "groups_by": {
+            "default": [],
+            "description": "Up to 3 things to know of each visitor, such as `country` of a `visitor` or `level` of a\n`person`, as it was at the first view. The result then also says what each group did. Never\nanything that names someone, and nothing inside another attribute.",
+            "items": {
+              "$ref": "#/components/schemas/By"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "hypothesis": {
+            "default": "",
+            "description": "What we expect, and why. Write it down before the start.",
+            "type": "string"
+          },
+          "judging": {
+            "$ref": "#/components/schemas/Judging"
+          },
+          "metrics": {
+            "description": "The keys of 1 to 10 metrics. The first one decides, and the others must not get worse.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "present": {
+            "description": "The variation that is there today, which the others are compared with.",
+            "type": "string"
+          },
+          "visitors": {
+            "description": "How many visitors each variation needs before anything is said.",
+            "format": "uint32",
+            "maximum": 1000000,
+            "minimum": 20,
+            "type": "integer"
+          },
+          "when_worse": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhenWorse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Checked every few minutes while it runs, once there are enough visitors. Only for a gradual\nchange, where someone approved both what is there today and the new one."
+          }
+        },
+        "required": [
+          "name",
+          "present",
+          "metrics",
+          "judging",
+          "days",
+          "visitors"
+        ],
+        "type": "object"
+      },
+      "FlagTestResults": {
+        "properties": {
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlagTestFound"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing before the start."
+          },
+          "test": {
+            "$ref": "#/components/schemas/FlagTestInfo"
+          }
+        },
+        "required": [
+          "test"
+        ],
+        "type": "object"
+      },
+      "FlagTestState": {
+        "oneOf": [
+          {
+            "enum": [
+              "draft",
+              "running",
+              "ended"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "cancelled",
+            "description": "It never ran.",
+            "type": "string"
+          }
+        ]
+      },
+      "FlagTestVisitor": {
+        "description": "One visitor of a test, without a name. An amount or a day can still give someone away.",
+        "properties": {
+          "did": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "The number for each metric of the test they did something for.",
+            "type": "object"
+          },
+          "knows": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "seen_on": {
+            "description": "The day of the first view.",
+            "type": "string"
+          },
+          "variation": {
+            "type": "string"
+          },
+          "visitor": {
+            "description": "Another one for the same visitor in each test.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visitor",
+          "variation",
+          "seen_on",
+          "knows",
+          "did"
+        ],
+        "type": "object"
+      },
+      "FlagTestVisitors": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagTestVisitor"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "For the next page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagTests": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagTestInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "FlagTried": {
         "properties": {
@@ -8678,8 +9729,63 @@
         ],
         "type": "object"
       },
+      "FlagUse": {
+        "properties": {
+          "for_sites": {
+            "description": "Only pages can say it, so of a flag that no page may ask for nothing is ever counted.",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlagUseDay"
+            },
+            "type": "array"
+          },
+          "last_said_on": {
+            "description": "The last day on which any page said how often it showed any flag here. Missing if none ever\ndid. Then an empty list says nothing about this flag.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "for_sites",
+          "items"
+        ],
+        "type": "object"
+      },
+      "FlagUseDay": {
+        "properties": {
+          "on": {
+            "type": "string"
+          },
+          "times": {
+            "description": "As pages say, so about right.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "variation",
+          "times"
+        ],
+        "type": "object"
+      },
       "FlagValue": {
         "properties": {
+          "flag_test_id": {
+            "description": "The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen.",
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "value": true,
           "variation": {
             "type": "string"
@@ -9746,6 +10852,41 @@
           }
         ]
       },
+      "GroupFound": {
+        "description": "The visitors who have something in common.",
+        "properties": {
+          "by": {
+            "description": "The kind and the attribute, such as `visitor.country`.",
+            "type": "string"
+          },
+          "group": {
+            "description": "What they have there, such as `US`.",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricFound"
+            },
+            "type": "array"
+          },
+          "seen": {
+            "description": "In the order of `compared`.",
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "group",
+          "seen",
+          "metrics"
+        ],
+        "type": "object"
+      },
       "Guardianship": {
         "properties": {
           "can_book": {
@@ -9989,6 +11130,491 @@
         ],
         "type": "object"
       },
+      "ImportBusy": {
+        "description": "What the import does now, in the background.",
+        "enum": [
+          "reading",
+          "checking",
+          "applying",
+          "switching",
+          "undoing"
+        ],
+        "type": "string"
+      },
+      "ImportChoice": {
+        "description": "One of ours that a name of the old system can stand for.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/NameKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "our_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "our_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ImportField": {
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/Field"
+          },
+          "wanted": {
+            "$ref": "#/components/schemas/Wanted"
+          }
+        },
+        "required": [
+          "field",
+          "wanted"
+        ],
+        "type": "object"
+      },
+      "ImportFileInfo": {
+        "properties": {
+          "complete": {
+            "description": "Whether all of it is here.",
+            "type": "boolean"
+          },
+          "file_id": {
+            "pattern": "^fil_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "fits": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "description": "The columns that would fit, for each thing that it could be about. Some that are needed may lack.",
+            "type": "object"
+          },
+          "headers": {
+            "description": "The names of its columns.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As a person confirmed it."
+          },
+          "likely": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it seems to be about."
+          },
+          "name": {
+            "type": "string"
+          },
+          "read": {
+            "description": "Whether it was read.",
+            "type": "boolean"
+          },
+          "rows_read": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sample": {
+            "description": "Its first rows.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "file_id",
+          "name",
+          "rows_read",
+          "complete",
+          "read",
+          "headers",
+          "sample",
+          "fits"
+        ],
+        "type": "object"
+      },
+      "ImportFileStarted": {
+        "properties": {
+          "file_id": {
+            "pattern": "^fil_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "part_bytes": {
+            "description": "How long each part is, but for the last one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parts": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_id",
+          "part_bytes",
+          "parts"
+        ],
+        "type": "object"
+      },
+      "ImportInfo": {
+        "properties": {
+          "bills_wait": {
+            "description": "Whether the first bills of the memberships wait for a person.",
+            "type": "boolean"
+          },
+          "busy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportBusy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None`: it waits for a person."
+          },
+          "choices": {
+            "description": "What they can stand for here.",
+            "items": {
+              "$ref": "#/components/schemas/ImportChoice"
+            },
+            "type": "array"
+          },
+          "compared": {
+            "description": "What the old system says and what is here. Empty while it is busy.",
+            "items": {
+              "$ref": "#/components/schemas/Compared"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "description": "Empty while it is busy.",
+            "items": {
+              "$ref": "#/components/schemas/Count"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "What the amounts are in, such as `USD`.",
+            "type": "string"
+          },
+          "fault": {
+            "description": "Why the work stands still. It is tried again by itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ImportFileInfo"
+            },
+            "type": "array"
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "names": {
+            "description": "Those of the rows that were read.",
+            "items": {
+              "$ref": "#/components/schemas/ImportName"
+            },
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ImportSource"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "visits_taken_when_booked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "import_id",
+          "studio_id",
+          "source",
+          "state",
+          "visits_taken_when_booked",
+          "files",
+          "names",
+          "choices",
+          "counts",
+          "compared",
+          "currency",
+          "bills_wait"
+        ],
+        "type": "object"
+      },
+      "ImportName": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/NameDecision"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NameKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "our_id": {
+            "description": "Which one of ours it is, or seems to be while it is open.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plain": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "plain",
+          "name",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "ImportPart": {
+        "description": "What a file can be about. In this order they are brought over, because each needs those before.",
+        "oneOf": [
+          {
+            "enum": [
+              "people",
+              "credit",
+              "gift_cards",
+              "passes",
+              "memberships",
+              "sessions",
+              "bookings",
+              "past_visits",
+              "past_sales",
+              "saved_cards"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "appointments",
+            "description": "Private sessions to come: the time and the client in one row.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImportRowInfo": {
+        "properties": {
+          "outside_id": {
+            "description": "What the other system calls it.",
+            "type": "string"
+          },
+          "said": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What it says, by field.",
+            "type": "object"
+          },
+          "troubles": {
+            "items": {
+              "$ref": "#/components/schemas/Trouble"
+            },
+            "type": "array"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "outside_id",
+          "verdict",
+          "said",
+          "troubles"
+        ],
+        "type": "object"
+      },
+      "ImportRows": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowInfo"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ImportSource": {
+        "description": "The system that a studio leaves.",
+        "oneOf": [
+          {
+            "enum": [
+              "mindbody",
+              "arketa"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "csv",
+            "description": "Any other, by our own templates.",
+            "type": "string"
+          },
+          {
+            "const": "openmind",
+            "description": "Another instance of Openmind.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImportStarted": {
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
+      "ImportState": {
+        "oneOf": [
+          {
+            "enum": [
+              "undone"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "Nothing of it is in the studio's own data.",
+            "type": "string"
+          },
+          {
+            "const": "applied",
+            "description": "It is, and the old system still runs the studio.",
+            "type": "string"
+          },
+          {
+            "const": "moved",
+            "description": "The studio runs on Openmind.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImportTemplate": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/ImportField"
+            },
+            "type": "array"
+          },
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          }
+        },
+        "required": [
+          "part",
+          "fields"
+        ],
+        "type": "object"
+      },
+      "ImportView": {
+        "properties": {
+          "import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "templates": {
+            "description": "What a file about each thing can say. The names are those of our own templates.",
+            "items": {
+              "$ref": "#/components/schemas/ImportTemplate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates"
+        ],
+        "type": "object"
+      },
+      "ImportWork": {
+        "oneOf": [
+          {
+            "const": "read",
+            "description": "Reads the new files and finds out what will become of each row. Changes nothing yet. A file\nabout something replaces all that earlier files said about it.",
+            "type": "string"
+          },
+          {
+            "const": "apply",
+            "description": "Brings over what was read. Nobody is charged or told anything.",
+            "type": "string"
+          },
+          {
+            "const": "undo",
+            "description": "Removes all that the import made.",
+            "type": "string"
+          },
+          {
+            "const": "start_billing",
+            "description": "After the move: lets the first bills of the memberships go out.",
+            "type": "string"
+          }
+        ]
+      },
       "Income": {
         "description": "What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What\nwas paid from a gift card or with credit came in before, so it does not count again.",
         "properties": {
@@ -10114,6 +11740,35 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "Judging": {
+        "additionalProperties": false,
+        "properties": {
+          "correction": {
+            "$ref": "#/components/schemas/Correction",
+            "default": "none"
+          },
+          "method": {
+            "$ref": "#/components/schemas/Method"
+          },
+          "sure_at_bps": {
+            "description": "How sure it must be, in hundredths of a percent. Usually 9,500.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uses_before": {
+            "default": false,
+            "description": "Makes up for what the same people did before they saw it, so that a difference shows with\nfewer of them (CUPED). Only for averages of `order-paid` and `class-booked`, and only\nof those who were signed in when they first saw it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "method",
+          "sure_at_bps"
         ],
         "type": "object"
       },
@@ -10340,6 +11995,33 @@
           }
         ]
       },
+      "Layout": {
+        "additionalProperties": false,
+        "description": "What a file is about, as a person confirmed it.",
+        "properties": {
+          "columns": {
+            "additionalProperties": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "Which column holds what, from 0.",
+            "type": "object"
+          },
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          },
+          "writing": {
+            "$ref": "#/components/schemas/Writing"
+          }
+        },
+        "required": [
+          "part",
+          "columns",
+          "writing"
+        ],
+        "type": "object"
+      },
       "LeaveCheckout": {
         "additionalProperties": false,
         "description": "Gives up the order, so that its form takes no money any more.",
@@ -10503,6 +12185,76 @@
             "type": "string"
           }
         ]
+      },
+      "LinkState": {
+        "oneOf": [
+          {
+            "enum": [
+              "working",
+              "removed"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "needs_sign_in",
+            "description": "The provider refuses our keys. A person has to connect again.",
+            "type": "string"
+          },
+          {
+            "const": "paused",
+            "description": "Someone removed there what we write in, so we stopped.",
+            "type": "string"
+          }
+        ]
+      },
+      "LinkTrouble": {
+        "description": "Why the last try did not work.",
+        "oneOf": [
+          {
+            "const": "not_reached",
+            "description": "It is down or busy. We try again.",
+            "type": "string"
+          },
+          {
+            "const": "signed_out",
+            "description": "The keys no longer work.",
+            "type": "string"
+          },
+          {
+            "const": "place_gone",
+            "description": "What we write in was removed there.",
+            "type": "string"
+          },
+          {
+            "const": "not_registered",
+            "description": "The app that is registered with the provider is no longer in the settings here.",
+            "type": "string"
+          },
+          {
+            "const": "turned_off_there",
+            "description": "The registered app may not use this interface. It has to be turned on at the provider.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "It said no, and we do not know why.",
+            "type": "string"
+          },
+          {
+            "const": "our_fault",
+            "description": "The fault is ours. The other apps go on.",
+            "type": "string"
+          }
+        ]
+      },
+      "LinkedApp": {
+        "description": "A new one is a line here, and what it is in [`LinkedApp::facts`].",
+        "enum": [
+          "google_calendar",
+          "mailchimp",
+          "google_drive"
+        ],
+        "type": "string"
       },
       "ListInSegment": {
         "additionalProperties": false,
@@ -10912,6 +12664,31 @@
         ],
         "type": "object"
       },
+      "Measure": {
+        "description": "Something that must be the same on both sides before the switch.",
+        "oneOf": [
+          {
+            "enum": [
+              "people",
+              "gift_cards",
+              "pass_visits",
+              "memberships",
+              "bookings"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "credit",
+            "description": "In cents.",
+            "type": "string"
+          },
+          {
+            "const": "next_bills",
+            "description": "The sum of the next bills.",
+            "type": "string"
+          }
+        ]
+      },
       "MediaInfo": {
         "properties": {
           "address": {
@@ -11273,6 +13050,233 @@
             "type": "string"
           }
         ]
+      },
+      "Method": {
+        "description": "How a test is judged.",
+        "oneOf": [
+          {
+            "const": "chances",
+            "description": "How likely each variation is to be better, after the planned days.",
+            "type": "string"
+          },
+          {
+            "const": "fixed",
+            "description": "Whether chance alone could explain the difference, once, after the planned days.",
+            "type": "string"
+          },
+          {
+            "const": "sequential",
+            "description": "The same, but right at any moment, so one may look every day and stop. It needs more\nvisitors for the same answer.",
+            "type": "string"
+          }
+        ]
+      },
+      "MetricCounting": {
+        "description": "What is counted of each visitor.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Whether it happened at all.",
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "type": {
+                "const": "happened",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "event"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "How many times it happened.",
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "type": {
+                "const": "how_often",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "event"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The numbers that came with it, such as money in cents or milliseconds.",
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "nothing_is_zero": {
+                "description": "Whether a visitor without the event counts as 0. Otherwise they are left out.",
+                "type": "boolean"
+              },
+              "of": {
+                "$ref": "#/components/schemas/AmountOf"
+              },
+              "percentile": {
+                "default": null,
+                "description": "Instead of the average of all visitors, the value that this part of them stays under,\nfrom 1 to 99. For how long something takes, 95 is usual.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "type": {
+                "const": "amount",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "event",
+              "of",
+              "nothing_is_zero"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether all of these happened, one after the other.",
+            "properties": {
+              "events": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "steps",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "events"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "MetricCreated": {
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "MetricFound": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "type": "array"
+          },
+          "versus": {
+            "items": {
+              "$ref": "#/components/schemas/Versus"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "readings",
+          "versus"
+        ],
+        "type": "object"
+      },
+      "MetricInfo": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "is_archived": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "measure": {
+            "$ref": "#/components/schemas/MetricMeasure"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "measure",
+          "is_archived",
+          "version"
+        ],
+        "type": "object"
+      },
+      "MetricMeasure": {
+        "additionalProperties": false,
+        "properties": {
+          "counting": {
+            "$ref": "#/components/schemas/MetricCounting"
+          },
+          "hours": {
+            "description": "How long after they first saw what is tested an event still counts.",
+            "format": "uint32",
+            "maximum": 2160,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "more_is_better": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counting",
+          "more_is_better",
+          "hours"
+        ],
+        "type": "object"
+      },
+      "Metrics": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MetricInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "Mismatch": {
         "properties": {
@@ -11710,6 +13714,55 @@
         ],
         "type": "object"
       },
+      "NameDecision": {
+        "description": "What a person decided about an outside name.",
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "Nobody looked at it yet.",
+            "type": "string"
+          },
+          {
+            "const": "ours",
+            "description": "It is one of ours.",
+            "type": "string"
+          },
+          {
+            "const": "create",
+            "description": "A new one is made for it.",
+            "type": "string"
+          },
+          {
+            "const": "leave_out",
+            "description": "Its rows are left out.",
+            "type": "string"
+          }
+        ]
+      },
+      "NameKind": {
+        "description": "What an outside name stands for here.",
+        "oneOf": [
+          {
+            "enum": [
+              "service",
+              "staff",
+              "room",
+              "membership"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "pass",
+            "description": "A pass of some visits.",
+            "type": "string"
+          },
+          {
+            "const": "appointment",
+            "description": "A kind of private session.",
+            "type": "string"
+          }
+        ]
+      },
       "NamedRole": {
         "properties": {
           "permissions": {
@@ -11880,6 +13933,71 @@
           "campaign",
           "source",
           "medium"
+        ],
+        "type": "object"
+      },
+      "NoteFlagSeen": {
+        "additionalProperties": false,
+        "description": "A visitor had on their screen what the flag gave them.",
+        "properties": {
+          "flag_test_id": {
+            "description": "As it came with the value of the flag.",
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "variation": {
+            "type": "string"
+          },
+          "visitor": {
+            "default": null,
+            "description": "The same random id as the flag was asked with. Not needed for someone who is signed in,\nwhere the flag draws by person.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "who": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Who"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What the flag was asked with. Only what the test wants to know is kept."
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "variation"
+        ],
+        "type": "object"
+      },
+      "NoteFlagsShown": {
+        "additionalProperties": false,
+        "description": "How often the page showed each variation of each flag since it last said so.",
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/Environment"
+          },
+          "shown": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "description": "By the key of the flag, and then of the variation. Up to 50 flags, and\n100 variations of all of them together.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "environment",
+          "shown"
         ],
         "type": "object"
       },
@@ -13530,6 +15648,65 @@
           "email",
           "password",
           "client"
+        ],
+        "type": "object"
+      },
+      "PastOutcome": {
+        "description": "How a visit of before the move ended.",
+        "oneOf": [
+          {
+            "enum": [
+              "attended",
+              "no_show",
+              "late_cancelled",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "The old system did not say.",
+            "type": "string"
+          }
+        ]
+      },
+      "PastVisit": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "instructor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/PastOutcome"
+          },
+          "service": {
+            "description": "What the old system called the class.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "service",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "PastVisits": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PastVisit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -15284,6 +17461,11 @@
             "type": "string"
           },
           {
+            "const": "someone_said_yes",
+            "description": "Someone else has said yes to this class already.",
+            "type": "string"
+          },
+          {
             "const": "ask_first",
             "description": "This time can only be asked for.",
             "type": "string"
@@ -15421,6 +17603,16 @@
           {
             "const": "service_unavailable",
             "description": "Another service that this needs did not answer as it should.",
+            "type": "string"
+          },
+          {
+            "const": "rights_not_given",
+            "description": "The person said yes, but took out the rights that the app needs.",
+            "type": "string"
+          },
+          {
+            "const": "app_not_registered",
+            "description": "No app is registered with that provider for this instance.",
             "type": "string"
           }
         ]
@@ -16317,6 +18509,43 @@
         },
         "required": [
           "key"
+        ],
+        "type": "object"
+      },
+      "Reading": {
+        "description": "One number of a variation: a part of the visitors, an average, or a percentile.",
+        "properties": {
+          "best_bps": {
+            "description": "How likely it is to be the best of all, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "counted": {
+            "description": "0 while there are too few to say anything of the value.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "value": {
+            "description": "Missing with fewer than two visitors, or too few for the percentile. With `uses_before`, what\nit would be if all variations had the same people.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variation",
+          "counted"
         ],
         "type": "object"
       },
@@ -17663,6 +19892,32 @@
         ],
         "type": "object"
       },
+      "RunImport": {
+        "additionalProperties": false,
+        "description": "The next piece of work of an import. It is done in the background.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "visits_taken_when_booked": {
+            "default": null,
+            "description": "Whether the old system takes a visit off a pass when a class is booked, and not when it is\nover. Leave it out to keep what was said before.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "work": {
+            "$ref": "#/components/schemas/ImportWork"
+          }
+        },
+        "required": [
+          "import_id",
+          "work"
+        ],
+        "type": "object"
+      },
       "RunState": {
         "oneOf": [
           {
@@ -17965,6 +20220,109 @@
           "cards"
         ],
         "type": "object"
+      },
+      "Says": {
+        "oneOf": [
+          {
+            "properties": {
+              "more_days_needed": {
+                "description": "Always 0 for `sequential`, which may be looked at any day.",
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "more_visitors_needed": {
+                "description": "Over all variations together.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "too_early",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "more_visitors_needed",
+              "more_days_needed"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The numbers of visitors are not as the shares say. Something counts wrong, so the rest means\nnothing.",
+            "properties": {
+              "type": {
+                "const": "shares_wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Better on the first measure, and worse on none.",
+            "properties": {
+              "type": {
+                "const": "better",
+                "type": "string"
+              },
+              "variation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "variation"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Better on the first measure, but worse on another one.",
+            "properties": {
+              "type": {
+                "const": "mixed",
+                "type": "string"
+              },
+              "variation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "variation"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Every other variation is worse than what is there today.",
+            "properties": {
+              "type": {
+                "const": "present_is_best",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "nothing_sure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Schedule": {
         "properties": {
@@ -18641,6 +20999,26 @@
           }
         ]
       },
+      "ServiceTeachers": {
+        "properties": {
+          "person_ids": {
+            "items": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "person_ids"
+        ],
+        "type": "object"
+      },
       "Services": {
         "properties": {
           "items": {
@@ -18941,6 +21319,31 @@
         ],
         "type": "object"
       },
+      "SetImportFile": {
+        "additionalProperties": false,
+        "description": "Says what a file is about and which column holds what, or takes the file away.",
+        "properties": {
+          "file_id": {
+            "pattern": "^fil_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without it, the file is taken away."
+          }
+        },
+        "required": [
+          "file_id"
+        ],
+        "type": "object"
+      },
       "SetInstructor": {
         "additionalProperties": false,
         "description": "Writes what clients see about someone who teaches.",
@@ -19213,6 +21616,29 @@
         ],
         "type": "object"
       },
+      "SetServiceTeachers": {
+        "additionalProperties": false,
+        "description": "Replaces the list. An empty one means every instructor.",
+        "properties": {
+          "person_ids": {
+            "items": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "person_ids"
+        ],
+        "type": "object"
+      },
       "SetSignInProvider": {
         "additionalProperties": false,
         "description": "Turns a service on, or changes our name and secret there.",
@@ -19231,6 +21657,29 @@
           "provider",
           "client_id",
           "secret"
+        ],
+        "type": "object"
+      },
+      "SetSubstituteRules": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/SubstitutePolicy"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "rules",
+          "version"
         ],
         "type": "object"
       },
@@ -20431,6 +22880,22 @@
         "description": "Asks someone who is signed in for their second factor again, before a serious step.",
         "type": "object"
       },
+      "StartConnection": {
+        "additionalProperties": false,
+        "description": "Begins to connect one or more apps of one provider.",
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/LinkedApp"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "apps"
+        ],
+        "type": "object"
+      },
       "StartEmailSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -20466,6 +22931,71 @@
         "required": [
           "experiment_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "StartFlagTest": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "version"
+        ],
+        "type": "object"
+      },
+      "StartImport": {
+        "additionalProperties": false,
+        "description": "Begins to bring a studio over. A merchant can do it once, before it is live.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ImportSource"
+          },
+          "studio_id": {
+            "description": "Where the classes of the old system are held. Its merchant gets the money.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "source"
+        ],
+        "type": "object"
+      },
+      "StartImportFile": {
+        "additionalProperties": false,
+        "description": "Begins to take in a CSV file. Its bytes follow in parts, one after the other.",
+        "properties": {
+          "bytes": {
+            "format": "uint32",
+            "maximum": 2000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id",
+          "name",
+          "bytes"
         ],
         "type": "object"
       },
@@ -20716,6 +23246,33 @@
         ],
         "type": "object"
       },
+      "StopFlagTest": {
+        "additionalProperties": false,
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "keep": {
+            "default": null,
+            "description": "Everyone whom the test was about gets this variation from now on. Without it, the flag stays\nas it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flag_test_id",
+          "version"
+        ],
+        "type": "object"
+      },
       "StopMarketing": {
         "additionalProperties": false,
         "properties": {
@@ -20726,6 +23283,25 @@
         },
         "required": [
           "token"
+        ],
+        "type": "object"
+      },
+      "StopSubstitute": {
+        "additionalProperties": false,
+        "description": "Nobody is looked for any more. Whoever was to give the class gives it.",
+        "properties": {
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "substitution_id"
         ],
         "type": "object"
       },
@@ -20857,6 +23433,208 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/StudioInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SubstituteAnswered": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SubstituteState",
+            "description": "`found`: it is theirs now. `waiting`: a manager has yet to agree."
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "SubstituteAsked": {
+        "properties": {
+          "asked": {
+            "description": "How many can give it and are free. With nobody, the managers hear of it at once.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "substitution_id",
+          "asked"
+        ],
+        "type": "object"
+      },
+      "SubstitutePolicy": {
+        "additionalProperties": false,
+        "description": "What a studio decides about it. Read from what is stored, so a field that is missing there has\nits usual value.",
+        "properties": {
+          "needs_approval": {
+            "default": false,
+            "description": "The first yes waits until a manager agrees.",
+            "type": "boolean"
+          },
+          "warn_hours": {
+            "default": 24,
+            "description": "How many hours before the start managers hear that nobody has said yes.",
+            "format": "uint16",
+            "maximum": 168,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SubstituteRules": {
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/SubstitutePolicy"
+          },
+          "version": {
+            "description": "To send with the next change. That of the studio.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rules",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SubstituteState": {
+        "oneOf": [
+          {
+            "const": "open",
+            "description": "Nobody has said yes yet.",
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "Someone said yes, and a manager has yet to agree.",
+            "type": "string"
+          },
+          {
+            "const": "found",
+            "description": "Someone else gives it.",
+            "type": "string"
+          },
+          {
+            "const": "over",
+            "description": "Nobody is looked for any more, or it was too late.",
+            "type": "string"
+          }
+        ]
+      },
+      "SubstitutionInfo": {
+        "properties": {
+          "can_answer": {
+            "description": "Whether the person who asks can say yes or no.",
+            "type": "boolean"
+          },
+          "can_decide": {
+            "description": "Whether they can agree to whoever said yes.",
+            "type": "boolean"
+          },
+          "can_stop": {
+            "type": "boolean"
+          },
+          "free": {
+            "description": "Those who can still say yes. Only for whoever may stop it.",
+            "items": {
+              "$ref": "#/components/schemas/Colleague"
+            },
+            "type": "array"
+          },
+          "instructor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Colleague"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who cannot give it. Missing when nobody was planned."
+          },
+          "note": {
+            "description": "An agent only sees that there is one.",
+            "type": "string"
+          },
+          "said_no": {
+            "description": "Those who said no, or whom a manager did not accept. Only for whoever may stop it.",
+            "items": {
+              "$ref": "#/components/schemas/Colleague"
+            },
+            "type": "array"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SubstituteState"
+          },
+          "substitution_id": {
+            "pattern": "^sub_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "taken_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Colleague"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who said yes, and waits for a manager."
+          },
+          "version": {
+            "description": "To send with an answer.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "substitution_id",
+          "session_id",
+          "service_id",
+          "when",
+          "note",
+          "state",
+          "free",
+          "said_no",
+          "can_answer",
+          "can_decide",
+          "can_stop",
+          "version"
+        ],
+        "type": "object"
+      },
+      "Substitutions": {
+        "description": "The classes that still need someone, the next one first. Whoever runs neither the schedule nor\nthe desk sees only what is theirs to give or to take over.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SubstitutionInfo"
             },
             "type": "array"
           }
@@ -21358,6 +24136,21 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/TaxRateInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Teachers": {
+        "description": "Who can give what. A service that is not here can be given by every instructor.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceTeachers"
             },
             "type": "array"
           }
@@ -21878,6 +24671,52 @@
           }
         ]
       },
+      "TrackFlagEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "default": null,
+            "description": "A whole number for metrics that add up amounts: money in cents, time in milliseconds.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "event": {
+            "description": "Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`.",
+            "type": "string"
+          },
+          "event_id": {
+            "description": "A random id that the page makes for each event. The same one again counts nothing, so a\nrequest that got no answer can be sent once more.",
+            "type": "string"
+          },
+          "visitor": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "event_id",
+          "event"
+        ],
+        "type": "object"
+      },
+      "Traits": {
+        "additionalProperties": true,
+        "description": "What is known of one thing: a visitor, a person, a device, a studio.",
+        "properties": {
+          "key": {
+            "default": "",
+            "description": "Empty where it is not known, such as for a visitor who did not agree to an id.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "TravelTimeSet": {
         "properties": {
           "not_free": {
@@ -21910,6 +24749,68 @@
           {
             "const": "equal",
             "description": "What came out is what went in.",
+            "type": "string"
+          }
+        ]
+      },
+      "Trouble": {
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/Field"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TroubleKind"
+          }
+        },
+        "required": [
+          "kind",
+          "field"
+        ],
+        "type": "object"
+      },
+      "TroubleKind": {
+        "description": "Why a row, or a part of it, cannot come over.",
+        "oneOf": [
+          {
+            "enum": [
+              "missing",
+              "unreadable"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "It names a person, class or pass that no file has.",
+            "type": "string"
+          },
+          {
+            "const": "conflict",
+            "description": "Two rows say different things about the same.",
+            "type": "string"
+          },
+          {
+            "const": "repeated",
+            "description": "The files have it twice, and not in the same words. The first one counts.",
+            "type": "string"
+          },
+          {
+            "const": "changed_here",
+            "description": "Staff changed it here too, so ours stays.",
+            "type": "string"
+          },
+          {
+            "const": "not_supported",
+            "description": "We have nothing like it.",
+            "type": "string"
+          },
+          {
+            "const": "assumed",
+            "description": "The old system does not say, so we chose. The report lists it.",
+            "type": "string"
+          },
+          {
+            "const": "owed",
+            "description": "Money is owed for it in the old system, so a person has to look at it.",
             "type": "string"
           }
         ]
@@ -22228,6 +25129,13 @@
         "description": "Closed, because a value that nothing reads would only look as if it did something. A new one is\na line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.",
         "oneOf": [
           {
+            "enum": [
+              "GOOGLE_APP_SECRET",
+              "MAILCHIMP_APP_SECRET"
+            ],
+            "type": "string"
+          },
+          {
             "const": "EMAIL_FROM",
             "description": "Where codes, bookings and receipts come from.",
             "type": "string"
@@ -22240,6 +25148,16 @@
           {
             "const": "RESEND_KEY",
             "description": "Opens the account at Resend that sends news and offers.",
+            "type": "string"
+          },
+          {
+            "const": "GOOGLE_APP_ID",
+            "description": "The app registered with Google, to connect apps of Google.",
+            "type": "string"
+          },
+          {
+            "const": "MAILCHIMP_APP_ID",
+            "description": "The app registered with Mailchimp. A pasted key works without.",
             "type": "string"
           }
         ]
@@ -22415,6 +25333,49 @@
         ],
         "type": "object"
       },
+      "Verdict": {
+        "description": "What will become of a row.",
+        "oneOf": [
+          {
+            "enum": [
+              "create",
+              "same",
+              "problem"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unchecked",
+            "description": "Not looked at since it was read.",
+            "type": "string"
+          },
+          {
+            "const": "link",
+            "description": "We have it already, such as a client who signed up here.",
+            "type": "string"
+          },
+          {
+            "const": "update",
+            "description": "Brought over before, and changed since.",
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "It was there at an earlier reading and is not any more.",
+            "type": "string"
+          },
+          {
+            "const": "left_out",
+            "description": "A person decided to leave it out.",
+            "type": "string"
+          },
+          {
+            "const": "over",
+            "description": "It is over or used up, so there is nothing to bring over.",
+            "type": "string"
+          }
+        ]
+      },
       "VersionChance": {
         "properties": {
           "best_bps": {
@@ -22556,6 +25517,67 @@
           "content",
           "seen",
           "goals"
+        ],
+        "type": "object"
+      },
+      "Versus": {
+        "description": "A variation against what is there today.",
+        "properties": {
+          "better_bps": {
+            "description": "How likely it is to be better, in hundredths of a percent.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "by_chance": {
+            "description": "How likely chance alone gives such a difference, after the correction. Not for `chances`.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "difference": {
+            "format": "double",
+            "type": "number"
+          },
+          "high": {
+            "format": "double",
+            "type": "number"
+          },
+          "is_better": {
+            "description": "Never with fewer visitors counted on one side than the test asks for. So with `is_worse`.",
+            "type": "boolean"
+          },
+          "is_worse": {
+            "type": "boolean"
+          },
+          "lift": {
+            "description": "The difference as a part of the value of today. Missing where that is 0.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "low": {
+            "description": "Between these two the true difference lies, as sure as was asked for.",
+            "format": "double",
+            "type": "number"
+          },
+          "variation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variation",
+          "difference",
+          "low",
+          "high",
+          "better_bps",
+          "is_better",
+          "is_worse"
         ],
         "type": "object"
       },
@@ -22739,6 +25761,23 @@
         ],
         "type": "object"
       },
+      "Wanted": {
+        "description": "Whether a file about something is of any use without a column.",
+        "oneOf": [
+          {
+            "enum": [
+              "needed",
+              "optional"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "one_of",
+            "description": "One of these is enough.",
+            "type": "string"
+          }
+        ]
+      },
       "Way": {
         "description": "How a client gets a time.",
         "oneOf": [
@@ -22858,6 +25897,62 @@
           }
         ]
       },
+      "WhenWorse": {
+        "description": "What happens by itself when a measure gets worse.",
+        "oneOf": [
+          {
+            "const": "go_back",
+            "description": "Everyone gets the variation of today again.",
+            "type": "string"
+          },
+          {
+            "const": "hold",
+            "description": "A gradual change stays at the share it has.",
+            "type": "string"
+          }
+        ]
+      },
+      "Who": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/Traits"
+        },
+        "description": "Everything known of the one who asks, by kind. Often only a visitor.",
+        "type": "object"
+      },
+      "WhyEnded": {
+        "oneOf": [
+          {
+            "const": "stopped",
+            "description": "A person stopped it.",
+            "type": "string"
+          },
+          {
+            "const": "got_worse",
+            "description": "A measure got worse, and the flag went back or was held.",
+            "type": "string"
+          },
+          {
+            "const": "shares_wrong",
+            "description": "The numbers of visitors were not as the shares say, so the change was held.",
+            "type": "string"
+          },
+          {
+            "const": "flag_changed",
+            "description": "Someone changed what was tested.",
+            "type": "string"
+          },
+          {
+            "const": "finished",
+            "description": "The gradual change reached everyone, or the test ran for 92 days.",
+            "type": "string"
+          },
+          {
+            "const": "too_few",
+            "description": "The gradual change reached everyone before enough visitors came to say whether it does harm.",
+            "type": "string"
+          }
+        ]
+      },
       "WithdrawRequest": {
         "additionalProperties": false,
         "description": "Takes a request back, or says no to what the studio offered.",
@@ -22892,6 +25987,31 @@
             "type": "string"
           }
         ]
+      },
+      "Writing": {
+        "additionalProperties": false,
+        "description": "How a file writes what can be read in two ways.",
+        "properties": {
+          "country_code": {
+            "description": "For phone numbers without one, such as `1`. `None`: such numbers are left out.",
+            "maxLength": 3,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "days": {
+            "$ref": "#/components/schemas/DayOrder"
+          },
+          "decimals": {
+            "$ref": "#/components/schemas/DecimalSign"
+          }
+        },
+        "required": [
+          "days",
+          "decimals"
+        ],
+        "type": "object"
       }
     }
   },
@@ -27664,6 +30784,265 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/connections": {
+      "get": {
+        "description": "Which apps of others the studio can connect, which are connected, to which account, and whether they work. No key is ever shown.",
+        "operationId": "list_connections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connections"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connected apps",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/connections/disconnect": {
+      "post": {
+        "description": "Stops at once, gives the right back at the provider unless another app still uses the same account, and then forgets the keys, after two days at the latest. What was written there stays.",
+        "operationId": "disconnect_app",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "connection_id": "con_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectApp"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Disconnect an app",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/connections/finish": {
+      "post": {
+        "description": "Connects the apps that the person said yes to at the provider. Its first work starts in the same minute.",
+        "operationId": "finish_connection",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "browser_secret": "from-the-first-step",
+                "challenge_id": "cha_00000000010000000000000000",
+                "code": "from-the-provider"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connected"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an app",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/connections/key": {
+      "post": {
+        "description": "Connects an app with a key that the person made in their account there, for providers that have such keys. No app has to be registered for it.",
+        "operationId": "connect_with_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "app": "mailchimp",
+                "key": "0123456789abcdef-us19"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectWithKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connected"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect an app with a key",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/connections/start": {
+      "post": {
+        "description": "Gives the address at the provider where the person says yes, for one or more apps of that provider. They come back to the page /connections/return with a code.",
+        "operationId": "start_connection",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "apps": [
+                  "google_calendar"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartConnection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Begin to connect an app",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/courses": {
       "get": {
         "description": "The courses and workshops of a studio that have sessions to come, with how many can still join. `list_for_sale` says what they cost.",
@@ -29580,6 +32959,162 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/flags/metrics": {
+      "get": {
+        "description": "What tests on a flag can be judged by: whether something happened, how often, an amount, or several steps in a row.",
+        "operationId": "list_metrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metrics"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Metrics",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/metrics/change": {
+      "post": {
+        "description": "Changes what a metric is called, or keeps it from new tests. How it counts stays, or the results so far would mean something else.",
+        "operationId": "change_metric",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "",
+                "is_archived": false,
+                "key": "trial-booked",
+                "name": "First class booked",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMetric"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Rename or archive a metric",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/metrics/create": {
+      "post": {
+        "description": "Says what a test on a flag is judged by. Pages send their own events with `track_flag_event`. Openmind itself sends `order-paid`, with the amount in cents, and `class-booked`. How a metric counts never changes afterwards.",
+        "operationId": "create_metric",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "description": "The form for a first class was sent.",
+                "key": "trial-booked",
+                "measure": {
+                  "counting": {
+                    "event": "trial-form-sent",
+                    "type": "happened"
+                  },
+                  "hours": 168,
+                  "more_is_better": true
+                },
+                "name": "Trial booked"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateMetric"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a metric",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/flags/plans": {
       "get": {
         "description": "The changes to flags that wait for approval or for their time, and the last ones that were made, cancelled or did not fit any more.",
@@ -29798,6 +33333,65 @@
         },
         "summary": "Plan a change to a flag",
         "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/seen": {
+      "post": {
+        "description": "Counts a visitor once in the test that came with the value of the flag, when it was on their screen. Say it again after they sign in, so that what they buy counts too.",
+        "operationId": "note_flag_seen",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "variation": "on",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a",
+                "who": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteFlagSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a flag gave was seen",
+        "x-studio-sites": true
       }
     },
     "/api/v1/flags/segments": {
@@ -30146,6 +33740,67 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/flags/shown": {
+      "post": {
+        "description": "Counts which variations a page showed, when the visitor leaves it. Nothing about the visitor is kept. The same request again counts again, so send it once. It decides nothing: it only tells the studio which flags are still in use.",
+        "operationId": "note_flags_shown",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "environment": "live",
+                "shown": {
+                  "new-heading": {
+                    "on": 1
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/NoteFlagsShown"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How often a page showed its flags",
+        "x-studio-sites": true
+      }
+    },
     "/api/v1/flags/state": {
       "post": {
         "description": "Says whether a flag is in use, not to be used for anything new, or archived, and whether web pages may ask for it. An archived flag decides nothing: pages show what they have. One that another flag needs can't be archived. One that points to what is not there any more comes back only after it was set anew.",
@@ -30203,6 +33858,470 @@
         },
         "summary": "Archive a feature flag, or bring it back",
         "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/tests": {
+      "get": {
+        "description": "The tests that compare the variations of a flag, the newest first. What one found is in `get_flag_test_results`.",
+        "operationId": "list_flag_tests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "default": null,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTests"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tests on flags",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/tests/change": {
+      "post": {
+        "description": "Replaces the plan of a test that was not started. Afterwards it stays, or one could pick what fits the numbers.",
+        "operationId": "change_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "plan": {
+                  "days": 14,
+                  "groups_by": [],
+                  "hypothesis": "Naming the free class brings more trials.",
+                  "judging": {
+                    "correction": "none",
+                    "method": "chances",
+                    "sure_at_bps": 9500,
+                    "uses_before": false
+                  },
+                  "metrics": [
+                    "trial-booked"
+                  ],
+                  "name": "New heading",
+                  "present": "off",
+                  "visitors": 100,
+                  "when_worse": null
+                },
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a test on a flag",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/tests/create": {
+      "post": {
+        "description": "Compares the variations that a split or a gradual change of a flag gives, by metrics. Nothing is counted before it is started. With `when_worse` a gradual change goes back or stands still by itself when a measure gets worse. Prices are never tested.",
+        "operationId": "create_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "environment": "live",
+                "key": "new-heading",
+                "plan": {
+                  "days": 14,
+                  "groups_by": [],
+                  "hypothesis": "Naming the free class brings more trials.",
+                  "judging": {
+                    "correction": "none",
+                    "method": "chances",
+                    "sure_at_bps": 9500,
+                    "uses_before": false
+                  },
+                  "metrics": [
+                    "trial-booked"
+                  ],
+                  "name": "New heading",
+                  "present": "off",
+                  "visitors": 100,
+                  "when_worse": null
+                },
+                "rule_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTestCreated"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a test on a flag",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/tests/results": {
+      "get": {
+        "description": "How many visitors saw each variation, each metric with how sure the difference is, and in one word what the test says. The first metric decides.",
+        "operationId": "get_flag_test_results",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flag_test_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fts_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTestResults"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a test on a flag found",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/tests/start": {
+      "post": {
+        "description": "Begins to count. Nobody sees anything else because of it: the flag must be on, web pages must be able to ask for it, and already split its visitors, or change step by step with no step above half. Whoever changes what is tested ends the test, and so do 92 days.",
+        "operationId": "start_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start a test on a flag",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/tests/stop": {
+      "post": {
+        "description": "Stops counting and keeps what was found. With `keep`, everyone whom the test was about gets that variation from now on. A test that never started is cancelled.",
+        "operationId": "stop_flag_test",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "flag_test_id": "fts_00000000010000000000000000",
+                "keep": "on",
+                "version": 2
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopFlagTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End a test on a flag",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/tests/visitors": {
+      "get": {
+        "description": "One line for each visitor: what they saw, on which day, what they did for each metric, and what the plan asked to know of them. 500 at a time, for a spreadsheet or for other statistics. No line names anyone, but whoever knows the orders or the clients can tell some of them apart, so keep it as you keep a list of clients. The lines are deleted 30 days after the end of the test.",
+        "operationId": "list_flag_test_visitors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "From the page before.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "flag_test_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fts_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagTestVisitors"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The visitors of a test on a flag",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/track": {
+      "post": {
+        "description": "Tells the running tests what a visitor did after they saw what a flag gave. It counts for each test that has a metric with this event. `order-paid` and `class-booked` come from Openmind itself.",
+        "operationId": "track_flag_event",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": null,
+                "event": "trial-form-sent",
+                "event_id": "0b9d7c1e-5a34-4f0e-8d21-6c7b8a9f0e1d",
+                "visitor": "3f1c9a52-7d0e-4b7c-9a55-1f2e3d4c5b6a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TrackFlagEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Something happened that a test counts",
+        "x-studio-sites": true
       }
     },
     "/api/v1/flags/triggers": {
@@ -30408,6 +34527,66 @@
           }
         },
         "summary": "Try the flags for someone",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/use": {
+      "get": {
+        "description": "How often pages showed each variation of a flag on each day, the newest first. Only pages that say so are counted. An empty list is a sign that the flag can go from the code only if `for_sites` is true and `last_said_on` is recent. Search the code before you take it out.",
+        "operationId": "get_flag_use",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "description": "How far back, from 1 to 366 days.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Environment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagUse"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How often a flag is shown",
         "x-studio-sites": false
       }
     },
@@ -30890,6 +35069,466 @@
           }
         },
         "summary": "Use a gift card",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/cut-over": {
+      "post": {
+        "description": "From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
+        "operationId": "cut_over",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "autopay_off_on": null,
+                "import_id": "imp_00000000010000000000000000",
+                "note": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CutOver"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change over",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/files/set": {
+      "post": {
+        "description": "Says what the rows of a file are, which column holds what, and how days and amounts are written. Without that, the file is taken away.",
+        "operationId": "set_import_file",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "file_id": "fil_00000000010000000000000000",
+                "layout": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetImportFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say what a file is about",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/files/start": {
+      "post": {
+        "description": "Begins to take in a CSV file. Says in how many parts to send it, one after the other.",
+        "operationId": "start_import_file",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "bytes": 4000000,
+                "import_id": "imp_00000000010000000000000000",
+                "name": "clients.csv"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartImportFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportFileStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a file to an import",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/names": {
+      "post": {
+        "description": "Says which service, person, room, pass or membership of yours each name of the old system means, whether to make a new one, or to leave its rows out. Then the rows are looked at again.",
+        "operationId": "decide_import_names",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000",
+                "names": [
+                  {
+                    "decision": "create",
+                    "kind": "pass",
+                    "our_id": null,
+                    "plain": "10 class pass"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideImportNames"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say what the old names stand for",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/one": {
+      "get": {
+        "description": "The files that were brought, what the names of the old system stand for, what will become of the rows, and what both systems say.",
+        "operationId": "get_import",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Needed only when there is more than one.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportView"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How far an import is",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/rows": {
+      "get": {
+        "description": "Rows of an import that cannot come over, or not all of it, and why.",
+        "operationId": "list_import_rows",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "`next` of the page before.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "pattern": "^imp_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ImportPart"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRows"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rows to look at",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/run": {
+      "post": {
+        "description": "Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.",
+        "operationId": "run_import",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000",
+                "visits_taken_when_booked": null,
+                "work": "read"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RunImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Go on with an import",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/start": {
+      "post": {
+        "description": "Begins to bring clients, passes, memberships and bookings over from another system. Nothing of the studio changes until it is applied, and until the move all of it can be undone.",
+        "operationId": "start_import",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "source": "csv",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Bring a studio over",
         "x-studio-sites": false
       }
     },
@@ -38209,6 +42848,47 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/people/past-visits": {
+      "get": {
+        "description": "What one person did in the system that the studio used before, the newest first.",
+        "operationId": "list_past_visits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastVisits"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The visits from before the move",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/people/places": {
       "get": {
         "description": "What a client calls the places where private sessions can be held, and how long the way takes. Without the addresses. Instructors see those of their own clients.",
@@ -40450,6 +45130,95 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/services/teachers": {
+      "get": {
+        "description": "The people who can give each class, where someone wrote it down. A service that is missing can be given by every instructor.",
+        "operationId": "list_teachers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Teachers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who can give what",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/services/teachers/set": {
+      "post": {
+        "description": "Replaces the list of those who can give a class. Only they are asked when it needs a substitute. An empty list means every instructor.",
+        "operationId": "set_service_teachers",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_ids": [
+                  "per_00000000010000000000000000"
+                ],
+                "service_id": "svc_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetServiceTeachers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say who can give a class",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/sessions/cancel": {
       "post": {
         "description": "Cancels one time and gives its room and instructor back. Everyone who booked it gets the visit back. It stays in the schedule as cancelled.",
@@ -42014,6 +46783,382 @@
           }
         },
         "summary": "Open a studio",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/studios/substitute-rules": {
+      "get": {
+        "description": "Whether a manager has to agree to a substitute, and when managers hear that nobody was found.",
+        "operationId": "get_substitute_rules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstituteRules"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rules for substitutes",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/studios/substitute-rules/set": {
+      "post": {
+        "description": "Sets whether a manager has to agree to a substitute, and how many hours before a class managers hear that nobody was found. They count for whoever is looked for from now on.",
+        "operationId": "set_substitute_rules",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "rules": {
+                  "needs_approval": false,
+                  "warn_hours": 24
+                },
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetSubstituteRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the rules for substitutes",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/substitutes": {
+      "get": {
+        "description": "The classes of a studio for which someone else is looked for, the next one first. Instructors see their own, and those they could give.",
+        "operationId": "list_substitutions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Substitutions"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Classes that need a substitute",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/substitutes/answer": {
+      "post": {
+        "description": "Says yes or no to a class that needs a substitute, for the person who asks. The first yes takes it, or waits for a manager if the studio wants that.",
+        "operationId": "answer_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "studio_id": "stu_00000000010000000000000000",
+                "substitution_id": "sub_00000000010000000000000000",
+                "version": 1,
+                "yes": true
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstituteAnswered"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say whether I can give a class",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/substitutes/ask": {
+      "post": {
+        "description": "Asks everyone who can give a class, and is free then, to take it over. Instructors can do it for their own classes. Whoever was planned stays in the schedule until someone says yes.",
+        "operationId": "ask_for_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "note": "",
+                "session_id": "ses_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AskForSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubstituteAsked"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Look for a substitute",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/substitutes/decide": {
+      "post": {
+        "description": "Gives a class to whoever said yes, and tells its clients. Or goes on looking without them.",
+        "operationId": "decide_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "accept": true,
+                "studio_id": "stu_00000000010000000000000000",
+                "substitution_id": "sub_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DecideSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Agree to a substitute",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/substitutes/stop": {
+      "post": {
+        "description": "Nobody is looked for any more, and whoever was planned gives the class. Instructors can do it for their own classes.",
+        "operationId": "stop_substitute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "studio_id": "stu_00000000010000000000000000",
+                "substitution_id": "sub_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopSubstitute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop looking for a substitute",
         "x-studio-sites": false
       }
     },

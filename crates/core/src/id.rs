@@ -47,6 +47,7 @@ kinds! {
     AppointmentOption = "opt",
     AppointmentRequest = "req",
     StandingTime = "std",
+    Substitution = "sub",
     ClientPlace = "plc",
     ClientForm = "frm",
     FormAnswer = "fan",
@@ -76,6 +77,7 @@ kinds! {
     ExperimentVersion = "exv",
     FlagPlan = "fpl",
     FlagTrigger = "ftr",
+    FlagTest = "fts",
     Channel = "chn",
     MarketingPlan = "mpl",
     Idea = "ide",
@@ -105,6 +107,7 @@ kinds! {
     Project = "prj",
     Site = "sit",
     SiteSession = "sis",
+    Import = "imp",
     SiteKey = "sik",
 }
 

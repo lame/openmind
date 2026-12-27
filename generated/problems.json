@@ -211,6 +211,12 @@
       "status": 409
     },
     {
+      "code": "someone_said_yes",
+      "means": "Someone else has said yes to this class already.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "ask_first",
       "means": "This time can only be asked for.",
       "next": "other_way",
@@ -377,6 +383,18 @@
       "means": "Another service that this needs did not answer as it should.",
       "next": "wait",
       "status": 503
+    },
+    {
+      "code": "rights_not_given",
+      "means": "The person said yes, but took out the rights that the app needs.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "app_not_registered",
+      "means": "No app is registered with that provider for this instance.",
+      "next": "give_up",
+      "status": 409
     }
   ],
   "next": [

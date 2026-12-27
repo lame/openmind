@@ -6,12 +6,13 @@ use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Stre
 use openmind_core::id::{Id, Kind};
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
-use openmind_core::variable::Values;
+use openmind_core::variable::{Values, Variable};
 use openmind_ports::ambient::IdSource;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use openmind_testkit::ambient::{CountedBytes, CountedIds, EXAMPLE_ROOT};
+use openmind_testkit::google::{APP_ID, APP_SECRET};
 use openmind_testkit::sqlite::Sqlite;
 use schemars::JsonSchema;
 
@@ -42,11 +43,14 @@ mod discounts;
 mod experiments;
 mod feeds;
 mod flag_plans;
+mod flag_tests;
 mod flags;
 mod forms;
 mod gift_cards;
 mod homes;
+mod imports;
 mod levels;
+mod linked;
 mod links;
 mod live;
 mod marketing;
@@ -72,6 +76,7 @@ mod sign_in;
 mod sites;
 mod sold;
 mod standing;
+mod substitutes;
 mod tax_rates;
 mod telling;
 mod time_cards;
@@ -91,7 +96,21 @@ fn secrets() -> Secrets {
     Secrets {
         root: RootKey::read(EXAMPLE_ROOT).unwrap(),
         set_up_code: Some(Secret::new(EXAMPLE_SET_UP_CODE.to_owned())),
-        variables: Values::default(),
+        variables: [
+            (Variable::GoogleAppId, APP_ID),
+            (Variable::GoogleAppSecret, APP_SECRET),
+            (
+                Variable::MailchimpAppId,
+                openmind_testkit::mailchimp::APP_ID,
+            ),
+            (
+                Variable::MailchimpAppSecret,
+                openmind_testkit::mailchimp::APP_SECRET,
+            ),
+        ]
+        .map(|(name, value)| (name, Secret::new(value.to_owned())))
+        .into_iter()
+        .collect(),
         given: Values::default(),
         is_test: false,
     }
@@ -402,6 +421,14 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_campaign", ProblemCode::NotFound),
     ("schedule_campaign", ProblemCode::NotFound),
     ("cancel_campaign", ProblemCode::NotFound),
+    ("change_metric", ProblemCode::NotFound),
+    ("get_flag_test_results", ProblemCode::NotFound),
+    ("create_flag_test", ProblemCode::WrongFields),
+    ("change_flag_test", ProblemCode::NotFound),
+    ("start_flag_test", ProblemCode::NotFound),
+    ("stop_flag_test", ProblemCode::NotFound),
+    ("list_flag_test_visitors", ProblemCode::NotFound),
+    ("get_flag_use", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
     // Nobody asks from a page of a website here.
@@ -484,6 +511,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     // Nobody asked Stripe about the keys.
     ("connect_card_account", ProblemCode::ServiceUnavailable),
     ("disconnect_card_account", ProblemCode::NotFound),
+    ("finish_connection", ProblemCode::CodeOver),
+    ("disconnect_app", ProblemCode::NotFound),
     ("start_checkout", ProblemCode::NotFound),
     ("get_card_form", ProblemCode::NotFound),
     ("show_payment_box", ProblemCode::NeedsSignIn),
@@ -548,6 +577,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_session", ProblemCode::NotFound),
     ("open_session", ProblemCode::NotFound),
     ("cancel_session", ProblemCode::NotFound),
+    ("ask_for_substitute", ProblemCode::NotFound),
+    ("answer_substitute", ProblemCode::NotFound),
+    ("decide_substitute", ProblemCode::NotFound),
+    ("stop_substitute", ProblemCode::NotFound),
+    ("get_substitute_rules", ProblemCode::NotFound),
+    ("set_substitute_rules", ProblemCode::NotFound),
+    ("set_service_teachers", ProblemCode::NotFound),
     ("list_courses", ProblemCode::NotFound),
     ("list_course_runs", ProblemCode::NotFound),
     ("list_course_people", ProblemCode::NotFound),
@@ -638,6 +674,14 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
     ("remove_program", ProblemCode::NotFound),
+    // Nobody began one.
+    ("list_import_rows", ProblemCode::NotFound),
+    ("start_import", ProblemCode::NotFound),
+    ("start_import_file", ProblemCode::NotFound),
+    ("set_import_file", ProblemCode::NotFound),
+    ("decide_import_names", ProblemCode::NotFound),
+    ("run_import", ProblemCode::NotFound),
+    ("cut_over", ProblemCode::NotFound),
     ("change_flag", ProblemCode::NotFound),
     ("set_flag_state", ProblemCode::NotFound),
     ("set_flag", ProblemCode::NotFound),
@@ -648,6 +692,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cancel_flag_plan", ProblemCode::NotFound),
     ("create_flag_trigger", ProblemCode::NotFound),
     ("remove_flag_trigger", ProblemCode::NotFound),
+    ("connect_with_key", ProblemCode::ServiceUnavailable),
 ];
 
 struct Examples(Vec<String>);

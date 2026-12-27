@@ -104,6 +104,7 @@ function InSeveralWays({
         <ActForm
           path={PAY}
           submit={texts.took(moneyText(total, currency, language))}
+          isEither
           needs={(typed) => (paidIn(typed, currency).length === 0 ? ways : [])}
           misfits={(typed) =>
             paidIn(typed, currency)

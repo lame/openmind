@@ -187,7 +187,7 @@ CREATE UNIQUE INDEX level_once ON person_levels (person_id, client_level_id) WHE
 CREATE TABLE auth_challenges (
   challenge_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN (
-    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in')),
+    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in','connect_app')),
   subject_hash TEXT NOT NULL,
   data_json TEXT,                           -- ChallengeData. The code itself is not stored: it is worked out from the id and the root key
   attempts_left INTEGER NOT NULL,
@@ -629,15 +629,41 @@ CREATE TABLE client_places (
 ) STRICT;
 CREATE INDEX client_places_person ON client_places (person_id);
 
+-- Someone else is looked for to give a class. What is over tells who stood in for whom.
 CREATE TABLE substitution_requests (
   substitution_id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL REFERENCES sessions,
+  instructor_id TEXT REFERENCES people,     -- who cannot give it; NULL: nobody was planned
   asked_by TEXT NOT NULL REFERENCES people,
-  taken_by TEXT REFERENCES people,
-  state TEXT NOT NULL CHECK (state IN ('open','taken','approved','withdrawn','unfilled')),
+  taken_by TEXT REFERENCES people,          -- whoever said yes first, or got it from a manager
+  state TEXT NOT NULL CHECK (state IN ('open','waiting','found','over')),
+  note TEXT NOT NULL,                       -- everyone who is asked can read it
+  starts_at INTEGER NOT NULL,               -- the time they were asked for; for another one they are asked again
+  warn_at INTEGER NOT NULL,                 -- when managers hear that nobody has said yes
+  warned_at INTEGER,
   asked_at INTEGER NOT NULL,
-  settled_at INTEGER
+  settled_at INTEGER,
+  version INTEGER NOT NULL,
+  CHECK ((state IN ('waiting','found')) = (taken_by IS NOT NULL)),
+  CHECK ((state IN ('found','over')) = (settled_at IS NOT NULL))
 ) STRICT;
+CREATE UNIQUE INDEX substitution_requests_one ON substitution_requests (session_id) WHERE state IN ('open','waiting');
+CREATE INDEX substitution_requests_session ON substitution_requests (session_id);
+
+-- Who said no, or was not accepted by a manager.
+CREATE TABLE substitution_noes (
+  substitution_id TEXT NOT NULL REFERENCES substitution_requests,
+  person_id TEXT NOT NULL REFERENCES people,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (substitution_id, person_id)
+) STRICT, WITHOUT ROWID;
+
+-- Who can give a class. A service without a row can be given by every instructor.
+CREATE TABLE service_teachers (
+  service_id TEXT NOT NULL REFERENCES services,
+  person_id TEXT NOT NULL REFERENCES people,
+  PRIMARY KEY (service_id, person_id)
+) STRICT, WITHOUT ROWID;
 
 ---------------------------------------------------------------- bookings
 CREATE TABLE bookings (
@@ -1453,28 +1479,67 @@ CREATE TABLE live_visits (
 ---------------------------------------------------------------- social and outside connections
 CREATE TABLE connections (
   connection_id TEXT PRIMARY KEY,
-  service TEXT NOT NULL CHECK (service IN ('stripe','google_calendar','google_business','meta','threads','tiktok','youtube','pinterest','linkedin','mailchimp','cloudflare_email','resend','twilio','realtimekit','cloudflare_stream','mindbody','arketa')),
+  service TEXT NOT NULL CHECK (service IN ('stripe','google_calendar','google_drive','google_business','meta','threads','tiktok','youtube','pinterest','linkedin','mailchimp','quickbooks','zoom','cloudflare_email','resend','twilio','realtimekit','cloudflare_stream','mindbody','arketa')),
   studio_id TEXT REFERENCES studios,
   merchant_id TEXT REFERENCES merchants,
   person_id TEXT REFERENCES people,         -- an instructor's own calendar
-  outside_account TEXT,
+  app_version INTEGER NOT NULL DEFAULT 1,   -- how we work with it: core::linked::AppVersion
+  outside_account TEXT,                     -- the provider's own id of the account, or a public key
+  outside_name TEXT,                        -- what a person knows the account by
+  outside_place TEXT,                       -- what we write in there, such as a calendar that we made
   credentials_sealed TEXT,                  -- Sealed; never leaves the store except to an adapter
   via TEXT NOT NULL CHECK (via IN ('own_app','broker','key','platform')),
   state TEXT NOT NULL CHECK (state IN ('connecting','working','needs_sign_in','paused','removed')),
   switches_json TEXT NOT NULL,              -- ConnectionSwitches: each write that has been turned on
   last_ok_at INTEGER,
-  last_fault_json TEXT,                     -- ServiceFault, without values
+  last_fault_json TEXT,                     -- LinkTrouble or ServiceFault, without values
   created_at INTEGER NOT NULL
 ) STRICT;
 
 CREATE UNIQUE INDEX one_stripe ON connections (merchant_id) WHERE service = 'stripe' AND state <> 'removed';
+-- The whole company has one of each app that is connected on the page for it.
+CREATE UNIQUE INDEX one_link ON connections (service)
+  WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
 
 CREATE TABLE calendar_links (
   connection_id TEXT NOT NULL REFERENCES connections,
-  session_id TEXT NOT NULL REFERENCES sessions,
+  session_id TEXT NOT NULL,                 -- no reference: a session that is gone still has to be taken out there
   outside_event TEXT NOT NULL,
   content_hash TEXT NOT NULL,
+  ends_at INTEGER NOT NULL,                 -- as it was sent. What is over stays there
+  refused_at INTEGER,                       -- this content was not taken. It is tried again hours later
   PRIMARY KEY (connection_id, session_id)
+) STRICT, WITHOUT ROWID;
+
+-- Who is in the list of people that a connected newsletter tool has. Only of people of the company:
+-- an address that is nobody's here is never written down.
+CREATE TABLE audience_links (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  address TEXT NOT NULL,                    -- in small letters
+  state TEXT NOT NULL CHECK (state IN ('on','left')),
+  people_json TEXT NOT NULL,                -- Id<Person>[]: for whom it was sent. A no there is theirs, wherever they moved
+  said_at INTEGER,                          -- the answer here that this stands for. NULL if it is nobody's any more
+  left_at INTEGER,                          -- when they left, by the clock there
+  content_hash TEXT NOT NULL,               -- of what was sent. Empty if it was not we who sent it
+  refused_at INTEGER,                       -- this content was not taken. It is tried again hours later
+  PRIMARY KEY (connection_id, address)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE audience_reads (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  read_json TEXT NOT NULL                   -- AudienceRead: how far we have read what people chose there
+) STRICT, WITHOUT ROWID;
+
+-- The files that a connected drive has from us.
+CREATE TABLE folder_files (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  file_key TEXT NOT NULL,                   -- what it is, such as 'money/<merchant>/2026-11'
+  outside_file TEXT,                        -- its id there. NULL while there is nothing to say
+  content_hash TEXT NOT NULL,               -- of what was sent. Empty until we know that it arrived
+  is_final INTEGER NOT NULL CHECK (is_final IN (0,1)), -- it never changes again, or a person removed it there
+  checked_at INTEGER NOT NULL,              -- when it was last compared with what we have here
+  refused_at INTEGER,                       -- it was not taken. It is tried again hours later
+  PRIMARY KEY (connection_id, file_key)
 ) STRICT, WITHOUT ROWID;
 
 ---------------------------------------------------------------- marketing hub (section 14)
@@ -1794,6 +1859,116 @@ CREATE TABLE flag_triggers (
   ended_at INTEGER                          -- it does nothing any more, but the history names it
 ) STRICT;
 CREATE INDEX flag_triggers_of ON flag_triggers (flag_key);
+
+CREATE TABLE metrics (
+  metric_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  measure_json TEXT NOT NULL,               -- Measure: what it counts never changes
+  is_archived INTEGER NOT NULL CHECK (is_archived IN (0,1)),
+  version INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE flag_tests (
+  flag_test_id TEXT PRIMARY KEY,
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  rule_id TEXT,                             -- empty for everyone whom no rule fits
+  plan_json TEXT NOT NULL,                  -- FlagTestPlan
+  state TEXT NOT NULL CHECK (state IN ('draft','running','ended','cancelled')),
+  by_person INTEGER NOT NULL CHECK (by_person IN (0,1)), -- each person counts once, not each browser
+  compared_json TEXT NOT NULL,              -- the variations and shares at the start
+  why_ended TEXT CHECK (why_ended IN ('stopped','got_worse','shares_wrong','flag_changed','finished','too_few')),
+  worse_metric TEXT REFERENCES metrics,
+  created_at INTEGER NOT NULL,
+  started_at INTEGER,
+  ended_at INTEGER,
+  found_json TEXT,                          -- what it found, kept when it ends
+  version INTEGER NOT NULL
+) STRICT;
+CREATE UNIQUE INDEX flag_tests_running ON flag_tests (flag_key, environment, coalesce(rule_id, ''))
+  WHERE state = 'running';
+
+-- One visitor in one test, known only by keyed hashes. Deleted 30 days after the end.
+CREATE TABLE flag_test_units (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  unit_hash TEXT NOT NULL,
+  person_hash TEXT,                         -- once they signed in, so that an order counts
+  variation TEXT NOT NULL,
+  seen_at INTEGER NOT NULL,
+  PRIMARY KEY (flag_test_id, unit_hash)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX flag_test_units_of ON flag_test_units (flag_test_id, person_hash)
+  WHERE person_hash IS NOT NULL;
+
+-- How many saw each variation, so that nobody has to count them every few minutes.
+CREATE TABLE flag_test_seen (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  variation TEXT NOT NULL,
+  visitors INTEGER NOT NULL,
+  PRIMARY KEY (flag_test_id, variation)
+) STRICT, WITHOUT ROWID;
+
+-- What pages said already, so that a request that comes twice counts once.
+CREATE TABLE flag_test_events (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  event_hash TEXT NOT NULL,
+  PRIMARY KEY (flag_test_id, event_hash)
+) STRICT, WITHOUT ROWID;
+
+-- What a visitor did, for each metric.
+CREATE TABLE flag_test_values (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  unit_hash TEXT NOT NULL,
+  metric_key TEXT NOT NULL REFERENCES metrics,
+  times INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  value INTEGER NOT NULL,                   -- the one number that counts
+  PRIMARY KEY (flag_test_id, unit_hash, metric_key)
+) STRICT, WITHOUT ROWID;
+
+-- How many with this variation have this number, and had that one in as long a time before.
+CREATE TABLE flag_test_sums (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  metric_key TEXT NOT NULL REFERENCES metrics,
+  variation TEXT NOT NULL,
+  before INTEGER NOT NULL,                  -- 0 where it is not known or not asked for
+  value INTEGER NOT NULL,
+  visitors INTEGER NOT NULL,
+  PRIMARY KEY (flag_test_id, metric_key, variation, before, value)
+) STRICT, WITHOUT ROWID;
+
+-- What someone did before they saw the test, for each metric that makes up for it.
+CREATE TABLE flag_test_before (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  unit_hash TEXT NOT NULL,
+  metric_key TEXT NOT NULL REFERENCES metrics,
+  value INTEGER NOT NULL,
+  PRIMARY KEY (flag_test_id, unit_hash, metric_key)
+) STRICT, WITHOUT ROWID;
+
+-- What the plan of a test asks to know of its visitors, such as their country.
+CREATE TABLE flag_test_traits (
+  flag_test_id TEXT NOT NULL REFERENCES flag_tests,
+  unit_hash TEXT NOT NULL,
+  trait TEXT NOT NULL,                      -- the kind and the attribute, such as visitor.country
+  value TEXT NOT NULL,
+  PRIMARY KEY (flag_test_id, unit_hash, trait)
+) STRICT, WITHOUT ROWID;
+
+-- To find the largest groups.
+CREATE INDEX flag_test_traits_by ON flag_test_traits (flag_test_id, trait, value);
+
+-- How often pages showed each variation on each day, as they say.
+CREATE TABLE flag_days (
+  flag_key TEXT NOT NULL REFERENCES flags,
+  environment TEXT NOT NULL CHECK (environment IN ('live','test')),
+  on_day TEXT NOT NULL,
+  variation TEXT NOT NULL,
+  times INTEGER NOT NULL,
+  PRIMARY KEY (flag_key, environment, on_day, variation)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX flag_days_old ON flag_days (on_day);
 
 ---------------------------------------------------------------- experiments
 CREATE TABLE experiments (
@@ -2327,84 +2502,99 @@ CREATE TABLE daily_measures (
 ) STRICT, WITHOUT ROWID;
 
 ---------------------------------------------------------------- import
-CREATE TABLE import_runs (
-  import_run_id TEXT PRIMARY KEY,
-  source TEXT NOT NULL CHECK (source IN ('mindbody','arketa','csv','openmind')),
-  mode TEXT NOT NULL CHECK (mode IN ('rehearsal','apply','catch_up','cut_over')),
-  state TEXT NOT NULL CHECK (state IN ('reading','mapping','checking','ready','applying','applied','cut_over','undone','failed')),
-  mapping_version INTEGER NOT NULL,
-  cursor_json TEXT NOT NULL,                -- ReadCursor for each part
-  calls_used INTEGER NOT NULL,
-  calls_cap INTEGER NOT NULL,
-  report_file_id TEXT REFERENCES files,
+-- One move from another system. A merchant has one at a time, and all its files, rows and names stay
+-- with it, so a second reading updates and never doubles.
+CREATE TABLE imports (
+  import_id TEXT PRIMARY KEY,
   merchant_id TEXT NOT NULL REFERENCES merchants,
+  studio_id TEXT NOT NULL REFERENCES studios, -- where its classes are
+  source TEXT NOT NULL CHECK (source IN ('mindbody','arketa','csv','openmind')),
+  future_uses TEXT NOT NULL CHECK (future_uses IN ('already_taken','not_yet')),
+  state TEXT NOT NULL CHECK (state IN ('open','applied','moved','undone')),
+  round INTEGER NOT NULL,                   -- how often it was read
+  step_json TEXT,                           -- Step: what the job does next. NULL: it waits for a person
+  fault TEXT,                               -- why the last step failed
+  signed_json TEXT,                         -- SignedOff: autopay is off, and why what differs may stay
   started_by TEXT NOT NULL REFERENCES people,
   started_at INTEGER NOT NULL,
-  finished_at INTEGER
+  moved_at INTEGER,
+  bills_from INTEGER                        -- when a person let the first bills go out
 ) STRICT;
+CREATE UNIQUE INDEX one_import ON imports (merchant_id) WHERE state <> 'undone';
+
+-- A file someone brought. Its bytes are in the bucket, and are deleted 60 days after the move.
+CREATE TABLE import_files (
+  file_id TEXT PRIMARY KEY,
+  import_id TEXT NOT NULL REFERENCES imports,
+  name TEXT NOT NULL,
+  bytes INTEGER NOT NULL CHECK (bytes > 0),
+  part_bytes INTEGER NOT NULL CHECK (part_bytes > 0),
+  parts_here INTEGER NOT NULL DEFAULT 0,    -- they come in order
+  layout_json TEXT,                         -- Layout: what it is about, and its columns
+  head_json TEXT,                           -- Head: the names of its columns and some values of each
+  read_in INTEGER,                          -- the round it was read in. NULL: not yet
+  rows_read INTEGER NOT NULL DEFAULT 0,
+  added_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX import_files_of ON import_files (import_id, read_in);
 
 CREATE TABLE import_rows (
-  import_run_id TEXT NOT NULL REFERENCES import_runs,
+  import_id TEXT NOT NULL REFERENCES imports,
   part TEXT NOT NULL,                       -- ImportPart, closed set in code
   outside_id TEXT NOT NULL,
-  record_json TEXT NOT NULL,                -- ImportRecord
+  other_name TEXT,                          -- how rows of other files may name it, such as an email
+  who TEXT,                                 -- the client it is about: their outside id, or an email
+  record_json TEXT NOT NULL,                -- Record
   record_hash TEXT NOT NULL,
-  verdict TEXT NOT NULL CHECK (verdict IN ('unchecked','create','link','update','same','skip','problem')),
-  problem TEXT,
+  troubles_json TEXT NOT NULL,              -- list of Trouble
+  verdict TEXT NOT NULL CHECK (verdict IN ('unchecked','create','link','update','same','gone','left_out','over','problem')),
+  sort TEXT NOT NULL,                       -- the order in which rows of one part are worked on
+  round INTEGER NOT NULL,                   -- the last round it was in
   our_id TEXT,
-  applied_at INTEGER,
-  PRIMARY KEY (import_run_id, part, outside_id)
+  made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0,1)), -- 1: the import made ours, so undoing removes it
+  applied_json TEXT,                        -- the record as it was last brought over
+  PRIMARY KEY (import_id, part, outside_id)
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX import_rows_verdict ON import_rows (import_run_id, verdict);
+CREATE INDEX import_rows_verdict ON import_rows (import_id, part, verdict, sort);
+CREATE INDEX import_rows_other ON import_rows (import_id, part, other_name) WHERE other_name IS NOT NULL;
+CREATE INDEX import_rows_who ON import_rows (import_id, part, who) WHERE who IS NOT NULL;
+CREATE INDEX import_rows_ours ON import_rows (our_id) WHERE our_id IS NOT NULL;
 
-CREATE TABLE import_mappings (
-  source TEXT NOT NULL,
-  version INTEGER NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('studio','location','room','staff','service','product','membership','tag','tender','tax')),
-  outside_id TEXT NOT NULL,
-  outside_name TEXT NOT NULL,
+-- What the names of the old system stand for. A person decides each.
+CREATE TABLE import_names (
+  import_id TEXT NOT NULL REFERENCES imports,
+  kind TEXT NOT NULL CHECK (kind IN ('service','staff','room','pass','membership','appointment')),
+  plain TEXT NOT NULL,                      -- in small letters without signs
+  name TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK (decision IN ('open','ours','create','leave_out')),
   our_id TEXT,
-  decision TEXT NOT NULL CHECK (decision IN ('suggested','confirmed','create','ignore')),
+  made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0,1)),
   decided_by TEXT REFERENCES people,
-  PRIMARY KEY (source, version, kind, outside_id)
+  PRIMARY KEY (import_id, kind, plain)
 ) STRICT, WITHOUT ROWID;
-
--- The lasting link between an outside record and ours. A second run updates instead of duplicating.
-CREATE TABLE outside_refs (
-  source TEXT NOT NULL,
-  part TEXT NOT NULL,
-  outside_id TEXT NOT NULL,
-  our_id TEXT NOT NULL,
-  record_hash TEXT NOT NULL,
-  first_run_id TEXT NOT NULL REFERENCES import_runs,
-  PRIMARY KEY (source, part, outside_id)
-) STRICT, WITHOUT ROWID;
-CREATE INDEX outside_refs_ours ON outside_refs (our_id);
 
 -- What happened before the move. Shown on the client's page and in reports; never in the journal.
 CREATE TABLE past_visits (
-  source TEXT NOT NULL,
+  import_id TEXT NOT NULL REFERENCES imports,
   outside_id TEXT NOT NULL,
   person_id TEXT NOT NULL REFERENCES people,
-  studio_id TEXT REFERENCES studios,
   service_name TEXT NOT NULL,
   instructor_name TEXT,
   on_day TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('attended','no_show','late_cancelled','cancelled','unknown')),
-  PRIMARY KEY (source, outside_id)
+  PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_visits_person ON past_visits (person_id, on_day);
 
 CREATE TABLE past_sales (
-  source TEXT NOT NULL,
+  import_id TEXT NOT NULL REFERENCES imports,
   outside_id TEXT NOT NULL,
-  person_id TEXT REFERENCES people,
-  merchant_id TEXT NOT NULL REFERENCES merchants,
+  person_id TEXT NOT NULL REFERENCES people,
   on_day TEXT NOT NULL,
   description TEXT NOT NULL,
-  tender TEXT NOT NULL,
+  paid_with TEXT,
   total_cents INTEGER NOT NULL,
-  PRIMARY KEY (source, outside_id)
+  PRIMARY KEY (import_id, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX past_sales_person ON past_sales (person_id, on_day);
 

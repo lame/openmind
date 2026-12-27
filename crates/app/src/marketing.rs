@@ -22,7 +22,6 @@ pub mod links;
 pub mod media;
 pub(crate) mod moving;
 pub mod outlook;
-mod parts;
 pub mod plans;
 pub mod posts;
 pub mod referrals;

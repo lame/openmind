@@ -38,7 +38,8 @@
 .button {
   min-height: 2.75rem;
   padding: 0 1.25rem;
-  border: 0;
+  /* Without colours of its own, as in high contrast, this is all that shows that it is a button. */
+  border: 1px solid transparent;
   border-radius: 0.5rem;
   background: var(--accent);
   color: var(--on-accent);
@@ -132,6 +133,12 @@
   min-width: 0;
 }
 
+.item a,
+.entry a {
+  display: inline-block;
+  min-height: 1.5rem;
+}
+
 .item p {
   margin: 0;
 }
@@ -176,14 +183,22 @@
   border-radius: 0.75rem;
   background: var(--paper);
   color: var(--ink);
+  /* The page under it stays where it is. */
+  overscroll-behavior: contain;
 }
 
 .dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: rgb(0 0 0 / 45%);
 }
 
 .dialog h2 {
   margin-top: 0;
+}
+
+.losing {
+  margin-bottom: var(--gap);
 }
 
 .badge {

@@ -11,6 +11,7 @@ import { general } from './texts/general.ts';
 import { emailsPage } from './texts/emails.ts';
 import { flagsPage } from './texts/flags.ts';
 import { feedsPage } from './texts/feeds.ts';
+import { imports } from './texts/import.ts';
 import { marketing } from './texts/marketing.ts';
 import { options } from './texts/options.ts';
 import { problems, wrongFields } from './texts/problems.ts';
@@ -21,6 +22,7 @@ import { rules } from './texts/rules.ts';
 import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
+import { connections } from './texts/connections.ts';
 import { products } from './texts/products.ts';
 import { held } from './texts/held.ts';
 import { books } from './texts/books.ts';
@@ -31,6 +33,7 @@ import { discounts } from './texts/discounts.ts';
 import { sales } from './texts/sales.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
+import { substitutes } from './texts/substitutes.ts';
 import { testsPage } from './texts/tests.ts';
 import { variables } from './texts/variables.ts';
 
@@ -43,6 +46,7 @@ const inOne = (language: AppLanguage) => ({
   signInPage: signIn[language],
   setUpPage: setUp[language],
   accountPage: account[language],
+  importPage: imports[language],
   backupsPage: backups[language],
   programsPage: programs[language],
   websitesPage: websites[language],
@@ -55,6 +59,7 @@ const inOne = (language: AppLanguage) => ({
   optionsPage: options[language],
   rulesPage: rules[language],
   formsPage: forms[language],
+  substitutesPage: substitutes[language],
   schedulePage: schedule[language],
   marketingPage: marketing[language],
   emailsPage: emailsPage[language],
@@ -69,6 +74,7 @@ const inOne = (language: AppLanguage) => ({
   shopPage: shop[language],
   salesPage: sales[language],
   booksPage: books[language],
+  connectionsPage: connections[language],
   creditPage: credit[language],
   discountsPage: discounts[language],
   heldPage: held[language],

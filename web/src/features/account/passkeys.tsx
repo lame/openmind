@@ -83,7 +83,7 @@ function AddPasskey({ onCodes }: { onCodes: (codes: readonly string[]) => void }
         submit={texts.addPasskey}
         onSend={(typed) => void add(typed.text('label'))}
       >
-        <TextField name="label" label={texts.passkeyName} hint={texts.passkeyNameHint} />
+        <TextField name="label" required label={texts.passkeyName} hint={texts.passkeyNameHint} />
       </Form>
       {wasClosed && <Alert>{messages.signInPage.noPasskey}</Alert>}
     </>

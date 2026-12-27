@@ -6,9 +6,12 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | File | Rule | Why |
 | ---- | ---- | --- |
 | `crates/adapters/src/client.rs` | `clippy::disallowed_methods` | The one place that may call `Http::send` |
+| `crates/contract/src/next.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
 | `crates/contract/src/problem.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
 | `crates/core/src/experiment/judge.rs` | `clippy::float_arithmetic` | What we believe about one rate: chances are no whole numbers |
 | `crates/core/src/experiment/judge.rs` | `clippy::float_arithmetic` | The chances of all versions, from the same |
+| `crates/core/src/measure/judge.rs` | `clippy::float_arithmetic` | What the numbers of all visitors say about a test on a flag: averages and chances |
+| `crates/core/src/measure/numbers.rs` | `clippy::float_arithmetic` | The functions of statistics for it |
 | `crates/platform/src/ambient.rs` | `clippy::expect_used` | Without random bytes, keys could be guessed, so nothing may go on |
 | `packages/sdk/src/calls.ts` | `@typescript-eslint/consistent-type-assertions` | The same in the kit for websites |
 | `web/src/api/client.ts` | `@typescript-eslint/consistent-type-assertions` | The one place where an answer of the server gets its type |

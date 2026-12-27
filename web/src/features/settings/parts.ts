@@ -9,10 +9,12 @@ const PARTS = [
   { to: '/settings/forms', name: 'forms', needs: 'offer.edit' },
   { to: '/settings/products', name: 'products', needs: 'offer.edit', or: 'money.edit' },
   { to: '/settings/payments', name: 'payments', needs: 'connections.edit' },
+  { to: '/settings/connections', name: 'connections', needs: 'connections.edit' },
   { to: '/settings/team', name: 'team', needs: 'roles.edit' },
   { to: '/settings/clients', name: 'clients', needs: 'people.edit' },
   { to: '/settings/websites', name: 'websites', needs: 'company.edit' },
   { to: '/settings/programs', name: 'programs', needs: 'company.edit' },
+  { to: '/settings/import', name: 'imports', needs: 'company.edit' },
   { to: '/settings/variables', name: 'variables', needs: 'connections.edit' },
   { to: '/settings/backups', name: 'backups', needs: 'upkeep.act' },
 ] as const;

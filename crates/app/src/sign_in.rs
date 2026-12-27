@@ -109,7 +109,7 @@ fn start_session(
 }
 
 /// For a way that needs no address to begin with.
-fn begin_challenge(
+pub(crate) fn begin_challenge(
     kind: ChallengeKind,
     data: ChallengeData,
     repos: &dyn Repos,
@@ -133,7 +133,7 @@ fn begin_challenge(
     Ok(id)
 }
 
-fn open_challenge(
+pub(crate) fn open_challenge(
     kind: ChallengeKind,
     id: &Id<Challenge>,
     repos: &dyn Repos,

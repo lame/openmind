@@ -9,7 +9,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Company and places | company, merchants, studios, locations, rooms, tax_rates |
 | People and access | people, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, passwords, passkeys, authenticators, recovery_codes, sign_in_providers, outside_identities, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
-| Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
+| Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests, substitution_noes, service_teachers |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
@@ -17,7 +17,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
-| Connections | variables, test_deployments, test_key, connections, calendar_links, webhook_receipts |
+| Connections | variables, test_deployments, test_key, connections, calendar_links, audience_links, audience_reads, folder_files, webhook_receipts |
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, plan_codes, link_codes, recipes, recipe_runs |
 | Experiments | experiments, experiment_moving, experiment_versions, experiment_units, experiment_days |
 | Flags | flags, flag_settings, flag_segments, flag_segment_keys, flag_two_people, flag_plans, flag_triggers |
@@ -26,7 +26,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
 | Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, daily_measures |
-| Import | import_runs, import_rows, import_mappings, outside_refs, past_visits, past_sales |
+| Import | imports, import_files, import_rows, import_names, past_visits, past_sales |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 
 ## Choices worth knowing
@@ -80,6 +80,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 | Import rows (raw outside records) | 60 days after cut-over | Company, shorter |
 | Visitors in a test | 30 days after the test ends, then only daily counts | Fixed |
 | Social comments | 400 days | Company |
+| The note of a class that needed a substitute | Until someone has it, or nobody is looked for any more | Fixed |
 | Backups | 30 daily, 12 monthly | Company |
 
 ## Forgetting a person
