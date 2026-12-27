@@ -62,7 +62,8 @@ export const emailsPage = both(
     saidNo: 'They said no',
     onlyThey: 'They said no themselves, so only they can say yes again, in their account.',
     stopTitle: 'Stop news by email',
-    stopMean: 'You get no more news and offers. Emails about your own bookings still come.',
+    stopMean:
+      'You get no more news, offers or emails like this one. Emails about your own bookings still come.',
     stopIt: 'Stop these emails',
     stopped: 'Done. No more news and offers will come.',
     orAccount: 'The link may not be whole. You can also turn them off in your account.',
@@ -129,7 +130,7 @@ export const emailsPage = both(
     onlyThey: 'Esta persona dijo que no, así que solo ella puede volver a aceptar, en su cuenta.',
     stopTitle: 'Dejar de recibir novedades',
     stopMean:
-      'No recibirás más novedades ni ofertas. Los correos sobre tus reservas seguirán llegando.',
+      'No recibirás más novedades, ofertas ni correos como este. Los correos sobre tus reservas seguirán llegando.',
     stopIt: 'No quiero más de estos correos',
     stopped: 'Listo. No llegarán más novedades ni ofertas.',
     orAccount: 'Puede que el enlace no esté completo. También puedes desactivarlas en tu cuenta.',

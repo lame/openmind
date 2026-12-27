@@ -9,7 +9,7 @@ use openmind_core::campaign::{
     CampaignState, CampaignStep, DeliveryState, for_person, in_language, may_hand_over_again,
 };
 use openmind_core::consent::Agreed;
-use openmind_core::id::{Campaign, EffectRow, Id, Merchant, Person};
+use openmind_core::id::{Campaign, EffectRow, Id, Merchant, Person, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
@@ -22,7 +22,7 @@ use openmind_ports::service::{FaultKind, IdempotencyKey, ServiceFault, Written};
 use crate::checkout::follow::own_ask;
 use crate::effects::{Outside, wait};
 use crate::passes::worth::earliest_today;
-use crate::words;
+use crate::words::{self, WhyAnEmail};
 
 const PEOPLE_IN_A_BATCH: u8 = 10;
 /// Well within the time after which another copy of the runner would begin the same batch.
@@ -79,11 +79,11 @@ pub struct EndOfLetter {
 }
 
 /// `None` for a studio without a postal address, which the law asks for.
-pub fn ending_of(row: &CampaignRow, repos: &dyn Repos) -> Result<Option<EndOfLetter>, DbFault> {
+pub fn ending_of(id: &Id<Studio>, repos: &dyn Repos) -> Result<Option<EndOfLetter>, DbFault> {
     let mut studios = repos.places().studios()?.into_iter();
-    let studio = studios.find(|studio| studio.id == row.studio);
+    let studio = studios.find(|studio| studio.id == *id);
     let mut locations = repos.places().locations()?.into_iter();
-    let location = locations.find(|location| location.studio == row.studio);
+    let location = locations.find(|location| location.studio == *id);
     let company = repos.company().get()?;
     let parts = studio.zip(location).zip(company);
     Ok(parts.map(|((studio, location), company)| EndOfLetter {
@@ -95,9 +95,9 @@ pub fn ending_of(row: &CampaignRow, repos: &dyn Repos) -> Result<Option<EndOfLet
 }
 
 /// One step of our own.
-struct Work<'a> {
-    repos: &'a dyn Repos,
-    now: Timestamp,
+pub(super) struct Work<'a> {
+    pub repos: &'a dyn Repos,
+    pub now: Timestamp,
 }
 
 impl Work<'_> {
@@ -181,7 +181,7 @@ impl Work<'_> {
             self.step(row, CampaignStep::Finish)?;
             return Ok(None);
         };
-        let Some(ending) = ending_of(&row, self.repos)? else {
+        let Some(ending) = ending_of(&row.studio, self.repos)? else {
             self.repos.campaigns().let_go(campaign, self.now)?;
             self.step(row, CampaignStep::Cancel)?;
             return Ok(None);
@@ -250,7 +250,12 @@ impl Work<'_> {
         let token = agreed.stop_token(&outside.secrets.root);
         let origin = row.origin.as_deref().unwrap_or_default();
         let stop_page = format!("{origin}{STOP_PAGE}{token}");
-        let end = words::end_of_marketing(&language, ending, &stop_page);
+        let why = WhyAnEmail {
+            agreed: true,
+            stop: &stop_page,
+            pause: None,
+        };
+        let end = words::end_of_marketing(&language, ending, &why);
         Ok(Ok(MarketingMessage {
             to: mailbox.email,
             subject: for_person(subject, &name.given),
@@ -272,7 +277,7 @@ enum Turn {
 }
 
 /// Does something in one transaction.
-fn work<T>(
+pub(super) fn work<T>(
     outside: Outside<'_>,
     mut act: impl FnMut(&Work<'_>) -> Result<T, DbFault>,
 ) -> Result<Option<T>, DbFault> {
@@ -287,7 +292,7 @@ fn work<T>(
 
 /// What became of one, or why the rest should wait. A lost answer is asked for again with the same
 /// key, so nobody gets it twice.
-fn became(written: Written<()>) -> Result<DeliveryState, ServiceFault> {
+pub(super) fn became(written: Written<()>) -> Result<DeliveryState, ServiceFault> {
     match written {
         Written::Done(()) => Ok(DeliveryState::Sent),
         Written::Maybe(fault) => Err(fault),

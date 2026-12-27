@@ -10,6 +10,7 @@ use openmind_ports::repos::Saved;
 use openmind_ports::repos::campaigns::{CampaignRepo, CampaignRow, Moment, WaitingPerson};
 
 use super::SqlRepos;
+use super::passes_left::usable_passes;
 use crate::columns::{
     as_json, at, chosen, first, json, maybe_at, maybe_parsed, maybe_time, number, parsed, saved,
     word,
@@ -23,9 +24,6 @@ use crate::columns::{
 /// earliest that a first visit can be. ?12: the last day by which a pass ends. ?13: today. ?14: the
 /// most visits left. ?15: what they hold.
 ///
-/// `held`: a pass that begins with its first visit has no days of its own, so its end is worked out
-/// as `Lasts::last_day` does: a month from January 31 is the last of February. `usable`: it has no
-/// `ends_on` while nobody can know its end, as before its first visit and while it is frozen.
 /// `nearly`: who pays for a membership, waits for one to begin, or has a child who can come. They
 /// hold nothing themselves, and an offer for those with nothing is not for them.
 ///
@@ -62,33 +60,14 @@ macro_rules! audience {
                  AND (json_array_length(?8) = 0
                    OR service_id IN (SELECT value FROM json_each(?8)))
                GROUP BY person_id
-             ), held AS MATERIALIZED (
-               SELECT e.person_id, e.state, e.starts_on, e.expires_on,
-                 p.terms_json ->> '$.valid.lasts.type' AS unit,
-                 p.terms_json ->> '$.valid.lasts.count' AS length,
-                 e.uses_granted - (
-                   SELECT coalesce(sum(u.uses), 0) FROM entitlement_uses AS u
-                   WHERE u.entitlement_id = e.entitlement_id) AS uses_left,
-                 CASE WHEN e.starts_on IS NULL THEN (
-                   SELECT min(s.local_on) FROM bookings AS b JOIN sessions AS s USING (session_id)
-                   WHERE b.booking_id IN (SELECT booking_id FROM entitlement_uses AS u
-                     WHERE u.entitlement_id = e.entitlement_id
-                     GROUP BY booking_id HAVING sum(u.uses) > 0)) END AS first_used
-               FROM entitlements AS e JOIN products AS p USING (product_id)
-               WHERE e.merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
-                 AND e.source <> 'membership' AND e.state IN ('active', 'paused')
-             ), usable AS MATERIALIZED (
-               SELECT person_id, uses_left, ends_on FROM (
-                 SELECT person_id, uses_left, CASE
-                   WHEN state = 'paused' THEN NULL
-                   WHEN starts_on IS NOT NULL THEN expires_on
-                   WHEN unit = 'days' THEN date(first_used, '+' || length || ' days')
-                   WHEN unit = 'months' THEN min(date(first_used, '+' || length || ' months'),
-                     date(first_used, 'start of month', '+' || (length + 1) || ' months', '-1 day'))
-                   END AS ends_on
-                 FROM held WHERE uses_left IS NULL OR uses_left > 0)
-               WHERE ends_on IS NULL OR ends_on >= ?13
-             ), members AS (
+             ), ",
+            usable_passes!(
+                "(SELECT merchant_id FROM studios WHERE studio_id = ?1)",
+                "?13",
+                "('active', 'paused')",
+                "1"
+            ),
+            ", members AS (
                SELECT person_id FROM memberships
                WHERE merchant_id = (SELECT merchant_id FROM studios WHERE studio_id = ?1)
                  AND state IN ('active', 'frozen', 'past_due', 'ending')

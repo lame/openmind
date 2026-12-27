@@ -83,6 +83,13 @@ impl Agreed {
         yes.then_some(Self { person })
     }
 
+    /// For what tells people only of what they have or did here, and wants nothing of them: whoever
+    /// did not say no.
+    pub fn unless_refused(person: Id<Person>, consent: Option<&Consent>) -> Option<Self> {
+        let no = consent.is_some_and(|consent| consent.state == ConsentState::Refused);
+        (!no).then_some(Self { person })
+    }
+
     pub fn person(&self) -> &Id<Person> {
         &self.person
     }
@@ -132,9 +139,12 @@ mod tests {
     fn only_a_clear_yes_counts() {
         let read = |consent: Option<&Consent>| Agreed::read(Id::example(1), consent).is_some();
         assert!(!read(None));
+        assert!(Agreed::unless_refused(Id::example(1), None).is_some());
         for state in STATES {
             let said = consent(state, Evidence::Import);
             assert_eq!(read(Some(&said)), state == ConsentState::Granted);
+            let told = Agreed::unless_refused(Id::example(1), Some(&said));
+            assert_eq!(told.is_some(), state != ConsentState::Refused);
         }
     }
 

@@ -10,6 +10,7 @@ use openmind_contract::appointments::{
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
+use openmind_contract::auto_emails::{ChangeAutoEmail, CountAutoEmail, TurnAutoEmail};
 use openmind_contract::board::{
     ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
     ListClosedTasks, MoveTask, SetUpBoard,
@@ -33,7 +34,8 @@ use openmind_contract::checkout::{
 use openmind_contract::codes::SetPlanOfCode;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::consents::{
-    GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
+    GetPersonConsents, PauseWeMissYou, SetMyConsents, SetPersonConsents, SetWeMissYou,
+    StopMarketing,
 };
 use openmind_contract::courses::{
     AddCourseSession, CancelCourseRun, ChangeCourseRun, CreateCourseRun, LeaveCourse,
@@ -166,6 +168,7 @@ use crate::flags::triggers::ListFlagTriggers;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
+use crate::marketing::auto_emails::ListAutoEmails;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
@@ -494,14 +497,20 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.query::<GetMyConsents>();
     visitor.command::<SetMyConsents>();
     visitor.command::<StopMarketing>();
+    visitor.command::<PauseWeMissYou>();
+    visitor.command::<SetWeMissYou>();
     visitor.query::<GetPersonConsents>();
     visitor.command::<SetPersonConsents>();
+    visitor.query::<ListAutoEmails>();
+    visitor.query::<CountAutoEmail>();
     visitor.query::<ListCampaigns>();
     visitor.query::<CountAudience>();
     visitor.command::<CreateCampaign>();
     visitor.command::<ChangeCampaign>();
     visitor.command::<ScheduleCampaign>();
     visitor.command::<CancelCampaign>();
+    visitor.command::<ChangeAutoEmail>();
+    visitor.command::<TurnAutoEmail>();
 }
 
 fn time_cards(visitor: &mut impl Visit) {

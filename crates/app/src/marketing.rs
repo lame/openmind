@@ -9,6 +9,8 @@ use openmind_ports::repos::{Repos, Saved};
 
 use crate::action::{Ask, Stop};
 
+pub mod auto_emails;
+pub(crate) mod auto_sending;
 pub mod calendar;
 pub mod campaigns;
 pub mod channels;

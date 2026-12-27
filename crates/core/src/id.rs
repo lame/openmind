@@ -81,6 +81,7 @@ kinds! {
     Idea = "ide",
     SocialPost = "pst",
     Campaign = "cmp",
+    AutoEmail = "aem",
     MediaItem = "med",
     SocialFeed = "fed",
     StoredFile = "fil",

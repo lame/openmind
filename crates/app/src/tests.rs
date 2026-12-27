@@ -398,6 +398,10 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
     ("stop_marketing", ProblemCode::NotFound),
+    ("pause_we_miss_you", ProblemCode::NotFound),
+    ("count_auto_email", ProblemCode::NotFound),
+    ("change_auto_email", ProblemCode::NotFound),
+    ("turn_auto_email", ProblemCode::NotFound),
     ("count_audience", ProblemCode::NotFound),
     ("create_campaign", ProblemCode::NotFound),
     ("change_campaign", ProblemCode::NotFound),

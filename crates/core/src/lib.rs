@@ -5,6 +5,7 @@
 pub mod access;
 pub mod agent;
 pub mod appointment;
+pub mod auto_email;
 pub mod backup;
 pub mod balance;
 pub mod board;

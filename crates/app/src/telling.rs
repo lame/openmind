@@ -19,7 +19,7 @@ use crate::action::{Ask, Stop};
 
 pub(crate) mod bills;
 mod calendar;
-mod dates;
+pub(crate) mod dates;
 mod letters;
 pub(crate) mod receipts;
 pub mod reminders;

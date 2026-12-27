@@ -321,16 +321,62 @@ fn envelope(address: &Address) -> String {
     lines.join("\n")
 }
 
-/// How every email with news or an offer ends: who sends it, from where, why, and how to stop them.
-pub fn end_of_marketing(locale: &Locale, end: &EndOfLetter, stop: &str) -> String {
+/// Why someone gets an email with news, an offer or a reminder, and how they stop them.
+#[derive(Clone, Copy, Debug)]
+pub struct WhyAnEmail<'a> {
+    /// They said yes to news and offers. Otherwise it is because they come here.
+    pub agreed: bool,
+    pub stop: &'a str,
+    /// Where they pause only emails like this one.
+    pub pause: Option<&'a str>,
+}
+
+/// How every such email ends: who sends it, from where, why, and how to stop them.
+pub fn end_of_marketing(locale: &Locale, end: &EndOfLetter, why: &WhyAnEmail<'_>) -> String {
     let company = &end.company;
-    let why = match language(locale) {
-        Language::English => format!(
-            "You get this email because you agreed to news and offers from {company}.\nStop these emails: {stop}"
+    let WhyAnEmail {
+        agreed,
+        stop,
+        pause,
+    } = why;
+    let (reason, pause_text, stop_text) = match (language(locale), agreed) {
+        (Language::English, true) => (
+            format!("You get this email because you agreed to news and offers from {company}."),
+            "No more emails like this one",
+            "Stop these emails",
         ),
-        Language::Spanish => format!(
-            "Recibes este correo porque aceptaste recibir novedades y ofertas de {company}.\nDejar de recibir estos correos: {stop}"
+        (Language::English, false) => (
+            format!("You get this email because you are a client of {company}."),
+            "No more emails like this one",
+            "Stop these emails and all news and offers",
+        ),
+        (Language::Spanish, true) => (
+            format!(
+                "Recibes este correo porque aceptaste recibir novedades y ofertas de {company}."
+            ),
+            "No recibir más correos como este",
+            "Dejar de recibir estos correos",
+        ),
+        (Language::Spanish, false) => (
+            format!("Recibes este correo porque eres cliente de {company}."),
+            "No recibir más correos como este",
+            "Dejar de recibir estos correos, y también novedades y ofertas",
         ),
     };
-    format!("--\n{}\n{}\n\n{why}\n", end.studio, envelope(&end.address))
+    let pause = pause.map_or_else(String::new, |link| format!("{pause_text}: {link}\n"));
+    let envelope = envelope(&end.address);
+    let studio = &end.studio;
+    format!("--\n{studio}\n{envelope}\n\n{reason}\n{pause}{stop_text}: {stop}\n")
+}
+
+/// What is left on a pass.
+pub fn visits_left(locale: &Locale, left: Option<u32>) -> String {
+    match (language(locale), left) {
+        (Language::English, None) => "visits without a limit".to_owned(),
+        (Language::English, Some(1)) => "1 visit".to_owned(),
+        (Language::English, Some(left)) => format!("{left} visits"),
+        (Language::Spanish, None) => "visitas sin límite".to_owned(),
+        (Language::Spanish, Some(1)) => "1 visita".to_owned(),
+        (Language::Spanish, Some(left)) => format!("{left} visitas"),
+    }
 }

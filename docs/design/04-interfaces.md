@@ -288,6 +288,7 @@ pub enum Effect {
     ForgetVisitors(Id<Experiment>),
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
     SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
+    SendAutoEmail(Id<AutoEmail>),             // one of the emails that send themselves
     SendReceipt { order: Id<Order>, refund: Option<Id<Refund>> },
     TellOfBill { order: Id<Order>, nth: u8 },      // with the bill, then 1 and 8 days after its last day
     TellOfBookings(Id<Person>), RemindOfVisit { booking: Id<Booking>, starts_at: Timestamp, at: Timestamp },
@@ -348,7 +349,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends,
+pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends, WriteToClients,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
                    CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, ChangeFlags, WebhookFanOut,
                    Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }

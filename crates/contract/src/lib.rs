@@ -4,6 +4,7 @@
 pub mod agents;
 pub mod appointments;
 pub mod arrivals;
+pub mod auto_emails;
 pub mod board;
 pub mod bookings;
 pub mod books;

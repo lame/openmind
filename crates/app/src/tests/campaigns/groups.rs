@@ -17,6 +17,8 @@ use serde::Serialize;
 
 use super::*;
 
+mod client_facts;
+
 /// How a pass that begins with its first visit came to run.
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "snake_case")]

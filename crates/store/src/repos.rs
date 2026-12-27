@@ -5,6 +5,7 @@ use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::agents::AgentRepo;
 use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::arrivals::ArrivalRepo;
+use openmind_ports::repos::auto_emails::AutoEmailRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::balance::BalanceRepo;
 use openmind_ports::repos::board::BoardRepo;
@@ -61,6 +62,7 @@ use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, 
 mod agents;
 mod appointments;
 mod arrivals;
+mod auto_emails;
 mod backups;
 mod balance;
 mod board;
@@ -99,6 +101,7 @@ mod news;
 mod orders;
 mod outside;
 mod passes;
+mod passes_left;
 mod payment_box;
 mod people;
 mod places;
@@ -253,6 +256,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn levels(&self) -> &dyn LevelRepo {
+        self
+    }
+    fn auto_emails(&self) -> &dyn AutoEmailRepo {
         self
     }
     fn campaigns(&self) -> &dyn CampaignRepo {

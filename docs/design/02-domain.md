@@ -377,7 +377,23 @@ Built so far (`core::consent`, `core::campaign`, `app::consents`, `app::marketin
 - **It goes out in batches of ten**, one after the other in a lane of its own, so a code to sign in with waits for one batch at most, some seconds, and not for the whole list. Cancelling takes whoever still waits out of the line. An email that has no text in the language of the reader or of the company goes out in the first one it has. Right before each one the consent is read again. If an answer is lost, the same email is handed over again with the same key while the email service knows it (23 hours). After a day the rest is given up, and the screen says how many.
 - Each ends with the studio's name, its postal address, why the reader gets it, and the link. A studio without an address, or one that is not live, cannot send.
 - **What comes back.** Resend tells us at `/hooks/resend`, signed with `RESEND_NEWS_KEY` (`app::marketing::returned`). An address that can't be reached for good is noted in `returned_mail`, and no news or offers go out to it. The yes of its people stays. It ends when another address becomes their main one, or when a code to sign in with, sent to this one, is typed in, here or on a website of the studio. Resend keeps a list of its own that we do not change: someone takes the address off there too, or the next email brings the note back. A full mailbox is not noted. Whoever calls an email spam has said no themselves, and so has everyone whose emails go to that address. News that comes late or twice does not undo what someone did since. Resend tells of everything that its account sent, also of a newsletter from elsewhere, and a complaint counts the same. Staff and the person read that nothing arrives. Emails about bookings and codes still go out, because they take another way.
-- Not yet: pictures, a test to oneself, how many of an email came back, quiet hours, a limit for each person, and text messages.
+- Not yet: pictures, a test to oneself, how many of an email came back, quiet hours and a limit for each person (the emails that send themselves have both), and text messages.
+
+### Emails that send themselves
+
+Built so far (`core::auto_email`, `app::marketing::auto_emails` and `auto_sending`), as `due_messages` describes above, for six occasions: after a first visit, a pass that ends (twice), someone has stayed away, bring a friend, and write a review.
+
+- **A studio sets each one**: its words in each language, its number (days, or visits in 60 days), and for a review the link. Usual words are there in English and Spanish. All are off at first. Whoever may approve turns one on, and sees its words and how many clients it would have been for in the last 30 days. A change turns it off again.
+- **Who gets which.** Staying away, a friend and a review want something of the reader, so they need a yes to news. The first visit and the passes tell of what someone has or did, and go to whoever has not said no. All have the link to stop, and that no counts for all of them.
+- **Once.** After a first visit and after staying away: once ever. A pass: once for each of its two reminders. A friend and a review: once a year. Nobody gets two of these within three days, and the most pressing goes first.
+- **In time only.** Each stays due for a few days (`stays_due`), so turning one on does not write to everyone of the last ten years. Visits from before the merchant went live are no reason. A pass that lasts less than twice the notice gives none, and neither does one whose end nobody can know yet, or a second pass that lasts longer.
+- **When.** A job looks at eight in the morning, and what is due goes out between nine and seven at the studio. Right before each one the same rule is asked again. What is not true any more is taken out as if it had never been planned, so it can come true again.
+- **Which studio writes**: the one where the client was last.
+- **Not asked back.** At the end of the email to someone who stayed away is a link that ends only those (`message_wishes`), without a reason. It asks once more, and the account gives them back.
+- They take the way of marketing emails, also those that need no yes, so that a complaint about one never holds up a code to sign in with.
+- A child's pass or visit tells nobody yet, unless the child has an address.
+- A test compares the SQL with a plain rule on people made up at random.
+- Not yet: answers to tap, a free class after a long time, more time on a pass, and a link that changes the language.
 
 ### Digital sales on phones
 

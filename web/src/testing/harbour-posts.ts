@@ -147,6 +147,7 @@ export const hub = (
   '/api/v1/marketing/channels': { items: [instagram] },
   '/api/v1/marketing/media': { items: [mats, film] },
   '/api/v1/marketing/codes': { items: [] },
+  '/api/v1/marketing/auto-emails': { items: [], can_send: true },
   '/api/v1/marketing/calendar': { time_zone: 'America/New_York', plans: [], posts: week },
   ...Object.fromEntries(
     (['failed', 'reminded', 'waiting_approval', 'draft'] as const).map((state) => [

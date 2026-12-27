@@ -3,7 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_contract::consents::{
-    Consents, GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
+    Consents, GetPersonConsents, PauseWeMissYou, SetMyConsents, SetPersonConsents, SetWeMissYou,
+    StopMarketing,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
@@ -26,6 +27,7 @@ fn read(person: &Id<Person>, repos: &dyn Repos) -> Result<Consents, DbFault> {
         evidence: consent.map(|consent| consent.evidence),
         at: consent.map(|consent| consent.at),
         comes_back_since: repos.consents().comes_back(person)?,
+        no_we_miss_you: repos.auto_emails().is_paused(person)?,
     })
 }
 
@@ -236,6 +238,70 @@ impl Command for StopMarketing {
         let person = read_stop_token(&ask.secrets.root, &self.token);
         let person = person.ok_or(ProblemCode::NotFound)?;
         stop(&person, repos, ask)?;
+        Ok(Done {})
+    }
+}
+
+impl Command for SetWeMissYou {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "set_we_miss_you",
+        path: "/api/v1/me/we-miss-you/set",
+        title: "Choose whether I hear from the studio when I stay away",
+        description: "Says whether the person who asks wants emails that ask them to come back after a while. Without them, other news still comes.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Change;
+
+    fn example() -> Self {
+        Self { is_wanted: false }
+    }
+
+    fn needs(&self) -> Need {
+        Need::SignedIn
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let person = ask.person()?;
+        if self.is_wanted {
+            repos.auto_emails().end_pause(person)?;
+        } else {
+            repos.auto_emails().pause_we_miss_you(person, ask.now)?;
+        }
+        Ok(Done {})
+    }
+}
+
+impl Command for PauseWeMissYou {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "pause_we_miss_you",
+        path: "/api/v1/marketing-emails/pause",
+        title: "No more emails that ask me to come back",
+        description: "Stops only the emails that ask someone to come back after a while, with the link at the end of one. It works without signing in and asks for no reason.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Change;
+
+    /// It is not a real one, because those are made for one person.
+    fn example() -> Self {
+        Self {
+            token: "per_00000000010000000000000000.x".to_owned(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Public
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        let person = read_stop_token(&ask.secrets.root, &self.token);
+        let person = person.ok_or(ProblemCode::NotFound)?;
+        for person in repos.consents().same_mailbox(&person)? {
+            repos.auto_emails().pause_we_miss_you(&person, ask.now)?;
+        }
         Ok(Done {})
     }
 }

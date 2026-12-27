@@ -20,6 +20,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use crate::action::Secrets;
 use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
+use crate::marketing::auto_sending;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
@@ -132,6 +133,9 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         };
         return sending_marketing::send(outside, batch, claimed).await;
     }
+    if let Effect::SendAutoEmail(id) = &claimed.effect {
+        return auto_sending::send(outside, id, claimed).await;
+    }
     if let Some(written) = act_outside(outside, claimed).await? {
         let now = outside.clock.now();
         return Ok(written.map_or(EffectResult::Dropped, |written| {
@@ -206,6 +210,7 @@ fn write(
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
         | Effect::SetUpCardAccount { .. }
@@ -239,6 +244,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::RemindToPost { .. } => false,
     }
 }
@@ -287,6 +293,7 @@ async fn act_outside(
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
 }

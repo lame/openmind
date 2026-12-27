@@ -1296,6 +1296,152 @@
         ],
         "type": "object"
       },
+      "AutoEmailInfo": {
+        "properties": {
+          "is_on": {
+            "type": "boolean"
+          },
+          "least": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "letters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AutoLetter"
+            },
+            "description": "By language, such as `en` or `es-US`.",
+            "type": "object"
+          },
+          "link": {
+            "description": "Where the button leads. Only for a review. The others lead into this app.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "most": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "needs_a_yes": {
+            "description": "Whether it goes only to people who agreed to news and offers. The others go to everyone who\nhas not said no.",
+            "type": "boolean"
+          },
+          "number": {
+            "description": "Days after a first or last visit, days before a pass ends, or visits in the last 60 days.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "sent": {
+            "description": "In the last 30 days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "description": "0 for one that was never changed.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "is_on",
+          "needs_a_yes",
+          "number",
+          "least",
+          "most",
+          "letters",
+          "sent",
+          "version"
+        ],
+        "type": "object"
+      },
+      "AutoEmailReach": {
+        "description": "About how many would have got it in the last 30 days, with its number as saved.",
+        "properties": {
+          "emails": {
+            "description": "Of them, those who let the studio write to them and have an address that works.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "people": {
+            "description": "Whom it is about.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "emails"
+        ],
+        "type": "object"
+      },
+      "AutoEmails": {
+        "properties": {
+          "can_send": {
+            "description": "Whether this instance has an email service that takes marketing. Without one, none can be\nturned on.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Each kind for each studio where the caller does marketing, also those that were never changed.",
+            "items": {
+              "$ref": "#/components/schemas/AutoEmailInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "can_send"
+        ],
+        "type": "object"
+      },
+      "AutoLetter": {
+        "additionalProperties": false,
+        "description": "The words in one language. `{name}` stands for the first name of whoever gets it. In an email\nabout a pass, `{left}` stands for what is left on it, such as \"3 visits\", and `{last_day}` for its\nlast day. The button, the studio's name and address and the way to stop these emails are added\nat the end.",
+        "properties": {
+          "button": {
+            "description": "What stands before the link, such as \"Book a class\".",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 150,
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text",
+          "button"
+        ],
+        "type": "object"
+      },
       "BackTo": {
         "description": "How money goes back to the client.",
         "oneOf": [
@@ -2888,6 +3034,52 @@
         "required": [
           "appointment_option_id",
           "option",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeAutoEmail": {
+        "additionalProperties": false,
+        "description": "Changes the words and the number. One that is on is off after it.",
+        "properties": {
+          "letters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AutoLetter"
+            },
+            "type": "object"
+          },
+          "link": {
+            "default": null,
+            "description": "Only for a review, and needed there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "number",
+          "letters",
           "version"
         ],
         "type": "object"
@@ -5029,10 +5221,15 @@
           },
           "marketing_email": {
             "$ref": "#/components/schemas/ConsentState"
+          },
+          "no_we_miss_you": {
+            "description": "They want no emails that ask them to come back.",
+            "type": "boolean"
           }
         },
         "required": [
-          "marketing_email"
+          "marketing_email",
+          "no_we_miss_you"
         ],
         "type": "object"
       },
@@ -12829,6 +13026,40 @@
         ],
         "type": "object"
       },
+      "Occasion": {
+        "oneOf": [
+          {
+            "const": "first_visit",
+            "description": "Some days after someone came for the first time.",
+            "type": "string"
+          },
+          {
+            "const": "stayed_away",
+            "description": "Someone has not come for some days, and has nothing booked.",
+            "type": "string"
+          },
+          {
+            "const": "pass_ends_soon",
+            "description": "The last pass that someone can use ends in some days.",
+            "type": "string"
+          },
+          {
+            "const": "pass_ends_last",
+            "description": "The same once more, shortly before.",
+            "type": "string"
+          },
+          {
+            "const": "bring_friend",
+            "description": "Someone has come so many times lately: bring a friend.",
+            "type": "string"
+          },
+          {
+            "const": "review",
+            "description": "Someone has come so many times lately: tell others about us.",
+            "type": "string"
+          }
+        ]
+      },
       "OddMove": {
         "description": "Something in the account that the books cannot tell the whole of.",
         "properties": {
@@ -14444,6 +14675,19 @@
         "required": [
           "experiment_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "PauseWeMissYou": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "description": "From the link at the end of the email.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
         ],
         "type": "object"
       },
@@ -20230,6 +20474,19 @@
         ],
         "type": "object"
       },
+      "SetWeMissYou": {
+        "additionalProperties": false,
+        "properties": {
+          "is_wanted": {
+            "description": "Whether the studio may write when they have not come for a while. It takes a yes to news and\noffers too.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_wanted"
+        ],
+        "type": "object"
+      },
       "Setting": {
         "additionalProperties": false,
         "description": "How a flag decides in one environment.",
@@ -22783,6 +23040,33 @@
         },
         "required": [
           "backup_id"
+        ],
+        "type": "object"
+      },
+      "TurnAutoEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "is_on": {
+            "type": "boolean"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "is_on",
+          "version"
         ],
         "type": "object"
       },
@@ -32360,6 +32644,61 @@
         "summary": "Add an address"
       }
     },
+    "/api/v1/marketing-emails/pause": {
+      "post": {
+        "description": "Stops only the emails that ask someone to come back after a while, with the link at the end of one. It works without signing in and asks for no reason.",
+        "operationId": "pause_we_miss_you",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "token": "per_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PauseWeMissYou"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "No more emails that ask me to come back"
+      }
+    },
     "/api/v1/marketing-emails/stop": {
       "post": {
         "description": "Takes back the yes to news and offers by email, with the link at the end of one. It works without signing in, and for everyone whose emails go to the same address.",
@@ -32413,6 +32752,207 @@
           }
         },
         "summary": "Stop news by email"
+      }
+    },
+    "/api/v1/marketing/auto-emails": {
+      "get": {
+        "description": "The emails that go to one client by themselves, such as after a first visit or before a pass ends: their words, when each is due, whether it is on, and how many went out in the last 30 days.",
+        "operationId": "list_auto_emails",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoEmails"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Emails that send themselves"
+      }
+    },
+    "/api/v1/marketing/auto-emails/change": {
+      "post": {
+        "description": "Replaces the words of an email that sends itself, in each language, and when it is due. If it was on, it is off after it, until someone who may approve has seen it and turns it on again.",
+        "operationId": "change_auto_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "letters": {
+                  "en": {
+                    "button": "See the next classes",
+                    "subject": "Thank you for coming",
+                    "text": "Hi {name},\n\nIt was good to meet you."
+                  }
+                },
+                "link": null,
+                "number": 2,
+                "occasion": "first_visit",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAutoEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an email that sends itself"
+      }
+    },
+    "/api/v1/marketing/auto-emails/reach": {
+      "get": {
+        "description": "About how many people one of these emails would have been for in the last 30 days, with its number as saved, and how many of them would have got it.",
+        "operationId": "count_auto_email",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "occasion",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Occasion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoEmailReach"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How many an email that sends itself would have reached"
+      }
+    },
+    "/api/v1/marketing/auto-emails/turn": {
+      "post": {
+        "description": "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link.",
+        "operationId": "turn_auto_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "is_on": true,
+                "occasion": "first_visit",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TurnAutoEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Turn an email that sends itself on or off"
       }
     },
     "/api/v1/marketing/calendar": {
@@ -36806,6 +37346,61 @@
           }
         },
         "summary": "Change my name"
+      }
+    },
+    "/api/v1/me/we-miss-you/set": {
+      "post": {
+        "description": "Says whether the person who asks wants emails that ask them to come back after a while. Without them, other news still comes.",
+        "operationId": "set_we_miss_you",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "is_wanted": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetWeMissYou"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose whether I hear from the studio when I stay away"
       }
     },
     "/api/v1/memberships/end": {

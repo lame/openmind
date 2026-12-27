@@ -3,8 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{
-    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
-    Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
+    AppointmentRequest, AutoEmail, Booking, Campaign, Challenge, Connection, EffectRow, Experiment,
+    Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, SocialPost, StoredFile,
 };
 use serde::{Deserialize, Serialize};
 
@@ -52,6 +52,8 @@ pub enum Effect {
         at: Timestamp,
         batch: u32,
     },
+    /// Sends one of the emails that send themselves, if it is still true.
+    SendAutoEmail(Id<AutoEmail>),
     /// Tells a person all the news about bookings that waits for them.
     TellOfBookings(Id<Person>),
     /// Reminds of a visit, if it still begins then.
@@ -155,6 +157,7 @@ impl Effect {
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
             Self::SendCampaign { .. } => "SendCampaign",
+            Self::SendAutoEmail(_) => "SendAutoEmail",
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",

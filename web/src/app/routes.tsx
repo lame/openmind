@@ -739,6 +739,16 @@ const stop = createRoute({
   },
 });
 
+const Pause = lazyRouteComponent(() => import('../features/stop/stop-page.tsx'), 'PausePage');
+/** And the one that ends only the emails that ask someone to come back. */
+const pause = createRoute({
+  getParentRoute: () => root,
+  path: '/pause/$token',
+  component: function PauseRoute() {
+    return <Pause token={pause.useParams().token} />;
+  },
+});
+
 const setUp = createRoute({
   getParentRoute: () => root,
   path: '/set-up',
@@ -848,6 +858,7 @@ const routeTree = root.addChildren([
   hours,
   marketing.addChildren(marketingParts),
   stop,
+  pause,
   setUp,
   signIn,
   signInReturn,

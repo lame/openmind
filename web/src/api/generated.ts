@@ -3100,6 +3100,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing-emails/pause": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * No more emails that ask me to come back
+         * @description Stops only the emails that ask someone to come back after a while, with the link at the end of one. It works without signing in and asks for no reason.
+         */
+        readonly post: operations["pause_we_miss_you"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing-emails/stop": {
         readonly parameters: {
             readonly query?: never;
@@ -3114,6 +3134,86 @@ export interface paths {
          * @description Takes back the yes to news and offers by email, with the link at the end of one. It works without signing in, and for everyone whose emails go to the same address.
          */
         readonly post: operations["stop_marketing"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/auto-emails": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Emails that send themselves
+         * @description The emails that go to one client by themselves, such as after a first visit or before a pass ends: their words, when each is due, whether it is on, and how many went out in the last 30 days.
+         */
+        readonly get: operations["list_auto_emails"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/auto-emails/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change an email that sends itself
+         * @description Replaces the words of an email that sends itself, in each language, and when it is due. If it was on, it is off after it, until someone who may approve has seen it and turns it on again.
+         */
+        readonly post: operations["change_auto_email"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/auto-emails/reach": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How many an email that sends itself would have reached
+         * @description About how many people one of these emails would have been for in the last 30 days, with its number as saved, and how many of them would have got it.
+         */
+        readonly get: operations["count_auto_email"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/auto-emails/turn": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Turn an email that sends itself on or off
+         * @description Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link.
+         */
+        readonly post: operations["turn_auto_email"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4834,6 +4934,26 @@ export interface paths {
          * @description Replaces the name of the person who asks.
          */
         readonly post: operations["update_me"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/we-miss-you/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose whether I hear from the studio when I stay away
+         * @description Says whether the person who asks wants emails that ask them to come back after a while. Without them, other news still comes.
+         */
+        readonly post: operations["set_we_miss_you"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -8251,6 +8371,75 @@ export interface components {
             /** @description To type into the app by hand. */
             readonly secret: string;
         };
+        readonly AutoEmailInfo: {
+            readonly is_on: boolean;
+            /** Format: uint16 */
+            readonly least: number;
+            /** @description By language, such as `en` or `es-US`. */
+            readonly letters: {
+                readonly [key: string]: components["schemas"]["AutoLetter"];
+            };
+            /** @description Where the button leads. Only for a review. The others lead into this app. */
+            readonly link?: string | null;
+            /** Format: uint16 */
+            readonly most: number;
+            /**
+             * @description Whether it goes only to people who agreed to news and offers. The others go to everyone who
+             *     has not said no.
+             */
+            readonly needs_a_yes: boolean;
+            /**
+             * Format: uint16
+             * @description Days after a first or last visit, days before a pass ends, or visits in the last 60 days.
+             */
+            readonly number: number;
+            readonly occasion: components["schemas"]["Occasion"];
+            /**
+             * Format: uint32
+             * @description In the last 30 days.
+             */
+            readonly sent: number;
+            readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description 0 for one that was never changed.
+             */
+            readonly version: number;
+        };
+        /** @description About how many would have got it in the last 30 days, with its number as saved. */
+        readonly AutoEmailReach: {
+            /**
+             * Format: uint32
+             * @description Of them, those who let the studio write to them and have an address that works.
+             */
+            readonly emails: number;
+            /**
+             * Format: uint32
+             * @description Whom it is about.
+             */
+            readonly people: number;
+        };
+        readonly AutoEmails: {
+            /**
+             * @description Whether this instance has an email service that takes marketing. Without one, none can be
+             *     turned on.
+             */
+            readonly can_send: boolean;
+            /** @description Each kind for each studio where the caller does marketing, also those that were never changed. */
+            readonly items: readonly components["schemas"]["AutoEmailInfo"][];
+        };
+        /**
+         * @description The words in one language. `{name}` stands for the first name of whoever gets it. In an email
+         *     about a pass, `{left}` stands for what is left on it, such as "3 visits", and `{last_day}` for its
+         *     last day. The button, the studio's name and address and the way to stop these emails are added
+         *     at the end.
+         */
+        readonly AutoLetter: {
+            /** @description What stands before the link, such as "Book a class". */
+            readonly button: string;
+            readonly subject: string;
+            readonly text: string;
+        };
         /** @description How money goes back to the client. */
         readonly BackTo: "cash" | "original" | "credit";
         /** @description What a restore would bring back. */
@@ -8758,6 +8947,23 @@ export interface components {
              * Format: uint32
              * @description As it was read. A change by someone else meanwhile is refused, not undone.
              */
+            readonly version: number;
+        };
+        /** @description Changes the words and the number. One that is on is off after it. */
+        readonly ChangeAutoEmail: {
+            readonly letters: {
+                readonly [key: string]: components["schemas"]["AutoLetter"];
+            };
+            /**
+             * @description Only for a review, and needed there.
+             * @default null
+             */
+            readonly link: string | null;
+            /** Format: uint16 */
+            readonly number: number;
+            readonly occasion: components["schemas"]["Occasion"];
+            readonly studio_id: string;
+            /** Format: uint32 */
             readonly version: number;
         };
         /** @description Replaces everything but the studio. One that was approved is a draft again. */
@@ -9427,6 +9633,8 @@ export interface components {
             /** @description Missing when nobody ever said anything. */
             readonly evidence?: components["schemas"]["Evidence"] | null;
             readonly marketing_email: components["schemas"]["ConsentState"];
+            /** @description They want no emails that ask them to come back. */
+            readonly no_we_miss_you: boolean;
         };
         readonly ConsentState: ("granted" | "refused") | "unknown";
         readonly Contact: {
@@ -11637,6 +11845,7 @@ export interface components {
             /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
             readonly visitor: string;
         };
+        readonly Occasion: "first_visit" | "stayed_away" | "pass_ends_soon" | "pass_ends_last" | "bring_friend" | "review";
         /** @description Something in the account that the books cannot tell the whole of. */
         readonly OddMove: {
             /** @description Below zero, it left the account. */
@@ -12113,6 +12322,10 @@ export interface components {
             readonly experiment_id: string;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly PauseWeMissYou: {
+            /** @description From the link at the end of the email. */
+            readonly token: string;
         };
         readonly PayHours: {
             readonly from: string;
@@ -13828,6 +14041,13 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly SetWeMissYou: {
+            /**
+             * @description Whether the studio may write when they have not come for a while. It takes a yes to news and
+             *     offers too.
+             */
+            readonly is_wanted: boolean;
+        };
         readonly Share: {
             /**
              * Format: uint16
@@ -14552,6 +14772,13 @@ export interface components {
         /** @description Restores a backup in an empty database of its own, to see that it works. */
         readonly TryBackup: {
             readonly backup_id: string;
+        };
+        readonly TurnAutoEmail: {
+            readonly is_on: boolean;
+            readonly occasion: components["schemas"]["Occasion"];
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
         };
         readonly UndoCheckIn: {
             readonly booking_id: string;
@@ -21236,6 +21463,47 @@ export interface operations {
             };
         };
     };
+    readonly pause_we_miss_you: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "token": "per_00000000010000000000000000.x"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PauseWeMissYou"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly stop_marketing: {
         readonly parameters: {
             readonly query?: never;
@@ -21254,6 +21522,163 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["StopMarketing"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_auto_emails: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AutoEmails"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_auto_email: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "letters": {
+                 *         "en": {
+                 *           "button": "See the next classes",
+                 *           "subject": "Thank you for coming",
+                 *           "text": "Hi {name},\n\nIt was good to meet you."
+                 *         }
+                 *       },
+                 *       "link": null,
+                 *       "number": 2,
+                 *       "occasion": "first_visit",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 0
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeAutoEmail"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly count_auto_email: {
+        readonly parameters: {
+            readonly query: {
+                readonly occasion: components["schemas"]["Occasion"];
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AutoEmailReach"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly turn_auto_email: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "is_on": true,
+                 *       "occasion": "first_visit",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 0
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TurnAutoEmail"];
             };
         };
         readonly responses: {
@@ -24636,6 +25061,47 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["UpdateMe"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_we_miss_you: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "is_wanted": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetWeMissYou"];
             };
         };
         readonly responses: {

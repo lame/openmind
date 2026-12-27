@@ -30,6 +30,7 @@ use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::returned;
 use crate::sign_in::Caller;
 
+mod by_themselves;
 mod groups;
 
 const EVE: u8 = 5;

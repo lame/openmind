@@ -48,6 +48,8 @@ Later: welcome, the offer for new clients ends, a birthday. The rule is `due_mes
 - An answer about health is never in a link, so no email service sees it.
 - Bounces and complaints are read before the first of these goes out, and stop further emails to that address.
 
+Built so far: the emails themselves, without the answers, the free class, more time on a pass and the change of language. See [section 2](02-domain.md), "Emails that send themselves".
+
 ### Text messages (M7)
 
 **An option, by Ryan's choice:** a studio connects its own Twilio account and pays Twilio. Without it all goes by email, and nothing else changes. It is a connection like the others, behind `MessageSender`.

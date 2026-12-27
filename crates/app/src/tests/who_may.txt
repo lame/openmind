@@ -280,6 +280,7 @@ agents: with ReadStudio
   list_marketing_plans
   list_ideas
   list_posts
+  list_auto_emails
   list_campaigns
   count_audience *
   list_media
@@ -299,6 +300,12 @@ people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Markete
 sign-in: usual
 agents: with Draft
   create_campaign
+  change_auto_email
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  count_auto_email
 
 people: Owner Admin Manager Marketer; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -385,6 +392,11 @@ agents: proposes with EditSchedule
   end_series *
   set_bookable_hours
   set_time_rules
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: usual
+agents: proposes with SendMessages
+  turn_auto_email
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -539,6 +551,7 @@ agents: never
   get_site_here
   get_site_sign_in_asked
   stop_marketing *
+  pause_we_miss_you *
   note_version_seen
   note_goal_reached
 
@@ -591,6 +604,7 @@ agents: never
   end_my_site_session *
   get_my_consents
   set_my_consents
+  set_we_miss_you
   note_arrival
   set_my_reminders
   list_my_orders

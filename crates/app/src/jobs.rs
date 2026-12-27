@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::auto_email::next_morning;
 use openmind_core::id::{Id, Pass, Session};
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
@@ -25,7 +26,7 @@ use crate::checkout::in_box;
 use crate::flags::plans;
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
-use crate::marketing::{moving, referrals, results};
+use crate::marketing::{auto_sending, moving, referrals, results};
 use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
@@ -45,6 +46,7 @@ const PASSES_AT_ONCE: u32 = 200;
 const ANSWERS_AT_ONCE: u32 = 200;
 const REWARDED_AT_ONCE: u32 = 50;
 const REMINDED_AT_ONCE: u32 = 200;
+const WRITTEN_AT_ONCE: u32 = 1000;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -90,16 +92,15 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     again(pay_due(repos, ask, PAID_AT_ONCE).map_err(fault)?, ask)
                 }
                 JobName::EndPasses => end_passes(repos, ask)?,
-                JobName::ForgetArrivals => {
-                    results::forget_old(repos, ask.now)?;
-                    in_box::forget_old(repos, ask)?;
-                    repos.consents().forget_returned()?;
-                    after(ask.now, DAY)
-                }
+                JobName::ForgetArrivals => forget_old(repos, ask)?,
                 JobName::RewardFriends => again(
                     referrals::reward(REWARDED_AT_ONCE, repos, ask).map_err(fault)?,
                     ask,
                 ),
+                JobName::WriteToClients => {
+                    let more = auto_sending::plan(WRITTEN_AT_ONCE, repos, ask)?;
+                    next_look(more, repos, ask)?
+                }
                 JobName::MoveShares => {
                     moving::move_all(repos, ask)?;
                     after(ask.now, DAY)
@@ -129,6 +130,13 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
         repos.jobs().failed(job.name, &fault.to_string(), next)?;
         Ok(Ending::Keep)
     })
+}
+
+fn forget_old(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    results::forget_old(repos, ask.now)?;
+    in_box::forget_old(repos, ask)?;
+    repos.consents().forget_returned()?;
+    Ok(after(ask.now, DAY))
 }
 
 /// Soon if there is more to do.
@@ -206,6 +214,17 @@ fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
         QUARTER
     };
     Ok(after(ask.now, pause))
+}
+
+/// The next morning, because what decides changes by the day.
+fn next_look(more: bool, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    if more {
+        return Ok(after(ask.now, PAUSE));
+    }
+    let company = repos.company().get()?;
+    let zone = company.map(|_| repos.company().time_zone()).transpose()?;
+    let morning = zone.and_then(|zone| next_morning(&zone, ask.now));
+    Ok(morning.unwrap_or_else(|| after(ask.now, DAY)))
 }
 
 /// Merchant by merchant, and again the next night.

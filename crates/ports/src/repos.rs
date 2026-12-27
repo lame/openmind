@@ -6,6 +6,7 @@ use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
+use openmind_core::auto_email::Occasion;
 use openmind_core::board::TaskState;
 use openmind_core::booking::BookingState;
 use openmind_core::campaign::CampaignState;
@@ -38,6 +39,7 @@ use crate::effects::{EffectRepo, Notice};
 pub mod agents;
 pub mod appointments;
 pub mod arrivals;
+pub mod auto_emails;
 pub mod backups;
 pub mod balance;
 pub mod board;
@@ -93,6 +95,7 @@ pub mod variables;
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
 use arrivals::ArrivalRepo;
+use auto_emails::AutoEmailRepo;
 use backups::BackupRepo;
 use balance::BalanceRepo;
 use board::BoardRepo;
@@ -184,6 +187,7 @@ pub trait Repos {
     fn company(&self) -> &dyn CompanyRepo;
     fn credit(&self) -> &dyn CreditRepo;
     fn gift_cards(&self) -> &dyn GiftCardRepo;
+    fn auto_emails(&self) -> &dyn AutoEmailRepo;
     fn campaigns(&self) -> &dyn CampaignRepo;
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
@@ -600,6 +604,11 @@ pub enum DomainEvent {
         campaign: Id<Campaign>,
         state: CampaignState,
     },
+    AutoEmailChanged {
+        studio: Id<Studio>,
+        occasion: Occasion,
+        is_on: bool,
+    },
     /// What they said to marketing email, and how we know.
     ConsentChanged {
         person: Id<Person>,
@@ -694,7 +703,8 @@ impl DomainEvent {
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
             custom_role role: CustomRoleSaved | CustomRoleArchived;
-            studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
+            studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet
+                | AutoEmailChanged;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;

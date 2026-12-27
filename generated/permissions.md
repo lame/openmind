@@ -149,14 +149,20 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_my_consents` | Reads | `SignedIn` | only a person | OwnPages |
 | `set_my_consents` | Change | `SignedIn` | only a person | OwnPages |
 | `stop_marketing` | Change | `Public` | only a person | OwnPages |
+| `pause_we_miss_you` | Change | `Public` | only a person | OwnPages |
+| `set_we_miss_you` | Change | `SignedIn` | only a person | OwnPages |
 | `get_person_consents` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `set_person_consents` | Change | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |
+| `list_auto_emails` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `count_auto_email` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `list_campaigns` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `count_audience` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `schedule_campaign` | ReachesPeople | `CanSomewhere(MarketingApprove)` | SendMessages | OwnPages |
 | `cancel_campaign` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_auto_email` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `turn_auto_email` | ReachesPeople | `CanSomewhere(MarketingApprove)` | SendMessages | OwnPages |
 | `list_media` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
