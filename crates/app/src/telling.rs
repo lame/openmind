@@ -25,6 +25,7 @@ pub(crate) mod receipts;
 pub mod reminders;
 pub mod requests;
 pub(crate) mod sending;
+pub mod substitutes;
 pub(crate) mod visit;
 
 /// The merchant whose clients are told. Only a live one writes to anyone, so what was booked while

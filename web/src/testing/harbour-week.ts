@@ -93,6 +93,7 @@ export const office = {
   '/api/v1/me': manager,
   '/api/v1/places': { items: [bay] },
   '/api/v1/services': { items: [slowFlow] },
+  '/api/v1/substitutes': { items: [] },
   '/api/v1/series': { items: [everyTuesday] },
   '/api/v1/instructors/staff': {
     items: [{ person_id: 'per_2', given_name: 'Bo', family_name: 'Lee', published: false }],

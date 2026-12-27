@@ -628,6 +628,28 @@ const board = createRoute({
   },
 });
 
+const Substitutes = lazyRouteComponent(
+  () => import('../features/substitutes/substitutes-page.tsx'),
+  'SubstitutesPage',
+);
+const substitutes = createRoute({
+  getParentRoute: () => root,
+  path: '/substitutes',
+  validateSearch: (search: Record<string, unknown>): Pick<Place, 'studio'> => {
+    const studio = text(search['studio']);
+    return studio === '' ? {} : { studio };
+  },
+  component: function SubstitutesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Substitutes
+        studio={substitutes.useSearch().studio}
+        onPick={(studio) => void navigate({ to: '/substitutes', search: { studio } })}
+      />
+    );
+  },
+});
+
 const Hours = lazyRouteComponent(() => import('../features/time/hours-page.tsx'), 'HoursPage');
 const hours = createRoute({
   getParentRoute: () => root,
@@ -871,6 +893,7 @@ const routeTree = root.addChildren([
   privateDesk,
   courses,
   calendar,
+  substitutes,
   clients,
   client,
   sell,

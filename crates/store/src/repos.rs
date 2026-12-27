@@ -26,6 +26,7 @@ use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
+use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
@@ -56,6 +57,7 @@ use openmind_ports::repos::sign_in::SignInRepo;
 use openmind_ports::repos::site_sessions::SiteSessionRepo;
 use openmind_ports::repos::sites::SiteRepo;
 use openmind_ports::repos::standing::StandingRepo;
+use openmind_ports::repos::substitutes::SubstituteRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
@@ -90,6 +92,7 @@ mod exports;
 mod factors;
 mod feeds;
 mod flag_plans;
+mod flag_tests;
 mod flags;
 mod folder;
 mod forms;
@@ -122,6 +125,7 @@ mod sign_in;
 mod site_sessions;
 mod sites;
 mod standing;
+mod substitutes;
 mod tags;
 mod team;
 mod time_cards;
@@ -192,6 +196,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn requests(&self) -> &dyn RequestRepo {
+        self
+    }
+    fn substitutes(&self) -> &dyn SubstituteRepo {
         self
     }
     fn time_cards(&self) -> &dyn TimeCardRepo {
@@ -290,6 +297,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn flags(&self) -> &dyn FlagRepo {
         self
     }
+    fn flag_tests(&self) -> &dyn FlagTestRepo {
+        self
+    }
+
     fn flag_plans(&self) -> &dyn FlagPlanRepo {
         self
     }

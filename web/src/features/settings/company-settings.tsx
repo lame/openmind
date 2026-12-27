@@ -112,7 +112,7 @@ function CompanyForm({ company: newest }: { company: Schemas['CompanyInfo'] }) {
         }}
         onDone={startAgain}
       >
-        <TextField name="name" label={texts.name} value={company.name} />
+        <TextField name="name" required label={texts.name} value={company.name} />
         <SelectField
           name="default_language"
           label={texts.defaultLanguage}
@@ -208,7 +208,12 @@ function ServiceForm({
         onDone={onDone}
         more={cancel}
       >
-        <TextField name="client_id" label={texts.clientId} value={service.client_id ?? ''} />
+        <TextField
+          name="client_id"
+          required
+          label={texts.clientId}
+          value={service.client_id ?? ''}
+        />
         {isApple ? (
           <>
             <TextField name="secret.team_id" label={texts.teamId} />

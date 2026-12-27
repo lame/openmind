@@ -396,10 +396,14 @@ impl<S: Sql> ScheduleRepo for SqlRepos<'_, S> {
 
     fn remove_session(&self, session: &Id<Session>) -> Result<(), DbFault> {
         self.let_go(session)?;
-        self.0.run(
+        for sql in [
+            "DELETE FROM substitution_noes WHERE substitution_id IN
+               (SELECT substitution_id FROM substitution_requests WHERE session_id = ?)",
+            "DELETE FROM substitution_requests WHERE session_id = ?",
             "DELETE FROM sessions WHERE session_id = ?",
-            &[session.as_str().into()],
-        )?;
+        ] {
+            self.0.run(sql, &[session.as_str().into()])?;
+        }
         Ok(())
     }
 
