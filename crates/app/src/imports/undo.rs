@@ -10,8 +10,8 @@ use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::imports::{ImportRow, StagedRow};
 
 use super::bring::session_of;
-use super::cards;
 use super::round::{Round, ours};
+use super::{cards, direct};
 
 /// Does it, unless something of ours stands in the way. `false`: something does.
 fn try_it(
@@ -82,6 +82,7 @@ fn remove_person(our_id: &str, round: &Round<'_>) -> Result<(), DbFault> {
 /// The last of it: what was made for names. Then the studio is as it was, and can start anew.
 pub(super) fn finish(round: &Round<'_>) -> Result<ImportRow, DbFault> {
     let repos = round.repos;
+    direct::forget(&round.import.merchant, repos, round.ask)?;
     for name in round.names.0.iter().filter(|name| name.made) {
         let Some(our_id) = name.our_id.as_deref() else {
             continue;

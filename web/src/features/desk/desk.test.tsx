@@ -25,6 +25,7 @@ const eve: Schemas['RosterLine'] = {
   state: 'booked',
   payment: 'open',
   paid_from: null,
+  notes: ['Likes a place near the door'],
   first_visit: true,
   form_missing: true,
 };
@@ -34,6 +35,7 @@ const line = (person: string, state: Schemas['RosterLine']['state']): Schemas['R
   given_name: person,
   state,
   payment: 'pass',
+  notes: [],
   first_visit: false,
   form_missing: false,
 });
@@ -95,6 +97,7 @@ it('shows the day in order, and who comes', async () => {
   expect(
     await screen.findByText('Booked · First visit · A form is missing · Still to pay'),
   ).toBeTruthy();
+  expect(screen.getByText('Likes a place near the door')).toBeTruthy();
   await press('Back to the day');
   await press('Day after');
   expect(await screen.findByRole('heading', { name: 'Wednesday, January 6' })).toBeTruthy();
@@ -446,4 +449,18 @@ it('sets the hours in which someone can be booked, and keeps the others', async 
     },
     { version: 7, hours: [over] },
   ]);
+});
+
+it('gives an instructor the notes about the people in their class', async () => {
+  open(AT, {
+    ...answers,
+    '/api/v1/me': {
+      ...desk,
+      person_id: 'per_2',
+      permissions: [{ permission: 'schedule.view' }],
+    },
+    '/api/v1/people/notes?studio_id=stu_1&person_id=per_5': { items: [], some_hidden: false },
+  });
+  await press('Notes about Eve Hill');
+  expect(await screen.findByText('Nothing is written down yet.')).toBeTruthy();
 });

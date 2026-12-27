@@ -361,6 +361,21 @@
         ],
         "type": "object"
       },
+      "Alike": {
+        "description": "What two records have in common, so they may be of one person.",
+        "oneOf": [
+          {
+            "const": "address",
+            "description": "An email or a phone number, and the first name.",
+            "type": "string"
+          },
+          {
+            "const": "name",
+            "description": "The whole name, and no different day of birth.",
+            "type": "string"
+          }
+        ]
+      },
       "AllowAgent": {
         "additionalProperties": false,
         "description": "The person says yes.",
@@ -1232,6 +1247,27 @@
         ]
       },
       "Audience2": {
+        "description": "Whom a note is for.",
+        "oneOf": [
+          {
+            "enum": [
+              "managers"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "all_staff",
+            "description": "Everyone who works with this client.",
+            "type": "string"
+          },
+          {
+            "const": "instructors",
+            "description": "Managers, and whoever teaches this client.",
+            "type": "string"
+          }
+        ]
+      },
+      "Audience3": {
         "additionalProperties": false,
         "description": "Who an email is for. Only those of them who agreed to marketing email ever get it. A person\nmust fit everything that is said here.",
         "properties": {
@@ -2406,7 +2442,7 @@
             ]
           },
           "audience": {
-            "$ref": "#/components/schemas/Audience2"
+            "$ref": "#/components/schemas/Audience3"
           },
           "author_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -2934,7 +2970,7 @@
         "description": "Replaces everything but the studio. One that was approved is a draft again.",
         "properties": {
           "audience": {
-            "$ref": "#/components/schemas/Audience2",
+            "$ref": "#/components/schemas/Audience3",
             "default": {
               "away_for_days": null,
               "of": "studio",
@@ -3557,6 +3593,34 @@
           "key",
           "name",
           "is_archived",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeNote": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/NoteContent"
+          },
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "note_id",
+          "content",
           "version"
         ],
         "type": "object"
@@ -4638,6 +4702,28 @@
         ],
         "type": "object"
       },
+      "ClientHistory": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/HistoryLine"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Missing after the last ones.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ClientLevelCreated": {
         "properties": {
           "client_level_id": {
@@ -5088,6 +5174,47 @@
           "merchant_id",
           "secret_key",
           "public_key"
+        ],
+        "type": "object"
+      },
+      "ConnectOldSystem": {
+        "additionalProperties": false,
+        "description": "Lets us read the old system directly. The sign-in is tried there first.",
+        "properties": {
+          "country_code": {
+            "default": null,
+            "description": "For phone numbers without one, such as `1`. Without it, such numbers are left out.",
+            "maxLength": 3,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "site": {
+            "description": "The studio's number there.",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user": {
+            "description": "The sign-in of someone on the staff there.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id",
+          "site",
+          "user",
+          "password"
         ],
         "type": "object"
       },
@@ -5743,7 +5870,7 @@
         "additionalProperties": false,
         "properties": {
           "audience": {
-            "$ref": "#/components/schemas/Audience2",
+            "$ref": "#/components/schemas/Audience3",
             "default": {
               "away_for_days": null,
               "of": "studio",
@@ -7181,6 +7308,23 @@
         ],
         "type": "string"
       },
+      "DirectWay": {
+        "description": "Whether the old system can be read without files.",
+        "oneOf": [
+          {
+            "enum": [
+              "files_only",
+              "open"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "needs_key",
+            "description": "It could be, but this instance has no key from the other company.",
+            "type": "string"
+          }
+        ]
+      },
       "DisconnectApp": {
         "additionalProperties": false,
         "properties": {
@@ -7209,6 +7353,20 @@
         },
         "required": [
           "connection_id"
+        ],
+        "type": "object"
+      },
+      "DisconnectOldSystem": {
+        "additionalProperties": false,
+        "description": "Forgets the sign-in. What was read stays.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
         ],
         "type": "object"
       },
@@ -7336,6 +7494,41 @@
       },
       "Done": {
         "description": "Nothing more to say.",
+        "type": "object"
+      },
+      "Double": {
+        "properties": {
+          "alike": {
+            "$ref": "#/components/schemas/Alike"
+          },
+          "one": {
+            "$ref": "#/components/schemas/PersonLine",
+            "description": "The older record."
+          },
+          "two": {
+            "$ref": "#/components/schemas/PersonLine"
+          }
+        },
+        "required": [
+          "one",
+          "two",
+          "alike"
+        ],
+        "type": "object"
+      },
+      "Doubles": {
+        "properties": {
+          "items": {
+            "description": "The surest first, and at most a hundred.",
+            "items": {
+              "$ref": "#/components/schemas/Double"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "DropSale": {
@@ -11026,6 +11219,122 @@
         ],
         "type": "object"
       },
+      "HistoryKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "joined",
+              "details_changed",
+              "contacts_changed",
+              "family_changed",
+              "tags_changed",
+              "levels_changed",
+              "form_signed",
+              "archived",
+              "restored",
+              "booked",
+              "waitlisted",
+              "place_offered",
+              "cancelled",
+              "cancelled_late",
+              "came",
+              "did_not_come",
+              "course_joined",
+              "course_left",
+              "pass_given",
+              "pass_changed",
+              "pass_ended",
+              "membership_joined",
+              "membership_changed",
+              "membership_ended",
+              "bought",
+              "money_back",
+              "credit_changed",
+              "sent_booking_news",
+              "sent_reminder",
+              "sent_request_news",
+              "sent_receipt",
+              "sent_bill",
+              "sent_card_news",
+              "sent_security_news"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "consent_changed",
+            "description": "What they said about news and offers.",
+            "type": "string"
+          },
+          {
+            "const": "records_joined",
+            "description": "Another record of the same person was joined with this one.",
+            "type": "string"
+          },
+          {
+            "const": "sent_campaign",
+            "description": "News or an offer to a group of clients.",
+            "type": "string"
+          }
+        ]
+      },
+      "HistoryLine": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "description": "Who did it. Missing when Openmind did it by itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by_program": {
+            "description": "A program did it, for that person.",
+            "type": "boolean"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistorySession"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The session it is about."
+          },
+          "what": {
+            "$ref": "#/components/schemas/HistoryKind"
+          }
+        },
+        "required": [
+          "at",
+          "what",
+          "by_program"
+        ],
+        "type": "object"
+      },
+      "HistorySession": {
+        "properties": {
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "starts_at",
+          "time_zone"
+        ],
+        "type": "object"
+      },
       "HourLimits": {
         "additionalProperties": false,
         "description": "How much someone should work in a week. Nothing means that nobody said.",
@@ -11129,14 +11438,23 @@
       },
       "ImportBusy": {
         "description": "What the import does now, in the background.",
-        "enum": [
-          "reading",
-          "checking",
-          "applying",
-          "switching",
-          "undoing"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "reading",
+              "checking",
+              "applying",
+              "switching",
+              "undoing"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "fetching",
+            "description": "Asks the old system.",
+            "type": "string"
+          }
+        ]
       },
       "ImportChoice": {
         "description": "One of ours that a name of the old system can stand for.",
@@ -11286,6 +11604,26 @@
       },
       "ImportInfo": {
         "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OldAccount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one that is connected."
+          },
+          "asked": {
+            "description": "How often it was asked so far, while it is read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "bills_wait": {
             "description": "Whether the first bills of the memberships wait for a person.",
             "type": "boolean"
@@ -11333,8 +11671,18 @@
             "description": "What the amounts are in, such as `USD`.",
             "type": "string"
           },
+          "direct": {
+            "$ref": "#/components/schemas/DirectWay"
+          },
           "fault": {
             "description": "Why the work stands still. It is tried again by itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetched_at": {
+            "description": "When it was last read to the end.",
             "type": [
               "string",
               "null"
@@ -11395,7 +11743,8 @@
           "currency",
           "bills_wait",
           "without_card",
-          "takes_cards"
+          "takes_cards",
+          "direct"
         ],
         "type": "object"
       },
@@ -11633,6 +11982,16 @@
             "const": "ask_for_cards",
             "description": "After the move, while the first bills wait: sends an email to every member without a card,\nwith the page where one is saved. At most once a day.",
             "type": "string"
+          },
+          {
+            "const": "fetch",
+            "description": "Asks the connected old system for what is new, or for everything the first time. Changes\nnothing yet.",
+            "type": "string"
+          },
+          {
+            "const": "fetch_all",
+            "description": "Asks it for everything again.",
+            "type": "string"
           }
         ]
       },
@@ -11764,6 +12123,27 @@
         ],
         "type": "object"
       },
+      "JoinRecords": {
+        "additionalProperties": false,
+        "description": "Moves all that one record has to the other. It cannot be undone.",
+        "properties": {
+          "keep_id": {
+            "description": "The one that stays, with its name.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "other_id": {
+            "description": "The one that goes into it. From then on it only points there.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keep_id",
+          "other_id"
+        ],
+        "type": "object"
+      },
       "Judging": {
         "additionalProperties": false,
         "properties": {
@@ -11790,6 +12170,25 @@
         "required": [
           "method",
           "sure_at_bps"
+        ],
+        "type": "object"
+      },
+      "KeepApart": {
+        "additionalProperties": false,
+        "description": "Says that two records are of different people, so the list leaves them out.",
+        "properties": {
+          "one_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "two_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "one_id",
+          "two_id"
         ],
         "type": "object"
       },
@@ -13957,6 +14356,34 @@
         ],
         "type": "object"
       },
+      "NoteContent": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/Audience2"
+          },
+          "pinned": {
+            "description": "It shows when the client is checked in.",
+            "type": "boolean"
+          },
+          "sensitive": {
+            "description": "It says something about the client's health. The desk and programs never read it.",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "audience",
+          "sensitive",
+          "pinned"
+        ],
+        "type": "object"
+      },
       "NoteFlagSeen": {
         "additionalProperties": false,
         "description": "A visitor had on their screen what the flag gave them.",
@@ -14038,6 +14465,44 @@
         ],
         "type": "object"
       },
+      "NoteInfo": {
+        "properties": {
+          "author": {
+            "description": "Who wrote it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_change": {
+            "description": "Whether the person who asks may change or remove it.",
+            "type": "boolean"
+          },
+          "content": {
+            "$ref": "#/components/schemas/NoteContent"
+          },
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "written_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id",
+          "content",
+          "written_at",
+          "can_change",
+          "version"
+        ],
+        "type": "object"
+      },
       "NoteMoneyReturned": {
         "additionalProperties": false,
         "description": "Notes that such money went back in another way: at Stripe itself, or by hand.",
@@ -14116,6 +14581,89 @@
           "visitor"
         ],
         "type": "object"
+      },
+      "NoteWritten": {
+        "properties": {
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id"
+        ],
+        "type": "object"
+      },
+      "Notes": {
+        "properties": {
+          "items": {
+            "description": "The pinned ones first, and of each the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/NoteInfo"
+            },
+            "type": "array"
+          },
+          "some_hidden": {
+            "description": "Some more are there that the person who asks may not read. It is not said to a program.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "some_hidden"
+        ],
+        "type": "object"
+      },
+      "Obstacle": {
+        "description": "Why two records cannot be joined, or not yet.",
+        "oneOf": [
+          {
+            "enum": [
+              "same_course"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "works_here",
+            "description": "The one that would go has a role, or has taught. What staff did stays under their own name.",
+            "type": "string"
+          },
+          {
+            "const": "family",
+            "description": "One looks after the other, so they are two people.",
+            "type": "string"
+          },
+          {
+            "const": "both_sign_in",
+            "description": "Nobody could say which sign-in opens the joined record.",
+            "type": "string"
+          },
+          {
+            "const": "same_membership",
+            "description": "Each has a membership of the same kind that has not ended.",
+            "type": "string"
+          },
+          {
+            "const": "payment_under_way",
+            "description": "A payment or a refund of one of them is not settled.",
+            "type": "string"
+          },
+          {
+            "const": "both_have_cards",
+            "description": "Each has a saved card at the same merchant.",
+            "type": "string"
+          },
+          {
+            "const": "same_session",
+            "description": "Each is in the same session.",
+            "type": "string"
+          },
+          {
+            "const": "same_request",
+            "description": "Each waits for an answer to the same request.",
+            "type": "string"
+          }
+        ]
       },
       "OddMove": {
         "description": "Something in the account that the books cannot tell the whole of.",
@@ -14395,6 +14943,23 @@
           "waiting",
           "changed",
           "version"
+        ],
+        "type": "object"
+      },
+      "OldAccount": {
+        "description": "The account at the old system.",
+        "properties": {
+          "needs_sign_in": {
+            "description": "It refused our sign-in, so a person has to connect it again.",
+            "type": "boolean"
+          },
+          "site": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "needs_sign_in"
         ],
         "type": "object"
       },
@@ -17401,6 +17966,11 @@
             "type": "string"
           },
           {
+            "const": "cannot_join",
+            "description": "Something stands in the way of joining two records. Comparing them says what.",
+            "type": "string"
+          },
+          {
             "const": "room_taken",
             "description": "Something else is in the room then. `day` says when.",
             "type": "string"
@@ -18509,6 +19079,103 @@
         ],
         "type": "object"
       },
+      "RecordSide": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "born_on": {
+            "description": "`YYYY-MM-DD`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coming": {
+            "description": "Bookings of what is still to come.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactAddress"
+            },
+            "type": "array"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "memberships": {
+            "description": "Memberships that have not ended.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "passes": {
+            "description": "Passes that count.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "signs_in": {
+            "type": "boolean"
+          },
+          "since": {
+            "type": "string"
+          },
+          "visits": {
+            "description": "Visits that took place, here and in the system before this one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "archived",
+          "contacts",
+          "since",
+          "signs_in",
+          "coming",
+          "visits",
+          "passes",
+          "memberships"
+        ],
+        "type": "object"
+      },
+      "RecordsCompared": {
+        "properties": {
+          "keep": {
+            "$ref": "#/components/schemas/RecordSide"
+          },
+          "obstacles": {
+            "description": "With none, they can be joined.",
+            "items": {
+              "$ref": "#/components/schemas/Obstacle"
+            },
+            "type": "array"
+          },
+          "other": {
+            "$ref": "#/components/schemas/RecordSide"
+          }
+        },
+        "required": [
+          "keep",
+          "other",
+          "obstacles"
+        ],
+        "type": "object"
+      },
       "RecoveryCodes": {
         "description": "For the day the phone is lost. They are shown once, and each works once. Empty if the person has\nsome already, from another second factor.",
         "properties": {
@@ -18984,6 +19651,24 @@
         },
         "required": [
           "client_place_id"
+        ],
+        "type": "object"
+      },
+      "RemoveNote": {
+        "additionalProperties": false,
+        "properties": {
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "note_id"
         ],
         "type": "object"
       },
@@ -19683,6 +20368,13 @@
           "given_name": {
             "type": "string"
           },
+          "notes": {
+            "description": "The pinned notes about them, as far as they are for the person who asks.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "paid_from": {
             "description": "Set while a visit of a standing time is not due yet: from then on it is taken from a pass.",
             "type": [
@@ -19710,7 +20402,8 @@
           "state",
           "payment",
           "first_visit",
-          "form_missing"
+          "form_missing",
+          "notes"
         ],
         "type": "object"
       },
@@ -24974,6 +25667,11 @@
             "const": "MAILCHIMP_APP_ID",
             "description": "The app registered with Mailchimp. A pasted key works without.",
             "type": "string"
+          },
+          {
+            "const": "MINDBODY_APP_KEY",
+            "description": "Given by Mindbody to whoever runs this instance, to read the studios that allow it.",
+            "type": "string"
           }
         ]
       },
@@ -25802,6 +26500,28 @@
             "type": "string"
           }
         ]
+      },
+      "WriteNote": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/NoteContent"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "content"
+        ],
+        "type": "object"
       },
       "Writing": {
         "additionalProperties": false,
@@ -34833,6 +35553,65 @@
         "summary": "Use a gift card"
       }
     },
+    "/api/v1/imports/connect": {
+      "post": {
+        "description": "Keeps the sign-in of someone on the staff at the system that the studio leaves, after it was tried there. We only read with it. It is sealed and never shown again.",
+        "operationId": "connect_old_system",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "country_code": "1",
+                "import_id": "imp_00000000010000000000000000",
+                "password": "a-long-password",
+                "site": "-99",
+                "user": "reader@example.com"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectOldSystem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect the old system"
+      }
+    },
     "/api/v1/imports/cut-over": {
       "post": {
         "description": "From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
@@ -34888,6 +35667,61 @@
           }
         },
         "summary": "Change over"
+      }
+    },
+    "/api/v1/imports/disconnect": {
+      "post": {
+        "description": "Forgets the sign-in at the system that the studio leaves, and stops reading it. What was read stays.",
+        "operationId": "disconnect_old_system",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectOldSystem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Disconnect the old system"
       }
     },
     "/api/v1/imports/files/set": {
@@ -35174,7 +36008,7 @@
     },
     "/api/v1/imports/run": {
       "post": {
-        "description": "Reads the new files, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.",
+        "description": "Reads the new files or the connected old system, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.",
         "operationId": "run_import",
         "parameters": [
           {
@@ -41662,6 +42496,57 @@
         "summary": "Change a person"
       }
     },
+    "/api/v1/people/compare": {
+      "get": {
+        "description": "What two records of people hold, and what stands in the way of joining them, before someone says that they are the same person.",
+        "operationId": "compare_records",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keep_id",
+            "required": true,
+            "schema": {
+              "description": "The one that would stay.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other_id",
+            "required": true,
+            "schema": {
+              "description": "The one that would go into it.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsCompared"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Two records beside each other"
+      }
+    },
     "/api/v1/people/consents": {
       "get": {
         "description": "Whether a person agreed to get news and offers by email, how we know, and since when.",
@@ -42032,6 +42917,91 @@
         "summary": "The credit of a client"
       }
     },
+    "/api/v1/people/doubles": {
+      "get": {
+        "description": "Pairs of records that may be of the same person, because they share an address or a name.",
+        "operationId": "list_doubles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Doubles"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Records that look alike"
+      }
+    },
+    "/api/v1/people/doubles/apart": {
+      "post": {
+        "description": "Leaves a pair out of the list of records that look alike.",
+        "operationId": "keep_apart",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "one_id": "per_00000000010000000000000000",
+                "two_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/KeepApart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say that two records are of different people"
+      }
+    },
     "/api/v1/people/forms": {
       "get": {
         "description": "Which forms a client has signed, and which are missing for what they have booked. Without the answers. Instructors see those of the people in their own sessions.",
@@ -42302,6 +43272,115 @@
         "summary": "Let someone look after another"
       }
     },
+    "/api/v1/people/history": {
+      "get": {
+        "description": "One list of what was changed, booked, bought and sent, the newest first. It names no notes and no sign-ins.",
+        "operationId": "get_client_history",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "What the answer before gave as `next`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientHistory"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What happened with a client"
+      }
+    },
+    "/api/v1/people/join": {
+      "post": {
+        "description": "Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.",
+        "operationId": "join_records",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "keep_id": "per_00000000010000000000000000",
+                "other_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/JoinRecords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Join two records of one person"
+      }
+    },
     "/api/v1/people/memberships": {
       "get": {
         "description": "What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.",
@@ -42342,9 +43421,240 @@
         "summary": "The memberships of a client"
       }
     },
+    "/api/v1/people/notes": {
+      "get": {
+        "description": "What staff wrote down about a client, as far as it is for the person who asks. Notes about health are never given to programs.",
+        "operationId": "list_notes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "description": "Where the person who asks works. Notes themselves count for the whole company.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Notes about a client"
+      }
+    },
+    "/api/v1/people/notes/change": {
+      "post": {
+        "description": "Replaces what a note says, whom it is for, and whether it is pinned. Only whoever wrote it and managers can.",
+        "operationId": "change_note",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "content": {
+                  "audience": "all_staff",
+                  "pinned": true,
+                  "sensitive": false,
+                  "text": "Likes a place near the door"
+                },
+                "note_id": "nte_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a note"
+      }
+    },
+    "/api/v1/people/notes/remove": {
+      "post": {
+        "description": "Deletes a note for good. Only whoever wrote it and managers can.",
+        "operationId": "remove_note",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "note_id": "nte_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a note"
+      }
+    },
+    "/api/v1/people/notes/write": {
+      "post": {
+        "description": "Writes something down about a client, for all staff, for instructors or for managers. The client does not see it. Mark it as sensitive if it is about their health.",
+        "operationId": "write_note",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "content": {
+                  "audience": "all_staff",
+                  "pinned": true,
+                  "sensitive": false,
+                  "text": "Likes a place near the door"
+                },
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/WriteNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteWritten"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write a note about a client"
+      }
+    },
     "/api/v1/people/one": {
       "get": {
-        "description": "What the company knows about one person: how to reach them, their family here, tags and levels.",
+        "description": "What the company knows about one person: how to reach them, their family here, tags and levels. For a record that was joined with another, it is the other one.",
         "operationId": "get_person",
         "parameters": [
           {

@@ -46,6 +46,8 @@ pub enum Said {
     Program(Program),
     /// These keys open an account that takes cards.
     CardAccount(AccountKeys),
+    /// The old system of a studio let us in, and this opens it for now.
+    OldSystem(Secret),
     /// How a payment stands.
     Payment(Box<PaymentSeen>),
     /// Opens a form to save a card in.

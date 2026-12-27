@@ -38,6 +38,8 @@ pub enum Variable {
     /// The app registered with Mailchimp. A pasted key works without.
     MailchimpAppId,
     MailchimpAppSecret,
+    /// Given by Mindbody to whoever runs this instance, to read the studios that allow it.
+    MindbodyAppKey,
 }
 
 /// What a value has to look like.
@@ -54,7 +56,7 @@ pub enum ValueForm {
 }
 
 impl Variable {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::EmailFrom,
         Self::MarketingFrom,
         Self::ResendKey,
@@ -62,6 +64,7 @@ impl Variable {
         Self::GoogleAppSecret,
         Self::MailchimpAppId,
         Self::MailchimpAppSecret,
+        Self::MindbodyAppKey,
     ];
 
     /// As it is called at Cloudflare too.
@@ -74,6 +77,7 @@ impl Variable {
             Self::GoogleAppSecret => "GOOGLE_APP_SECRET",
             Self::MailchimpAppId => "MAILCHIMP_APP_ID",
             Self::MailchimpAppSecret => "MAILCHIMP_APP_SECRET",
+            Self::MindbodyAppKey => "MINDBODY_APP_KEY",
         }
     }
 
@@ -89,7 +93,9 @@ impl Variable {
             Self::ResendKey => ValueForm::Key("re_"),
             Self::GoogleAppId => ValueForm::EndsWith(".apps.googleusercontent.com"),
             Self::MailchimpAppId => ValueForm::EndsWith(""),
-            Self::GoogleAppSecret | Self::MailchimpAppSecret => ValueForm::Key(""),
+            Self::GoogleAppSecret | Self::MailchimpAppSecret | Self::MindbodyAppKey => {
+                ValueForm::Key("")
+            }
         }
     }
 

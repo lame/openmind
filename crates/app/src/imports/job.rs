@@ -8,12 +8,13 @@ use openmind_core::import::{ImportPart, Trouble, TroubleKind, Verdict};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
+use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::imports::{ImportRow, StagedRow};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Repos, Store};
 
 use super::round::Round;
-use super::{bring, check, files, note, reading, settle, undo};
+use super::{bring, check, direct, files, note, reading, settle, undo};
 use crate::action::Ask;
 use crate::jobs::{next, wait};
 
@@ -53,11 +54,12 @@ pub(super) fn change<T>(
 /// Does the next step of an import, if one is due. Answers when to come back.
 pub async fn run_due(
     (store, files): (&dyn Store, &dyn Files),
+    systems: &dyn OldSystems,
     ask: &Ask<'_>,
 ) -> Result<Timestamp, DbFault> {
     let due = change(store, |repos| repos.jobs().due(&JobName::IMPORTS, ask.now))?;
     for job in due {
-        let went = one_step((store, files), ask).await;
+        let went = one_step((store, files), systems, ask).await;
         change(store, |repos| match &went {
             Ok(is_more) => {
                 let pause = if *is_more { SignedDuration::ZERO } else { HOUR };
@@ -90,6 +92,7 @@ fn tell_of(fault: &DbFault, repos: &dyn Repos) -> Result<(), DbFault> {
 /// Answers whether there is more to do at once.
 async fn one_step(
     (store, files): (&dyn Store, &dyn Files),
+    systems: &dyn OldSystems,
     ask: &Ask<'_>,
 ) -> Result<bool, DbFault> {
     let all = change(store, |repos| repos.imports().all())?;
@@ -97,9 +100,12 @@ async fn one_step(
         .iter()
         .find_map(|import| import.step.clone().map(|step| (import, step)));
     let Some((import, step)) = busy else {
-        return change(store, |repos| clean_up(&all, repos, ask));
+        return change(store, |repos| {
+            Ok(clean_up(&all, repos, ask)? || direct::begin_due(&all, repos, ask)?)
+        });
     };
     match &step {
+        Step::Fetch(left) => direct::fetch((store, systems), import, left, ask).await?,
         Step::Read { file, at } => reading::read((store, files), import, (file, *at), ask).await?,
         Step::Apply => apply(store, import, ask)?,
         Step::Sweep
@@ -187,7 +193,7 @@ fn inside(step: &Step, round: &Round<'_>) -> Result<Went, DbFault> {
         },
         Step::Switch => Went::from(settle::switch(round)?),
         Step::Undo => undo_some(round)?,
-        Step::Read { .. } | Step::Apply => Went::On,
+        Step::Fetch(_) | Step::Read { .. } | Step::Apply => Went::On,
     })
 }
 
@@ -210,7 +216,7 @@ fn check_some(round: &Round<'_>) -> Result<Went, DbFault> {
         }
         return Ok(Went::On);
     }
-    Ok(to(round, None))
+    Ok(Went::from(direct::after_check(round)?))
 }
 
 /// The next rows to bring over: first what goes, the last part first, and then what comes.
@@ -307,7 +313,7 @@ fn waits_for_bills(import: &ImportRow, repos: &dyn Repos) -> Result<bool, DbFaul
 }
 
 /// Deletes what the old system said: at once after all was undone, and long after a move. The files
-/// go last, so an import without files is clean.
+/// go last, and with them the note that it was read directly, so an import without both is clean.
 fn clean_up(all: &[ImportRow], repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
     for import in all {
         let since = match import.state {
@@ -319,7 +325,7 @@ fn clean_up(all: &[ImportRow], repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool,
             continue;
         }
         let files = repos.imports().files(&import.id)?;
-        if files.is_empty() {
+        if files.is_empty() && import.fetched.is_none() {
             continue;
         }
         let left = if import.state == ImportState::Undone {
@@ -331,6 +337,10 @@ fn clean_up(all: &[ImportRow], repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool,
             for file in &files {
                 files::remove(file, repos, ask)?;
             }
+            repos.imports().change(&ImportRow {
+                fetched: None,
+                ..import.clone()
+            })?;
         }
         return Ok(true);
     }

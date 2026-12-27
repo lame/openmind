@@ -103,6 +103,8 @@ pub enum ProblemCode {
     DailyLimit,
     /// Someone still has it, or something is still planned with it.
     InUse,
+    /// Something stands in the way of joining two records. Comparing them says what.
+    CannotJoin,
     /// Something else is in the room then. `day` says when.
     RoomTaken,
     /// The instructor does something else then. `day` says when.
@@ -204,6 +206,7 @@ impl ProblemCode {
             | Self::LastOwner
             | Self::WrongMoment
             | Self::InUse
+            | Self::CannotJoin
             | Self::RoomTaken
             | Self::InstructorTaken
             | Self::NotOpen

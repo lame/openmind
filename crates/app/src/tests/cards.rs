@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use futures_util::FutureExt;
 use openmind_adapters::client;
 use openmind_adapters::linked::AllApps;
+use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_contract::card_accounts::{
     CardAccount, CardAccounts, ConnectCardAccount, DisconnectCardAccount,
@@ -47,7 +48,7 @@ use crate::before::{Services, before};
 use crate::card_accounts::ListCardAccounts;
 use crate::effects::{Outside, run_due};
 
-fn world(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> client::Outside {
+pub fn world(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> client::Outside {
     client::Outside {
         http,
         clock: Rc::<SetClock>::clone(clock),
@@ -69,6 +70,13 @@ pub fn apps_through(http: Rc<dyn Http>, clock: &Rc<SetClock>) -> AllApps {
 pub fn no_cards() -> StripeAccounts {
     let clock = Rc::new(SetClock::at(Timestamp::UNIX_EPOCH));
     through(Rc::new(FakeStripe::new(Rc::clone(&clock), [])), &clock)
+}
+
+/// For what has nothing to do with moving here.
+pub fn no_old_systems() -> AllOldSystems {
+    let clock = Rc::new(SetClock::at(Timestamp::UNIX_EPOCH));
+    let http = Rc::new(FakeGoogle::new(Rc::clone(&clock), []));
+    AllOldSystems::new(&world(http, &clock))
 }
 
 /// For what has nothing to do with connected apps.
@@ -144,6 +152,7 @@ impl Till {
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &self.accounts,
+            old_systems: &no_old_systems(),
             apps: &no_apps(),
         };
         let store = &self.office.studio.store;

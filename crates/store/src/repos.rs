@@ -30,9 +30,11 @@ use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
+use openmind_ports::repos::history::HistoryRepo;
 use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::imports::ImportRepo;
 use openmind_ports::repos::jobs::JobRepo;
+use openmind_ports::repos::joining::JoiningRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::linked::{
     AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo,
@@ -41,6 +43,7 @@ use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
 use openmind_ports::repos::news::NewsRepo;
+use openmind_ports::repos::notes::NoteRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
@@ -97,9 +100,11 @@ mod flags;
 mod folder;
 mod forms;
 mod gift_cards;
+mod history;
 mod homes;
 mod imports;
 mod jobs;
+mod joining;
 mod levels;
 mod linked;
 mod links;
@@ -107,6 +112,7 @@ mod marketing;
 mod media;
 mod memberships;
 mod news;
+mod notes;
 mod orders;
 mod outside;
 mod passes;
@@ -374,6 +380,15 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn tags(&self) -> &dyn TagRepo {
+        self
+    }
+    fn notes(&self) -> &dyn NoteRepo {
+        self
+    }
+    fn joining(&self) -> &dyn JoiningRepo {
+        self
+    }
+    fn history(&self) -> &dyn HistoryRepo {
         self
     }
     fn uploads(&self) -> &dyn UploadRepo {

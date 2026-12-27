@@ -126,6 +126,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `archive_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `tag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `get_client_history` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `list_notes` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
+| `list_doubles` | Reads | `CanSomewhere(PeopleEdit)` | ReadPeople | OwnPages |
+| `compare_records` | Reads | `CanSomewhere(PeopleEdit)` | ReadPeople | OwnPages |
+| `join_records` | Access | `Fresh(CanSomewhere(PeopleEdit))` | EditPeople | OwnPages |
+| `keep_apart` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `write_note` | Draft | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
+| `change_note` | Draft | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
+| `remove_note` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
 | `untag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `marketing_calendar` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `list_networks` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
@@ -422,6 +431,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_import_rows` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `list_past_visits` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `start_import` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `connect_old_system` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `disconnect_old_system` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `start_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `set_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `decide_import_names` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |

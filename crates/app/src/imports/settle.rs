@@ -20,6 +20,7 @@ use openmind_ports::repos::memberships::{FreezeRow, FreezeState, MembershipRow};
 use openmind_ports::repos::passes::{UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, Saved};
 
+use super::direct;
 use super::round::{Not, Round, not_there, ours};
 use crate::booking::Place;
 use crate::books::{Happened, keeper, sums, write};
@@ -311,6 +312,7 @@ fn give_visit_back(taken: &PassUse, held: &[PassFacts], round: &Round<'_>) -> Re
 /// The studio runs here from now on. Its books begin with what clients still have to get.
 pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
     let (repos, ask, import) = (round.repos, round.ask, round.import);
+    direct::forget(&import.merchant, repos, ask)?;
     repos.imports().end_past_uses(&import.id, ask.now)?;
     repos.books().go_live(&import.merchant, ask.now)?;
     let books = keeper(repos, &import.merchant)?.ok_or_else(not_there)?;

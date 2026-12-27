@@ -6,6 +6,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
+import { NotesOf } from '../../parts/notes.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useTags } from '../../parts/tags.ts';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
@@ -15,7 +16,9 @@ import { NewsOf } from './news-of.tsx';
 import { PassesOf } from './passes.tsx';
 import { PurchasesOf } from './purchases.tsx';
 import { DetailFields, readDetails } from './details.tsx';
+import { HistoryOf } from './history.tsx';
 import { Family } from './family.tsx';
+import { JoinWith, type OnJoined } from './joining.tsx';
 import { BookingsOf, FormsOf, PastVisitsOf } from './visits.tsx';
 
 type Person = Schemas['PersonRecord'];
@@ -24,7 +27,7 @@ export interface About {
   readonly canEdit: boolean;
 }
 
-export function ClientPage({ personId }: { personId: string }) {
+export function ClientPage({ personId, onJoined }: { personId: string; onJoined: OnJoined }) {
   const canEdit = can(useMe(), 'people.edit');
   const reading = useRead('/api/v1/people/one', { person_id: personId });
   const { outcome } = reading;
@@ -36,17 +39,20 @@ export function ClientPage({ personId }: { personId: string }) {
           <>
             <Details person={person} canEdit={canEdit} />
             <Contacts person={person} canEdit={canEdit} />
-            <NewsOf person={personId} canEdit={canEdit} />
-            <BookingsOf person={personId} />
-            <PastVisitsOf person={personId} />
-            <MembershipsOf person={personId} />
-            <PassesOf person={personId} isHere={!person.archived} />
-            <PurchasesOf person={personId} isHere={!person.archived} />
-            <CreditOf person={personId} isHere={!person.archived} />
-            <FormsOf person={personId} />
+            <NotesOf person={person.person_id} />
+            <NewsOf person={person.person_id} canEdit={canEdit} />
+            <BookingsOf person={person.person_id} />
+            <PastVisitsOf person={person.person_id} />
+            <MembershipsOf person={person.person_id} />
+            <PassesOf person={person.person_id} isHere={!person.archived} />
+            <PurchasesOf person={person.person_id} isHere={!person.archived} />
+            <CreditOf person={person.person_id} isHere={!person.archived} />
+            <FormsOf person={person.person_id} />
             <Family person={person} canEdit={canEdit} />
             <PersonTags person={person} canEdit={canEdit} />
             <Levels person={person} canEdit={canEdit} />
+            <HistoryOf person={person.person_id} />
+            {canEdit && <JoinWith person={person.person_id} onJoined={onJoined} />}
             {canEdit && <PutAway person={person} />}
           </>
         )}

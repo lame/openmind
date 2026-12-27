@@ -29,6 +29,7 @@ use crate::form::Form;
 mod bring;
 mod cards;
 mod check;
+pub mod direct;
 pub mod files;
 pub mod job;
 mod names;
@@ -75,7 +76,9 @@ fn waiting(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
 fn undoable(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
     let import = found(id, repos)?;
     let is_stuck = import.fault.is_some() && import.step != Some(Step::Undo);
-    if is_stuck && matches!(import.state, ImportState::Open | ImportState::Applied) {
+    // Reading the old system directly can take hours, and changes nothing here.
+    let can_stop = is_stuck || matches!(import.step, Some(Step::Fetch(_)));
+    if can_stop && matches!(import.state, ImportState::Open | ImportState::Applied) {
         return Ok(import);
     }
     waiting(id, repos)
@@ -155,6 +158,7 @@ impl Command for StartImport {
             bills_from: None,
             counts: Vec::new(),
             cards_asked_at: None,
+            fetched: None,
         };
         let mut all = repos.imports().all()?.into_iter();
         if all.any(|one| one.merchant == import.merchant && one.state != ImportState::Undone) {
@@ -266,7 +270,7 @@ impl Command for RunImport {
         name: "run_import",
         path: "/api/v1/imports/run",
         title: "Go on with an import",
-        description: "Reads the new files, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.",
+        description: "Reads the new files or the connected old system, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -305,6 +309,8 @@ impl Command for RunImport {
         match self.work {
             ImportWork::Read => read(import, repos, ask),
             ImportWork::Apply => apply(import, repos, ask),
+            ImportWork::Fetch => direct::begin_reading(import, false, repos, ask),
+            ImportWork::FetchAll => direct::begin_reading(import, true, repos, ask),
             ImportWork::Undo | ImportWork::StartBilling | ImportWork::AskForCards => {
                 begin(import, Step::Undo, repos, ask)
             }

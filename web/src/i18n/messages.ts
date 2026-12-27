@@ -4,6 +4,9 @@ import { board } from './texts/board.ts';
 import { time } from './texts/time.ts';
 import { booking } from './texts/booking.ts';
 import { clients } from './texts/clients.ts';
+import { history } from './texts/history.ts';
+import { joining } from './texts/joining.ts';
+import { notes } from './texts/notes.ts';
 import { courses } from './texts/courses.ts';
 import { desk } from './texts/desk.ts';
 import { forms } from './texts/forms.ts';
@@ -73,6 +76,9 @@ const inOne = (language: AppLanguage) => ({
   variablesPage: variables[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
+  notesPage: notes[language],
+  historyPage: history[language],
+  joiningPage: joining[language],
   shopPage: shop[language],
   salesPage: sales[language],
   booksPage: books[language],

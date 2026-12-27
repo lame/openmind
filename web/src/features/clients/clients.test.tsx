@@ -194,7 +194,8 @@ it('lets someone who may only look change nothing', async () => {
   const me = { ...ana, permissions: [{ permission: 'people.view', studio_id: 'stu_1' }] };
   open('/clients/per_5', { ...answers, '/api/v1/me': me });
   expect(await screen.findByText('dee@example.com')).toBeTruthy();
-  expect(screen.queryAllByRole('button')).toEqual([]);
+  const buttons = screen.queryAllByRole('button').map((one) => one.textContent);
+  expect(buttons).toEqual(['Show what happened']);
 });
 
 it('makes tags and puts levels in order', async () => {

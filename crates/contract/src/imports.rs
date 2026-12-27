@@ -13,6 +13,8 @@ use openmind_core::import::{
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::sign_in::Token;
+
 /// Begins to bring a studio over. A merchant can do it once, before it is live.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -70,6 +72,54 @@ pub enum ImportWork {
     /// After the move, while the first bills wait: sends an email to every member without a card,
     /// with the page where one is saved. At most once a day.
     AskForCards,
+    /// Asks the connected old system for what is new, or for everything the first time. Changes
+    /// nothing yet.
+    Fetch,
+    /// Asks it for everything again.
+    FetchAll,
+}
+
+/// Lets us read the old system directly. The sign-in is tried there first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ConnectOldSystem {
+    pub import_id: Id<Import>,
+    /// The studio's number there.
+    #[schemars(length(min = 1, max = 20))]
+    pub site: String,
+    /// The sign-in of someone on the staff there.
+    #[schemars(length(min = 1, max = 200))]
+    pub user: String,
+    pub password: Token,
+    /// For phone numbers without one, such as `1`. Without it, such numbers are left out.
+    #[serde(default)]
+    #[schemars(length(max = 3))]
+    pub country_code: Option<String>,
+}
+
+/// Forgets the sign-in. What was read stays.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DisconnectOldSystem {
+    pub import_id: Id<Import>,
+}
+
+/// Whether the old system can be read without files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DirectWay {
+    FilesOnly,
+    /// It could be, but this instance has no key from the other company.
+    NeedsKey,
+    Open,
+}
+
+/// The account at the old system.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OldAccount {
+    pub site: String,
+    /// It refused our sign-in, so a person has to connect it again.
+    pub needs_sign_in: bool,
 }
 
 /// The next piece of work of an import. It is done in the background.
@@ -133,6 +183,8 @@ pub struct GetImport {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportBusy {
+    /// Asks the old system.
+    Fetching,
     Reading,
     Checking,
     Applying,
@@ -190,6 +242,14 @@ pub struct ImportInfo {
     pub cards_asked_at: Option<Timestamp>,
     /// Whether the merchant takes cards, so that a file with saved cards can be read.
     pub takes_cards: bool,
+    pub direct: DirectWay,
+    /// The one that is connected.
+    pub account: Option<OldAccount>,
+    /// When it was last read to the end.
+    #[schemars(with = "Option<String>")]
+    pub fetched_at: Option<Timestamp>,
+    /// How often it was asked so far, while it is read.
+    pub asked: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

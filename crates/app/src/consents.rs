@@ -67,7 +67,9 @@ pub(crate) fn stop(
     repos: &dyn Repos,
 ) -> Result<(), DbFault> {
     let said = (ConsentState::Refused, Evidence::UnsubscribeLink);
-    for person in repos.consents().same_mailbox(person)? {
+    // The email may be from before their records were joined.
+    let person = repos.joining().now_of(person)?;
+    for person in repos.consents().same_mailbox(&person)? {
         note(&person, said, by, repos)?;
     }
     Ok(())

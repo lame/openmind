@@ -4,7 +4,9 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::contact::Email;
 use openmind_core::id::{Id, Import, Membership, Merchant, Pass, Person, StoredFile, Studio};
-use openmind_core::import::plan::{Compared, Count, Head, ImportState, Layout, SignedOff, Step};
+use openmind_core::import::plan::{
+    Compared, Count, Fetched, Head, ImportState, Layout, SignedOff, Step,
+};
 use openmind_core::import::record::Record;
 use openmind_core::import::{
     FutureUses, ImportPart, ImportSource, NameDecision, NameKind, PastOutcome, Trouble, Verdict,
@@ -35,6 +37,8 @@ pub struct ImportRow {
     pub counts: Vec<Count>,
     /// When the members without a card were last asked for one.
     pub cards_asked_at: Option<Timestamp>,
+    /// The last time that the old system was read directly.
+    pub fetched: Option<Fetched>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -169,6 +173,19 @@ pub trait ImportRepo {
     ) -> Result<Vec<StagedRow>, DbFault>;
     /// Whether a row of this part is about this client.
     fn has_of(&self, import: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault>;
+    /// The next client after this one, by the id there.
+    fn next_client(
+        &self,
+        import: &Id<Import>,
+        after: Option<&str>,
+    ) -> Result<Option<String>, DbFault>;
+    /// The next one of whom this round had a booking or a sale.
+    fn next_met(
+        &self,
+        import: &Id<Import>,
+        round: u32,
+        after: Option<&str>,
+    ) -> Result<Option<String>, DbFault>;
     /// The row of this part that stands for this one of ours.
     fn of_ours(
         &self,

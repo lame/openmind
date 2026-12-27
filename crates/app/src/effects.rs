@@ -175,7 +175,12 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     }
     let mut message = None;
     outside.store.change(&mut |repos| {
-        message = write(repos, outside, claimed)?;
+        let effect = for_whom(&claimed.effect, repos)?;
+        let claimed = ClaimedEffect {
+            effect,
+            ..claimed.clone()
+        };
+        message = write(repos, outside, &claimed)?;
         Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
@@ -185,12 +190,26 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     Ok(result(written, outside.clock.now(), claimed.attempt))
 }
 
+/// The same for the record that theirs went into, if it was joined with another meanwhile.
+fn for_whom(effect: &Effect, repos: &dyn Repos) -> Result<Effect, DbFault> {
+    let mut effect = effect.clone();
+    if let Effect::SendNotice { person, .. }
+    | Effect::TellOfBookings(person)
+    | Effect::TellOfRequest { person, .. }
+    | Effect::AskForCard { person, .. } = &mut effect
+    {
+        *person = repos.joining().now_of(person)?;
+    }
+    Ok(effect)
+}
+
 /// The message, from what is true now. `None` when there is nothing to say.
 fn write(
     repos: &dyn Repos,
     outside: Outside<'_>,
     claimed: &ClaimedEffect,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let now = outside.clock.now();
     match &claimed.effect {
         Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
@@ -206,35 +225,26 @@ fn write(
             (person, address),
             (language.as_deref(), *notice),
         ),
-        Effect::TellOfBookings(person) => {
-            sending::news(repos, person, &claimed.id, outside.clock.now())
-        }
+        Effect::TellOfBookings(person) => sending::news(repos, person, &claimed.id, now),
         Effect::RemindOfVisit {
             booking,
             starts_at,
             at,
-        } => {
-            let now = outside.clock.now();
-            sending::reminder(repos, booking, (*starts_at, *at), now)
-        }
+        } => sending::reminder(repos, booking, (*starts_at, *at), now),
         Effect::TellOfRequest {
             person,
             request,
             version,
-        } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        } => telling::requests::letter(repos, person, (request, *version), now),
         Effect::TellOfSubstitute {
             person,
             substitution,
             news,
-        } => {
-            telling::substitutes::letter(repos, person, (substitution, *news), outside.clock.now())
-        }
+        } => telling::substitutes::letter(repos, person, (substitution, *news), now),
         Effect::SendReceipt { order, refund } => {
-            telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
+            telling::receipts::letter(repos, order, refund.as_ref(), now)
         }
-        Effect::TellOfBill { order, nth } => {
-            telling::bills::letter(repos, (order, *nth), outside.clock.now())
-        }
+        Effect::TellOfBill { order, nth } => telling::bills::letter(repos, (order, *nth), now),
         Effect::AskForCard {
             person,
             merchant,

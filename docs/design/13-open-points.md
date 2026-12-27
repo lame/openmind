@@ -71,6 +71,7 @@ Provider pages for Stripe, Mindbody, Arketa, Apple and Meta could not be opened 
 | Card-industry rules for a site that shows the box: which questionnaire, and what the studio must confirm about scripts | The hosted page is advised for studios that cannot confirm it | M6 |
 | Wix, Squarespace, Webflow, GoDaddy, WordPress.com: which plan takes code, whether it runs in the page or in a frame, and at which address | That builder gets a link to the hosted page | M6 |
 | Mindbody: price and daily limit of calls, app approval by the studio, which lists exist, contents and price of the full export | More comes from files; the estimate screen changes | M4 |
+| Mindbody's API, tried so far only against a made-up one: the names of the fields of private sessions and sales; whether the `ServiceId` of a visit is the number of the client's pass; how a pass without a limit shows what is left; whether a booking that was cancelled early is still in the list; whether uses are already taken off for bookings to come | The adapter is corrected; that part comes from files | A real studio is read |
 | Arketa: fields and paging of the Partner API; credit and gift cards only in reports; who controls the Stripe account | More comes from files; clients re-enter cards | M4 |
 | Both: whether their terms limit using the API to move away | Use files the studio exports itself | M4 |
 | Workers Cache works inside a namespace | The front door caches | M0 spike |

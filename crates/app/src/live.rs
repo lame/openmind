@@ -87,7 +87,7 @@ fn sort(happened: &Happened, news: &mut News) {
             return;
         }
         // The new roles count from the next time they come in.
-        ("RoleGiven" | "RoleTaken" | "PersonArchived", _) => {
+        ("RoleGiven" | "RoleTaken" | "PersonArchived" | "RecordsJoined", _) => {
             news.close.insert(of_person(id));
         }
         ("CustomRoleSaved" | "CustomRoleArchived", _) => {
@@ -110,6 +110,11 @@ fn sort(happened: &Happened, news: &mut News) {
         "pass" => {
             news.tell.insert(PEOPLE.to_owned());
             SCHEDULE
+        }
+        // Not a word of it to the client. Whoever leads a class sees what is pinned.
+        "person" if happened.kind == "NotesChanged" => {
+            news.tell.insert(SCHEDULE.to_owned());
+            PEOPLE
         }
         "person" => {
             news.tell.insert(of_person(id));

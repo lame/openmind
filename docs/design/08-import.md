@@ -16,6 +16,27 @@ So neither source alone is enough. **Every part can come from the API or from a 
 
 A third reader takes our own CSV templates. It is the way in for every other platform.
 
+## Reading Mindbody without files
+
+An owner opens it at `/settings/import`: the studio's number there, and the sign-in of someone on the staff, best a person made only for this who may see everything and change nothing. It needs `MINDBODY_APP_KEY`, the key that Mindbody gives to a developer, and the owner must once allow that developer in Mindbody. The sign-in is tried before it is kept. It is sealed, never shown again, and forgotten at the change over, when the import is taken back, or when someone disconnects.
+
+**What it says goes the way of the files.** Each answer becomes rows of the same parts, so names, checks, report, steps and going back are the same, and files can be added for the rest.
+
+| Read directly | Still from files |
+|---|---|
+| Clients with email, phone, birth date and consent; passes with uses left; classes of the next year with their bookings; private sessions; past visits; ten years of sales | Memberships and contracts, credit, gift cards, saved cards, places in line, the price and the value left of a pass |
+
+- **The first time all is read.** The visits and passes of each client are asked for one client at a time, so 5,000 clients are more than 10,000 questions, which Mindbody may charge for. The page counts them.
+- **After that, once a day by itself,** and when someone presses the button: all clients, classes, bookings and private sessions, the sales and visits of the last week, and the passes of only those clients who have a booking or bought something. A pass that staff change there without either is seen when someone reads everything again, which should be done right before the change over.
+- **By itself it brings over only what goes on from before.** Until a person brought the first round over, it only reads. New names wait for a person too. When more than a fifth of a part is gone, and more than 20 rows, nothing is changed until a person looks, because an old system that answers too little must not empty the studio.
+- **An answer that we do not know stops it,** and is never read as an empty list. A system that is down is asked again later, from the same question on.
+- **One question is one step.** The answer and the next question are kept together, so nothing is asked twice after a restart.
+- **We only read.** The adapter has no way to change anything there, and a test holds the made-up Mindbody to that.
+
+A row keeps the number it has in Mindbody. A file that has the same rows should name them with the same numbers, or past visits and sales can be there twice **[check]**. Bookings and classes to come are read whole each time, so a booking that only a file had is taken away by the next direct reading.
+
+Not built: hearing of a booking at once, through Mindbody's webhooks. Arketa cannot be read directly yet, because its field names are not known here.
+
 ## The path of a record
 
 ```
@@ -145,6 +166,8 @@ Whoever may edit the company takes everything along at `/settings/export`, at an
 - **Pictures and videos**, each as its own file.
 
 It asks for the second step of the sign-in again, stays open for a day and only for the one who asked, and is written in the log. Every owner sees on the page who took everything along and when. An email that tells them is not built yet. Nothing is prepared on the server: the page asks for 500 rows at a time and makes a new file after 50,000.
+
+Two numbers of the old system can be one person. The page of an import leads to the pairs that look alike, and staff join them there ([section 24](24-everyday-needs.md)). The next reading then finds the one that stayed for both numbers. Taking the import back leaves everyone whom staff joined, without what the import brought, because a part of them may never have come from it.
 
 Not in the lists, and so not taken in again: roles of staff, prices, rules and forms, saved cards, series of classes (only their single dates), notes, and what a client owes. Of what is in them, this gets lost or changes:
 

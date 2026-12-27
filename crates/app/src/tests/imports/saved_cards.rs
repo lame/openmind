@@ -144,3 +144,21 @@ fn a_studio_without_an_account_has_nowhere_to_keep_cards() {
     let refused = moving.sets(&file, Some(&layout));
     assert_eq!(code(refused), Some(ProblemCode::NoCards));
 }
+
+#[test]
+fn a_card_goes_along_when_two_records_are_joined() {
+    let mut both = Both::begin();
+    both.till.stripe.saves_card("cus_Flo1");
+    both.goes_out();
+    // Both are members of the same kind, so one of the two has to end first.
+    let refused = both.moving.joins("Gus", "Flo");
+    assert_eq!(code(refused), Some(ProblemCode::CannotJoin));
+    let end = "UPDATE memberships SET state = 'ended' WHERE person_id =
+        (SELECT person_id FROM people WHERE given_name = 'Flo')";
+    both.moving.office.studio.script(end);
+    let joined = both.moving.joins("Gus", "Flo");
+    assert!(joined.is_ok(), "{joined:?}");
+    let his = "SELECT count(*) AS n FROM payment_methods JOIN payment_customers USING (person_id)
+        JOIN people USING (person_id) WHERE given_name = 'Gus' AND is_default = 1";
+    assert_eq!(both.moving.counts(his), 1);
+}

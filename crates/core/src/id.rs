@@ -109,6 +109,7 @@ kinds! {
     SiteSession = "sis",
     Import = "imp",
     Export = "xpt",
+    Note = "nte",
 }
 
 /// Letters and digits without i, l, o and u, in the order of their ASCII codes. So ids sort by the

@@ -61,15 +61,17 @@ use openmind_contract::forms::{
     NotePaperForm, PublishForm, SetFormServices, SignForm,
 };
 use openmind_contract::gift_cards::{GetGiftCardCode, UseGiftCard, UseGiftCardForClient};
+use openmind_contract::history::GetClientHistory;
 use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, GetVisitAddress, ListClientPlaces, ListMyPlaces, RemoveClientPlace,
     RemoveMyPlace, SetTravelTime,
 };
 use openmind_contract::imports::{
-    CutOver, DecideImportNames, GetImport, ListImportRows, ListPastVisits, RunImport,
-    SetImportFile, StartImport, StartImportFile,
+    ConnectOldSystem, CutOver, DecideImportNames, DisconnectOldSystem, GetImport, ListImportRows,
+    ListPastVisits, RunImport, SetImportFile, StartImport, StartImportFile,
 };
 use openmind_contract::instructors::{ListStaff, SetInstructor};
+use openmind_contract::joining::{CompareRecords, JoinRecords, KeepApart, ListDoubles};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
@@ -88,6 +90,7 @@ use openmind_contract::memberships::{
     KeepMyMembership, ListClientMemberships, ListMyMemberships, ListOwed, ResumeBilling,
     UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
 };
+use openmind_contract::notes::{ChangeNote, ListNotes, RemoveNote, WriteNote};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -659,6 +662,8 @@ fn imports(visitor: &mut impl Visit) {
     visitor.query::<ListImportRows>();
     visitor.query::<ListPastVisits>();
     visitor.command::<StartImport>();
+    visitor.command::<ConnectOldSystem>();
+    visitor.command::<DisconnectOldSystem>();
     visitor.command::<StartImportFile>();
     visitor.command::<SetImportFile>();
     visitor.command::<DecideImportNames>();
@@ -683,6 +688,15 @@ fn people(visitor: &mut impl Visit) {
     visitor.command::<ChangeTag>();
     visitor.command::<ArchiveTag>();
     visitor.command::<TagPerson>();
+    visitor.query::<GetClientHistory>();
+    visitor.query::<ListNotes>();
+    visitor.query::<ListDoubles>();
+    visitor.query::<CompareRecords>();
+    visitor.command::<JoinRecords>();
+    visitor.command::<KeepApart>();
+    visitor.command::<WriteNote>();
+    visitor.command::<ChangeNote>();
+    visitor.command::<RemoveNote>();
     visitor.command::<UntagPerson>();
 }
 

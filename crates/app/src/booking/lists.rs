@@ -22,6 +22,7 @@ use super::{Place, is_over, leads_it, sees_who_comes};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::family::on_behalf_of;
 use crate::instructors::shown_instructors;
+use crate::notes::{DAY, standing};
 use crate::plan::when;
 
 const MOST_COMING: u32 = 200;
@@ -63,12 +64,33 @@ fn paid_from(
     (is_standing && payment == Payment::Open && now <= limit).then_some(limit)
 }
 
-fn line(
-    row: RosterRow,
+/// What is said of the people in a session, beside their bookings.
+struct Beside {
+    unsigned: BTreeSet<Id<Person>>,
+    notes: BTreeMap<Id<Person>, Vec<String>>,
+}
+
+/// The pinned notes that the person who asks may read. Whoever leads the session reads them until
+/// a day after it.
+fn pinned(
     place: &Place,
-    unsigned: &BTreeSet<Id<Person>>,
-    now: Timestamp,
-) -> RosterLine {
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BTreeMap<Id<Person>, Vec<String>>, Stop> {
+    let ended = place.session.slot.ends_at;
+    let leads = place.session.staging.instructor.as_ref() == Some(ask.person()?);
+    let teaches_them = leads && ask.now.duration_since(ended) < DAY;
+    let reader = standing(teaches_them, &place.studio.id, ask);
+    let mut notes: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    for row in repos.notes().pinned(&place.session.id)? {
+        if reader.may_read(row.audience, row.sensitive) {
+            notes.entry(row.person).or_default().push(row.body);
+        }
+    }
+    Ok(notes)
+}
+
+fn line(row: RosterRow, place: &Place, beside: &mut Beside, now: Timestamp) -> RosterLine {
     let payment = payment(&row.booking, row.payment);
     let limit = place.cancel_until();
     let has_place = match row.booking.state {
@@ -82,7 +104,12 @@ fn line(
         | BookingState::NoShow => false,
     };
     RosterLine {
-        form_missing: has_place && unsigned.contains(&row.booking.person),
+        form_missing: has_place && beside.unsigned.contains(&row.booking.person),
+        notes: beside
+            .notes
+            .remove(&row.booking.person)
+            .filter(|_| has_place)
+            .unwrap_or_default(),
         paid_from: paid_from(&place.session, payment, limit, now),
         payment,
         booking_id: row.booking.id,
@@ -124,10 +151,13 @@ impl Query for GetRoster {
         rows.retain(|row| !is_over(&row.booking, ask.now));
         // The order of the names stays, but for those who wait.
         rows.sort_by_key(|row| row.booking.waitlist_order);
-        let unsigned = repos.forms().unsigned(&place.session.id, ask.now)?;
+        let mut beside = Beside {
+            unsigned: repos.forms().unsigned(&place.session.id, ask.now)?,
+            notes: pinned(&place, repos, ask)?,
+        };
         let items = rows
             .into_iter()
-            .map(|row| line(row, &place, &unsigned, ask.now));
+            .map(|row| line(row, &place, &mut beside, ask.now));
         Ok(Roster {
             items: items.collect(),
             check_in_open: can_check_in(&place.facts(), ask.now),

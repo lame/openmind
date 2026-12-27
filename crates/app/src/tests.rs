@@ -48,14 +48,17 @@ mod flag_tests;
 mod flags;
 mod forms;
 mod gift_cards;
+mod history;
 mod homes;
 mod imports;
+mod joining;
 mod levels;
 mod linked;
 mod links;
 mod live;
 mod marketing;
 mod media;
+mod notes;
 mod office;
 mod on_site;
 mod outside;
@@ -668,6 +671,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("sign_form", ProblemCode::NotFound),
     ("list_client_forms", ProblemCode::NotFound),
     ("get_client_form", ProblemCode::NotFound),
+    ("list_notes", ProblemCode::NotFound),
+    ("write_note", ProblemCode::NotFound),
+    ("change_note", ProblemCode::NotFound),
+    ("remove_note", ProblemCode::NotFound),
+    ("compare_records", ProblemCode::NotFound),
+    ("join_records", ProblemCode::NotFound),
+    ("keep_apart", ProblemCode::NotFound),
     ("note_paper_form", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
@@ -681,6 +691,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("decide_import_names", ProblemCode::NotFound),
     ("run_import", ProblemCode::NotFound),
     ("cut_over", ProblemCode::NotFound),
+    ("connect_old_system", ProblemCode::ServiceUnavailable),
+    ("disconnect_old_system", ProblemCode::NotFound),
     ("change_flag", ProblemCode::NotFound),
     ("set_flag_state", ProblemCode::NotFound),
     ("set_flag", ProblemCode::NotFound),

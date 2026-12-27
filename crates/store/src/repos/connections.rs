@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use openmind_core::card_account::PublicKey;
 use openmind_core::id::{Connection, Id, Merchant};
 use openmind_ports::database::{DbFault, Row, Sql};
-use openmind_ports::repos::connections::{AccountRow, ConnectionRepo};
+use openmind_ports::repos::connections::{AccountRow, ConnectionRepo, OldAccountRow};
 
 use super::SqlRepos;
 use crate::columns::{at, chosen, first, parsed, word};
@@ -21,7 +21,50 @@ fn account(row: &dyn Row) -> Result<AccountRow, DbFault> {
     })
 }
 
+fn old_account(row: &dyn Row) -> Result<OldAccountRow, DbFault> {
+    Ok(OldAccountRow {
+        id: parsed(row, "connection_id")?,
+        merchant: parsed(row, "merchant_id")?,
+        source: chosen(row, "service")?,
+        site: row.text("outside_account")?,
+        sealed: row.maybe_text("credentials_sealed")?,
+        state: chosen(row, "state")?,
+    })
+}
+
 impl<S: Sql> ConnectionRepo for SqlRepos<'_, S> {
+    fn old_account(&self, merchant: &Id<Merchant>) -> Result<Option<OldAccountRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT connection_id, service, merchant_id, outside_account, credentials_sealed, state
+             FROM connections INDEXED BY one_old_system
+             WHERE merchant_id = ? AND service IN ('mindbody','arketa') AND state <> 'removed'",
+            &[merchant.as_str().into()],
+            old_account,
+        )?;
+        Ok(first(found))
+    }
+
+    fn keep_old_account(&self, row: &OldAccountRow, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO connections (connection_id, service, merchant_id, outside_account,
+               credentials_sealed, via, state, switches_json, created_at)
+             VALUES (?, ?, ?, ?, ?, 'key', ?, '{}', ?)
+             ON CONFLICT (connection_id) DO UPDATE SET
+               outside_account = excluded.outside_account,
+               credentials_sealed = excluded.credentials_sealed, state = excluded.state",
+            &[
+                row.id.as_str().into(),
+                word(&row.source)?,
+                row.merchant.as_str().into(),
+                row.site.as_str().into(),
+                row.sealed.as_deref().into(),
+                word(&row.state)?,
+                at(now),
+            ],
+        )?;
+        Ok(())
+    }
+
     fn card_accounts(&self) -> Result<Vec<AccountRow>, DbFault> {
         self.0.rows(
             "SELECT connection_id, merchant_id, outside_account, credentials_sealed, state

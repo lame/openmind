@@ -200,6 +200,6 @@ An option, built in M7: the studio connects its own Twilio account and pays for 
 
 An option, built after M8: the studio pastes its own key and picks a model. It serves the front desk that answers and the help with writing. What may be sent there: [section 24](24-everyday-needs.md).
 
-## Mindbody and Arketa → `SourceReader`
+## Mindbody and Arketa → `OldSystem`
 
-Read only. No write call exists in these adapters, so Openmind cannot change the studio's old system. Section 8.
+Read only. No write call exists in these adapters, so Openmind cannot change the studio's old system. An adapter signs in, answers one question at a time (`Want`), and gives rows by `Field`, so nothing behind it knows whose words they were. Mindbody is built, against a made-up one. Arketa is read from files. Section 8.

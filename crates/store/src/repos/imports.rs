@@ -36,6 +36,7 @@ fn import(row: &dyn Row) -> Result<ImportRow, DbFault> {
         bills_from: maybe_time(row, "bills_from")?,
         counts: maybe_json(row, "counts_json")?.unwrap_or_default(),
         cards_asked_at: maybe_time(row, "cards_asked_at")?,
+        fetched: maybe_json(row, "fetched_json")?,
     })
 }
 
@@ -235,7 +236,7 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         self.0.run(
             "UPDATE imports SET future_uses = ?, state = ?, round = ?, step_json = ?, fault = ?,
                signed_json = ?, moved_at = ?, bills_from = ?, counts_json = ?,
-               cards_asked_at = ?
+               cards_asked_at = ?, fetched_json = ?
              WHERE import_id = ?",
             &[
                 word(&row.future_uses)?,
@@ -248,6 +249,7 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 maybe_at(row.bills_from),
                 as_json(&row.counts)?,
                 maybe_at(row.cards_asked_at),
+                maybe_as_json(row.fetched.as_ref())?,
                 row.id.as_str().into(),
             ],
         )?;
@@ -400,6 +402,46 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
             |row| row.int("n"),
         )?;
         Ok(!found.is_empty())
+    }
+
+    fn next_client(&self, id: &Id<Import>, after: Option<&str>) -> Result<Option<String>, DbFault> {
+        // A name that we made ourselves begins with `~`, and the other system does not know it.
+        let found = self.0.rows(
+            "SELECT outside_id FROM import_rows
+             WHERE import_id = ? AND part = 'people' AND outside_id > ? AND outside_id < '~'
+             ORDER BY outside_id LIMIT 1",
+            &[id.as_str().into(), after.unwrap_or_default().into()],
+            |row| row.text("outside_id"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn next_met(
+        &self,
+        id: &Id<Import>,
+        round: u32,
+        after: Option<&str>,
+    ) -> Result<Option<String>, DbFault> {
+        let found = self.0.rows(
+            "SELECT min(who) AS who FROM (
+               SELECT * FROM (SELECT who FROM import_rows INDEXED BY import_rows_who
+                 WHERE import_id = ?1 AND part = 'bookings' AND who > ?2 AND round = ?3
+                   AND part NOT IN ('past_visits', 'past_sales')
+                 ORDER BY who LIMIT 1)
+               UNION ALL SELECT * FROM (SELECT who FROM import_rows INDEXED BY import_rows_who
+                 WHERE import_id = ?1 AND part = 'appointments' AND who > ?2 AND round = ?3
+                   AND part NOT IN ('past_visits', 'past_sales')
+                 ORDER BY who LIMIT 1)
+               UNION ALL SELECT min(who) FROM import_rows INDEXED BY import_rows_round
+                 WHERE import_id = ?1 AND part = 'past_sales' AND who > ?2 AND round = ?3)",
+            &[
+                id.as_str().into(),
+                after.unwrap_or_default().into(),
+                i64::from(round).into(),
+            ],
+            |row| row.maybe_text("who"),
+        )?;
+        Ok(first(found).flatten())
     }
 
     fn of_ours(

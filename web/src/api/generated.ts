@@ -3280,6 +3280,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/imports/connect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Connect the old system
+         * @description Keeps the sign-in of someone on the staff at the system that the studio leaves, after it was tried there. We only read with it. It is sealed and never shown again.
+         */
+        readonly post: operations["connect_old_system"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/imports/cut-over": {
         readonly parameters: {
             readonly query?: never;
@@ -3294,6 +3314,26 @@ export interface paths {
          * @description From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.
          */
         readonly post: operations["cut_over"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/disconnect": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Disconnect the old system
+         * @description Forgets the sign-in at the system that the studio leaves, and stops reading it. What was read stays.
+         */
+        readonly post: operations["disconnect_old_system"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3411,7 +3451,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Go on with an import
-         * @description Reads the new files, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.
+         * @description Reads the new files or the connected old system, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.
          */
         readonly post: operations["run_import"];
         readonly delete?: never;
@@ -5900,6 +5940,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/compare": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Two records beside each other
+         * @description What two records of people hold, and what stands in the way of joining them, before someone says that they are the same person.
+         */
+        readonly get: operations["compare_records"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/consents": {
         readonly parameters: {
             readonly query?: never;
@@ -6040,6 +6100,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/doubles": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Records that look alike
+         * @description Pairs of records that may be of the same person, because they share an address or a name.
+         */
+        readonly get: operations["list_doubles"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/doubles/apart": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say that two records are of different people
+         * @description Leaves a pair out of the list of records that look alike.
+         */
+        readonly post: operations["keep_apart"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/forms": {
         readonly parameters: {
             readonly query?: never;
@@ -6140,6 +6240,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/history": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What happened with a client
+         * @description One list of what was changed, booked, bought and sent, the newest first. It names no notes and no sign-ins.
+         */
+        readonly get: operations["get_client_history"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/join": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Join two records of one person
+         * @description Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.
+         */
+        readonly post: operations["join_records"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/memberships": {
         readonly parameters: {
             readonly query?: never;
@@ -6160,6 +6300,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/notes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Notes about a client
+         * @description What staff wrote down about a client, as far as it is for the person who asks. Notes about health are never given to programs.
+         */
+        readonly get: operations["list_notes"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/notes/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a note
+         * @description Replaces what a note says, whom it is for, and whether it is pinned. Only whoever wrote it and managers can.
+         */
+        readonly post: operations["change_note"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/notes/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a note
+         * @description Deletes a note for good. Only whoever wrote it and managers can.
+         */
+        readonly post: operations["remove_note"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/notes/write": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Write a note about a client
+         * @description Writes something down about a client, for all staff, for instructors or for managers. The client does not see it. Mark it as sensitive if it is about their health.
+         */
+        readonly post: operations["write_note"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/one": {
         readonly parameters: {
             readonly query?: never;
@@ -6169,7 +6389,7 @@ export interface paths {
         };
         /**
          * One person
-         * @description What the company knows about one person: how to reach them, their family here, tags and levels.
+         * @description What the company knows about one person: how to reach them, their family here, tags and levels. For a record that was joined with another, it is the other one.
          */
         readonly get: operations["get_person"];
         readonly put?: never;
@@ -8573,6 +8793,8 @@ export interface components {
             /** @description Where to send the person now. It holds a code that works once. */
             readonly address: string;
         };
+        /** @description What two records have in common, so they may be of one person. */
+        readonly Alike: "address" | "name";
         /** @description The person says yes. */
         readonly AllowAgent: {
             readonly asked: components["schemas"]["GetAccessAsked"];
@@ -8835,11 +9057,13 @@ export interface components {
             /** @constant */
             readonly type: "tagged";
         };
+        /** @description Whom a note is for. */
+        readonly Audience2: "managers" | "all_staff" | "instructors";
         /**
          * @description Who an email is for. Only those of them who agreed to marketing email ever get it. A person
          *     must fit everything that is said here.
          */
-        readonly Audience2: {
+        readonly Audience3: {
             /**
              * Format: uint16
              * @description Who came before, but not for so many days, and has nothing booked.
@@ -9229,7 +9453,7 @@ export interface components {
         };
         readonly CampaignInfo: {
             readonly approved_by?: string | null;
-            readonly audience: components["schemas"]["Audience2"];
+            readonly audience: components["schemas"]["Audience3"];
             readonly author_id: string;
             readonly campaign_id: string;
             /** @description By language, such as `en` or `es-US`. */
@@ -9404,7 +9628,7 @@ export interface components {
              *       "visited_within_days": null
              *     }
              */
-            readonly audience: components["schemas"]["Audience2"];
+            readonly audience: components["schemas"]["Audience3"];
             readonly campaign_id: string;
             readonly letters: {
                 readonly [key: string]: components["schemas"]["CampaignLetter"];
@@ -9593,6 +9817,13 @@ export interface components {
             readonly is_archived: boolean;
             readonly key: string;
             readonly name: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly ChangeNote: {
+            readonly content: components["schemas"]["NoteContent"];
+            readonly note_id: string;
+            readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
         };
@@ -9917,6 +10148,12 @@ export interface components {
             /** @description The newest first. */
             readonly signed: readonly components["schemas"]["SignedForm"][];
         };
+        readonly ClientHistory: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["HistoryLine"][];
+            /** @description Missing after the last ones. */
+            readonly next?: string | null;
+        };
         readonly ClientLevelCreated: {
             readonly client_level_id: string;
         };
@@ -10102,6 +10339,20 @@ export interface components {
             /** @description The provider sends the same text back as `state`. */
             readonly challenge_id: string;
         };
+        /** @description Lets us read the old system directly. The sign-in is tried there first. */
+        readonly ConnectOldSystem: {
+            /**
+             * @description For phone numbers without one, such as `1`. Without it, such numbers are left out.
+             * @default null
+             */
+            readonly country_code: string | null;
+            readonly import_id: string;
+            readonly password: string;
+            /** @description The studio's number there. */
+            readonly site: string;
+            /** @description The sign-in of someone on the staff there. */
+            readonly user: string;
+        };
         /** @description Connects an app with a key that the person made in their account there. */
         readonly ConnectWithKey: {
             readonly app: components["schemas"]["LinkedApp"];
@@ -10279,7 +10530,7 @@ export interface components {
              *       "visited_within_days": null
              *     }
              */
-            readonly audience: components["schemas"]["Audience2"];
+            readonly audience: components["schemas"]["Audience3"];
             /** @description By language. That of the company is needed. */
             readonly letters: {
                 readonly [key: string]: components["schemas"]["CampaignLetter"];
@@ -10753,6 +11004,8 @@ export interface components {
          * @enum {string}
          */
         readonly Digital: "none" | "one_to_one" | "group" | "recorded" | "mixed";
+        /** @description Whether the old system can be read without files. */
+        readonly DirectWay: ("files_only" | "open") | "needs_key";
         readonly DisconnectApp: {
             readonly connection_id: string;
         };
@@ -10764,6 +11017,10 @@ export interface components {
              * @default false
              */
             readonly even_if_open: boolean;
+        };
+        /** @description Forgets the sign-in. What was read stays. */
+        readonly DisconnectOldSystem: {
+            readonly import_id: string;
         };
         readonly DiscountCreated: {
             readonly discount_id: string;
@@ -10818,6 +11075,16 @@ export interface components {
         };
         /** @description Nothing more to say. */
         readonly Done: Record<string, never>;
+        readonly Double: {
+            readonly alike: components["schemas"]["Alike"];
+            /** @description The older record. */
+            readonly one: components["schemas"]["PersonLine"];
+            readonly two: components["schemas"]["PersonLine"];
+        };
+        readonly Doubles: {
+            /** @description The surest first, and at most a hundred. */
+            readonly items: readonly components["schemas"]["Double"][];
+        };
         /** @description Gives up a sale that was not paid. */
         readonly DropSale: {
             readonly order_id: string;
@@ -11792,6 +12059,22 @@ export interface components {
             readonly hidden: boolean;
             readonly post_id: string;
         };
+        readonly HistoryKind: ("joined" | "details_changed" | "contacts_changed" | "family_changed" | "tags_changed" | "levels_changed" | "form_signed" | "archived" | "restored" | "booked" | "waitlisted" | "place_offered" | "cancelled" | "cancelled_late" | "came" | "did_not_come" | "course_joined" | "course_left" | "pass_given" | "pass_changed" | "pass_ended" | "membership_joined" | "membership_changed" | "membership_ended" | "bought" | "money_back" | "credit_changed" | "sent_booking_news" | "sent_reminder" | "sent_request_news" | "sent_receipt" | "sent_bill" | "sent_card_news" | "sent_security_news") | "consent_changed" | "records_joined" | "sent_campaign";
+        readonly HistoryLine: {
+            readonly at: string;
+            /** @description Who did it. Missing when Openmind did it by itself. */
+            readonly by?: string | null;
+            /** @description A program did it, for that person. */
+            readonly by_program: boolean;
+            /** @description The session it is about. */
+            readonly session?: components["schemas"]["HistorySession"] | null;
+            readonly what: components["schemas"]["HistoryKind"];
+        };
+        readonly HistorySession: {
+            readonly service_id: string;
+            readonly starts_at: string;
+            readonly time_zone: string;
+        };
         /** @description How much someone should work in a week. Nothing means that nobody said. */
         readonly HourLimits: {
             /**
@@ -11828,11 +12111,8 @@ export interface components {
             /** @description The newest first. */
             readonly items: readonly components["schemas"]["IdeaInfo"][];
         };
-        /**
-         * @description What the import does now, in the background.
-         * @enum {string}
-         */
-        readonly ImportBusy: "reading" | "checking" | "applying" | "switching" | "undoing";
+        /** @description What the import does now, in the background. */
+        readonly ImportBusy: ("reading" | "checking" | "applying" | "switching" | "undoing") | "fetching";
         /** @description One of ours that a name of the old system can stand for. */
         readonly ImportChoice: {
             readonly kind: components["schemas"]["NameKind"];
@@ -11878,6 +12158,13 @@ export interface components {
             readonly parts: number;
         };
         readonly ImportInfo: {
+            /** @description The one that is connected. */
+            readonly account?: components["schemas"]["OldAccount"] | null;
+            /**
+             * Format: uint32
+             * @description How often it was asked so far, while it is read.
+             */
+            readonly asked?: number | null;
             /** @description Whether the first bills of the memberships wait for a person. */
             readonly bills_wait: boolean;
             /** @description `None`: it waits for a person. */
@@ -11892,8 +12179,11 @@ export interface components {
             readonly counts: readonly components["schemas"]["Count"][];
             /** @description What the amounts are in, such as `USD`. */
             readonly currency: string;
+            readonly direct: components["schemas"]["DirectWay"];
             /** @description Why the work stands still. It is tried again by itself. */
             readonly fault?: string | null;
+            /** @description When it was last read to the end. */
+            readonly fetched_at?: string | null;
             readonly files: readonly components["schemas"]["ImportFileInfo"][];
             readonly import_id: string;
             /** @description Those of the rows that were read. */
@@ -11949,7 +12239,7 @@ export interface components {
             /** @description What a file about each thing can say. The names are those of our own templates. */
             readonly templates: readonly components["schemas"]["ImportTemplate"][];
         };
-        readonly ImportWork: "read" | "apply" | "undo" | "start_billing" | "ask_for_cards";
+        readonly ImportWork: "read" | "apply" | "undo" | "start_billing" | "ask_for_cards" | "fetch" | "fetch_all";
         /**
          * @description What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What
          *     was paid from a gift card or with credit came in before, so it does not count again.
@@ -11995,6 +12285,13 @@ export interface components {
         readonly Instructors: {
             readonly items: readonly components["schemas"]["InstructorInfo"][];
         };
+        /** @description Moves all that one record has to the other. It cannot be undone. */
+        readonly JoinRecords: {
+            /** @description The one that stays, with its name. */
+            readonly keep_id: string;
+            /** @description The one that goes into it. From then on it only points there. */
+            readonly other_id: string;
+        };
         readonly Judging: {
             /** @default none */
             readonly correction: components["schemas"]["Correction"];
@@ -12011,6 +12308,11 @@ export interface components {
              * @default false
              */
             readonly uses_before: boolean;
+        };
+        /** @description Says that two records are of different people, so the list leaves them out. */
+        readonly KeepApart: {
+            readonly one_id: string;
+            readonly two_id: string;
         };
         /** @description The member stays after all. */
         readonly KeepMembership: {
@@ -12584,6 +12886,14 @@ export interface components {
             /** @description `utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it. */
             readonly source: string;
         };
+        readonly NoteContent: {
+            readonly audience: components["schemas"]["Audience2"];
+            /** @description It shows when the client is checked in. */
+            readonly pinned: boolean;
+            /** @description It says something about the client's health. The desk and programs never read it. */
+            readonly sensitive: boolean;
+            readonly text: string;
+        };
         /** @description A visitor had on their screen what the flag gave them. */
         readonly NoteFlagSeen: {
             /** @description As it came with the value of the flag. */
@@ -12618,6 +12928,17 @@ export interface components {
             readonly goal: components["schemas"]["ExperimentGoal"];
             readonly visitor: string;
         };
+        readonly NoteInfo: {
+            /** @description Who wrote it. */
+            readonly author?: string | null;
+            /** @description Whether the person who asks may change or remove it. */
+            readonly can_change: boolean;
+            readonly content: components["schemas"]["NoteContent"];
+            readonly note_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+            readonly written_at: string;
+        };
         /** @description Notes that such money went back in another way: at Stripe itself, or by hand. */
         readonly NoteMoneyReturned: {
             readonly payment_id: string;
@@ -12634,6 +12955,12 @@ export interface components {
             readonly person_id: string;
             readonly studio_id: string;
         };
+        readonly Notes: {
+            /** @description The pinned ones first, and of each the newest first. */
+            readonly items: readonly components["schemas"]["NoteInfo"][];
+            /** @description Some more are there that the person who asks may not read. It is not said to a program. */
+            readonly some_hidden: boolean;
+        };
         /** @description A visitor had the tested part on their screen. */
         readonly NoteVersionSeen: {
             readonly experiment_id: string;
@@ -12646,6 +12973,11 @@ export interface components {
             /** @description A random id that the site made for this browser, of 16 to 64 letters, digits and dashes. */
             readonly visitor: string;
         };
+        readonly NoteWritten: {
+            readonly note_id: string;
+        };
+        /** @description Why two records cannot be joined, or not yet. */
+        readonly Obstacle: "same_course" | "works_here" | "family" | "both_sign_in" | "same_membership" | "payment_under_way" | "both_have_cards" | "same_session" | "same_request";
         /** @description Something in the account that the books cannot tell the whole of. */
         readonly OddMove: {
             /** @description Below zero, it left the account. */
@@ -12738,6 +13070,12 @@ export interface components {
             /** Format: uint32 */
             readonly waiting: number;
             readonly when: components["schemas"]["When"];
+        };
+        /** @description The account at the old system. */
+        readonly OldAccount: {
+            /** @description It refused our sign-in, so a person has to connect it again. */
+            readonly needs_sign_in: boolean;
+            readonly site: string;
         };
         /** @description When hours count. */
         readonly OnDays: {
@@ -13531,7 +13869,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -13822,6 +14160,43 @@ export interface components {
             readonly deployment?: string | null;
             readonly key: string;
         };
+        readonly RecordsCompared: {
+            readonly keep: components["schemas"]["RecordSide"];
+            /** @description With none, they can be joined. */
+            readonly obstacles: readonly components["schemas"]["Obstacle"][];
+            readonly other: components["schemas"]["RecordSide"];
+        };
+        readonly RecordSide: {
+            readonly archived: boolean;
+            /** @description `YYYY-MM-DD`. */
+            readonly born_on?: string | null;
+            /**
+             * Format: uint32
+             * @description Bookings of what is still to come.
+             */
+            readonly coming: number;
+            readonly contacts: readonly components["schemas"]["ContactAddress"][];
+            readonly family_name: string;
+            readonly given_name: string;
+            /**
+             * Format: uint32
+             * @description Memberships that have not ended.
+             */
+            readonly memberships: number;
+            /**
+             * Format: uint32
+             * @description Passes that count.
+             */
+            readonly passes: number;
+            readonly person_id: string;
+            readonly signs_in: boolean;
+            readonly since: string;
+            /**
+             * Format: uint32
+             * @description Visits that took place, here and in the system before this one.
+             */
+            readonly visits: number;
+        };
         /**
          * @description For the day the phone is lost. They are shown once, and each works once. Empty if the person has
          *     some already, from another second factor.
@@ -13963,6 +14338,10 @@ export interface components {
         /** @description Forgets the address for good. */
         readonly RemoveMyPlace: {
             readonly client_place_id: string;
+        };
+        readonly RemoveNote: {
+            readonly note_id: string;
+            readonly studio_id: string;
         };
         readonly RemovePasskey: {
             readonly credential_id: string;
@@ -14188,6 +14567,8 @@ export interface components {
             /** @description They have yet to fill in a form, such as the waiver. Said of nobody once the session is over. */
             readonly form_missing: boolean;
             readonly given_name: string;
+            /** @description The pinned notes about them, as far as they are for the person who asks. */
+            readonly notes: readonly string[];
             /** @description Set while a visit of a standing time is not due yet: from then on it is taken from a pass. */
             readonly paid_from?: string | null;
             readonly payment: components["schemas"]["Payment"];
@@ -15839,7 +16220,7 @@ export interface components {
          * @description Closed, because a value that nothing reads would only look as if it did something. A new one is
          *     a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
          */
-        readonly Variable: ("GOOGLE_APP_SECRET" | "MAILCHIMP_APP_SECRET") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID" | "MAILCHIMP_APP_ID";
+        readonly Variable: ("GOOGLE_APP_SECRET" | "MAILCHIMP_APP_SECRET") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID" | "MAILCHIMP_APP_ID" | "MINDBODY_APP_KEY";
         readonly VariableInfo: {
             /** @description What this deployment was given at Cloudflare. It counts where no value is set. */
             readonly given?: components["schemas"]["GivenVariable"] | null;
@@ -16078,6 +16459,11 @@ export interface components {
         };
         /** @description When a client has no pass for what they want to book. */
         readonly WithoutPass: "refuse" | "at_desk" | "pay_online";
+        readonly WriteNote: {
+            readonly content: components["schemas"]["NoteContent"];
+            readonly person_id: string;
+            readonly studio_id: string;
+        };
         /** @description How a file writes what can be read in two ways. */
         readonly Writing: {
             /** @description For phone numbers without one, such as `1`. `None`: such numbers are left out. */
@@ -22820,6 +23206,51 @@ export interface operations {
             };
         };
     };
+    readonly connect_old_system: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "country_code": "1",
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "password": "a-long-password",
+                 *       "site": "-99",
+                 *       "user": "reader@example.com"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ConnectOldSystem"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly cut_over: {
         readonly parameters: {
             readonly query?: never;
@@ -22840,6 +23271,47 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["CutOver"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly disconnect_old_system: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DisconnectOldSystem"];
             };
         };
         readonly responses: {
@@ -27991,6 +28463,38 @@ export interface operations {
             };
         };
     };
+    readonly compare_records: {
+        readonly parameters: {
+            readonly query: {
+                readonly keep_id: string;
+                readonly other_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RecordsCompared"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly get_person_consents: {
         readonly parameters: {
             readonly query: {
@@ -28273,6 +28777,77 @@ export interface operations {
             };
         };
     };
+    readonly list_doubles: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Doubles"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly keep_apart: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "one_id": "per_00000000010000000000000000",
+                 *       "two_id": "per_00000000020000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["KeepApart"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_client_forms: {
         readonly parameters: {
             readonly query: {
@@ -28467,6 +29042,80 @@ export interface operations {
             };
         };
     };
+    readonly get_client_history: {
+        readonly parameters: {
+            readonly query: {
+                readonly before?: string | null;
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClientHistory"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly join_records: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "keep_id": "per_00000000010000000000000000",
+                 *       "other_id": "per_00000000020000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["JoinRecords"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_client_memberships: {
         readonly parameters: {
             readonly query: {
@@ -28485,6 +29134,177 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Memberships"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_notes: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Notes"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_note: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "content": {
+                 *         "audience": "all_staff",
+                 *         "pinned": true,
+                 *         "sensitive": false,
+                 *         "text": "Likes a place near the door"
+                 *       },
+                 *       "note_id": "nte_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeNote"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_note: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note_id": "nte_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveNote"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly write_note: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "content": {
+                 *         "audience": "all_staff",
+                 *         "pinned": true,
+                 *         "sensitive": false,
+                 *         "text": "Likes a place near the door"
+                 *       },
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["WriteNote"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["NoteWritten"];
                 };
             };
             /** @description A problem */

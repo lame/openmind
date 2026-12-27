@@ -136,6 +136,16 @@ CREATE TABLE guardianships (
   CHECK (guardian_id <> dependent_id)
 ) STRICT, WITHOUT ROWID;
 
+-- Pairs that look like one person and are not. The smaller id stands first.
+CREATE TABLE people_apart (
+  one_id TEXT NOT NULL REFERENCES people,
+  two_id TEXT NOT NULL REFERENCES people,
+  said_by TEXT NOT NULL REFERENCES people,
+  said_at INTEGER NOT NULL,
+  PRIMARY KEY (one_id, two_id),
+  CHECK (one_id < two_id)
+) STRICT, WITHOUT ROWID;
+
 -- A role the company made itself, with the permissions it chose, such as "Weekend desk".
 CREATE TABLE custom_roles (
   custom_role_id TEXT PRIMARY KEY,
@@ -318,7 +328,7 @@ CREATE TABLE notes (
   note_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
   studio_id TEXT REFERENCES studios,
-  session_id TEXT REFERENCES sessions,      -- a note about that visit
+  session_id TEXT REFERENCES sessions,
   audience TEXT NOT NULL CHECK (audience IN ('all_staff','managers','instructors')),
   sensitive INTEGER NOT NULL CHECK (sensitive IN (0,1)),
   body TEXT NOT NULL,
@@ -326,7 +336,8 @@ CREATE TABLE notes (
   created_at INTEGER NOT NULL,
   kind TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note','goal')),
   file_id TEXT REFERENCES files,
-  pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1))
+  pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1)),
+  version INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX notes_person ON notes (person_id, created_at);
 
@@ -1497,6 +1508,9 @@ CREATE TABLE connections (
 ) STRICT;
 
 CREATE UNIQUE INDEX one_stripe ON connections (merchant_id) WHERE service = 'stripe' AND state <> 'removed';
+-- A merchant has one account at the system that its studios leave.
+CREATE UNIQUE INDEX one_old_system ON connections (merchant_id)
+  WHERE service IN ('mindbody','arketa') AND state <> 'removed';
 -- The whole company has one of each app that is connected on the page for it.
 CREATE UNIQUE INDEX one_link ON connections (service)
   WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
@@ -2509,7 +2523,8 @@ CREATE TABLE imports (
   moved_at INTEGER,
   bills_from INTEGER,                       -- when a person let the first bills go out
   counts_json TEXT,                         -- list of Count, as of when it last came to rest
-  cards_asked_at INTEGER                    -- when the members without a card were last asked for one
+  cards_asked_at INTEGER,                   -- when the members without a card were last asked for one
+  fetched_json TEXT                         -- Fetched: when the old system was last read directly, and what it said everything of
 ) STRICT;
 CREATE UNIQUE INDEX one_import ON imports (merchant_id) WHERE state <> 'undone';
 

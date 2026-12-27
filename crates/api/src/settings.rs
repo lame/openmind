@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use openmind_adapters::client::Outside;
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::live_variables::LiveVariables;
+use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
@@ -99,6 +100,10 @@ pub fn outside_sign_in() -> OpenIdConnect {
 
 pub fn card_accounts() -> StripeAccounts {
     StripeAccounts::new(outside())
+}
+
+pub fn old_systems() -> AllOldSystems {
+    AllOldSystems::new(&outside())
 }
 
 pub fn apps() -> AllApps {

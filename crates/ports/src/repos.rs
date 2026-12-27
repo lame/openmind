@@ -66,15 +66,18 @@ pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
+pub mod history;
 pub mod homes;
 pub mod imports;
 pub mod jobs;
+pub mod joining;
 pub mod levels;
 pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
 pub mod news;
+pub mod notes;
 pub mod orders;
 pub mod outside;
 pub mod passes;
@@ -125,15 +128,18 @@ use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
+use history::HistoryRepo;
 use homes::HomeRepo;
 use imports::ImportRepo;
 use jobs::JobRepo;
+use joining::JoiningRepo;
 use levels::LevelRepo;
 use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
 use news::NewsRepo;
+use notes::NoteRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
@@ -242,6 +248,9 @@ pub trait Repos {
     fn sites(&self) -> &dyn SiteRepo;
     fn site_sessions(&self) -> &dyn SiteSessionRepo;
     fn tags(&self) -> &dyn TagRepo;
+    fn notes(&self) -> &dyn NoteRepo;
+    fn joining(&self) -> &dyn JoiningRepo;
+    fn history(&self) -> &dyn HistoryRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
     fn variables(&self) -> &dyn VariableRepo;
@@ -451,6 +460,15 @@ pub enum DomainEvent {
     },
     PayPeriodSet {
         studio: Id<Studio>,
+    },
+    /// Another record of the same person went into this one.
+    RecordsJoined {
+        person: Id<Person>,
+        other: Id<Person>,
+    },
+    /// Something that staff wrote about them.
+    NotesChanged {
+        person: Id<Person>,
     },
     PersonTagged {
         person: Id<Person>,
@@ -772,7 +790,7 @@ impl DomainEvent {
             post post: PostChanged;
             campaign campaign: CampaignChanged;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
-                | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
+                | PersonTagged | NotesChanged | RecordsJoined | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged

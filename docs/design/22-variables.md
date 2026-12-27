@@ -36,6 +36,7 @@ The list is closed: `Variable` in `core::variable`. A value that nothing reads w
 | `GOOGLE_APP_SECRET` | yes | The same |
 | `MAILCHIMP_APP_ID` | no | The app registered with Mailchimp. A pasted key works without it |
 | `MAILCHIMP_APP_SECRET` | yes | The same |
+| `MINDBODY_APP_KEY` | yes | Given by Mindbody to a developer, to read a studio that moves here ([section 8](08-import.md)) |
 
 **Not here, on purpose:**
 

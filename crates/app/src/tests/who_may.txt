@@ -121,7 +121,15 @@ agents: with BookForPeople
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
+agents: with EditPeople
+  write_note *
+  change_note *
+  remove_note *
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
 agents: with ReadPeople
+  list_notes *
   get_roster *
   list_open_requests
   list_standing_times
@@ -137,6 +145,11 @@ agents: with ReadStudio
   list_course_runs
   list_series
   get_bookable_hours
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: again
+agents: proposes with EditPeople
+  join_records *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
@@ -164,6 +177,7 @@ agents: with EditPeople
   change_tag *
   archive_tag *
   tag_person *
+  keep_apart
   untag_person
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
@@ -178,6 +192,9 @@ agents: with ReadPeople
   list_people
   get_person
   list_tags
+  get_client_history
+  list_doubles
+  compare_records
   get_person_consents
   list_client_bookings
   list_client_passes
@@ -503,6 +520,8 @@ agents: never
   read_all_tables *
   start_export
   start_import
+  connect_old_system
+  disconnect_old_system *
   start_import_file *
   set_import_file *
   decide_import_names *

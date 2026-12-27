@@ -45,6 +45,8 @@
   // GOOGLE_APP_ID and GOOGLE_APP_SECRET: the app that is registered with Google, so that the studio can
   // connect its calendar. Without them the page for it says how to register one.
   // MAILCHIMP_APP_ID and MAILCHIMP_APP_SECRET: the same for Mailchimp. A pasted key works without.
+  // MINDBODY_APP_KEY: from Mindbody's page for developers, to read a studio that moves here. Files work
+  // without.
   "send_email": [{ "name": "EMAIL" }],
   "ratelimits": [
     { "name": "SIGN_IN_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },

@@ -18,7 +18,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::imports::{ImportFileRow, ImportRow};
 
 use super::names::Ours;
-use super::{MOST_ASKED, files, found, sees_it};
+use super::{MOST_ASKED, direct, files, found, sees_it};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::books::merchant;
 use crate::card_accounts::takes_cards;
@@ -40,6 +40,7 @@ fn templates() -> Vec<ImportTemplate> {
 
 fn busy(step: &Step) -> ImportBusy {
     match step {
+        Step::Fetch(_) => ImportBusy::Fetching,
         Step::Read { .. } | Step::Sweep => ImportBusy::Reading,
         Step::Check => ImportBusy::Checking,
         Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } => ImportBusy::Applying,
@@ -96,7 +97,7 @@ fn names(import: &ImportRow, ours: &Ours, repos: &dyn Repos) -> Result<Vec<Impor
     Ok(names.collect())
 }
 
-fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
+fn info(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportInfo, Stop> {
     let files = repos.imports().files(&import.id)?;
     let is_over = matches!(import.state, ImportState::Moved | ImportState::Undone);
     let (mut counts, mut compared) = (Vec::new(), Vec::new());
@@ -132,6 +133,13 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
         currency: merchant(repos, Some(&import.merchant))?
             .currency
             .to_string(),
+        direct: direct::way(import.source, ask),
+        account: direct::account(&import, repos)?,
+        fetched_at: import.fetched.as_ref().map(|fetched| fetched.at),
+        asked: match &import.step {
+            Some(Step::Fetch(fetch)) => Some(fetch.asked),
+            Some(_) | None => None,
+        },
         import_id: import.id,
         studio_id: import.studio,
         source: import.source,
@@ -159,7 +167,7 @@ impl Query for GetImport {
         sees_it()
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<ImportView, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportView, Stop> {
         let mut all = repos.imports().all()?.into_iter();
         let wanted = |import: &ImportRow| {
             let merchant = self.merchant_id.as_ref();
@@ -167,7 +175,7 @@ impl Query for GetImport {
         };
         let import = all.find(|import| wanted(import) && import.state != ImportState::Undone);
         Ok(ImportView {
-            import: import.map(|import| info(import, repos)).transpose()?,
+            import: import.map(|import| info(import, repos, ask)).transpose()?,
             templates: templates(),
         })
     }

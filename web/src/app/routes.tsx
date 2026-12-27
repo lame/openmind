@@ -220,7 +220,30 @@ const client = createRoute({
   path: '/clients/$person',
   component: function ClientRoute() {
     const { person } = client.useParams();
-    return <Client key={person} personId={person} />;
+    const navigate = useNavigate();
+    return (
+      <Client
+        key={person}
+        personId={person}
+        onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
+      />
+    );
+  },
+});
+const Doubles = lazyRouteComponent(
+  () => import('../features/clients/doubles-page.tsx'),
+  'DoublesPage',
+);
+const doubles = createRoute({
+  getParentRoute: () => root,
+  path: '/clients/doubles',
+  component: function DoublesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Doubles
+        onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
+      />
+    );
   },
 });
 
@@ -896,6 +919,7 @@ const routeTree = root.addChildren([
   substitutes,
   clients,
   client,
+  doubles,
   sell,
   sales,
   books,

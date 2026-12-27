@@ -172,7 +172,7 @@ fn keep(
 
 /// What a file about clients has no column for, it does not say. So what an earlier one said about
 /// that still counts, and an empty cell takes it away.
-fn add_said_before(
+pub(super) fn add_said_before(
     record: &mut Record,
     columns: &Columns,
     round: &Round<'_>,
@@ -214,10 +214,11 @@ fn can_be_two(part: ImportPart, id: &str) -> bool {
     part == ImportPart::PastSales || (part == ImportPart::Passes && id.starts_with('~'))
 }
 
-fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), DbFault> {
+/// A row as it is kept.
+pub(super) fn read_row(part: ImportPart, row: Translated) -> ReadRow {
     let is_usable = row.is_usable();
     let Translated { record, troubles } = row;
-    let mut new = ReadRow {
+    ReadRow {
         part,
         outside_id: record.outside_id(part),
         other_name: record.other_name(part),
@@ -232,7 +233,11 @@ fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), 
         } else {
             Verdict::Problem
         },
-    };
+    }
+}
+
+fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), DbFault> {
+    let mut new = read_row(part, row);
     let imports = round.repos.imports();
     let import = round.import;
     let first = new.outside_id.clone();
@@ -277,7 +282,10 @@ pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
     let files = imports.files(&import.id)?;
     let part_of = |file: &ImportFileRow| file.layout.as_ref().map(|layout| layout.part);
     let is_new = |file: &&ImportFileRow| file.read_in == Some(import.round);
-    let new: BTreeSet<ImportPart> = files.iter().filter(is_new).filter_map(part_of).collect();
+    let mut new: BTreeSet<ImportPart> = files.iter().filter(is_new).filter_map(part_of).collect();
+    let fetched = import.fetched.iter();
+    let fetched = fetched.filter(|fetched| fetched.round == import.round);
+    new.extend(fetched.flat_map(|fetched| fetched.covers.iter().copied()));
     for part in new.into_iter().filter(|part| !part.is_history()) {
         if part != ImportPart::People {
             is_more |= imports.sweep(&import.id, part, import.round, SWEPT_AT_ONCE)?;

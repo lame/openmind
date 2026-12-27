@@ -8,6 +8,7 @@ use std::time::Duration;
 use futures_util::future::{join, join3};
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
+use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::stripe::StripeAccounts;
@@ -34,6 +35,7 @@ use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
+use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
@@ -76,6 +78,7 @@ pub struct CompanyStore {
     programs: DescribedPrograms,
     accounts: StripeAccounts,
     apps: AllApps,
+    old_systems: AllOldSystems,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -106,6 +109,7 @@ impl DurableObject for CompanyStore {
             programs: settings::programs(),
             accounts: settings::card_accounts(),
             apps: settings::apps(),
+            old_systems: settings::old_systems(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
         }
@@ -170,7 +174,11 @@ impl DurableObject for CompanyStore {
         let ends = || still.set(still.get().saturating_sub(1));
         let longer = async {
             let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
-            let went = join(backups::run_due(tools, &ask), import(kept, &with)).await;
+            let went = join(
+                backups::run_due(tools, &ask),
+                import(kept, &self.old_systems, &with),
+            )
+            .await;
             ends();
             went
         };
@@ -405,6 +413,7 @@ impl CompanyStore {
                 programs: &self.programs,
                 accounts: &self.accounts,
                 apps: &self.apps,
+                old_systems: &self.old_systems,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -452,11 +461,11 @@ impl CompanyStore {
 
 /// Takes many short steps of an import, and lets others in between them. After a while it starts
 /// anew, so that what it knows of the settings is never old.
-async fn import(kept: (&dyn Store, &dyn Files), with: &Loaded) -> Went {
+async fn import(kept: (&dyn Store, &dyn Files), systems: &dyn OldSystems, with: &Loaded) -> Went {
     let until = after(WorkerClock.now(), IMPORTS_FOR);
     loop {
         let now = WorkerClock.now();
-        let next = imports::run_due(kept, &with.ask(&Caller::JOB, now, "")).await?;
+        let next = imports::run_due(kept, systems, &with.ask(&Caller::JOB, now, "")).await?;
         if next > now || now > until {
             return Ok(next);
         }

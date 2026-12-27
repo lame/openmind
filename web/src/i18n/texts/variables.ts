@@ -26,6 +26,7 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'The secret that belongs to that ID.',
       MAILCHIMP_APP_ID: 'The ID of the app you registered with Mailchimp.',
       MAILCHIMP_APP_SECRET: 'The secret that belongs to that ID.',
+      MINDBODY_APP_KEY: 'The key that Mindbody gave you as a developer.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
@@ -35,6 +36,7 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Without it, no app of Google can be connected.',
       MAILCHIMP_APP_ID: 'Without it, Mailchimp can only be connected with a pasted key.',
       MAILCHIMP_APP_SECRET: 'Without it, Mailchimp can only be connected with a pasted key.',
+      MINDBODY_APP_KEY: 'Without it, a studio can only be brought over from Mindbody with files.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
@@ -45,6 +47,7 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Google shows it when you make the client.',
       MAILCHIMP_APP_ID: 'A long number. Connected apps says how to register one.',
       MAILCHIMP_APP_SECRET: 'Mailchimp shows it when you register the app.',
+      MINDBODY_APP_KEY: 'Mindbody shows it on its page for developers, under API keys.',
     },
     value: 'Value',
     set: 'Set',
@@ -131,6 +134,7 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'El secreto que corresponde a ese ID.',
       MAILCHIMP_APP_ID: 'El ID de la app que registraste con Mailchimp.',
       MAILCHIMP_APP_SECRET: 'El secreto que corresponde a ese ID.',
+      MINDBODY_APP_KEY: 'La clave que Mindbody te dio como desarrollador.',
     },
     without: {
       EMAIL_FROM:
@@ -141,6 +145,7 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Sin él no se puede conectar ninguna app de Google.',
       MAILCHIMP_APP_ID: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
       MAILCHIMP_APP_SECRET: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
+      MINDBODY_APP_KEY: 'Sin ella, un estudio solo se puede traer de Mindbody con archivos.',
     },
     hints: {
       EMAIL_FROM:
@@ -153,6 +158,8 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'Google lo muestra cuando creas el cliente.',
       MAILCHIMP_APP_ID: 'Un número largo. En Apps conectadas dice cómo registrar una.',
       MAILCHIMP_APP_SECRET: 'Mailchimp lo muestra cuando registras la app.',
+      MINDBODY_APP_KEY:
+        'Mindbody la muestra en su página para desarrolladores, en las claves de API.',
     },
     value: 'Valor',
     set: 'Poner',
