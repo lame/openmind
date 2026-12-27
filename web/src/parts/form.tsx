@@ -16,7 +16,7 @@ import type { Acting } from '../api/hooks.ts';
 import { type Typed, typed } from '../domain/typed.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
 import { explain } from '../i18n/explain.ts';
-import { Choices, FormBody, Input, Select, TextArea, toWrong } from '../ui/field.tsx';
+import { Choices, FormBody, Input, More, Select, TextArea, toWrong } from '../ui/field.tsx';
 import { Alert, Button, Row } from '../ui/page.tsx';
 
 /** What the server found wrong, by the name of the field. */
@@ -175,6 +175,15 @@ export const useWrongIn = (name: string): string | undefined => useContext(Wrong
 function useStanding({ name, required = false }: { name: string; required?: boolean | undefined }) {
   const needed = useContext(Needed);
   return { wrong: useWrongIn(name), required: required || needed.includes(name) };
+}
+
+/** Fields under a title that opens them, and one that is wrong opens it too. */
+export function MoreFields({
+  fields,
+  ...facts
+}: Omit<ComponentProps<typeof More>, 'wrong'> & { fields: readonly string[] }) {
+  const wrong = useContext(Wrong);
+  return <More {...facts} wrong={fields.some((field) => wrong.has(field)) ? wrong : undefined} />;
 }
 
 export const TextField = (facts: ComponentProps<typeof Input>) => (

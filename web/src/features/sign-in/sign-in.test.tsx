@@ -8,6 +8,7 @@ import {
   harbour,
   keeper,
   LOST,
+  noPasskeys,
   open,
   press,
   refused,
@@ -128,7 +129,7 @@ it('asks for the second step, by app or by recovery code', async () => {
 
 it('signs in with a passkey, and says so when it was closed', async () => {
   const use = vi.fn().mockResolvedValueOnce(null).mockResolvedValue(proof);
-  const passkeys = { works: true, use, make: () => Promise.resolve(null) };
+  const passkeys = { ...noPasskeys, works: true, use };
   const answers = {
     '/api/v1/auth/passkey/start': { challenge_id: 'cha_3', passkey: ask },
     '/api/v1/auth/passkey/finish': { person_id: 'per_1', needs_name: false },
@@ -139,6 +140,50 @@ it('signs in with a passkey, and says so when it was closed', async () => {
   await press('Use a passkey');
   await atHome();
   expect(sent.at(-1)?.input).toEqual({ challenge_id: 'cha_3', passkey: proof, client: 'web' });
+});
+
+it('takes the passkey that the browser offers with the email address', async () => {
+  const offer = vi.fn().mockResolvedValue(proof);
+  const passkeys = { ...noPasskeys, works: true, canOffer: () => Promise.resolve(true), offer };
+  const answers = {
+    '/api/v1/auth/passkey/start': { challenge_id: 'cha_3', passkey: ask },
+    '/api/v1/auth/passkey/finish': { person_id: 'per_1', needs_name: false },
+  };
+  const sent = open('/sign-in', answers, { passkeys });
+  await atHome();
+  expect(sent.at(-1)?.input).toEqual({ challenge_id: 'cha_3', passkey: proof, client: 'web' });
+});
+
+it('offers a passkey again once the button was closed, and stops with the page', async () => {
+  const ends: AbortSignal[] = [];
+  const offer = (_: unknown, until: AbortSignal) => {
+    ends.push(until);
+    return new Promise<null>(() => undefined);
+  };
+  const passkeys = { ...noPasskeys, works: true, canOffer: () => Promise.resolve(true), offer };
+  open(
+    '/sign-in',
+    { '/api/v1/auth/passkey/start': { challenge_id: 'cha_3', passkey: ask } },
+    { passkeys },
+  );
+  await waitFor(() => {
+    expect(ends).toHaveLength(1);
+  });
+  await press('Use a passkey');
+  await waitFor(() => {
+    expect(ends.map(({ aborted }) => aborted)).toEqual([true, false]);
+  });
+  await press('Use a password');
+  expect(ends.at(-1)?.aborted).toBe(true);
+});
+
+it('shows what was typed as a password to whoever asks', async () => {
+  open('/sign-in', {});
+  await press('Use a password');
+  const field = await screen.findByLabelText('Password');
+  expect(field.getAttribute('type')).toBe('password');
+  await press('Show what I typed');
+  expect(field.getAttribute('type')).toBe('text');
 });
 
 it('goes to another service and comes back', async () => {

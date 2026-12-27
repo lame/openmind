@@ -8,10 +8,10 @@ use openmind_contract::referrals::{
     ReferralResults, SetReferralOffer, StartReferring,
 };
 use openmind_core::access::{ApiScope, Need};
+use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
 use openmind_core::discount::DiscountCode;
 use openmind_core::id::{CreditMove, Id, Merchant, Person};
-use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_core::order::Discount;
 use openmind_core::referral::{
@@ -33,8 +33,12 @@ use crate::books::keeper;
 use crate::credit::{Gift, give, studios_of};
 use crate::discounts::{read_off, shown};
 use crate::form::Form;
+use crate::lines::follows;
 use crate::products::runs_offer;
 use crate::sales::is_here;
+
+/// The reward is credit, so nothing is promised while the old system still keeps that.
+const REWARDED_WITH: Business = Business::Classes;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -105,6 +109,9 @@ pub fn find(
     let Some(referrer) = repos.referrals().whose(&code)? else {
         return Ok(None);
     };
+    if follows(REWARDED_WITH, merchant, repos)? {
+        return Err(ProblemCode::DiscountOver.into());
+    }
     let offers = repos.referrals().offers()?.into_iter();
     let mut offers = offers.filter(|row| row.is_on && row.merchant == *merchant);
     let offer = offers.next().ok_or(ProblemCode::DiscountOver)?;
@@ -320,7 +327,7 @@ fn mine(
     brought: &[Brought],
     repos: &dyn Repos,
 ) -> Result<Option<MyReferral>, DbFault> {
-    let is_live = seller.state == MerchantState::Live;
+    let is_live = seller.live(Some(REWARDED_WITH)).is_some();
     let mut offers = offers.iter();
     let offer = offers.find(|row| is_live && row.is_on && row.merchant == seller.id);
     let brought = brought.iter().find(|row| row.merchant == seller.id);

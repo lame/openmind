@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::campaigns::{Audience, AudienceCounts, CampaignCounts, CampaignLetter};
 use openmind_core::campaign::{CampaignState, DeliveryState};
 use openmind_core::id::{Campaign, Id, MarketingPlan, Person, Studio};
@@ -27,6 +28,14 @@ pub struct CampaignRow {
     pub version: u32,
 }
 
+/// When someone asks who fits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Moment {
+    pub now: Timestamp,
+    /// The day by which passes end.
+    pub today: Date,
+}
+
 /// Someone whose turn it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaitingPerson {
@@ -49,9 +58,9 @@ pub trait CampaignRepo {
     fn change(&self, campaign: &CampaignRow) -> Result<Saved, DbFault>;
 
     /// Who fits the group now.
-    fn count(&self, campaign: &CampaignRow, now: Timestamp) -> Result<AudienceCounts, DbFault>;
+    fn count(&self, campaign: &CampaignRow, now: Moment) -> Result<AudienceCounts, DbFault>;
     /// Puts everyone who fits and agreed in line, one for each address.
-    fn line_up(&self, campaign: &CampaignRow, now: Timestamp) -> Result<(), DbFault>;
+    fn line_up(&self, campaign: &CampaignRow, now: Moment) -> Result<(), DbFault>;
     /// The next in line, or one whose answer never came.
     fn next_in_line(&self, campaign: &Id<Campaign>) -> Result<Option<WaitingPerson>, DbFault>;
     /// Notes that it is about to be handed over. The first time stays.

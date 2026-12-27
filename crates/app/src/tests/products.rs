@@ -6,6 +6,7 @@ use openmind_contract::products::{
     ArchiveProduct, ChangeProduct, CoverageLine, CreateProduct, EndPrice, ForSale, Offer, PriceSet,
     ProductCreated, Products, SetPrice,
 };
+use openmind_contract::site_facts::SiteFacts;
 use openmind_core::id::Product;
 use openmind_core::money::Cents;
 use openmind_core::product::{Audience, GiftCardTerms, Lasts, ProductTerms};
@@ -14,6 +15,7 @@ use super::office::{ANA, BO, Office, wrong};
 use super::second_factor::read;
 use super::*;
 use crate::products::{ListForSale, ListProducts};
+use crate::site_facts::GetSiteFacts;
 
 pub fn cents(amount: i64) -> Cents {
     Cents::new(amount).unwrap()
@@ -473,4 +475,22 @@ fn an_agent_leaves_prices_to_a_person() {
     let made = execute::<CreateProduct>(&office.studio.store, &office.studio.ask(&agent), sent);
     assert_eq!(code(made), Some(ProblemCode::NeedsPerson));
     assert_eq!(office.costs(), []);
+}
+
+#[test]
+fn a_website_is_told_what_everyone_may_see_whoever_asks() {
+    let shop = shop();
+    shop.sells(&on_sale(15_000));
+    let hidden = shop.sells(&CreateProduct {
+        price: None,
+        ..on_sale(0)
+    });
+    let tagged = price(&hidden, 50, Audience::Tagged(id(2)));
+    assert!(shop.act(ANA, &tagged).is_ok());
+    let facts = |who| read::<SiteFacts>(shop.look::<GetSiteFacts>(who));
+    let told = facts(ANA);
+    assert_eq!(told, facts(BO));
+    assert_eq!(told.address, "https://studio.example");
+    assert_eq!(told.products.items.len(), 1);
+    assert_eq!(told.products.items, shop.for_sale());
 }

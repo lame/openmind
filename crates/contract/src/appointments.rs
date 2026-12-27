@@ -13,6 +13,7 @@ use openmind_core::schedule::Day;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::bookings::AgreedFees;
 use crate::schedule::When;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -149,6 +150,10 @@ pub struct AppointmentOptionInfo {
     pub currency: String,
     /// What everyone pays now for the whole session.
     pub price: Option<Cents>,
+    /// Tax is added to the price, and to the deposit.
+    pub adds_tax: bool,
+    /// Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking.
+    pub takes_cards: bool,
     /// Those that the company shows.
     pub instructors: Vec<OptionInstructor>,
 }
@@ -288,6 +293,9 @@ pub struct BookAppointment {
     /// Where, if the option is held at the client's place. One of the client's own places.
     #[serde(default)]
     pub client_place_id: Option<Id<ClientPlace>>,
+    /// What they agreed to have charged to their card. Counts only on our own pages.
+    #[serde(default)]
+    pub agrees_to_fees: Option<AgreedFees>,
 }
 
 /// The same for a client, at any time that the instructor and a room are free.

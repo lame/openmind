@@ -3,8 +3,8 @@
 
 use jiff::Timestamp;
 use openmind_core::appointment::request::RequestState;
+use openmind_core::business::Business;
 use openmind_core::id::{AppointmentRequest, Id, Merchant, Person};
-use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
 use openmind_core::telling::HELPS_FOR;
 use openmind_ports::database::DbFault;
@@ -48,7 +48,8 @@ fn live_merchant(row: &RequestRow, repos: &dyn Repos) -> Result<Option<Id<Mercha
     let rules = repos.places().rules(&row.studio)?;
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = rules.and_then(|rules| merchants.find(|one| one.id == rules.merchant));
-    let merchant = merchant.filter(|merchant| merchant.state == MerchantState::Live);
+    let line = Some(Business::PrivateSessions);
+    let merchant = merchant.filter(|merchant| merchant.live(line).is_some());
     Ok(merchant.map(|merchant| merchant.id))
 }
 

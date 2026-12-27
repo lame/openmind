@@ -4,10 +4,12 @@ use openmind_contract::appointments::{MoveAppointmentForClient, OptionPlan};
 use openmind_contract::bookings::{
     BookingMade, CancelBooking, CheckIn, ForgiveBooking, MarkNoShow, Payment, UndoCheckIn, UsePass,
 };
+use openmind_contract::reports::{GetSalesReport, SalesReport};
 use openmind_contract::sales::{
     DeskPayment, DeskTender, GetOrder, LetBillGo, OrderInfo, PaySale, RefundOrder,
 };
 use openmind_core::appointment::{Deposit, DepositKept, PaidWhen};
+use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule};
 use openmind_core::order::{AfterRefund, BackTo};
 
 use super::bills::{LATER, NEXT_DAY, Room};
@@ -119,6 +121,14 @@ fn a_deposit_is_owed_from_the_booking_on_and_the_rest_once_they_came() {
     room.comes_to(NEXT_DAY);
     assert_eq!((room.owes(), room.books()), (vec![], [0, 0, -9_000]));
     room.office().books_agree();
+    // The report says of it what the books say, though only the deposit gave a pass.
+    room.at(NEXT_DAY);
+    let days = pairs("from=2027-01-01&until=2027-01-09");
+    let report: SalesReport = read(room.office().ask::<GetSalesReport>(ANA, days));
+    assert_eq!(report.total.sold, cents(9_000));
+    assert_eq!(report.total.visits_worth, cents(9_000));
+    let by: Vec<_> = report.by_instructor.iter().map(|line| line.worth).collect();
+    assert_eq!(by, [cents(9_000)]);
 }
 
 #[test]
@@ -440,4 +450,22 @@ fn a_deposit_that_staff_paid_back_leaves_the_rest_to_pay() {
     });
     room.comes();
     assert_eq!(room.owes(), [6_000]);
+}
+
+#[test]
+fn whoever_loses_a_deposit_pays_no_fee_besides() {
+    for (kept, earned) in [(DepositKept::LateOrNoShow, -3_000), (DepositKept::Never, 0)] {
+        let mut room = booked(kept);
+        let rules = BookingPolicy {
+            late_cancel: LateRule::Fee,
+            late_fee: cents(2_500),
+            fee_for: FeeFor::Everyone,
+            ..BookingPolicy::default()
+        };
+        assert!(room.private.desk.rules(rules).is_ok());
+        room.pays();
+        room.cancels_late();
+        room.comes_to(LATER);
+        assert_eq!((room.owes(), room.books()), (vec![], [0, 0, earned]));
+    }
 }

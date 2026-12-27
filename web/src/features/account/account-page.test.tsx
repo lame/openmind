@@ -1,8 +1,18 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { draft, hub } from '../../testing/harbour-posts.ts';
-import { ana, harbour, LOST, open, press, type } from '../../testing/screen.tsx';
+import {
+  alertText,
+  ana,
+  harbour,
+  LOST,
+  noPasskeys,
+  open,
+  press,
+  pressLast,
+  type,
+} from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -38,14 +48,24 @@ it('adds an authenticator app and shows the recovery codes once', async () => {
 
 it('adds and removes a passkey', async () => {
   const made = { client_data: 'a', authenticator_data: 'b', public_key: 'c' };
+  const told: unknown[] = [];
   const passkeys = {
+    ...noPasskeys,
     works: true,
-    use: () => Promise.resolve(null),
     make: () => Promise.resolve(made),
+    tellKept: (...what: unknown[]) => {
+      told.push(what);
+      return Promise.resolve();
+    },
   };
   const answers = {
     '/api/v1/me': ana,
-    '/api/v1/auth/passkeys': { items: [passkey] },
+    '/api/v1/auth/passkeys': [
+      { site: 'x.example', items: [passkey] },
+      { site: 'x.example', items: [passkey] },
+      { site: 'x.example', items: [passkey] },
+      { site: 'x.example', items: [] },
+    ],
     '/api/v1/auth/passkeys/start': { challenge_id: 'cha_1' },
     '/api/v1/auth/passkeys/finish': { codes: [] },
     '/api/v1/auth/passkeys/remove': {},
@@ -54,12 +74,42 @@ it('adds and removes a passkey', async () => {
   await type('What to call this device', 'My phone');
   await press('Add a passkey');
   await screen.findByText('My phone');
-  await press('Remove');
+  await press('Remove: My phone');
+  await screen.findByText(/no longer sign in with it/);
+  await pressLast('Remove');
+  await waitFor(() => {
+    expect(told.at(-1)).toEqual(['x.example', 'per_1', []]);
+  });
+  expect(told[0]).toEqual(['x.example', 'per_1', ['k1']]);
   expect(sent.map(({ input }) => input)).toEqual([
     {},
     { challenge_id: 'cha_1', label: 'My phone', ...made },
     { credential_id: 'k1' },
   ]);
+});
+
+it('tells the device no list while a new passkey is on its way to the server', async () => {
+  const tellKept = vi.fn(() => Promise.resolve());
+  let before = -1;
+  const make = () => {
+    before = tellKept.mock.calls.length;
+    return Promise.resolve({ client_data: 'a', authenticator_data: 'b', public_key: null });
+  };
+  open(
+    '/account',
+    {
+      '/api/v1/me': ana,
+      '/api/v1/auth/passkeys': { site: 'x.example', items: [] },
+      '/api/v1/auth/passkeys/start': { challenge_id: 'cha_1' },
+      '/api/v1/auth/passkeys/finish': LOST,
+    },
+    { passkeys: { ...noPasskeys, works: true, make, tellKept } },
+  );
+  await type('What to call this device', 'My phone');
+  await press('Add a passkey');
+  expect(await alertText()).toContain('no connection');
+  // A lost answer makes every list be read again.
+  expect(tellKept.mock.calls).toHaveLength(before);
 });
 
 it('forgets what someone read once they sign out', async () => {

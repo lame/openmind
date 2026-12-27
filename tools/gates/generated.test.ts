@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readFiles, staleFiles } from './generated.ts';
+import { problemTexts, readFiles, staleFiles } from './generated.ts';
 
 it('names each file that is missing or different', () => {
   const made = readFiles('{"a":"1","b":"2","c":"3"}');
@@ -17,4 +17,12 @@ it('refuses an answer of another shape', () => {
   for (const json of ['null', '1', '{"a":1}']) {
     expect(() => readFiles(json)).toThrow();
   }
+});
+
+it('takes the words for each problem from the API description', () => {
+  const about = (oneOf: unknown) =>
+    JSON.stringify({ components: { schemas: { ProblemCode: { oneOf } } } });
+  const codes = [{ enum: ['not_found'] }, { const: 'in_use', description: 'Someone\nhas "it".' }];
+  expect(problemTexts(about(codes))).toContain('  in_use: "Someone has \\"it\\".",\n');
+  expect(() => problemTexts(about(undefined))).toThrow();
 });

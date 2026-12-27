@@ -8,9 +8,11 @@ export interface Words {
   readonly typed: string;
   readonly keepOn: string;
   readonly closeAnyway: string;
+  /** On the button in a field for a password. */
+  readonly show: string;
 }
 
-const Said = createContext<Words>({ needed: '', typed: '', keepOn: '', closeAnyway: '' });
+const Said = createContext<Words>({ needed: '', typed: '', keepOn: '', closeAnyway: '', show: '' });
 
 export const WordsProvider = Said.Provider;
 export const useWords = (): Words => useContext(Said);

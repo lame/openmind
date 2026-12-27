@@ -37,6 +37,7 @@ const form = {
   client_secret: 'secret_1',
   declined: false,
   keeps_card: false,
+  pays_at: 'here',
   by_card: 9_630,
 };
 const FORM = '/api/v1/checkout/card-form';
@@ -115,6 +116,12 @@ it('keeps what was typed when Stripe does not answer once', async () => {
   expect(close.mock.calls.length).toBe(closed);
 });
 
+it('says that the desk takes the card', async () => {
+  const atDesk = { ...form, client_secret: null, pays_at: 'desk' };
+  open('/pay/ord_1', { ...buying, [FORM]: atDesk });
+  expect(await screen.findByText(/This is being paid at the desk now/)).toBeTruthy();
+});
+
 it('tells joining from the membership, and tax that is in the price', async () => {
   const month = { ...line, name: { en: 'Every day' }, gives: { type: 'membership' } };
   const fee = { ...month, order_line_id: 'l2', gives: { type: 'sign_up_fee' }, unit: 2_000 };
@@ -151,7 +158,13 @@ it.each([
   expect(screen.getByRole('link', { name: link })).toBeTruthy();
 });
 
-const place = { booking_id: 'bkg_1', session_id: 'ses_1', state: 'held', kept_until: null };
+const place = {
+  booking_id: 'bkg_1',
+  session_id: 'ses_1',
+  state: 'held',
+  for_this_alone: false,
+  kept_until: null,
+};
 
 it.each([
   ['held', '2999-01-01T00:00:00Z', /We keep your place until/],
@@ -162,6 +175,12 @@ it.each([
   const kept = { ...form, place: { ...place, state, kept_until } };
   open('/pay/ord_1', { ...buying, [FORM]: kept }, { cardForm: stripe().cardForm });
   expect(await screen.findByText(said)).toBeTruthy();
+});
+
+it('says that late money for one private session goes back', async () => {
+  const kept = { ...form, place: { ...place, for_this_alone: true } };
+  open('/pay/ord_1', { ...buying, [FORM]: kept }, { cardForm: stripe().cardForm });
+  expect(await screen.findByText(/If not, your money goes back to you/)).toBeTruthy();
 });
 
 it.each([

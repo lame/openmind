@@ -4,14 +4,17 @@ use std::num::NonZeroU16;
 
 use openmind_contract::appointments::OptionPlan;
 use openmind_contract::bookings::{BookingMade, CancelBooking, ForgiveBooking, Payment, UsePass};
+use openmind_contract::card_readers::{
+    AtReader, CheckReader, PayAtReader, PlaceCardReader, ReaderPlace,
+};
 use openmind_contract::checkout::{CheckCheckout, Checkout};
 use openmind_contract::sales::{
     Bills, DeskPayment, DeskTender, LetBillGo, ListMyBills, OrderInfo, PaySale,
 };
 use openmind_contract::saved_cards::PayMyBill;
 use openmind_core::appointment::PaidWhen;
-use openmind_core::booking::policy::{BookingPolicy, LateRule, MissedRule};
-use openmind_core::id::Booking;
+use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule, MissedRule};
+use openmind_core::id::{Booking, Order};
 use openmind_core::order::OrderState;
 use openmind_ports::messages::OutgoingMessage;
 use openmind_testkit::stripe::GOOD_CARD;
@@ -295,6 +298,77 @@ fn a_bill_can_be_paid_by_card() {
     assert_eq!(studio.count(passes), 1);
 }
 
+/// A bill whose card the reader on the counter asks for.
+struct AtCounter {
+    shop: Shop,
+    reader: String,
+    order_id: Id<Order>,
+}
+
+impl AtCounter {
+    fn asks() -> Self {
+        let room = Room::booked(FLO, after());
+        room.comes_to(NEXT_DAY);
+        let order_id = room.bills(FLO).remove(0).order_id;
+        let mut office = room.private.desk.classes.office;
+        office.now = LATER.parse().unwrap();
+        let shop = Shop::of(office, id(2));
+        let reader = shop.till.stripe.sets_up_reader("Front desk");
+        let place = PlaceCardReader {
+            merchant_id: id(1),
+            known_as: reader.clone(),
+            studio_id: id(1),
+        };
+        let placed: ReaderPlace = read(shop.till.act(ANA, &place));
+        let send = PayAtReader {
+            order_id: order_id.clone(),
+            reader_id: placed.reader_id,
+        };
+        assert!(shop.till.act(ANA, &send).is_ok());
+        shop.till.works();
+        assert!(shop.till.stripe.on_reader(&reader).is_some());
+        Self {
+            shop,
+            reader,
+            order_id,
+        }
+    }
+}
+
+#[test]
+fn a_bill_can_be_paid_at_the_reader_on_the_counter() {
+    let AtCounter {
+        shop,
+        reader,
+        order_id,
+    } = AtCounter::asks();
+    // Meanwhile the client does not pay it a second time on their phone.
+    let pay = PayMyBill {
+        order_id: order_id.clone(),
+    };
+    let twice = shop.till.act(FLO, &pay);
+    assert_eq!(code(twice), Some(ProblemCode::WrongMoment));
+    assert!(shop.till.stripe.taps(&reader, GOOD_CARD));
+    let paid: AtReader = read(shop.till.act(ANA, &CheckReader { order_id }));
+    assert_eq!(paid.order.state, OrderState::Paid);
+    assert_eq!(shop.till.office.studio.holds("receivable"), 0);
+    assert_eq!(shop.till.stripe.cards(), 0);
+}
+
+#[test]
+fn a_bill_that_is_let_go_is_taken_off_the_reader() {
+    let AtCounter {
+        shop,
+        reader,
+        order_id,
+    } = AtCounter::asks();
+    assert!(shop.till.act(ANA, &LetBillGo { order_id }).is_ok());
+    shop.till.works();
+    assert_eq!(shop.till.stripe.on_reader(&reader), None);
+    assert_eq!(shop.till.stripe.open(), 0);
+    assert_eq!(shop.till.office.studio.holds("receivable"), 0);
+}
+
 #[test]
 fn an_invoice_needs_its_days_and_nothing_else_has_them() {
     let private = Private::open();
@@ -483,4 +557,36 @@ fn a_bill_that_is_let_go_closes_the_form_for_the_card() {
     let studio = &shop.till.office.studio;
     let books = ["receivable", "revenue_classes"].map(|account| studio.holds(account));
     assert_eq!(books, [0, 0]);
+}
+
+#[test]
+fn a_private_session_that_was_missed_costs_the_fee_and_no_more() {
+    let room = Room::booked(GUS, after());
+    let rules = BookingPolicy {
+        no_show: MissedRule::Fee,
+        no_show_fee: cents(2_500),
+        fee_for: FeeFor::Everyone,
+        ..BookingPolicy::default()
+    };
+    assert!(room.private.desk.rules(rules).is_ok());
+    room.comes_to(NEXT_DAY);
+    let bills = room.bills(EVE);
+    let owed: Vec<_> = bills.iter().map(|bill| bill.total.get()).collect();
+    assert_eq!((owed, room.bills(GUS).len()), (vec![2_500], 0));
+    assert_eq!(room.books(), [2_500, 0, 0]);
+}
+
+#[test]
+fn a_private_session_without_a_pass_is_billed_whole_where_fees_are_for_passes_without_a_limit() {
+    let room = Room::booked(FLO, after());
+    let rules = BookingPolicy {
+        no_show: MissedRule::Fee,
+        no_show_fee: cents(2_500),
+        ..BookingPolicy::default()
+    };
+    assert!(room.private.desk.rules(rules).is_ok());
+    room.comes_to(NEXT_DAY);
+    let bills = room.bills(FLO);
+    let owed: Vec<_> = bills.iter().map(|bill| bill.total.get()).collect();
+    assert_eq!(owed, [9_000]);
 }

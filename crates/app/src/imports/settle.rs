@@ -1,29 +1,36 @@
 //! After the rows are here: the days of the memberships, the passes that bookings to come take from,
 //! and the move itself.
 
+use std::collections::BTreeSet;
+
 use jiff::civil::Date;
 use openmind_core::books::{Account, CheckedPart, Line, SourceKind, opening};
-use openmind_core::id::{Booking, Id, Membership, Pass};
+use openmind_core::business::Business;
+use openmind_core::id::{Booking, Id, Membership, Pass, Person, Service};
 use openmind_core::import::columns::Field;
 use openmind_core::import::plan::{ImportState, Step};
 use openmind_core::import::record::OutsideMembership;
 use openmind_core::import::{FutureUses, ImportPart, Trouble, TroubleKind};
 use openmind_core::membership::{Days, MembershipState, Rhythm};
+use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, PassSource, PassState, PassUse, UsesLeft, Wish, choose};
 use openmind_core::product::UsesPerPeriod;
+use openmind_core::service::ServiceKind;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::Source;
-use openmind_ports::repos::imports::{ImportRow, StagedRow};
+use openmind_ports::repos::imports::{ImportRow, StagedRow, Taken};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::memberships::{FreezeRow, FreezeState, MembershipRow};
-use openmind_ports::repos::passes::{UseReason, UseRow};
+use openmind_ports::repos::passes::{NamedPass, UseReason, UseRow};
+use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::{DomainEvent, Saved};
 
 use super::round::{Not, Round, not_there, ours};
 use crate::booking::Place;
 use crate::books::{Happened, keeper, sums, write};
 use crate::jobs::fault;
+use crate::lines;
 use crate::memberships::period::{give_next_pass, give_pass, period, rhythm};
 use crate::passes;
 
@@ -44,7 +51,9 @@ pub(super) fn lay(
     let mut last = None;
     for row in &rows {
         let id: Id<Membership> = ours(row.our_id.as_deref())?;
-        lay_one(&id, row, round)?;
+        if !row.is_ours {
+            lay_one(&id, row, round)?;
+        }
         last = Some(id);
     }
     if is_full(rows.len(), LAID_AT_ONCE) {
@@ -206,12 +215,13 @@ pub(super) fn pay(after: Option<&str>, round: &Round<'_>) -> Result<Option<Step>
         let after = rows.last().map(|row| row.sort.clone());
         return Ok(Some(Step::Pay { after }));
     }
+    imports.hold_back(&round.import.id, round.ask.now)?;
     let is_signed = round.import.signed.is_some();
     Ok(is_signed.then_some(Step::Switch))
 }
 
 /// The pass of ours that a booking names, if its row came over.
-fn named_pass(row: &StagedRow, round: &Round<'_>) -> Result<Option<Id<Pass>>, DbFault> {
+pub(super) fn named_pass(row: &StagedRow, round: &Round<'_>) -> Result<Option<Id<Pass>>, DbFault> {
     let Some(name) = row.record.text(Field::PassId) else {
         return Ok(None);
     };
@@ -222,6 +232,40 @@ fn named_pass(row: &StagedRow, round: &Round<'_>) -> Result<Option<Id<Pass>>, Db
     }
 }
 
+/// The passes of someone that may have paid for a booking that follows.
+struct Payers {
+    held: Vec<PassFacts>,
+    /// Those of them that run here by now.
+    moved: BTreeSet<Id<Pass>>,
+}
+
+/// What was brought over pays for a visit wherever it was booked, or the client would have it
+/// for nothing. What was sold here does not.
+pub(super) fn may_have_paid(
+    person: &Id<Person>,
+    round: &Round<'_>,
+) -> Result<Vec<NamedPass>, DbFault> {
+    let mut passes = round.repos.passes().of(person)?;
+    let is_apart = !round.seller.lines.is_empty();
+    passes.retain(|pass| {
+        let is_brought = matches!(
+            pass.facts.source,
+            PassSource::Import | PassSource::Membership
+        );
+        pass.merchant == round.import.merchant && (pass.followed || !is_apart || is_brought)
+    });
+    Ok(passes)
+}
+
+fn payers(person: &Id<Person>, round: &Round<'_>) -> Result<Payers, DbFault> {
+    let passes = may_have_paid(person, round)?;
+    let is_apart = !round.seller.lines.is_empty();
+    let ours = passes.iter().filter(|pass| is_apart && !pass.followed);
+    let moved = ours.map(|pass| pass.facts.id.clone()).collect();
+    let held = passes.into_iter().map(|pass| pass.facts).collect();
+    Ok(Payers { held, moved })
+}
+
 /// Takes the visit of a booking from a pass. Says so when we chose the pass, or found none.
 fn pay_one(row: &StagedRow, round: &Round<'_>) -> Result<Option<Trouble>, DbFault> {
     let repos = round.repos;
@@ -229,16 +273,12 @@ fn pay_one(row: &StagedRow, round: &Round<'_>) -> Result<Option<Trouble>, DbFaul
     let booking = repos.bookings().get(&id)?.ok_or_else(not_there)?;
     let place = Place::read(&booking.session, repos).map_err(fault)?;
     let session = place.facts();
-    let mut held = Vec::new();
-    for pass in repos.passes().of(&booking.person)? {
-        if pass.merchant == round.import.merchant {
-            held.push(pass.facts);
-        }
-    }
-    // The visit is off already where the old system counted, and not on a pass that staff made here
-    // or of a period to come.
+    let Payers { held, moved } = payers(&booking.person, round)?;
+    // The visit is off already where the old system counted, and not on a pass that runs here by now,
+    // that staff made, or of a period to come.
     let is_taken = |pass: &Id<Pass>| {
-        let is_taken = round.import.future_uses == FutureUses::AlreadyTaken;
+        let is_taken =
+            round.import.future_uses == FutureUses::AlreadyTaken && !moved.contains(pass);
         Ok::<_, DbFault>(is_taken && repos.imports().is_as_said(&round.import.id, pass)?)
     };
     let mut open = held.clone();
@@ -308,14 +348,10 @@ fn give_visit_back(taken: &PassUse, held: &[PassFacts], round: &Round<'_>) -> Re
     imports.add_to_pass(pass.id.as_str(), i64::from(uses), more)
 }
 
-/// The studio runs here from now on. Its books begin with what clients still have to get.
-pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
-    let (repos, ask, import) = (round.repos, round.ask, round.import);
-    repos.imports().end_past_uses(&import.id, ask.now)?;
-    repos.books().go_live(&import.merchant, ask.now)?;
-    let books = keeper(repos, &import.merchant)?.ok_or_else(not_there)?;
+/// What clients still have to get, by the account it is in.
+fn owed(round: &Round<'_>) -> Result<Vec<Line>, DbFault> {
     let mut lines = Vec::new();
-    for check in repos.books().compare(&import.merchant)? {
+    for check in round.repos.books().compare(&round.import.merchant)? {
         let account = match check.part {
             CheckedPart::Entries => continue,
             CheckedPart::Receivable => Account::Receivable,
@@ -324,22 +360,139 @@ pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
             CheckedPart::ClientCredit => Account::ClientCredit,
             CheckedPart::InstructorPayable => Account::InstructorPayable,
         };
-        let amount = check.counted.minus(check.books);
+        let amount = check.counted;
+        lines.push(Line { account, amount });
+    }
+    Ok(lines)
+}
+
+/// Makes these lines of business ours. Those that belong to none go with the classes.
+fn take_over(lines: &BTreeSet<Business>, is_all: bool, round: &Round<'_>) -> Result<(), DbFault> {
+    let (repos, ask, import) = (round.repos, round.ask, round.import);
+    let kinds = repos.services().kinds()?;
+    // Clients still have passes of a product that is not sold any more.
+    let products = repos.products().with_archived()?;
+    for line in lines {
+        let is_of = |other: Option<Business>| match line {
+            Business::Classes => other.is_some_and(|other| other != Business::Classes),
+            Business::Workshops | Business::PrivateSessions => other == Some(*line),
+        };
+        let of_service =
+            |(_, kind): &&(Id<Service>, ServiceKind)| is_of(Some(Business::of_service(*kind)));
+        let of_product = |one: &&ProductRow| is_of(lines::of_product(one, &kinds));
+        let what = Taken {
+            line: *line,
+            services: kinds.iter().filter(of_service).map(|(id, _)| id).collect(),
+            products: products
+                .iter()
+                .filter(of_product)
+                .map(|one| &one.id)
+                .collect(),
+        };
+        repos.imports().take_over(&import.id, &what, ask.now)?;
+    }
+    if is_all {
+        repos.imports().take_over_rest(&import.id, ask.now)?;
+    }
+    split_uses(round)?;
+    repos.imports().end_past_uses(&import.id, ask.now)
+}
+
+/// A pass has one keeper. Where a booking runs here by now and its pass still follows, what it took
+/// becomes a pass of its own, so a later reading does not take it away or count it twice.
+fn split_uses(round: &Round<'_>) -> Result<(), DbFault> {
+    let (imports, id, ask) = (round.repos.imports(), &round.import.id, round.ask);
+    for across in imports.across(id)? {
+        imports.split_off(id, &across, &ask.new_id()?, ask.now)?;
+    }
+    imports.hold_back(id, ask.now)
+}
+
+/// The books take in what clients still have to get of these lines.
+fn open_books(
+    lines: &BTreeSet<Business>,
+    before: &[Line],
+    round: &Round<'_>,
+) -> Result<(), DbFault> {
+    let (repos, ask, import) = (round.repos, round.ask, round.import);
+    let books = keeper(repos, &import.merchant)?.ok_or_else(not_there)?;
+    let mut opened = Vec::new();
+    for (now, before) in owed(round)?.into_iter().zip(before) {
+        let amount = now.amount.minus(before.amount);
         let amount = amount.map_err(|_| DbFault::TooLarge)?;
         if !amount.is_zero() {
-            lines.push(Line { account, amount });
+            opened.push(Line { amount, ..now });
         }
     }
+    // A line changes over once, so each entry has a name of its own.
+    let which = lines.first().map_or("none", |line| line.word());
     let what = Happened {
         merchant: &books,
         studio: None,
         at: ask.now,
         source: Source {
             kind: SourceKind::ImportRun,
-            id: import.id.to_string(),
+            id: format!("{}/{which}", import.id),
         },
     };
-    write(repos, ask, &what, sums(opening(lines))?)?;
+    write(repos, ask, &what, sums(opening(opened))?)
+}
+
+/// The lines of business that the studio could still change over with.
+fn still_to_move(round: &Round<'_>, is_first: bool) -> BTreeSet<Business> {
+    let all = Business::ALL.into_iter();
+    all.filter(|line| is_first || round.seller.lines.follows(*line))
+        .collect()
+}
+
+/// The studio, or some lines of its business, runs here from now on. Its books begin with what
+/// clients still have to get of it.
+pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
+    let (repos, ask, import) = (round.repos, round.ask, round.import);
+    let is_first = !matches!(
+        round.seller.state,
+        MerchantState::Live | MerchantState::Paused
+    );
+    let signed = import.signed.clone().ok_or_else(not_there)?;
+    let still = still_to_move(round, is_first);
+    let taken = signed.lines.clone().unwrap_or_else(|| still.clone());
+    let is_all = still.is_subset(&taken);
+    let before = if is_first {
+        repos.books().go_live(&import.merchant, ask.now)?;
+        if !is_all {
+            repos.books().begin_lines(&import.merchant)?;
+        }
+        None
+    } else {
+        Some(owed(round)?)
+    };
+    take_over(&taken, is_all, round)?;
+    for line in &taken {
+        let (books, merchant) = (repos.books(), &import.merchant);
+        books.start_line(merchant, *line, &signed, ask.now)?;
+    }
+    // Before the first, nothing is in the books, whatever staff gave away already.
+    let before = before.map_or_else(|| Ok(nothing(owed(round)?)), Ok)?;
+    open_books(&taken, &before, round)?;
+    tell_of(&taken, is_first, round)?;
+    Ok(ImportRow {
+        state: if is_all {
+            ImportState::Moved
+        } else {
+            ImportState::Applied
+        },
+        step: None,
+        // What was signed is kept with each line, and counts for those only.
+        signed: is_all.then_some(signed),
+        moved_at: is_all.then_some(ask.now),
+        ..import.clone()
+    })
+}
+
+/// Everyone who has to know that these run here now.
+fn tell_of(taken: &BTreeSet<Business>, is_first: bool, round: &Round<'_>) -> Result<(), DbFault> {
+    let (repos, ask) = (round.repos, round.ask);
+    let merchant = &round.import.merchant;
     for job in [
         JobName::MoveWaitlists,
         JobName::BillMemberships,
@@ -348,14 +501,24 @@ pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
     ] {
         repos.jobs().hurry(job, ask.now)?;
     }
-    let event = DomainEvent::WentLive {
-        merchant: import.merchant.clone(),
-    };
-    repos.events().add(&event, ask.actor, ask.now)?;
-    Ok(ImportRow {
-        state: ImportState::Moved,
-        step: None,
-        moved_at: Some(ask.now),
-        ..import.clone()
+    let live = is_first.then(|| DomainEvent::WentLive {
+        merchant: merchant.clone(),
+    });
+    let moved = taken.iter().map(|line| DomainEvent::LineMoved {
+        merchant: merchant.clone(),
+        line: *line,
+    });
+    for event in live.into_iter().chain(moved) {
+        repos.events().add(&event, ask.actor, ask.now)?;
+    }
+    Ok(())
+}
+
+fn nothing(owed: Vec<Line>) -> Vec<Line> {
+    let owed = owed.into_iter();
+    owed.map(|line| Line {
+        amount: Cents::ZERO,
+        ..line
     })
+    .collect()
 }

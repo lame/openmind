@@ -1,0 +1,12 @@
+{
+  "name": "@openmind/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Sign-in, booking and buying on a studio's own website. It has no look.",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

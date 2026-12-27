@@ -13,6 +13,9 @@ const site: Schemas['SiteInfo'] = {
   origins: [{ origin: 'https://www.example.com', keeps_sign_in: false }],
   returns: [],
   allows: { sign_in: true, payment: true },
+  keys: [
+    { site_key_id: 'sik_1', name: 'Old server', ends_at: '2027-06-01T12:00:00Z', ends_soon: true },
+  ],
   version: 3,
 };
 const studios = [
@@ -126,4 +129,42 @@ it('says what visitors may do, changes it and removes it', async () => {
       input: { site_id: 'sit_1' },
     });
   });
+});
+
+it('makes a key for the server of a website, shows it once, and ends one', async () => {
+  const MAKE = '/api/v1/sites/keys/create';
+  const END = '/api/v1/sites/keys/end';
+  const sent = open('/settings/websites', {
+    ...office,
+    '/api/v1/sites': { items: [site] },
+    [MAKE]: { site_key_id: 'sik_2', key: 'osk.made', ends_at: '2028-01-05T12:00:00Z' },
+    [END]: {},
+  });
+  await press('Keys for the server of Our website');
+  expect(await screen.findByText(/until June 1, 2027/)).toBeTruthy();
+  expect(screen.getByText(/^Make a new key and give it/)).toBeTruthy();
+  await type('Where it is used', 'New server');
+  await press('Make a key for a year');
+  expect(await screen.findByText('osk.made')).toBeTruthy();
+  expect(sent.at(-1)).toMatchObject({
+    path: MAKE,
+    input: { site_id: 'sit_1', name: 'New server', days: 365 },
+  });
+  await press('End the key "Old server"');
+  await waitFor(() => {
+    expect(sent.at(-1)).toMatchObject({ path: END, input: { site_key_id: 'sik_1' } });
+  });
+});
+
+it('offers no sixth key', async () => {
+  const keys = Array.from({ length: 5 }, (_, number) => ({
+    site_key_id: `sik_${String(number)}`,
+    name: `Server ${String(number)}`,
+    ends_at: '2028-01-05T12:00:00Z',
+    ends_soon: false,
+  }));
+  open('/settings/websites', { ...office, '/api/v1/sites': { items: [{ ...site, keys }] } });
+  await press('Keys for the server of Our website');
+  expect(await screen.findByText('End a key to make another one.')).toBeTruthy();
+  expect(screen.queryByLabelText('Where it is used')).toBeNull();
 });

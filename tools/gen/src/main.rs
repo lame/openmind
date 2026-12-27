@@ -3,6 +3,7 @@
 
 mod document;
 mod permissions;
+mod problems;
 mod tools;
 
 use openmind_app::actions::visit;
@@ -28,6 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let files = json!({
         "generated/openapi.json": pretty(&document.finish())?,
         "generated/mcp-tools.json": lines(&tools.finish())?,
+        "generated/problems.json": pretty(&problems::list()?)?,
         "generated/permissions.md": permissions.finish(),
     });
     println!("{files}");

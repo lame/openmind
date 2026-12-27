@@ -5,7 +5,12 @@ import { ana, open } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
-const said = (marketing_email: string) => ({ marketing_email, evidence: null, at: null });
+const said = (marketing_email: string, comes_back_since: string | null = null) => ({
+  marketing_email,
+  evidence: null,
+  at: null,
+  comes_back_since,
+});
 
 it.each([
   ['unknown', false, true],
@@ -28,4 +33,14 @@ it.each([
     expect(sent.at(-1)?.input).toEqual({ marketing_email: wanted });
   });
   expect(await screen.findByText('Saved.')).toBeTruthy();
+});
+
+it.each([
+  ['2027-01-04T16:00:00Z', true],
+  [null, false],
+] as const)('says that nothing arrives at the address: %s', async (since, isThere) => {
+  open('/account', { '/api/v1/me': ana, '/api/v1/me/consents': said('granted', since) });
+  await screen.findByLabelText('Send me news and offers by email');
+  const alert = screen.queryByText(/^News and offers do not arrive at this address/);
+  expect(alert !== null).toBe(isThere);
 });

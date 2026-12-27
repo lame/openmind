@@ -5,11 +5,11 @@ use openmind_contract::checkout::Checkout;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::saved_cards::PayMyBill;
 use openmind_core::access::Need;
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Merchant, PaymentMethod};
 use openmind_core::membership::{
     ChargeFailure, MembershipEvent, MembershipState, Retry, RetryPolicy, after_failure,
 };
-use openmind_core::merchant::LiveMerchant;
 use openmind_core::money::Cents;
 use openmind_core::order::OrderState;
 use openmind_core::payment::PaymentFailure;
@@ -161,7 +161,12 @@ fn decline(failure: Option<PaymentFailure>) -> Option<(ChargeFailure, CardNews)>
         PaymentFailure::Declined => Some((ChargeFailure::MayPass, CardNews::Declined)),
         PaymentFailure::DeclinedForGood => Some((ChargeFailure::Final, CardNews::DeclinedForGood)),
         PaymentFailure::NeedsPerson => Some((ChargeFailure::MayPass, CardNews::BankAsks)),
-        PaymentFailure::NotTaken | PaymentFailure::GivenUp | PaymentFailure::SentBack => None,
+        PaymentFailure::NotTaken
+        | PaymentFailure::GivenUp
+        | PaymentFailure::SentBack
+        | PaymentFailure::ReaderOff
+        | PaymentFailure::ReaderBusy
+        | PaymentFailure::NotKnown => None,
     }
 }
 
@@ -273,7 +278,7 @@ fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, Stop> {
 fn is_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> {
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|one| one.id == *merchant);
-    let live = merchant.and_then(|one| LiveMerchant::check(one.id, one.zone, one.state));
+    let live = merchant.and_then(|one| one.live(Some(Business::Classes)));
     Ok(live.is_some())
 }
 
@@ -373,8 +378,10 @@ impl Command for PayMyBill {
         }
         let last = repos.card_payments().last_of(&order.id)?;
         match &last {
-            // The saved card may still take the money.
-            Some(last) if last.state.is_open() && last.card.is_some() => {
+            // The saved card, or one at the desk, may still take the money.
+            Some(last)
+                if last.state.is_open() && (last.card.is_some() || last.reader.is_some()) =>
+            {
                 return Err(ProblemCode::WrongMoment.into());
             }
             Some(last) if last.state.is_open() => {}

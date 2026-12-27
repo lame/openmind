@@ -106,8 +106,16 @@ impl<S: Sql> NewsRepo for SqlRepos<'_, S> {
                JOIN bookings AS b ON b.session_id = s.session_id AND b.state = 'booked'
                JOIN studios AS st ON st.studio_id = s.studio_id
                JOIN merchants AS m ON m.merchant_id = st.merchant_id AND m.state = 'live'
+               JOIN services AS se USING (service_id)
                LEFT JOIN reminder_wishes AS w ON w.person_id = b.person_id
                WHERE s.state = 'open' AND s.ends_at > ?1
+                 -- Whoever still books elsewhere is reminded from there. The same lines as in
+                 -- `Business::of_service`.
+                 AND NOT EXISTS (SELECT 1 FROM merchant_lines AS l
+                   WHERE l.merchant_id = m.merchant_id AND l.live_from_at IS NULL
+                     AND l.line = CASE WHEN se.kind = 'class' THEN 'classes'
+                       WHEN se.kind IN ('course', 'workshop') THEN 'workshops'
+                       ELSE 'private_sessions' END)
                  AND s.starts_at BETWEEN ?1 AND ?2 + 168 * 3600000)
              SELECT * FROM visits
              WHERE hours > 0 AND starts_at - hours * 3600000 BETWEEN ?1 AND ?2

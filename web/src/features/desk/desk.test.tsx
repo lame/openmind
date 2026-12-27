@@ -27,6 +27,7 @@ const eve: Schemas['RosterLine'] = {
   paid_from: null,
   first_visit: true,
   form_missing: true,
+  fee: null,
 };
 const line = (person: string, state: Schemas['RosterLine']['state']): Schemas['RosterLine'] => ({
   ...eve,
@@ -36,6 +37,7 @@ const line = (person: string, state: Schemas['RosterLine']['state']): Schemas['R
   payment: 'pass',
   first_visit: false,
   form_missing: false,
+  fee: null,
 });
 const hour: Schemas['OfficeOption'] = {
   version: 1,
@@ -118,17 +120,19 @@ it('checks people in, and takes it back', async () => {
 });
 
 it('does what is rarer behind one button', async () => {
-  const done = { state: 'cancelled', visit_returned: true };
+  const done = { state: 'cancelled', visit_returned: true, fee: null };
+  const fee = { amount: 1_500, currency: 'USD', due_at: '2027-01-06T23:00:00Z' };
   const begun = { ...tuesday, when: { ...tuesday.when, starts_at: '2027-01-05T13:55:00Z' } };
   const sent = open(AT, {
     ...answers,
     '/api/v1/schedule/office': { items: [begun], time_zone: 'America/New_York' },
-    [ROSTER]: { items: [eve, line('Flo', 'late_cancelled')], check_in_open: true },
+    [ROSTER]: { items: [eve, { ...line('Flo', 'late_cancelled'), fee }], check_in_open: true },
     '/api/v1/desk/use-pass': {},
     '/api/v1/desk/no-show': done,
     '/api/v1/desk/forgive': done,
     '/api/v1/desk/cancel': done,
   });
+  expect(await screen.findByText(/Owes a fee of \$15.00 from .*January 6, 6:00/)).toBeTruthy();
   await press('More: Eve Hill');
   await press('Pay it with a pass');
   await press('More: Eve Hill');

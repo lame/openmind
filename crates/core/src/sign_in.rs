@@ -58,7 +58,16 @@ pub enum Works {
 /// The eight digits of a sign-in. They are worked out from the challenge and the root key, so they
 /// are stored nowhere.
 pub fn code(root: &RootKey, challenge: &Id<Challenge>) -> String {
-    let mark = root.mark(Purpose::SignInCode, challenge.as_str());
+    digits(root, Purpose::SignInCode, challenge)
+}
+
+/// The same for a saved card that pays one order. It signs nobody in.
+pub fn card_code(root: &RootKey, challenge: &Id<Challenge>) -> String {
+    digits(root, Purpose::CardCode, challenge)
+}
+
+fn digits(root: &RootKey, purpose: Purpose, challenge: &Id<Challenge>) -> String {
+    let mark = root.mark(purpose, challenge.as_str());
     let number = mark
         .first_chunk::<8>()
         .map_or(0, |bytes| u64::from_be_bytes(*bytes));

@@ -5,9 +5,8 @@ use std::collections::btree_map::Entry;
 
 use jiff::Timestamp;
 use openmind_core::booking::BookingState;
-use openmind_core::id::{Booking, EffectRow, Id, Person};
+use openmind_core::id::{Booking, Id, Person};
 use openmind_core::locale::Locale;
-use openmind_core::merchant::MerchantState;
 use openmind_core::schedule::SessionState;
 use openmind_core::telling::{Audience, BookingNews, HELPS_FOR, JUST_TOLD, remind_at};
 use openmind_ports::database::DbFault;
@@ -22,10 +21,11 @@ use super::calendar;
 use super::letters::{About, Header, Told, letter};
 use super::visit::{Reader, Visit, known_before, visit};
 use crate::jobs::fault;
+use crate::texts::planning::Beside;
 use crate::words::Letter;
 
 /// Who reads an email about someone: they themselves, or whoever books for them.
-pub(super) struct Recipient {
+pub(crate) struct Recipient {
     pub person: Id<Person>,
     pub given_name: String,
     pub company: String,
@@ -59,7 +59,7 @@ fn is_active(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
 }
 
 /// `None` if nobody can be reached, or if the person no longer comes here.
-pub(super) fn recipient(
+pub(crate) fn recipient(
     person: &Id<Person>,
     repos: &dyn Repos,
 ) -> Result<Option<Recipient>, DbFault> {
@@ -171,9 +171,9 @@ fn is_true((audience, about, visit): &Told, now: Timestamp) -> bool {
 pub(crate) fn news(
     repos: &dyn Repos,
     person: &Id<Person>,
-    effect: &Id<EffectRow>,
-    now: Timestamp,
+    beside: &Beside<'_>,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let (effect, now) = (beside.email, beside.now);
     let since = now.checked_sub(HELPS_FOR).unwrap_or(now);
     let rows = repos.news().take_news(person, effect, since)?;
     let Some(recipient) = recipient(person, repos)? else {
@@ -207,11 +207,13 @@ pub(crate) fn news(
             repos.news().forget_news(effect, &booking, audience)?;
         }
     }
-    Ok(sent(told, recipient, now))
+    sort(&mut told);
+    beside.text_of_visits(&told, &recipient.person, repos)?;
+    Ok(sent(&told, recipient, now))
 }
 
 /// The booking as it is now, if its studio is still live.
-fn seen(
+pub(crate) fn seen(
     booking: &Id<Booking>,
     reader: &Reader<'_>,
     repos: &dyn Repos,
@@ -220,20 +222,23 @@ fn seen(
         return Ok(None);
     };
     let visit = visit(&row, reader, repos).map_err(fault)?;
-    let visit = visit.filter(|visit| visit.place.state == MerchantState::Live);
+    let visit = visit.filter(|visit| visit.place.live.is_some());
     Ok(visit.map(|visit| (row, visit)))
 }
 
-fn sent(mut told: Vec<Told>, recipient: Recipient, now: Timestamp) -> Option<OutgoingMessage> {
+fn sort(told: &mut [Told]) {
+    told.sort_by_key(|(audience, about, visit)| (*audience, order(*about), visit.starts_at));
+}
+
+fn sent(told: &[Told], recipient: Recipient, now: Timestamp) -> Option<OutgoingMessage> {
     if told.is_empty() {
         return None;
     }
-    told.sort_by_key(|(audience, about, visit)| (*audience, order(*about), visit.starts_at));
     let booked = told
         .iter()
         .filter(|(audience, about, _)| *audience == Audience::Client && goes_on(*about));
     let file = calendar::file(booked.map(|(_, _, visit)| visit), now);
-    let letter = letter(&told, &recipient.header(now));
+    let letter = letter(told, &recipient.header(now));
     Some(recipient.message(letter, file))
 }
 
@@ -267,8 +272,9 @@ pub(crate) fn reminder(
     repos: &dyn Repos,
     booking: &Id<Booking>,
     (starts_at, at): (Timestamp, Timestamp),
-    now: Timestamp,
+    beside: &Beside<'_>,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let now = beside.now;
     let Some(row) = repos.bookings().get(booking)? else {
         return Ok(None);
     };
@@ -294,5 +300,7 @@ pub(crate) fn reminder(
         && visit.state == BookingState::Booked
         && visit.place.session.state == SessionState::Open;
     let told = is_so.then_some((Audience::Client, About::Reminder, visit));
-    Ok(sent(told.into_iter().collect(), recipient, now))
+    let told: Vec<_> = told.into_iter().collect();
+    beside.text_of_visits(&told, &recipient.person, repos)?;
+    Ok(sent(&told, recipient, now))
 }

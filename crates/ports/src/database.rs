@@ -131,6 +131,10 @@ impl Table {
         &self.name
     }
 
+    pub fn columns(&self) -> &[String] {
+        &self.columns
+    }
+
     pub fn parents(&self) -> &[String] {
         &self.parents
     }

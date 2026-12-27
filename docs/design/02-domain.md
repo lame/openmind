@@ -119,6 +119,23 @@ In `shadow`, staff can sign in, look around, correct set-up and practise in the 
 
 A franchise can go live one merchant at a time.
 
+**One line of business at a time.** A studio that comes from another system need not move all on one evening. Three lines (`Business`) change over on their own:
+
+| Line | What belongs to it |
+|---|---|
+| Workshops | Workshops and courses, with the passes and products that are only for them |
+| Private sessions | Private sessions and rentals of a room, with the passes that are only for them |
+| Classes | Classes, and what pays for more than one line: other passes, memberships, gift cards and credit |
+
+Until a line has changed over, it *follows*: in a merchant that is live, the rules above treat it as in `shadow`. Nobody books, pays or hears anything of it here, and staff do not change it. Emails to groups of clients, and things from the shelf, hang on no line. They come with the first line, or before all of them.
+
+- `Lines::state_of` is the one place that says how a line stands. `MerchantRow::live(line)` and `keeps_books(line)` give the two proofs above for one line, so whoever wants a proof has to say for which. `None` stands for what hangs on no line.
+- A pass that an import made belongs to the old system until its line moves. It is seen here, and pays for nothing, is not in the books and does not run out here.
+- What pays for more than one line cannot be split, because two systems that take visits from one pass would both be wrong. So it all moves with the classes, and until then a workshop here is paid with a card, or with a pass that is only for workshops.
+- A booking and the pass that paid for it can move on different days. If the booking moves first, what it took becomes a small pass of its own, which is ours: it is earned here, and a cancel gives it back here. The other pass keeps the visits that the old system says. If the pass moves first, what the booking took stays taken until the old system says that it was cancelled.
+- What is archived moves with its line, and the last line takes all that is left with it.
+- A merchant without rows in `merchant_lines` changed over at once, or never had another system. Then nothing of this applies.
+
 ### Whose day is it
 
 | Question | Clock |
@@ -148,6 +165,9 @@ A franchise can go live one merchant at a time.
 - When the studio cancels a class, whoever had cancelled late gets the visit back too.
 - A use is earned once (`earned_uses`), when the outcome is final or at a late cancel. Giving it back later undoes that. Sessions from before the studio went live are never earned here.
 - Late cancel and no-show: policy says keep the use, charge a fee, or neither. A fee is an ordinary order, so it appears in the books and can be refunded.
+  - Who pays a fee gets the visit back. The studio chooses whether everyone pays it, or only who has a pass without a limit; for the others the visit is used up. Who has to pay a deposit pays no fee besides.
+  - It is made a day after the session ends (`fees_due`), so the desk can let it pass before. If they come after all, take the place again, or the studio cancels, there is none, and one that was paid goes back.
+  - A saved card pays it by itself only if that person said yes to at least this amount when booking (`fee_agreements`), and only on our own pages: a page of a website or an assistant could say yes without them. It is tried once. Otherwise it is a bill.
 - When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
 
 ### Courses
@@ -387,11 +407,21 @@ Built so far (`core::consent`, `core::campaign`, `app::consents`, `app::marketin
 
 - **Consent** is one answer per person: yes, no, or not known, which means no. A client chooses it in the account. Staff can note a yes that a client gave them, with the evidence `staff`. If the client said no themselves, only they can say yes again. A program can do neither. `Agreed` is a type that only a yes can make, and a marketing email cannot be built without one, so no other route can send it.
 - **The way out** is a link at the end of each email, and a header with which an email program stops them with one request (RFC 8058). Neither needs a sign-in, and neither gets too old. It counts for everyone whose emails go to that address. A person who opens the header's link gets a page that asks first, because some programs open every link.
-- **The group** is the clients of one studio, or of all studios of the same legal entity, who fit all that was said: one of these tags, came within so many days, or has not come for so many days and has nothing booked. Waiting for a place that never came is no visit. Someone who never booked fits only where the entity is the whole company, or has their home studio. It is read when the email goes out, not when it was written. One address gets one email, to the person who was added first. If they take their yes back before their turn, nobody at that address gets it. The full `SegmentRule` comes later.
+- **The group** is the clients of one studio, or of all studios of the same legal entity, who fit all that was said (`Audience`):
+  - one of these tags, or none of those;
+  - came within so many days, at least or at most so many times, for the first time lately, or has not come for so many days and has nothing booked. The first two can count visits to some classes only, and then "at most 0" is for who did not come to those; the other two look at every class, at the studios that are asked for;
+  - has a membership, a pass, or neither; the last pass ends soon; few visits are left. The last two leave out who has a membership, or another pass that lasts, so nobody is told to buy what they have. Neither fits a pass whose end nobody can know yet: one that is frozen, or that begins with its first visit and was not used. Who has "neither" does not pay for a membership of someone else, does not wait for one to begin, and has no child who can come. A place in a course is no pass.
+
+  Visits from before the studio moved here (`past_visits`) count too, or a client of many years would look new. They count for no class, because only a name is known.
+
+  A pass is matched on whoever holds it. So an email about a child's pass does not reach the parent yet. If a tag in "none of those" is removed, nobody fits, because nobody can tell who had it. An email keeps the tags and classes it asked for when they are removed, until someone takes them out.
+
+  Waiting for a place that never came is no visit. Someone who never booked fits only where the entity is the whole company, or has their home studio. It is read when the email goes out, not when it was written. One address gets one email, to the person who was added first. If they take their yes back before their turn, nobody at that address gets it. Whoever approves on the screen reads the group in words; a proposal to send names the email only. Whoever may write these emails can learn what one person holds, by asking for a group so small that it has one person in it; no name is shown. A test compares the SQL with a plain rule on people made up at random. The full `SegmentRule`, with "any of" and "not", comes when tags are kept by a rule.
 - **A marketer writes, someone who may approve sends.** New words or another group end the approval. An email to the whole company needs the right for the whole company.
 - **It goes out in batches of ten**, one after the other in a lane of its own, so a code to sign in with waits for one batch at most, some seconds, and not for the whole list. Cancelling takes whoever still waits out of the line. An email that has no text in the language of the reader or of the company goes out in the first one it has. Right before each one the consent is read again. If an answer is lost, the same email is handed over again with the same key while the email service knows it (23 hours). After a day the rest is given up, and the screen says how many.
 - Each ends with the studio's name, its postal address, why the reader gets it, and the link. A studio without an address, or one that is not live, cannot send.
-- Not yet: pictures, a test to oneself, news of what bounced, quiet hours, a limit for each person, and text messages.
+- **What comes back.** Resend tells us at `/hooks/resend`, signed with `RESEND_NEWS_KEY` (`app::marketing::returned`). An address that can't be reached for good is noted in `returned_mail`, and no news or offers go out to it. The yes of its people stays. It ends when another address becomes their main one, or when a code to sign in with, sent to this one, is typed in, here or on a website of the studio. Resend keeps a list of its own that we do not change: someone takes the address off there too, or the next email brings the note back. A full mailbox is not noted. Whoever calls an email spam has said no themselves, and so has everyone whose emails go to that address. News that comes late or twice does not undo what someone did since. Resend tells of everything that its account sent, also of a newsletter from elsewhere, and a complaint counts the same. Staff and the person read that nothing arrives. Emails about bookings and codes still go out, because they take another way.
+- Not yet: pictures, a test to oneself, how many of an email came back, quiet hours, a limit for each person, and text messages.
 
 ### Digital sales on phones
 

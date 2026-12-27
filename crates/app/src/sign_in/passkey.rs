@@ -322,6 +322,7 @@ impl Query for ListPasskeys {
             last_used_at: row.last_used_at,
         });
         Ok(Passkeys {
+            site: site(ask.origin).to_owned(),
             items: items.collect(),
         })
     }

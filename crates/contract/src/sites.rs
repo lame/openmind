@@ -1,8 +1,11 @@
 //! The studio's own websites, and what a visitor may do on them.
 
-use openmind_core::id::{Id, Site, Studio};
+use jiff::Timestamp;
+use openmind_core::id::{Id, Site, SiteKey, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::sign_in::Token;
 
 /// What the studio lets visitors do on the website itself. The rest happens on our pages.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -61,6 +64,44 @@ pub struct RemoveSite {
     pub site_id: Id<Site>,
 }
 
+/// For the website's own server, if it has one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateSiteKey {
+    pub site_id: Id<Site>,
+    /// Where it is used, such as "Our server".
+    #[schemars(length(min = 1, max = 80))]
+    pub name: String,
+    #[schemars(range(min = 1, max = 400))]
+    pub days: u16,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SiteKeyMade {
+    pub site_key_id: Id<SiteKey>,
+    /// It is shown only now. The server sends it in `Openmind-Site-Key`, with the address of the
+    /// website in `Origin` and the network address of its visitor in `Openmind-Visitor`.
+    pub key: Token,
+    #[schemars(with = "String")]
+    pub ends_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EndSiteKey {
+    pub site_key_id: Id<SiteKey>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SiteKeyInfo {
+    pub site_key_id: Id<SiteKey>,
+    pub name: String,
+    #[schemars(with = "String")]
+    pub ends_at: Timestamp,
+    /// Within a month, or it is over already. Then the server needs a new one.
+    pub ends_soon: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SiteOrigin {
     pub origin: String,
@@ -77,6 +118,8 @@ pub struct SiteInfo {
     pub origins: Vec<SiteOrigin>,
     pub returns: Vec<String>,
     pub allows: SiteAllows,
+    /// Of its own server, also those that ran out within the last month.
+    pub keys: Vec<SiteKeyInfo>,
     pub version: u32,
 }
 

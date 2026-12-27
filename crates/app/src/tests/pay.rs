@@ -676,6 +676,34 @@ fn before_the_studio_is_live_nothing_is_released() {
 }
 
 #[test]
+fn what_the_old_system_still_runs_is_not_paid_here() {
+    let office = Office::pays();
+    done(office.act(ANA, &agreed(flat(5_000))));
+    for (number, day) in [(1, "2026-12-29"), (2, "2026-12-30"), (3, "2026-12-31")] {
+        office.gave(number, day, &["attended"]);
+    }
+    office.studio.script(
+        "INSERT INTO appointment_options
+            SELECT 'opt_00000000010000000000000000', 'svc_00000000020000000000000000', product_id,
+              '{}', 60, 1, 'studio', 0, 0, 'at_once', 'at_booking', NULL, 'never', 1, 1, NULL
+            FROM products;
+          UPDATE sessions SET appointment_option_id = 'opt_00000000010000000000000000'
+            WHERE session_id = 'ses_00000000030000000000000000';
+          INSERT INTO merchant_lines (merchant_id, line, live_from_at)
+            SELECT merchant_id, 'private_sessions', unixepoch('2026-12-28') * 1000 FROM merchants
+            UNION ALL SELECT merchant_id, 'classes', NULL FROM merchants;",
+    );
+    let total = || office.bos(TUESDAY).sum.total.get();
+    assert_eq!(total(), 5_000, "only the private session");
+    office.studio.script(
+        "UPDATE merchant_lines SET live_from_at = unixepoch('2026-12-30') * 1000
+         WHERE line = 'classes'",
+    );
+    assert_eq!(total(), 10_000, "and the class since they run here");
+    done(office.releases(ANA, TUESDAY, 10_000));
+}
+
+#[test]
 fn many_statements_come_page_by_page() {
     let mut office = Office::pays();
     let mut day = MONDAY;

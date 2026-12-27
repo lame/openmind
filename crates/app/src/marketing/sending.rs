@@ -15,12 +15,13 @@ use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, NewEffect};
 use openmind_ports::messages::MarketingMessage;
-use openmind_ports::repos::campaigns::{CampaignRow, WaitingPerson};
+use openmind_ports::repos::campaigns::{CampaignRow, Moment, WaitingPerson};
 use openmind_ports::repos::{DomainEvent, Ending as Keeping, Repos, Saved};
 use openmind_ports::service::{FaultKind, IdempotencyKey, ServiceFault, Written};
 
 use crate::checkout::follow::own_ask;
 use crate::effects::{Outside, wait};
+use crate::passes::worth::earliest_today;
 use crate::words;
 
 const PEOPLE_IN_A_BATCH: u8 = 10;
@@ -131,7 +132,8 @@ impl Work<'_> {
                 Ok(false)
             }
             CampaignState::Scheduled => {
-                campaigns.line_up(&row, self.now)?;
+                let (now, today) = (self.now, earliest_today(self.repos, self.now)?);
+                campaigns.line_up(&row, Moment { now, today })?;
                 self.step(row, CampaignStep::Begin)?;
                 Ok(true)
             }
@@ -215,6 +217,9 @@ impl Work<'_> {
         let is_too_late = |first| !may_hand_over_again(first, self.now);
         if waiting.first_sent_at.is_some_and(is_too_late) {
             return Ok(Err(DeliveryState::Failed));
+        }
+        if self.repos.consents().comes_back(&waiting.person)?.is_some() {
+            return Ok(Err(DeliveryState::Skipped));
         }
         let consent = self.repos.consents().marketing_email(&waiting.person)?;
         let agreed = Agreed::read(waiting.person.clone(), consent.as_ref());

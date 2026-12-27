@@ -83,11 +83,12 @@ function written(value: string, field: string, { messages, language, names }: Re
 function word(
   value: string,
   field: string,
-  { boardPage, emailsPage, flagsPage, proposalsPage, schedulePage, settingsPage }: Messages,
+  { boardPage, flagsPage, groupsPage, proposalsPage, schedulePage, settingsPage }: Messages,
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     ...flagsPage.proposed.words,
-    of: { ...emailsPage.ofs, ...flagsPage.proposed.words.of },
+    of: { ...groupsPage.ofs, ...flagsPage.proposed.words.of },
+    holds: groupsPage.holding,
     state: {
       ...flagsPage.proposed.words.state,
       ...boardPage.projectStates,
@@ -153,6 +154,10 @@ function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] 
 const isPart = (value: unknown, reader: Reader): boolean =>
   isObject(value) && madeText(value, reader) === undefined;
 
+/** A group of clients is all that is asked of them, so what is not asked is no fact. */
+const isAsked = ([, value]: [string, unknown]): boolean =>
+  value !== null && !(Array.isArray(value) && value.length === 0);
+
 /** The fields of a part. Texts in several languages say which one they are in. */
 function inside(field: string, part: Record<string, unknown>, reader: Reader, more = ''): Fact[] {
   const texts = reader.messages.proposalsPage;
@@ -166,7 +171,8 @@ function inside(field: string, part: Record<string, unknown>, reader: Reader, mo
   }
   const kind = kindText(part, reader);
   const first: Fact[] = kind === undefined ? [] : [[`${textIn(texts.fields, field)}${more}`, kind]];
-  const others = Object.entries(part).flatMap(([name, value]): Fact[] => {
+  const asked = field === 'audience' ? Object.entries(part).filter(isAsked) : Object.entries(part);
+  const others = asked.flatMap(([name, value]): Fact[] => {
     if (kind !== undefined && name === 'count') {
       return [];
     }
@@ -214,6 +220,14 @@ function forDiscounts(asked: Reader): Reader {
     ...reader,
     messages: { ...reader.messages, proposalsPage: { ...page, fields, whenNothing } },
   };
+}
+
+/** What an email asks of a class is who came to it. */
+function forCampaigns(reader: Reader): Reader {
+  const { messages } = reader;
+  const { groupsPage, proposalsPage: page } = messages;
+  const fields = { ...page.fields, service_ids: groupsPage.services };
+  return { ...reader, messages: { ...messages, proposalsPage: { ...page, fields } } };
 }
 
 /** Hours of a day, where other actions have days. */
@@ -281,6 +295,8 @@ function forHoursWorked(reader: Reader): Reader {
 
 const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   set_price: forPrices,
+  create_campaign: forCampaigns,
+  change_campaign: forCampaigns,
   create_discount: forDiscounts,
   change_discount: forDiscounts,
   set_bookable_hours: forHours,

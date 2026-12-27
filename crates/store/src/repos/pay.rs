@@ -86,6 +86,17 @@ const TAUGHT: &str = "
         OR s.state = 'cancelled' AND s.appointment_option_id IS NOT NULL AND EXISTS (
           SELECT 1 FROM bookings AS b
           WHERE b.session_id = s.session_id AND b.state = 'late_cancelled'))
+      AND NOT EXISTS (
+        SELECT 1 FROM studios JOIN merchant_lines AS m USING (merchant_id)
+          JOIN services AS v ON v.service_id = s.service_id
+        WHERE studios.studio_id = s.studio_id
+          AND m.line = CASE
+            WHEN s.appointment_option_id IS NOT NULL THEN 'private_sessions'
+            WHEN s.course_run_id IS NOT NULL THEN 'workshops'
+            WHEN v.kind IN ('course', 'workshop') THEN 'workshops'
+            WHEN v.kind IN ('appointment', 'rental') THEN 'private_sessions'
+            ELSE 'classes' END
+          AND (m.live_from_at IS NULL OR m.live_from_at > s.ends_at))
     ORDER BY t.person_id, s.starts_at, s.session_id";
 
 fn taught(row: &dyn Row, now: Timestamp) -> Result<Taught, DbFault> {

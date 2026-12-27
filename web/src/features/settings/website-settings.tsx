@@ -1,14 +1,15 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
-import { useMessages } from '../../i18n/context.ts';
+import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
-import { ActForm, OpenForm } from '../../parts/act.tsx';
+import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { CopyButton } from '../../parts/copy-button.tsx';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import { Button, Code, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
 type Site = Schemas['SiteInfo'];
 
@@ -225,6 +226,14 @@ function OneSite({ site }: { site: Site }) {
               </ActForm>
             )}
           </OpenForm>
+          <OpenForm label={texts.keys} said={texts.keysOf(name)} isShow>
+            {(_close, cancel) => (
+              <>
+                <Keys site={site} />
+                {cancel}
+              </>
+            )}
+          </OpenForm>
           <OpenForm label={texts.remove} said={texts.removeThis(name)}>
             {(close, cancel) => (
               <ActForm
@@ -247,5 +256,63 @@ function OneSite({ site }: { site: Site }) {
       ))}
       <Note>{factsOf(site, texts).join(' · ')}</Note>
     </Item>
+  );
+}
+
+const YEAR = 365;
+const MOST_KEYS = 5;
+
+/** Of the website's own server, if it has one. */
+function Keys({ site: { site_id, keys } }: { site: Site }) {
+  const texts = useMessages().websitesPage;
+  const language = useLanguage();
+  const [made, setMade] = useState<string>();
+  const until = new Intl.DateTimeFormat(language, { dateStyle: 'long' });
+  return (
+    <>
+      <Note>{texts.keysWhy}</Note>
+      {keys.length > 0 && (
+        <List>
+          {keys.map(({ site_key_id, name, ends_at, ends_soon }) => (
+            <Item
+              key={site_key_id}
+              actions={
+                <ActButton
+                  path="/api/v1/sites/keys/end"
+                  input={{ site_key_id }}
+                  said={texts.endKey(name)}
+                >
+                  {texts.endIt}
+                </ActButton>
+              }
+            >
+              {name} · {texts.keyUntil(until.format(new Date(ends_at)))}
+              {ends_soon && <Note>{texts.keyEndsSoon}</Note>}
+            </Item>
+          ))}
+        </List>
+      )}
+      <p role="status">{made === undefined ? '' : texts.keyOnce}</p>
+      {made === undefined && keys.length >= MOST_KEYS && <Note>{texts.keysFull}</Note>}
+      {made === undefined && keys.length < MOST_KEYS && (
+        <ActForm
+          path="/api/v1/sites/keys/create"
+          read={(typed) => ({ site_id, name: typed.text('name'), days: YEAR })}
+          submit={texts.makeKey}
+          onDone={({ key }) => {
+            setMade(key);
+          }}
+        >
+          <TextField name="name" label={texts.keyName} hint={texts.keyNameHint} />
+        </ActForm>
+      )}
+      {made !== undefined && (
+        <>
+          <Code>{made}</Code>
+          <CopyButton text={made} label={texts.copyKey} />
+          <Note>{texts.keyHow}</Note>
+        </>
+      )}
+    </>
   );
 }

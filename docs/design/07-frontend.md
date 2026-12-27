@@ -19,11 +19,11 @@ web/
 ```
 ```
 packages/
-  sdk/          The typed client, without a look. web/src/api is built on it
+  sdk/          For websites: typed calls, sign-in, payment box, steps of booking. Without a look
   edge/         A/B choice for sites with a server
 ```
 
-Booking is not built twice. Its steps and states are a small package without a screen (`packages/booking-flow`), used by the React app and by the SDK, so a studio's own site gets the same steps and draws them itself. A card is always filled in on a page of the instance: `/pay/`, or the payment box that a site shows in a frame (section 16).
+Booking is not built twice. Its steps and states are a part of the SDK without a screen (`packages/sdk/src/flow`), so a studio's own site gets them and draws them itself. The React app has its own until it moves onto them (section 19, step 7). A card is always filled in on a page of the instance: `/pay/`, or the payment box that a site shows in a frame (section 16).
 
 A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The payment box, `/pay/box`, is a small page of its own (`web/pay-box.html`, `web/src/box`), which the Worker sends with the list of the websites that may show it. The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
 
@@ -115,11 +115,22 @@ What every screen gets from the shared parts, so none has to do it itself:
 - **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
 - **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
 - **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`.
+- **`Links`,** and `Tabs` made from it, fold into one button where they would fill too many lines: more than two for the menu, more than three for tabs. It measures that, so no width is written down anywhere. A page with many tabs passes `open`, which the button then says.
+- **A field for a password** has a button that shows what was typed.
 - **When what has the focus leaves the screen,** `app/focus.ts` moves it to what was around it. A step that starts with a field may still go there itself, as sign-in does.
 
 ## Speed targets
 
-Measured in CI on a slowed-down phone profile: first schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
+First schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
+
+What keeps the first load light:
+
+- **Texts are loaded in one language, and those of the staff apart.** `i18n/client.ts` has what everyone reads, and `i18n/staff.ts` what only the staff do. A new page puts its texts in one of them. `useMessages()` stays the same: it waits where a text is not there yet. `web/one-language.ts` leaves the other language out when the app is built.
+- **A file that does not come is asked for once.** `ui/not-loaded.tsx` says so in both languages and offers to try again, which starts the page anew. That is also what someone sees whose page is from before a release.
+- **What each page asks for first is asked for with the program** (`web/index.html`), and the week of the start page before its screen is there (`app/read-early.ts`).
+- **`tools/gates/page-weight.test.ts`** builds the app and fails when the first load of the app or of the payment box is over 150 KB with Brotli.
+
+Result of 2026-12-26 in Chromium with the processor four times slower, 1.6 Mbps and 150 ms of delay: the week is there after 1.7 s (2.5 s before), and 187 KB are loaded in place of 286 KB. A real phone was not tried.
 
 `npm run load -- 600` tries the API's part of it: 200 requests a second for ten minutes, 85% of them reads, on a made-up studio with 100,000 people (223 MB). A backup and its trial restore run in the middle of it. Result of 2026-12-26, in milliseconds:
 

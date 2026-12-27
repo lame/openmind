@@ -186,6 +186,17 @@ fn a_visitor_signs_in_without_leaving_the_website() {
 }
 
 #[test]
+fn a_code_on_a_website_shows_as_well_that_emails_arrive() {
+    let desk = open();
+    let mut tab = Tab::at(&desk, NEAR);
+    tab.sign_in("bea@example.com");
+    desk.hears_that_it_came_back("bea@example.com", 0);
+    assert_eq!(desk.returned(), 1);
+    tab.sign_in("bea@example.com");
+    assert_eq!(desk.returned(), 0);
+}
+
+#[test]
 fn a_code_opens_only_where_it_was_asked_for() {
     let desk = open();
     let near = Tab::at(&desk, NEAR);

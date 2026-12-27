@@ -6,7 +6,6 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::Actor;
 use openmind_core::booking::BookingState;
 use openmind_core::id::{Id, Merchant, Person};
-use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
 use openmind_core::telling::{Audience, BookingNews, HELPS_FOR, tell_at};
 use openmind_ports::effects::{Effect, NewEffect};
@@ -16,11 +15,14 @@ use openmind_ports::repos::news::{Before, NewsRow};
 use openmind_ports::repos::schedule::SessionRow;
 
 use crate::action::{Ask, Stop};
+use crate::lines;
 
 pub(crate) mod bills;
 mod calendar;
-mod dates;
-mod letters;
+pub(crate) mod card_code;
+pub(crate) mod dates;
+pub(crate) mod letters;
+pub(crate) mod numbers;
 pub(crate) mod receipts;
 pub mod reminders;
 pub mod requests;
@@ -35,7 +37,8 @@ fn live_merchant(session: &SessionRow, repos: &dyn Repos) -> Result<Option<Id<Me
     let rules = rules.ok_or(ProblemCode::NotFound)?;
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|merchant| merchant.id == rules.merchant);
-    let is_live = merchant.is_some_and(|merchant| merchant.state == MerchantState::Live);
+    let line = lines::of_session(session, repos)?;
+    let is_live = merchant.is_some_and(|merchant| merchant.live(Some(line)).is_some());
     Ok(is_live.then_some(rules.merchant))
 }
 

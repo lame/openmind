@@ -142,5 +142,6 @@ fn fault(kind: FaultKind) -> ServiceFault {
     }
 }
 
+pub mod news;
 #[cfg(test)]
 mod tests;

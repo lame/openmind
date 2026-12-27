@@ -37,6 +37,8 @@ pub struct AccessInfo {
     pub program: String,
     /// The site that describes it. `None` for one that the company wrote down.
     pub site: Option<String>,
+    /// It says that it is a tool of Openmind's own. Any program can say so.
+    pub is_built_in: bool,
     pub returns_to: ReturnPlace,
     /// What it asks for, and what is of use for this person.
     pub scopes: Vec<ApiScope>,
@@ -47,9 +49,15 @@ pub struct AccessInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ReturnPlace {
-    Site { host: String },
+    Site {
+        host: String,
+    },
     ThisComputer,
-    App { scheme: String },
+    /// Our own page shows a code, and the person types it into the program.
+    ShownCode,
+    App {
+        scheme: String,
+    },
 }
 
 /// The person says yes.

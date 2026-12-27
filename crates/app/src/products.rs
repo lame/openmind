@@ -1,6 +1,7 @@
 //! What the company sells. One list for all of its merchants, so only who runs the offer of the
 //! whole company changes it.
 
+use crate::lines::only_ours;
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
@@ -246,7 +247,7 @@ fn all_offers(
     let prices = repos.products().prices(ask.now)?;
     let rates = repos.products().tax_rates()?;
     let mut items = Vec::new();
-    for row in repos.products().all()? {
+    for row in only_ours(repos.products().all()?, sellers, repos)? {
         let Some(seller) = sellers.iter().find(|one| one.id == row.merchant) else {
             continue;
         };

@@ -3,8 +3,10 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{BalancedEntry, Check, EntryKind, Line, Mismatch, SourceKind};
+use openmind_core::business::{Business, Lines};
 use openmind_core::id::{CashCount, Id, JournalEntry, Merchant, Person, Studio};
-use openmind_core::merchant::MerchantState;
+use openmind_core::import::plan::SignedOff;
+use openmind_core::merchant::{KeepsBooks, LiveMerchant, MerchantState};
 use openmind_core::money::{Cents, Currency};
 use openmind_core::order::TaxMode;
 use openmind_core::zone::Zone;
@@ -21,6 +23,32 @@ pub struct MerchantRow {
     pub state: MerchantState,
     /// Since when it runs on Openmind.
     pub live_from: Option<Timestamp>,
+    /// While it changes over one line at a time.
+    pub lines: Lines,
+}
+
+impl MerchantRow {
+    /// How it stands for one line of business. `None`: for what hangs on no line.
+    pub fn state_of(&self, line: Option<Business>) -> MerchantState {
+        line.map_or(self.state, |line| self.lines.state_of(line, self.state))
+    }
+
+    /// Since when this line runs on Openmind.
+    pub fn live_from(&self, line: Option<Business>) -> Option<Timestamp> {
+        line.map_or(self.live_from, |line| {
+            self.lines.live_from(line, self.live_from)
+        })
+    }
+
+    /// The proof that something of this line may move money or reach a client.
+    pub fn live(&self, line: Option<Business>) -> Option<LiveMerchant> {
+        LiveMerchant::check(self.id.clone(), self.zone.clone(), self.state_of(line))
+    }
+
+    /// The proof that something of this line is in the books here.
+    pub fn keeps_books(&self, line: Option<Business>) -> Option<KeepsBooks> {
+        KeepsBooks::check(self.id.clone(), self.zone.clone(), self.state_of(line))
+    }
 }
 
 /// What an entry is about, such as one order.
@@ -124,6 +152,16 @@ pub trait BookRepo {
     fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault>;
     /// From now on it runs on Openmind.
     fn go_live(&self, merchant: &Id<Merchant>, now: Timestamp) -> Result<(), DbFault>;
+    /// From now on it changes over one line at a time, and each still follows the other system.
+    fn begin_lines(&self, merchant: &Id<Merchant>) -> Result<(), DbFault>;
+    /// From now on this line of one that does so runs on Openmind.
+    fn start_line(
+        &self,
+        merchant: &Id<Merchant>,
+        line: Business,
+        signed: &SignedOff,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
     /// Between the first set-up and the start, while another system still runs the studio.
     fn set_state(&self, merchant: &Id<Merchant>, state: MerchantState) -> Result<(), DbFault>;
     /// The last day of the last closed month.

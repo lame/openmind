@@ -225,6 +225,9 @@ function Elsewhere() {
         <Item>
           <Link to="/settings/payments">{texts.stripe}</Link>
         </Item>
+        <Item>
+          <Link to="/settings/texts">{texts.twilio}</Link>
+        </Item>
         {can(me, 'marketing.edit') && (
           <Item>
             <Link to="/marketing/channels">{texts.networks}</Link>

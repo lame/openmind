@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Links } from './links.tsx';
 import style from './page.module.css';
 import { hasTyped } from './typed-in.ts';
 import { useWords } from './words.ts';
@@ -106,12 +107,20 @@ export function Button({ onPress, quiet = false, busy = false, said, children }:
   );
 }
 
-/** Links to the parts of one page. */
-export function Tabs({ label, children }: { label: string; children: ReactNode }) {
+/** Links to the parts of one page. Where there are many, `open` says which one is shown. */
+export function Tabs({
+  label,
+  open,
+  children,
+}: {
+  label: string;
+  open?: string | undefined;
+  children: ReactNode;
+}) {
   return (
-    <nav className={style['tabs']} aria-label={label}>
+    <Links label={label} folded={open ?? label} look={style['tabs']} most={3}>
       {children}
-    </nav>
+    </Links>
   );
 }
 

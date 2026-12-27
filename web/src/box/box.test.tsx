@@ -51,6 +51,8 @@ const shown: Schemas['BoxShown'] = {
   buyer: { name: 'Bea', email: 'b•••@example.com' },
   by_card: 9_630,
   keeps_card: false,
+  repeats: null,
+  has_saved_card: false,
   public_key: 'pk_test_1',
   now: { type: 'ready' },
   ends_at: null,
@@ -58,9 +60,14 @@ const shown: Schemas['BoxShown'] = {
 const at = (now: Schemas['BoxNow']) => ({ ...shown, now });
 
 // The page around the box. In the tests, both are in the same window.
-const around = { postMessage: vi.fn<(message: FromBox, origin: string) => void>() };
+const around = {
+  postMessage: vi.fn<(message: FromBox, origin: string) => void>(),
+};
 beforeEach(() => {
-  Object.defineProperty(window, 'parent', { configurable: true, value: around });
+  Object.defineProperty(window, 'parent', {
+    configurable: true,
+    value: around,
+  });
 });
 afterEach(() => {
   cleanup();
@@ -98,17 +105,24 @@ function stripe(typed: Typed = { token: 'ctoken_1' }, canShowBank = true) {
     },
     bankCheck,
   };
-  return { asked, drawn, bankCheck, stripe: () => Promise.resolve<BoxStripe | null>(made) };
+  return {
+    asked,
+    drawn,
+    bankCheck,
+    stripe: () => Promise.resolve<BoxStripe | null>(made),
+  };
 }
 
 /** What the server says to a path, one answer after another. The last one stays. */
 function open(answers: Record<string, unknown[]>, opened = stripe().stripe) {
-  const sent: { path: string; ticket: string | null; input: unknown }[] = [];
+  const sent: { path: string; ticket: string | null; input: unknown; secret?: string }[] = [];
   const send: typeof fetch = (path, request) => {
     const at = typeof path === 'string' ? path : '';
-    const ticket = new Headers(request?.headers).get('Authorization');
+    const headers = new Headers(request?.headers);
+    const ticket = headers.get('Authorization');
+    const secret = headers.get('Openmind-Card-Secret');
     const input: unknown = typeof request?.body === 'string' ? JSON.parse(request.body) : null;
-    sent.push({ path: at, ticket, input });
+    sent.push({ path: at, ticket, input, ...(secret !== null && { secret }) });
     const waiting = answers[at] ?? [];
     const answer = waiting.length > 1 ? waiting.shift() : waiting[0];
     return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
@@ -169,7 +183,7 @@ it('takes a card, and tells the page to look, never that it is paid', async () =
   expect(sent.find(({ path }) => path === PAY)).toEqual({
     path: PAY,
     ticket: 'Ticket tkt',
-    input: { confirmation_token: 'ctoken_1', email: null },
+    input: { with: { type: 'new_card', confirmation_token: 'ctoken_1', email: null } },
   });
   expect(told()).toEqual([
     { v: 1, type: 'ready' },
@@ -216,7 +230,9 @@ it('never says that nothing was charged when it does not know', async () => {
 });
 
 it('keeps what became of it when someone comes back to the tab', async () => {
-  const sent = open({ [SHOW]: [at({ type: 'paid' }), refused('needs_sign_in')] });
+  const sent = open({
+    [SHOW]: [at({ type: 'paid' }), refused('needs_sign_in')],
+  });
   says(hello);
   await screen.findByText(/^It is paid/);
   act(() => {
@@ -237,16 +253,112 @@ it('leads on when the check of the bank can not be shown', async () => {
 it('asks for the email address before a card is kept', async () => {
   const sent = open({
     [SHOW]: [{ ...shown, keeps_card: true }],
-    [PAY]: [refused('wrong_fields', [{ field: 'email', code: 'wrong_form' }])],
+    [PAY]: [refused('wrong_fields', [{ field: 'with.email', code: 'wrong_form' }])],
   });
   says(hello);
   await type('Your email address', 'bea@example.com');
   await press('Pay $96.30');
   await waitFor(() => {
     expect(sent.find(({ path }) => path === PAY)?.input).toMatchObject({
-      email: 'bea@example.com',
+      with: { email: 'bea@example.com' },
     });
   });
+});
+
+const CODE = '/api/v1/checkout/box/saved-card/start';
+const OPEN = '/api/v1/checkout/box/saved-card/open';
+const CARDS = {
+  secret: 'opened_1',
+  cards: [
+    { card_id: 'pm_1', brand: 'visa', last4: '4242', expires: '2029-04' },
+    { card_id: 'pm_2', brand: 'mastercard', last4: '4444', expires: null },
+  ],
+};
+
+it('pays with a saved card after a code by email', async () => {
+  const show: unknown[] = [{ ...shown, has_saved_card: true }];
+  const sent = open({
+    [SHOW]: show,
+    [CODE]: [{ minutes: 10 }],
+    [OPEN]: [CARDS],
+    [PAY]: [{ type: 'working' }],
+  });
+  says(hello);
+  await press('Use a card you saved');
+  // No form for a new card stands beside the code.
+  expect(screen.queryByText('The form of Stripe')).toBeNull();
+  expect(sent.map(({ path }) => path)).not.toContain(CODE);
+  await press('Send the digits');
+  expect((await screen.findByRole('status')).textContent).toContain('b•••@example.com');
+  await type('The 8 digits from the email', '1234 5678');
+  await press('Go on');
+  (await screen.findByLabelText('Mastercard •••• 4444')).click();
+  show.splice(0, 1, at({ type: 'paid' }));
+  await press('Pay $96.30');
+  expect(await screen.findByText(/^It is paid/)).toBeTruthy();
+  expect(sent.find(({ path }) => path === OPEN)?.input).toEqual({ code: '1234 5678' });
+  expect(sent.find(({ path }) => path === PAY)).toMatchObject({
+    secret: 'opened_1',
+    input: { with: { type: 'saved_card', card_id: 'pm_2' } },
+  });
+});
+
+it('says that a code is wrong, and goes back to a new card', async () => {
+  open({
+    [SHOW]: [{ ...shown, has_saved_card: true }],
+    [CODE]: [{ minutes: 10 }],
+    [OPEN]: [refused('wrong_code')],
+  });
+  says(hello);
+  await press('Use a card you saved');
+  await press('Send the digits');
+  await type('The 8 digits from the email', '00000000');
+  await press('Go on');
+  expect(await alertText()).not.toBe('');
+  await press('Send new digits');
+  expect(await screen.findByText(/^We sent new digits/)).toBeTruthy();
+  // What was wrong with the ones before is gone, and the field is empty and ready.
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(document.activeElement?.getAttribute('name')).toBe('code');
+  await press('Type a new card');
+  expect(await screen.findByText('The form of Stripe')).toBeTruthy();
+});
+
+it('asks for a new code when the bank waits and the box was closed meanwhile', async () => {
+  const card = stripe();
+  const show: unknown[] = [at({ type: 'bank_check', client_secret: null })];
+  const sent = open(
+    {
+      [SHOW]: show,
+      [CODE]: [{ minutes: 10 }],
+      [OPEN]: [CARDS],
+      [GO_ON]: [{ type: 'paid' }],
+    },
+    card.stripe,
+  );
+  says(hello);
+  await press('Send the digits');
+  await type('The 8 digits from the email', '12345678');
+  show.push(at({ type: 'bank_check', client_secret: 'secret_1' }), at({ type: 'paid' }));
+  await press('Go on');
+  expect(await screen.findByText(/^It is paid/)).toBeTruthy();
+  expect(card.bankCheck).toHaveBeenCalledExactlyOnceWith('secret_1');
+  expect(sent.find(({ path }) => path === GO_ON)?.secret).toBe('opened_1');
+});
+
+it('says what a membership takes later', async () => {
+  const repeats = {
+    price: 12_000,
+    every: { type: 'months', count: 1 },
+    next_on: '2027-02-05',
+  } as const;
+  open({ [SHOW]: [{ ...shown, repeats }] });
+  says(hello);
+  expect(
+    await screen.findByText(
+      'After that, $120.00 every month, from February 5, 2027, until you end it.',
+    ),
+  ).toBeTruthy();
 });
 
 it('does not pay with a card that is not filled in', async () => {
@@ -276,14 +388,19 @@ it('goes on after the check of the bank', async () => {
 it('offers a page of its own where the form can not be shown', async () => {
   open({ [SHOW]: [shown] }, () => Promise.resolve(null));
   says(hello);
-  const link = await screen.findByRole('link', { name: 'Pay on a page of its own' });
+  const link = await screen.findByRole('link', {
+    name: 'Pay on a page of its own',
+  });
   const url = `${window.location.origin}/pay/box#tkt`;
   expect(link.getAttribute('href')).toBe(url);
   expect(told()).toContainEqual({ v: 1, type: 'continue_outside', url });
 });
 
 it('works as a page of its own too', async () => {
-  Object.defineProperty(window, 'parent', { configurable: true, value: window });
+  Object.defineProperty(window, 'parent', {
+    configurable: true,
+    value: window,
+  });
   open({ [SHOW]: [shown] });
   expect(await screen.findByRole('button', { name: 'Pay $96.30' })).toBeTruthy();
 });
@@ -320,7 +437,10 @@ it('can be tried again when the server was busy for a moment', async () => {
 });
 
 it('says that the time is over when a card came too late', async () => {
-  open({ [SHOW]: [shown, at({ type: 'over' })], [PAY]: [refused('needs_sign_in')] });
+  open({
+    [SHOW]: [shown, at({ type: 'over' })],
+    [PAY]: [refused('needs_sign_in')],
+  });
   says(hello);
   await press('Pay $96.30');
   await waitFor(() => {
@@ -330,13 +450,18 @@ it('says that the time is over when a card came too late', async () => {
 });
 
 it('looks again by itself when the time is over', async () => {
-  open({ [SHOW]: [{ ...shown, ends_at: '2027-01-05T14:29:59.1Z' }, at({ type: 'over' })] });
+  open({
+    [SHOW]: [{ ...shown, ends_at: '2027-01-05T14:29:59.1Z' }, at({ type: 'over' })],
+  });
   says(hello);
   expect(await alertText()).toContain('time to pay is over');
 });
 
 it('is busy for as long as a card is asked', async () => {
-  open({ [SHOW]: [shown, at({ type: 'working' })], [PAY]: [{ type: 'working' }] });
+  open({
+    [SHOW]: [shown, at({ type: 'working' })],
+    [PAY]: [{ type: 'working' }],
+  });
   says(hello);
   await press('Pay $96.30');
   await screen.findByRole('status');

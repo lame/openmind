@@ -7,18 +7,19 @@ use openmind_contract::flags::{
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, ApiScope, Need};
-use openmind_core::flag::{Environment, FlagStep, Variation};
+use openmind_core::flag::{Environment, FlagStep, Gradual, Serve, Setting, Variation};
 use openmind_core::id::{Id, Person};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flag_plans::PlanRow;
-use openmind_ports::repos::flags::FlagRow;
+use openmind_ports::repos::flags::{FlagRow, SettingRow};
 use openmind_ports::repos::jobs::JobName;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::setting::{MOST_STEPS, change, stepped};
+use super::watching::serve_at;
 use super::{approves, makes, setting_of, tell};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_SUMMARY};
@@ -27,6 +28,8 @@ use crate::form::{Form, LONGEST_SUMMARY};
 const MOST_WAITING: u32 = 200;
 /// Those that are over, in a list.
 const OVER: u32 = 100;
+/// How many earlier settings are looked at.
+const LOOKED_BACK: u32 = 50;
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
 
 /// Whether what people saw when they planned it is still what the variations give.
@@ -35,6 +38,42 @@ fn same_values(then: &[Variation], flag: &FlagRow) -> bool {
         let mut now = flag.variations.iter();
         now.any(|now| now.key == before.key && now.value == before.value)
     })
+}
+
+/// The gradual change that a step puts in the place of what is there, with its rule.
+fn edited(step: &FlagStep) -> Option<(&Gradual, Option<&str>)> {
+    let (serve, rule) = if let FlagStep::SetOtherwise { serve } = step {
+        (serve, None)
+    } else if let FlagStep::ChangeRule { rule } = step {
+        (&rule.serve, Some(&*rule.id))
+    } else {
+        return None;
+    };
+    match serve {
+        Serve::Gradual(gradual) => Some((gradual, rule)),
+        Serve::One { .. } | Serve::Split { .. } => None,
+    }
+}
+
+/// An edit of a gradual change that ran when this was planned must not start it again, if someone or
+/// a test ended it since then.
+fn check_runs_still(plan: &PlanRow, row: &SettingRow, repos: &dyn Repos) -> Result<(), Stop> {
+    let runs = |setting: &Setting, (edited, rule): (&Gradual, Option<&str>)| {
+        let there = serve_at(setting, rule);
+        matches!(there, Some(Serve::Gradual(one)) if one.starts_at == edited.starts_at)
+    };
+    let all = plan.steps.iter().filter_map(edited);
+    let gone: Vec<_> = all.filter(|one| !runs(&row.setting, *one)).collect();
+    if gone.is_empty() {
+        return Ok(());
+    }
+    let flags = repos.flags();
+    let earlier = flags.history(&plan.flag, plan.environment, None, LOOKED_BACK)?;
+    let ran = |one: &(&Gradual, Option<&str>)| earlier.iter().any(|then| runs(&then.setting, *one));
+    if gone.iter().any(ran) {
+        return Err(ProblemCode::ChangedMeanwhile.into());
+    }
+    Ok(())
 }
 
 /// Makes the change. Nothing is written when it is refused.
@@ -49,6 +88,7 @@ fn make(plan: &PlanRow, by: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Re
         return Err(ProblemCode::ChangedMeanwhile.into());
     }
     let row = setting_of(&plan.flag, plan.environment, repos)?;
+    check_runs_still(plan, &row, repos)?;
     let setting = stepped(&flag, &row, &plan.steps, repos, ask)?;
     change(&row, &setting, (&plan.note, Some(by)), repos, ask)
 }
