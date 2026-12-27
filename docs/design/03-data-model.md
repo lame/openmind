@@ -27,7 +27,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
 | Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, daily_measures |
 | Import | imports, import_files, import_rows, import_names, past_visits, past_sales |
-| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
+| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps, schema_readers |
 
 ## Choices worth knowing
 
@@ -57,7 +57,9 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 
 ## Changing the schema
 
-Migrations are numbered SQL files with a hash, run once each inside a transaction when the object wakes with a newer release. Besides that:
+Migrations are numbered SQL files with a hash, run once each inside a transaction when the object wakes with a newer release. Beside `schema_steps`, the runner keeps `schema_readers` with the oldest step count a release must know to read this database. It lets an older release open a newer database when the steps it knows are unchanged and that count is not above its own; raise it only when a step takes away or changes something older code reads, a release after the last code that read it.
+
+Besides that:
 
 1. **Two-step changes.** Release N adds and writes both shapes; release N+1 removes the old one. So a release can always be rolled back by one.
 2. A backup bookmark is taken before the first migration of a release.

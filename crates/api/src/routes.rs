@@ -321,7 +321,7 @@ pub fn respond(outcome: Outcome) -> Result<Response> {
     json(status, body)
 }
 
-fn json(status: u16, body: String) -> Result<Response> {
+pub(crate) fn json(status: u16, body: String) -> Result<Response> {
     let headers = Headers::new();
     headers.set("Content-Type", "application/json")?;
     // An answer may be private. The public ones that may be kept say so themselves.

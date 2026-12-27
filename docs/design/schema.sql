@@ -2686,3 +2686,8 @@ CREATE TABLE schema_steps (
   sha256 TEXT NOT NULL,
   applied_at INTEGER NOT NULL
 ) STRICT;
+
+CREATE TABLE schema_readers (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  oldest_step INTEGER NOT NULL CHECK (oldest_step > 0)
+) STRICT;

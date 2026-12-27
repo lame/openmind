@@ -62,9 +62,10 @@ type Went = std::result::Result<Timestamp, DbFault>;
 #[durable_object]
 pub struct CompanyStore {
     state: State,
+    pub(crate) env: Env,
     /// Only there if the database has the shape this release expects. Settled once, on waking.
-    store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
-    in_use: InUse,
+    pub(crate) store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
+    pub(crate) in_use: InUse,
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
@@ -102,10 +103,14 @@ impl DurableObject for CompanyStore {
             apps: settings::apps(),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
+            env,
         }
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
+        if crate::upkeep::is_path(&request.path()) {
+            return crate::upkeep::answer(self, request).await;
+        }
         let store = match &self.store {
             Ok(store) => store,
             Err(fault) => {
@@ -337,7 +342,7 @@ impl CompanyStore {
     }
 
     /// Comes back when a job or an effect is due, whichever is first.
-    async fn wake_for_next(
+    pub(crate) async fn wake_for_next(
         &self,
         store: &SqlStore<DurableDatabase>,
         with: &Loaded,

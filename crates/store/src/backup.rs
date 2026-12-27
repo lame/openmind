@@ -10,6 +10,7 @@ use crate::repos::SqlStore;
 
 /// Written by the migrations themselves.
 const STEPS: &str = "schema_steps";
+const READERS: &str = "schema_readers";
 /// Of rows that go in at once. The platform takes no longer text than 2 MB.
 const LONGEST: usize = 500_000;
 /// Rows that come out at once.
@@ -19,7 +20,7 @@ const PAGE: u16 = 500;
 /// parent it adds, which takes hours in a large database.
 fn tables(tx: &impl Sql) -> Result<Vec<Table>, DbFault> {
     let mut left = tx.tables()?;
-    left.retain(|table| table.name() != STEPS);
+    left.retain(|table| table.name() != STEPS && table.name() != READERS);
     let mut sorted: Vec<Table> = Vec::new();
     while !left.is_empty() {
         let next = next_of(&left);
@@ -85,7 +86,20 @@ impl Reading {
 }
 
 impl<D: Database> Copier for SqlStore<D> {
-    fn schema_version(&self) -> u32 {
+    fn schema_version(&self) -> Result<u32, DbFault> {
+        self.0.look(|tx| {
+            let found = tx.rows("SELECT count(*) AS n FROM schema_steps", &[], |row| {
+                row.int("n")
+            })?;
+            let count = found
+                .first()
+                .copied()
+                .ok_or(DbFault::Corrupt { column: "n" })?;
+            u32::try_from(count).map_err(|_| DbFault::Corrupt { column: "n" })
+        })
+    }
+
+    fn knows_steps(&self) -> u32 {
         u32::try_from(migrations::ALL.len()).unwrap_or(u32::MAX)
     }
 
@@ -241,10 +255,19 @@ mod tests {
     fn a_copy_goes_into_an_empty_database_and_comes_out_equal() {
         let before = lines(&studio(migrations::ALL.len()));
         assert!(!before.contains(&(true, STEPS.to_owned())));
+        assert!(!before.contains(&(true, READERS.to_owned())));
         let empty = Sqlite::new().unwrap();
         let version = u32::try_from(migrations::ALL.len()).unwrap();
         restore(&empty, (version, NOW), |each| feed(&before, each)).unwrap();
         assert_eq!(lines(&SqlStore(empty)), before);
+    }
+
+    #[test]
+    fn a_release_says_how_many_steps_the_database_has_seen() {
+        let store = studio(3);
+        assert_eq!(store.schema_version(), Ok(3));
+        let known = u32::try_from(migrations::ALL.len()).unwrap();
+        assert_eq!(store.knows_steps(), known);
     }
 
     #[test]

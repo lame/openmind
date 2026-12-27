@@ -97,6 +97,9 @@ npm run release:pack -- 1.2.0 notes.txt    # add --security, or --upgrades-from 
 npm run release:sign -- target/releases/openmind-1.2.0 /path/to/the/key
 ```
 
+Before the very first release, set `READABLE_FROM` in `crates/store/src/migrations.rs` to the number of steps there
+are then.
+
 The result is `target/releases/openmind-1.2.0.tar.gz`. The key is a file outside the repository that only its
 owner can read; `node tools/release/make-key.ts <file>` makes one and prints its public half. **There is no real
 key yet:** Ryan decides where it is kept. Its public half then goes into `deploy/src/trusted-keys.ts`. Whoever has

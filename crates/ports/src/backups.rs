@@ -9,7 +9,9 @@ use crate::service::ServiceFault;
 
 pub trait Copier {
     /// The number of migrations the database has seen.
-    fn schema_version(&self) -> u32;
+    fn schema_version(&self) -> Result<u32, DbFault>;
+    /// The number of migrations this release knows.
+    fn knows_steps(&self) -> u32;
     /// Hands out every row of every table, all of one moment. It is not async, so nothing can
     /// change in between.
     fn copy_out(

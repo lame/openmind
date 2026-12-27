@@ -22,7 +22,7 @@ use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage}
 use openmind_ports::service::{CallReport, ServiceWatch, Written};
 use worker::Env;
 
-fn said(env: &Env, name: &str) -> Option<String> {
+pub fn said(env: &Env, name: &str) -> Option<String> {
     // A variable and a secret are read in the same way.
     let text = env.var(name).ok().map(|text| text.to_string());
     text.filter(|text| !text.is_empty())

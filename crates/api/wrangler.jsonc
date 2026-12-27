@@ -38,6 +38,8 @@
   // elsewhere. Make it once: npx wrangler r2 bucket create openmind-files
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "openmind-files" }],
   // ROOT_SECRET: 32 random bytes in base64url. SETUP_CODE: 16 letters or more, for the first set-up.
+  // UPKEEP_KEY, 43 letters or more, opens the installer's door for a short time, and RELEASE says what
+  // runs. The installer sets both. Without the key the door is shut.
   // The rest is set in the app, under Settings, Variables. Where nothing is set there, these count too.
   // EMAIL_FROM: the address emails come from. Without it nothing is sent, and passkeys still work.
   // Those terms allow no news or offers. For these, RESEND_KEY is a key of Resend that may only send,

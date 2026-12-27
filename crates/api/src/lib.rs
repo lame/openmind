@@ -7,6 +7,7 @@ mod public;
 mod routes;
 mod settings;
 mod trial_restore;
+mod upkeep;
 mod variables;
 
 use openmind_app::checkout::{box_page, news};

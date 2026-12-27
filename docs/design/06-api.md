@@ -37,6 +37,10 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 - Inside `v1` we only add. A test compares `openapi.json` with the last release and fails on a removal, a changed type or a new required input.
 - The app hides what an instance does not list. An app that is too old shows "please update". A `v2` would run beside `v1` for at least 12 months.
 
+## The upkeep door
+
+For the installer, outside the studio's API: `GET /api/upkeep/state` says how the instance is (its release, whether its database is ready, what it was given, and the newest good backup), and `POST /api/upkeep/backup` asks for a backup before an upgrade and answers with when it was asked for. Both need `Authorization: Bearer <UPKEEP_KEY>`, a secret of at least 43 characters set at Cloudflare beside `ROOT_SECRET`; `RELEASE` says which release runs. Without the key, with a short or wrong one, or with none, the answer is the same `not_found` as for any address that is not there, and other methods on those addresses are not found too. They are not actions and not in the API description.
+
 ## Routes
 
 `P` public, `C` a signed-in client (or guardian), `S` staff with the named permission, `!` needs a recent strong sign-in and can never be done by an agent alone. The same registry makes these routes and the agent tools (section 15). `P` routes that only read may be called from any page. A studio's own site, at a listed origin, may also call what section 19 lists, with a site session. `S` routes and all others marked `OwnPages` it never may.
