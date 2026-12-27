@@ -28,3 +28,28 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+.skip {
+  position: absolute;
+  z-index: 1;
+  inset: 0.5rem auto auto 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 2px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}

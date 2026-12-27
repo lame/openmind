@@ -134,7 +134,7 @@ function PlanFields({ plan }: { plan?: Plan }) {
   const today = dayIn(timeZone, now());
   return (
     <>
-      <TextField name="name" label={texts.name} value={plan?.name} />
+      <TextField name="name" required label={texts.name} value={plan?.name} />
       <TextField
         name="first_day"
         type="date"

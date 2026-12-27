@@ -18,6 +18,33 @@
   font-weight: 600;
 }
 
+.needed {
+  composes: name;
+}
+
+.needed::after {
+  content: " *";
+  color: var(--warn);
+}
+
+/* Read aloud, a star says nothing that the field does not say by itself. */
+@supports (content: "*" / "") {
+  .needed::after {
+    content: " *" / "";
+  }
+}
+
+.mark {
+  display: none;
+  margin: 0;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+.form:has(.needed) .mark {
+  display: block;
+}
+
 .hint {
   color: var(--quiet);
   font-size: 0.9rem;

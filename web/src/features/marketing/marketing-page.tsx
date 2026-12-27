@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMessages } from '../../i18n/context.ts';
 import { Page, Tabs } from '../../ui/page.tsx';
@@ -28,8 +28,10 @@ export function MarketingPage({ children }: { children?: ReactNode }) {
     friends: referralsPage.tab,
     tests: testsPage.title,
   };
+  const { pathname } = useLocation();
+  const open = PARTS.find(({ to }) => to === pathname);
   return (
-    <Page title={texts.title} wide>
+    <Page title={texts.title} part={open && texts[open.name]} wide>
       <Tabs label={texts.title}>
         {PARTS.map(({ to, name }) => (
           <Link key={to} to={to} activeOptions={{ exact: true, includeSearch: false }}>
