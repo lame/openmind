@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { attendance, eve, reporting, retention } from '../../testing/harbour-reports.ts';
+import { attendance, eve, reporting, retention, sale } from '../../testing/harbour-reports.ts';
 import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
+const WITH_MONEY = ['reports.view', 'people.view', 'money.view'] as const;
 const LAST_30 = 'from=2026-12-07&until=2027-01-05';
 const pick = async (label: string, value: string) => {
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
@@ -159,10 +160,11 @@ it('takes days of one’s own, once they can be right', async () => {
 it.each([
   ['attendance', 'attendance', ["By class or service,'=Slow Flow,4,30,0,0,2,1,0,0,75"]],
   ['stay', 'clients-who-stay', ['The days before,,0,0,0,0,,0,0,18', ',Slow Flow,5,2,2,1,50']],
+  ['sales', 'sales', ['By product,Ten visits,,3,450.00,10.00,25.00', ',Bo Lin,,,,,,,,,300.00']],
   ['instructors', 'instructors', ['Bo Lin,4,30,0,0,75,5,2,1,50']],
 ])('makes a file of %s', async (view, name, lines) => {
   const files: string[][] = [];
-  open(`/reports?view=${view}`, reporting(), {
+  open(`/reports?view=${view}`, reporting(WITH_MONEY), {
     saveText: (text, called) => {
       files.push([called, text]);
     },
@@ -195,5 +197,83 @@ it('is in the menu only for who may see it', async () => {
   await screen.findByText('There is no studio whose reports you may see.');
   await waitFor(() => {
     expect(screen.queryByRole('link', { name: 'Reports' })).toBeNull();
+  });
+});
+
+it('shows what was sold only to who may see money', async () => {
+  open('/reports?view=sales', reporting(WITH_MONEY));
+  const sold = await figure('Sold');
+  expect(sold.textContent).toContain('$450.00');
+  expect(sold.textContent).toContain('Before: $400.00');
+  expect((await figure('Number of sales')).textContent).toContain('6');
+  // Nobody bought a gift card.
+  expect(screen.queryByText('Gift cards sold')).toBeNull();
+  expect(
+    screen.getByRole('row', { name: /^Ten visits 3 \$450\.00.* \$25\.00.*Ten visits$/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole('row', { name: 'Slow Flow $300.00' })).toBeTruthy();
+  cleanup();
+  open('/reports?view=sales', reporting());
+  expect(await figure('Visits to classes')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Sales' })).toBeNull();
+  expect(document.title).toBe('Attendance · Reports');
+});
+
+it('opens the sales behind a number, and goes on where the list stopped', async () => {
+  const orders = `/api/v1/reports/orders?${LAST_30}&number=sold&product_id=prd_1`;
+  const other = { ...sale, order_id: 'ord_2', number: 7, buyer_name: null };
+  open('/reports?view=sales', {
+    ...reporting(WITH_MONEY),
+    [orders]: { currency: 'USD', items: [sale], has_more: true },
+    [`${orders}&below=1042`]: { currency: 'USD', items: [other], has_more: false },
+  });
+  await follow('$450.00. What was sold: Ten visits');
+  const title = await screen.findByRole('heading', { name: 'What was sold' });
+  expect(document.activeElement).toBe(title);
+  expect(await screen.findByText('Only Ten visits')).toBeTruthy();
+  const line = await screen.findByRole('listitem');
+  expect(line.textContent).toBe('Number 1042, Eve Moss $150.00, January 4, 2027');
+  expect(within(line).getByRole('link').getAttribute('href')).toBe('/sales/ord_1');
+  await press('Show more');
+  const added = await screen.findByRole('link', { name: 'Number 7, no name given' });
+  expect(document.activeElement).toBe(added);
+  await follow('Back to the report');
+  expect(await figure('Sold')).toBeTruthy();
+});
+
+it('shows what the sessions of each instructor brought in', async () => {
+  open('/reports?view=instructors', reporting(WITH_MONEY));
+  expect(await screen.findByRole('row', { name: 'Bo Lin $300.00' })).toBeTruthy();
+});
+
+it('sends the numbers by email to who wants them', async () => {
+  const sent = open('/reports', { ...reporting(), '/api/v1/me/report-email/set': {} });
+  await pick('How often', 'week');
+  await pick('Studio in the email', 'stu_2');
+  await waitFor(() => {
+    expect(sent.filter(({ path }) => path.endsWith('/set')).map(({ input }) => input)).toEqual([
+      { every: 'week', studio_id: null },
+      { every: 'week', studio_id: 'stu_2' },
+    ]);
+  });
+});
+
+it('asks for one studio when the currencies differ', async () => {
+  open('/reports?view=sales', {
+    ...reporting(WITH_MONEY),
+    '/api/v1/reports/sales': refused('two_currencies'),
+  });
+  expect(await screen.findByText(/different currencies/)).toBeTruthy();
+});
+
+it('does not show a choice of email that was not kept', async () => {
+  open('/reports', {
+    ...reporting(),
+    '/api/v1/me/report-email/set': refused('not_allowed'),
+  });
+  await pick('How often', 'week');
+  await screen.findByRole('alert');
+  await waitFor(() => {
+    expect(screen.getByLabelText<HTMLSelectElement>('How often').value).toBe('');
   });
 });

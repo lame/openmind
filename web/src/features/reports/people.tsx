@@ -1,44 +1,24 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ReadInput, Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Button, Item, List, Note } from '../../ui/page.tsx';
+import { Button, Item, Note } from '../../ui/page.tsx';
 import type { Around } from './facts.ts';
-import { useSpan } from './parts.tsx';
-import { type Behind, tidy } from './place.ts';
+import { ListHead, OnePage } from './parts.tsx';
+import type { Behind } from './place.ts';
 
 /** The clients behind one number. */
 export function People({ around, who }: { around: Around; who: Behind }) {
   const texts = useMessages().reportsPage;
-  const span = useSpan();
-  const { place, days, asked } = around;
+  const { place, asked } = around;
   const { service, instructor } = place;
-  const title = useRef<HTMLHeadingElement>(null);
-  // The link that led here is gone, and with it the place of the keyboard.
-  useEffect(() => {
-    title.current?.focus();
-  }, []);
   return (
     <>
-      <Link
-        to="/reports"
-        search={tidy({
-          ...place,
-          who: undefined,
-          service: undefined,
-          instructor: undefined,
-        })}
-      >
-        {texts.back}
-      </Link>
-      <h2 ref={title} tabIndex={-1}>
-        {texts.who[who]}
-      </h2>
-      <Note>{span(days)}</Note>
+      <ListHead around={around} title={texts.who[who]} />
       {around.missesSome && <Note>{texts.missesSome}</Note>}
       {service !== undefined && <OnlyOf id={service} from="by_service" around={around} />}
       {instructor !== undefined && <OnlyOf id={instructor} from="by_instructor" around={around} />}
@@ -75,7 +55,6 @@ function OnlyOf({
   );
 }
 
-type Person = Schemas['ReportPerson'];
 type Asked = ReadInput<'/api/v1/reports/people'>[0];
 
 /** One page of the list, and below it those that were asked for. */
@@ -90,7 +69,11 @@ function Lines({ asked, isNext = false }: { asked: Asked; isNext?: boolean }) {
         return (
           <>
             {last === undefined && <Note>{texts.nobody}</Note>}
-            <Names lines={items} isNext={isNext} />
+            <OnePage isNext={isNext}>
+              {items.map((line) => (
+                <Line key={line.person_id} line={line} />
+              ))}
+            </OnePage>
             {next !== undefined && !isLonger && (
               <Button
                 quiet
@@ -118,26 +101,7 @@ function Lines({ asked, isNext = false }: { asked: Asked; isNext?: boolean }) {
   );
 }
 
-function Names({ lines, isNext }: { lines: readonly Person[]; isNext: boolean }) {
-  const list = useRef<HTMLDivElement>(null);
-  // The button that asked for more is gone, and with it the place of the keyboard.
-  useEffect(() => {
-    if (isNext) {
-      list.current?.querySelector('a')?.focus();
-    }
-  }, [isNext]);
-  return (
-    <div ref={list}>
-      <List>
-        {lines.map((line) => (
-          <Line key={line.person_id} line={line} />
-        ))}
-      </List>
-    </div>
-  );
-}
-
-function Line({ line }: { line: Person }) {
+function Line({ line }: { line: Schemas['ReportPerson'] }) {
   const texts = useMessages().reportsPage;
   const day = dateText(line.on_day, useLanguage());
   return (

@@ -91,7 +91,7 @@ impl Paper<'_> {
     }
 }
 
-fn price(amount: Cents, currency: Currency) -> String {
+pub(super) fn price(amount: Cents, currency: Currency) -> String {
     match currency.to_string().as_str() {
         "USD" => amount.to_dollars(),
         other => format!("{amount} {other}"),

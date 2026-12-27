@@ -7822,6 +7822,14 @@
           }
         ]
       },
+      "Every": {
+        "description": "How often someone gets the numbers by email.",
+        "enum": [
+          "week",
+          "month"
+        ],
+        "type": "string"
+      },
       "Evidence": {
         "description": "How we know.",
         "oneOf": [
@@ -17793,6 +17801,11 @@
             "type": "string"
           },
           {
+            "const": "two_currencies",
+            "description": "The studios have different currencies, so their amounts have no sum. Ask about one of them.",
+            "type": "string"
+          },
+          {
             "const": "needs_review",
             "description": "A colleague who may has to look at it first.",
             "type": "string"
@@ -19377,6 +19390,31 @@
         ],
         "type": "object"
       },
+      "ReportEmail": {
+        "description": "How often the person who asks gets the numbers by email.",
+        "properties": {
+          "every": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Every"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing: no email."
+          },
+          "studio_id": {
+            "description": "Nothing means every studio whose reports they may see.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ReportPeople": {
         "properties": {
           "has_more": {
@@ -19425,6 +19463,66 @@
           "family_name",
           "times",
           "on_day"
+        ],
+        "type": "object"
+      },
+      "ReportSale": {
+        "properties": {
+          "amount": {
+            "description": "What of this order is in the number.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "buyer_name": {
+            "description": "Who bought it. Missing for a sale at the desk to someone who gave no name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "on_day": {
+            "description": "The day it was paid, or on which money last went back.",
+            "type": "string"
+          },
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "number",
+          "amount",
+          "on_day"
+        ],
+        "type": "object"
+      },
+      "ReportSales": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "has_more": {
+            "description": "Whether there are more after the last line.",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSale"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "currency",
+          "items",
+          "has_more"
         ],
         "type": "object"
       },
@@ -20376,6 +20474,154 @@
         },
         "required": [
           "product_id"
+        ],
+        "type": "object"
+      },
+      "SalesBefore": {
+        "description": "The days that this is held against, as for the attendance.",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "sum": {
+            "$ref": "#/components/schemas/SalesSum"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "sum"
+        ],
+        "type": "object"
+      },
+      "SalesBehind": {
+        "description": "A number of the sales that has orders behind it.",
+        "enum": [
+          "sold",
+          "discounts",
+          "gift_cards",
+          "tips",
+          "refunded"
+        ],
+        "type": "string"
+      },
+      "SalesReport": {
+        "description": "What was sold, and what visits were worth. Amounts are without tax and tips, unless they say so.",
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/SalesBefore"
+          },
+          "by_instructor": {
+            "description": "The same by who led the session. Sessions without an instructor are in no line of it.",
+            "items": {
+              "$ref": "#/components/schemas/WorthOf"
+            },
+            "type": "array"
+          },
+          "by_product": {
+            "description": "The most money first. Gift cards are left out.",
+            "items": {
+              "$ref": "#/components/schemas/SoldOf"
+            },
+            "type": "array"
+          },
+          "by_service": {
+            "description": "What visits were worth: each one's share of the pass or price that paid for it. Visits of\nmemberships are worth nothing by themselves, because a membership is not paid by the visit.",
+            "items": {
+              "$ref": "#/components/schemas/WorthOf"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "description": "Of all amounts.",
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/SalesSum"
+          },
+          "until": {
+            "description": "Not after today, on the clock of the studio.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "until",
+          "currency",
+          "total",
+          "before",
+          "by_product",
+          "by_service",
+          "by_instructor"
+        ],
+        "type": "object"
+      },
+      "SalesSum": {
+        "properties": {
+          "discounts": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "gift_cards": {
+            "description": "Gift cards sold.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "orders": {
+            "description": "How many orders were paid.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refunded": {
+            "description": "Given back in these days, also of what was sold before them. Not of gift cards or tips.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "sold": {
+            "description": "After discounts. Gift cards are left out, because what is bought with them counts.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tax": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tips": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "visits_worth": {
+            "description": "What the visits in these days were worth.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orders",
+          "sold",
+          "discounts",
+          "gift_cards",
+          "refunded",
+          "tips",
+          "tax",
+          "visits_worth"
         ],
         "type": "object"
       },
@@ -21737,6 +21983,33 @@
         },
         "type": "object"
       },
+      "SetMyReportEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "every": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Every"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nothing stops the email."
+          },
+          "studio_id": {
+            "default": null,
+            "description": "Nothing means every studio whose reports they may see.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SetPassEnd": {
         "additionalProperties": false,
         "description": "Another last day. A pass that has not started yet then starts today.",
@@ -22798,6 +23071,50 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "SoldOf": {
+        "description": "What was sold of one product.",
+        "properties": {
+          "count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "discounts": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "refunded": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "sold": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id",
+          "name",
+          "count",
+          "sold",
+          "discounts",
+          "refunded"
         ],
         "type": "object"
       },
@@ -26200,6 +26517,29 @@
             "type": "string"
           }
         ]
+      },
+      "WorthOf": {
+        "properties": {
+          "id": {
+            "description": "Of the service or the person.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "worth": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "worth"
+        ],
+        "type": "object"
       },
       "Writing": {
         "additionalProperties": false,
@@ -40073,6 +40413,91 @@
         "summary": "Choose when I am reminded"
       }
     },
+    "/api/v1/me/report-email": {
+      "get": {
+        "description": "How often the person who asks gets the numbers of the reports by email, and of which studio.",
+        "operationId": "get_my_report_email",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportEmail"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Whether I get the numbers by email"
+      }
+    },
+    "/api/v1/me/report-email/set": {
+      "post": {
+        "description": "Sends the person who asks the totals of the reports each week or month, for one studio or all they may see. The email names no client. Without `every`, it stops.",
+        "operationId": "set_my_report_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "every": "week",
+                "studio_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyReportEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get the numbers by email"
+      }
+    },
     "/api/v1/me/requests": {
       "get": {
         "description": "The private sessions that the person who asks, or someone they look after, asked for, with what the studio offers.",
@@ -43939,6 +44364,104 @@
         "summary": "How many came"
       }
     },
+    "/api/v1/reports/orders": {
+      "get": {
+        "description": "The orders behind one number of the sales, such as those with a discount, the latest first, a hundred at a time. Only for those who may see money.",
+        "operationId": "report_orders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "below",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The number of the last order of the page before.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SalesBehind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only for what was sold, discounts and refunds.",
+              "pattern": "^prd_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Nothing means every studio where the caller may see both reports and money.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSales"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The orders behind a number"
+      }
+    },
     "/api/v1/reports/people": {
       "get": {
         "description": "The names behind one number of the reports, such as the new clients who did not come back, the latest first, a hundred at a time. Only for those who may see clients.",
@@ -44123,6 +44646,67 @@
           }
         },
         "summary": "Which clients stay"
+      }
+    },
+    "/api/v1/reports/sales": {
+      "get": {
+        "description": "Sales, discounts, refunds, tips and tax over at most a year, by product, beside the days before, and what the visits were worth by service and by instructor. Only for those who may see money.",
+        "operationId": "sales_report",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Nothing means every studio where the caller may see both reports and money.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesReport"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What was sold"
       }
     },
     "/api/v1/roles": {

@@ -14,6 +14,7 @@ import {
 } from './facts.ts';
 import { Download, ToPeople, useSpan } from './parts.tsx';
 import type { Days } from './place.ts';
+import { WorthByInstructor } from './sales.tsx';
 
 interface Line {
   readonly id: string;
@@ -67,6 +68,7 @@ function Lines({ lines, around, days }: Facts & { days: Days }) {
           <Note>{texts.instructorsWhy}</Note>
           <Rows lines={lines} around={around} />
           <File lines={lines} days={days} />
+          {around.seesMoney && <WorthByInstructor around={around} />}
         </>
       )}
     </>

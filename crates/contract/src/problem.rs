@@ -162,6 +162,8 @@ pub enum ProblemCode {
     UnknownGiftCard,
     /// The gift card was used or paid back, or nobody used it in time.
     GiftCardOver,
+    /// The studios have different currencies, so their amounts have no sum. Ask about one of them.
+    TwoCurrencies,
     /// A colleague who may has to look at it first.
     NeedsReview,
     /// The set-up was done before, so it is closed for good.
@@ -229,6 +231,7 @@ impl ProblemCode {
             | Self::GiftCardOver
             | Self::RightsNotGiven
             | Self::AppNotRegistered
+            | Self::TwoCurrencies
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::DoesNotFit

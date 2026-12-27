@@ -2,7 +2,7 @@ import type { ReadInput } from '../../api/client.ts';
 import { isDay, later } from '../../domain/days.ts';
 import { firstDay, lastDay, monthAfter, monthOf } from '../../domain/months.ts';
 
-export const VIEWS = ['attendance', 'stay', 'instructors'] as const;
+export const VIEWS = ['attendance', 'stay', 'sales', 'instructors'] as const;
 export type View = (typeof VIEWS)[number];
 
 export const PERIODS = ['30', '90', '365', 'month', 'last-month', 'own'] as const;
@@ -25,6 +25,16 @@ export const BEHIND = [
   'pass_ended',
 ] as const satisfies readonly Behind[];
 
+/** The orders behind a number of the sales can be listed too. */
+export type SalesBehind = ReadInput<'/api/v1/reports/orders'>[0]['number'];
+export const SALES_BEHIND = [
+  'sold',
+  'discounts',
+  'gift_cards',
+  'tips',
+  'refunded',
+] as const satisfies readonly SalesBehind[];
+
 /** Which report is on the screen. The address holds it, so it can be kept and sent to others. */
 export interface ReportsPlace {
   /** None for all that the reader may see. */
@@ -39,7 +49,15 @@ export interface ReportsPlace {
   /** only those of one service or instructor. */
   readonly service?: string | undefined;
   readonly instructor?: string | undefined;
+  /** The number of the sales whose orders are listed, */
+  readonly orders?: SalesBehind | undefined;
+  /** only those with one product. */
+  readonly product?: string | undefined;
 }
+
+/** The same report without any list. */
+export const reportOf = ({ studio, view, period, from, until }: ReportsPlace): ReportsPlace =>
+  tidy({ studio, view, period, from, until });
 
 /** Without what is not said, so that the address does not name it. */
 export const tidy = (place: ReportsPlace): ReportsPlace =>
@@ -54,6 +72,7 @@ export function readReportsPlace(search: Record<string, unknown>): ReportsPlace 
     const value = text(name);
     return value !== undefined && isDay(value) ? value : undefined;
   };
+  const orders = SALES_BEHIND.find((one) => one === search['orders']);
   // An address can have "30" as a number.
   const period = String(search['period']);
   return tidy({
@@ -65,6 +84,9 @@ export function readReportsPlace(search: Record<string, unknown>): ReportsPlace 
     who: BEHIND.find((one) => one === search['who']),
     service: text('service'),
     instructor: text('instructor'),
+    orders,
+    // A tip is for the whole order.
+    product: orders === 'tips' ? undefined : text('product'),
   });
 }
 

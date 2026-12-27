@@ -184,6 +184,44 @@ pub enum PeopleBehind {
     PassEnded,
 }
 
+/// A number of the sales that has orders behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SalesBehind {
+    Sold,
+    Discounts,
+    GiftCards,
+    Tips,
+    Refunded,
+}
+
+/// How often someone gets the numbers by email.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Every {
+    Week,
+    Month,
+}
+
+impl Every {
+    /// The last whole week, from Monday to Sunday, or the last whole month before this day.
+    pub fn last(self, today: Date) -> Option<Days> {
+        let until = match self {
+            Self::Week => {
+                let since_sunday = today.weekday().to_monday_one_offset();
+                today.checked_sub(Span::new().try_days(since_sunday).ok()?)
+            }
+            Self::Month => today.first_of_month().yesterday(),
+        };
+        let until = until.ok()?;
+        let from = match self {
+            Self::Week => until.checked_sub(Span::new().days(6)).ok()?,
+            Self::Month => until.first_of_month(),
+        };
+        Days::new(from, until)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,5 +332,19 @@ mod tests {
         assert_eq!(counts.filled(), Some(75));
         assert_eq!(counts.plus(counts).filled(), Some(75));
         assert_eq!(AttendanceCounts::default().filled(), None);
+    }
+
+    #[test]
+    fn an_email_is_about_the_last_whole_week_or_month() {
+        let last = |every: Every, today| {
+            let days = every.last(today).unwrap();
+            (days.from(), days.until())
+        };
+        let week = (date(2027, 1, 4), date(2027, 1, 10));
+        assert_eq!(last(Every::Week, date(2027, 1, 11)), week, "a Monday");
+        assert_eq!(last(Every::Week, date(2027, 1, 17)), week, "a Sunday");
+        let month = (date(2027, 2, 1), date(2027, 2, 28));
+        assert_eq!(last(Every::Month, date(2027, 3, 1)), month);
+        assert_eq!(last(Every::Month, date(2027, 3, 31)), month);
     }
 }

@@ -2,9 +2,10 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::access::{Actor, Need, Permission, Scope};
 use openmind_core::id::{Id, Studio};
 use openmind_core::report::Days;
 use openmind_core::zone::Zone;
@@ -16,17 +17,35 @@ use crate::action::{Ask, Refusal, Stop};
 use crate::form::Form;
 
 pub mod attendance;
+pub mod email;
 pub mod people;
 pub mod retention;
+pub mod sales;
 
 /// What every report needs. Which studios it is about is checked by [`Wanted::read`].
 fn sees_reports() -> Need {
     Need::CanSomewhere(Permission::ReportsView)
 }
 
+/// For whom, and when.
+#[derive(Clone, Copy)]
+pub(crate) struct Reader<'a> {
+    pub actor: &'a Actor,
+    pub now: Timestamp,
+}
+
+impl<'a> Reader<'a> {
+    fn of(ask: &Ask<'a>) -> Self {
+        let (actor, now) = (ask.actor, ask.now);
+        Self { actor, now }
+    }
+}
+
 /// What was asked for, after it was checked.
-struct Wanted {
+pub(crate) struct Wanted {
     studios: Vec<Id<Studio>>,
+    zones: Vec<Zone>,
+    now: Timestamp,
     days: Days,
     today: Date,
     ahead_ms: i64,
@@ -35,17 +54,17 @@ struct Wanted {
 impl Wanted {
     /// `studio` or, without one, every studio where the caller may do all of `needed`. Days that are
     /// still to come are left out.
-    fn read(
+    pub(crate) fn read(
         studio: Option<&Id<Studio>>,
         (from, until): (Date, Date),
         needed: &[Permission],
         repos: &dyn Repos,
-        ask: &Ask<'_>,
+        reader: Reader<'_>,
     ) -> Result<Self, Stop> {
-        let studios = studios(studio, needed, repos, ask)?;
+        let studios = studios(studio, needed, repos, reader.actor)?;
         let days_there = studios
             .iter()
-            .map(|here| (here.zone.day(ask.now), &here.zone));
+            .map(|here| (here.zone.day(reader.now), &here.zone));
         let latest = days_there.clone().map(|(day, _)| day).max();
         // Nothing has run out while it is still the day before somewhere.
         let earliest = days_there.min_by_key(|(day, _)| *day);
@@ -60,19 +79,26 @@ impl Wanted {
         Ok(Self {
             days,
             today,
-            ahead_ms: zone.ahead_ms(ask.now),
+            ahead_ms: zone.ahead_ms(reader.now),
+            now: reader.now,
             studios: studios.iter().map(|here| here.id.clone()).collect(),
+            zones: studios.into_iter().map(|here| here.zone).collect(),
         })
     }
 
-    fn asked(&self, days: Days, ask: &Ask<'_>) -> Asked<'_> {
+    fn asked(&self, days: Days) -> Asked<'_> {
         Asked {
             studios: &self.studios,
             days,
-            now: ask.now,
+            now: self.now,
             today: self.today,
             ahead_ms: self.ahead_ms,
         }
+    }
+
+    /// Whether the other is about more studios.
+    pub(crate) fn has_fewer_studios_than(&self, other: &Self) -> bool {
+        self.studios.len() < other.studios.len()
     }
 
     /// The days to hold these against.
@@ -93,7 +119,7 @@ fn studios(
     named: Option<&Id<Studio>>,
     needed: &[Permission],
     repos: &dyn Repos,
-    ask: &Ask<'_>,
+    actor: &Actor,
 ) -> Result<Vec<Here>, Stop> {
     let all = repos.places().studios()?.into_iter();
     let all = all.map(|row| Here {
@@ -109,7 +135,7 @@ fn studios(
     wanted.retain(|Here { id, .. }| {
         let may = |permission: &Permission| {
             let need = Need::Can(*permission, Scope::Studio(id.clone()));
-            ask.actor.meets(&need).is_ok()
+            actor.meets(&need).is_ok()
         };
         needed.iter().all(may)
     });

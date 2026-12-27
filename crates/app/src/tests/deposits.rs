@@ -4,6 +4,7 @@ use openmind_contract::appointments::{MoveAppointmentForClient, OptionPlan};
 use openmind_contract::bookings::{
     BookingMade, CancelBooking, CheckIn, ForgiveBooking, MarkNoShow, Payment, UndoCheckIn, UsePass,
 };
+use openmind_contract::reports::{GetSalesReport, SalesReport};
 use openmind_contract::sales::{
     DeskPayment, DeskTender, GetOrder, LetBillGo, OrderInfo, PaySale, RefundOrder,
 };
@@ -119,6 +120,14 @@ fn a_deposit_is_owed_from_the_booking_on_and_the_rest_once_they_came() {
     room.comes_to(NEXT_DAY);
     assert_eq!((room.owes(), room.books()), (vec![], [0, 0, -9_000]));
     room.office().books_agree();
+    // The report says of it what the books say, though only the deposit gave a pass.
+    room.at(NEXT_DAY);
+    let days = pairs("from=2027-01-01&until=2027-01-09");
+    let report: SalesReport = read(room.office().ask::<GetSalesReport>(ANA, days));
+    assert_eq!(report.total.sold, cents(9_000));
+    assert_eq!(report.total.visits_worth, cents(9_000));
+    let by: Vec<_> = report.by_instructor.iter().map(|line| line.worth).collect();
+    assert_eq!(by, [cents(9_000)]);
 }
 
 #[test]

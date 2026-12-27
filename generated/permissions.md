@@ -251,6 +251,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `attendance_report` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
 | `retention_report` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
 | `report_people` | Reads | `CanSomewhere(ReportsView)` | ReadPeople | OwnPages |
+| `sales_report` | Reads | `CanSomewhere(MoneyView)` | ReadMoney | OwnPages |
+| `report_orders` | Reads | `CanSomewhere(MoneyView)` | ReadMoney | OwnPages |
+| `get_my_report_email` | Reads | `CanSomewhere(ReportsView)` | ReadStudio | OwnPages |
+| `set_my_report_email` | Change | `CanSomewhere(ReportsView)` | only a person | OwnPages |
 | `list_instructors` | Reads | `Public` | ReadPublic | StudioSites |
 | `list_staff` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_instructor` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |

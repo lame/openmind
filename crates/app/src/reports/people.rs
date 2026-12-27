@@ -8,7 +8,7 @@ use openmind_core::report::PeopleBehind;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::{Behind, BehindRow};
 
-use super::{Wanted, sees_reports};
+use super::{Reader, Wanted, sees_reports};
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
 
 const PAGE: u32 = 100;
@@ -94,7 +94,13 @@ impl Query for ListReportPeople {
         check(self)?;
         let needed = [Permission::ReportsView, Permission::PeopleView];
         let days = (self.from, self.until);
-        let wanted = Wanted::read(self.studio_id.as_ref(), days, &needed, repos, ask)?;
+        let wanted = Wanted::read(
+            self.studio_id.as_ref(),
+            days,
+            &needed,
+            repos,
+            Reader::of(ask),
+        )?;
         let behind = Behind {
             number: self.number,
             service: self.service_id.as_ref(),
@@ -102,7 +108,7 @@ impl Query for ListReportPeople {
             after: self.after_day.zip(self.after_person_id.as_ref()),
             most: PAGE.saturating_add(1),
         };
-        let asked = wanted.asked(wanted.days, ask);
+        let asked = wanted.asked(wanted.days);
         let rows = repos.reports().people(asked, behind)?;
         let page = usize::try_from(PAGE).unwrap_or(usize::MAX);
         Ok(ReportPeople {

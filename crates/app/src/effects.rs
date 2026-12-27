@@ -191,6 +191,7 @@ fn write(
     outside: Outside<'_>,
     claimed: &ClaimedEffect,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let now = outside.clock.now();
     match &claimed.effect {
         Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
@@ -206,34 +207,28 @@ fn write(
             (person, address),
             (language.as_deref(), *notice),
         ),
-        Effect::TellOfBookings(person) => {
-            sending::news(repos, person, &claimed.id, outside.clock.now())
-        }
+        Effect::TellOfBookings(person) => sending::news(repos, person, &claimed.id, now),
         Effect::RemindOfVisit {
             booking,
             starts_at,
             at,
-        } => {
-            let now = outside.clock.now();
-            sending::reminder(repos, booking, (*starts_at, *at), now)
-        }
+        } => sending::reminder(repos, booking, (*starts_at, *at), now),
         Effect::TellOfRequest {
             person,
             request,
             version,
-        } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        } => telling::requests::letter(repos, person, (request, *version), now),
         Effect::TellOfSubstitute {
             person,
             substitution,
             news,
-        } => {
-            telling::substitutes::letter(repos, person, (substitution, *news), outside.clock.now())
-        }
+        } => telling::substitutes::letter(repos, person, (substitution, *news), now),
         Effect::SendReceipt { order, refund } => {
-            telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
+            telling::receipts::letter(repos, order, refund.as_ref(), now)
         }
-        Effect::TellOfBill { order, nth } => {
-            telling::bills::letter(repos, (order, *nth), outside.clock.now())
+        Effect::TellOfBill { order, nth } => telling::bills::letter(repos, (order, *nth), now),
+        Effect::SendNumbers { person, until } => {
+            telling::numbers::letter(repos, person, *until, now)
         }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::DeleteFile { .. }
@@ -259,6 +254,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
@@ -325,6 +321,7 @@ async fn act_outside(
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::SendCampaign { .. }

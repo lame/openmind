@@ -10,7 +10,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::{Asked, FirstVisitRow};
 
-use super::{Sums, Wanted, add, named, sees_reports};
+use super::{Reader, Sums, Wanted, add, named, sees_reports};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 
 fn first_visits(counts: FirstVisitCounts) -> FirstVisits {
@@ -49,6 +49,47 @@ fn sum(
     })
 }
 
+/// The sums of these days and of those before, without the passes that ended, which take the longest.
+pub(crate) fn sums(wanted: &Wanted, repos: &dyn Repos) -> Result<[RetentionSum; 2], Stop> {
+    let of = |days| -> Result<RetentionSum, DbFault> {
+        let asked = wanted.asked(days);
+        sum(&repos.reports().first_visits(asked)?, asked, repos)
+    };
+    Ok([of(wanted.days)?, of(wanted.before()?)?])
+}
+
+pub(crate) fn report(wanted: &Wanted, repos: &dyn Repos) -> Result<RetentionReport, Stop> {
+    let before = wanted.before()?;
+    let now = wanted.asked(wanted.days);
+    let then = wanted.asked(before);
+    let rows = repos.reports().first_visits(now)?;
+    let rows_before = repos.reports().first_visits(then)?;
+    let (mut services, mut instructors) = (Sums::new(), Sums::new());
+    for row in &rows {
+        let plus = FirstVisitCounts::plus;
+        if let Some(service) = &row.service {
+            add(&mut services, service.as_str(), row.counts, plus);
+        }
+        if let Some(instructor) = &row.instructor {
+            add(&mut instructors, instructor.as_str(), row.counts, plus);
+        }
+    }
+    Ok(RetentionReport {
+        from: wanted.days.from(),
+        until: wanted.days.until(),
+        total: sum(&rows, now, repos)?,
+        passes_ended: repos.reports().without_a_pass(now)?,
+        before: RetentionBefore {
+            from: before.from(),
+            until: before.until(),
+            sum: sum(&rows_before, then, repos)?,
+        },
+        by_service: of(services, repos)?,
+        by_instructor: of(instructors, repos)?,
+        brought: total(rows.iter().filter(|row| row.service.is_none())),
+    })
+}
+
 impl Query for GetRetention {
     type Answer = RetentionReport;
     const FACTS: Facts = Facts {
@@ -74,35 +115,13 @@ impl Query for GetRetention {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RetentionReport, Stop> {
         let (days, needed) = ((self.from, self.until), [Permission::ReportsView]);
-        let wanted = Wanted::read(self.studio_id.as_ref(), days, &needed, repos, ask)?;
-        let before = wanted.before()?;
-        let now = wanted.asked(wanted.days, ask);
-        let then = wanted.asked(before, ask);
-        let rows = repos.reports().first_visits(now)?;
-        let rows_before = repos.reports().first_visits(then)?;
-        let (mut services, mut instructors) = (Sums::new(), Sums::new());
-        for row in &rows {
-            let plus = FirstVisitCounts::plus;
-            if let Some(service) = &row.service {
-                add(&mut services, service.as_str(), row.counts, plus);
-            }
-            if let Some(instructor) = &row.instructor {
-                add(&mut instructors, instructor.as_str(), row.counts, plus);
-            }
-        }
-        Ok(RetentionReport {
-            from: wanted.days.from(),
-            until: wanted.days.until(),
-            total: sum(&rows, now, repos)?,
-            passes_ended: repos.reports().without_a_pass(now)?,
-            before: RetentionBefore {
-                from: before.from(),
-                until: before.until(),
-                sum: sum(&rows_before, then, repos)?,
-            },
-            by_service: of(services, repos)?,
-            by_instructor: of(instructors, repos)?,
-            brought: total(rows.iter().filter(|row| row.service.is_none())),
-        })
+        let wanted = Wanted::read(
+            self.studio_id.as_ref(),
+            days,
+            &needed,
+            repos,
+            Reader::of(ask),
+        )?;
+        report(&wanted, repos)
     }
 }

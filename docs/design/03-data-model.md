@@ -25,7 +25,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
-| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals |
+| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, report_emails |
 | Import | imports, import_files, import_rows, import_names, past_visits, past_sales |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
 
@@ -97,9 +97,9 @@ Backups made earlier keep the details until they expire. The screen tells the pe
 
 ## Reports
 
-Reports are counted from the bookings, passes and memberships each time someone asks. No sums are kept, so a correction shows at once, and nothing has to be rebuilt.
+Reports are counted from the bookings, passes, memberships and orders each time someone asks. No sums are kept, so a correction shows at once, and nothing has to be rebuilt.
 
-This was measured in SQLite on a machine with 4 cores. For a studio with 63,000 bookings in two years, a year of attendance takes 19 ms, a year of new clients 43 ms and the passes that ended 0.2 seconds, also with 2 million visits brought over from the system used before. For 20 studios with 1.3 million bookings and 117,000 passes together, it is 0.5, 1 and 3.5 seconds. Bookings wait for that long, so a company of that size needs sums by day. They can be kept without changing what the reports answer. A report covers at most a year.
+This was measured in SQLite on a machine with 4 cores. For a studio with 63,000 bookings in two years, a year of attendance takes 19 ms, a year of new clients 43 ms and the passes that ended 0.2 seconds, also with 2 million visits brought over from the system used before. For 20 studios with 1.3 million bookings and 117,000 passes together, it is 0.5, 1 and 3.5 seconds. What was sold and what visits were worth take 0.4 and 1.3 seconds there, with 292,000 orders in the year. Bookings wait for that long, so a company of that size needs sums by day. They can be kept without changing what the reports answer. A report covers at most a year.
 
 When a pass was over is counted too, because the last day of some passes only follows from their first visit. For that, this one statement reads from `terms_json` how long a pass lasts. If that value gets a new shape, the statement changes with it.
 
@@ -113,6 +113,13 @@ What each number means:
 - **Held against:** the same days as many months earlier if the first day is the first of a month, so a month is held against the month before. Otherwise as many days right before.
 - **Imported visits** decide who is new and who came back. They are in no number about sessions, because the old class is not here. One whose outcome the old system did not say counts as a visit. The page says how many there were.
 
+- **Sold** is what was paid for in these days, after discounts, without tax and tips. An order counts on the day all of it was paid. A gift card is not a sale yet: it counts on its own, and what is bought with it counts as sold. Sales brought over from the system used before are left out, because the journal does not have them either.
+- **Paid back** counts on the day of the refund, also for an older sale. It is not taken off what was sold, and holds no tax, tips or gift cards.
+- **What visits were worth** is each visit's share of the pass or price that paid for it, on the day of the session. What was paid after a deposit is in it, a fee is not. That is how it is told by service and by instructor. A membership or a pass without a limit is not paid by the visit, so its visits are worth nothing here. A late cancel that used up a visit is in it.
+- **Studios with different currencies** are never added up. The page then asks for one studio, and the email says so instead of a sum.
+
+`report_emails` holds who wants the numbers by email, how often and for which studio. The email comes from 7:00 on, one person a minute, in the studio's time zone, two mornings after the last day: by then a visit that nobody marked counts as one. So a week comes on Tuesday and a month on the 2nd. What the person may see is looked up again when it is sent, and no client is named. It is for staff, so it also comes before a studio is open and while it is paused. It does not count the passes that ended, which takes the longest.
+
 Each number has one sentence of explanation on the page. A made-up year is counted a second time by a test, with nothing but lists, and both must agree.
 
-Later: sales by product, earned revenue and refunds, revenue by instructor and service, pass value outstanding, video minutes, message opens and bookings by campaign.
+Later: earned revenue by month, pass value outstanding, video minutes, message opens and bookings by campaign.

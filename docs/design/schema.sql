@@ -1103,6 +1103,9 @@ CREATE INDEX orders_owed ON orders (studio_id, created_at) WHERE state = 'awaiti
 CREATE INDEX orders_waiting ON orders (expires_at) WHERE state = 'open';
 CREATE INDEX orders_studio ON orders (studio_id, number) WHERE paid_at IS NOT NULL;
 CREATE INDEX order_lines_person ON order_lines (for_person_id);
+-- What reports read of the sales.
+CREATE INDEX orders_sold ON orders (studio_id, paid_at) WHERE paid_at IS NOT NULL;
+CREATE INDEX refunds_made ON refunds (created_at);
 
 CREATE TABLE payouts (
   payout_id TEXT PRIMARY KEY,
@@ -1402,6 +1405,14 @@ CREATE TABLE messages (
 ) STRICT;
 CREATE INDEX messages_person ON messages (person_id, created_at);
 CREATE INDEX messages_provider ON messages (provider_ref) WHERE provider_ref IS NOT NULL;
+
+-- Staff who want the numbers of the reports by email.
+CREATE TABLE report_emails (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  every TEXT NOT NULL CHECK (every IN ('week','month')),
+  studio_id TEXT REFERENCES studios,        -- NULL: all that they may see
+  sent_until TEXT NOT NULL                  -- the last day an email was about
+) STRICT;
 
 CREATE TABLE threads (
   thread_id TEXT PRIMARY KEY,

@@ -436,6 +436,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("attendance_report", ProblemCode::WrongFields),
     ("retention_report", ProblemCode::WrongFields),
     ("report_people", ProblemCode::WrongFields),
+    ("sales_report", ProblemCode::WrongFields),
+    ("report_orders", ProblemCode::WrongFields),
     // Nobody asks from a page of a website here.
     ("start_site_sign_in", ProblemCode::OriginNotListed),
     ("finish_site_sign_in", ProblemCode::OriginNotListed),

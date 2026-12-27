@@ -13,7 +13,7 @@ use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::AttendanceRow;
 
-use super::{Sums, Wanted, add, named, sees_reports};
+use super::{Reader, Sums, Wanted, add, named, sees_reports};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 
 fn sum(counts: AttendanceCounts) -> AttendanceSum {
@@ -67,6 +67,47 @@ impl Ways {
     }
 }
 
+pub(crate) fn report(wanted: &Wanted, repos: &dyn Repos) -> Result<AttendanceReport, Stop> {
+    let before = wanted.before()?;
+    let reports = repos.reports();
+    let rows = reports.attendance(wanted.asked(wanted.days))?;
+    let rows_before = reports.attendance(wanted.asked(before))?;
+    let brought = reports.brought(wanted.asked(wanted.days))?;
+    let ways = Ways::of(&rows);
+    let by_time = ways.time.into_iter();
+    let by_month = ways.month.into_iter();
+    Ok(AttendanceReport {
+        from: wanted.days.from(),
+        until: wanted.days.until(),
+        total: total(&rows),
+        before: AttendanceBefore {
+            from: before.from(),
+            until: before.until(),
+            sum: total(&rows_before),
+        },
+        by_service: of(ways.service, repos)?,
+        by_instructor: of(ways.instructor, repos)?,
+        by_time: by_time
+            .map(|((weekday, time), counts)| AttendanceAt {
+                weekday,
+                time: time.strftime("%H:%M").to_string(),
+                sum: sum(counts),
+            })
+            .collect(),
+        by_month: by_month
+            .map(|(month, counts)| AttendanceInMonth {
+                month: month.strftime("%Y-%m").to_string(),
+                sum: sum(counts),
+            })
+            .collect(),
+        brought: BroughtVisits {
+            visits: brought.visits,
+            no_shows: brought.no_shows,
+            late_cancels: brought.late_cancels,
+        },
+    })
+}
+
 impl Query for GetAttendance {
     type Answer = AttendanceReport;
     const FACTS: Facts = Facts {
@@ -92,44 +133,13 @@ impl Query for GetAttendance {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AttendanceReport, Stop> {
         let (days, needed) = ((self.from, self.until), [Permission::ReportsView]);
-        let wanted = Wanted::read(self.studio_id.as_ref(), days, &needed, repos, ask)?;
-        let before = wanted.before()?;
-        let reports = repos.reports();
-        let rows = reports.attendance(wanted.asked(wanted.days, ask))?;
-        let rows_before = reports.attendance(wanted.asked(before, ask))?;
-        let brought = reports.brought(wanted.asked(wanted.days, ask))?;
-        let ways = Ways::of(&rows);
-        let by_time = ways.time.into_iter();
-        let by_month = ways.month.into_iter();
-        Ok(AttendanceReport {
-            from: wanted.days.from(),
-            until: wanted.days.until(),
-            total: total(&rows),
-            before: AttendanceBefore {
-                from: before.from(),
-                until: before.until(),
-                sum: total(&rows_before),
-            },
-            by_service: of(ways.service, repos)?,
-            by_instructor: of(ways.instructor, repos)?,
-            by_time: by_time
-                .map(|((weekday, time), counts)| AttendanceAt {
-                    weekday,
-                    time: time.strftime("%H:%M").to_string(),
-                    sum: sum(counts),
-                })
-                .collect(),
-            by_month: by_month
-                .map(|(month, counts)| AttendanceInMonth {
-                    month: month.strftime("%Y-%m").to_string(),
-                    sum: sum(counts),
-                })
-                .collect(),
-            brought: BroughtVisits {
-                visits: brought.visits,
-                no_shows: brought.no_shows,
-                late_cancels: brought.late_cancels,
-            },
-        })
+        let wanted = Wanted::read(
+            self.studio_id.as_ref(),
+            days,
+            &needed,
+            repos,
+            Reader::of(ask),
+        )?;
+        report(&wanted, repos)
     }
 }

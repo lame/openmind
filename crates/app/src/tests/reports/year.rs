@@ -11,8 +11,10 @@ use openmind_ports::database::SqlValue;
 use super::*;
 
 mod packs;
+mod takings;
 
-use packs::{Pack, made_up_packs, write_packs};
+use packs::{Pack, made_up_packs, worth, write_packs};
+use takings::{Sale, check_sales, made_up_sales, write_sales};
 
 /// Written down, 33 is "11".
 const STUDIOS: [u8; 2] = [1, 33];
@@ -171,6 +173,7 @@ struct Year {
     old: Vec<Old>,
     members: Vec<Member>,
     packs: Vec<Pack>,
+    sales: Vec<Sale>,
 }
 
 fn is_off(held: Held) -> bool {
@@ -245,8 +248,10 @@ fn made_up() -> Year {
             })
             .collect(),
         packs: Vec::new(),
+        sales: Vec::new(),
     };
     year.packs = made_up_packs(dice, &year.lessons);
+    year.sales = made_up_sales(dice);
     year
 }
 
@@ -391,7 +396,8 @@ impl Year {
                 write_lesson(tx, number, lesson)?;
             }
             write_rest(tx, self)?;
-            write_packs(tx, self)
+            write_packs(tx, self)?;
+            write_sales(tx, self)
         });
         written.unwrap();
         office.now = "2028-01-05T17:00:00Z".parse().unwrap();
@@ -613,6 +619,7 @@ fn the_reports_match_a_count_by_hand() {
         for studios in [&STUDIOS[..], &STUDIOS[..1], &STUDIOS[1..]] {
             check_attendance(&year, &office, studios, days);
             check_retention(&year, &office, studios, days);
+            check_sales(&year, &office, studios, days);
         }
     }
 }

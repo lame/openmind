@@ -21,7 +21,7 @@ pub struct Pack {
     /// Without a number, as many as they like.
     visits: Option<usize>,
     /// The lesson, by its number, and the place of the booking in it.
-    used: Vec<(usize, usize)>,
+    pub used: Vec<(usize, usize)>,
     /// The day staff took off all that was left.
     emptied: Option<Date>,
 }
@@ -86,7 +86,7 @@ pub fn made_up_packs(dice: &mut Dice, lessons: &[Lesson]) -> Vec<Pack> {
     packs.collect()
 }
 
-const USE: &str = "INSERT INTO entitlement_uses VALUES (?, ?, ?, ?, ?, 0, 0, NULL, ?)";
+const USE: &str = "INSERT INTO entitlement_uses VALUES (?, ?, ?, ?, ?, 0, ?, NULL, ?)";
 
 fn write_pack(tx: &impl Sql, number: u64, pack: &Pack) -> Result<(), DbFault> {
     let pass: Id<Pass> = numbered(number);
@@ -126,11 +126,17 @@ fn write_pack(tx: &impl Sql, number: u64, pack: &Pack) -> Result<(), DbFault> {
             text(booking.as_str()),
             1_i64.into(),
             text("booking"),
+            worth(number).into(),
             0_i64.into(),
         ];
         tx.run(USE, &given)?;
     }
     empty(tx, number, pack)
+}
+
+/// Of each visit with this pack.
+pub fn worth(number: u64) -> i64 {
+    i64::try_from(number % 40).unwrap().saturating_mul(25)
 }
 
 fn use_id(number: u64, nth: u64) -> String {
@@ -152,6 +158,7 @@ fn empty(tx: &impl Sql, number: u64, pack: &Pack) -> Result<(), DbFault> {
             None::<&str>.into(),
             i64::try_from(left).unwrap().into(),
             text("adjustment"),
+            0_i64.into(),
             evening.into(),
         ];
         tx.run(USE, &given)?;

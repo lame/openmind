@@ -92,11 +92,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     again(pay_due(repos, ask, PAID_AT_ONCE).map_err(fault)?, ask)
                 }
                 JobName::EndPasses => end_passes(repos, ask)?,
-                JobName::ForgetArrivals => {
-                    results::forget_old(repos, ask.now)?;
-                    in_box::forget_old(repos, ask)?;
-                    after(ask.now, DAY)
-                }
+                JobName::ForgetArrivals => forget_arrivals(repos, ask)?,
                 JobName::RewardFriends => again(
                     referrals::reward(REWARDED_AT_ONCE, repos, ask).map_err(fault)?,
                     ask,
@@ -108,6 +104,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::SeekSubstitutes => substitutes::seek(repos, ask).map_err(fault)?,
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
+                JobName::PlanNumbers => plan_numbers(repos, ask)?,
                 JobName::ReadBalances => {
                     read_all(repos, ask)?;
                     after(ask.now, QUARTER)
@@ -133,6 +130,17 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
         repos.jobs().failed(job.name, &fault.to_string(), next)?;
         Ok(Ending::Keep)
     })
+}
+
+fn forget_arrivals(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    results::forget_old(repos, ask.now)?;
+    in_box::forget_old(repos, ask)?;
+    Ok(after(ask.now, DAY))
+}
+
+fn plan_numbers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    crate::reports::email::plan(repos, ask)?;
+    Ok(after(ask.now, HOUR))
 }
 
 /// Soon if there is more to do.

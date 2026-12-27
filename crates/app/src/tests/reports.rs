@@ -1,5 +1,6 @@
 //! Reports, over the real SQL. A made-up year is counted a second time in plain Rust.
 
+mod email;
 mod year;
 
 use openmind_contract::bookings::{BookForClient, BookingMade, CheckIn, MarkNoShow};
