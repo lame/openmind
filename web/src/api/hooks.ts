@@ -43,6 +43,19 @@ export function useReadIf<Path extends ReadPath>(
   return useKept([path, ...input], () => api.read(path, ...input), isWanted);
 }
 
+/** Reads something before the screen that shows it is there, so that it need not wait for it. */
+export async function readEarly<Path extends ReadPath>(
+  { api, queries }: { readonly api: Api; readonly queries: QueryClient },
+  path: Path,
+  ...input: ReadInput<Path>
+): Promise<Outcome<ReadAnswer<Path>>> {
+  return queries.query({
+    queryKey: [path, ...input],
+    structuralSharing: false,
+    queryFn: () => api.read(path, ...input),
+  });
+}
+
 /** What was read before someone came in or went out. */
 const fromBefore = new WeakSet<object>();
 

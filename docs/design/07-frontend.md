@@ -119,7 +119,15 @@ What every screen gets from the shared parts, so none has to do it itself:
 
 ## Speed targets
 
-Measured in CI on a slowed-down phone profile: first schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
+First schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
+
+What keeps the first load light:
+
+- **Texts are loaded in one language, and those of the staff apart.** `i18n/client.ts` has what everyone reads, and `i18n/staff.ts` what only the staff do. A new page puts its texts in one of them. `useMessages()` stays the same: it waits where a text is not there yet. `web/one-language.ts` leaves the other language out when the app is built.
+- **What each page asks for first is asked for with the program** (`web/index.html`), and the week of the start page before its screen is there (`app/read-early.ts`).
+- **`tools/gates/page-weight.test.ts`** builds the app and fails when the first load of the app or of the payment box is over 150 KB with Brotli.
+
+Result of 2026-12-26 in Chromium with the processor four times slower, 1.6 Mbps and 150 ms of delay: the week is there after 1.7 s (2.5 s before), and 187 KB are loaded in place of 286 KB. A real phone was not tried.
 
 `npm run load -- 600` tries the API's part of it: 200 requests a second for ten minutes, 85% of them reads, on a made-up studio with 100,000 people (223 MB). A backup and its trial restore run in the middle of it. Result of 2026-12-26, in milliseconds:
 

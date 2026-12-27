@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { oneLanguage } from './one-language.ts';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [oneLanguage(), react()],
   build: {
     target: 'es2022',
     sourcemap: true,

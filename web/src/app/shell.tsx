@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRead } from '../api/hooks.ts';
 import { SEES_SALES } from '../parts/rights.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
@@ -68,13 +68,10 @@ function ToWork() {
   );
 }
 
-/** Where this person may go. */
-function Menu() {
+/** Where only the staff may go. Its words come with their screens, and nobody else loads them. */
+function StaffMenu() {
   const messages = useMessages();
   const me = useMe();
-  const { pathname, href } = useLocation();
-  // Where one arrives by itself, or already is.
-  const isHere = ['/', '/sign-in', '/sign-in/return'].includes(pathname);
   return (
     <>
       {can(me, 'schedule.view') && (
@@ -89,7 +86,23 @@ function Menu() {
       <ToSales />
       <ToWork />
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
-      {me != null && <ToDecide />}
+    </>
+  );
+}
+
+/** Where this person may go. */
+function Menu() {
+  const messages = useMessages();
+  const me = useMe();
+  const { pathname, href } = useLocation();
+  // Where one arrives by itself, or already is.
+  const isHere = ['/', '/sign-in', '/sign-in/return'].includes(pathname);
+  return (
+    <>
+      <Suspense fallback={null}>
+        {(me?.permissions.length ?? 0) > 0 && <StaffMenu />}
+        {me != null && <ToDecide />}
+      </Suspense>
       {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       <Link to="/prices">{messages.shopPage.title}</Link>
       {me === null && (
@@ -151,7 +164,9 @@ export function Shell() {
               </>
             )}
             {isOld && <p role="status">{messages.outOfDate}</p>}
-            <Outlet />
+            <Suspense fallback={<p role="status">{messages.loading}</p>}>
+              <Outlet />
+            </Suspense>
           </AskAgain>
         </AroundPagesProvider>
       </WordsProvider>

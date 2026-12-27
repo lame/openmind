@@ -13,7 +13,6 @@ import {
 import { useState } from 'react';
 import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
-import { AccountPage } from '../features/account/account-page.tsx';
 import { readBoardPlace } from '../features/board/place.ts';
 import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
@@ -26,7 +25,6 @@ import type { BooksPlace } from '../features/books/books-page.tsx';
 import type { SalesPlace } from '../features/sales/sales-page.tsx';
 import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { inAddress, placeIn } from '../features/settings/variable-place.ts';
-import { SetUpPage } from '../features/set-up/set-up-page.tsx';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
@@ -769,12 +767,13 @@ const stop = createRoute({
   },
 });
 
+const SetUp = lazyRouteComponent(() => import('../features/set-up/set-up-page.tsx'), 'SetUpPage');
 const setUp = createRoute({
   getParentRoute: () => root,
   path: '/set-up',
   component: function SetUpRoute() {
     const navigate = useNavigate();
-    return <SetUpPage onDone={() => void navigate({ to: '/account' })} />;
+    return <SetUp onDone={() => void navigate({ to: '/account' })} />;
   },
 });
 
@@ -868,12 +867,16 @@ const connectionReturn = createRoute({
   },
 });
 
+const Account = lazyRouteComponent(
+  () => import('../features/account/account-page.tsx'),
+  'AccountPage',
+);
 const account = createRoute({
   getParentRoute: () => root,
   path: '/account',
   component: function AccountRoute() {
     const navigate = useNavigate();
-    return <AccountPage onSignedOut={() => void navigate({ to: '/' })} />;
+    return <Account onSignedOut={() => void navigate({ to: '/' })} />;
   },
 });
 

@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { connect } from '../api/client.ts';
 import { ApiProvider } from '../api/context.ts';
-import { LanguageProvider } from '../i18n/context.ts';
-import { type AppLanguage, messagesIn, pickLanguage } from '../i18n/messages.ts';
+import { LanguageProvider, useMessages } from '../i18n/context.ts';
+import { type AppLanguage, pickLanguage } from '../i18n/messages.ts';
 import { WordsProvider } from '../ui/words.ts';
 import type { BoxStripe } from '../platform/box-form.ts';
 import { PayBox } from './box.tsx';
@@ -35,6 +35,10 @@ const withTicket =
     headers.set('Authorization', `Ticket ${ticket}`);
     return send(path, { ...request, headers });
   };
+
+function Worded({ children }: { children: ReactNode }) {
+  return <WordsProvider value={useMessages().words}>{children}</WordsProvider>;
+}
 
 /** The payment box, once the page around it said hello. */
 export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Surroundings) {
@@ -74,17 +78,19 @@ export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Su
     <QueryClientProvider client={queries}>
       <ApiProvider value={api}>
         <LanguageProvider value={spoken}>
-          <WordsProvider value={messagesIn(spoken).words}>
-            <main className={style['box']}>
-              <PayBox
-                page={page}
-                look={look}
-                stripe={stripe}
-                time={now}
-                outside={`${window.location.origin}/pay/box#${ticket}`}
-              />
-            </main>
-          </WordsProvider>
+          <Suspense fallback={null}>
+            <Worded>
+              <main className={style['box']}>
+                <PayBox
+                  page={page}
+                  look={look}
+                  stripe={stripe}
+                  time={now}
+                  outside={`${window.location.origin}/pay/box#${ticket}`}
+                />
+              </main>
+            </Worded>
+          </Suspense>
         </LanguageProvider>
       </ApiProvider>
     </QueryClientProvider>
