@@ -161,10 +161,11 @@ function SiteFields({ site, children }: { site?: AskedSite | undefined; children
   const texts = useMessages().websitesPage;
   return (
     <>
-      <TextField name="name" label={texts.name} hint={texts.nameHint} value={site?.name} />
+      <TextField name="name" required label={texts.name} hint={texts.nameHint} value={site?.name} />
       {children}
       <LongTextField
         name="origins"
+        required
         label={texts.origins}
         hint={texts.originsHint}
         value={site?.origins.join('\n')}

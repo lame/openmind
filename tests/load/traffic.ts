@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Owner } from '../worker/studio.ts';
 import { send } from './instance.ts';
-import { name, PEOPLE_SEEDED, person, STUDIOS_SEEDED, studio } from './seed.ts';
+import { name, PEOPLE_SEEDED, person, SESSIONS_SEEDED, STUDIOS_SEEDED, studio } from './seed.ts';
 
 /** A small random generator, so that each run asks the same. */
 export function chance(seed: number): (below: number) => number {
@@ -40,8 +40,10 @@ const week = (today: string, below: Below): string => {
 
 const someone = (below: Below): string => person(below(PEOPLE_SEEDED));
 
+type Mix = readonly (readonly [number, (below: Below, today: string, tag: string) => Ask])[];
+
 /** What people do at a busy hour, each with its share of a hundred. */
-const MIX: readonly (readonly [number, (below: Below, today: string, tag: string) => Ask])[] = [
+const MIX: Mix = [
   [
     35,
     (below, today) => ({
@@ -122,9 +124,31 @@ const MIX: readonly (readonly [number, (below: Below, today: string, tag: string
   ],
 ];
 
-function choose(below: Below, today: string, tag: string): Ask {
+/** Instead of some of the public weeks. Whoever is booked pays at the desk. */
+const BOOKED = 10;
+const BOOKING: Mix = [
+  [
+    BOOKED,
+    (below) => {
+      const session = below(SESSIONS_SEEDED);
+      return {
+        kind: 'book a place',
+        path: '/api/v1/desk/book',
+        input: {
+          studio_id: studio(session % STUDIOS_SEEDED),
+          session_id: `ses_${String(session + 1).padStart(26, '0')}`,
+          person_id: someone(below),
+          when_full: 'add_place',
+        },
+      };
+    },
+  ],
+  ...MIX.map(([share, make], place) => [place === 0 ? share - BOOKED : share, make] as const),
+];
+
+function choose(mix: Mix, below: Below, today: string, tag: string): Ask {
   let left = below(100);
-  for (const [share, make] of MIX) {
+  for (const [share, make] of mix) {
     left -= share;
     if (left < 0) {
       return make(below, today, tag);
@@ -150,21 +174,28 @@ export interface Plan {
   readonly seconds: number;
   readonly today: string;
   readonly tag: string;
+  /** Whether people are booked too. */
+  readonly books?: boolean;
+  /** Ends it before `seconds` are over. */
+  readonly isOver?: () => boolean;
 }
 
 /** Sends at a steady pace, whether or not the answers keep up. A late start counts as waiting. */
-export async function run(owner: Owner, { rate, seconds, today, tag }: Plan): Promise<Took[]> {
+export async function run(
+  owner: Owner,
+  { rate, seconds, today, tag, books = false, isOver = () => false }: Plan,
+): Promise<Took[]> {
   const below = chance(7);
   const took: Took[] = [];
   const waiting: Promise<void>[] = [];
   const start = performance.now();
-  for (let number = 0; number < rate * seconds; number += 1) {
+  for (let number = 0; number < rate * seconds && !isOver(); number += 1) {
     const at = (number * 1_000) / rate;
     const early = at - (performance.now() - start);
     if (early > 1) {
       await sleep(early);
     }
-    const wanted = choose(below, today, tag);
+    const wanted = choose(books ? BOOKING : MIX, below, today, tag);
     const one = ask(wanted, owner, `load-test-press-${String(number)}`).then(({ status }) => {
       const ms = performance.now() - start - at;
       took.push({ kind: wanted.kind, isWrite: wanted.input !== undefined, at, ms, status });

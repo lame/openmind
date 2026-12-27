@@ -365,6 +365,22 @@ fn the_banks_check_of_a_saved_card_opens_only_for_the_box_with_the_code() {
 }
 
 #[test]
+fn a_card_that_is_removed_during_the_banks_check_leaves_nothing_open() {
+    let mut frame = open(&on_sale(10_000));
+    let card_id = frame.opens();
+    let paid = frame.paid();
+    frame.shop.till.stripe.turns("pm_careful");
+    let asked = frame.tries_saved(&card_id);
+    assert!(matches!(asked, BoxNow::BankCheck { .. }), "{asked:?}");
+    let gone = RemoveMyCard { card_id };
+    assert!(frame.shop.till.act(BO, &gone).is_ok());
+    frame.shop.till.stripe.bank_checks("pi_001", true);
+    frame.shop.waits(minutes(5));
+    assert_eq!((frame.paid(), frame.shop.till.stripe.open()), (paid, 0));
+    assert_eq!(frame.now(), REFUSED);
+}
+
+#[test]
 fn a_refused_saved_card_needs_no_new_code() {
     let mut frame = open(&on_sale(10_000));
     let card = frame.opens();

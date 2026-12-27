@@ -26,7 +26,7 @@ pre-commit:
       run: npx --no-install vitest run --project unit --project web
     - name: borders web
       glob: "**/*.{ts,tsx,js,json}"
-      run: npx --no-install depcruise --config .dependency-cruiser.js web/src packages/sdk/src
+      run: npx --no-install depcruise --config .dependency-cruiser.js web/src packages/cli/src packages/sdk/src
     # One after the other, because cargo locks its target folder.
     - name: rust
       group:

@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use futures_util::stream;
 use openmind_app::action::Ask;
+use openmind_app::imports::files as imports;
 use openmind_app::marketing::{clips, feeds, media, small};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::media::asked_bytes;
@@ -27,6 +28,7 @@ pub fn is_about_bytes(path: &str) -> bool {
         small::ADDRESS,
         feeds::PICTURE_ADDRESS,
         clips::PART_ADDRESS,
+        imports::PART_ADDRESS,
         clips::FINISH_ADDRESS,
     ]
     .contains(&path)
@@ -77,6 +79,10 @@ pub async fn answer(
     respond(match path.as_str() {
         clips::PART_ADDRESS => {
             clips::take_part(kept, ask, (&upload_id, &said("number")), bytes).await
+        }
+        imports::PART_ADDRESS => {
+            let which = (&*said("file_id"), &*said("number"));
+            imports::take_part(kept, ask, which, bytes).await
         }
         clips::FINISH_ADDRESS => clips::finish(kept, ask, &upload_id).await,
         small::ADDRESS => small::upload(kept, ask, &said("media_id"), &bytes).await,

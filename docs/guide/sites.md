@@ -45,7 +45,8 @@ They are booked with single calls. Each option of `read('/api/v1/appointments/op
 |---|---|
 | `way` is `at_once` | Show the times of `read('/api/v1/appointments/times', …)`, and book one with `act('/api/v1/appointments/book', …)` |
 | `way` is `ask_first` | Let them ask, with `act('/api/v1/appointments/requests/create', …)`. The studio answers, and `read('/api/v1/me/requests')` shows it |
-| Booking answers `no_usable_pass` | It has to be paid first. Sell a product whose `coverage` names this option, its service or a tag of it, with a flow for `products`, and then book |
+| Booking answers with the `state` `held` | It is paid now, all of it or a deposit, and the time is kept until `kept_until`. Call `act('/api/v1/checkout/start', …)` with this `booking_id` and no lines, and show the payment box for it. Paying books the time |
+| Booking answers `no_usable_pass` | Only a pass pays for it. Sell a product whose `coverage` names this option, its service or a tag of it, with a flow for `products`, and then book |
 
 ## Everything else
 

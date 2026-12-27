@@ -2,10 +2,14 @@
 //! change that needs it, and carried out afterwards. So a crash loses neither.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_core::id::{
-    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, Id,
-    Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost, StoredFile,
+    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, FlagTest,
+    Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost, StoredFile,
+    Substitution,
 };
+use openmind_core::linked::AppProvider;
+use openmind_core::texting::TextKind;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -47,6 +51,11 @@ pub enum Effect {
         post: Id<SocialPost>,
         at: Timestamp,
     },
+    /// Tells someone who answers for a flag what a test did to it by itself.
+    TellOfFlag {
+        test: Id<FlagTest>,
+        person: Id<Person>,
+    },
     /// Sends the next few emails of an approved campaign.
     SendCampaign {
         campaign: Id<Campaign>,
@@ -70,6 +79,18 @@ pub enum Effect {
         /// Of the answer. Empty for a request that waits for one, however it changed since then.
         version: Option<u32>,
     },
+    /// Tells someone how it stands with a substitute for a class, if it is still so.
+    TellOfSubstitute {
+        person: Id<Person>,
+        substitution: Id<Substitution>,
+        news: SubstituteNews,
+    },
+    /// Sends a text beside an email, if they still want them and it is still so.
+    SendText {
+        person: Id<Person>,
+        merchant: Id<Merchant>,
+        about: TextAbout,
+    },
     /// Sends the buyer the receipt of an order, or tells them of money that went back.
     SendReceipt {
         order: Id<Order>,
@@ -80,6 +101,11 @@ pub enum Effect {
         order: Id<Order>,
         /// 0 for the bill itself.
         nth: u8,
+    },
+    /// Sends someone the numbers of their last week or month, up to this day.
+    SendNumbers {
+        person: Id<Person>,
+        until: Date,
     },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
@@ -99,6 +125,14 @@ pub enum Effect {
     },
     /// Asks the provider what came into the balance of an account, and what left it.
     ReadBalance(Id<Connection>),
+    /// Brings what a connected app holds closer to what the studio has here, some of it at a time.
+    CatchUpApp(Id<Connection>),
+    /// Gives back what an account at a provider allowed us. The key stays with the connection until
+    /// then, and nowhere else.
+    GiveBackAccess {
+        connection: Id<Connection>,
+        provider: AppProvider,
+    },
     /// Asks the provider to forget a card.
     RemoveCard(Id<PaymentMethod>),
     /// Starts the build of a website, because something changed that it shows.
@@ -108,6 +142,46 @@ pub enum Effect {
         refund: Id<Refund>,
         asked: Option<u32>,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "what", rename_all = "snake_case")]
+pub enum TextAbout {
+    /// That they get texts from now on, and how to end them.
+    Welcome {
+        /// When they said yes. A later yes brings one of its own.
+        since: Timestamp,
+    },
+    Visit {
+        booking: Id<Booking>,
+        news: TextKind,
+        starts_at: Timestamp,
+        /// How many other pieces of news are in the same email.
+        more: usize,
+    },
+    /// Whether they can give a class for someone else.
+    Substitute {
+        substitution: Id<Substitution>,
+        version: u32,
+    },
+}
+
+/// What someone hears about a class that needs someone else.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubstituteNews {
+    /// Whether they can give it.
+    Asked,
+    /// For managers: someone said yes, and waits for them.
+    Waiting,
+    /// For managers: nobody has said yes, and it is not long until then.
+    NobodyYet,
+    /// They give it now.
+    Yours,
+    /// Someone else gives the class that was theirs, or for which they asked.
+    Found,
+    /// They said yes, and are not needed after all.
+    NotNeeded,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,12 +233,16 @@ impl Effect {
             Self::GiveUpClip(_) => "GiveUpClip",
             Self::ForgetVisitors(_) => "ForgetVisitors",
             Self::RemindToPost { .. } => "RemindToPost",
+            Self::TellOfFlag { .. } => "TellOfFlag",
             Self::SendCampaign { .. } => "SendCampaign",
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
+            Self::TellOfSubstitute { .. } => "TellOfSubstitute",
+            Self::SendText { .. } => "SendText",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",
+            Self::SendNumbers { .. } => "SendNumbers",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
@@ -172,6 +250,8 @@ impl Effect {
             Self::ReadCards { .. } => "ReadCards",
             Self::RemoveCard(_) => "RemoveCard",
             Self::RebuildSite(_) => "RebuildSite",
+            Self::CatchUpApp(_) => "CatchUpApp",
+            Self::GiveBackAccess { .. } => "GiveBackAccess",
         }
     }
 }
@@ -214,18 +294,34 @@ pub enum EffectResult {
     Dropped,
 }
 
+/// What starts the lane of each connected app, and of each website of the studio's own.
+pub const APP_LANE: &str = "connection:";
+
+/// What belongs to others can be slow, and nothing else may wait for them. So each kind has a runner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lanes {
+    Apps,
+    AllOthers,
+}
+
 pub trait EffectRepo {
     fn add(&self, effect: &NewEffect, at: Timestamp) -> Result<(), DbFault>;
-    /// Takes effects that are due, each for no longer than until `lease_until`.
+    /// Takes so many effects of these lanes that are due, each for no longer than until
+    /// `lease_until`.
     fn claim_due(
         &self,
         now: Timestamp,
         lease_until: Timestamp,
         at_most: u8,
+        lanes: Lanes,
     ) -> Result<Vec<ClaimedEffect>, DbFault>;
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
     /// Whether one with this key is being done, or was. A new one with the key would be left out.
     fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;
+    /// Whether something in this lane is still to be done.
+    fn is_busy(&self, lane: &str) -> Result<bool, DbFault>;
+    /// What waits in this lane after a try that failed waits no longer.
+    fn hurry_lane(&self, lane: &str, now: Timestamp) -> Result<(), DbFault>;
     /// When the next one is due.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
 }

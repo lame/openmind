@@ -161,6 +161,7 @@ pub fn told(pass: NamedPass, today: Date) -> PassInfo {
     PassInfo {
         state: state_shown(&pass.facts, today),
         of_membership: pass.facts.source == PassSource::Membership,
+        followed: pass.followed,
         pass_id: pass.facts.id,
         name: pass.name,
         left: match pass.facts.left {

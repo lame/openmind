@@ -61,7 +61,13 @@ pub enum FlagStep {
         #[serde(default)]
         rule_id: Option<String>,
     },
-    /// Everything at once, such as what it was before or what it is in the other environment.
+    /// Lets a gradual change that was held go on from the share it has.
+    GoOn {
+        #[serde(default)]
+        rule_id: Option<String>,
+    },
+    /// Everything at once, such as what it was before or what it is in the other environment. A
+    /// gradual change that does not run here now begins anew.
     Replace {
         setting: Box<Setting>,
     },
@@ -86,13 +92,18 @@ fn change(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result<(), N
         FlagStep::TurnOn => setting.is_on = true,
         FlagStep::TurnOff => setting.is_on = false,
         FlagStep::SetOff { variation } => setting.off = variation,
-        FlagStep::SetOtherwise { serve } => setting.otherwise = serve,
+        FlagStep::SetOtherwise { serve } => {
+            setting.otherwise = begun(serve, Some(&setting.otherwise), now);
+        }
         FlagStep::SetNeeds { needs } => setting.needs = needs,
         FlagStep::DrawAgain => setting.draw = setting.draw.saturating_add(1),
         FlagStep::Replace { setting: other } => {
             // The draw goes on from here, so what was drawn anew does not come back.
             let draw = setting.draw.max(other.draw);
-            *setting = Setting { draw, ..*other };
+            *setting = Setting {
+                draw,
+                ..replaced(*other, setting, now)
+            };
         }
         FlagStep::Choose { chosen } => {
             unchoose(setting, &chosen.kind, &chosen.key);
@@ -104,7 +115,8 @@ fn change(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result<(), N
         | FlagStep::RemoveRule { .. }
         | FlagStep::MoveRule { .. }
         | FlagStep::GoBack { .. }
-        | FlagStep::Hold { .. }) => return change_rules(setting, step, now),
+        | FlagStep::Hold { .. }
+        | FlagStep::GoOn { .. }) => return change_rules(setting, step, now),
     }
     Ok(())
 }
@@ -117,12 +129,14 @@ fn unchoose(setting: &mut Setting, kind: &str, key: &str) {
 
 fn change_rules(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result<(), NoSuchRule> {
     match step {
-        FlagStep::AddRule { rule, place } => {
+        FlagStep::AddRule { mut rule, place } => {
+            rule.serve = begun(rule.serve, None, now);
             put(setting, rule, place.unwrap_or(usize::MAX));
         }
-        FlagStep::ChangeRule { rule } => {
-            let id = rule.id.clone();
-            *find(setting, &id)? = rule;
+        FlagStep::ChangeRule { mut rule } => {
+            let before = find(setting, &rule.id)?;
+            rule.serve = begun(rule.serve, Some(&before.serve), now);
+            *before = rule;
         }
         FlagStep::RemoveRule { rule_id } => {
             take(setting, &rule_id)?;
@@ -140,6 +154,10 @@ fn change_rules(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result
             let gradual = gradual(serve(setting, rule_id.as_deref())?)?;
             gradual.held_at.get_or_insert(now);
         }
+        FlagStep::GoOn { rule_id } => {
+            let gradual = gradual(serve(setting, rule_id.as_deref())?)?;
+            *gradual = gradual.gone_on(now);
+        }
         FlagStep::TurnOn
         | FlagStep::TurnOff
         | FlagStep::SetOff { .. }
@@ -151,6 +169,39 @@ fn change_rules(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result
         | FlagStep::Unchoose { .. } => {}
     }
     Ok(())
+}
+
+/// A gradual change starts when it is made, at the earliest. One that waited for its hour or for a
+/// second person, or that is brought back from an earlier setting, would otherwise begin in the
+/// middle, or reach everyone at once. One that stands still then does so at its first step.
+///
+/// One that already runs in this place keeps its start. If it is held it stays held, because only
+/// `GoOn` lets it go on: whoever edits its rule may not know why it stands still.
+fn begun(serve: Serve, before: Option<&Serve>, now: Timestamp) -> Serve {
+    let Serve::Gradual(mut gradual) = serve else {
+        return serve;
+    };
+    match before {
+        Some(Serve::Gradual(old)) if old.starts_at == gradual.starts_at => {
+            gradual.held_at = old.held_at.or(gradual.held_at);
+        }
+        Some(_) | None => {
+            gradual.starts_at = gradual.starts_at.max(now);
+            gradual.held_at = gradual.held_at.map(|_| gradual.starts_at);
+        }
+    }
+    Serve::Gradual(gradual)
+}
+
+/// Another setting in the place of this one.
+fn replaced(mut other: Setting, setting: &Setting, now: Timestamp) -> Setting {
+    other.otherwise = begun(other.otherwise, Some(&setting.otherwise), now);
+    for rule in &mut other.rules {
+        let mut there = setting.rules.iter();
+        let before = there.find(|before| before.id == rule.id);
+        rule.serve = begun(rule.serve.clone(), before.map(|before| &before.serve), now);
+    }
+    other
 }
 
 fn find<'a>(setting: &'a mut Setting, id: &str) -> Result<&'a mut Rule, NoSuchRule> {

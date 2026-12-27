@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use openmind_contract::change_sets::{
-    ApplyChanges, ChangeSetInfo, ChangeSetState, ChangeSets, ChangesApplied, GetChangeSet,
-    ListChangeSets, ProposeChanges, ProposedChange, RefuseChanges,
+    ApplyChanges, ChangeSetInfo, ChangeSetState, ChangeSets, ChangesApplied, ChangesPreview,
+    GetChangeSet, ListChangeSets, PreviewChanges, ProposeChanges, ProposedChange, RefuseChanges,
 };
 use openmind_contract::levels::CreateClientLevel;
 use openmind_contract::problem::Param;
@@ -162,6 +162,53 @@ fn a_proposal_shows_what_it_would_do_and_does_nothing() {
     assert_eq!(classes.count("SELECT count(*) AS n FROM sessions"), 0);
     assert_eq!(classes.count("SELECT count(*) AS n FROM services"), 1);
     assert_eq!(classes.count("SELECT count(*) AS n FROM change_sets"), 1);
+}
+
+#[test]
+fn a_dry_run_leaves_nothing_behind() {
+    let classes = Classes::open();
+    let changes = new_class();
+    let tried: ChangesPreview = read(classes.office.act(ANA, &PreviewChanges { changes }));
+    assert!(tried.needs_person);
+    assert!(tried.changes.iter().any(|change| change.sessions > 0));
+    assert_eq!(classes.count("SELECT count(*) AS n FROM change_sets"), 0);
+    assert_eq!(classes.count("SELECT count(*) AS n FROM series"), 0);
+
+    let changes = vec![change("create_tag", json!({ "name": "", "color": "red" }))];
+    let refused = classes.office.act(ANA, &PreviewChanges { changes });
+    assert_eq!(code(refused), Some(ProblemCode::WrongFields));
+    // A client learns nothing about the person that a change names.
+    let about = json!({ "person_id": "per_00000000010000000000000000", "tag_id": "tag_00000000010000000000000000" });
+    let changes = vec![change("tag_person", about)];
+    let refused = classes.office.act(BO, &PreviewChanges { changes });
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+    let none = PreviewChanges { changes: vec![] };
+    assert_eq!(
+        code(classes.office.act(ANA, &none)),
+        Some(ProblemCode::WrongFields)
+    );
+}
+
+#[test]
+fn a_dry_run_of_an_assistant_needs_the_same_right_as_the_change() {
+    let classes = Classes::open();
+    let assistant = classes.assistant();
+    let dry_run = |action: &str, input: Value| {
+        assistant.call(
+            "run_action",
+            &json!({
+                "name": "preview_changes",
+                "input": { "changes": [{ "action": action, "input": input }] },
+                "idempotency_key": action,
+            }),
+        )
+    };
+    let (tried, failed) = dry_run("create_client_level", json!({ "name": "Gold" }));
+    assert_eq!((failed, &tried["code"]), (true, &json!("not_allowed")));
+    let changes = new_class().remove(0);
+    let (tried, failed) = dry_run("create_service", Value::Object(changes.input));
+    assert!(!failed, "{tried}");
+    assert_eq!(tried["answer"]["changes"][0]["action"], "create_service");
 }
 
 #[test]
@@ -360,11 +407,14 @@ fn an_assistant_finds_an_action_and_reads_how_to_use_it() {
     let (all, _) = assistant.call("find_actions", &json!({}));
     let all = all["actions"].as_array().unwrap();
     assert!(all.iter().all(|action| action["name"] != "change_company"));
+    let series = all.iter().find(|action| action["name"] == "create_series");
+    assert_eq!(series.unwrap()["topic"], "series");
     let (action, _) = assistant.call("describe_action", &json!({ "name": "create_series" }));
     let nothing = Map::new();
     let properties = action["input_schema"]["properties"].as_object();
     assert!(properties.unwrap_or(&nothing).contains_key("repeats"));
     assert_eq!(action["example"]["repeats"]["every_weeks"], json!(1));
+    assert_eq!(action["scope"], "edit_schedule");
     let (none, failed) = assistant.call("describe_action", &json!({ "name": "set_up" }));
     assert_eq!((failed, &none["code"]), (true, &json!("not_found")));
 }

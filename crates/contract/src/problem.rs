@@ -115,6 +115,8 @@ pub enum ProblemCode {
     /// Someone else took that time, or it is not free. `closest` has up to three that are, with a
     /// space between them.
     TimeTaken,
+    /// Someone else has said yes to this class already.
+    SomeoneSaidYes,
     /// This time can only be asked for.
     AskFirst,
     /// It is cancelled or over.
@@ -141,6 +143,8 @@ pub enum ProblemCode {
     NeedsSecondPerson,
     /// The studio takes no cards here at the moment.
     NoCards,
+    /// The card reader still asks for another card.
+    ReaderAtWork,
     /// No email service that takes marketing is connected here.
     NoMarketingEmail,
     /// A marketing email has to name the studio's postal address, and it has none yet.
@@ -163,6 +167,8 @@ pub enum ProblemCode {
     UnknownGiftCard,
     /// The gift card was used or paid back, or nobody used it in time.
     GiftCardOver,
+    /// The studios have different currencies, so their amounts have no sum. Ask about one of them.
+    TwoCurrencies,
     /// A colleague who may has to look at it first.
     NeedsReview,
     /// The set-up was done before, so it is closed for good.
@@ -172,6 +178,10 @@ pub enum ProblemCode {
     Unavailable,
     /// Another service that this needs did not answer as it should.
     ServiceUnavailable,
+    /// The person said yes, but took out the rights that the app needs.
+    RightsNotGiven,
+    /// No app is registered with that provider for this instance.
+    AppNotRegistered,
 }
 
 impl ProblemCode {
@@ -194,6 +204,7 @@ impl ProblemCode {
             Self::KeyUsedBefore
             | Self::ChangedMeanwhile
             | Self::TimeTaken
+            | Self::SomeoneSaidYes
             | Self::AskFirst
             | Self::AlreadySetUp
             | Self::ShownOnce
@@ -215,6 +226,7 @@ impl ProblemCode {
             | Self::NotLive
             | Self::NeedsSecondPerson
             | Self::NoCards
+            | Self::ReaderAtWork
             | Self::NoMarketingEmail
             | Self::NoPostalAddress
             | Self::TheirOwnNo
@@ -224,6 +236,9 @@ impl ProblemCode {
             | Self::CodeGivesNothing
             | Self::DiscountNotForThis
             | Self::GiftCardOver
+            | Self::RightsNotGiven
+            | Self::AppNotRegistered
+            | Self::TwoCurrencies
             | Self::AlreadyThere => 409,
             Self::WrongFields
             | Self::DoesNotFit

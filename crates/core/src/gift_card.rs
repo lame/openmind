@@ -7,6 +7,7 @@ use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::id::{Id, Merchant};
 use crate::secret::Secret;
 use crate::totp::base32;
 
@@ -92,11 +93,36 @@ impl FromStr for GiftCode {
     }
 }
 
+/// The code of a card that another system sold, as it is kept. Such a code may be short enough to
+/// guess, so it is good only at the desk of the merchant who owes for it.
+pub fn code_from_elsewhere(merchant: &Id<Merchant>, typed: &str) -> Secret {
+    let letters = typed.chars().filter(char::is_ascii_alphanumeric);
+    let letters: String = letters.map(|one| one.to_ascii_uppercase()).collect();
+    Secret::new(format!("{merchant}:{letters}"))
+}
+
+/// A code as it stands on the card, also of one from elsewhere.
+pub fn on_the_card(code: &str) -> &str {
+    code.rsplit_once(':').map_or(code, |(_, typed)| typed)
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
 
     use super::*;
+
+    #[test]
+    fn a_code_from_elsewhere_is_good_for_one_merchant() {
+        let code = |merchant, typed| {
+            let code = code_from_elsewhere(&Id::example(merchant), typed);
+            code.reveal().to_owned()
+        };
+        assert_eq!(code(1, "ab-12"), code(1, " AB 12 "));
+        assert_ne!(code(1, "ab-12"), code(2, "ab-12"));
+        // A code of ours never looks like it.
+        assert!(code(1, "ab-12").contains(':'));
+    }
 
     #[test]
     fn a_code_reads_however_it_is_typed() {

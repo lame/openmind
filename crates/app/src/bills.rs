@@ -9,7 +9,7 @@ use openmind_contract::sales::{Bill, Bills, LetBillGo, ListMyBills};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::appointment::PaidWhen;
 use openmind_core::books::{EntryKind, Sale, SoldAs, SourceKind, sale};
-use openmind_core::id::{Booking, Id, Order, Pass, Person, Product};
+use openmind_core::id::{Booking, Id, Merchant, Order, Pass, Person, Product};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
@@ -26,6 +26,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::booking::Place;
 use crate::booking::desk::is_paid;
 use crate::books::{Happened, call_off, keeper, sums, write};
+use crate::checkout::off_the_reader;
 use crate::deposits::come_back;
 use crate::passes::worth::{bring_up_to_date, earliest_today};
 use crate::passes::{give_back, right_of, take};
@@ -49,7 +50,7 @@ fn days_to_pay(option: &OptionRow) -> Option<u16> {
 }
 
 /// Some instructors have a price of their own.
-fn product_of<'a>(option: &'a OptionRow, place: &Place) -> &'a Id<Product> {
+pub fn product_of<'a>(option: &'a OptionRow, place: &Place) -> &'a Id<Product> {
     let instructor = place.session.staging.instructor.as_ref();
     let mut staff = option.staff.iter();
     let own = staff.find(|one| Some(&one.person_id) == instructor);
@@ -58,7 +59,7 @@ fn product_of<'a>(option: &'a OptionRow, place: &Place) -> &'a Id<Product> {
 }
 
 /// Whoever pays for this person, or else they themselves.
-fn payer(person: &Id<Person>, repos: &dyn Repos) -> Result<Id<Person>, DbFault> {
+pub fn payer(person: &Id<Person>, repos: &dyn Repos) -> Result<Id<Person>, DbFault> {
     for one in repos.directory().guardians(person)? {
         if one.can_pay && is_here(&one.guardian, repos)? {
             return Ok(one.guardian);
@@ -67,7 +68,13 @@ fn payer(person: &Id<Person>, repos: &dyn Repos) -> Result<Id<Person>, DbFault> 
     Ok(person.clone())
 }
 
-fn seller_of(
+pub fn merchant_of(id: &Id<Merchant>, repos: &dyn Repos) -> Result<MerchantRow, Stop> {
+    let mut merchants = repos.books().merchants()?.into_iter();
+    let row = merchants.find(|one| one.id == *id);
+    row.ok_or_else(|| ProblemCode::NotFound.into())
+}
+
+pub fn seller_of(
     place: &Place,
     repos: &dyn Repos,
 ) -> Result<Option<(MerchantRow, KeepsBooks)>, DbFault> {
@@ -159,6 +166,8 @@ pub fn make(
         price: due.price,
         pay_by: Some(last_day(place, due.tell_at, due.days)),
     };
+    // Nobody pays for it in a form any more that was open before.
+    repos.bookings().untie(&row.id)?;
     let (order, line) = order_of(&owed, &seller, repos, ask)?;
     repos.orders().add(&order, std::slice::from_ref(&line))?;
     repos.orders().tie(&order.id, &row.id, due.part)?;
@@ -175,7 +184,7 @@ fn last_day(place: &Place, from: Timestamp, days: u16) -> Date {
 }
 
 /// It is owed from now on. Answers what it is worth without tax.
-fn note_sale(
+pub fn note_sale(
     order: &OrderRow,
     books: &KeepsBooks,
     repos: &dyn Repos,
@@ -202,7 +211,7 @@ fn sale_of<'a>(order: &'a OrderRow, books: &'a KeepsBooks, ask: &Ask<'_>) -> Hap
 }
 
 /// Gives the pass of the bill, which the visit takes.
-fn use_up(
+pub fn use_up(
     (line, value): (&OrderLineRow, Cents),
     (row, option): (&BookingRow, &OptionRow),
     order: &OrderRow,
@@ -242,8 +251,11 @@ fn use_up(
 /// Nobody has to pay it any more, so it is no income, and the visit is as if nothing paid for it.
 pub fn let_go(mut order: OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     moves(&mut order, OrderEvent::GivenUp, repos)?;
+    off_the_reader(&order.id, repos, ask)?;
     let visit = repos.orders().visit_of(&order.id)?;
-    if let Some(visit) = visit.filter(|visit| visit.part != BookingPart::Rest) {
+    if let Some(visit) =
+        visit.filter(|visit| !matches!(visit.part, BookingPart::Rest | BookingPart::Fee))
+    {
         give_back(&visit.booking, repos, ask)?;
     }
     for line in repos.orders().lines(&order.id)? {
@@ -280,7 +292,12 @@ pub fn came_back(
     come_back(booking, repos, ask)
 }
 
-/// The open bill of a private session.
+/// Whether it is a bill that nobody paid yet.
+pub fn is_open_bill(order: &OrderRow) -> bool {
+    order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment
+}
+
+/// The open bill of a private session, or of a fee.
 fn open_bill(id: &Id<Order>, repos: &dyn Repos) -> Result<OrderRow, Stop> {
     let order = repos.orders().get(id)?;
     let order = order.filter(|order| order.through == SoldThrough::Billing);
@@ -300,7 +317,7 @@ impl Command for LetBillGo {
         name: "let_bill_go",
         path: "/api/v1/desk/bill/let-go",
         title: "Let go of a bill",
-        description: "Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.",
+        description: "Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -331,7 +348,7 @@ impl Query for ListMyBills {
         name: "list_my_bills",
         path: "/api/v1/me/bills",
         title: "My open bills",
-        description: "What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
+        description: "What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
         from: CalledFrom::StudioSites,
         scope: None,
     };

@@ -30,6 +30,7 @@ pub enum Next {
 }
 
 impl ProblemCode {
+    #[expect(clippy::too_many_lines, reason = "a list with one line for each code")]
     pub fn next(self) -> Next {
         match self {
             Self::NeedsSignIn | Self::CodeOver => Next::SignIn,
@@ -89,7 +90,12 @@ impl ProblemCode {
             | Self::TheirOwnNo
             | Self::NeedsReview
             | Self::AlreadySetUp
-            | Self::NotSetUp => Next::GiveUp,
+            | Self::NotSetUp
+            | Self::SomeoneSaidYes
+            | Self::ReaderAtWork
+            | Self::RightsNotGiven
+            | Self::AppNotRegistered
+            | Self::TwoCurrencies => Next::GiveUp,
         }
     }
 }

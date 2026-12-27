@@ -20,6 +20,7 @@ use super::in_box;
 use crate::action::{Ask, Stop};
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::check_order;
+use crate::due::keep_again;
 use crate::memberships::charge;
 use crate::sales::{check_people, complete, moves, source, take_one};
 use crate::saved_cards::{plan_to_read, use_for_memberships};
@@ -56,28 +57,37 @@ pub fn hear(
     if is_untried(&row, seen) {
         return Ok(());
     }
-    if is_declined_here(&row, seen) {
-        return decline(row, seen, repos, ask);
+    if let Some(why) = why_over(&row, seen) {
+        return stop(row, why, repos, ask);
     }
     happens(row, PaymentEvent::Shows(seen.shown), repos, ask)
 }
 
-/// In the payment box, a payment is there before anyone asks the card for money. So its number is
-/// known before any money can move, and nothing is asked of the card once the person has left.
+/// In the payment box and at a card reader, a payment is there before anyone asks for money. So its
+/// number is known before any money can move, and nothing is asked once the person has left.
 pub fn is_untried(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
-    row.here.is_some()
+    let first = if row.reader.is_some() {
+        WaitsFor::Reader
+    } else {
+        WaitsFor::Card
+    };
+    row.waits_for_our_go()
         && matches!(row.state, PaymentState::Starting | PaymentState::Uncertain)
-        && seen.waits_for == Some(WaitsFor::Card)
+        && seen.waits_for == Some(first)
         && seen.decline.is_none()
 }
 
-/// In the payment box each card is a payment of its own, so a refused one is over.
-fn is_declined_here(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
-    row.here.is_some()
-        && row.state.is_open()
-        && row.state != PaymentState::Cancelling
-        && seen.waits_for == Some(WaitsFor::Card)
-        && seen.decline.is_some()
+/// Why this try is over though the payment is still open at the provider. In the payment box and at
+/// a card reader each card is a payment of its own, so a refused one is over. So is one that the
+/// reader has let go of, such as when the person pressed its red key.
+fn why_over(row: &CardPaymentRow, seen: &PaymentSeen) -> Option<PaymentFailure> {
+    let can_end =
+        row.waits_for_our_go() && row.state.is_open() && row.state != PaymentState::Cancelling;
+    match (seen.waits_for.filter(|_| can_end)?, &seen.decline) {
+        (WaitsFor::Card, Some(decline)) => Some(why_declined(decline.reason)),
+        (WaitsFor::Reader, _) => Some(PaymentFailure::GivenUp),
+        (WaitsFor::Card | WaitsFor::Bank | WaitsFor::Us, _) => None,
+    }
 }
 
 /// Whoever leaves while a card is asked still used up a try.
@@ -88,18 +98,23 @@ fn is_declined_while_leaving(row: &CardPaymentRow, seen: &PaymentSeen) -> bool {
         && seen.decline.is_some()
 }
 
-fn decline(
+/// Ends a try. The provider cancels it, and then the next one can begin. One that was paid or given
+/// up while we asked stays as it is.
+pub fn stop(
     mut row: CardPaymentRow,
-    seen: &PaymentSeen,
+    why: PaymentFailure,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let why = seen.decline.as_ref().map(|decline| decline.reason);
-    row.failure = Some(why.map_or(PaymentFailure::Declined, why_declined));
+    if !row.state.is_open() || row.state == PaymentState::Cancelling {
+        return Ok(());
+    }
+    row.failure = Some(why);
     row.state = PaymentState::Cancelling;
     repos.card_payments().change(&row)?;
-    in_box::note_decline(&row, repos, ask)?;
-    // Stripe cancels it, and then the next card can be tried.
+    if row.here.is_some() {
+        in_box::note_decline(&row, repos, ask)?;
+    }
     Ok(look_once(&row, repos, ask)?)
 }
 
@@ -199,7 +214,13 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
 pub fn let_go(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
     let was_declined = row.card.is_some() && row.state == PaymentState::NeedsClient;
     row.state = PaymentState::Failed;
-    row.failure = row.failure.or(Some(PaymentFailure::NotTaken));
+    let why = if row.reader.is_some() {
+        // The reader may still ask for a card.
+        PaymentFailure::NotKnown
+    } else {
+        PaymentFailure::NotTaken
+    };
+    row.failure = row.failure.or(Some(why));
     let order = order_of(&row, repos)?;
     let is_open_bill =
         order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment;
@@ -231,6 +252,14 @@ fn paid_with_credit(
     Ok((credit, credit <= left))
 }
 
+fn is_yes(asked: Result<(), Stop>) -> Result<bool, DbFault> {
+    match asked {
+        Ok(()) => Ok(true),
+        Err(Stop::Db(fault)) => Err(fault),
+        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(false),
+    }
+}
+
 /// The saved card that someone chose in the payment box.
 pub fn chosen_in_box(row: &CardPaymentRow) -> Option<&Id<PaymentMethod>> {
     match row.here.as_ref().map(|here| &here.with) {
@@ -246,12 +275,8 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
     let can_give =
         check_people(&order, &lines, repos).and_then(|()| check_order(&order, &lines, repos, ask));
     let (credit, has_credit) = paid_with_credit(&row, &order, repos)?;
-    let fits = match can_give {
-        Ok(()) => order.state == OrderState::AwaitingPayment && has_credit,
-        Err(Stop::Db(fault)) => return Err(fault.into()),
-        Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => false,
-    };
-    if !fits {
+    let fits = is_yes(can_give)? && order.state == OrderState::AwaitingPayment && has_credit;
+    if !fits || !is_yes(keep_again(&order, &lines, repos, ask))? {
         return send_back(row, repos, ask);
     }
     row.state = PaymentState::Succeeded;
@@ -288,9 +313,8 @@ fn came(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(),
 /// Whose card is kept when it is filled in to pay this: a membership is charged to it later.
 pub fn kept_for(row: &CardPaymentRow, order: &OrderRow, lines: &[SoldLine]) -> Option<Payer> {
     let mut lines = lines.iter().map(|one| one.line.gives);
-    let is_kept = row.card.is_none()
-        && chosen_in_box(row).is_none()
-        && lines.any(|gives| gives == Fulfilment::Membership);
+    let is_typed = row.card.is_none() && row.reader.is_none() && chosen_in_box(row).is_none();
+    let is_kept = is_typed && lines.any(|gives| gives == Fulfilment::Membership);
     order.buyer.clone().filter(|_| is_kept).map(|person| Payer {
         person,
         merchant: order.merchant.clone(),

@@ -16,16 +16,21 @@ use openmind_contract::board::{
 };
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
-    GetBookingOptions, GetBookingRules, GetRoster, GoLive, ListClientBookings, ListClientPasses,
-    ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
+    GetBookingOptions, GetBookingRules, GetFeeTerms, GetRoster, GoLive, ListClientBookings,
+    ListClientPasses, ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn,
+    UsePass,
 };
 use openmind_contract::books::{CloseMonth, CountCash};
 use openmind_contract::campaigns::{
     CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign,
 };
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
+use openmind_contract::card_readers::{
+    CheckReader, GetCardReaders, ListDeskReaders, PayAtReader, PlaceCardReader, RemoveCardReader,
+    StopReader,
+};
 use openmind_contract::change_sets::{
-    ApplyChanges, GetChangeSet, ListChangeSets, ProposeChanges, RefuseChanges,
+    ApplyChanges, GetChangeSet, ListChangeSets, PreviewChanges, ProposeChanges, RefuseChanges,
 };
 use openmind_contract::checkout::{
     CheckCheckout, GetCardForm, LeaveCheckout, ListUnusedMoney, NoteMoneyReturned, StartCheckout,
@@ -45,7 +50,12 @@ use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
+use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
+use openmind_contract::flag_tests::{
+    ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, NoteFlagSeen, StartFlagTest,
+    StopFlagTest, TrackFlagEvent,
+};
 use openmind_contract::flags::{
     ApproveFlagPlan, CancelFlagPlan, ChangeFlag, CreateFlag, CreateFlagTrigger, GetFlagHistory,
     GetSegmentKeys, ListInSegment, PlanFlagChange, RemoveFlagSegment, RemoveFlagTrigger,
@@ -60,11 +70,16 @@ use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, GetVisitAddress, ListClientPlaces, ListMyPlaces, RemoveClientPlace,
     RemoveMyPlace, SetTravelTime,
 };
+use openmind_contract::imports::{
+    CutOver, DecideImportNames, ExplainDifference, GetImport, GetPractice, ListImportRows,
+    ListPastVisits, RunImport, SetImportFile, StartImport, StartImportFile,
+};
 use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
 };
+use openmind_contract::linked::{ConnectWithKey, DisconnectApp, FinishConnection, StartConnection};
 use openmind_contract::links::{ChangeShortLink, CreateShortLink};
 use openmind_contract::marketing::{
     ApprovePost, ArchiveChannel, ArchiveIdea, ArchiveMarketingPlan, AskApproval, CancelPost,
@@ -84,6 +99,10 @@ use openmind_contract::outside::{
 use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
 };
+use openmind_contract::pay::{
+    AddPayExtra, AgreePay, EndPayTerms, GetMyPay, GetPayStatement, HoldPay, ListPay, ListPayTerms,
+    MarkPayPaid, ReleasePay, RemovePayExtra,
+};
 use openmind_contract::payment_box::{GoOnInBox, OpenSavedCards, PayInBox, StartSavedCard};
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
@@ -98,6 +117,10 @@ use openmind_contract::products::{
     AddTaxRate, ArchiveProduct, ChangeProduct, CreateProduct, EndPrice, EndTaxRate, SetPrice,
 };
 use openmind_contract::referrals::{SetReferralOffer, StartReferring};
+use openmind_contract::reports::{
+    GetAttendance, GetMyReportEmail, GetRetention, GetSalesReport, ListReportPeople,
+    ListReportSales, SetMyReportEmail,
+};
 use openmind_contract::requests::{
     AcceptOffer, AnswerRequest, ListMyRequests, ListOpenRequests, RequestAppointment,
     WithdrawRequest,
@@ -129,9 +152,16 @@ use openmind_contract::sites::{
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StartStandingTime,
 };
+use openmind_contract::substitutes::{
+    AnswerSubstitute, AskForSubstitute, DecideSubstitute, GetSubstituteRules, ListSubstitutions,
+    SetServiceTeachers, SetSubstituteRules, StopSubstitute,
+};
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
+use openmind_contract::texts::{
+    CheckTexts, ConnectTexts, DisconnectTexts, SetMyTexts, SetTextLimit,
+};
 use openmind_contract::time_card::{
     ApproveWeek, GetPayHours, GetTimeCard, GiveBackWeek, ListTimeCards, RemoveTimeLine,
     SaveTimeLine, SendWeek, SetHourLimits, SetPayPeriod,
@@ -158,12 +188,17 @@ use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
+use crate::flags::comparing::{GetFlagTestResults, ListFlagTests};
+use crate::flags::metrics::ListMetrics;
 use crate::flags::plans::ListFlagPlans;
 use crate::flags::segments::ListFlagSegments;
 use crate::flags::triggers::ListFlagTriggers;
+use crate::flags::using::GetFlagUse;
+use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
+use crate::linked::ListConnections;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
@@ -188,9 +223,13 @@ use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::site_facts::GetSiteFacts;
 use crate::sites::ListSites;
+use crate::substitutes::rules::ListTeachers;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
+use crate::texts::accounts::ListTextAccounts;
+use crate::texts::mine::GetMyTexts;
 use crate::variables::ListVariables;
+use openmind_contract::flags::NoteFlagsShown;
 use openmind_contract::snapshot::GetSnapshot;
 
 /// Sees each action with its types.
@@ -208,6 +247,8 @@ pub fn visit(visitor: &mut impl Visit) {
     visit_marketing(visitor);
     board(visitor);
     time_cards(visitor);
+    reports(visitor);
+    pay(visitor);
     schedule(visitor);
     bookings(visitor);
     sales(visitor);
@@ -216,6 +257,7 @@ pub fn visit(visitor: &mut impl Visit) {
     change_sets(visitor);
     agents(visitor);
     upkeep(visitor);
+    imports(visitor);
 }
 
 fn upkeep(visitor: &mut impl Visit) {
@@ -246,6 +288,7 @@ fn agents(visitor: &mut impl Visit) {
 
 fn bookings(visitor: &mut impl Visit) {
     visitor.query::<GetBookingOptions>();
+    visitor.query::<GetFeeTerms>();
     visitor.command::<BookSession>();
     visitor.command::<CancelBooking>();
     visitor.query::<GetMyFamily>();
@@ -302,6 +345,10 @@ fn sales(visitor: &mut impl Visit) {
     visitor.command::<RemoveMyCard>();
     visitor.command::<PayMyBill>();
     visitor.command::<DropSale>();
+    visitor.query::<ListDeskReaders>();
+    visitor.command::<PayAtReader>();
+    visitor.command::<CheckReader>();
+    visitor.command::<StopReader>();
     visitor.command::<RefundOrder>();
     visitor.command::<ChangeCredit>();
     visitor.query::<GetGiftCardCode>();
@@ -370,6 +417,7 @@ fn appointments(visitor: &mut impl Visit) {
 
 fn change_sets(visitor: &mut impl Visit) {
     visitor.command::<ProposeChanges>();
+    visitor.command::<PreviewChanges>();
     visitor.query::<ListChangeSets>();
     visitor.query::<GetChangeSet>();
     visitor.command::<ApplyChanges>();
@@ -407,6 +455,13 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<ListSignInProviders>();
     visitor.command::<ConnectCardAccount>();
     visitor.command::<DisconnectCardAccount>();
+    visitor.query::<GetCardReaders>();
+    visitor.command::<PlaceCardReader>();
+    visitor.command::<RemoveCardReader>();
+    visitor.command::<StartConnection>();
+    visitor.command::<FinishConnection>();
+    visitor.command::<ConnectWithKey>();
+    visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
     visitor.query::<ListSites>();
@@ -488,6 +543,7 @@ fn money(visitor: &mut impl Visit) {
     visitor.command::<AddTaxRate>();
     visitor.command::<EndTaxRate>();
     visitor.query::<ListCardAccounts>();
+    visitor.query::<ListConnections>();
     visitor.query::<GetMoneyStatement>();
     visitor.command::<CloseMonth>();
     visitor.query::<ListPayouts>();
@@ -497,6 +553,13 @@ fn money(visitor: &mut impl Visit) {
 
 /// Who agreed to emails with news, and those emails.
 fn campaigns(visitor: &mut impl Visit) {
+    visitor.query::<ListTextAccounts>();
+    visitor.command::<ConnectTexts>();
+    visitor.command::<CheckTexts>();
+    visitor.command::<SetTextLimit>();
+    visitor.command::<DisconnectTexts>();
+    visitor.query::<GetMyTexts>();
+    visitor.command::<SetMyTexts>();
     visitor.query::<GetMyConsents>();
     visitor.command::<SetMyConsents>();
     visitor.command::<StopMarketing>();
@@ -521,6 +584,30 @@ fn time_cards(visitor: &mut impl Visit) {
     visitor.command::<GiveBackWeek>();
     visitor.command::<SetHourLimits>();
     visitor.command::<SetPayPeriod>();
+}
+
+fn reports(visitor: &mut impl Visit) {
+    visitor.query::<GetAttendance>();
+    visitor.query::<GetRetention>();
+    visitor.query::<ListReportPeople>();
+    visitor.query::<GetSalesReport>();
+    visitor.query::<ListReportSales>();
+    visitor.query::<GetMyReportEmail>();
+    visitor.command::<SetMyReportEmail>();
+}
+
+fn pay(visitor: &mut impl Visit) {
+    visitor.query::<ListPay>();
+    visitor.query::<GetPayStatement>();
+    visitor.query::<GetMyPay>();
+    visitor.query::<ListPayTerms>();
+    visitor.command::<AgreePay>();
+    visitor.command::<EndPayTerms>();
+    visitor.command::<AddPayExtra>();
+    visitor.command::<RemovePayExtra>();
+    visitor.command::<HoldPay>();
+    visitor.command::<ReleasePay>();
+    visitor.command::<MarkPayPaid>();
 }
 
 fn board(visitor: &mut impl Visit) {
@@ -615,9 +702,41 @@ fn flags(visitor: &mut impl Visit) {
     visitor.command::<PlanFlagChange>();
     visitor.command::<ApproveFlagPlan>();
     visitor.command::<CancelFlagPlan>();
+    visitor.query::<ListMetrics>();
+    visitor.command::<CreateMetric>();
+    visitor.command::<ChangeMetric>();
+    visitor.query::<ListFlagTests>();
+    visitor.query::<GetFlagTestResults>();
+    visitor.command::<CreateFlagTest>();
+    visitor.command::<ChangeFlagTest>();
+    visitor.command::<StartFlagTest>();
+    visitor.command::<StopFlagTest>();
+    visitor.command::<NoteFlagSeen>();
+    visitor.command::<TrackFlagEvent>();
+    visitor.query::<ListFlagTestVisitors>();
+    visitor.command::<NoteFlagsShown>();
+    visitor.query::<GetFlagUse>();
     visitor.query::<ListFlagTriggers>();
     visitor.command::<CreateFlagTrigger>();
     visitor.command::<RemoveFlagTrigger>();
+}
+
+fn imports(visitor: &mut impl Visit) {
+    visitor.query::<ListExports>();
+    visitor.query::<ReadExport>();
+    visitor.query::<ReadAllTables>();
+    visitor.command::<StartExport>();
+    visitor.query::<GetImport>();
+    visitor.query::<ListImportRows>();
+    visitor.query::<GetPractice>();
+    visitor.command::<ExplainDifference>();
+    visitor.query::<ListPastVisits>();
+    visitor.command::<StartImport>();
+    visitor.command::<StartImportFile>();
+    visitor.command::<SetImportFile>();
+    visitor.command::<DecideImportNames>();
+    visitor.command::<RunImport>();
+    visitor.command::<CutOver>();
 }
 
 fn people(visitor: &mut impl Visit) {
@@ -650,6 +769,15 @@ fn schedule(visitor: &mut impl Visit) {
     visitor.command::<ChangeSession>();
     visitor.command::<OpenSession>();
     visitor.command::<CancelSession>();
+    visitor.query::<ListSubstitutions>();
+    visitor.command::<AskForSubstitute>();
+    visitor.command::<AnswerSubstitute>();
+    visitor.command::<DecideSubstitute>();
+    visitor.command::<StopSubstitute>();
+    visitor.query::<GetSubstituteRules>();
+    visitor.command::<SetSubstituteRules>();
+    visitor.query::<ListTeachers>();
+    visitor.command::<SetServiceTeachers>();
     visitor.query::<ListCourses>();
     visitor.query::<ListCourseRuns>();
     visitor.query::<ListCoursePeople>();

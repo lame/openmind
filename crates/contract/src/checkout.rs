@@ -18,7 +18,8 @@ use crate::sign_in::Token;
 #[serde(deny_unknown_fields)]
 pub struct StartCheckout {
     pub studio_id: Id<Studio>,
-    #[schemars(length(min = 1, max = 50))]
+    /// Empty only for a private session whose time is kept: `booking_id` then says what is due.
+    #[schemars(length(max = 50))]
     pub lines: Vec<SaleLine>,
     /// A discount code of the studio.
     #[serde(default)]
@@ -87,6 +88,9 @@ pub struct PaidPlace {
     pub booking_id: Id<Booking>,
     pub session_id: Id<Session>,
     pub state: BookingState,
+    /// The order is what is due for this private session. If it can not be booked any more when the
+    /// money comes, the money goes back. Anything else that was bought stays theirs.
+    pub for_this_alone: bool,
     /// While it is only kept. The order itself can be paid for longer.
     #[schemars(with = "Option<String>")]
     pub kept_until: Option<Timestamp>,
@@ -134,6 +138,14 @@ pub struct NoteMoneyReturned {
     pub reason: String,
 }
 
+/// Where the card for an order is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PaysAt {
+    Here,
+    Desk,
+}
+
 /// What a page needs to show the card form of Stripe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct CardForm {
@@ -143,6 +155,8 @@ pub struct CardForm {
     pub by_card: Cents,
     /// A bill of a membership. It is still owed when this payment comes to nothing.
     pub is_bill: bool,
+    /// At the desk while the card reader there asks for a card for it. Nobody pays it here then.
+    pub pays_at: PaysAt,
     /// An order that is paid has succeeded, also if it cost nothing.
     pub state: PaymentState,
     pub failure: Option<PaymentFailure>,

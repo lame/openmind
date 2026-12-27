@@ -5,7 +5,7 @@ import { Button, Row } from '../ui/page.tsx';
 
 /** Puts a text where another app can paste it, and says whether that worked. */
 export function CopyButton({ text, label, said }: { text: string; label: string; said?: string }) {
-  const texts = useMessages().marketingPage;
+  const texts = useMessages();
   const { copy } = usePlatform();
   const [worked, setWorked] = useState<boolean>();
   return (

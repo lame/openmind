@@ -24,11 +24,18 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
 
 pub mod asking;
+pub mod comparing;
+pub mod counting;
 mod known;
+pub mod metrics;
 pub mod plans;
 pub mod segments;
 pub mod setting;
+pub mod telling;
 pub mod triggers;
+pub mod using;
+pub mod visitors;
+pub mod watching;
 
 const MOST_TAGS: usize = 20;
 const LONGEST_TAG: usize = 40;
@@ -486,6 +493,9 @@ impl Command for SetFlagState {
         row.state = self.state;
         row.for_sites = self.for_sites;
         kept(repos.flags().change_flag(&row)?)?;
+        if row.state == FlagState::Archived || !row.for_sites {
+            watching::end_all(&row.key, repos, ask)?;
+        }
         note(&row.key, repos, ask)
     }
 }

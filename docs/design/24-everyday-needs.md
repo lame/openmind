@@ -6,13 +6,17 @@ Other studio software has these, and this design named them without a milestone 
 
 ### Reports (M7)
 
-`daily_measures` and its first measures are in [section 3](03-data-model.md). The page has four parts: attendance, clients who stay, sales, and instructors. Each number says in one sentence what it counts and opens the list behind it. A report covers one studio, or all that the person may see. It can be downloaded as CSV, and sent each week or month to staff who may see it. That email holds totals only, with no client's name.
+Built, at `/reports`. What each number means is in [section 3](03-data-model.md#reports).
+
+The page has four parts: attendance, clients who stay, sales, and instructors. Each number says in one sentence what it counts and opens the list behind it. A report covers one studio, or all that the person may see. It can be downloaded as CSV, and sent each week or month to staff who may see it. That email holds totals only, with no client's name.
 
 "Clients who stay" shows who came back within 30 days of a first visit, who joined, who left, and whose pass ended without a new one. Imported visits count, and are marked.
 
 ### Fees for a late cancel or a no-show (M7)
 
 `LateRule` and `MissedRule` get a third choice, `Fee(Cents)`, for all clients or only for those whose pass has no limit, because taking a visit costs them nothing.
+
+Built. How it works in detail is in [section 2](02-domain.md).
 
 - The fee is an order of the kind `fee`, tied to the booking (`booking_orders.part = 'fee'`), made when the visit is settled. So staff can let it pass before that, and it is never charged twice.
 - It is charged to the saved card only if the person agreed when booking. The amount stands beside the button. Without a card or that yes, it waits as a bill.
@@ -27,6 +31,16 @@ Other studio software has these, and this design named them without a milestone 
 ### Finding a substitute (M7)
 
 An instructor asks, or the desk does for them. Everyone who can give that service, and is not taken then, is told by email, and by text or push where they have it. The first yes takes the class, or waits for a manager if the studio wants that. The clients are told, and pay follows who taught. If nobody has said yes by a time that the studio sets, the manager hears of it. `substitution_requests` holds it. This was M12.
+
+**Built.** The page is `/substitutes`, and the way in is the class in the schedule. Text and push come with their own parts; until then it is email. The rules, where this page left them open:
+
+- It is for classes, courses and workshops. A client chose the person for a private session, so another one is for the two of them to agree on.
+- Who can give a service is a list on the service. Without one, or when nobody on it works here any more, every instructor of the studio can.
+- Whoever was planned stays in the schedule until someone else has the class, so no class is without a name by mistake.
+- When nobody who can is free, or the last of them says no, the managers hear at once.
+- A class that gets another time or length asks everyone again, and a yes to the old time does not count. Another instructor set by hand, or a class that is cancelled, ends the search.
+- A client hears of it only when the studio shows its instructors by name, as with any change of a class.
+- A note to colleagues may be about health. It stays out of emails, and an agent only learns that there is one. An agent can ask for a substitute for a person, but not say yes for one.
 
 ### Messages that send themselves (M7)
 
@@ -50,12 +64,14 @@ Later: welcome, the offer for new clients ends, a birthday. The rule is `due_mes
 
 ### Text messages (M7)
 
-**An option, by Ryan's choice:** a studio connects its own Twilio account and pays Twilio. Without it all goes by email, and nothing else changes. It is a connection like the others, behind `MessageSender`.
+**An option, by Ryan's choice:** a studio connects its own Twilio account and pays Twilio. Without it all goes by email, and nothing else changes. It is a connection like the others, behind a port of its own, `Texting`.
 
 - First: reminders, a place offered from the waitlist, a class that was cancelled or moved, and the question for a substitute. Texts of marketing come with M8.
-- A yes to texts is its own, one for service and one for marketing. STOP counts at once and is kept as a no.
-- No text between 21:00 and 8:00 where the studio is, except for a class that begins before 10:00 or was cancelled.
-- A limit for each month, set by the studio. Above it, email is used.
+- The email always goes too. A text is planned while the email is written, and says what is true when it goes. Several pieces of news in one email make one text.
+- Whoever wants texts turns them on in their own account and gives a number. A first text says that they come and how to end them; at most three of those go to one person's numbers in a day. If it did not go, for one because the month had no room, the next text says how to end them. A yes for a new number is noted as a new one. A guardian gets the texts about a child.
+- A yes to texts is its own, one for service and one for marketing. STOP counts at once, for everyone who gets texts at that number and for both kinds, and is kept as a no. Before they can get texts again, they must also write START to the number.
+- No text between 21:00 and 8:00 where the studio is, except when the morning is too late: the class begins before 10:00 on that morning, or it is on that day and was cancelled. News of a class further away waits until 8:00.
+- A limit for each month, set by the studio, in the parts that Twilio charges for. Above it, only the email goes. The limit stays when an account is disconnected and another is connected.
 - In the United States the studio must register as a sender first. The page says so and shows how far it is **[check]**.
 
 ## With the marketing hub (M8)

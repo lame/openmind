@@ -216,8 +216,76 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0053_box.sql"),
     },
     Migration {
+        name: "imports",
+        sql: include_str!("../migrations/0080_imports.sql"),
+    },
+    Migration {
+        name: "linked_apps",
+        sql: include_str!("../migrations/0070_linked_apps.sql"),
+    },
+    Migration {
+        name: "audiences",
+        sql: include_str!("../migrations/0071_audiences.sql"),
+    },
+    Migration {
+        name: "folder_files",
+        sql: include_str!("../migrations/0072_folder_files.sql"),
+    },
+    Migration {
+        name: "flag_tests",
+        sql: include_str!("../migrations/0062_flag_tests.sql"),
+    },
+    Migration {
+        name: "substitutes",
+        sql: include_str!("../migrations/0095_substitutes.sql"),
+    },
+    Migration {
+        name: "exports",
+        sql: include_str!("../migrations/0081_exports.sql"),
+    },
+    Migration {
+        name: "import_speed",
+        sql: include_str!("../migrations/0082_import_speed.sql"),
+    },
+    Migration {
+        name: "returned_mail",
+        sql: include_str!("../migrations/0091_returned_mail.sql"),
+    },
+    Migration {
+        name: "fees",
+        sql: include_str!("../migrations/0100_fees.sql"),
+    },
+    Migration {
+        name: "card_readers",
+        sql: include_str!("../migrations/0101_card_readers.sql"),
+    },
+    Migration {
         name: "site_keys",
         sql: include_str!("../migrations/0054_site_keys.sql"),
+    },
+    Migration {
+        name: "texts",
+        sql: include_str!("../migrations/0096_texts.sql"),
+    },
+    Migration {
+        name: "reports",
+        sql: include_str!("../migrations/0091_reports.sql"),
+    },
+    Migration {
+        name: "report_sales",
+        sql: include_str!("../migrations/0092_report_sales.sql"),
+    },
+    Migration {
+        name: "pay",
+        sql: include_str!("../migrations/0125_pay.sql"),
+    },
+    Migration {
+        name: "lines",
+        sql: include_str!("../migrations/0110_lines.sql"),
+    },
+    Migration {
+        name: "practice",
+        sql: include_str!("../migrations/0111_practice.sql"),
     },
     Migration {
         name: "try_outs",
@@ -457,6 +525,17 @@ mod tests {
         assert!(database.transact(|tx| tx.script(more)).is_err());
     }
 
+    /// Whether a later migration gave this table a column.
+    fn is_added_to(name: &str) -> bool {
+        let added = format!("ALTER TABLE {name} ADD COLUMN");
+        ALL.iter().any(|migration| migration.sql.contains(&added))
+    }
+
+    fn words(sql: &str) -> String {
+        let lines = sql.lines().map(|line| line.split("--").next().unwrap());
+        lines.flat_map(str::split_whitespace).collect()
+    }
+
     #[test]
     fn every_table_so_far_is_the_one_in_the_design() {
         let built = Sqlite::new().unwrap();
@@ -468,6 +547,11 @@ mod tests {
         let design = shape(&design);
         for (name, sql) in shape(&built) {
             let wanted = design.iter().find(|(other, _)| *other == name);
+            // SQLite adds a later column behind the last comment, so then only the words are compared.
+            if wanted.is_some_and(|(_, wanted)| words(wanted) == words(&sql)) && is_added_to(&name)
+            {
+                continue;
+            }
             assert_eq!(wanted.map(|(_, sql)| sql), Some(&sql), "{name}");
         }
         // An index or trigger of a table that exists must come with it.
@@ -478,5 +562,36 @@ mod tests {
             });
             assert!(!of_ours || built.contains(name), "{name} is missing");
         }
+    }
+
+    /// Tables that are made anew keep their rows, and what points to them.
+    #[test]
+    fn a_connection_from_before_the_apps_is_still_there() {
+        let database = Sqlite::new().unwrap();
+        let at = ALL.iter().position(|step| step.name == "linked_apps");
+        migrate(&database, &ALL[..at.unwrap()], Timestamp::UNIX_EPOCH).unwrap();
+        let filled = database.transact(|tx| {
+            tx.script(
+                "INSERT INTO merchants VALUES ('mer_1', 'X', 'USD', 'UTC', 'none', 'setup', NULL, 0);
+                 INSERT INTO connections (connection_id, service, merchant_id, outside_account,
+                   credentials_sealed, via, state, switches_json, created_at)
+                 VALUES ('con_1', 'stripe', 'mer_1', 'pk_1', 'sealed', 'key', 'working', '{}', 7);
+                 INSERT INTO balance_reads VALUES ('con_1', 0, 0, 0, 0);",
+            )
+        });
+        filled.unwrap();
+        migrate(&database, ALL, Timestamp::UNIX_EPOCH).unwrap();
+        let kept = database.look(|tx| {
+            tx.rows(
+                "SELECT credentials_sealed AS sealed FROM connections JOIN balance_reads
+                 USING (connection_id) WHERE app_version = 1 AND created_at = 7",
+                &[],
+                |row| row.text("sealed"),
+            )
+        });
+        assert_eq!(kept, Ok(vec!["sealed".to_owned()]));
+        let refused: Result<_, DbFault> =
+            database.transact(|tx| tx.script("DELETE FROM connections"));
+        assert!(refused.is_err());
     }
 }

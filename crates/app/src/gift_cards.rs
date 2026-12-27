@@ -8,8 +8,9 @@ use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
 use openmind_core::books::{RefundParts, SoldAs, SourceKind, breakage, gift_card_used};
+use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
-use openmind_core::gift_card::{GiftCardState, GiftCode, state_on};
+use openmind_core::gift_card::{GiftCardState, GiftCode, code_from_elsewhere, state_on};
 use openmind_core::id::{Id, OrderLine, Person, Studio};
 use openmind_core::keys::{Purpose, token_hash};
 use openmind_core::money::Cents;
@@ -133,6 +134,9 @@ pub fn is_good_again(line: &SoldLine, repos: &dyn Repos, ask: &Ask<'_>) -> Resul
 pub fn end_old(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
     let mut is_more = false;
     for merchant in repos.books().merchants()? {
+        if merchant.lines.follows(Business::Classes) {
+            continue;
+        }
         let today = merchant.zone.day(ask.now);
         let cards = repos
             .gift_cards()
@@ -167,6 +171,30 @@ fn end(card: &GiftCardRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFau
     )
 }
 
+/// The card with this code. At the desk of a studio also one that its old system sold.
+fn typed_card(
+    typed: &Token,
+    studio: Option<&Id<Studio>>,
+    repos: &dyn Repos,
+) -> Result<Option<GiftCardRow>, Stop> {
+    let typed = typed.0.reveal();
+    if let Ok(code) = typed.parse::<GiftCode>() {
+        let hash = token_hash(code.secret().reveal());
+        if let Some(card) = repos.gift_cards().by_code(&hash)? {
+            return Ok(Some(card));
+        }
+    }
+    let Some(studio) = studio else {
+        return Ok(None);
+    };
+    let Some(rules) = repos.places().rules(studio)? else {
+        return Ok(None);
+    };
+    let merchant = rules.merchant;
+    let hash = token_hash(code_from_elsewhere(&merchant, typed).reveal());
+    Ok(repos.gift_cards().by_code(&hash)?)
+}
+
 /// Only at the merchant of this studio, if one is given: another one owes nothing for the card.
 fn turn_into_credit(
     typed: &Token,
@@ -176,15 +204,12 @@ fn turn_into_credit(
     ask: &Ask<'_>,
 ) -> Result<GiftCardUsed, Stop> {
     let unknown = || Stop::from(ProblemCode::UnknownGiftCard);
-    let code: GiftCode = typed.0.reveal().parse().map_err(|_| unknown())?;
-    let card = repos
-        .gift_cards()
-        .by_code(&token_hash(code.secret().reveal()))?;
-    let card = card.ok_or_else(unknown)?;
-    let books = keeper(repos, &card.merchant)?.ok_or(ProblemCode::NotLive)?;
+    let card = typed_card(typed, studio, repos)?.ok_or_else(unknown)?;
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|one| one.id == card.merchant);
     let merchant = merchant.ok_or_else(unknown)?;
+    let books = merchant.keeps_books(Some(Business::Classes));
+    let books = books.ok_or(ProblemCode::NotLive)?;
     if let Some(studio) = studio
         && till_of(studio, repos)?.0.id != card.merchant
     {

@@ -12,7 +12,10 @@ pub enum Service {
     /// A program that describes itself at its own address.
     Program,
     Stripe,
+    /// The sign-in for all apps of Google that a studio connects.
+    GoogleAccount,
     GoogleCalendar,
+    GoogleDrive,
     GoogleBusiness,
     Meta,
     Threads,
@@ -152,3 +155,7 @@ mod tests {
         }
     }
 }
+
+/// News that a service sends by itself: the signature is wrong, too old, or not there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotGenuine;

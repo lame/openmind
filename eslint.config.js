@@ -35,6 +35,7 @@ export default defineConfig(
   globalIgnores([
     'target',
     'web/dist',
+    'packages/*/dist',
     'crates/*/build',
     'tests/worker/build',
     '**/.wrangler',
@@ -61,6 +62,8 @@ export default defineConfig(
     files: ['**/*.tsx'],
     extends: [a11y.flatConfigs.strict, hooks.configs.flat.recommended],
     rules: {
+      // Safari forgets that a list is one when it shows no bullets.
+      'jsx-a11y/no-redundant-roles': ['error', { ul: ['list'] }],
       'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
     },
   },

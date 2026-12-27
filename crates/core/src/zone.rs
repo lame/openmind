@@ -50,6 +50,11 @@ impl Zone {
         at.display_with_offset(self.0.to_offset(at)).to_string()
     }
 
+    /// How far this clock is ahead of UTC at an instant, in milliseconds.
+    pub fn ahead_ms(&self, at: Timestamp) -> i64 {
+        i64::from(self.0.to_offset(at).seconds()).saturating_mul(1_000)
+    }
+
     /// The first instant of a day. Where the clock skips midnight, that is a little later.
     pub fn start_of(&self, day: Date) -> Option<Timestamp> {
         let midnight = self

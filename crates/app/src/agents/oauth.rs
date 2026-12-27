@@ -1,7 +1,7 @@
 //! What a program speaks with, without a person: its description of us, its tokens, and giving
 //! them back. The shapes are those of OAuth 2.1, not of our API.
 
-use openmind_core::agent::{ACCESS_LASTS, REFRESH_AGAIN, began_it};
+use openmind_core::agent::{ACCESS_LASTS, COMMAND_LINE, REFRESH_AGAIN, began_it};
 use openmind_core::id::{ApiGrant, Id};
 use openmind_core::keys::{Purpose, same, token, token_hash};
 use openmind_core::sign_in::after;
@@ -207,13 +207,21 @@ fn tokens(
     let scopes: Vec<_> = scopes
         .filter_map(|scope| scope.as_str().map(str::to_owned))
         .collect();
-    Ok(json!({
+    let mut answer = json!({
         "access_token": access,
         "token_type": "Bearer",
         "expires_in": row.expires_at.duration_since(ask.now).as_secs(),
         "refresh_token": refresh_token(&grant.id, number, ask),
         "scope": scopes.join(" "),
-    }))
+    });
+    if grant.program == COMMAND_LINE
+        && let Some(fields) = answer.as_object_mut()
+    {
+        // It keeps several sign-ins side by side, and has to tell them apart.
+        fields.insert("person".to_owned(), json!(grant.person_name));
+        fields.insert("ends_at".to_owned(), json!(grant.expires_at));
+    }
+    Ok(answer)
 }
 
 #[derive(Deserialize)]

@@ -32,6 +32,8 @@ pub enum JobName {
     RewardFriends,
     /// Moves the shares of A/B tests to the better version.
     MoveShares,
+    /// Tells managers of classes for which nobody was found.
+    SeekSubstitutes,
     /// Bills the periods of memberships, and begins and ends their freezes.
     BillMemberships,
     /// Writes what memberships earned until today.
@@ -40,18 +42,26 @@ pub enum JobName {
     ForgetAnswers,
     /// Plans the emails that remind clients of their visits.
     PlanReminders,
+    /// Plans the emails with the numbers of the last week or month.
+    PlanNumbers,
     /// Plans to read what moved in the balances at the provider.
     ReadBalances,
     /// Counts what the books should say in another way.
     CheckBooks,
+    /// Brings a studio over from another system, piece by piece.
+    BringOver,
     /// Makes the changes to flags whose time has come.
     ChangeFlags,
     /// Starts the build of websites when something changed that they show.
     WatchForSites,
+    /// Looks whether a test on a flag did harm, and forgets the visitors of old ones.
+    WatchFlagTests,
+    /// Asks of each connected app whether it is behind.
+    CompareApps,
 }
 
 impl JobName {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 25] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -62,19 +72,24 @@ impl JobName {
         Self::ForgetArrivals,
         Self::RewardFriends,
         Self::MoveShares,
+        Self::SeekSubstitutes,
         Self::BillMemberships,
         Self::EarnMemberships,
         Self::ForgetAnswers,
         Self::PlanReminders,
+        Self::PlanNumbers,
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
         Self::WatchForSites,
+        Self::WatchFlagTests,
+        Self::CompareApps,
         Self::BackUp,
         Self::TryBackup,
+        Self::BringOver,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 18] = [
+    pub const INSIDE: [Self; 22] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -85,15 +100,21 @@ impl JobName {
         Self::ForgetArrivals,
         Self::RewardFriends,
         Self::MoveShares,
+        Self::SeekSubstitutes,
         Self::BillMemberships,
         Self::EarnMemberships,
         Self::ForgetAnswers,
         Self::PlanReminders,
+        Self::PlanNumbers,
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
         Self::WatchForSites,
+        Self::WatchFlagTests,
+        Self::CompareApps,
     ];
+    /// It reads files, which no transaction may wait for.
+    pub const IMPORTS: [Self; 1] = [Self::BringOver];
     pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
 }
 

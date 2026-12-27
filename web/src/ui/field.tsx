@@ -1,5 +1,13 @@
-import { type HTMLInputAutoCompleteAttribute, type ReactNode, useId } from 'react';
+import {
+  type HTMLInputAutoCompleteAttribute,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import style from './field.module.css';
+import { useWords } from './words.ts';
 
 interface FieldFacts {
   readonly name: string;
@@ -7,21 +15,30 @@ interface FieldFacts {
   readonly hint?: string | undefined;
   /** What is wrong with what was typed. */
   readonly wrong?: string | undefined;
+  /** It may not stay empty. */
+  readonly required?: boolean | undefined;
 }
 
 interface Ids {
   readonly id: string;
   readonly 'aria-describedby': string | undefined;
   readonly 'aria-invalid': boolean;
+  readonly required: boolean;
 }
+
+/** The ids of what is said about a field, for whoever hears it. */
+const saidAbout = (id: string, { hint, wrong }: FieldFacts): string | undefined =>
+  [hint && `${id}-hint`, wrong && `${id}-wrong`].filter(Boolean).join(' ') || undefined;
+
+const nameLook = ({ required = false }: FieldFacts): string | undefined =>
+  style[required ? 'needed' : 'name'];
 
 function Field({ facts, children }: { facts: FieldFacts; children: (ids: Ids) => ReactNode }) {
   const id = useId();
-  const { hint, wrong } = facts;
-  const about = [hint && `${id}-hint`, wrong && `${id}-wrong`].filter(Boolean).join(' ');
+  const { hint, wrong, required = false } = facts;
   return (
-    <div className={style['field']}>
-      <label className={style['name']} htmlFor={id}>
+    <div className={style['field']} data-wrong={wrong !== undefined || undefined}>
+      <label className={nameLook(facts)} htmlFor={id}>
         {facts.label}
       </label>
       {hint !== undefined && (
@@ -31,8 +48,9 @@ function Field({ facts, children }: { facts: FieldFacts; children: (ids: Ids) =>
       )}
       {children({
         id,
-        'aria-describedby': about || undefined,
+        'aria-describedby': saidAbout(id, facts),
         'aria-invalid': wrong !== undefined,
+        required,
       })}
       {wrong !== undefined && (
         <span id={`${id}-wrong`} className={style['wrong']}>
@@ -57,7 +75,6 @@ export interface InputFacts extends FieldFacts {
   readonly value?: string | number | undefined;
   readonly autoComplete?: HTMLInputAutoCompleteAttribute;
   readonly inputMode?: 'numeric' | 'text';
-  readonly required?: boolean;
   /** To choose from, or to type something else. */
   readonly suggestions?: readonly string[];
   /** For what is not in a form. */
@@ -69,12 +86,13 @@ export function Input({
   value,
   autoComplete,
   inputMode,
-  required = false,
   suggestions,
   onType,
   ...facts
 }: InputFacts) {
   const list = useId();
+  const words = useWords();
+  const [isShown, setIsShown] = useState(false);
   return (
     <Field facts={facts}>
       {(ids) => (
@@ -83,11 +101,11 @@ export function Input({
             {...ids}
             className={style['input']}
             name={facts.name}
-            type={type}
+            type={isShown ? 'text' : type}
+            {...(type === 'password' && { spellCheck: false, autoCapitalize: 'none' })}
             defaultValue={value}
             autoComplete={autoComplete}
             inputMode={inputMode}
-            required={required}
             list={suggestions === undefined ? undefined : list}
             onChange={(event) => onType?.(event.target.value)}
             onKeyDown={(event) => {
@@ -97,6 +115,26 @@ export function Input({
               }
             }}
           />
+          {type === 'password' && (
+            <button
+              type="button"
+              className={style['show']}
+              aria-pressed={isShown}
+              onClick={({ currentTarget }) => {
+                setIsShown((before) => !before);
+                // Sent as a plain text, a browser would keep it among what it suggests.
+                currentTarget.form?.addEventListener(
+                  'submit',
+                  () => {
+                    setIsShown(false);
+                  },
+                  { once: true },
+                );
+              }}
+            >
+              {words.show}
+            </button>
+          )}
           {suggestions !== undefined && (
             <datalist id={list}>
               {suggestions.map((one) => (
@@ -151,6 +189,8 @@ export function Select({
   readonly choices: readonly Choice[];
   readonly onPick?: (value: string) => void;
 }) {
+  // Some screens give back what was picked.
+  const [first] = useState(value);
   return (
     <Field facts={facts}>
       {(ids) => (
@@ -159,6 +199,7 @@ export function Select({
           className={style['input']}
           name={facts.name}
           defaultValue={value}
+          data-first={first}
           onChange={(event) => onPick?.(event.target.value)}
         >
           {choices.map(([one, label]) => (
@@ -185,10 +226,30 @@ export function Choices({
   readonly choices: readonly Choice[];
   readonly onPick?: (value: string) => void;
 }) {
+  const id = useId();
+  const { hint, wrong, required = false } = facts;
+  const words = useWords();
+  // One dot can say it by itself. For boxes, one of which is enough, the group says it.
+  const isSaid = required && kind === 'any';
   return (
-    <fieldset className={style['field']}>
-      <legend className={style['name']}>{facts.label}</legend>
-      {facts.hint !== undefined && <span className={style['hint']}>{facts.hint}</span>}
+    <fieldset
+      className={style['field']}
+      aria-describedby={
+        [isSaid && `${id}-needed`, saidAbout(id, facts)].filter(Boolean).join(' ') || undefined
+      }
+      data-wrong={wrong !== undefined || undefined}
+    >
+      <legend className={nameLook(facts)}>{facts.label}</legend>
+      {isSaid && (
+        <span id={`${id}-needed`} hidden>
+          {words.needed}
+        </span>
+      )}
+      {hint !== undefined && (
+        <span id={`${id}-hint`} className={style['hint']}>
+          {hint}
+        </span>
+      )}
       <div className={style['choices']}>
         {choices.map(([value, label]) => (
           <label key={value} className={style['choice']}>
@@ -196,6 +257,7 @@ export function Choices({
               type={kind === 'one' ? 'radio' : 'checkbox'}
               name={facts.name}
               value={value}
+              required={required && kind === 'one'}
               defaultChecked={chosen.includes(value)}
               onChange={() => onPick?.(value)}
             />
@@ -203,7 +265,11 @@ export function Choices({
           </label>
         ))}
       </div>
-      {facts.wrong !== undefined && <span className={style['wrong']}>{facts.wrong}</span>}
+      {wrong !== undefined && (
+        <span id={`${id}-wrong`} className={style['wrong']}>
+          {wrong}
+        </span>
+      )}
     </fieldset>
   );
 }
@@ -234,10 +300,51 @@ export function Tick({
 }
 
 export function FormBody({ children }: { children: ReactNode }) {
-  return <div className={style['form']}>{children}</div>;
+  const words = useWords();
+  return (
+    <div className={style['form']}>
+      {children}
+      {/* Shown only where a field has the mark. Who hears the page is told at the field itself. */}
+      <p className={style['mark']} aria-hidden="true">
+        {words.needed}
+      </p>
+    </div>
+  );
+}
+
+/** Goes to the first field that something is wrong with. */
+export function toWrong(form: HTMLFormElement): void {
+  form.querySelector<HTMLElement>('[data-wrong] :is(input, select, textarea, button)')?.focus();
 }
 
 /** How much was typed. Not read aloud with every letter. */
 export function Count({ isOver, children }: { isOver: boolean; children: ReactNode }) {
   return <p className={style[isOver ? 'wrong' : 'hint']}>{children}</p>;
+}
+
+/** Fields that few need. They are sent with the form also while they are out of sight. */
+export function More({
+  title,
+  isOpen,
+  wrong,
+  children,
+}: {
+  title: string;
+  isOpen: boolean;
+  /** What is wrong in it. Each new one opens it again. */
+  wrong: unknown;
+  children: ReactNode;
+}) {
+  const place = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (wrong !== undefined && place.current !== null) {
+      place.current.open = true;
+    }
+  }, [wrong]);
+  return (
+    <details ref={place} className={style['more']} open={isOpen}>
+      <summary>{title}</summary>
+      <div className={style['inside']}>{children}</div>
+    </details>
+  );
 }

@@ -19,7 +19,9 @@ const OWN_PATH: &str = "/api/v1/change-sets";
 const ID_BODY: usize = 26;
 
 /// People, how to reach them, their levels, and what is named by whose it is.
-const ABOUT_PEOPLE: [&str; 7] = ["per_", "cnt_", "ple_", "req_", "std_", "plc_", "fan_"];
+const ABOUT_PEOPLE: [&str; 8] = [
+    "per_", "cnt_", "ple_", "req_", "std_", "plc_", "fan_", "sub_",
+];
 
 /// What the changes did, up to the first that was refused.
 #[derive(Debug, Default)]

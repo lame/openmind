@@ -10,6 +10,7 @@ mod trial_restore;
 mod variables;
 
 use openmind_app::checkout::{box_page, news};
+use openmind_app::flags::counting::COUNTS;
 use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
@@ -197,6 +198,8 @@ const LEAVES: &str = "/api/v1/sites/session/end";
 
 /// Each page view asks this, and reads the rules of the flags.
 const FLAGS: &str = "/api/v1/flags/evaluate";
+/// Each view of the page to sign in asks this.
+const PASSKEY_START: &str = "/api/v1/auth/passkey/start";
 
 /// For whoever may be guessing.
 const GUESSES: &str = "SIGN_IN_LIMIT";
@@ -217,9 +220,11 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
         LEAVES,
         FLAGS,
         FOR_TEST,
+        PASSKEY_START,
         box_page::PAGE,
     ]
     .iter()
+    .chain(&COUNTS)
     .any(|start| path.starts_with(start))
     {
         Some("PUBLIC_LIMIT")
@@ -231,7 +236,8 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
 /// Whoever buys may try discount codes, and codes of gift cards.
 ///
 /// Reading a list of the account page gives nothing to guess, and the page does it often. Reading
-/// what a program asks, or allowing it, makes us call its site.
+/// what a program asks, or allowing it, makes us call its site. Asking for a passkey gives nothing to
+/// guess either, and the page to sign in does it by itself.
 fn guesses(path: &str, method: &Method) -> bool {
     const ASKS: [&str; 2] = ["/api/v1/agents/asked", "/api/v1/agents/allow"];
     const TRIES: [&str; 7] = [
@@ -244,6 +250,9 @@ fn guesses(path: &str, method: &Method) -> bool {
         "/api/v1/set-up",
     ];
     const FOLDERS: [&str; 2] = ["/api/v1/auth/", "/oauth/"];
+    if path == PASSKEY_START {
+        return false;
+    }
     let is_try = TRIES.contains(&path) || FOLDERS.iter().any(|start| path.starts_with(start));
     ASKS.contains(&path) || *method == Method::Post && is_try
 }

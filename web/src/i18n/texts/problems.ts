@@ -35,6 +35,7 @@ export const problems = both<Texts>(
     already_there: 'There is one already.',
     unknown_program:
       'This program does not say who it is, or wants to send you somewhere it did not name.',
+    two_currencies: 'These studios have different currencies, so there is no sum. Choose one.',
     last_owner: 'Someone has to stay the owner.',
     wrong_moment: 'That does not fit any more, because it has moved on since.',
     post_not_ready: 'The network would not take this post yet.',
@@ -43,6 +44,7 @@ export const problems = both<Texts>(
     room_taken: 'The room is taken on {day}.',
     instructor_taken: 'The instructor is not free then, on {day}.',
     time_taken: 'That time is no longer free.',
+    someone_said_yes: 'Someone else has said yes already.',
     ask_first: 'This time can only be asked for.',
     clock_change: 'The clocks change on {day}, so this time does not work that day.',
     not_open: 'It is cancelled or over.',
@@ -69,6 +71,7 @@ export const problems = both<Texts>(
     unknown_gift_card: 'There is no gift card with this code here. Check how it is written.',
     gift_card_over: 'This gift card was used or paid back, or has run out.',
     no_cards: 'This studio does not take cards here at the moment.',
+    reader_at_work: 'This reader still asks for another card.',
     does_not_fit: 'What you chose does not pay for this place, or the place is not yours.',
     pass_frozen: 'This pass is frozen. Unfreeze it first.',
     no_marketing_email:
@@ -81,6 +84,9 @@ export const problems = both<Texts>(
     not_set_up: 'This studio is not set up yet.',
     unavailable: broken,
     service_unavailable: 'The other service did not answer. Please try again in a moment.',
+    rights_not_given:
+      'Nothing was connected, because the box for this app was not ticked there. Start again and leave all boxes ticked.',
+    app_not_registered: 'Nobody has registered an app with that provider for this studio yet.',
   },
   {
     unreadable_request: roto,
@@ -108,6 +114,7 @@ export const problems = both<Texts>(
     use_email_code: 'Esta vez entra con un código por correo.',
     already_there: 'Ya hay uno.',
     unknown_program: 'Este programa no dice quién es, o quiere enviarte a un lugar que no nombró.',
+    two_currencies: 'Estos estudios tienen monedas distintas, así que no hay una suma. Elige uno.',
     last_owner: 'Alguien tiene que seguir siendo la persona dueña.',
     wrong_moment: 'Eso ya no corresponde, porque algo cambió desde entonces.',
     post_not_ready: 'La red todavía no aceptaría esta publicación.',
@@ -116,6 +123,7 @@ export const problems = both<Texts>(
     room_taken: 'La sala está ocupada el {day}.',
     instructor_taken: 'La persona que enseña no está libre a esa hora, el {day}.',
     time_taken: 'Esa hora ya no está libre.',
+    someone_said_yes: 'Otra persona ya dijo que sí.',
     ask_first: 'Esta hora solo se puede pedir.',
     clock_change: 'El {day} cambia la hora, así que ese día no funciona este horario.',
     not_open: 'Está cancelado o ya terminó.',
@@ -143,6 +151,7 @@ export const problems = both<Texts>(
       'Aquí no hay ninguna tarjeta de regalo con este código. Revisa cómo está escrito.',
     gift_card_over: 'Esta tarjeta de regalo ya se usó, se devolvió o venció.',
     no_cards: 'Este estudio no acepta tarjetas aquí por ahora.',
+    reader_at_work: 'Este lector todavía pide otra tarjeta.',
     does_not_fit: 'Lo que elegiste no paga este lugar, o el lugar no es tuyo.',
     pass_frozen: 'Este pase está congelado. Descongélalo primero.',
     no_marketing_email:
@@ -155,6 +164,9 @@ export const problems = both<Texts>(
     not_set_up: 'Este estudio todavía no está configurado.',
     unavailable: roto,
     service_unavailable: 'El otro servicio no respondió. Inténtalo de nuevo en un momento.',
+    rights_not_given:
+      'No se conectó nada, porque allí no se marcó la casilla de esta app. Empieza de nuevo y deja todas las casillas marcadas.',
+    app_not_registered: 'Todavía nadie registró una app con ese proveedor para este estudio.',
   },
 );
 

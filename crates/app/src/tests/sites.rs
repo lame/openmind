@@ -14,13 +14,14 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::office::{ANA, Office, wrong};
 use super::second_factor::read;
 use super::*;
 use crate::action::CalledFrom;
-use crate::effects::{Outside, run_due as send_due};
+use crate::effects::{Outside, run_apps};
 use crate::sites::{ListSites, serves};
 
 /// The border of docs/design/19-site-interface.md, "What a site may call". Whoever moves it changes
@@ -252,10 +253,12 @@ fn works_at(office: &mut Office, now: &str, websites: &SomeWebsites) {
         messages: &Mailbox::default(),
         files: &MemoryFiles::default(),
         accounts: &no_cards(),
+        apps: &no_apps(),
+        texting: &Phones::default(),
         entropy: &CountedBytes::default(),
         websites,
     };
-    send_due(outside).now_or_never().unwrap().unwrap();
+    run_apps(outside).now_or_never().unwrap().unwrap();
 }
 
 fn sets_build(office: &Office, site_id: &Id<Site>, address: Option<&str>) -> Outcome {

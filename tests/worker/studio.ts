@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect } from 'vitest';
 import { SETUP_CODE } from './server.ts';
 
-/** Reads a field of an answer that must have it. */
+/** Reads a field of an answer. */
 export const at = (answer: unknown, path: readonly (string | number)[]): unknown =>
   path.reduce<unknown>(
     (part, step) => (part instanceof Object ? Reflect.get(part, step) : undefined),

@@ -8,6 +8,7 @@ use openmind_contract::passes::{
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Merchant, Pass};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
@@ -23,6 +24,7 @@ use super::worth::{bring_up_to_date, earliest_today, state_shown};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::courses::joining::end_with_pass;
 use crate::form::Form;
+use crate::lines;
 use crate::products::product;
 use crate::run::require;
 
@@ -32,7 +34,15 @@ fn looks_after_passes() -> Need {
 }
 
 /// In a franchise, staff of one owner leave the passes that another one sold alone.
-pub fn check_seller(seller: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+///
+/// Of something that the old system still keeps, or while everything stands still, nothing is
+/// changed.
+pub fn check_seller(
+    seller: &Id<Merchant>,
+    line: Option<Business>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let mut places = vec![Scope::Company];
     for studio in repos.places().studios()? {
         let rules = repos.places().rules(&studio.id)?;
@@ -45,7 +55,7 @@ pub fn check_seller(seller: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> 
     require(ask.actor, &Need::AnyOf(needs.collect()))?;
     let merchants = repos.books().merchants()?;
     let state = merchants.iter().find(|one| one.id == *seller);
-    match state.map(|one| one.state) {
+    match state.map(|one| one.state_of(line)) {
         Some(MerchantState::Setup | MerchantState::Live) => Ok(()),
         // The old system still says who has what, or everything stands still for now.
         Some(MerchantState::Shadow | MerchantState::Paused) | None => {
@@ -57,7 +67,10 @@ pub fn check_seller(seller: &Id<Merchant>, repos: &dyn Repos, ask: &Ask<'_>) -> 
 /// One that staff can change. A pass of a membership follows the membership.
 fn own(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<NamedPass, Stop> {
     let pass = repos.passes().get(id)?.ok_or(ProblemCode::NotFound)?;
-    check_seller(&pass.merchant, repos, ask)?;
+    check_seller(&pass.merchant, None, repos, ask)?;
+    if pass.followed {
+        return Err(ProblemCode::NotLive.into());
+    }
     let mut form = Form::default();
     form.check("pass_id", pass.facts.source != PassSource::Membership);
     form.finish()?;
@@ -104,7 +117,8 @@ impl Command for GivePass {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PassGiven, Stop> {
         let product = product(&self.product_id, repos)?;
-        check_seller(&product.merchant, repos, ask)?;
+        let line = lines::of_product(&product, &repos.services().kinds()?);
+        check_seller(&product.merchant, line, repos, ask)?;
         let person = repos.directory().get(&self.person_id)?;
         let person = person.ok_or(ProblemCode::NotFound)?;
         let mut form = Form::default();

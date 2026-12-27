@@ -19,43 +19,25 @@ A third reader takes our own CSV templates. It is the way in for every other pla
 ## The path of a record
 
 ```
- SourceReader ──► OutsideRecord ──► translate ──► ImportRecord ──► import_rows
- (API or file)     as it was sent     per source     one shape       verdict for each
-                                                                         │
-      report ◄── reconcile ◄── apply (small steps) ◄── a person says yes ◄┘
+ files ──► read ──► import_rows ──► check ──► a person looks ──► apply ──► compare ──► cut over
+           a layout   one shape      a verdict    at names and      small      both       in one
+           says which for every      for each     problems          steps      sides      transaction
+           column     source         row
 ```
 
-```rust
-/// The one shape. Everything after this point knows nothing about Mindbody or Arketa.
-pub enum ImportRecord {
-    Location(..), Room(..), Staff(..), Service(..), Product(..),          // set-up
-    Person(PersonIn), Guardian(..), Tag(..), Note(..), SignedForm(..), Consent(..),
-    PassBalance(PassIn), MembershipState(MembershipIn), Credit(..), GiftCardBalance(..),
-    Series(..), Session(..), FutureBooking(..), WaitlistEntry(..),
-    Appointment(..), StaffHours(..),       // private sessions, section 18
-    PastVisit(..), PastSale(..), SavedCard(CardLink),
-}
-pub struct PassIn {
-    pub outside_id: OutsideId, pub person: OutsideId, pub product: OutsideId,
-    pub uses_left: UsesLeft, pub bought_on: Option<Date>, pub expires_on: Option<Date>,
-    pub value_left: ValueLeft,           // Known(Cents) | FromPrice(Cents) | Unknown
-}
-pub struct MembershipIn {
-    pub outside_id: OutsideId, pub person: OutsideId, pub payer: Option<OutsideId>, pub product: OutsideId,
-    pub price: Cents, pub interval: BillingInterval, pub next_bill_on: Option<Date>,
-    pub paid_through_on: Option<Date>, pub committed_until_on: Option<Date>,
-    pub state: OutsideMembershipState,   // Active | Frozen { until } | Cancelling { on } | PastDue { owed }
-    pub uses_left_this_period: UsesLeft,
-}
-/// A value we could not read is a named problem on that row, never a guess and never a blank.
-pub enum RowProblem { Missing(Field), Unreadable(Field), UnknownReference(Field), Conflict(ConflictKind), NotSupported(Field) }
-```
+**One shape.** A row is a `Record`: values by `Field`, such as `person_id`, `visits_left` or `next_bill_on`, each already in our own form (days as `2027-01-05`, amounts in cents, phone numbers with their country). It belongs to an `ImportPart`: people, credit, gift cards, passes, memberships, classes, bookings, private sessions, past visits, past sales, saved cards. Everything after this point knows nothing about Mindbody or Arketa.
 
-`import_rows` holds the translated record. The raw answer or file stays in the private bucket and is deleted 60 days after cut-over.
+**A layout** says what a file is about, which column holds which field, and how the file writes days and amounts. We suggest one from the headers and the first rows. A person confirms it, because no two reports name their columns alike and reports change. The names of our own templates are always understood.
+
+**A value that we could not read is a `Trouble`** on that row, with its field: missing, unreadable, unknown, in conflict, repeated, changed here too, not supported, assumed, owed, or of a line of business that runs here by now. It is never a guess and never a blank. An extra that cannot be read, such as a birth date, is left out and shown. What touches money, days or passes stops the row.
+
+**A verdict** says what becomes of a row: it is made, linked, changed, the same, gone, left out, over, or a problem.
+
+`import_rows` holds the translated record. The files stay in the private bucket and are deleted 60 days after cut-over, and what the rows say with them, but not before a person let the first bills go out. A round without a file about something leaves the rows about it as they were.
 
 ## Two kinds of data
 
-**What is true now** becomes real Openmind rows: people, passes with uses left, memberships with their next billing day, credit, gift cards, future classes and bookings. Money owed to clients enters the books as one opening entry for each pass or balance (`opening_balance`: debit opening_equity, credit deferred_revenue or another liability).
+**What is true now** becomes real Openmind rows: people, passes with uses left, memberships with their next billing day, credit, gift cards, future classes and bookings. Money owed to clients enters the books as one opening entry for the whole move (`opening_balance`: debit opening_equity, credit deferred revenue, client credit and gift cards), taken from the same sums that the nightly count of the books compares. So the books are right from their first night.
 
 **What happened before** becomes `past_visits` and `past_sales`. Staff see it on the client's page, and reports can include it, clearly marked. It never enters the journal. Rebuilding years of old accounts from exports would give books that look exact and are not.
 
@@ -63,33 +45,70 @@ First-visit, last-visit and visit counts look at both, so "new client" offers ar
 
 ## Matching
 
-- `outside_refs` is the first test: a record seen before is updated, never doubled.
-- A new person is linked to an existing one only on a verified same email **and** a matching name. Same email with another name is usually a family, so it becomes a second person who shares the address. The first by most recent visit gets the sign-in; staff can change it.
-- Same name and phone or birth date, with another email, is shown as "maybe the same" and never joined automatically.
-- Old staff names map to people, old pricing options to products, and old class types to services in `import_mappings`. We suggest matches by name. A person confirms each one that affects money or passes.
+- The number of the old system is the first test: a record seen before is updated, never doubled. A file without numbers gets a name made of what does not change about the row, so the same row read again is found again. Two equal rows are one, but for passes and past sales, where someone can have two of the same. More than 200 of them are a mistake for a person to look at. A gift card is called by a hash of its code, because the code is money.
+- A new person is linked to an existing one only on a verified same email **and** a matching name. Same email with another name is usually a family, so it becomes a second person who shares the address. The one with the most recent visit gets the sign-in: each is added a moment after the one before, in that order. Staff can change it. A past visit that names only the shared address goes to nobody.
+- Someone who may be the same but has another email is never joined automatically.
+- Old staff names map to people, old pricing options to products, and old class types to services in `import_names`. We suggest matches by name. A person decides each one.
 - A Mindbody pricing option with no match can be turned into a product that is not on sale, so an old pass keeps working exactly as sold.
 
-## The four runs
+## Rounds
 
-| Run | What it does | What it must never do |
+A merchant has one import, from before it takes bookings until all of it has changed over. It goes in rounds, and each step runs in the background, a small piece at a time:
+
+| Step | What it does | What it must never do |
 |---|---|---|
-| **1. Rehearsal** | Reads everything, translates, matches, and gives the report. Writes only import tables | Touch real rows |
-| **2. Apply** | Writes real rows in small steps. The merchant becomes `shadow` | Charge, message, expire, mark no-shows or post to the books. `shadow` makes each of these impossible (section 2, *Live or not live*) |
-| **3. Catch up** | Reads what changed since. As often as wanted, daily if they like. In `shadow` the old system is right: outcomes, balances and new bookings replace ours | Overwrite set-up that staff changed in Openmind; such rows become questions |
-| **4. Cut over** | A last catch-up, then the checklist. Then, in one transaction: the merchant becomes `live`, and the opening entries are posted | Start while a check is red |
+| **Read** | Reads the new files, translates, checks each row, and gives the report. Writes only import tables | Touch real rows |
+| **Bring over** | Makes real rows in small steps. The merchant becomes `shadow` | Charge, message, expire, mark no-shows or post to the books. `shadow` makes each of these impossible (section 2, *Live or not live*) |
+| **The next round** | Reads newer files, as often as wanted. In `shadow` the old system is right: balances and new bookings replace ours, and what is no longer there is taken away | Overwrite what staff changed here; such a row says so and ours stays |
+| **Change over** | In one transaction: the merchant becomes `live`, with all lines of its business or only some (below), and the opening entry is posted | Start while something differs that nobody signed for |
+
+**Change over in parts.** The person chooses which lines of business move now: workshops, private sessions, classes, or none of them yet (section 2, *One line of business at a time*). The others go on following, and rounds go on as before, for them only:
+
+- What an import made for a line that moved is ours from that moment (`import_rows.ours_since`). No later round changes it, takes it away or compares it.
+- Something new of such a line in a later file is a problem on that row, `runs_here`: someone booked in the old system where nobody looks any more. A person puts it right.
+- Each time, the opening entry holds what the lines that moved add to the count of the books. All of them together are the same as one entry for the whole move, and a test holds it to that.
+- A booking that moved keeps what paid for it, also when that pass follows until later (section 2). So its place in the old system stays booked there: the old system goes on taking the visit from its own pass, and here it is taken off a pass that follows for as long as the old system has yet to do it. A late cancel in the old system of a place that a pass of ours paid for gives the visit back; staff take it off again if the studio wants that.
+- If the pass moved first, what a place in the old system took from it stays taken, also when the class is over and the files do not name it any more. A place that is cancelled there gives the visit back, and a new one takes from the pass that was brought over.
+- A step that keeps failing can be given up. What is here stays, and fresh files can be read. If a reading was given up, its files count as not read, and nothing changes over before they are read and looked at.
+- The day on which the old system stops charging is asked for only when classes are among them, because memberships come with the classes. The first bills wait from then on.
+- With the first part the button to take all of it back is gone. The import is over, and its files are deleted 60 days later, once the last line has moved.
+
+**Practice before the change.** While a line follows, our rules answer the same questions as the old system did, and both answers are kept side by side (`practice`). So a studio sees what would have gone differently here before anything depends on it. It begins with the second reading, because the first only says how things stand. A booking that was made before the last reading of bookings is not asked about.
+
+| What happened there | What our rules are asked | What a difference is |
+|---|---|---|
+| Someone booked, and the file says when | Would the client have got a place at that moment, by our booking window, places, waitlist and passes? | Another outcome, or another pass. If the old system does not say what paid, only the outcome counts |
+| Someone cancelled, and the file says when | In time, or late? | The other of the two |
+| A membership was billed | When is the next bill, and how much is it? | Another day or amount |
+
+- A booking is answered in a transaction that is always rolled back (`aside`), after what came later was taken out again, and places that were given up later count as taken. So the answer is the one of that moment, and nothing is kept but the two answers. Nobody is told anything, no money moves, and nothing is ever sent to the old system.
+- A person can say about each difference why it is fine. The note and their name stay.
+- A difference that nobody explained, in a line that is to change over, asks for the note of the change-over.
+- A bill is asked about when its day came, and not for a member on a break. Our day is the one of our billing days that is nearest to theirs.
+- When the studio calls a class off, its clients did not cancel, so nothing is asked. For a class that is over by the next reading, this is known only if the file still has the class, as called off.
+- Not practised: who moves up from the waitlist, free times of private sessions, a booking that came and went between two readings, and how many visits are left on a pass. The last one is compared by the report.
+- The answers go when the import is taken back, and with its files.
+
+**What a newer file does to the older.** A row that is not there any more, a class that is called off and the bookings of that class are taken away. The report counts them on their own, and the button says so before it does it. A column that is missing says nothing, so a list of clients without phone numbers takes no number away; an empty cell does. A row that has a problem now leaves what came over before as it was, and so does a private session whose new time is taken.
+
+What an import made stays marked as made. A second round over the same files changes nothing, and a test holds it to that.
 
 **Nobody gets a message by accident.** Before the switch, `shadow` blocks it. After the switch, `due_messages` looks only at things that happened after `live_from_at`: an imported booking gets its reminder, but no confirmation, welcome or "we miss you" is sent for the past. The studio sends the "we have moved" message itself.
 
-**Imported bookings know what paid for them.** For each pass, the new entitlement gets `uses_granted` = uses left plus the future bookings it already paid for, and one use row for each of those bookings. So a later cancel gives the use back to the right pass. Whether the old system had already taken those uses off is a fact of each source, `FutureUses::AlreadyTaken` or `NotYet`, set by the reader and proven on real samples **[check]**. If the source does not say which pass paid, our own choice rule picks one, the use row is marked `assumed`, and the report lists it.
+**Imported bookings know what paid for them.** For each pass, the new entitlement gets `uses_granted` = uses left plus the future bookings it already paid for, and one use row for each of those bookings. So a later cancel gives the use back to the right pass. Whether the old system had already taken those uses off is a fact of each source, `FutureUses::AlreadyTaken` or `NotYet`, suggested by the source and confirmed by a person, until real samples prove it **[check]**. Visits are given back only to a pass that the import made, or to the paid month of a membership that it made: a pass that staff made here, or a month to come, had nothing taken off. If the source does not say which pass paid, our own choice rule picks one, and the report lists the row as `assumed`. A visit that no pass pays for is listed too, because nobody can tell from a file whether it was paid in another way. A private session of that kind gets a bill afterwards, if its option is paid that way (section 18), so staff look at the list before the change.
 
 **The books open at the switch,** not at Apply. So catch-up can change balances freely without correcting entries. Before the switch there are none.
 
 **Nobody is charged twice.** At cut-over:
 
-1. The studio turns off autopay in the old system and confirms it here, with the date. We cannot see or do this for them, so the screen says exactly where to click.
-2. We read memberships once more. Any whose next billing day has already passed, or changed since the last run, is listed for a person to decide.
-3. The first Openmind period starts at the old `next_bill_on`. `not_before_on` is set to that day or the cut-over day, whichever is later.
-4. On the first billing morning, the owner gets the list with totals and must approve it. After that it runs by itself.
+1. The studio turns off autopay in the old system and confirms it here, with the first day on which nobody is charged there. That is today, or tomorrow when it charged this morning. We cannot see or do this for them. Without that date, nobody with members changes over.
+2. Every membership comes over on hold, so nothing is charged by itself.
+3. The first Openmind period starts at the old next billing day. A day that has passed already is a problem on that row, for a person to look at.
+4. On the first billing morning, the owner lets the bills go out. Until then all wait. After that it runs by itself.
+
+A member on a break comes over on that break, with the days they have paid for already. If no paid day is left, the first bill is on the day the break ends, and that day becomes the billing day. A member who has not paid comes over as past due, without paid days, and is never charged by itself. A member who ended with days left but without a last day is a problem for a person to look at.
+
+**Money a client owes** does not come over. The row says `owed`, and the report shows the difference.
 
 **Cards**
 
@@ -107,25 +126,57 @@ Card transfers take the other companies' time (Stripe says up to 10 business day
 
 ## The report
 
-It compares both sides and must balance before the switch:
+It counts the rows of each part by verdict, lists every row that someone should look at with its reasons, and compares both sides:
 
-- people read, created, linked, skipped, with a problem
-- active memberships, and the sum of the next bills
-- passes, uses left and value left, by product
-- credit and gift card totals, to the cent
-- future bookings by class, and each full class compared by name
-- every problem row, with the reason and a link to fix it
+- people
+- credit and gift cards, to the cent
+- visits left on passes
+- memberships, and the sum of their next bills
+- bookings to come
 
-A difference must be zero or signed off by name with a note. The report is kept.
+A difference must be zero, or the one who changes over says in a note why it may stay. The note, their name and the report are kept.
+
+Not in it yet: the value of passes by product, and each full class compared by name.
 
 ## Going back
 
-Until cut-over, `Undo` removes what a run made and puts the merchant back to `setup`. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
+A step is saved together with what comes after it, so one that was cut short is done again and never twice. If a step never works, the page says so and the button to go back still does. Once a part of the business runs here, that button gives up only the step.
+
+Until the first cut-over, one button removes what the import made, with its files, and puts the merchant back to `setup`. What staff made stays. A class that staff put a client in stays too. Someone who was brought over but is needed meanwhile, such as for a form they signed, is archived. Tags, and details added to a client who was here before, stay too. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
 
 ## Size and pace
 
-An `ImportStep` job reads one page or applies up to 200 rows, then yields, so a live studio stays quick. The run shows an estimate of calls and cost before it starts, and has a hard cap (`calls_cap`). Large files are read from R2 in ranges. An import is tested with 100,000 made-up people and 2 million visits.
+A step reads up to 256 KiB of a file, or looks at or brings over up to a few hundred rows, about 50 ms of work. Then it waits as long as that took, and longer the busier the studio is, so the studio stays quick. No step looks at all rows but the last of each piece of work, which counts them: the others find their next ones by an index. The pages of the export are read in the order of their key, and a test looks at the plan of each query. If one row cannot be saved, the step goes through its rows one by one, and that one becomes a problem. Files are sent in parts of 1 MiB and read from R2 in ranges.
+
+`npm run load:import -- 100000 2000000` brings 100,000 made-up clients and 2 million past visits over, while the other studios of the company get 100 requests a second, a tenth of them bookings. Result of 2026-12-26 on one machine that also sent the requests, in milliseconds:
+
+| | 50% | 95% | 99% | Longest |
+|---|---|---|---|---|
+| All reads | 6 | 44 | 81 | 2,003 |
+| All writes | 7 | 45 | 86 | 2,144 |
+| Booking a place | 8 | 47 | 86 | 2,114 |
+| Without an import | 4 | 6 | 12 | 135 |
+
+Reading took 9 minutes and bringing over 7. The database grew from 225 MB to 1,050 MB. The longest answers come from two moments, at the end of each of the two pieces of work, when all rows are counted once. On Cloudflare this was not tried yet.
 
 ## Leaving Openmind
 
-`Export` gives everything as documented CSV files plus the media, at any time, for free, in both hosting modes. The reader named `openmind` can take it back in. It is also how a company moves between self-hosted and managed. A platform people can leave is easier to choose.
+Whoever may edit the company takes everything along at `/settings/export`, at any time, for free, in both hosting modes:
+
+- **Lists**, one CSV file for each thing an import reads, with our own names for the columns. The reader named `openmind` takes them back in. A test does so and compares every list. What was brought here before goes along too.
+- **Every table**, one JSON object in each line with the name of the table and the row. It has what no list holds: settings, rules, forms, messages, the books. No reader takes it in; it is there so that nothing is lost. Passwords, keys, sessions and all else that only opens doors stay out, and so does every new column whose name ends like a secret. Answers to forms and sensitive notes come only in a second file that is asked for by name.
+- **Pictures and videos**, each as its own file.
+
+It asks for the second step of the sign-in again, stays open for a day and only for the one who asked, and is written in the log. Every owner sees on the page who took everything along and when. An email that tells them is not built yet. Nothing is prepared on the server: the page asks for 500 rows at a time and makes a new file after 50,000.
+
+Not in the lists, and so not taken in again: roles of staff, prices, rules and forms, saved cards, series of classes (only their single dates), notes, and what a client owes. Of what is in them, this gets lost or changes:
+
+- A class that is in the studio and on the web at once has one number of places, which is both together.
+- Which studio of the merchant a class is in. An import brings everything to one studio.
+- Who pays, when someone pays the membership of another client. The other becomes the payer, and has to save a card.
+- What was paid back. A sale is there with what was paid at first.
+- A client who was put away is an ordinary client again. The same is so when an import finds someone here who was put away, because what they have there would be hidden with them.
+- A pass that begins with its first use has its days once it was used. One that nobody used yet comes without an end, and the report names it so that a person can set one.
+- The day on which a pass was sold, when it came to us with an import itself.
+
+It is also how a company moves between self-hosted and managed. A platform people can leave is easier to choose.

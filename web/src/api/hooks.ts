@@ -4,6 +4,7 @@ import type {
   ActAnswer,
   ActInput,
   ActPath,
+  Api,
   Failure,
   Outcome,
   ReadAnswer,
@@ -14,6 +15,7 @@ import type {
 import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
 import { type FileToSend, sendFile } from './send-file.ts';
+import { sendTable } from './send-table.ts';
 
 export interface Reading<T> {
   /** Missing until the first answer. */
@@ -39,6 +41,25 @@ export function useReadIf<Path extends ReadPath>(
 ): Reading<ReadAnswer<Path>> {
   const api = useApi();
   return useKept([path, ...input], () => api.read(path, ...input), isWanted);
+}
+
+/** Reads something before the screen that shows it is there, so that it need not wait for it. */
+export async function readEarly<Path extends ReadPath>(
+  { api, queries }: { readonly api: Api; readonly queries: QueryClient },
+  path: Path,
+  ...input: ReadInput<Path>
+): Promise<Outcome<ReadAnswer<Path>>> {
+  const queryKey = [path, ...input];
+  const outcome = await queries.query({
+    queryKey,
+    structuralSharing: false,
+    queryFn: () => api.read(path, ...input),
+  });
+  if (outcome.type !== 'ok') {
+    // The screen asks again itself. One that is there already shows why, and how to try again.
+    queries.removeQueries({ queryKey, exact: true, type: 'inactive' });
+  }
+  return outcome;
 }
 
 /** What was read before someone came in or went out. */
@@ -118,10 +139,10 @@ export type Confirming = 'fresh' | 'strong';
 /** Asks the person to show again who they are. Answers whether they did. */
 export type Confirm = (needs: Confirming) => Promise<boolean>;
 
-const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
+export const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
 export const ConfirmProvider = Confirmation.Provider;
 
-function needed(outcome: Outcome<unknown>): Confirming | null {
+export function needed(outcome: Outcome<unknown>): Confirming | null {
   if (outcome.type !== 'problem') {
     return null;
   }
@@ -132,18 +153,21 @@ function needed(outcome: Outcome<unknown>): Confirming | null {
   return code === 'needs_strong_sign_in' ? 'strong' : null;
 }
 
-/** Sends a picture or video, and says how much of it is there. */
-export function useSendFile(shrink: (picture: Blob) => Promise<Blob | null>) {
+type Progress = (sent: number) => void;
+
+/** Sends something large, and says how much of it is there. */
+function useSending<What>(
+  sendIt: (api: Api, what: What, onProgress: Progress) => Promise<Outcome<unknown>>,
+) {
   const api = useApi();
   const queries = useQueryClient();
   const [state, setState] = useState<{ sent: number | null; failure?: Failure }>({ sent: null });
 
-  async function send(what: FileToSend): Promise<boolean> {
+  async function send(what: What): Promise<boolean> {
     setState({ sent: 0 });
-    const onProgress = (sent: number) => {
+    const outcome = await sendIt(api, what, (sent) => {
       setState({ sent });
-    };
-    const outcome = await sendFile(api, what, { onProgress, shrink });
+    });
     if (outcome.type === 'ok') {
       await queries.invalidateQueries();
       setState({ sent: null });
@@ -154,6 +178,14 @@ export function useSendFile(shrink: (picture: Blob) => Promise<Blob | null>) {
   }
   return { send, sent: state.sent, busy: state.sent !== null, failure: state.failure };
 }
+
+/** Sends a picture or video. */
+export const useSendFile = (shrink: (picture: Blob) => Promise<Blob | null>) =>
+  useSending((api, what: FileToSend, onProgress) => sendFile(api, what, { onProgress, shrink }));
+
+/** Sends a file of the system that a studio leaves. */
+export const useSendTable = (importId: string) =>
+  useSending((api, file: File, onProgress) => sendTable(api, importId, file, { onProgress }));
 
 /** What is on the screen is older than what the server has. */
 const isBehind = (failure: Failure): boolean =>

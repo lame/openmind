@@ -10,10 +10,10 @@
 | Guessing codes | 8 digits, 10 minutes, 5 tries, one use. 5 codes an hour for one address, 30 sign-in calls a minute from one network. The key of a website's server lets it name its visitors, who count the same, 300 a minute for all of them. So a stolen key lets a thief ask for more codes, not guess one: tries count for each code. An owner ends it in the settings. The answer is the same whether the account exists or not |
 | Forged webhook | Signature over the raw body, time window, receipt kept. And we read the truth back before acting |
 | Cross-site requests | `__Host-` cookie for our own pages, `SameSite=Lax`, origin check on each change. Phones use a bearer token, never the cookie |
-| Injected script | Strict content security policy with no inline script. Rich text is a small typed format, not HTML |
+| Injected script | Strict content security policy with no inline script, and with trusted types: the browser refuses any text that would become a part of the page or a script. The pages that show Stripe's form do without the second. Rich text is a small typed format, not HTML |
 | Harmful upload | Type found from the bytes, size limits, served from a separate host with `nosniff` and no cookies |
 | A leaked database copy | Credentials and push tokens are sealed; backups are encrypted |
-| A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and announced to owners |
+| A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and shown to every owner |
 | A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
 | Our Stripe platform key is stolen or misused | Only the payment relay has it. It has no public address except signed events, does a closed list of calls, picks the account itself, writes each call down, and alerts on unusual sums. The key can be replaced in minutes |
 | Someone else's page calls as the visitor | Only origins listed in `sites` can sign someone in, and the instance's own cookie counts for no other address (section 16) |
@@ -38,6 +38,8 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 | Passkey | **two factors** | The device checks the face, finger or PIN, and must say so. It belongs to one address: after a move to another domain, people add it again. We ask for no proof of the device's maker. We ask for a kind that a quantum computer cannot forge first, see "Cryptography" |
 | Authenticator app | the second factor | Six digits, each works once |
 | Recovery code | the second factor | Ten come with the first passkey or app, for a lost phone. Each works once |
+
+**A passkey offers itself.** Where the browser can, it stands among the suggestions of the field for the email address, so nobody has to find the button. Each view of the page asks the server for that, so it counts as reading and not as a try to get in. The account page tells the device which passkeys still open the account, and the device stops offering the removed ones.
 
 **The second step.** Who has a passkey or an authenticator app is asked for it after any way that counts as one. The first step then answers with a challenge that is good for 10 minutes, not with a session. Clients choose whether to have a second factor. Staff who can refund, export, pay, connect or give roles cannot take those steps without one.
 
@@ -82,6 +84,7 @@ A backup needs no pair of keys, because the instance that seals it also opens it
 | HTTPS, the exchange of keys | X25519 with ML-KEM-768, where both sides can | Cloudflare does this for every visitor with a browser that can. To Stripe, Google and others it does so if they can. It must not be required for calls out: a service that cannot would stop working |
 | HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed wherever the exchange above was used |
 | Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
+| Answers to texts, from Twilio | A mark in the address, HMAC-SHA-256 | Twilio signs with SHA-1 only, so we do not rely on that. The address can end texts and do nothing else |
 | Push messages and the app stores | whatever Apple and Google ask for | when it is built |
 
 An instance so has two pairs of keys: one to sign (ML-DSA) and one to be sealed for (ML-KEM). No one pair does both.

@@ -280,6 +280,21 @@ fn an_instructor_reads_the_answers_from_the_booking_to_a_day_after() {
 }
 
 #[test]
+fn answers_are_taken_along_only_by_whoever_asks_for_them() {
+    let asking = Asking::open();
+    asking.sign(EVE, 1);
+    let office = &asking.desk.classes.office;
+    let [without] = &super::exports::table(office, "form_answers", false)[..] else {
+        panic!("one answer");
+    };
+    assert!(!without.to_string().contains("answers"));
+    let [with] = &super::exports::table(office, "form_answers", true)[..] else {
+        panic!("one answer");
+    };
+    assert!(with["answers"].as_str().unwrap().contains(SECRET));
+}
+
+#[test]
 fn what_was_said_is_nowhere_in_plain_text() {
     let asking = Asking::open();
     asking.sign(EVE, 1);

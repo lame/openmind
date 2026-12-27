@@ -11,17 +11,19 @@ use openmind_contract::people::{
 use openmind_contract::requests::{AnswerRequest, AppointmentRequested, RequestAnswer};
 use openmind_contract::telling::{GetMyReminders, Reminders, SetMyReminders};
 use openmind_core::access::OwnWork;
-use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
+use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule, WithoutPass};
 use openmind_core::id::{Booking, Session};
+use openmind_ports::effects::Lanes;
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
 use super::booking::{Desk, EVE, FLO, GUS};
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::courses::Course;
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::private::{ELEVEN, NINE, Private};
@@ -54,6 +56,11 @@ pub fn give_addresses(office: &Office) {
 
 /// Runs our own jobs and then what is due, at that time.
 fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
+    post_and_text(office, now, (mail, &Phones::default()));
+}
+
+/// The same with a phone network, for a studio that sends texts.
+pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox, &Phones)) {
     let actor = Actor::Job(OwnWork::TimedJobs);
     let ask = Ask {
         now,
@@ -68,6 +75,8 @@ fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
         messages: mail,
         files: &MemoryFiles::default(),
         accounts: &no_cards(),
+        apps: &no_apps(),
+        texting: phones,
         entropy: &CountedBytes::default(),
         websites: &SomeWebsites::default(),
     };
@@ -163,6 +172,25 @@ fn a_late_cancel_says_that_the_visit_is_lost() {
     desk.mail();
     desk.cancel(EVE, &booking);
     assert!(desk.mail()[0].text.contains("so the visit is used up."));
+}
+
+#[test]
+fn a_late_cancel_with_a_fee_names_the_fee() {
+    let mut desk = desk();
+    let rules = BookingPolicy {
+        late_cancel: LateRule::Fee,
+        late_fee: openmind_core::money::Cents::new(1_500).unwrap(),
+        fee_for: FeeFor::Everyone,
+        ..BookingPolicy::default()
+    };
+    assert!(desk.rules(rules).is_ok());
+    let (_, booking) = desk.booked(EVE, "2027-01-08");
+    desk.at("2027-01-08T20:00:00Z");
+    desk.mail();
+    desk.cancel(EVE, &booking);
+    let text = desk.mail()[0].text.clone();
+    assert!(text.contains("The fee is $15.00. It is charged"), "{text}");
+    assert!(!text.contains("used up"));
 }
 
 #[test]
@@ -896,7 +924,10 @@ fn a_notice_that_a_crash_left_behind_and_older_news_do_not_wait_for_each_other()
     let after = |seconds: i64| begun.checked_add(seconds.seconds()).unwrap();
     let mut claimed = 0;
     let claim = &mut |repos: &dyn Repos| {
-        claimed = repos.effects().claim_due(after(6), after(66), 5)?.len();
+        claimed = repos
+            .effects()
+            .claim_due(after(6), after(66), 5, Lanes::AllOthers)?
+            .len();
         Ok(Ending::Keep)
     };
     desk.classes.office.studio.store.change(claim).unwrap();

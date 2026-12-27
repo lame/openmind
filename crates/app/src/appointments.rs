@@ -29,7 +29,7 @@ fn offered(repos: &dyn Repos) -> Result<Vec<OptionRow>, DbFault> {
     Ok(rows.filter(is_offered).collect())
 }
 
-fn option(id: &Id<AppointmentOption>, repos: &dyn Repos) -> Result<OptionRow, Stop> {
+pub fn option(id: &Id<AppointmentOption>, repos: &dyn Repos) -> Result<OptionRow, Stop> {
     let found = offered(repos)?.into_iter().find(|row| row.id == *id);
     found.ok_or_else(|| ProblemCode::NotFound.into())
 }

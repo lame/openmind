@@ -312,6 +312,14 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
              WHERE state = 'open' AND channel = 'desk' AND expires_at <= ?",
             &[at(now)],
         )?;
+        // At the desk, another way to pay can follow a card that was not taken.
+        self.0.run(
+            "UPDATE orders SET state = 'void', version = version + 1
+             WHERE state = 'awaiting_payment' AND channel = 'desk' AND expires_at <= ?
+               AND order_id NOT IN (SELECT order_id FROM payments WHERE state IN
+                 ('starting','needs_client','processing','cancelling','uncertain'))",
+            &[at(now)],
+        )?;
         // In the payment box nobody has to begin to pay. Any other order of the web is over with
         // its payment.
         self.0.run(
@@ -330,6 +338,9 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
             "SELECT EXISTS (SELECT 1 FROM orders WHERE buyer_id = ?1 AND paid_at IS NOT NULL)
                OR EXISTS (SELECT 1 FROM entitlements WHERE person_id = ?1 AND source <> 'courtesy')
                OR EXISTS (SELECT 1 FROM bookings WHERE person_id = ?1 AND state = 'attended')
+               OR EXISTS (SELECT 1 FROM past_visits WHERE person_id = ?1
+                 AND outcome IN ('attended', 'unknown'))
+               OR EXISTS (SELECT 1 FROM past_sales WHERE person_id = ?1)
                AS known",
             &[person.as_str().into()],
             |row| Ok(row.int("known")? != 0),

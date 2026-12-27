@@ -3,11 +3,11 @@
 //! The signature is HMAC-SHA256 over the purpose and fields joined by `|`, in base64url. The
 //! caller puts the expiry among the fields and checks it after the signature.
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{Engine, engine::general_purpose::STANDARD, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
-use crate::keys::hex;
+use crate::keys::{hex, same};
 use crate::secret::Secret;
 
 const MIN_SECRET_BYTES: usize = 32;
@@ -66,8 +66,8 @@ pub fn verify(
         .is_ok_and(|bytes| mac.verify_slice(&bytes).is_ok()))
 }
 
-fn mac_of(secret: &Secret, message: &[&[u8]]) -> Option<Hmac<Sha256>> {
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.reveal().as_bytes()).ok()?;
+fn mac_of(key: &[u8], message: &[&[u8]]) -> Option<Hmac<Sha256>> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).ok()?;
     for part in message {
         mac.update(part);
     }
@@ -76,13 +76,52 @@ fn mac_of(secret: &Secret, message: &[&[u8]]) -> Option<Hmac<Sha256>> {
 
 /// Signs as other services do: HMAC-SHA256, written in hex.
 pub fn sign_hex(secret: &Secret, message: &[&[u8]]) -> Option<String> {
-    mac_of(secret, message).map(|mac| hex(&mac.finalize().into_bytes()))
+    mac_of(secret.reveal().as_bytes(), message).map(|mac| hex(&mac.finalize().into_bytes()))
 }
 
-/// Whether another service signed `message` like that.
-pub fn signed_by(secret: &Secret, message: &[&[u8]], signature: &str) -> bool {
-    let mac = mac_of(secret, message).zip(from_hex(signature));
-    mac.is_some_and(|(mac, bytes)| mac.verify_slice(&bytes).is_ok())
+/// Services send two while a secret is changed. A stranger could send thousands to keep us busy.
+const MOST_SIGNATURES: usize = 5;
+
+/// Whether one of the signatures is right. The message is read once, however many there are.
+fn is_one_of(mac: Hmac<Sha256>, signatures: impl Iterator<Item = Option<Vec<u8>>>) -> bool {
+    let right = mac.finalize().into_bytes();
+    let mut given = signatures.take(MOST_SIGNATURES).flatten();
+    given.any(|given| same(&given, &right))
+}
+
+/// Whether another service signed `message` like that, with one of these.
+pub fn signed_by<'a>(
+    secret: &Secret,
+    message: &[&[u8]],
+    signatures: impl Iterator<Item = &'a str>,
+) -> bool {
+    let mac = mac_of(secret.reveal().as_bytes(), message);
+    mac.is_some_and(|mac| is_one_of(mac, signatures.map(from_hex)))
+}
+
+/// The key of a service that writes it, and its signatures, in base64. An empty one would let
+/// anyone sign.
+fn key_in_base64(key: &str) -> Option<Vec<u8>> {
+    STANDARD.decode(key).ok().filter(|key| !key.is_empty())
+}
+
+pub fn is_key_in_base64(key: &str) -> bool {
+    key_in_base64(key).is_some()
+}
+
+pub fn sign_base64(key: &str, message: &[&[u8]]) -> Option<String> {
+    let mac = mac_of(&key_in_base64(key)?, message)?;
+    Some(STANDARD.encode(mac.finalize().into_bytes()))
+}
+
+pub fn signed_in_base64<'a>(
+    key: &str,
+    message: &[&[u8]],
+    signatures: impl Iterator<Item = &'a str>,
+) -> bool {
+    let mac = key_in_base64(key).and_then(|key| mac_of(&key, message));
+    let signatures = signatures.map(|one| STANDARD.decode(one).ok());
+    mac.is_some_and(|mac| is_one_of(mac, signatures))
 }
 
 fn from_hex(text: &str) -> Option<Vec<u8>> {
@@ -136,8 +175,16 @@ mod tests {
         let secret = Secret::new("Jefe".to_owned());
         let message: [&[u8]; 2] = [b"what do ya want ", b"for nothing?"];
         let signature = "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843";
-        assert!(signed_by(&secret, &message, signature));
-        assert!(!signed_by(&secret, &message[..1], signature));
-        assert!(!signed_by(&secret, &message, ""));
+        let check = |message: &[&[u8]], signatures: &[&str]| {
+            signed_by(&secret, message, signatures.iter().copied())
+        };
+        assert!(check(&message, &[signature]));
+        assert!(check(&message, &["", "00", "x", "é", signature]));
+        assert!(!check(&message[..1], &[signature]));
+        assert!(!check(&message, &[""]));
+        assert!(!check(&message, &[&signature[2..]]));
+        assert!(!check(&message, &[]));
+        // Nobody sends so many.
+        assert!(!check(&message, &["", "", "", "", "", signature]));
     }
 }

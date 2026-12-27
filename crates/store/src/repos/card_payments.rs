@@ -16,10 +16,10 @@ macro_rules! payments {
         concat!(
             "SELECT payment_id, order_id, merchant_id, amount_cents, platform_fee_base_cents, state,
                provider_ref, attempt, failure, created_at, settled_at, saved.payment_method_id, confirmation_token,
-               box_payments.payment_method_id AS box_card, keeps_card,
-               network_hash
+               box_payments.payment_method_id AS box_card, keeps_card, network_hash, reader_id
              FROM payments LEFT JOIN saved_card_payments AS saved USING (payment_id)
-             LEFT JOIN box_payments USING (payment_id) WHERE tender = 'card' AND ",
+             LEFT JOIN box_payments USING (payment_id)
+             LEFT JOIN reader_payments USING (payment_id) WHERE tender = 'card' AND ",
             $rest
         )
     };
@@ -38,6 +38,7 @@ fn payment(row: &dyn Row) -> Result<CardPaymentRow, DbFault> {
         attempt: number(row, "attempt")?,
         card: maybe_parsed(row, "payment_method_id")?,
         here: here(row)?,
+        reader: maybe_parsed(row, "reader_id")?,
         failure: failure.map(|_| chosen(row, "failure")).transpose()?,
         created_at: time(row, "created_at")?,
         settled_at: maybe_time(row, "settled_at")?,
@@ -89,6 +90,12 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
             self.0.run(
                 "INSERT INTO saved_card_payments (payment_id, payment_method_id) VALUES (?, ?)",
                 &[row.id.as_str().into(), card.as_str().into()],
+            )?;
+        }
+        if let Some(reader) = &row.reader {
+            self.0.run(
+                "INSERT INTO reader_payments (payment_id, reader_id) VALUES (?, ?)",
+                &[row.id.as_str().into(), reader.as_str().into()],
             )?;
         }
         if let Some(here) = &row.here {

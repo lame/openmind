@@ -21,7 +21,7 @@ use crate::sales::sells_at;
 const MOST: u32 = 50;
 const LONGEST_NOTE: usize = 300;
 
-fn merchant_of(studio: &Id<Studio>, repos: &dyn Repos) -> Result<MerchantRow, Stop> {
+pub(crate) fn merchant_of(studio: &Id<Studio>, repos: &dyn Repos) -> Result<MerchantRow, Stop> {
     let rules = repos.places().rules(studio)?;
     let rules = rules.ok_or(ProblemCode::NotFound)?;
     merchant(repos, Some(&rules.merchant))

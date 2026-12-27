@@ -13,13 +13,14 @@ use openmind_contract::people::ArchivePerson;
 use openmind_core::campaign::CampaignState;
 use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::id::Campaign;
-use openmind_ports::messages::MarketingMessage;
+use openmind_ports::messages::{MailNews, MarketingMessage, Reached};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step, Written};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::marketing::hub;
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
@@ -27,6 +28,10 @@ use super::*;
 use crate::consents::{GetMyConsents, stop_at_once};
 use crate::effects::{Outside, run_due};
 use crate::marketing::campaigns::ListCampaigns;
+use crate::marketing::returned;
+use crate::sign_in::Caller;
+
+mod groups;
 
 const EVE: u8 = 5;
 const FLO: u8 = 6;
@@ -126,13 +131,16 @@ impl Office {
     }
 
     fn would_send(&self, audience: Audience) -> u32 {
-        let id = self.writes_to(audience);
-        let input = format!("campaign_id={id}");
+        self.group_counts(&self.writes_to(audience)).emails
+    }
+
+    fn group_counts(&self, campaign: &Id<Campaign>) -> AudienceCounts {
+        let input = format!("campaign_id={campaign}");
         let sent = Sent {
             input: Input::Pairs(&input),
             idempotency_key: None,
         };
-        read::<AudienceCounts>(self.ask::<CountAudience>(BO, sent)).emails
+        read(self.ask::<CountAudience>(BO, sent))
     }
 
     fn cancels(&self) -> Outcome {
@@ -159,11 +167,150 @@ impl Office {
             messages: mail,
             files: &MemoryFiles::default(),
             accounts: &no_cards(),
+            apps: &no_apps(),
+            texting: &Phones::default(),
             entropy: &CountedBytes::default(),
             websites: &SomeWebsites::default(),
         };
         run_due(outside).now_or_never().unwrap()
     }
+}
+
+fn hears(office: &Office, news: &MailNews) {
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(&Caller::MAIL.actor)
+    };
+    returned::hear(&office.studio.store, &ask, news).unwrap();
+}
+
+/// It happened so many minutes before now.
+fn told_of(office: &Office, email: &str, minutes_ago: i64) -> Reached {
+    let ago = SignedDuration::from_mins(minutes_ago);
+    Reached {
+        to: vec![email.parse().unwrap()],
+        at: office.now.checked_sub(ago).unwrap(),
+    }
+}
+
+/// News may come late, and come again after an answer that got lost.
+#[test]
+fn old_news_does_not_undo_what_someone_did_since() {
+    let mut office = scene();
+    office.agrees(EVE, true);
+    hears(
+        &office,
+        &MailNews::CalledSpam(told_of(&office, "eve@example.com", 20)),
+    );
+    assert_eq!(office.consents(EVE).marketing_email, ConsentState::Granted);
+    hears(
+        &office,
+        &MailNews::CameBack(told_of(&office, "eve@example.com", 0)),
+    );
+    let first = office.consents(EVE).comes_back_since;
+    assert_eq!(first, Some(office.now));
+    office.now += SignedDuration::from_mins(5);
+    hears(
+        &office,
+        &MailNews::CameBack(told_of(&office, "eve@example.com", 0)),
+    );
+    assert_eq!(office.consents(EVE).comes_back_since, first);
+}
+
+#[test]
+fn a_complaint_counts_for_those_whose_emails_go_to_that_address() {
+    let office = scene();
+    office.all_agree();
+    // Flo has it too, and gets the emails at another one.
+    office.studio.script(
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value)
+         VALUES ('cnt_00000000090000000000000000', 'per_00000000060000000000000000', 'email', 'eve@example.com')",
+    );
+    hears(
+        &office,
+        &MailNews::CalledSpam(told_of(&office, "eve@example.com", 0)),
+    );
+    assert_eq!(office.consents(EVE).marketing_email, ConsentState::Refused);
+    assert_eq!(office.consents(FLO).marketing_email, ConsentState::Granted);
+}
+
+#[test]
+fn nobody_writes_to_an_address_that_does_not_exist_until_a_code_arrived_there() {
+    let office = scene();
+    office.all_agree();
+    let mut gone = told_of(&office, "eve@example.com", 0);
+    gone.to.push("who@example.com".parse().unwrap());
+    let gone = MailNews::CameBack(gone);
+    let id = office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    assert_eq!(office.group_counts(&id).emails, 4);
+    hears(&office, &gone);
+    let first = office.consents(EVE);
+    assert_eq!(first.comes_back_since, Some(office.now));
+    // Their yes stays, and only the address is in the way.
+    assert_eq!(first.marketing_email, ConsentState::Granted);
+    assert_eq!(office.group_counts(&id).emails, 3);
+    let of_nobody = "SELECT count(*) AS n FROM returned_mail WHERE address LIKE 'who%'";
+    assert_eq!(office.studio.count(of_nobody), 0);
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    assert_eq!(reached(&mail).len(), 3);
+    office.studio.script(
+        "DELETE FROM contact_points WHERE value = 'eve@example.com';
+         INSERT OR REPLACE INTO jobs (job, next_at) VALUES ('forget_arrivals', 0);",
+    );
+    office.run_jobs();
+    assert_eq!(
+        office
+            .studio
+            .count("SELECT count(*) AS n FROM returned_mail"),
+        0
+    );
+}
+
+#[test]
+fn whoever_comes_back_while_the_email_goes_out_is_left_out() {
+    let office = scene();
+    office.agrees(EVE, true);
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    // They are in line already when the news comes.
+    let down = Written::Not(fault(FaultKind::Down));
+    mail.outcomes.borrow_mut().push_back(down);
+    office.post_in(0, &mail);
+    hears(
+        &office,
+        &MailNews::CameBack(told_of(&office, "eve@example.com", 0)),
+    );
+    office.post_in(30, &mail);
+    assert_eq!(office.campaign().people.skipped, 1);
+}
+
+#[test]
+fn whoever_calls_an_email_spam_gets_no_more_and_only_they_can_say_yes_again() {
+    let office = scene();
+    office.all_agree();
+    office.agrees(FLO, false);
+    office.studio.script(
+        "UPDATE contact_points SET value = 'eve@example.com' WHERE value = 'flo@example.com'",
+    );
+    let spam = MailNews::CalledSpam(told_of(&office, "eve@example.com", 0));
+    hears(&office, &spam);
+    hears(&office, &spam);
+    let eve = office.consents(EVE);
+    assert_eq!(eve.marketing_email, ConsentState::Refused);
+    assert_eq!(eve.evidence, Some(Evidence::ProviderComplaint));
+    assert_eq!(eve.comes_back_since, None);
+    // What was said before stays on record.
+    assert_eq!(office.consents(FLO).evidence, Some(Evidence::Settings));
+    let yes = SetPersonConsents {
+        person_id: id(EVE),
+        marketing_email: true,
+    };
+    assert_eq!(code(office.act(ANA, &yes)), ProblemCode::TheirOwnNo);
+    office.agrees(EVE, true);
+    assert_eq!(office.consents(EVE).marketing_email, ConsentState::Granted);
 }
 
 fn code(outcome: Outcome) -> ProblemCode {

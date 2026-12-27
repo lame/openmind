@@ -167,11 +167,8 @@ impl Command for FinishEmailSignIn {
             }
             CodeCheck::Right => repos.sign_in().use_up(&challenge.id, ask.now)?,
         }
-        let person = person_of(
-            &address(&ask.secrets.root, challenge.data.sealed.as_deref())?,
-            repos,
-            ask,
-        )?;
+        let address = address(&ask.secrets.root, challenge.data.sealed.as_deref())?;
+        let person = person_of(&address, repos, ask)?;
         first_step_done(repos, ask, person, (self.client, Proof::EmailCode))
     }
 
@@ -180,11 +177,13 @@ impl Command for FinishEmailSignIn {
     }
 }
 
+/// Who typed in the code that was sent to this address. So emails do arrive there.
 pub(super) fn person_of(
     email: &Email,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Id<Person>, Stop> {
+    repos.consents().arrived(email)?;
     if let Some(person) = repos.people().who_signs_in(email)? {
         repos.people().confirm_email(&person, email, ask.now)?;
         return Ok(person);

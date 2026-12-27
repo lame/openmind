@@ -1,6 +1,6 @@
 # 5. Connections, one by one
 
-Each adapter is one module in `crates/adapters` with the same parts: a `Profile`, answer structs, a connection type that alone knows addresses and sign-in, and the implementation of one port. Facts marked **[check]** come from search results or older knowledge and must be confirmed on the provider's own page before that adapter is built (list in section 13).
+Each adapter is one module in `crates/adapters` with the same parts: a `Profile`, answer structs, a connection type that alone knows addresses and sign-in, and the implementation of one port. How a studio connects them on one page is in [section 23](23-connections.md). Facts marked **[check]** come from search results or older knowledge and must be confirmed on the provider's own page before that adapter is built (list in section 13).
 
 ## Stripe → `Payments`
 
@@ -127,6 +127,16 @@ A dispute, a refund that somebody made at Stripe itself, and a kind of line that
 **In person:** cash, check and "paid elsewhere" from the first release. Card readers are part of the staff's own screens, as a second implementation of `start`:
 
 - **A reader on the counter** (M7). Staff build the sale and send its amount to the reader, and nobody types it twice. Our server asks Stripe, and Stripe asks the reader, so it works from the web app on any device **[check]**. The sale counts as paid only when Stripe says so, as with a card on the web. Staff can call it off, and a reader that is off or busy says so at once. Each reader belongs to one studio.
+  Built, and tried only with our made-up Stripe:
+  - A merchant sets a reader up at Stripe. In the settings they say in which studio it stands (`card_readers`).
+  - Each try is a payment of its own (`reader_payments`). Its number at Stripe is known before the reader asks for a card, so a lost answer never asks for a second one.
+  - A try ends when the card is refused, someone presses the red key, or staff stop it. We then cancel the payment, so no money can come from it later. The sale waits for another card, or cash, for the rest of its half hour. A refused tap ends nothing while the reader still asks for the payment, because it may ask for the chip next.
+  - The client can stop it at the reader (`enable_customer_cancellation`). A sale or bill that is let go is taken off the reader too.
+  - Whether a reader is on is only shown in the settings. When a card is asked for, Stripe's answer decides. A reader that still shows a payment of ours that is over is cleared first.
+  - If the merchant disconnects Stripe while a card is asked for, staff are told to look at Stripe before they take money another way.
+  - The reader is asked for one card at a time, and what another program shows on it is left alone.
+  - The reader takes the whole of a sale or a bill. A tip is part of the sale, so the reader asks for none. A card held to it is not kept for later.
+  - A key without the right to use readers still works for everything else.
 - **Tap to Pay on the staff's phone, and pocket readers** (M9). They need Stripe's native SDK, so a small native plugin in the phone app **[check]**.
 
 ## Email → `MessageSender`
@@ -143,7 +153,7 @@ The studio picks Resend or Amazon SES for news and offers. SES costs least for e
 
 A company needs at least one. Marketing stays switched off until a sender that allows it is connected. If an answer is lost, a sender with idempotency keys is asked again with the same key. Without one, service mail is sent once more (two reminders are better than none) and marketing mail is not. Each marketing email has a one-click unsubscribe header and link, the postal address, and goes out only to people with a `granted` consent.
 
-Delivery news: Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/<connection id>`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
+Delivery news: Resend signs what became of an email and sends it to `/hooks/resend` (section 2, *What comes back*). Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/<connection id>`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
 
 ## Push → `MessageSender` (`PushRelay`)
 
@@ -156,11 +166,15 @@ An iPhone or Android app can only be sent pushes with the app owner's keys. Ther
 
 ## Google Calendar → `Calendar`
 
-Writes only in a calendar the app creates. Each event has a hash of its content, so nothing is sent when nothing changed. Busy times from an instructor's own calendar are read as start and end only. Every instructor also gets a private calendar link (`busy.rs`, `signed.rs` from PR 1), which needs no Google account at all.
+Writes only in a calendar the app creates. Each event has a hash of its content, so nothing is sent when nothing changed. What is in it, and how a studio connects, is in [section 23](23-connections.md). Busy times from an instructor's own calendar are read as start and end only; that is not built yet. Every instructor also gets a private calendar link (`busy.rs`, `signed.rs` from PR 1), which needs no Google account at all.
 
-Sign-in: Google wants a registered app. The managed service uses ours through the **broker**. A self-hoster can use the broker, or their own Google app.
+Sign-in: Google wants a registered app. The managed service uses ours. A self-hoster registers their own, and could one day use the **broker** instead.
 
 **The broker** holds the client secrets of our Google and Meta apps. It runs the sign-in and hands the tokens to the instance, sealed with the instance's public key for sealing (ML-KEM-1024, section 10). It refreshes on request and keeps no tokens. Whether each provider's terms allow this for self-hosted instances is a **[check]**. If not, self-hosters register their own app, with a guide.
+
+## Google Drive → `Folder`
+
+Makes one folder and writes tables in it, and can open nothing else there. The id of a file is asked for first and written down before the file is added, so a lost answer gives no second one. What is in it is in [section 23](23-connections.md).
 
 ## Instagram, Facebook and other networks → `SocialChannel`
 
@@ -188,11 +202,16 @@ Planning, approval, the queue, the feed and the inbox are in [section 14](14-mar
 
 ## Newsletter tool → `Audience` (Mailchimp)
 
-For companies that want to keep it. One way only: people with consent, their name, language and tags. Unsubscribes come back by webhook and change our consent row. The seam has no "add without consent" call.
+For companies that want to keep it. People with consent, with their name and language, go there. Unsubscribes come back and change our consent row ([section 23](23-connections.md)). The seam has no "add without consent" call.
 
-## SMS → `MessageSender` (Twilio)
+## SMS → `Texting` (Twilio)
 
 An option, built in M7: the studio connects its own Twilio account and pays for it. In the United States, texting needs a registered sender and clear consent, so it has its own consent row and is off by default. What is sent and when: [section 24](24-everyday-needs.md).
+
+- **Keys:** the account, an API key with its secret, and the messaging service that holds the numbers. They are tried before they are kept, and the service has to belong to the account. If the registration as a sender cannot be read, the page says so, and texts go all the same. The secret is sealed.
+- **Sending:** Twilio drops no repeats, so each text is written down as on its way first and sent once. If the answer is lost, it is not sent again. The email went out anyway. Texts go after everything else that is due, and one waits 5 seconds at most, so a slow Twilio holds up no sign-in code for long.
+- **Answers:** if the messaging service has no address for incoming messages yet, ours is set. One of another program is never replaced; the page then shows ours, to write it there by hand. The address holds a mark that only we can make (HMAC-SHA-256). We do not check Twilio's own signature, because it uses SHA-1. Whoever knew the address could only end texts, never read or send any.
+- **Someone who stopped at Twilio** (error 21610) becomes a no with us.
 
 ## Text models → `TextModel` (OpenRouter)
 

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import openapiTS, { astToString } from 'openapi-typescript';
 import { report } from './files.ts';
-import { readFiles, staleFiles } from './generated.ts';
+import { problemTexts, readFiles, staleFiles } from './generated.ts';
 import { nextTable, readProblems } from './problems.ts';
 import { forSites } from './site-part.ts';
 
@@ -24,6 +24,8 @@ files.set(
   'packages/sdk/src/next/generated.ts',
   nextTable(readProblems(files.get('generated/problems.json') ?? '')),
 );
+
+files.set('packages/cli/src/generated.ts', problemTexts(description));
 
 if (process.argv.includes('--check')) {
   report('generate', staleFiles(files, read));

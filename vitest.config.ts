@@ -3,7 +3,13 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'unit', include: ['tools/**/*.test.ts'], exclude: ['tools/hooks/**'] } },
+      {
+        test: {
+          name: 'unit',
+          include: ['tools/**/*.test.ts', 'packages/cli/**/*.test.ts'],
+          exclude: ['tools/hooks/**'],
+        },
+      },
       // Longer than a screen is waited for: web/src/testing/screen.tsx.
       {
         // The example of the kit for websites loads it as a website does.
@@ -14,7 +20,8 @@ export default defineConfig({
         },
         test: {
           name: 'web',
-          include: ['web/src/**/*.test.{ts,tsx}', 'packages/*/src/**/*.test.ts'],
+          include: ['web/src/**/*.test.{ts,tsx}', 'packages/sdk/src/**/*.test.ts'],
+          setupFiles: 'web/src/testing/texts.ts',
           testTimeout: 30_000,
         },
       },

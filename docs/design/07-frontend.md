@@ -110,9 +110,27 @@ Public pages (schedule, class, course, instructor, video) get their title, descr
 - English and Spanish from the start. A missing text fails the type check. Dates and money use `Intl` with the studio's zone, and say the zone when it differs from the device's.
 - WCAG 2.2 AA is the target. Automatic checks run on every page test, and each milestone has a pass by keyboard and by screen reader.
 
+What every screen gets from the shared parts, so none has to do it itself:
+
+- **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
+- **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
+- **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`.
+- **`Links`,** and `Tabs` made from it, fold into one button where they would fill too many lines: more than two for the menu, more than three for tabs. It measures that, so no width is written down anywhere. A page with many tabs passes `open`, which the button then says.
+- **A field for a password** has a button that shows what was typed.
+- **When what has the focus leaves the screen,** `app/focus.ts` moves it to what was around it. A step that starts with a field may still go there itself, as sign-in does.
+
 ## Speed targets
 
-Measured in CI on a slowed-down phone profile: first schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
+First schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
+
+What keeps the first load light:
+
+- **Texts are loaded in one language, and those of the staff apart.** `i18n/client.ts` has what everyone reads, and `i18n/staff.ts` what only the staff do. A new page puts its texts in one of them. `useMessages()` stays the same: it waits where a text is not there yet. `web/one-language.ts` leaves the other language out when the app is built.
+- **A file that does not come is asked for once.** `ui/not-loaded.tsx` says so in both languages and offers to try again, which starts the page anew. That is also what someone sees whose page is from before a release.
+- **What each page asks for first is asked for with the program** (`web/index.html`), and the week of the start page before its screen is there (`app/read-early.ts`).
+- **`tools/gates/page-weight.test.ts`** builds the app and fails when the first load of the app or of the payment box is over 150 KB with Brotli.
+
+Result of 2026-12-26 in Chromium with the processor four times slower, 1.6 Mbps and 150 ms of delay: the week is there after 1.7 s (2.5 s before), and 187 KB are loaded in place of 286 KB. A real phone was not tried.
 
 `npm run load -- 600` tries the API's part of it: 200 requests a second for ten minutes, 85% of them reads, on a made-up studio with 100,000 people (223 MB). A backup and its trial restore run in the middle of it. Result of 2026-12-26, in milliseconds:
 

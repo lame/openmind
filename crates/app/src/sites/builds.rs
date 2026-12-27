@@ -13,7 +13,7 @@ use openmind_core::secret::Secret;
 use openmind_core::sign_in::after;
 use openmind_core::site::CalledAddress;
 use openmind_ports::database::DbFault;
-use openmind_ports::effects::{Effect, NewEffect};
+use openmind_ports::effects::{APP_LANE, Effect, NewEffect};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::sites::SiteBuildRow;
 use openmind_ports::repos::{Ending, Repos};
@@ -131,7 +131,7 @@ pub fn watch(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
             &NewEffect {
                 id: ask.new_id()?,
                 once_key: format!("rebuild:{site}:{}", ask.now.as_millisecond()),
-                lane: format!("site:{site}"),
+                lane: format!("{APP_LANE}{site}"),
                 effect: Effect::RebuildSite(site),
                 merchant: None,
                 run_after: ask.now,

@@ -76,6 +76,8 @@ pub enum Purpose {
     CardCode,
     /// Where the build of a website is started.
     SiteBuild,
+    /// Shows that an address where answers to texts arrive is ours.
+    IncomingTexts,
 }
 
 impl Purpose {
@@ -112,6 +114,7 @@ impl Purpose {
             Self::NetworkHash => "network hash",
             Self::CardCode => "card code",
             Self::SiteBuild => "site build",
+            Self::IncomingTexts => "incoming texts",
         }
     }
 }

@@ -1,32 +1,39 @@
 //! Carries out what was wished for, after the change that wished it was saved.
 
+use futures_util::future::join_all;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
+use openmind_core::id::{Challenge, FlagTest, Id, Person, SocialPost, StoredFile};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::{Clock, Entropy, IdSource};
 use openmind_ports::database::DbFault;
-use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
+use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Lanes, Notice};
 use openmind_ports::files::{FilePart, Files};
+use openmind_ports::linked::OutsideApps;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
+use openmind_ports::texts::Texting;
 use openmind_ports::websites::Websites;
 
 use crate::action::Secrets;
 use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
+use crate::flags;
+use crate::linked;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
 use crate::saved_cards;
 use crate::sites::builds;
 use crate::telling::{self, sending};
+use crate::texts::planning::Beside;
+use crate::texts::sending::{self as sending_texts, Wanted};
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -48,6 +55,8 @@ pub struct Outside<'a> {
     pub messages: &'a dyn MessageSender,
     pub files: &'a dyn Files,
     pub accounts: &'a dyn PaymentAccounts,
+    pub apps: &'a dyn OutsideApps,
+    pub texting: &'a dyn Texting,
     pub entropy: &'a dyn Entropy,
     pub websites: &'a dyn Websites,
 }
@@ -64,7 +73,7 @@ impl std::fmt::Debug for Outside<'_> {
 pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     let mut broken = None;
     for _ in 0..MOST_ROUNDS {
-        let claimed = claim(outside)?;
+        let claimed = claim(outside, Lanes::AllOthers)?;
         if claimed.is_empty() {
             break;
         }
@@ -72,6 +81,26 @@ pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
             broken = run_one(outside, &effect).await.err().or(broken);
         }
     }
+    finish(outside, broken)
+}
+
+/// The same for connected apps, in a run beside the other one. No app waits for another here: what is
+/// taken at once is always for different ones.
+pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    let mut broken = None;
+    for _ in 0..MOST_ROUNDS {
+        let claimed = claim(outside, Lanes::Apps)?;
+        if claimed.is_empty() {
+            break;
+        }
+        let runs = claimed.iter().map(|effect| run_one(outside, effect));
+        let mut faults = join_all(runs).await.into_iter().filter_map(Result::err);
+        broken = faults.next_back().or(broken);
+    }
+    finish(outside, broken)
+}
+
+fn finish(outside: Outside<'_>, broken: Option<DbFault>) -> Result<Timestamp, DbFault> {
     if let Some(fault) = broken {
         return Err(fault);
     }
@@ -100,11 +129,12 @@ pub fn due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     Ok(due.map_or(latest, |due| due.min(latest)))
 }
 
-fn claim(outside: Outside<'_>) -> Result<Vec<ClaimedEffect>, DbFault> {
+fn claim(outside: Outside<'_>, lanes: Lanes) -> Result<Vec<ClaimedEffect>, DbFault> {
     let now = outside.clock.now();
     let mut claimed = Vec::new();
     outside.store.change(&mut |repos| {
-        claimed = repos.effects().claim_due(now, after(now, LEASE), AT_ONCE)?;
+        let until = after(now, LEASE);
+        claimed = repos.effects().claim_due(now, until, AT_ONCE, lanes)?;
         Ok(Ending::Keep)
     })?;
     Ok(claimed)
@@ -135,6 +165,19 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         };
         return sending_marketing::send(outside, batch, claimed).await;
     }
+    if let Effect::SendText {
+        person,
+        merchant,
+        about,
+    } = &claimed.effect
+    {
+        let wanted = Wanted {
+            person,
+            merchant,
+            about,
+        };
+        return sending_texts::send(outside, wanted, claimed).await;
+    }
     if let Some(written) = act_outside(outside, claimed).await? {
         let now = outside.clock.now();
         return Ok(written.map_or(EffectResult::Dropped, |written| {
@@ -163,19 +206,27 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     Ok(result(written, outside.clock.now(), claimed.attempt))
 }
 
+/// For the texts that go beside an email.
+fn beside<'a>(claimed: &'a ClaimedEffect, outside: Outside<'a>) -> Beside<'a> {
+    Beside {
+        email: &claimed.id,
+        ids: outside.ids,
+        now: outside.clock.now(),
+    }
+}
+
 /// The message, from what is true now. `None` when there is nothing to say.
 fn write(
     repos: &dyn Repos,
     outside: Outside<'_>,
     claimed: &ClaimedEffect,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let now = outside.clock.now();
+    let beside = beside(claimed, outside);
     match &claimed.effect {
         Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
-        Effect::SendCardCode(challenge) => {
-            let root = &outside.secrets.root;
-            telling::card_code::message(repos, challenge, root, outside.clock.now())
-        }
+        Effect::SendCardCode(challenge) => card_code(repos, outside, challenge),
         Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
         Effect::SendLastNotice {
             person,
@@ -188,31 +239,34 @@ fn write(
             (person, address),
             (language.as_deref(), *notice),
         ),
-        Effect::TellOfBookings(person) => {
-            sending::news(repos, person, &claimed.id, outside.clock.now())
-        }
+        Effect::TellOfBookings(person) => sending::news(repos, person, &beside),
         Effect::RemindOfVisit {
             booking,
             starts_at,
             at,
-        } => {
-            let now = outside.clock.now();
-            sending::reminder(repos, booking, (*starts_at, *at), now)
-        }
+        } => sending::reminder(repos, booking, (*starts_at, *at), &beside),
         Effect::TellOfRequest {
             person,
             request,
             version,
-        } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        } => telling::requests::letter(repos, person, (request, *version), now),
+        Effect::TellOfSubstitute {
+            person,
+            substitution,
+            news,
+        } => telling::substitutes::letter(repos, person, (substitution, *news), &beside),
         Effect::SendReceipt { order, refund } => {
-            telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
+            telling::receipts::letter(repos, order, refund.as_ref(), now)
         }
-        Effect::TellOfBill { order, nth } => {
-            telling::bills::letter(repos, (order, *nth), outside.clock.now())
+        Effect::TellOfBill { order, nth } => telling::bills::letter(repos, (order, *nth), now),
+        Effect::SendNumbers { person, until } => {
+            telling::numbers::letter(repos, person, *until, now)
         }
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
+        Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendText { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
         | Effect::SetUpCardAccount { .. }
@@ -221,8 +275,29 @@ fn write(
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
-        | Effect::RebuildSite(_) => Ok(None),
+        | Effect::RebuildSite(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. } => Ok(None),
     }
+}
+
+fn news_of_flag(
+    repos: &dyn Repos,
+    test: &Id<FlagTest>,
+    person: &Id<Person>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let letter = flags::telling::letter(repos, test, person)?;
+    Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
+}
+
+/// The same for one order that a saved card is to pay.
+fn card_code(
+    repos: &dyn Repos,
+    outside: Outside<'_>,
+    challenge: &Id<Challenge>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let root = &outside.secrets.root;
+    telling::card_code::message(repos, challenge, root, outside.clock.now())
 }
 
 /// It waited so long, such as for a merchant that was paused, that it helps no one any more.
@@ -231,7 +306,10 @@ fn is_news(effect: &Effect) -> bool {
         Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::TellOfFlag { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
@@ -248,7 +326,10 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendText { .. }
         | Effect::RemindToPost { .. } => false,
     }
 }
@@ -286,7 +367,9 @@ async fn act_outside(
         }
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
-        Effect::RebuildSite(site) => builds::start(outside, site).await?,
+        Effect::RebuildSite(_) | Effect::CatchUpApp(_) | Effect::GiveBackAccess { .. } => {
+            call_theirs(outside, &claimed.effect).await?
+        }
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendCardCode(_)
@@ -295,12 +378,27 @@ async fn act_outside(
         | Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
+        | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendText { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
+}
+
+/// What goes to a website of the studio's own or to an app it uses.
+async fn call_theirs(
+    outside: Outside<'_>,
+    effect: &Effect,
+) -> Result<Option<Written<()>>, DbFault> {
+    if let Effect::RebuildSite(site) = effect {
+        return builds::start(outside, site).await;
+    }
+    linked::carry_out(outside, effect).await
 }
 
 /// All its parts, up to the first that stays.
@@ -439,7 +537,7 @@ pub(crate) fn address(root: &RootKey, sealed: Option<&str>) -> Result<Email, DbF
 }
 
 /// Every effect so far may be sent twice, so a lost answer is simply tried again.
-fn result(written: Written<()>, now: Timestamp, attempt: u32) -> EffectResult {
+pub(crate) fn result(written: Written<()>, now: Timestamp, attempt: u32) -> EffectResult {
     let again = |fault: ServiceFault| EffectResult::TryAgain {
         at: after(now, fault.retry_after.unwrap_or_else(|| wait(attempt))),
         fault,

@@ -211,6 +211,12 @@
       "status": 409
     },
     {
+      "code": "someone_said_yes",
+      "means": "Someone else has said yes to this class already.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "ask_first",
       "means": "This time can only be asked for.",
       "next": "other_way",
@@ -289,6 +295,12 @@
       "status": 409
     },
     {
+      "code": "reader_at_work",
+      "means": "The card reader still asks for another card.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "no_marketing_email",
       "means": "No email service that takes marketing is connected here.",
       "next": "give_up",
@@ -355,6 +367,12 @@
       "status": 409
     },
     {
+      "code": "two_currencies",
+      "means": "The studios have different currencies, so their amounts have no sum. Ask about one of them.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "needs_review",
       "means": "A colleague who may has to look at it first.",
       "next": "give_up",
@@ -377,6 +395,18 @@
       "means": "Another service that this needs did not answer as it should.",
       "next": "wait",
       "status": 503
+    },
+    {
+      "code": "rights_not_given",
+      "means": "The person said yes, but took out the rights that the app needs.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "app_not_registered",
+      "means": "No app is registered with that provider for this instance.",
+      "next": "give_up",
+      "status": 409
     }
   ],
   "next": [

@@ -30,6 +30,19 @@ pub struct Owed<'a> {
     pub pay_by: Option<Date>,
 }
 
+/// The tax on something, today.
+pub fn tax_today(
+    product: &Id<Product>,
+    seller: &MerchantRow,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<TaxRate, DbFault> {
+    let rate = repos.products().tax_of(product)?;
+    let rates = repos.products().tax_rates()?;
+    let day = seller.zone.day(now);
+    Ok(rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day)))
+}
+
 /// One product at this price, with the tax of today.
 pub fn price_bill(
     (product, price, sold): (&Id<Product>, Cents, SoldAs),
@@ -37,10 +50,7 @@ pub fn price_bill(
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<PricedOrder, DbFault> {
-    let rate = repos.products().tax_of(product)?;
-    let rates = repos.products().tax_rates()?;
-    let day = seller.zone.day(now);
-    let tax = rate.map_or(TaxRate::NONE, |id| rate_on(&versions(&rates, &id), day));
+    let tax = tax_today(product, seller, repos, now)?;
     let line = LineAsk {
         sold,
         unit: price,

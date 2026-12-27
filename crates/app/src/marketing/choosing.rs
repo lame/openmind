@@ -14,6 +14,7 @@ use openmind_core::id::{Experiment, ExperimentVersion, Id};
 use openmind_core::keys::Purpose;
 use openmind_core::sign_in::after;
 use openmind_core::slug::Slug;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::experiments::{ExperimentRow, Moment, Unit, VersionRow};
 use schemars::JsonSchema;
@@ -34,8 +35,13 @@ fn check_visitor(visitor: &str) -> Result<(), Refusal> {
 }
 
 /// Who works here looks at the site often, and would spoil the counts.
-pub(super) fn is_staff(ask: &Ask<'_>) -> bool {
-    matches!(ask.actor, Actor::Person { roles, .. } if !roles.is_empty())
+pub fn is_staff(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    match ask.actor {
+        Actor::Person { roles, .. } => Ok(!roles.is_empty()),
+        // On the studio's website they are a client like any other, but still work here.
+        Actor::OnSite { person, .. } => Ok(!repos.people().roles(person)?.is_empty()),
+        Actor::Visitor | Actor::Agent { .. } | Actor::Job(_) => Ok(false),
+    }
 }
 
 /// The visitor in this test: a mark that says nothing to anyone without the root key.
@@ -127,7 +133,8 @@ impl Query for ChooseVersion {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<VersionChoice, Stop> {
         let mut form = Form::default();
         let slot = form.read::<Slug>("slot", &self.slot)?;
-        let visitor = self.visitor.as_deref().filter(|_| !is_staff(ask));
+        let is_staff = is_staff(repos, ask)?;
+        let visitor = self.visitor.as_deref().filter(|_| !is_staff);
         visitor.map_or(Ok(()), check_visitor)?;
         let Some(row) = repos.experiments().at_slot(&slot)? else {
             return Ok(VersionChoice { chosen: None });
@@ -187,7 +194,8 @@ impl Command for NoteVersionSeen {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         check_visitor(&self.visitor)?;
         let row = repos.experiments().get(&self.experiment_id)?;
-        let running = row.filter(|row| row.state == ExperimentState::Running && !is_staff(ask));
+        let is_staff = is_staff(repos, ask)?;
+        let running = row.filter(|row| row.state == ExperimentState::Running && !is_staff);
         let Some(row) = running else {
             return Ok(Done {});
         };

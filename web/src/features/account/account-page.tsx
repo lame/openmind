@@ -15,6 +15,7 @@ import { Friends } from './friends.tsx';
 import { Memberships, Passes } from './owned.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
 import { News } from './news.tsx';
+import { OwnTexts } from './texts.tsx';
 import { Passkeys } from './passkeys.tsx';
 
 export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
@@ -35,8 +36,9 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Cards />
             <Name me={me} />
             <News />
+            <OwnTexts />
             <Password me={me} />
-            <Passkeys onCodes={setCodes} />
+            <Passkeys me={me} onCodes={setCodes} />
             <Authenticator me={me} onCodes={setCodes} />
             <Recovery me={me} codes={codes} onCodes={setCodes} />
             <Programs me={me} />
@@ -66,6 +68,7 @@ function Name({ me }: { me: Me }) {
       >
         <TextField
           name="given_name"
+          required
           label={messages.signInPage.givenName}
           value={me.given_name}
           autoComplete="given-name"
@@ -103,6 +106,7 @@ function Password({ me }: { me: Me }) {
       >
         <TextField
           name="password"
+          required
           type="password"
           label={texts.newPassword}
           hint={texts.passwordHint}

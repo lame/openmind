@@ -1,6 +1,7 @@
 //! Selling at the desk. A sale is worked out first and paid then, so what the client hears is what
 //! they pay.
 
+pub mod at_reader;
 pub mod billing;
 pub mod lists;
 pub mod refund;
@@ -14,8 +15,10 @@ use openmind_contract::sales::{
 };
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{Sale, SoldAs, SourceKind, Tender, payment, sale};
+use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
 use openmind_core::id::{Discount as DiscountKind, Id, Merchant, Order, Person, Studio};
+use openmind_core::measure::ORDER_PAID;
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::order::{
@@ -36,6 +39,8 @@ use crate::books::{Happened, sums, write};
 use crate::courses::joining::join;
 use crate::credit::moves_with;
 use crate::discounts;
+use crate::due::{book_it, is_for_a_booking};
+use crate::flags::counting::happened;
 use crate::form::Form;
 use crate::gift_cards;
 use crate::marketing::referrals::{self, Friend};
@@ -71,8 +76,19 @@ pub fn seller(id: &Id<Merchant>, repos: &dyn Repos) -> Result<(MerchantRow, Live
     let mut merchants = repos.books().merchants()?.into_iter();
     let row = merchants.find(|one| one.id == *id);
     let row = row.ok_or(ProblemCode::NotFound)?;
-    let live = LiveMerchant::check(row.id.clone(), row.zone.clone(), row.state);
+    let live = row.live(None);
     Ok((row, live.ok_or(ProblemCode::NotLive)?))
+}
+
+/// The same for something of one line of business, which must run here too.
+pub fn seller_in(
+    line: Business,
+    id: &Id<Merchant>,
+    repos: &dyn Repos,
+) -> Result<(MerchantRow, LiveMerchant), Stop> {
+    let (row, _) = seller(id, repos)?;
+    let of_line = row.live(Some(line)).ok_or(ProblemCode::NotLive)?;
+    Ok((row, of_line))
 }
 
 /// What a sale gets off, and what says so.
@@ -295,7 +311,7 @@ impl Command for StartSale {
 }
 
 /// The order, for someone who may sell in its studio.
-fn own(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
+pub fn own(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
     let order = repos.orders().get(id)?.ok_or(ProblemCode::NotFound)?;
     require(ask.actor, &sells_at(&order.studio))?;
     Ok(order)
@@ -429,6 +445,14 @@ pub fn check_people(order: &OrderRow, lines: &[SoldLine], repos: &dyn Repos) -> 
     Ok(())
 }
 
+/// Whether someone decided to buy it just now, unlike the next period of a membership.
+fn is_bought(order: &OrderRow) -> bool {
+    match order.through {
+        SoldThrough::Web | SoldThrough::Ios | SoldThrough::Android | SoldThrough::Desk => true,
+        SoldThrough::Billing | SoldThrough::Import => false,
+    }
+}
+
 /// Gives what was bought, once the whole order is paid. How it was paid is written elsewhere.
 pub fn complete(
     order: &mut OrderRow,
@@ -444,6 +468,9 @@ pub fn complete(
         match line.gives {
             // A bill gave it when it was made.
             Fulfilment::Pass if order.through == SoldThrough::Billing => {}
+            Fulfilment::Pass if is_for_a_booking(order, line) => {
+                book_it((line, *value), order, repos, ask)?;
+            }
             Fulfilment::Pass => give(line, *value, order, repos, ask)?,
             Fulfilment::Membership => {
                 give_membership((line, *value), order, books, repos, ask)?;
@@ -467,11 +494,27 @@ pub fn complete(
     };
     write(repos, ask, &what, sums(sale(&sold))?)?;
     receipts::plan(order, None, repos, ask)?;
+    if let Some(buyer) = order.buyer.as_ref().filter(|_| is_bought(order)) {
+        // In some countries the price has the tax in it, so what was paid is the place to start.
+        let amount = order.total.get().saturating_sub(order.tip.get());
+        let amount = amount.saturating_sub(order.tax.get());
+        happened(buyer, ORDER_PAID, Some(amount), repos, ask)?;
+    }
     let paid = DomainEvent::OrderPaid {
         order: order.id.clone(),
     };
     repos.events().add(&paid, ask.actor, ask.now)?;
     paying::paid(&order.id, lines, repos, ask)
+}
+
+/// A card that is still being asked may take the money.
+fn check_no_card(order: &OrderRow, repos: &dyn Repos) -> Result<(), Stop> {
+    let by_card = repos.card_payments().last_of(&order.id)?;
+    let is_open = by_card.is_some_and(|payment| payment.state.is_open());
+    if is_open {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    Ok(())
 }
 
 fn take_money(
@@ -548,11 +591,7 @@ impl Command for PaySale {
             return Err(ProblemCode::NotOpen.into());
         }
         check_whole(self, &order)?;
-        // The card may still take the money.
-        let by_card = repos.card_payments().last_of(&order.id)?;
-        if by_card.is_some_and(|payment| payment.state.is_open()) {
-            return Err(ProblemCode::WrongMoment.into());
-        }
+        check_no_card(&order, repos)?;
         let lines = repos.orders().lines(&order.id)?;
         check_people(&order, &lines, repos)?;
         let books = KeepsBooks::from(&live);
@@ -587,9 +626,11 @@ impl Command for DropSale {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut order = own(&self.order_id, repos, ask)?;
         // A bill of a membership is let go with `waive_period`, by who may give passes.
-        if order.state == OrderState::AwaitingPayment {
+        let is_bill = order.through != SoldThrough::Desk;
+        if is_bill && order.state == OrderState::AwaitingPayment {
             return Err(ProblemCode::NotAllowed.into());
         }
+        check_no_card(&order, repos)?;
         if order.state != OrderState::Void {
             moves(&mut order, OrderEvent::GivenUp, repos)?;
         }

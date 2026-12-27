@@ -59,6 +59,8 @@ pub enum Named<'a> {
 pub trait ProductRepo {
     /// In the order they were made, without the archived ones.
     fn all(&self) -> Result<Vec<ProductRow>, DbFault>;
+    /// With the archived ones, whose passes clients may still have.
+    fn with_archived(&self) -> Result<Vec<ProductRow>, DbFault>;
     /// Also of one that is archived, for what was sold before.
     fn terms(&self, product: &Id<Product>) -> Result<Option<ProductTerms>, DbFault>;
     /// By language, also of one that is archived.

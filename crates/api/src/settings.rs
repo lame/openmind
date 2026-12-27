@@ -4,11 +4,13 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use openmind_adapters::client::Outside;
+use openmind_adapters::linked::AllApps;
 use openmind_adapters::live_variables::LiveVariables;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
 use openmind_app::try_out::keep_mail;
 use openmind_core::contact::Email;
@@ -133,6 +135,14 @@ pub fn card_accounts(env: &Env) -> StripeAccounts {
 
 pub fn websites(env: &Env) -> CalledWebsites {
     CalledWebsites::new(outside(env))
+}
+
+pub fn apps(env: &Env) -> AllApps {
+    AllApps::new(&outside(env))
+}
+
+pub fn text_accounts(env: &Env) -> TwilioAccounts {
+    TwilioAccounts::new(outside(env))
 }
 
 pub fn programs(env: &Env) -> DescribedPrograms {
