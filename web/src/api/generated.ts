@@ -231,7 +231,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Book a private session
-         * @description Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free.
+         * @description Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free. Where it is paid at booking, whoever has no pass gets the state `held`: the time is kept for ten minutes. Then `start_checkout` with this `booking_id` and no lines pays what is due, and books it.
          */
         readonly post: operations["book_appointment"];
         readonly delete?: never;
@@ -471,7 +471,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Take the offered time
-         * @description Books the time that the studio offered, and takes the visit from a pass.
+         * @description Books the time that the studio offered, and takes the visit from a pass. Without one it is kept for ten minutes, as `book_appointment` says.
          */
         readonly post: operations["accept_offer"];
         readonly delete?: never;
@@ -1160,6 +1160,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/bookings/fees": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a late cancel costs
+         * @description The fees of a studio for a late cancel and a missed visit, with their tax, and the card of the caller that they can be charged to if the caller agrees when booking.
+         */
+        readonly get: operations["get_fee_terms"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/bookings/options": {
         readonly parameters: {
             readonly query?: never;
@@ -1234,6 +1254,66 @@ export interface paths {
          * @description Forgets the keys of a merchant's Stripe account. Nobody can pay by card then. The account, its money and the address that its news go to stay as they are at Stripe. While a payment or a refund is under way, it is refused, unless `even_if_open` says that the key will never work again.
          */
         readonly post: operations["disconnect_card_account"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-readers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Card readers of a merchant
+         * @description The card readers in a merchant's Stripe account, whether each is on, and in which studio it stands. A new one is set up at Stripe first, and then placed here.
+         */
+        readonly get: operations["get_card_readers"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-readers/place": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say where a card reader stands
+         * @description Lets the desk of a studio take cards at this reader of the merchant's Stripe account. A reader stands in one studio at a time.
+         */
+        readonly post: operations["place_card_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/card-readers/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a card reader
+         * @description The desk takes no more cards at this reader. It stays as it is at Stripe, and a payment that is on it now goes on.
+         */
+        readonly post: operations["remove_card_reader"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1491,7 +1571,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Start to buy
-         * @description Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
+         * @description Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. For a private session whose time is kept, send its `booking_id` and no lines: what is due, all of it or the deposit, is worked out here. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.
          */
         readonly post: operations["start_checkout"];
         readonly delete?: never;
@@ -1991,7 +2071,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let go of a bill
-         * @description Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.
+         * @description Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.
          */
         readonly post: operations["let_bill_go"];
         readonly delete?: never;
@@ -2152,6 +2232,86 @@ export interface paths {
          * @description What can be sold at the desk of a studio today, also fees and what clients cannot buy by themselves, with today's price for everyone and for someone new. Without either price, it is only for people with some tag, who pay the price of that.
          */
         readonly get: operations["list_at_desk"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/reader/check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask what became of a card at the reader
+         * @description Asks Stripe about the last try to pay a sale at a card reader. If it was paid, the client has what they bought.
+         */
+        readonly post: operations["check_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/reader/pay": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a card at the reader
+         * @description Sends the total of a sale or a bill to a card reader in its studio, and the client holds their card to it. The sale is paid once Stripe says so: ask with `check_reader`. If the reader is off or at work, or the card is refused, another try or another way to pay can follow.
+         */
+        readonly post: operations["pay_at_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/reader/stop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Call off a card at the reader
+         * @description The reader stops asking for a card for this sale. If the card was taken just before, the sale is paid. Otherwise it can be paid in another way.
+         */
+        readonly post: operations["stop_reader"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/readers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Card readers of a studio
+         * @description The card readers that stand in a studio, for who sells there.
+         */
+        readonly get: operations["list_desk_readers"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -4789,7 +4949,7 @@ export interface paths {
         };
         /**
          * My open bills
-         * @description What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
+         * @description What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
          */
         readonly get: operations["list_my_bills"];
         readonly put?: never;
@@ -8595,6 +8755,22 @@ export interface components {
             /** @description Where to send the person now. It holds a code that works once. */
             readonly address: string;
         };
+        /**
+         * @description The fees that stood beside the button when the person said yes to them, with their tax. Their
+         *     saved card is never charged more than this by itself. Without a yes, a fee is a bill.
+         */
+        readonly AgreedFees: {
+            /**
+             * @description Whole cents: 1999 is 19.99
+             * @default null
+             */
+            readonly late_cancel: number | null;
+            /**
+             * @description Whole cents: 1999 is 19.99
+             * @default null
+             */
+            readonly no_show: number | null;
+        };
         /** @description The person says yes. */
         readonly AllowAgent: {
             readonly asked: components["schemas"]["GetAccessAsked"];
@@ -8690,6 +8866,8 @@ export interface components {
             readonly appointment_option_id: string;
         };
         readonly AppointmentOptionInfo: {
+            /** @description Tax is added to the price, and to the deposit. */
+            readonly adds_tax: boolean;
             readonly appointment_option_id: string;
             readonly copy: {
                 readonly [key: string]: components["schemas"]["OptionCopy"];
@@ -8714,6 +8892,8 @@ export interface components {
             /** @description What everyone pays now for the whole session. */
             readonly price?: number | null;
             readonly service_id: string;
+            /** @description Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking. */
+            readonly takes_cards: boolean;
             /**
              * Format: uint16
              * @description Visits it takes from a pass.
@@ -8840,6 +9020,11 @@ export interface components {
             readonly note: string;
             readonly session_id: string;
             readonly studio_id: string;
+        };
+        readonly AtReader: {
+            readonly order: components["schemas"]["OrderInfo"];
+            /** @description The last try at a reader. `None`: there was none. */
+            readonly payment?: components["schemas"]["ReaderPayment"] | null;
         };
         /**
          * @description How someone takes part.
@@ -9036,6 +9221,11 @@ export interface components {
         };
         /** @description Books a free time. The session and its place are made together, or not at all. */
         readonly BookAppointment: {
+            /**
+             * @description What they agreed to have charged to their card. Counts only on our own pages.
+             * @default null
+             */
+            readonly agrees_to_fees: components["schemas"]["AgreedFees"] | null;
             readonly appointment_option_id: string;
             /**
              * @description Where, if the option is held at the client's place. One of the client's own places.
@@ -9104,6 +9294,11 @@ export interface components {
             readonly when_full: components["schemas"]["WhenFull"];
         };
         readonly BookingCancelled: {
+            /**
+             * @description What they will be asked to pay for it, before tax that is added, unless the desk lets it
+             *     pass.
+             */
+            readonly fee?: number | null;
             readonly state: components["schemas"]["BookingState"];
             /** @description The visit was given back to the pass it came from. */
             readonly visit_returned: boolean;
@@ -9141,6 +9336,8 @@ export interface components {
             readonly waitlist_books: boolean;
         };
         readonly BookingRules: {
+            /** @description Of the fees. */
+            readonly currency: string;
             readonly rules: components["schemas"]["RuleSet"];
             /**
              * Format: uint32
@@ -9170,6 +9367,11 @@ export interface components {
         };
         /** @description Books a place, or takes one that was offered. Doing it twice books it once. */
         readonly BookSession: {
+            /**
+             * @description What they agreed to have charged to their card. Counts only on our own pages.
+             * @default null
+             */
+            readonly agrees_to_fees: components["schemas"]["AgreedFees"] | null;
             /**
              * @description Without it, in the room if there is one.
              * @default null
@@ -9421,6 +9623,8 @@ export interface components {
             readonly keeps_card: boolean;
             /** @description What is paid for, so that the page can say how much before the card is filled in. */
             readonly order: components["schemas"]["OrderInfo"];
+            /** @description At the desk while the card reader there asks for a card for it. Nobody pays it here then. */
+            readonly pays_at: components["schemas"]["PaysAt"];
             /** @description The place that the order is for, if there is one. */
             readonly place?: components["schemas"]["PaidPlace"] | null;
             /** @description Names the studio's account to Stripe. Missing if there is none any more. */
@@ -9434,6 +9638,20 @@ export interface components {
             readonly money_back?: components["schemas"]["RefundState"] | null;
             readonly payment_id: string;
             readonly state: components["schemas"]["PaymentState"];
+        };
+        readonly CardReaderInfo: {
+            readonly is_online: boolean;
+            /** @description Stripe's name for it, which begins with `tmr_`. */
+            readonly known_as: string;
+            readonly name: string;
+            /** @description Where it stands. `None`: nowhere yet. */
+            readonly place?: components["schemas"]["ReaderPlace"] | null;
+        };
+        readonly CardReaders: {
+            /** @description Those that Stripe has now, and those that stand here and are no longer there. */
+            readonly items: readonly components["schemas"]["CardReaderInfo"][];
+            /** @description Why only those that stand here are shown. */
+            readonly no_answer?: components["schemas"]["NoReaders"] | null;
         };
         readonly CashCounted: {
             readonly at: string;
@@ -9947,6 +10165,9 @@ export interface components {
             readonly payment?: components["schemas"]["CardPayment"] | null;
             /** @description The place that the order is for, if there is one. */
             readonly place?: components["schemas"]["PaidPlace"] | null;
+        };
+        readonly CheckReader: {
+            readonly order_id: string;
         };
         readonly Chosen: {
             readonly key: string;
@@ -10844,6 +11065,14 @@ export interface components {
             readonly amount: number;
             readonly with: components["schemas"]["DeskTender"];
         };
+        readonly DeskReader: {
+            readonly name: string;
+            readonly reader_id: string;
+        };
+        readonly DeskReaders: {
+            /** @description Empty where no cards are taken. */
+            readonly items: readonly components["schemas"]["DeskReader"][];
+        };
         /** @description Money that is there at once, and that no provider brings. */
         readonly DeskTender: ("cash" | "check") | "external" | "credit";
         /**
@@ -11143,6 +11372,23 @@ export interface components {
             /** @description Its page at the network. */
             readonly link?: string | null;
             readonly network: components["schemas"]["Network"];
+        };
+        /** @description Who pays a fee. */
+        readonly FeeFor: "everyone" | "no_limit";
+        readonly FeeTerms: {
+            /**
+             * @description The card of the caller that a fee can be charged to, if they agree. Nothing if they have
+             *     none, or if someone else pays for this person.
+             */
+            readonly card?: components["schemas"]["SavedCard"] | null;
+            readonly currency: string;
+            readonly fee_for: components["schemas"]["FeeFor"];
+            /** @description The caller pays, and not someone else who looks after this person. */
+            readonly is_yours: boolean;
+            /** @description With its tax. Nothing if there is no such fee. */
+            readonly late_cancel?: number | null;
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly no_show?: number | null;
         };
         /** @description What a column can hold. */
         readonly Field: ("given_name" | "family_name" | "email" | "phone" | "born_on" | "tags" | "last_visit_on" | "pass_id" | "visits_left" | "visits_total" | "bought_on" | "starts_on" | "expires_on" | "membership_id" | "next_bill_on" | "committed_until" | "ends_on" | "membership_state" | "frozen_until" | "amount" | "gift_code" | "session_id" | "service" | "staff" | "day" | "time" | "end_time" | "minutes" | "capacity" | "room" | "booking_id" | "booking_state" | "sale_id" | "description" | "paid_with" | "total") | "person_id" | "full_name" | "marketing" | "product" | "price" | "value_left" | "billed_every" | "waitlist_place" | "card_customer";
@@ -12169,7 +12415,7 @@ export interface components {
             readonly type: "forever";
         };
         /** @description After a late cancel. */
-        readonly LateRule: "give_back" | "keep_use";
+        readonly LateRule: "give_back" | "keep_use" | "fee";
         /** @description What a file is about, as a person confirmed it. */
         readonly Layout: {
             /** @description Which column holds what, from 0. */
@@ -12500,7 +12746,7 @@ export interface components {
             readonly part: components["schemas"]["CheckedPart"];
         };
         /** @description When someone does not come. */
-        readonly MissedRule: "keep_use" | "give_back" | "do_not_mark";
+        readonly MissedRule: "keep_use" | "give_back" | "fee" | "do_not_mark";
         readonly MissingForm: {
             readonly before: string;
             /** Format: uint32 */
@@ -12666,6 +12912,7 @@ export interface components {
         };
         /** @description What one person does with someone they have never had before. */
         readonly NewClients: ("at_once" | "ask_first") | "closed";
+        readonly NoReaders: "no_account" | "no_right" | "not_now";
         /** @description The tags of the address a person came in with, told after they signed in. */
         readonly NoteArrival: {
             /** @description `utm_campaign`: the tag of a plan. Any other is left out. */
@@ -13087,6 +13334,11 @@ export interface components {
          */
         readonly PaidPlace: {
             readonly booking_id: string;
+            /**
+             * @description The order is what is due for this private session. If it can not be booked any more when the
+             *     money comes, the money goes back. Anything else that was bought stays theirs.
+             */
+            readonly for_this_alone: boolean;
             /** @description While it is only kept. The order itself can be paid for longer. */
             readonly kept_until?: string | null;
             readonly session_id: string;
@@ -13214,6 +13466,11 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Has a reader ask for a card for the whole of a sale or a bill. */
+        readonly PayAtReader: {
+            readonly order_id: string;
+            readonly reader_id: string;
+        };
         readonly PayHours: {
             readonly from: string;
             /** @description By person, then by day. */
@@ -13244,7 +13501,7 @@ export interface components {
         };
         readonly Payment: ("pass" | "order") | "deposit" | "bill" | "open" | "not_needed";
         /** @description Why no money came. */
-        readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back";
+        readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back" | "reader_off" | "reader_busy" | "not_known";
         readonly PaymentInfo: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -13303,6 +13560,11 @@ export interface components {
             readonly order_id: string;
             readonly payments: readonly components["schemas"]["DeskPayment"][];
         };
+        /**
+         * @description Where the card for an order is asked for.
+         * @enum {string}
+         */
+        readonly PaysAt: "here" | "desk";
         readonly People: {
             readonly items: readonly components["schemas"]["PersonLine"][];
             /** @description Asks for the page that follows, if there is one. */
@@ -13366,6 +13628,12 @@ export interface components {
         };
         readonly PlaceAdded: {
             readonly client_place_id: string;
+        };
+        /** @description Says in which studio a reader stands, or that it stands in another one now. */
+        readonly PlaceCardReader: {
+            readonly known_as: string;
+            readonly merchant_id: string;
+            readonly studio_id: string;
         };
         /** @description Every studio with its rooms, for staff. */
         readonly Places: {
@@ -13626,7 +13894,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -13891,6 +14159,19 @@ export interface components {
             /** @constant */
             readonly type: "one_of";
         };
+        readonly ReaderPayment: {
+            /** @description Known a little before the end too. */
+            readonly failure?: components["schemas"]["PaymentFailure"] | null;
+            readonly is_open: boolean;
+            readonly payment_id: string;
+            readonly reader_name: string;
+            /** @description While it is open, the sale cannot be paid in another way. */
+            readonly state: components["schemas"]["PaymentState"];
+        };
+        readonly ReaderPlace: {
+            readonly reader_id: string;
+            readonly studio_id: string;
+        };
         /** @description One number of a variation: a part of the visitors, an average, or a percentile. */
         readonly Reading: {
             /**
@@ -14024,6 +14305,9 @@ export interface components {
             readonly hours_before?: number | null;
         };
         readonly RemoveAuthenticator: Record<string, never>;
+        readonly RemoveCardReader: {
+            readonly reader_id: string;
+        };
         /** @description Deletes the address for good, such as one that was written down wrong. */
         readonly RemoveClientPlace: {
             readonly client_place_id: string;
@@ -14281,6 +14565,8 @@ export interface components {
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
             readonly family_name: string;
+            /** @description What they will be asked to pay for a late cancel or a missed visit, unless you let it pass. */
+            readonly fee?: components["schemas"]["WaitingFee"] | null;
             /** @description They have been to nothing here before. */
             readonly first_visit: boolean;
             /** @description They have yet to fill in a form, such as the waiver. Said of nobody once the session is over. */
@@ -14321,8 +14607,20 @@ export interface components {
              * @description Days added to a pass that ends within a week, when the studio cancels a session.
              */
             readonly extra_days: number;
+            /** @default no_limit */
+            readonly fee_for: components["schemas"]["FeeFor"];
             readonly late_cancel: components["schemas"]["LateRule"];
+            /**
+             * @description Where `late_cancel` is `fee`: how much, before tax that is added.
+             * @default 0
+             */
+            readonly late_fee: number;
             readonly no_show: components["schemas"]["MissedRule"];
+            /**
+             * @description Whole cents: 1999 is 19.99
+             * @default 0
+             */
+            readonly no_show_fee: number;
             /**
              * Format: uint32
              * @description How long an offered place is kept.
@@ -15252,6 +15550,7 @@ export interface components {
              * @default null
              */
             readonly code: string | null;
+            /** @description Empty only for a private session whose time is kept: `booking_id` then says what is due. */
             readonly lines: readonly components["schemas"]["SaleLine"][];
             /**
              * @description From a website only: up to 10 short texts of its own, such as a campaign. They come back
@@ -15413,6 +15712,9 @@ export interface components {
         readonly StopMarketing: {
             /** @description From the link at the end of the email. */
             readonly token: string;
+        };
+        readonly StopReader: {
+            readonly order_id: string;
         };
         /** @description Nobody is looked for any more. Whoever was to give the class gives it. */
         readonly StopSubstitute: {
@@ -16124,6 +16426,12 @@ export interface components {
             readonly address: string;
             readonly label: string;
         };
+        readonly WaitingFee: {
+            /** @description Before tax that is added. */
+            readonly amount: number;
+            readonly currency: string;
+            readonly due_at: string;
+        };
         readonly WaitingWeek: {
             readonly monday: string;
             readonly person: string;
@@ -16630,6 +16938,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "agrees_to_fees": null,
                  *       "appointment_option_id": "opt_00000000010000000000000000",
                  *       "client_place_id": null,
                  *       "instructor_id": null,
@@ -18560,6 +18869,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "agrees_to_fees": null,
                  *       "attendance": null,
                  *       "pass_id": null,
                  *       "person_id": null,
@@ -18578,6 +18888,39 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_fee_terms: {
+        readonly parameters: {
+            readonly query: {
+                readonly booking_id?: string | null;
+                readonly person_id?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FeeTerms"];
                 };
             };
             /** @description A problem */
@@ -18715,6 +19058,121 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["DisconnectCardAccount"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_card_readers: {
+        readonly parameters: {
+            readonly query: {
+                readonly merchant_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CardReaders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly place_card_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "known_as": "tmr_from_stripe",
+                 *       "merchant_id": "mer_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PlaceCardReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReaderPlace"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_card_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reader_id": "rdr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveCardReader"];
             };
         };
         readonly responses: {
@@ -20572,6 +21030,161 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ForSale"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly check_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CheckReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AtReader"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly pay_at_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000",
+                 *       "reader_id": "rdr_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayAtReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AtReader"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stop_reader: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StopReader"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AtReader"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_desk_readers: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DeskReaders"];
                 };
             };
             /** @description A problem */
@@ -31390,8 +32003,11 @@ export interface operations {
                  *         "cancel_minutes": 720,
                  *         "closes_minutes": 0,
                  *         "extra_days": 7,
+                 *         "fee_for": "no_limit",
                  *         "late_cancel": "keep_use",
+                 *         "late_fee": 0,
                  *         "no_show": "keep_use",
+                 *         "no_show_fee": 0,
                  *         "offer_minutes": 60,
                  *         "opens_days": 60,
                  *         "quiet_minutes": 120,

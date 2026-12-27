@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use jiff::Timestamp;
+use openmind_contract::card_readers::NoReaders;
 use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
 use openmind_contract::site_sessions::SiteCookie;
 use openmind_core::access::{Actor, ApiScope, Need};
@@ -17,7 +18,7 @@ use openmind_core::variable::Values;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::linked::Granted;
-use openmind_ports::payments::{MethodSeen, PaymentSeen};
+use openmind_ports::payments::{MethodSeen, PaymentSeen, ReaderSeen};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sites::SiteRow;
 use serde::Serialize;
@@ -52,6 +53,8 @@ pub enum Said {
     SaveForm(Secret),
     /// The cards that Stripe keeps of the caller.
     Cards(Vec<MethodSeen>),
+    /// The card readers of a merchant, or why we do not know them.
+    Readers(Result<Vec<ReaderSeen>, NoReaders>),
     /// The account that apps are connected to, and its keys.
     Granted(Granted),
 }

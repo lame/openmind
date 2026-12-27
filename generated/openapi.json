@@ -366,6 +366,33 @@
         ],
         "type": "object"
       },
+      "AgreedFees": {
+        "additionalProperties": false,
+        "description": "The fees that stood beside the button when the person said yes to them, with their tax. Their\nsaved card is never charged more than this by itself. Without a yes, a fee is a bill.",
+        "properties": {
+          "late_cancel": {
+            "default": null,
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "no_show": {
+            "default": null,
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AllowAgent": {
         "additionalProperties": false,
         "description": "The person says yes.",
@@ -693,6 +720,10 @@
       },
       "AppointmentOptionInfo": {
         "properties": {
+          "adds_tax": {
+            "description": "Tax is added to the price, and to the deposit.",
+            "type": "boolean"
+          },
           "appointment_option_id": {
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
@@ -765,6 +796,10 @@
             "pattern": "^svc_[0-9a-z]{26}$",
             "type": "string"
           },
+          "takes_cards": {
+            "description": "Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking.",
+            "type": "boolean"
+          },
           "uses": {
             "description": "Visits it takes from a pass.",
             "format": "uint16",
@@ -787,6 +822,8 @@
           "paid",
           "uses",
           "currency",
+          "adds_tax",
+          "takes_cards",
           "instructors"
         ],
         "type": "object"
@@ -1181,6 +1218,28 @@
             "type": "object"
           }
         ]
+      },
+      "AtReader": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReaderPayment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last try at a reader. `None`: there was none."
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "type": "object"
       },
       "Attendance": {
         "description": "How someone takes part.",
@@ -1695,6 +1754,18 @@
         "additionalProperties": false,
         "description": "Books a free time. The session and its place are made together, or not at all.",
         "properties": {
+          "agrees_to_fees": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreedFees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What they agreed to have charged to their card. Counts only on our own pages."
+          },
           "appointment_option_id": {
             "pattern": "^opt_[0-9a-z]{26}$",
             "type": "string"
@@ -1879,6 +1950,18 @@
         "additionalProperties": false,
         "description": "Books a place, or takes one that was offered. Doing it twice books it once.",
         "properties": {
+          "agrees_to_fees": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreedFees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What they agreed to have charged to their card. Counts only on our own pages."
+          },
           "attendance": {
             "anyOf": [
               {
@@ -1958,6 +2041,15 @@
       },
       "BookingCancelled": {
         "properties": {
+          "fee": {
+            "description": "What they will be asked to pay for it, before tax that is added, unless the desk lets it\npass.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/BookingState"
           },
@@ -2082,6 +2174,10 @@
       },
       "BookingRules": {
         "properties": {
+          "currency": {
+            "description": "Of the fees.",
+            "type": "string"
+          },
           "rules": {
             "$ref": "#/components/schemas/RuleSet"
           },
@@ -2094,6 +2190,7 @@
         },
         "required": [
           "rules",
+          "currency",
           "version"
         ],
         "type": "object"
@@ -2850,6 +2947,10 @@
             "$ref": "#/components/schemas/OrderInfo",
             "description": "What is paid for, so that the page can say how much before the card is filled in."
           },
+          "pays_at": {
+            "$ref": "#/components/schemas/PaysAt",
+            "description": "At the desk while the card reader there asks for a card for it. Nobody pays it here then."
+          },
           "place": {
             "anyOf": [
               {
@@ -2877,6 +2978,7 @@
           "order",
           "by_card",
           "is_bill",
+          "pays_at",
           "state",
           "declined",
           "keeps_card"
@@ -2917,6 +3019,63 @@
         "required": [
           "payment_id",
           "state"
+        ],
+        "type": "object"
+      },
+      "CardReaderInfo": {
+        "properties": {
+          "is_online": {
+            "type": "boolean"
+          },
+          "known_as": {
+            "description": "Stripe's name for it, which begins with `tmr_`.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReaderPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it stands. `None`: nowhere yet."
+          }
+        },
+        "required": [
+          "known_as",
+          "name",
+          "is_online"
+        ],
+        "type": "object"
+      },
+      "CardReaders": {
+        "properties": {
+          "items": {
+            "description": "Those that Stripe has now, and those that stand here and are no longer there.",
+            "items": {
+              "$ref": "#/components/schemas/CardReaderInfo"
+            },
+            "type": "array"
+          },
+          "no_answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoReaders"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why only those that stand here are shown."
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -4541,6 +4700,19 @@
         },
         "required": [
           "studio_id"
+        ],
+        "type": "object"
+      },
+      "CheckReader": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
         ],
         "type": "object"
       },
@@ -7293,6 +7465,37 @@
         ],
         "type": "object"
       },
+      "DeskReader": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reader_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "DeskReaders": {
+        "properties": {
+          "items": {
+            "description": "Empty where no cards are taken.",
+            "items": {
+              "$ref": "#/components/schemas/DeskReader"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "DeskTender": {
         "description": "Money that is there at once, and that no provider brings.",
         "oneOf": [
@@ -8118,6 +8321,71 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "FeeFor": {
+        "description": "Who pays a fee.",
+        "oneOf": [
+          {
+            "enum": [
+              "everyone"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "no_limit",
+            "description": "Only those whose pass has no limit, because a visit less costs them nothing. The others lose\nthe visit.",
+            "type": "string"
+          }
+        ]
+      },
+      "FeeTerms": {
+        "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card of the caller that a fee can be charged to, if they agree. Nothing if they have\nnone, or if someone else pays for this person."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fee_for": {
+            "$ref": "#/components/schemas/FeeFor"
+          },
+          "is_yours": {
+            "description": "The caller pays, and not someone else who looks after this person.",
+            "type": "boolean"
+          },
+          "late_cancel": {
+            "description": "With its tax. Nothing if there is no such fee.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "no_show": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fee_for",
+          "currency",
+          "is_yours"
         ],
         "type": "object"
       },
@@ -12154,6 +12422,11 @@
             "const": "keep_use",
             "description": "The visit is used up.",
             "type": "string"
+          },
+          {
+            "const": "fee",
+            "description": "They pay a fee, and keep the visit.",
+            "type": "string"
           }
         ]
       },
@@ -13472,6 +13745,11 @@
             "type": "string"
           },
           {
+            "const": "fee",
+            "description": "They are marked as a no-show, pay a fee, and get the visit back.",
+            "type": "string"
+          },
+          {
             "const": "do_not_mark",
             "description": "Nobody is marked. For studios that do not check people in: whoever booked counts as there.",
             "type": "string"
@@ -14070,6 +14348,25 @@
           {
             "const": "closed",
             "description": "They take nobody new.",
+            "type": "string"
+          }
+        ]
+      },
+      "NoReaders": {
+        "oneOf": [
+          {
+            "const": "no_account",
+            "description": "The merchant has no account that takes cards.",
+            "type": "string"
+          },
+          {
+            "const": "no_right",
+            "description": "The key may not use card readers.",
+            "type": "string"
+          },
+          {
+            "const": "not_now",
+            "description": "Stripe did not answer.",
             "type": "string"
           }
         ]
@@ -15359,6 +15656,10 @@
             "pattern": "^bkg_[0-9a-z]{26}$",
             "type": "string"
           },
+          "for_this_alone": {
+            "description": "The order is what is due for this private session. If it can not be booked any more when the\nmoney comes, the money goes back. Anything else that was bought stays theirs.",
+            "type": "boolean"
+          },
           "kept_until": {
             "description": "While it is only kept. The order itself can be paid for longer.",
             "type": [
@@ -15377,7 +15678,8 @@
         "required": [
           "booking_id",
           "session_id",
-          "state"
+          "state",
+          "for_this_alone"
         ],
         "type": "object"
       },
@@ -15876,6 +16178,25 @@
         ],
         "type": "object"
       },
+      "PayAtReader": {
+        "additionalProperties": false,
+        "description": "Has a reader ask for a card for the whole of a sale or a bill.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "reader_id"
+        ],
+        "type": "object"
+      },
       "PayHours": {
         "properties": {
           "from": {
@@ -16086,6 +16407,21 @@
             "const": "sent_back",
             "description": "It was paid, but what it was for could not be given any more. So the money goes back.",
             "type": "string"
+          },
+          {
+            "const": "reader_off",
+            "description": "The card reader on the counter is off, or has no network.",
+            "type": "string"
+          },
+          {
+            "const": "reader_busy",
+            "description": "The card reader is at work for something else.",
+            "type": "string"
+          },
+          {
+            "const": "not_known",
+            "description": "We could not ask about a card at a reader any more. Whether it was taken shows only at the\nprovider.",
+            "type": "string"
           }
         ]
       },
@@ -16252,6 +16588,14 @@
           "to_look_at"
         ],
         "type": "object"
+      },
+      "PaysAt": {
+        "description": "Where the card for an order is asked for.",
+        "enum": [
+          "here",
+          "desk"
+        ],
+        "type": "string"
       },
       "People": {
         "properties": {
@@ -16528,6 +16872,29 @@
         },
         "required": [
           "client_place_id"
+        ],
+        "type": "object"
+      },
+      "PlaceCardReader": {
+        "additionalProperties": false,
+        "description": "Says in which studio a reader stands, or that it stands in another one now.",
+        "properties": {
+          "known_as": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "known_as",
+          "studio_id"
         ],
         "type": "object"
       },
@@ -17650,6 +18017,11 @@
             "type": "string"
           },
           {
+            "const": "reader_at_work",
+            "description": "The card reader still asks for another card.",
+            "type": "string"
+          },
+          {
             "const": "no_marketing_email",
             "description": "No email service that takes marketing is connected here.",
             "type": "string"
@@ -18631,6 +19003,59 @@
         ],
         "type": "object"
       },
+      "ReaderPayment": {
+        "properties": {
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentFailure"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Known a little before the end too."
+          },
+          "is_open": {
+            "type": "boolean"
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reader_name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentState",
+            "description": "While it is open, the sale cannot be paid in another way."
+          }
+        },
+        "required": [
+          "payment_id",
+          "reader_name",
+          "state",
+          "is_open"
+        ],
+        "type": "object"
+      },
+      "ReaderPlace": {
+        "properties": {
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reader_id",
+          "studio_id"
+        ],
+        "type": "object"
+      },
       "Reading": {
         "description": "One number of a variation: a part of the visitors, an average, or a percentile.",
         "properties": {
@@ -19004,6 +19429,19 @@
       },
       "RemoveAuthenticator": {
         "additionalProperties": false,
+        "type": "object"
+      },
+      "RemoveCardReader": {
+        "additionalProperties": false,
+        "properties": {
+          "reader_id": {
+            "pattern": "^rdr_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reader_id"
+        ],
         "type": "object"
       },
       "RemoveClientPlace": {
@@ -19844,6 +20282,17 @@
           "family_name": {
             "type": "string"
           },
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingFee"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What they will be asked to pay for a late cancel or a missed visit, unless you let it pass."
+          },
           "first_visit": {
             "description": "They have been to nothing here before.",
             "type": "boolean"
@@ -19939,11 +20388,29 @@
             "minimum": 0,
             "type": "integer"
           },
+          "fee_for": {
+            "$ref": "#/components/schemas/FeeFor",
+            "default": "no_limit"
+          },
           "late_cancel": {
             "$ref": "#/components/schemas/LateRule"
           },
+          "late_fee": {
+            "default": 0,
+            "description": "Where `late_cancel` is `fee`: how much, before tax that is added.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "no_show": {
             "$ref": "#/components/schemas/MissedRule"
+          },
+          "no_show_fee": {
+            "default": 0,
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
           "offer_minutes": {
             "description": "How long an offered place is kept.",
@@ -22809,11 +23276,11 @@
             ]
           },
           "lines": {
+            "description": "Empty only for a private session whose time is kept: `booking_id` then says what is due.",
             "items": {
               "$ref": "#/components/schemas/SaleLine"
             },
             "maxItems": 50,
-            "minItems": 1,
             "type": "array"
           },
           "site_data": {
@@ -23270,6 +23737,19 @@
         },
         "required": [
           "token"
+        ],
+        "type": "object"
+      },
+      "StopReader": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
         ],
         "type": "object"
       },
@@ -25695,6 +26175,28 @@
         ],
         "type": "object"
       },
+      "WaitingFee": {
+        "properties": {
+          "amount": {
+            "description": "Before tax that is added.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "due_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency",
+          "due_at"
+        ],
+        "type": "object"
+      },
       "WaitingWeek": {
         "properties": {
           "monday": {
@@ -26615,7 +27117,7 @@
     },
     "/api/v1/appointments/book": {
       "post": {
-        "description": "Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free.",
+        "description": "Books a free time for the person who asks, or for someone they look after, and takes the visit from a pass. A time that someone else took meanwhile is refused, with the closest ones that are free. Where it is paid at booking, whoever has no pass gets the state `held`: the time is kept for ten minutes. Then `start_checkout` with this `booking_id` and no lines pays what is due, and books it.",
         "operationId": "book_appointment",
         "parameters": [
           {
@@ -26634,6 +27136,7 @@
           "content": {
             "application/json": {
               "example": {
+                "agrees_to_fees": null,
                 "appointment_option_id": "opt_00000000010000000000000000",
                 "client_place_id": null,
                 "instructor_id": null,
@@ -27289,7 +27792,7 @@
     },
     "/api/v1/appointments/requests/accept": {
       "post": {
-        "description": "Books the time that the studio offered, and takes the visit from a pass.",
+        "description": "Books the time that the studio offered, and takes the visit from a pass. Without one it is kept for ten minutes, as `book_appointment` says.",
         "operationId": "accept_offer",
         "parameters": [
           {
@@ -29225,6 +29728,7 @@
           "content": {
             "application/json": {
               "example": {
+                "agrees_to_fees": null,
                 "attendance": null,
                 "pass_id": null,
                 "person_id": null,
@@ -29261,6 +29765,74 @@
           }
         },
         "summary": "Book a place"
+      }
+    },
+    "/api/v1/bookings/fees": {
+      "get": {
+        "description": "The fees of a studio for a late cancel and a missed visit, with their tax, and the card of the caller that they can be charged to if the caller agrees when booking.",
+        "operationId": "get_fee_terms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "booking_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "One of theirs. Then the fees are those that count for it, such as none with a deposit.",
+              "pattern": "^bkg_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Someone the caller looks after. Without it, the caller.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeTerms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a late cancel costs"
       }
     },
     "/api/v1/bookings/options": {
@@ -29472,6 +30044,158 @@
           }
         },
         "summary": "Disconnect an account that takes cards"
+      }
+    },
+    "/api/v1/card-readers": {
+      "get": {
+        "description": "The card readers in a merchant's Stripe account, whether each is on, and in which studio it stands. A new one is set up at Stripe first, and then placed here.",
+        "operationId": "get_card_readers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardReaders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Card readers of a merchant"
+      }
+    },
+    "/api/v1/card-readers/place": {
+      "post": {
+        "description": "Lets the desk of a studio take cards at this reader of the merchant's Stripe account. A reader stands in one studio at a time.",
+        "operationId": "place_card_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "known_as": "tmr_from_stripe",
+                "merchant_id": "mer_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PlaceCardReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReaderPlace"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say where a card reader stands"
+      }
+    },
+    "/api/v1/card-readers/remove": {
+      "post": {
+        "description": "The desk takes no more cards at this reader. It stays as it is at Stripe, and a payment that is on it now goes on.",
+        "operationId": "remove_card_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "reader_id": "rdr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveCardReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a card reader"
       }
     },
     "/api/v1/change-sets": {
@@ -30071,7 +30795,7 @@
     },
     "/api/v1/checkout/start": {
       "post": {
-        "description": "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
+        "description": "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. For a private session whose time is kept, send its `booking_id` and no lines: what is due, all of it or the deposit, is worked out here. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         "operationId": "start_checkout",
         "parameters": [
           {
@@ -31394,7 +32118,7 @@
     },
     "/api/v1/desk/bill/let-go": {
       "post": {
-        "description": "Nobody has to pay for this private session any more. It is no income. A bill of a membership is let go with `waive_period`.",
+        "description": "Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.",
         "operationId": "let_bill_go",
         "parameters": [
           {
@@ -31868,6 +32592,212 @@
           }
         },
         "summary": "What the desk can sell"
+      }
+    },
+    "/api/v1/desk/reader/check": {
+      "post": {
+        "description": "Asks Stripe about the last try to pay a sale at a card reader. If it was paid, the client has what they bought.",
+        "operationId": "check_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtReader"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask what became of a card at the reader"
+      }
+    },
+    "/api/v1/desk/reader/pay": {
+      "post": {
+        "description": "Sends the total of a sale or a bill to a card reader in its studio, and the client holds their card to it. The sale is paid once Stripe says so: ask with `check_reader`. If the reader is off or at work, or the card is refused, another try or another way to pay can follow.",
+        "operationId": "pay_at_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000",
+                "reader_id": "rdr_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PayAtReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtReader"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take a card at the reader"
+      }
+    },
+    "/api/v1/desk/reader/stop": {
+      "post": {
+        "description": "The reader stops asking for a card for this sale. If the card was taken just before, the sale is paid. Otherwise it can be paid in another way.",
+        "operationId": "stop_reader",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopReader"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtReader"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Call off a card at the reader"
+      }
+    },
+    "/api/v1/desk/readers": {
+      "get": {
+        "description": "The card readers that stand in a studio, for who sells there.",
+        "operationId": "list_desk_readers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskReaders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Card readers of a studio"
       }
     },
     "/api/v1/desk/roster": {
@@ -39044,7 +39974,7 @@
     },
     "/api/v1/me/bills": {
       "get": {
-        "description": "What the caller still has to pay for private sessions, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
+        "description": "What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
         "operationId": "list_my_bills",
         "responses": {
           "200": {
@@ -46171,8 +47101,11 @@
                   "cancel_minutes": 720,
                   "closes_minutes": 0,
                   "extra_days": 7,
+                  "fee_for": "no_limit",
                   "late_cancel": "keep_use",
+                  "late_fee": 0,
                   "no_show": "keep_use",
+                  "no_show_fee": 0,
                   "offer_minutes": 60,
                   "opens_days": 60,
                   "quiet_minutes": 120,

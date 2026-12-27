@@ -4,7 +4,7 @@ use openmind_contract::bookings::{BookingRules, GetBookingRules, GoLive, SetBook
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
+use openmind_core::booking::policy::{BookingPolicy, FeeReason, WithoutPass};
 use openmind_core::id::{Id, Merchant};
 use openmind_core::import::plan::ImportState;
 use openmind_core::merchant::MerchantState;
@@ -13,8 +13,10 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::bills::merchant_of;
 use crate::books::merchant;
 use crate::card_accounts::takes_cards;
+use crate::fees::product_of;
 use crate::places::kept;
 use crate::plan::setting;
 
@@ -43,7 +45,9 @@ impl Query for GetBookingRules {
         setting(&self.studio_id, repos, ask)?;
         let rules = repos.places().rules(&self.studio_id)?;
         let rules = rules.ok_or(ProblemCode::NotFound)?;
+        let currency = merchant_of(&rules.merchant, repos)?.currency.to_string();
         Ok(BookingRules {
+            currency,
             rules: rules.booking.into(),
             version: rules.version,
         })
@@ -88,6 +92,7 @@ impl Command for SetBookingRules {
         if is_new && rules.without_pass == WithoutPass::PayOnline {
             check_takes_cards(&before.merchant, repos)?;
         }
+        make_products(&rules, &before.merchant, repos, ask)?;
         let places = repos.places();
         kept(places.set_booking_policy(&self.studio_id, &rules, self.version)?)?;
         // A line that could not move may do so now.
@@ -97,6 +102,21 @@ impl Command for SetBookingRules {
         repos.events().add(&event, ask.actor, ask.now)?;
         Ok(Done {})
     }
+}
+
+/// What a fee is on a bill. It is there before anyone pays it, so that its tax can be set.
+fn make_products(
+    rules: &BookingPolicy,
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    for reason in [FeeReason::LateCancel, FeeReason::NoShow] {
+        if rules.fee(reason).is_some() {
+            product_of(merchant, reason, repos, ask)?;
+        }
+    }
+    Ok(())
 }
 
 /// Without a card nobody could pay, and a place would be kept in vain.

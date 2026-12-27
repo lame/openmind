@@ -1,3 +1,4 @@
+import { LateFee } from '../../parts/fees.tsx';
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -6,7 +7,7 @@ import type { Messages } from '../../i18n/messages.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { useClock } from '../../parts/clock.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
-import { PayForPlace } from '../../parts/offers.tsx';
+import { PayForPlace, PayWhatIsDue } from '../../parts/offers.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
@@ -129,6 +130,7 @@ function About({ visit }: { visit: Visit }) {
 function Coming({ visit, person }: { visit: Visit; person: string }) {
   const texts = useMessages().bookingPage;
   const { state, session_id, attendance } = visit;
+  const isPrivate = visit.appointment_option_id != null;
   return (
     <Item
       actions={
@@ -137,12 +139,22 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
             {state === 'offered' && (
               <ActButton
                 path="/api/v1/bookings/create"
-                input={{ session_id, person_id: person, attendance, pass_id: null, wait: false }}
+                input={{
+                  session_id,
+                  person_id: person,
+                  attendance,
+                  pass_id: null,
+                  wait: false,
+                  agrees_to_fees: null,
+                }}
               >
                 {texts.takePlace}
               </ActButton>
             )}
-            {state === 'held' && (
+            {state === 'held' && isPrivate && (
+              <PayWhatIsDue studioId={visit.studio_id} bookingId={visit.booking_id} />
+            )}
+            {state === 'held' && !isPrivate && (
               <OpenForm label={texts.payNow} title={texts.payNow} isShow>
                 {(_, close) => (
                   <>
@@ -154,7 +166,9 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
             )}
             {visit.can_move && <MoveIt visit={visit} />}
             {/* Someone who is checked in already has nothing to cancel. */}
-            {state !== 'attended' && state !== 'no_show' && <Cancel visit={visit} />}
+            {state !== 'attended' && state !== 'no_show' && (
+              <Cancel visit={visit} person={person} />
+            )}
           </>
         )
       }
@@ -186,7 +200,7 @@ function PayFor({ visit, person }: { visit: Visit; person: string }) {
   );
 }
 
-function Cancel({ visit }: { visit: Visit }) {
+function Cancel({ visit, person }: { visit: Visit; person: string }) {
   const messages = useMessages();
   const texts = messages.bookingPage;
   const nameOf = useOptionNames();
@@ -216,6 +230,9 @@ function Cancel({ visit }: { visit: Visit }) {
                 ? texts.freeNow(momentIn(visit.time_zone, visit.cancel_until))
                 : texts.lateNow}
             </p>
+          )}
+          {state === 'booked' && !isFree && (
+            <LateFee studioId={visit.studio_id} person={person} booking={booking_id} />
           )}
         </ActForm>
       )}

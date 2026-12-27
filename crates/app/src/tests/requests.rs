@@ -33,13 +33,18 @@ impl Private {
         }
     }
 
-    fn request(&self, person: u8) -> Id<AppointmentRequest> {
+    pub fn request(&self, person: u8) -> Id<AppointmentRequest> {
         let asked = self.asks_for(&[THREE], "After work is best");
         let made: AppointmentRequested = read(self.desk.act(person, &asked));
         made.request_id
     }
 
-    fn answer(&self, who: u8, request: &Id<AppointmentRequest>, answer: RequestAnswer) -> Outcome {
+    pub fn answer(
+        &self,
+        who: u8,
+        request: &Id<AppointmentRequest>,
+        answer: RequestAnswer,
+    ) -> Outcome {
         let answer = AnswerRequest {
             studio_id: id(1),
             request_id: request.clone(),
@@ -69,7 +74,7 @@ impl Private {
         self.desk.act(person, &WithdrawRequest { request_id })
     }
 
-    fn mine(&self, person: u8) -> Vec<RequestInfo> {
+    pub fn mine(&self, person: u8) -> Vec<RequestInfo> {
         let office = &self.desk.classes.office;
         let mine: Requests = read(office.look::<ListMyRequests>(person));
         mine.items
@@ -97,7 +102,7 @@ impl Private {
     }
 }
 
-fn at(starts_at: &str) -> RequestAnswer {
+pub fn at(starts_at: &str) -> RequestAnswer {
     RequestAnswer::Offer {
         starts_at: starts_at.parse().unwrap(),
         instructor_id: id(BO),

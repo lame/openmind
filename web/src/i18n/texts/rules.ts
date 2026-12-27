@@ -14,6 +14,17 @@ export const rules = both(
     keepUse: 'The visit is used up',
     giveBack: 'They get the visit back',
     doNotMark: 'We do not check who comes',
+    fee: 'They pay a fee, and get the visit back',
+    feeOf: (fee: string) => `They pay ${fee}, and get the visit back`,
+    lateFee: 'Fee for a late cancel',
+    missedFee: 'Fee for not coming',
+    feeHint:
+      'Counts only if you chose a fee above. It is due a day after the session, so you can still let it pass.',
+    feeFor: 'Who pays a fee',
+    feesFor: {
+      no_limit: 'Only who has a pass without a limit. For others the visit is used up',
+      everyone: 'Everyone',
+    },
     waitlist: 'When a place gets free',
     waitlists: {
       off: 'There is no waitlist',
@@ -77,6 +88,17 @@ export const rules = both(
     keepUse: 'La visita se descuenta',
     giveBack: 'Se le devuelve la visita',
     doNotMark: 'No anotamos quién viene',
+    fee: 'Paga un cargo y recupera la visita',
+    feeOf: (fee) => `Paga ${fee} y recupera la visita`,
+    lateFee: 'Cargo por cancelar tarde',
+    missedFee: 'Cargo por no venir',
+    feeHint:
+      'Solo cuenta si arriba elegiste un cargo. Se cobra un día después de la sesión, así que aún puedes perdonarlo.',
+    feeFor: 'Quién paga un cargo',
+    feesFor: {
+      no_limit: 'Solo quien tiene un pase sin límite. A los demás se les descuenta la visita',
+      everyone: 'Todos',
+    },
     waitlist: 'Cuando se libera un lugar',
     waitlists: {
       off: 'No hay lista de espera',

@@ -83,6 +83,7 @@ export const pay = both(
     taxWithin: (price: string) => `with ${price} tax in it`,
     signingUp: (name: string) => `Joining ${name}, once`,
     pay: (price: string) => `Pay ${price}`,
+    atDesk: 'This is being paid at the desk now. The card reader there asks for a card.',
     preparing: 'The form is being made. It takes a few seconds.',
     noForm: 'The form of Stripe could not be shown. Check your connection.',
     declined: 'Your bank said no to the last card. You can try again, or use another one.',
@@ -103,12 +104,17 @@ export const pay = both(
       `We keep your place until ${time}. If you pay later than that, you get a place only if one is free.`,
     keptNoMore:
       'Your place is not kept any more. If you pay now, you get a place only if one is free. What you buy is yours in any case.',
+    timeKeptUntil: (time: string) =>
+      `We keep this time for you until ${time}. If you pay later than that and it is no longer free, your money goes back to you.`,
+    timeKeptNoMore:
+      'This time is not kept for you any more. If you pay now, you get it only if it is still free. If not, your money goes back to you.',
+    timeGone: 'This session is not booked any more. You can book another time.',
     placeBooked: 'Your place is booked.',
     placeWaits:
       'The class is full now, so you are the first in line. What you bought is not used until you have a place.',
     placeOffered: 'A place is free for you. Take it in your bookings before the time is over.',
     placeGone:
-      'Your place is not booked. What you bought is yours, and you can book another class with it.',
+      'Your place is not booked. What you bought is yours, and you can book something else with it.',
     boxFor: (person: string, email: string) => `For ${person}, ${email}`,
     boxEmail: 'Your email address',
     boxEmailHint:
@@ -141,6 +147,7 @@ export const pay = both(
     taxWithin: (price) => `incluye ${price} de impuestos`,
     signingUp: (name) => `Inscripción en ${name}, una sola vez`,
     pay: (price) => `Pagar ${price}`,
+    atDesk: 'Esto se está pagando ahora en recepción. El lector de allí pide una tarjeta.',
     preparing: 'Estamos preparando el formulario. Tarda unos segundos.',
     noForm: 'No pudimos mostrar el formulario de Stripe. Revisa tu conexión.',
     declined: 'Tu banco rechazó la última tarjeta. Puedes intentarlo de nuevo o usar otra.',
@@ -162,12 +169,17 @@ export const pay = both(
       `Te guardamos el lugar hasta las ${time}. Si pagas más tarde, tendrás un lugar solo si queda uno libre.`,
     keptNoMore:
       'Ya no te guardamos el lugar. Si pagas ahora, tendrás un lugar solo si queda uno libre. Lo que compras es tuyo de todos modos.',
+    timeKeptUntil: (time) =>
+      `Te guardamos esta hora hasta las ${time}. Si pagas más tarde y ya no está libre, te devolvemos el dinero.`,
+    timeKeptNoMore:
+      'Ya no te guardamos esta hora. Si pagas ahora, la tendrás solo si sigue libre. Si no, te devolvemos el dinero.',
+    timeGone: 'Esta sesión ya no está reservada. Puedes reservar otra hora.',
     placeBooked: 'Tu lugar está reservado.',
     placeWaits:
       'La clase está llena ahora, así que eres el primer turno en la lista de espera. Lo que compraste no se usa hasta que tengas un lugar.',
     placeOffered: 'Hay un lugar para ti. Tómalo en tus reservas antes de que se acabe el tiempo.',
     placeGone:
-      'Tu lugar no está reservado. Lo que compraste es tuyo, y puedes reservar otra clase con eso.',
+      'Tu lugar no está reservado. Lo que compraste es tuyo, y puedes reservar otra cosa con eso.',
     boxFor: (person, email) => `Para ${person}, ${email}`,
     boxEmail: 'Tu correo electrónico',
     boxEmailHint: 'El de la cuenta de arriba. La tarjeta se guarda ahí, y así sabemos que es tuya.',

@@ -10,10 +10,10 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | People and access | people, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, passwords, passkeys, authenticators, recovery_codes, sign_in_providers, outside_identities, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests, substitution_noes, service_teachers |
-| Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, standing_appointments, appointment_requests, client_places |
+| Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, fee_agreements, fees_due, fee_products, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
-| Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, gift_cards, credit_moves |
+| Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, card_readers, reader_payments, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_statements, pay_lines |
 | Messages | consents, returned_mail, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |

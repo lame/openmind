@@ -7,6 +7,8 @@ use openmind_contract::places::Address;
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{Booking, Id, Person, Room, Studio};
 use openmind_core::locale::Locale;
+use openmind_core::money::{Cents, Currency};
+use openmind_core::order::TaxMode;
 use openmind_core::telling::Audience;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -17,6 +19,7 @@ use openmind_ports::repos::places::LocationRow;
 use openmind_ports::repos::schedule::SessionRow;
 
 use crate::action::Stop;
+use crate::bills::seller_of;
 use crate::booking::Place;
 use crate::words::{Language, language};
 
@@ -38,6 +41,30 @@ pub(super) struct Was {
 
 /// All that a letter can say about a booking.
 #[derive(Clone, Debug)]
+pub(super) struct LateFee {
+    pub amount: Cents,
+    pub currency: Currency,
+    pub is_before_tax: bool,
+}
+
+/// While it waits. After that they have a bill or a receipt.
+fn fee_of(row: &BookingRow, place: &Place, repos: &dyn Repos) -> Result<Option<LateFee>, DbFault> {
+    let waits = repos.fees().waits(&row.id)?;
+    let waits = waits.filter(|_| row.state == BookingState::LateCancelled);
+    let Some((due, (seller, _))) = waits.zip(seller_of(place, repos)?) else {
+        return Ok(None);
+    };
+    let product = repos.fees().product(&seller.id, due.reason)?;
+    let tax = product.map(|product| repos.products().tax_of(&product));
+    let has_tax = tax.transpose()?.flatten().is_some();
+    Ok(Some(LateFee {
+        amount: due.amount,
+        currency: seller.currency,
+        is_before_tax: seller.tax_mode == TaxMode::Exclusive && has_tax,
+    }))
+}
+
+#[derive(Clone, Debug)]
 pub(super) struct Visit {
     pub booking: Id<Booking>,
     pub state: BookingState,
@@ -58,6 +85,8 @@ pub(super) struct Visit {
     pub kept_until: Option<Timestamp>,
     /// It was cancelled, and the visit is lost.
     pub used_up: bool,
+    /// It was cancelled late, and that costs this much.
+    pub fee: Option<LateFee>,
     /// Who comes, if that is not who reads this.
     pub who: Option<String>,
 }
@@ -260,6 +289,7 @@ pub(super) fn visit(
         address,
         kept_until: row.runs_out_at,
         used_up,
+        fee: fee_of(row, &place, repos)?,
         who,
         place,
     }))

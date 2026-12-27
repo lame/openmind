@@ -25,6 +25,7 @@ use openmind_testkit::http::{Reports, SameByte};
 use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
 
+mod at_reader;
 mod balance;
 mod balance_odd;
 mod boxed;
@@ -33,6 +34,7 @@ mod codes;
 mod courses;
 mod credit;
 mod failing;
+mod fees;
 mod gifts;
 mod giving_back;
 mod keeping;

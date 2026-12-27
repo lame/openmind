@@ -5,6 +5,7 @@ use openmind_core::locale::Locale;
 use openmind_core::telling::{Audience, BookingNews};
 
 use super::dates::{city, day, moment, time};
+use super::receipts::price;
 use super::visit::{Visit, Where};
 use crate::words::{Language, Letter, language};
 
@@ -184,6 +185,26 @@ fn facts((audience, about, visit): &Told, header: &Header<'_>) -> Vec<String> {
     lines
 }
 
+/// What a late cancel cost them.
+fn cost(visit: &Visit, header: &Header<'_>) -> Option<String> {
+    if let Some(fee) = &visit.fee {
+        let mut amount = price(fee.amount, fee.currency);
+        if fee.is_before_tax {
+            amount.push_str(&header.say(" plus tax", " más impuestos"));
+        }
+        return Some(header.say(
+            &format!("It was too late to cancel for free. The fee is {amount}. It is charged or billed a day after the session."),
+            &format!("Ya había pasado el plazo para cancelar gratis. El cargo es de {amount}. Se cobra o se factura un día después de la sesión."),
+        ));
+    }
+    visit.used_up.then(|| {
+        header.say(
+            "It was too late to cancel for free, so the visit is used up.",
+            "Ya había pasado el plazo para cancelar gratis, así que la visita se descuenta.",
+        )
+    })
+}
+
 /// What they can still do about it, or what it cost them.
 fn rule((audience, about, visit): &Told, header: &Header<'_>) -> Option<String> {
     use BookingNews as N;
@@ -208,12 +229,7 @@ fn rule((audience, about, visit): &Told, header: &Header<'_>) -> Option<String> 
             );
             format!("{} {take}", sentence(&format!("{kept} {}", moment(until))))
         }),
-        About::News(N::Cancelled) => visit.used_up.then(|| {
-            header.say(
-                "It was too late to cancel for free, so the visit is used up.",
-                "Ya había pasado el plazo para cancelar gratis, así que la visita se descuenta.",
-            )
-        }),
+        About::News(N::Cancelled) => cost(visit, header),
         About::News(N::CalledOff) => Some(header.say(
             "If you used a pass, the visit is back on it.",
             "Si usaste un pase, la visita vuelve a estar disponible.",

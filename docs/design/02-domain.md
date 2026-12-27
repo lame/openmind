@@ -148,6 +148,9 @@ A franchise can go live one merchant at a time.
 - When the studio cancels a class, whoever had cancelled late gets the visit back too.
 - A use is earned once (`earned_uses`), when the outcome is final or at a late cancel. Giving it back later undoes that. Sessions from before the studio went live are never earned here.
 - Late cancel and no-show: policy says keep the use, charge a fee, or neither. A fee is an ordinary order, so it appears in the books and can be refunded.
+  - Who pays a fee gets the visit back. The studio chooses whether everyone pays it, or only who has a pass without a limit; for the others the visit is used up. Who has to pay a deposit pays no fee besides.
+  - It is made a day after the session ends (`fees_due`), so the desk can let it pass before. If they come after all, take the place again, or the studio cancels, there is none, and one that was paid goes back.
+  - A saved card pays it by itself only if that person said yes to at least this amount when booking (`fee_agreements`), and only on our own pages: a page of a website or an assistant could say yes without them. It is tried once. Otherwise it is a bill.
 - When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
 
 ### Courses

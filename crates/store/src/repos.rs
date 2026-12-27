@@ -12,6 +12,7 @@ use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::campaigns::CampaignRepo;
 use openmind_ports::repos::card_payments::CardPaymentRepo;
+use openmind_ports::repos::card_readers::CardReaderRepo;
 use openmind_ports::repos::card_refunds::CardRefundRepo;
 use openmind_ports::repos::change_sets::ChangeSetRepo;
 use openmind_ports::repos::codes::CodeRepo;
@@ -25,6 +26,7 @@ use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
+use openmind_ports::repos::fees::FeeRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
 use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
@@ -75,6 +77,7 @@ mod bookings;
 mod books;
 mod campaigns;
 mod card_payments;
+mod card_readers;
 mod card_refunds;
 pub mod change_sets;
 pub mod codes;
@@ -91,6 +94,7 @@ mod experiments;
 mod exports;
 mod factors;
 mod feeds;
+mod fees;
 mod flag_plans;
 mod flag_tests;
 mod flags;
@@ -229,6 +233,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn referrals(&self) -> &dyn ReferralRepo {
         self
     }
+    fn fees(&self) -> &dyn FeeRepo {
+        self
+    }
     fn books(&self) -> &dyn BookRepo {
         self
     }
@@ -248,6 +255,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn card_readers(&self) -> &dyn CardReaderRepo {
+        self
+    }
     fn payment_box(&self) -> &dyn PaymentBoxRepo {
         self
     }

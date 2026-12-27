@@ -22,6 +22,7 @@
 /api/v1/schedule
 /api/v1/courses
 /api/v1/bookings/options
+/api/v1/bookings/fees
 /api/v1/bookings/create
 /api/v1/bookings/cancel
 /api/v1/me/family

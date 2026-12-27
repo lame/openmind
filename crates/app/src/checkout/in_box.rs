@@ -114,7 +114,14 @@ pub fn takes_another(
             | PaymentFailure::NeedsPerson
             | PaymentFailure::NotTaken,
         ) => true,
-        Some(PaymentFailure::GivenUp | PaymentFailure::SentBack) | None => false,
+        Some(
+            PaymentFailure::GivenUp
+            | PaymentFailure::SentBack
+            | PaymentFailure::ReaderOff
+            | PaymentFailure::ReaderBusy
+            | PaymentFailure::NotKnown,
+        )
+        | None => false,
     };
     let is_open = row.here.is_some()
         && was_refused

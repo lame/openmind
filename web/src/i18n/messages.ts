@@ -32,6 +32,7 @@ import { credit } from './texts/credit.ts';
 import { codesPage } from './texts/codes.ts';
 import { referralsPage } from './texts/referrals.ts';
 import { discounts } from './texts/discounts.ts';
+import { readers } from './texts/readers.ts';
 import { sales } from './texts/sales.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
@@ -77,6 +78,7 @@ const inOne = (language: AppLanguage) => ({
   clientsPage: clients[language],
   shopPage: shop[language],
   salesPage: sales[language],
+  readerPage: readers[language],
   booksPage: books[language],
   connectionsPage: connections[language],
   creditPage: credit[language],

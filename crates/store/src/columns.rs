@@ -36,6 +36,11 @@ pub fn cents(row: &dyn Row, column: &'static str) -> Read<Cents> {
     Cents::new(row.int(column)?).map_err(|_| DbFault::Corrupt { column })
 }
 
+pub fn maybe_cents(row: &dyn Row, column: &'static str) -> Read<Option<Cents>> {
+    let amount = row.maybe_int(column)?.map(Cents::new);
+    amount.transpose().map_err(|_| DbFault::Corrupt { column })
+}
+
 fn instant(column: &'static str) -> impl Fn(i64) -> Read<Timestamp> {
     move |at| Timestamp::from_millisecond(at).map_err(|_| DbFault::Corrupt { column })
 }

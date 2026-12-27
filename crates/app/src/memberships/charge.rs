@@ -161,7 +161,12 @@ fn decline(failure: Option<PaymentFailure>) -> Option<(ChargeFailure, CardNews)>
         PaymentFailure::Declined => Some((ChargeFailure::MayPass, CardNews::Declined)),
         PaymentFailure::DeclinedForGood => Some((ChargeFailure::Final, CardNews::DeclinedForGood)),
         PaymentFailure::NeedsPerson => Some((ChargeFailure::MayPass, CardNews::BankAsks)),
-        PaymentFailure::NotTaken | PaymentFailure::GivenUp | PaymentFailure::SentBack => None,
+        PaymentFailure::NotTaken
+        | PaymentFailure::GivenUp
+        | PaymentFailure::SentBack
+        | PaymentFailure::ReaderOff
+        | PaymentFailure::ReaderBusy
+        | PaymentFailure::NotKnown => None,
     }
 }
 
@@ -373,8 +378,10 @@ impl Command for PayMyBill {
         }
         let last = repos.card_payments().last_of(&order.id)?;
         match &last {
-            // The saved card may still take the money.
-            Some(last) if last.state.is_open() && last.card.is_some() => {
+            // The saved card, or one at the desk, may still take the money.
+            Some(last)
+                if last.state.is_open() && (last.card.is_some() || last.reader.is_some()) =>
+            {
                 return Err(ProblemCode::WrongMoment.into());
             }
             Some(last) if last.state.is_open() => {}

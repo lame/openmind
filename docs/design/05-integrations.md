@@ -125,6 +125,16 @@ A dispute, a refund that somebody made at Stripe itself, and a kind of line that
 **In person:** cash, check and "paid elsewhere" from the first release. Card readers are part of the staff's own screens, as a second implementation of `start`:
 
 - **A reader on the counter** (M7). Staff build the sale and send its amount to the reader, and nobody types it twice. Our server asks Stripe, and Stripe asks the reader, so it works from the web app on any device **[check]**. The sale counts as paid only when Stripe says so, as with a card on the web. Staff can call it off, and a reader that is off or busy says so at once. Each reader belongs to one studio.
+  Built, and tried only with our made-up Stripe:
+  - A merchant sets a reader up at Stripe. In the settings they say in which studio it stands (`card_readers`).
+  - Each try is a payment of its own (`reader_payments`). Its number at Stripe is known before the reader asks for a card, so a lost answer never asks for a second one.
+  - A try ends when the card is refused, someone presses the red key, or staff stop it. We then cancel the payment, so no money can come from it later. The sale waits for another card, or cash, for the rest of its half hour. A refused tap ends nothing while the reader still asks for the payment, because it may ask for the chip next.
+  - The client can stop it at the reader (`enable_customer_cancellation`). A sale or bill that is let go is taken off the reader too.
+  - Whether a reader is on is only shown in the settings. When a card is asked for, Stripe's answer decides. A reader that still shows a payment of ours that is over is cleared first.
+  - If the merchant disconnects Stripe while a card is asked for, staff are told to look at Stripe before they take money another way.
+  - The reader is asked for one card at a time, and what another program shows on it is left alone.
+  - The reader takes the whole of a sale or a bill. A tip is part of the sale, so the reader asks for none. A card held to it is not kept for later.
+  - A key without the right to use readers still works for everything else.
 - **Tap to Pay on the staff's phone, and pocket readers** (M9). They need Stripe's native SDK, so a small native plugin in the phone app **[check]**.
 
 ## Email → `MessageSender`

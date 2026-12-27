@@ -11,7 +11,7 @@ use openmind_contract::people::{
 use openmind_contract::requests::{AnswerRequest, AppointmentRequested, RequestAnswer};
 use openmind_contract::telling::{GetMyReminders, Reminders, SetMyReminders};
 use openmind_core::access::OwnWork;
-use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
+use openmind_core::booking::policy::{BookingPolicy, FeeFor, LateRule, WithoutPass};
 use openmind_core::id::{Booking, Session};
 use openmind_ports::effects::Lanes;
 use openmind_ports::messages::OutgoingMessage;
@@ -164,6 +164,25 @@ fn a_late_cancel_says_that_the_visit_is_lost() {
     desk.mail();
     desk.cancel(EVE, &booking);
     assert!(desk.mail()[0].text.contains("so the visit is used up."));
+}
+
+#[test]
+fn a_late_cancel_with_a_fee_names_the_fee() {
+    let mut desk = desk();
+    let rules = BookingPolicy {
+        late_cancel: LateRule::Fee,
+        late_fee: openmind_core::money::Cents::new(1_500).unwrap(),
+        fee_for: FeeFor::Everyone,
+        ..BookingPolicy::default()
+    };
+    assert!(desk.rules(rules).is_ok());
+    let (_, booking) = desk.booked(EVE, "2027-01-08");
+    desk.at("2027-01-08T20:00:00Z");
+    desk.mail();
+    desk.cancel(EVE, &booking);
+    let text = desk.mail()[0].text.clone();
+    assert!(text.contains("The fee is $15.00. It is charged"), "{text}");
+    assert!(!text.contains("used up"));
 }
 
 #[test]

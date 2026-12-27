@@ -14,6 +14,8 @@ Other studio software has these, and this design named them without a milestone 
 
 `LateRule` and `MissedRule` get a third choice, `Fee(Cents)`, for all clients or only for those whose pass has no limit, because taking a visit costs them nothing.
 
+Built. How it works in detail is in [section 2](02-domain.md).
+
 - The fee is an order of the kind `fee`, tied to the booking (`booking_orders.part = 'fee'`), made when the visit is settled. So staff can let it pass before that, and it is never charged twice.
 - It is charged to the saved card only if the person agreed when booking. The amount stands beside the button. Without a card or that yes, it waits as a bill.
 - A fee that is not paid does not stop a membership. When the studio cancels the class, there is none.

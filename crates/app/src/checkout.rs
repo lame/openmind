@@ -13,7 +13,8 @@ pub mod unused;
 use std::collections::BTreeMap;
 
 use openmind_contract::checkout::{
-    CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, StartCheckout,
+    CardForm, CardPayment, CheckCheckout, Checkout, GetCardForm, LeaveCheckout, PaysAt,
+    StartCheckout,
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{SaleDiscount, SaleLine, StartSale};
@@ -21,27 +22,32 @@ use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
 use openmind_core::books::Tender;
 use openmind_core::credit::{goods_by_card, split_total};
-use openmind_core::id::{Booking, Id, Order, PaymentMethod};
+use openmind_core::id::{Booking, CardReader, Id, Order, PaymentMethod};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep};
 use openmind_ports::database::DbFault;
-use openmind_ports::payments::PaymentAccounts;
+use openmind_ports::payments::{PaymentAccounts, PaymentSeen, ProviderReader, WaitsFor};
+use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::card_payments::CardPaymentRow;
-use openmind_ports::repos::orders::{OrderRow, SoldLine, SoldThrough};
+use openmind_ports::repos::connections::AccountRow;
+use openmind_ports::repos::orders::{BookingPart, OrderRow, SoldLine, SoldThrough};
 use openmind_ports::repos::payment_box::InBox;
 use openmind_ports::repos::sites::OrderFrom;
 use openmind_ports::repos::{Repos, Store};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Stop};
-use crate::booking::paying::{check_fits, place_of};
+use crate::booking::Place;
+use crate::booking::paying::{check_fits, kept_place, place_of};
 use crate::card_accounts::{account_of, open, takes_cards};
+use crate::due::{is_for_a_booking, order_for};
 use crate::family::on_behalf_of;
 use crate::form::too_many;
 use crate::sales::lists::info;
 use crate::sales::{HOLDS, check_people, complete, moves, take_one, till_of, work_out};
-use follow::{follow_from_now, look_once};
+use follow::{follow_from_now, look_once, reader_of};
 
 /// Orders that one person has begun to pay. More than that is not shopping.
 const MOST_BEGUN: u32 = 5;
@@ -91,6 +97,8 @@ pub enum With {
     Saved(Id<PaymentMethod>),
     /// Our payment box on a website.
     Box(InBox),
+    /// A reader on the counter.
+    Reader(Id<CardReader>),
 }
 
 /// A new try to pay an order by card, less what credit pays once the card has paid the rest. It is
@@ -102,10 +110,11 @@ pub fn begin(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<CardPaymentRow, Stop> {
-    let (card, here) = match with {
-        With::Form => (None, None),
-        With::Saved(card) => (Some(card), None),
-        With::Box(here) => (None, Some(here)),
+    let (card, here, reader) = match with {
+        With::Form => (None, None, None),
+        With::Saved(card) => (Some(card), None, None),
+        With::Box(here) => (None, Some(here), None),
+        With::Reader(reader) => (None, None, Some(reader)),
     };
     let extra = order.tax.plus(order.tip);
     let goods = extra.and_then(|extra| order.total.minus(extra));
@@ -122,6 +131,7 @@ pub fn begin(
         attempt,
         card,
         here,
+        reader,
         failure: None,
         created_at: ask.now,
         settled_at: None,
@@ -272,15 +282,19 @@ fn is_same(
     Ok(is_plain
         && before.buyer == wanted.buyer_id
         && by_card == before.total
-        && buys_the_same(&wanted.lines, &repos.orders().lines(&before.id)?))
+        && buys_the_same(&wanted.lines, before, &repos.orders().lines(&before.id)?))
 }
 
-fn buys_the_same(wanted: &[SaleLine], before: &[SoldLine]) -> bool {
+fn buys_the_same(wanted: &[SaleLine], before: &OrderRow, lines: &[SoldLine]) -> bool {
+    let is_what_is_due = lines.iter().any(|one| is_for_a_booking(before, &one.line));
+    if wanted.is_empty() || is_what_is_due {
+        return wanted.is_empty() && is_what_is_due;
+    }
     let mut wanted: Vec<_> = wanted
         .iter()
         .map(|line| (&line.product_id, line.for_person_id.as_ref(), line.quantity))
         .collect();
-    let goods = before.iter().map(|one| &one.line);
+    let goods = lines.iter().map(|one| &one.line);
     for line in goods.filter(|line| line.gives != Fulfilment::SignUpFee) {
         let is_it = |(product, person, left): &(_, _, u32)| {
             *product == &line.product && *person == line.for_person.as_ref() && *left > 0
@@ -324,16 +338,81 @@ pub fn leave(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), 
     {
         return in_box::leave(order, repos);
     }
-    // Nobody can stop the charge of a saved card by closing a form.
-    if let Some(mut payment) = payment.filter(|payment| payment.card.is_none()) {
-        // If it can't be stopped now, the half hour is over later, and then the same happens.
-        if let Ok(PaymentStep::To(state)) = payment.state.next(PaymentEvent::CancelAsked) {
-            payment.state = state;
-            repos.card_payments().change(&payment)?;
-            look_once(&payment, repos, ask)?;
-        }
+    // Nobody can stop the charge of a saved card by closing a form, nor what the desk does.
+    let is_own = |payment: &CardPaymentRow| payment.card.is_none() && payment.reader.is_none();
+    if let Some(payment) = payment.filter(is_own) {
+        call_off(payment, repos, ask)?;
     }
     Ok(())
+}
+
+/// Asks for the end of a payment. If it can't be stopped now, its time is over later, and then the
+/// same happens. Whether it can.
+pub fn call_off(
+    mut payment: CardPaymentRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<bool, Stop> {
+    let next = payment.state.next(PaymentEvent::CancelAsked);
+    if let Ok(PaymentStep::To(state)) = next {
+        payment.state = state;
+        repos.card_payments().change(&payment)?;
+        look_once(&payment, repos, ask)?;
+    }
+    Ok(next.is_ok())
+}
+
+/// The order is over, so the reader on the counter must not ask for a card for it any more.
+pub fn off_the_reader(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let last = repos.card_payments().last_of(order)?;
+    let at_reader = last.filter(|row| row.reader.is_some() && row.state.is_open());
+    if let Some(row) = at_reader {
+        look_once(&row, repos, ask)?;
+        call_off(row, repos, ask)?;
+    }
+    Ok(())
+}
+
+/// The place it is for, once what they want pays for it. Without lines, we say what is due.
+fn kept(
+    asked: &StartCheckout,
+    wanted: &StartSale,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<(BookingRow, Place)>, Stop> {
+    let Some(booking) = &asked.booking_id else {
+        return Ok(None);
+    };
+    let place = kept_place(booking, repos, ask)?;
+    if !wanted.lines.is_empty() {
+        check_fits(&place, &wanted.lines, repos, ask)?;
+    } else if place.1.studio.id != asked.studio_id {
+        return Err(ProblemCode::DoesNotFit.into());
+    } else if asked.code.is_some() {
+        return Err(ProblemCode::DiscountNotForThis.into());
+    }
+    Ok(Some(place))
+}
+
+/// Adds the order, and ties it to the place.
+fn order_of(
+    asked: &StartCheckout,
+    wanted: &StartSale,
+    (place, seller): (Option<(BookingRow, Place)>, MerchantRow),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<OrderRow, Stop> {
+    let (order, part) = match &place {
+        Some((row, place)) if asked.lines.is_empty() => order_for(row, place, &seller, repos, ask)?,
+        Some(_) | None => {
+            let order = work_out(wanted, seller, SoldThrough::Web, repos, ask)?;
+            (order, BookingPart::Whole)
+        }
+    };
+    if let Some((row, _)) = &place {
+        repos.bookings().tie(&row.id, &order.id, part)?;
+    }
+    Ok(order)
 }
 
 impl Command for StartCheckout {
@@ -342,7 +421,7 @@ impl Command for StartCheckout {
         name: "start_checkout",
         path: "/api/v1/checkout/start",
         title: "Start to buy",
-        description: "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
+        description: "Works out what the caller pays for visits, packs, memberships, courses, things and gift cards, less a discount code, and begins a payment by card. It holds for half an hour. A code that leaves nothing to pay works for one thing that is no membership, and that is bought at once. With `use_credit`, credit pays first. If it pays all, that is done at once too. If not, it is taken when the card has paid the rest. For a private session whose time is kept, send its `booking_id` and no lines: what is due, all of it or the deposit, is worked out here. Ask for the card form next. When it buys a membership, the page must say that the card is kept, and that all memberships the caller pays for there are charged to it from then on, also a bill that failed before.",
         from: CalledFrom::StudioSites,
         scope: None,
     };
@@ -375,22 +454,19 @@ impl Command for StartCheckout {
         repos.orders().drop_old(ask.now)?;
         let from = began_on(self, ask)?;
         let wanted = wanted(self, repos, ask)?;
-        if let Some(booking) = &self.booking_id {
-            check_fits(booking, &wanted.lines, repos, ask)?;
-            if let Some(open) = still_open((self, from.as_ref()), booking, &wanted, repos, ask)? {
-                return shown(&open, repos, ask);
-            }
+        let place = kept(self, &wanted, repos, ask)?;
+        if let Some((row, _)) = &place
+            && let Some(open) = still_open((self, from.as_ref()), &row.id, &wanted, repos, ask)?
+        {
+            return shown(&open, repos, ask);
         }
         if repos.card_payments().begun_by(ask.person()?)? >= MOST_BEGUN {
             return Err(too_many(HOLDS));
         }
         let is_on_site = from.is_some();
-        let mut order = work_out(&wanted, seller, SoldThrough::Web, repos, ask)?;
+        let mut order = order_of(self, &wanted, (place, seller), repos, ask)?;
         if let Some(from) = from {
             repos.sites().note_order(&order.id, &from)?;
-        }
-        if let Some(booking) = &self.booking_id {
-            repos.bookings().tie(booking, &order.id)?;
         }
         let lines = repos.orders().lines(&order.id)?;
         let (credit, rest) = split(self, &order, &lines, (repos, ask))?;
@@ -440,26 +516,35 @@ pub async fn glimpse_of(
         found = order(repos).and_then(|order| Ok(to_ask(&order, repos)?));
         Ok(())
     })?;
-    let Some((payment, account)) = found? else {
+    let Some((payment, account, reader)) = found? else {
         return Ok(None);
     };
     let account = open(&account, &ask.secrets.root, accounts)?;
-    let (Some(account), Some(known_as)) = (account, payment.provider) else {
+    let (Some(account), Some(known_as)) = (account, &payment.provider) else {
         return Ok(None);
     };
-    let seen = account.look(&known_as).await;
-    Ok(seen.ok().map(|seen| Said::Payment(Box::new(seen))))
+    let seen = match reader {
+        Some(reader) => account.look_at(&reader, known_as).await,
+        None => account.look(known_as).await,
+    };
+    // It may have been put on the reader since we looked.
+    let is_old = |seen: &PaymentSeen| {
+        seen.waits_for == Some(WaitsFor::Reader) && payment.state != PaymentState::NeedsClient
+    };
+    let seen = seen.ok().filter(|seen| !is_old(seen));
+    Ok(seen.map(|seen| Said::Payment(Box::new(seen))))
 }
 
-type InAccount = (
-    CardPaymentRow,
-    openmind_ports::repos::connections::AccountRow,
-);
+type InAccount = (CardPaymentRow, AccountRow, Option<ProviderReader>);
 
 fn to_ask(order: &OrderRow, repos: &dyn Repos) -> Result<Option<InAccount>, DbFault> {
     let payment = repos.card_payments().last_of(&order.id)?;
     let payment = payment.filter(|row| row.state.is_open());
-    Ok(payment.zip(account_of(&order.merchant, repos)?))
+    let Some((payment, account)) = payment.zip(account_of(&order.merchant, repos)?) else {
+        return Ok(None);
+    };
+    let reader = reader_of(&payment, repos)?;
+    Ok(Some((payment, account, reader)))
 }
 
 impl Query for GetCardForm {
@@ -497,9 +582,14 @@ impl Query for GetCardForm {
             Some(payment) if !is_paid => fill_in(payment, &order, repos, ask)?,
             Some(_) | None => FillIn::default(),
         };
+        let at_desk = payment
+            .as_ref()
+            .is_some_and(|row| row.reader.is_some() && row.state.is_open());
+        let pays_at = if at_desk { PaysAt::Desk } else { PaysAt::Here };
         let by_card = payment.as_ref().map_or(Cents::ZERO, |row| row.amount);
         Ok(CardForm {
             by_card,
+            pays_at,
             is_bill: order.through == SoldThrough::Billing,
             state,
             failure: payment.filter(|_| !is_paid).and_then(|row| row.failure),
@@ -533,6 +623,7 @@ fn fill_in(
     };
     // Once we have given it up, nobody should fill it in any more.
     let is_open = payment.card.is_none()
+        && payment.reader.is_none()
         && payment.state != PaymentState::Cancelling
         && payment.state.is_open();
     let lines = repos.orders().lines(&order.id)?;

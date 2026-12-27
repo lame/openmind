@@ -24,6 +24,7 @@ use super::{
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::deposits::{ask_for_the_rest, is_there_after_all, not_there, or_kept};
+use crate::fees::{Cost, end_with_fee, has_fee, no_fee};
 use crate::passes;
 
 /// A booking in this studio, with its session.
@@ -167,7 +168,8 @@ impl Command for CheckIn {
         let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
         take_again(&row, &place, repos, ask)?;
         if was_missing {
-            is_there_after_all(&row.id, repos)?;
+            no_fee(&row.id, repos, ask)?;
+            is_there_after_all(&row, &place, repos, ask)?;
         }
         ask_for_the_rest(&row, &place, repos, ask)?;
         Ok(Done {})
@@ -241,7 +243,8 @@ impl Command for MarkNoShow {
         let ended = Ended {
             event: BookingEvent::NotSeen,
             uses: match place.rules.booking.no_show {
-                MissedRule::KeepUse | MissedRule::DoNotMark => Uses::Keep,
+                // Whoever pays the fee gets the visit back. That depends on the pass.
+                MissedRule::KeepUse | MissedRule::DoNotMark | MissedRule::Fee => Uses::Keep,
                 MissedRule::GiveBack => Uses::GiveBack,
             },
         };
@@ -249,10 +252,11 @@ impl Command for MarkNoShow {
         if ended.uses == Uses::Keep {
             later::pay_now(&row, &place, repos, ask)?;
         }
-        let over = end(row, ended, repos, ask)?;
+        let Cost { over, fee, .. } = end_with_fee(row, ended, &place, repos, ask)?;
         Ok(BookingCancelled {
             state: over.row.state,
             visit_returned: over.returned,
+            fee,
         })
     }
 }
@@ -287,10 +291,12 @@ impl Command for ForgiveBooking {
             uses: Uses::GiveBack,
         };
         let over = end(row, ended, repos, ask)?;
+        no_fee(&over.row.id, repos, ask)?;
         waitlist::fill(&place, repos, ask)?;
         Ok(BookingCancelled {
             state: over.row.state,
             visit_returned: over.returned,
+            fee: None,
         })
     }
 }
@@ -339,7 +345,8 @@ impl Command for UsePass {
         );
         let paid = paid_with(&row, repos)?;
         let is_paid = matches!(paid, PaidWith::Pass | PaidWith::Order);
-        if !has_place || is_paid {
+        // Whoever owes the fee has the visit back. It has to be let go first.
+        if !has_place || is_paid || has_fee(&row.id, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);

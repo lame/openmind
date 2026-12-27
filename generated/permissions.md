@@ -34,6 +34,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `connect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `disconnect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_card_readers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `place_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `remove_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `start_connection` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `finish_connection` | Access | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `connect_with_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
@@ -280,6 +283,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `get_booking_options` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `get_fee_terms` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `book_session` | Change | `SignedIn` | BookForMe | StudioSites |
 | `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
 | `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |
@@ -331,6 +335,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `remove_my_card` | Money | `SignedIn` | only a person | OwnPages |
 | `pay_my_bill` | Money | `SignedIn` | only a person | StudioSites |
 | `drop_sale` | Draft | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `list_desk_readers` | Reads | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `pay_at_reader` | Money | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `check_reader` | Change | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
+| `stop_reader` | Change | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `change_credit` | Money | `Strong(Can(MoneyRefund, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
 | `get_gift_card_code` | Reads | `SignedIn` | only a person | OwnPages |

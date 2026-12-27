@@ -10,7 +10,7 @@ use openmind_core::appointment::PaidWhen;
 use openmind_core::booking::policy::{BookingPolicy, WaitlistRule, WithoutPass};
 use openmind_core::booking::{
     Attendance, BookingAsk, BookingEvent, BookingFacts, BookingPlan, BookingRefusal, BookingState,
-    CanWait, Ended, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
+    CanWait, Ended, HOLD, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
 };
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
 use openmind_core::measure::CLASS_BOOKED;
@@ -19,6 +19,7 @@ use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, UsesLeft, Wish};
 use openmind_core::product::SessionToCover;
 use openmind_core::schedule::SessionState;
+use openmind_core::sign_in::after;
 use openmind_core::studio::StudioState;
 use openmind_core::telling::BookingNews;
 use openmind_ports::database::DbFault;
@@ -35,6 +36,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, Refusal, Stop};
 use crate::card_accounts::takes_cards;
 use crate::deposits::{ask_for, deposit_of};
+use crate::fees::no_fee;
 use crate::flags::counting::happened;
 use crate::passes;
 use crate::places::kept;
@@ -78,7 +80,7 @@ fn policy_of(option: &OptionRow, studio: BookingPolicy) -> BookingPolicy {
         closes_minutes: 0,
         waitlist: WaitlistRule::Off,
         without_pass: match option.paid {
-            PaidWhen::AtBooking | PaidWhen::Deposit => WithoutPass::Refuse,
+            PaidWhen::AtBooking | PaidWhen::Deposit => WithoutPass::PayOnline,
             PaidWhen::After | PaidWhen::Invoice => WithoutPass::AtDesk,
         },
         ..studio
@@ -125,6 +127,18 @@ impl Place {
             books: KeepsBooks::check(merchant.id.clone(), merchant.zone.clone(), merchant.state),
             live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
         })
+    }
+
+    /// A private session is over once the time to pay for it is, and that may be now.
+    fn check_still_there(&self, repos: &dyn Repos) -> Result<(), Stop> {
+        if self.option.is_none() {
+            return Ok(());
+        }
+        let session = repos.schedule().session(&self.session.id)?;
+        let is_open = session.is_some_and(|session| session.state == SessionState::Open);
+        is_open
+            .then_some(())
+            .ok_or_else(|| ProblemCode::NotOpen.into())
     }
 
     pub fn takes_cards(&self, repos: &dyn Repos) -> Result<bool, DbFault> {
@@ -292,23 +306,29 @@ fn late_use(
     person: &Id<Person>,
     repos: &dyn Repos,
 ) -> Result<Option<LateUse>, DbFault> {
-    let session = &place.session;
-    let rows = match &session.private {
-        None => repos.bookings().late(&session.id, Some(person))?,
-        // Its session went with the booking, so the same time is another session now.
-        Some(private) => {
-            let starts_at = session.slot.starts_at;
-            repos
-                .bookings()
-                .late_at(&private.option, starts_at, person)?
-        }
-    };
-    for row in rows {
+    for row in late_ones(place, person, repos)? {
         if let Some(held) = repos.passes().used_by(&row.id)? {
             return Ok(Some((row.id, held)));
         }
     }
     Ok(None)
+}
+
+/// What they cancelled late of this session.
+fn late_ones(
+    place: &Place,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<Vec<BookingRow>, DbFault> {
+    let session = &place.session;
+    match &session.private {
+        None => repos.bookings().late(&session.id, Some(person)),
+        // Its session went with the booking, so the same time is another session now.
+        Some(private) => {
+            let starts_at = session.slot.starts_at;
+            repos.bookings().late_at(&private.option, starts_at, person)
+        }
+    }
 }
 
 pub fn with_use_back(pass: &PassFacts, held: &HeldUse) -> Result<PassFacts, DbFault> {
@@ -325,6 +345,23 @@ pub fn with_use_back(pass: &PassFacts, held: &HeldUse) -> Result<PassFacts, DbFa
     })
 }
 
+/// Nobody pays twice for one place: whoever cancelled it late and has it again gets back what that
+/// had cost.
+pub fn late_goes_back(
+    place: &Place,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if let Some((late, _)) = late_use(place, person, repos)? {
+        passes::give_back(&late, repos, ask)?;
+    }
+    for late in late_ones(place, person, repos)? {
+        no_fee(&late.id, repos, ask)?;
+    }
+    Ok(())
+}
+
 /// Pays for a place as it was decided.
 fn pay(
     how: &PayWith,
@@ -333,9 +370,7 @@ fn pay(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    if let Some((late, _)) = late_use(place, &row.person, repos)? {
-        passes::give_back(&late, repos, ask)?;
-    }
+    late_goes_back(place, &row.person, repos, ask)?;
     match how {
         PayWith::Pass(used) => Ok(passes::take(used, &row.id, repos, ask)?),
         PayWith::AtDesk => ask_for(row, place, repos, ask),
@@ -412,6 +447,7 @@ pub fn book(
 ) -> Result<BookingRow, Stop> {
     // Those who wait come first, so a place that is free now is free for anyone.
     waitlist::fill(place, repos, ask)?;
+    place.check_still_there(repos)?;
     let current = current(place, guest.person, repos, ask.now)?;
     let facts = facts(place, guest.person, current.as_ref(), repos, ask.now)?;
     let wish = &BookingAsk {
@@ -497,6 +533,18 @@ fn begin(
     let news = matches!(start, Start::HasPlace).then_some(BookingNews::Booked);
     moved(&row, news, repos, ask)?;
     Ok(row)
+}
+
+/// Keeps the one place of a private session for someone whose money is here already.
+pub fn keep_for(
+    place: &Place,
+    guest: &Guest<'_>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    let until = after(ask.now, HOLD);
+    let how = (place.usual_mode(), Start::Pays { until });
+    begin(place, guest, how, repos, ask)
 }
 
 /// Someone who waited, got an offer or had a place kept, takes the place.

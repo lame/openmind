@@ -38,6 +38,7 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   not_live: "The studio does not take bookings with Openmind yet, or has paused them.",
   needs_second_person: "Changes to this flag need a second person: one plans it, another approves.",
   no_cards: "The studio takes no cards here at the moment.",
+  reader_at_work: "The card reader still asks for another card.",
   no_marketing_email: "No email service that takes marketing is connected here.",
   no_postal_address: "A marketing email has to name the studio's postal address, and it has none yet.",
   their_own_no: "They said no themselves, so only they can say yes again.",
