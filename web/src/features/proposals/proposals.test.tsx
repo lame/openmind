@@ -337,6 +337,19 @@ it('says when a planned change to a flag is made', async () => {
   });
 });
 
+it('says who gets what after a test on a flag', async () => {
+  const input = { flag_test_id: `fts_${'0'.repeat(26)}`, keep: 'on', version: 2 };
+  const plan = { when_worse: 'go_back', judging: { method: 'fixed', sure_at_bps: 9500 } };
+  const changes = [change('stop_flag_test', input), change('create_flag_test', { plan })];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  expect(await region('1. End a test on a feature flag')).toMatchObject({ 'Everyone gets': 'on' });
+  expect(await region('2. Make a test on a feature flag')).toMatchObject({
+    By: 'One look at the end',
+    'Sure enough at': '95%',
+    'When a measure gets worse': 'Everyone gets what is there today again',
+  });
+});
+
 it('shows the data of a flag as it is', async () => {
   const value = { type: 'banner', version: 2 };
   const changes = [change('change_flag', { variations: [{ key: 'big', value }] })];

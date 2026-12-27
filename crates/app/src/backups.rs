@@ -165,6 +165,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::CheckBooks
             | JobName::BringOver
             | JobName::ChangeFlags
+            | JobName::WatchFlagTests
             | JobName::BillMemberships
             | JobName::EarnMemberships
             | JobName::CompareApps => continue,

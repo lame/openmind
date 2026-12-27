@@ -235,6 +235,7 @@ struct Once {
     is_secret: bool,
     /// `None` for a visitor: strangers cannot be told apart, so nobody may read another's answer
     /// by guessing a key. A command open to visitors must itself be safe to repeat.
+    /// Only `note_flags_shown` is not: its counts are about right and decide nothing.
     key: Option<ReceiptKey>,
 }
 

@@ -9,6 +9,8 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `crates/contract/src/problem.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
 | `crates/core/src/experiment/judge.rs` | `clippy::float_arithmetic` | What we believe about one rate: chances are no whole numbers |
 | `crates/core/src/experiment/judge.rs` | `clippy::float_arithmetic` | The chances of all versions, from the same |
+| `crates/core/src/measure/judge.rs` | `clippy::float_arithmetic` | What the numbers of all visitors say about a test on a flag: averages and chances |
+| `crates/core/src/measure/numbers.rs` | `clippy::float_arithmetic` | The functions of statistics for it |
 | `crates/platform/src/ambient.rs` | `clippy::expect_used` | Without random bytes, keys could be guessed, so nothing may go on |
 | `packages/cli/src/real.ts` | `no-restricted-globals` | The one place where the command line tool reaches the network |
 | `packages/cli/src/real.ts` | `no-restricted-syntax` | The one place where the time comes into the command line tool |
