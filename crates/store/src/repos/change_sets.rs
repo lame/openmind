@@ -281,6 +281,16 @@ pub const NAMED: &[(&str, &str)] = &[
          WHERE session_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
     ),
     (
+        "sub",
+        "SELECT json_extract(said.value, '$.name') || ', ' || local_on || ' ' || local_time || ', '
+           || studios.name || coalesce(': ' || trim(p.given_name || ' ' || p.family_name), '') AS name
+         FROM substitution_requests AS r JOIN sessions USING (session_id)
+         JOIN services USING (service_id) JOIN studios USING (studio_id)
+         LEFT JOIN people AS p ON p.person_id = r.taken_by, json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE substitution_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
         "pst",
         "SELECT channels.name || ': '
            || trim(coalesce(json_extract(body_json, '$.title'), '') || char(10)

@@ -8,16 +8,24 @@ import { type Service, useOffer } from '../../parts/company.ts';
 import { TextField } from '../../parts/form.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Button, Dialog, Note, Row } from '../../ui/page.tsx';
+import { AskForSubstitute, Substitute } from './find-substitute.tsx';
 import { PlanFields, RepeatFields, readPlan, readRepeats } from '../../parts/plan-fields.tsx';
 
 type Session = Schemas['OfficeSession'];
 type Series = Schemas['SeriesInfo'];
-type Doing = 'nothing' | Deed;
+type Doing = 'nothing' | 'substitute' | Deed;
 
 interface About {
   readonly studio: Studio;
   readonly session: Session;
   readonly today: string;
+}
+
+/** What it is a part of, if it repeats. */
+function useSeries({ studio, session }: About): Series | undefined {
+  const { outcome } = useRead('/api/v1/series', { studio_id: studio.studio_id });
+  const all = outcome?.type === 'ok' ? outcome.value.items : [];
+  return all.find(({ series_id }) => series_id === session.series_id);
 }
 
 /** One planned time, and what can be done with it or with its series. */
@@ -31,9 +39,7 @@ export function SessionDialog({
   const { services, nameOf } = useOffer();
   const [doing, setDoing] = useState<Doing>('nothing');
   const { session, studio } = about;
-  const { outcome } = useRead('/api/v1/series', { studio_id: studio.studio_id });
-  const all = outcome?.type === 'ok' ? outcome.value.items : [];
-  const series = all.find(({ series_id }) => series_id === session.series_id);
+  const series = useSeries(about);
   const service = services.find(({ service_id }) => service_id === session.service_id);
   const { day, time } = session.when;
   const back = (
@@ -58,6 +64,14 @@ export function SessionDialog({
           hasSeries={series !== undefined}
           canEdit={canEdit}
           onDo={setDoing}
+          onClose={onClose}
+        />
+      )}
+      {doing === 'substitute' && (
+        <AskForSubstitute
+          studioId={studio.studio_id}
+          session={session}
+          back={back}
           onClose={onClose}
         />
       )}
@@ -89,6 +103,13 @@ function Overview({
   return (
     <>
       <Facts studio={studio} session={session} />
+      <Substitute
+        studioId={studio.studio_id}
+        session={session}
+        onAsk={() => {
+          onDo('substitute');
+        }}
+      />
       {canEdit && state === 'draft' && <OpenIt studio={studio} session={session} />}
       <Row>
         {canEdit &&

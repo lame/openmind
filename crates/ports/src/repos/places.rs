@@ -7,6 +7,7 @@ use openmind_core::id::{Id, Location, Merchant, Room, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::slug::Slug;
 use openmind_core::studio::{StudioState, StudioStyle};
+use openmind_core::substitute::SubstitutePolicy;
 use openmind_core::zone::Zone;
 
 use super::Saved;
@@ -29,6 +30,7 @@ pub struct StudioRow {
 pub struct StudioRules {
     pub merchant: Id<Merchant>,
     pub booking: BookingPolicy,
+    pub substitutes: SubstitutePolicy,
     /// That of the studio.
     pub version: u32,
 }
@@ -67,6 +69,13 @@ pub trait PlaceRepo {
         &self,
         studio: &Id<Studio>,
         policy: &BookingPolicy,
+        version: u32,
+    ) -> Result<Saved, DbFault>;
+    /// The same for the part about substitutes.
+    fn set_substitute_policy(
+        &self,
+        studio: &Id<Studio>,
+        policy: SubstitutePolicy,
         version: u32,
     ) -> Result<Saved, DbFault>;
     fn set_state(&self, studio: &Id<Studio>, state: StudioState) -> Result<(), DbFault>;
