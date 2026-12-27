@@ -11,6 +11,7 @@ use openmind_core::booking::{
 };
 use openmind_core::course::{CannotJoin, RunFacts, RunState, pass_until};
 use openmind_core::id::{CourseRun, Id, Pass, Person};
+use openmind_core::measure::CLASS_BOOKED;
 use openmind_core::money::Cents;
 use openmind_core::order::Fulfilment;
 use openmind_core::pass::{PassSource, PassState, UsesLeft, Window, Wish};
@@ -28,6 +29,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::booking::cancel::cancel;
 use crate::booking::desk::{is_paid, used_for};
 use crate::booking::{Guest, Place, book, end as end_booking, is_over, step, works_the_desk};
+use crate::flags::counting::happened;
 use crate::passes;
 use crate::passes::worth::{bring_up_to_date, earliest_today};
 use crate::plan::on_day;
@@ -356,6 +358,9 @@ pub fn join(
     let guest = joins_through(person, order);
     for lack in lacks {
         supply(lack, &guest, &pass.id, repos, ask)?;
+    }
+    if guest.source == BookingSource::Client {
+        happened(person, CLASS_BOOKED, None, repos, ask)?;
     }
     let event = DomainEvent::CourseJoined {
         person: new.person,

@@ -93,11 +93,13 @@ agents: with ReadStudio
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: Owner Admin Manager FrontDesk Instructor Marketer
 sign-in: usual
 agents: with ReadStudio
+  list_teachers
   list_office_options
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
 agents: never
+  answer_substitute *
   get_visit_address *
   list_client_forms *
   get_client_form *
@@ -108,6 +110,12 @@ agents: proposes with BookForPeople
   move_appointment_for_client *
   answer_request *
   end_standing_time *
+
+people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
+sign-in: usual
+agents: proposes with EditSchedule
+  ask_for_substitute *
+  stop_substitute *
 
 people: Owner Admin Manager FrontDesk Instructor Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Marketer; of another: nobody
 sign-in: usual
@@ -130,6 +138,8 @@ sign-in: usual
 agents: with ReadStudio
   list_staff
   get_office_schedule
+  list_substitutions
+  get_substitute_rules
   list_course_runs
   list_series
   get_bookable_hours
@@ -263,6 +273,11 @@ agents: with EditSite
   change_flag *
   plan_flag_change *
   cancel_flag_plan *
+  create_metric
+  change_metric *
+  create_flag_test
+  change_flag_test *
+  start_flag_test *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
@@ -299,6 +314,10 @@ agents: with ReadStudio
   get_flag_history
   list_flag_segments
   list_flag_plans
+  list_metrics
+  list_flag_tests
+  get_flag_test_results *
+  get_flag_use *
   list_flag_triggers
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
@@ -341,6 +360,7 @@ agents: proposes with EditSite
   create_flag
   set_flag *
   set_flag_state *
+  stop_flag_test *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
 sign-in: usual
@@ -358,6 +378,11 @@ people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Own
 sign-in: usual
 agents: with Draft
   send_post_back *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: Owner Admin Manager
+sign-in: usual
+agents: with ReadPeople
+  list_flag_test_visitors *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -381,6 +406,7 @@ agents: proposes with EditSchedule
   change_session *
   open_session *
   cancel_session *
+  decide_substitute *
   create_course_run
   change_course_run *
   add_course_session *
@@ -405,6 +431,7 @@ agents: with EditOffer
   create_room *
   change_room *
   archive_room *
+  set_substitute_rules
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -443,6 +470,7 @@ agents: with EditOffer
   create_service
   create_form
   change_form *
+  set_service_teachers *
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -456,6 +484,9 @@ agents: never
   change_company
   connect_card_account
   disconnect_card_account *
+  start_connection
+  connect_with_key
+  disconnect_app *
   set_sign_in_provider
   remove_sign_in_provider *
   create_site
@@ -497,9 +528,11 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
   list_sign_in_providers
+  finish_connection
   list_team
   list_roles
   list_card_accounts
+  list_connections
   list_programs
   remove_program *
   list_backups
@@ -552,6 +585,9 @@ agents: never
   stop_marketing *
   note_version_seen
   note_goal_reached
+  note_flag_seen
+  track_flag_event
+  note_flags_shown
 
 people: anyone
 sign-in: usual

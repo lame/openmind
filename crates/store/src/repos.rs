@@ -25,6 +25,7 @@ use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
+use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
@@ -32,6 +33,9 @@ use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::imports::ImportRepo;
 use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::levels::LevelRepo;
+use openmind_ports::repos::linked::{
+    AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo,
+};
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
@@ -53,6 +57,7 @@ use openmind_ports::repos::sign_in::SignInRepo;
 use openmind_ports::repos::site_sessions::SiteSessionRepo;
 use openmind_ports::repos::sites::SiteRepo;
 use openmind_ports::repos::standing::StandingRepo;
+use openmind_ports::repos::substitutes::SubstituteRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
@@ -62,6 +67,7 @@ use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, 
 mod agents;
 mod appointments;
 mod arrivals;
+mod audience;
 mod backups;
 mod balance;
 mod board;
@@ -85,13 +91,16 @@ mod experiments;
 mod factors;
 mod feeds;
 mod flag_plans;
+mod flag_tests;
 mod flags;
+mod folder;
 mod forms;
 mod gift_cards;
 mod homes;
 mod imports;
 mod jobs;
 mod levels;
+mod linked;
 mod links;
 mod marketing;
 mod media;
@@ -116,6 +125,7 @@ mod sign_in;
 mod site_sessions;
 mod sites;
 mod standing;
+mod substitutes;
 mod tags;
 mod team;
 mod time_cards;
@@ -185,6 +195,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn requests(&self) -> &dyn RequestRepo {
         self
     }
+    fn substitutes(&self) -> &dyn SubstituteRepo {
+        self
+    }
     fn time_cards(&self) -> &dyn TimeCardRepo {
         self
     }
@@ -246,6 +259,21 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn connections(&self) -> &dyn ConnectionRepo {
         self
     }
+    fn folder_files(&self) -> &dyn FolderFileRepo {
+        self
+    }
+
+    fn audience_links(&self) -> &dyn AudienceLinkRepo {
+        self
+    }
+
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo {
+        self
+    }
+
+    fn linked(&self) -> &dyn LinkedRepo {
+        self
+    }
     fn effects(&self) -> &dyn EffectRepo {
         self
     }
@@ -270,6 +298,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn flags(&self) -> &dyn FlagRepo {
         self
     }
+    fn flag_tests(&self) -> &dyn FlagTestRepo {
+        self
+    }
+
     fn flag_plans(&self) -> &dyn FlagPlanRepo {
         self
     }

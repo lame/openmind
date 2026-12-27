@@ -8,7 +8,9 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+async-trait.workspace = true
 base64 = "0.23"
+futures-util = { workspace = true, features = ["alloc"] }
 jiff.workspace = true
 openmind-contract.workspace = true
 openmind-core.workspace = true
@@ -20,9 +22,7 @@ sha2.workspace = true
 serde_urlencoded = "0.7"
 
 [dev-dependencies]
-async-trait.workspace = true
 p256 = { version = "0.14", default-features = false, features = ["alloc", "ecdsa", "pkcs8"] }
-futures-util = { workspace = true, features = ["std"] }
 openmind-adapters.workspace = true
 openmind-store.workspace = true
 openmind-testkit.workspace = true

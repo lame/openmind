@@ -1,5 +1,6 @@
 //! Carries out what was wished for, after the change that wished it was saved.
 
+use futures_util::future::join_all;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, Id, Person, SocialPost, StoredFile};
@@ -8,8 +9,9 @@ use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::{Clock, Entropy, IdSource};
 use openmind_ports::database::DbFault;
-use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Notice};
+use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Lanes, Notice};
 use openmind_ports::files::{FilePart, Files};
+use openmind_ports::linked::OutsideApps;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::saved_cards::Payer;
@@ -20,6 +22,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use crate::action::Secrets;
 use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
+use crate::linked;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
@@ -46,6 +49,7 @@ pub struct Outside<'a> {
     pub messages: &'a dyn MessageSender,
     pub files: &'a dyn Files,
     pub accounts: &'a dyn PaymentAccounts,
+    pub apps: &'a dyn OutsideApps,
     pub entropy: &'a dyn Entropy,
 }
 
@@ -61,7 +65,7 @@ impl std::fmt::Debug for Outside<'_> {
 pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     let mut broken = None;
     for _ in 0..MOST_ROUNDS {
-        let claimed = claim(outside)?;
+        let claimed = claim(outside, Lanes::AllOthers)?;
         if claimed.is_empty() {
             break;
         }
@@ -69,6 +73,26 @@ pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
             broken = run_one(outside, &effect).await.err().or(broken);
         }
     }
+    finish(outside, broken)
+}
+
+/// The same for connected apps, in a run beside the other one. No app waits for another here: what is
+/// taken at once is always for different ones.
+pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    let mut broken = None;
+    for _ in 0..MOST_ROUNDS {
+        let claimed = claim(outside, Lanes::Apps)?;
+        if claimed.is_empty() {
+            break;
+        }
+        let runs = claimed.iter().map(|effect| run_one(outside, effect));
+        let mut faults = join_all(runs).await.into_iter().filter_map(Result::err);
+        broken = faults.next_back().or(broken);
+    }
+    finish(outside, broken)
+}
+
+fn finish(outside: Outside<'_>, broken: Option<DbFault>) -> Result<Timestamp, DbFault> {
     if let Some(fault) = broken {
         return Err(fault);
     }
@@ -97,11 +121,12 @@ pub fn due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     Ok(due.map_or(latest, |due| due.min(latest)))
 }
 
-fn claim(outside: Outside<'_>) -> Result<Vec<ClaimedEffect>, DbFault> {
+fn claim(outside: Outside<'_>, lanes: Lanes) -> Result<Vec<ClaimedEffect>, DbFault> {
     let now = outside.clock.now();
     let mut claimed = Vec::new();
     outside.store.change(&mut |repos| {
-        claimed = repos.effects().claim_due(now, after(now, LEASE), AT_ONCE)?;
+        let until = after(now, LEASE);
+        claimed = repos.effects().claim_due(now, until, AT_ONCE, lanes)?;
         Ok(Ending::Keep)
     })?;
     Ok(claimed)
@@ -197,6 +222,13 @@ fn write(
             request,
             version,
         } => telling::requests::letter(repos, person, (request, *version), outside.clock.now()),
+        Effect::TellOfSubstitute {
+            person,
+            substitution,
+            news,
+        } => {
+            telling::substitutes::letter(repos, person, (substitution, *news), outside.clock.now())
+        }
         Effect::SendReceipt { order, refund } => {
             telling::receipts::letter(repos, order, refund.as_ref(), outside.clock.now())
         }
@@ -213,7 +245,9 @@ fn write(
         | Effect::FollowRefund { .. }
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
-        | Effect::RemoveCard(_) => Ok(None),
+        | Effect::RemoveCard(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. } => Ok(None),
     }
 }
 
@@ -223,6 +257,7 @@ fn is_news(effect: &Effect) -> bool {
         Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
         | Effect::SendReceipt { .. } => true,
         Effect::SendSignInCode(_)
@@ -238,6 +273,8 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. }
         | Effect::SendCampaign { .. }
         | Effect::RemindToPost { .. } => false,
     }
@@ -276,6 +313,9 @@ async fn act_outside(
         }
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
+        Effect::CatchUpApp(_) | Effect::GiveBackAccess { .. } => {
+            linked::carry_out(outside, &claimed.effect).await?
+        }
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendNotice { .. }
@@ -283,6 +323,7 @@ async fn act_outside(
         | Effect::TellOfBookings(_)
         | Effect::RemindOfVisit { .. }
         | Effect::TellOfRequest { .. }
+        | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
