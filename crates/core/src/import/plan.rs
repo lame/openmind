@@ -50,6 +50,8 @@ pub enum Step {
     Pay {
         after: Option<String>,
     },
+    /// Answers what the old system answered since the last reading.
+    Practise,
     /// The studio changes over.
     Switch,
     Undo,

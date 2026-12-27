@@ -32,6 +32,8 @@ pub mod files;
 pub mod job;
 mod names;
 mod people;
+pub mod practice;
+mod practise;
 mod reading;
 mod round;
 mod settle;
@@ -483,7 +485,9 @@ impl Command for CutOver {
         let compared = repos.imports().compare(&import.id)?;
         let note = self.note.as_deref().unwrap_or_default();
         let note = form.lines("note", note, LONGEST_NOTE);
-        form.check("note", !note.is_empty() || !is_unclear(&counts, &compared));
+        let is_unclear = is_unclear(&counts, &compared)
+            || practice::differs((&import, &seller), lines.as_ref(), repos)?;
+        form.check("note", !note.is_empty() || !is_unclear);
         // Tomorrow, when the old system charged this morning.
         let tomorrow = today.tomorrow().unwrap_or(today);
         let is_off = self.autopay_off_on;

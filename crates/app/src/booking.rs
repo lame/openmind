@@ -289,6 +289,17 @@ fn facts(
     })
 }
 
+/// What the rules would go by for someone who has no booking there, at another time than now. The
+/// passes are left to the caller.
+pub fn facts_there(
+    place: &Place,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    at: Timestamp,
+) -> Result<BookingFacts, DbFault> {
+    facts(place, person, None, repos, at)
+}
+
 /// The booking that was cancelled late, and what it still has of a pass.
 type LateUse = (Id<Booking>, HeldUse);
 

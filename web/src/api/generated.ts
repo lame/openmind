@@ -3000,6 +3000,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/imports/practice": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Practice before the change
+         * @description While a studio follows its old system, our rules answer each booking, cancellation and bill of it too. How many were answered, and each one that would have gone differently here.
+         */
+        readonly get: operations["get_practice"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/practice/explain": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say why a difference is fine
+         * @description Keeps a note with something that would have gone differently here, so it no longer counts as open. Without a note it does again.
+         */
+        readonly post: operations["explain_difference"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/imports/rows": {
         readonly parameters: {
             readonly query?: never;
@@ -10277,6 +10317,18 @@ export interface components {
             /** @constant */
             readonly says: "no_real_difference";
         };
+        /** @description Says why a difference is fine, or takes that back. */
+        readonly ExplainDifference: {
+            readonly import_id: string;
+            /**
+             * @description Without one, it counts as not explained again.
+             * @default null
+             */
+            readonly note: string | null;
+            readonly outside_id: string;
+            readonly part: components["schemas"]["ImportPart"];
+            readonly question: components["schemas"]["PracticeQuestion"];
+        };
         readonly ExportInfo: {
             readonly at: string;
             readonly by_name: string;
@@ -10361,7 +10413,7 @@ export interface components {
             readonly network: components["schemas"]["Network"];
         };
         /** @description What a column can hold. */
-        readonly Field: ("given_name" | "family_name" | "email" | "phone" | "born_on" | "tags" | "last_visit_on" | "pass_id" | "visits_left" | "visits_total" | "bought_on" | "starts_on" | "expires_on" | "membership_id" | "next_bill_on" | "committed_until" | "ends_on" | "membership_state" | "frozen_until" | "amount" | "gift_code" | "session_id" | "service" | "staff" | "day" | "time" | "end_time" | "minutes" | "capacity" | "room" | "booking_id" | "booking_state" | "sale_id" | "description" | "paid_with" | "total") | "person_id" | "full_name" | "marketing" | "product" | "price" | "value_left" | "billed_every" | "waitlist_place" | "card_customer";
+        readonly Field: ("given_name" | "family_name" | "email" | "phone" | "born_on" | "tags" | "last_visit_on" | "pass_id" | "visits_left" | "visits_total" | "bought_on" | "starts_on" | "expires_on" | "membership_id" | "next_bill_on" | "committed_until" | "ends_on" | "membership_state" | "frozen_until" | "amount" | "gift_code" | "session_id" | "service" | "staff" | "day" | "time" | "end_time" | "minutes" | "capacity" | "room" | "booking_id" | "booking_state" | "sale_id" | "description" | "paid_with" | "total") | "person_id" | "full_name" | "marketing" | "product" | "price" | "value_left" | "billed_every" | "booked_at" | "cancelled_at" | "waitlist_place" | "card_customer";
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken" | "shared_address";
         readonly FieldProblem: {
             readonly code: components["schemas"]["FieldCode"];
@@ -12050,6 +12102,14 @@ export interface components {
         };
         /** @description When it is paid. */
         readonly PaidWhen: "at_booking" | "deposit" | "after" | "invoice";
+        /** @description The pass that paid. Its id changes with each reading, so it is known by what stays. */
+        readonly PaidWith: {
+            readonly last_day?: string | null;
+            /** @description By language. */
+            readonly name: {
+                readonly [key: string]: string;
+            };
+        };
         readonly Param: number | string;
         readonly PassChoice: {
             readonly pass: components["schemas"]["PassInfo"];
@@ -12548,6 +12608,82 @@ export interface components {
             /** @constant */
             readonly type: "at";
         };
+        readonly Practice: {
+            readonly currency: string;
+            /** @description The differences, the newest first. */
+            readonly differences: readonly components["schemas"]["PracticeDifference"][];
+            /** @description Those lines of business that were practised. */
+            readonly lines: readonly components["schemas"]["PracticeLine"][];
+            readonly next?: string | null;
+            readonly time_zone: string;
+        };
+        /** @description What one of the two did. */
+        readonly PracticeAnswer: {
+            readonly paid_with?: components["schemas"]["PaidWith"] | null;
+            /** @constant */
+            readonly type: "booked";
+        } | {
+            /** @constant */
+            readonly type: "waits";
+        } | {
+            /** @constant */
+            readonly type: "refused";
+            readonly why: components["schemas"]["WhyNot"];
+        } | {
+            /** @constant */
+            readonly type: "cancelled_in_time";
+        } | {
+            /** @constant */
+            readonly type: "cancelled_late";
+        } | {
+            /** @constant */
+            readonly type: "cannot_cancel";
+        } | {
+            /** @description Whole cents: 1999 is 19.99 */
+            readonly amount: number;
+            readonly on: string;
+            /** @constant */
+            readonly type: "next_bill";
+        };
+        /** @description Something that would have gone differently here. */
+        readonly PracticeDifference: {
+            /** @description When the client did it. For a bill, when we read of it. */
+            readonly at: string;
+            readonly line: components["schemas"]["Business"];
+            readonly note?: string | null;
+            /** @description The name of the one who wrote it. */
+            readonly noted_by?: string | null;
+            readonly ours: components["schemas"]["PracticeAnswer"];
+            readonly outside_id: string;
+            readonly part: components["schemas"]["ImportPart"];
+            readonly person_id: string;
+            readonly person_name: string;
+            readonly question: components["schemas"]["PracticeQuestion"];
+            /** @description What was booked. A bill has none. */
+            readonly service_name?: string | null;
+            readonly starts_at?: string | null;
+            readonly theirs: components["schemas"]["PracticeAnswer"];
+        };
+        readonly PracticeLine: {
+            /**
+             * Format: uint32
+             * @description How many bookings, cancellations and bills were answered here too.
+             */
+            readonly asked: number;
+            /** Format: uint32 */
+            readonly differ: number;
+            /** @description When the last one was that nobody has explained. */
+            readonly last_unexplained_at?: string | null;
+            readonly line: components["schemas"]["Business"];
+            readonly since: string;
+            /**
+             * Format: uint32
+             * @description Differences that nobody has explained.
+             */
+            readonly unexplained: number;
+        };
+        /** @description What the rules were asked. */
+        readonly PracticeQuestion: "booking" | "cancel" | "bill";
         readonly PriceInfo: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -14889,6 +15025,7 @@ export interface components {
         };
         /** @description What staff want when there is no place left. */
         readonly WhenFull: ("refuse" | "wait") | "add_place";
+        readonly WhyNot: ("not_open_yet" | "closed" | "full" | "booked_elsewhere" | "no_pass" | "not_held_that_way") | "gone";
         /** @description Takes a request back, or says no to what the studio offered. */
         readonly WithdrawRequest: {
             readonly request_id: string;
@@ -21043,6 +21180,83 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ImportView"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_practice: {
+        readonly parameters: {
+            readonly query: {
+                readonly before?: string | null;
+                readonly import_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Practice"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly explain_difference: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "note": "The front desk booked it",
+                 *       "outside_id": "4711",
+                 *       "part": "bookings",
+                 *       "question": "booking"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExplainDifference"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

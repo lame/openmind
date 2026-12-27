@@ -7456,6 +7456,42 @@
         ],
         "type": "object"
       },
+      "ExplainDifference": {
+        "additionalProperties": false,
+        "description": "Says why a difference is fine, or takes that back.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "note": {
+            "default": null,
+            "description": "Without one, it counts as not explained again.",
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outside_id": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          },
+          "question": {
+            "$ref": "#/components/schemas/PracticeQuestion"
+          }
+        },
+        "required": [
+          "import_id",
+          "question",
+          "part",
+          "outside_id"
+        ],
+        "type": "object"
+      },
       "ExportInfo": {
         "properties": {
           "at": {
@@ -7847,6 +7883,16 @@
           {
             "const": "billed_every",
             "description": "How often it is billed.",
+            "type": "string"
+          },
+          {
+            "const": "booked_at",
+            "description": "When the client booked, with the time of day.",
+            "type": "string"
+          },
+          {
+            "const": "cancelled_at",
+            "description": "When the client cancelled, with the time of day.",
             "type": "string"
           },
           {
@@ -14004,6 +14050,29 @@
           }
         ]
       },
+      "PaidWith": {
+        "additionalProperties": false,
+        "description": "The pass that paid. Its id changes with each reading, so it is known by what stays.",
+        "properties": {
+          "last_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "Param": {
         "anyOf": [
           {
@@ -15927,6 +15996,292 @@
           "items"
         ],
         "type": "object"
+      },
+      "Practice": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "differences": {
+            "description": "The differences, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/PracticeDifference"
+            },
+            "type": "array"
+          },
+          "lines": {
+            "description": "Those lines of business that were practised.",
+            "items": {
+              "$ref": "#/components/schemas/PracticeLine"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "differences",
+          "time_zone",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "PracticeAnswer": {
+        "description": "What one of the two did.",
+        "oneOf": [
+          {
+            "description": "`None`: with nothing that we know of. It was paid in another way, or nobody said how.",
+            "properties": {
+              "paid_with": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PaidWith"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": {
+                "const": "booked",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "waits",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "refused",
+                "type": "string"
+              },
+              "why": {
+                "$ref": "#/components/schemas/WhyNot"
+              }
+            },
+            "required": [
+              "type",
+              "why"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "cancelled_in_time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "cancelled_late",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "type": {
+                "const": "cannot_cancel",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "amount": {
+                "description": "Whole cents: 1999 is 19.99",
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "on": {
+                "type": "string"
+              },
+              "type": {
+                "const": "next_bill",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "on",
+              "amount"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PracticeDifference": {
+        "description": "Something that would have gone differently here.",
+        "properties": {
+          "at": {
+            "description": "When the client did it. For a bill, when we read of it.",
+            "type": "string"
+          },
+          "line": {
+            "$ref": "#/components/schemas/Business"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "noted_by": {
+            "description": "The name of the one who wrote it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ours": {
+            "$ref": "#/components/schemas/PracticeAnswer"
+          },
+          "outside_id": {
+            "type": "string"
+          },
+          "part": {
+            "$ref": "#/components/schemas/ImportPart"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_name": {
+            "type": "string"
+          },
+          "question": {
+            "$ref": "#/components/schemas/PracticeQuestion"
+          },
+          "service_name": {
+            "description": "What was booked. A bill has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "theirs": {
+            "$ref": "#/components/schemas/PracticeAnswer"
+          }
+        },
+        "required": [
+          "question",
+          "part",
+          "outside_id",
+          "line",
+          "person_id",
+          "person_name",
+          "at",
+          "theirs",
+          "ours"
+        ],
+        "type": "object"
+      },
+      "PracticeLine": {
+        "properties": {
+          "asked": {
+            "description": "How many bookings, cancellations and bills were answered here too.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "differ": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_unexplained_at": {
+            "description": "When the last one was that nobody has explained.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "$ref": "#/components/schemas/Business"
+          },
+          "since": {
+            "type": "string"
+          },
+          "unexplained": {
+            "description": "Differences that nobody has explained.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "asked",
+          "differ",
+          "unexplained",
+          "since"
+        ],
+        "type": "object"
+      },
+      "PracticeQuestion": {
+        "description": "What the rules were asked.",
+        "oneOf": [
+          {
+            "const": "booking",
+            "description": "Someone booked.",
+            "type": "string"
+          },
+          {
+            "const": "cancel",
+            "description": "Someone cancelled.",
+            "type": "string"
+          },
+          {
+            "const": "bill",
+            "description": "A membership came to its next bill.",
+            "type": "string"
+          }
+        ]
       },
       "PriceInfo": {
         "properties": {
@@ -23814,6 +24169,26 @@
           {
             "const": "add_place",
             "description": "Book one more than there are places.",
+            "type": "string"
+          }
+        ]
+      },
+      "WhyNot": {
+        "oneOf": [
+          {
+            "enum": [
+              "not_open_yet",
+              "closed",
+              "full",
+              "booked_elsewhere",
+              "no_pass",
+              "not_held_that_way"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "gone",
+            "description": "The class was called off, or the client is archived.",
             "type": "string"
           }
         ]
@@ -32120,6 +32495,118 @@
           }
         },
         "summary": "How far an import is"
+      }
+    },
+    "/api/v1/imports/practice": {
+      "get": {
+        "description": "While a studio follows its old system, our rules answer each booking, cancellation and bill of it too. How many were answered, and each one that would have gone differently here.",
+        "operationId": "get_practice",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "`next` of the page before.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "pattern": "^imp_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Practice"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Practice before the change"
+      }
+    },
+    "/api/v1/imports/practice/explain": {
+      "post": {
+        "description": "Keeps a note with something that would have gone differently here, so it no longer counts as open. Without a note it does again.",
+        "operationId": "explain_difference",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000",
+                "note": "The front desk booked it",
+                "outside_id": "4711",
+                "part": "bookings",
+                "question": "booking"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ExplainDifference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say why a difference is fine"
       }
     },
     "/api/v1/imports/rows": {

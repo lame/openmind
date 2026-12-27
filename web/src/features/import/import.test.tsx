@@ -92,6 +92,14 @@ const applied: Partial<Import> = {
   ],
 };
 
+const unpractised: Schemas['Practice'] = {
+  lines: [],
+  differences: [],
+  next: null,
+  time_zone: 'America/New_York',
+  currency: 'USD',
+};
+
 const owner: Schemas['Me'] = {
   ...ana,
   permissions: [{ permission: 'company.edit', studio_id: null }],
@@ -116,6 +124,8 @@ const shows = (known: Partial<Import> | null, more = {}, platform = {}) =>
       '/api/v1/imports/start': { import_id: 'imp_1' },
       '/api/v1/imports/run': {},
       '/api/v1/imports/names': {},
+      '/api/v1/imports/practice': unpractised,
+      '/api/v1/imports/practice/explain': {},
       '/api/v1/imports/cut-over': {},
       '/api/v1/imports/files/set': {},
       ...more,
@@ -370,4 +380,70 @@ it('says what still follows, and takes nothing back once a part runs here', asyn
   expect(screen.getByRole('button', { name: 'Let the bills go out' })).toBeTruthy();
   await press('Change over');
   expect(screen.queryByLabelText(/^Workshops/)).toBeNull();
+});
+
+const difference: Schemas['PracticeDifference'] = {
+  question: 'booking',
+  part: 'bookings',
+  outside_id: '4711',
+  line: 'classes',
+  person_id: 'per_5',
+  person_name: 'Eve Hill',
+  service_name: 'Flow',
+  starts_at: '2027-01-06T23:00:00Z',
+  at: '2027-01-05T13:15:00Z',
+  theirs: { type: 'booked', paid_with: { name: { en: 'Ten classes' }, last_day: '2027-03-01' } },
+  ours: { type: 'refused', why: 'full' },
+  note: null,
+  noted_by: null,
+};
+
+it('shows what would have gone differently here, and keeps why that is fine', async () => {
+  const practised: Schemas['Practice'] = {
+    ...unpractised,
+    lines: [
+      {
+        line: 'classes',
+        asked: 40,
+        differ: 3,
+        unexplained: 2,
+        since: '2027-01-02T15:00:00Z',
+        last_unexplained_at: null,
+      },
+    ],
+    differences: [
+      difference,
+      {
+        ...difference,
+        question: 'bill',
+        part: 'memberships',
+        service_name: null,
+        starts_at: null,
+        theirs: { type: 'next_bill', on: '2027-02-19', amount: 15_500 },
+        ours: { type: 'next_bill', on: '2027-02-20', amount: 15_500 },
+        note: 'They moved the day',
+      },
+    ],
+    next: '1799240100000 4711',
+  };
+  const sent = shows(applied, { '/api/v1/imports/practice': practised });
+  expect(
+    await screen.findByText(/Eve Hill · booked Jan 5, 2027, 8:15.* · Flow, Jan 6/),
+  ).toBeTruthy();
+  expect(screen.getByText(/paid with Ten classes \(until March 1, 2027\)/)).toBeTruthy();
+  expect(screen.getByText(/because it is full/)).toBeTruthy();
+  expect(screen.getByText(/next bill of \$155\.00 on February 20, 2027/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Older ones' })).toBeTruthy();
+  await press('Say why it is fine: Eve Hill, booked');
+  fireEvent.change(screen.getByLabelText('Why it is fine'), {
+    target: { value: 'The front desk booked it' },
+  });
+  await press('Save the note');
+  await isSent(sent, 'practice/explain', {
+    import_id: 'imp_1',
+    question: 'booking',
+    part: 'bookings',
+    outside_id: '4711',
+    note: 'The front desk booked it',
+  });
 });

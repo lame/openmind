@@ -640,6 +640,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("remove_program", ProblemCode::NotFound),
     // Nobody began one.
     ("list_import_rows", ProblemCode::NotFound),
+    ("get_practice", ProblemCode::NotFound),
+    ("explain_difference", ProblemCode::NotFound),
     ("start_import", ProblemCode::NotFound),
     ("start_import_file", ProblemCode::NotFound),
     ("set_import_file", ProblemCode::NotFound),

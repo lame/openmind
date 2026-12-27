@@ -69,6 +69,7 @@ const ALL: &[(ImportPart, &str)] = &[
 mod across;
 mod edges;
 mod lines;
+mod practice;
 
 pub(super) struct Moving {
     pub office: Office,
@@ -275,6 +276,7 @@ const ABOUT_IT: &[&str] = &[
     "events",
     "import_files",
     "import_names",
+    "practice_readings",
     "import_rows",
     "imports",
     "jobs",

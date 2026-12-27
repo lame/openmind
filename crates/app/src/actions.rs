@@ -62,8 +62,8 @@ use openmind_contract::homes::{
     RemoveMyPlace, SetTravelTime,
 };
 use openmind_contract::imports::{
-    CutOver, DecideImportNames, GetImport, ListImportRows, ListPastVisits, RunImport,
-    SetImportFile, StartImport, StartImportFile,
+    CutOver, DecideImportNames, ExplainDifference, GetImport, GetPractice, ListImportRows,
+    ListPastVisits, RunImport, SetImportFile, StartImport, StartImportFile,
 };
 use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::levels::{
@@ -622,6 +622,8 @@ fn imports(visitor: &mut impl Visit) {
     visitor.command::<StartExport>();
     visitor.query::<GetImport>();
     visitor.query::<ListImportRows>();
+    visitor.query::<GetPractice>();
+    visitor.command::<ExplainDifference>();
     visitor.query::<ListPastVisits>();
     visitor.command::<StartImport>();
     visitor.command::<StartImportFile>();

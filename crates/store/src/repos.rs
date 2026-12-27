@@ -43,6 +43,7 @@ use openmind_ports::repos::passes::PassRepo;
 use openmind_ports::repos::payment_box::PaymentBoxRepo;
 use openmind_ports::repos::people::PeopleRepo;
 use openmind_ports::repos::places::PlaceRepo;
+use openmind_ports::repos::practice::PracticeRepo;
 use openmind_ports::repos::products::ProductRepo;
 use openmind_ports::repos::referrals::ReferralRepo;
 use openmind_ports::repos::requests::RequestRepo;
@@ -105,6 +106,7 @@ mod payment_box;
 mod people;
 mod places;
 mod posts;
+mod practice;
 mod products;
 mod receipts;
 mod referrals;
@@ -177,6 +179,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn exports(&self) -> &dyn ExportRepo {
+        self
+    }
+    fn practice(&self) -> &dyn PracticeRepo {
         self
     }
     fn imports(&self) -> &dyn ImportRepo {

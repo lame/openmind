@@ -44,7 +44,9 @@ fn busy(step: &Step) -> ImportBusy {
     match step {
         Step::Read { .. } | Step::Sweep => ImportBusy::Reading,
         Step::Check => ImportBusy::Checking,
-        Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } => ImportBusy::Applying,
+        Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } | Step::Practise => {
+            ImportBusy::Applying
+        }
         Step::Switch => ImportBusy::Switching,
         Step::Undo => ImportBusy::Undoing,
     }

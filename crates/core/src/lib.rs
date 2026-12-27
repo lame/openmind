@@ -44,6 +44,7 @@ pub mod password;
 pub mod payment;
 pub mod picture;
 pub mod posting;
+pub mod practice;
 pub mod product;
 pub mod referral;
 pub mod role;

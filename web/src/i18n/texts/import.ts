@@ -198,6 +198,8 @@ export const imports = both(
       booking_id: 'Number of the booking',
       booking_state: 'State of the booking',
       waitlist_place: 'Place in line',
+      booked_at: 'When it was booked',
+      cancelled_at: 'When it was cancelled',
       sale_id: 'Number of the sale',
       description: 'What was bought',
       paid_with: 'Paid with',
@@ -232,7 +234,8 @@ export const imports = both(
     autopayOffHint:
       'Needed when classes change over and you have members. The first day on which it charges nobody: today, or tomorrow if it charged already this morning.',
     note: 'Why what differs may stay so',
-    noteHint: 'Needed when the numbers differ, or something was left out or has a problem.',
+    noteHint:
+      'Needed when the numbers differ, something was left out or has a problem, or the practice shows a difference that nobody explained.',
     bills: 'The first bills',
     billsWhy:
       'The memberships wait. Look at the list of members first. When you let the bills go out, each member is charged on their next billing day, and from then on it goes by itself.',
@@ -443,6 +446,8 @@ export const imports = both(
       booking_id: 'Número de la reserva',
       booking_state: 'Estado de la reserva',
       waitlist_place: 'Lugar en la lista de espera',
+      booked_at: 'Cuándo se reservó',
+      cancelled_at: 'Cuándo se canceló',
       sale_id: 'Número de la venta',
       description: 'Qué se compró',
       paid_with: 'Pagado con',
@@ -478,7 +483,8 @@ export const imports = both(
     autopayOffHint:
       'Hace falta si cambian las clases y tienes miembros. El primer día en que no le cobra a nadie: hoy, o mañana si esta mañana ya cobró.',
     note: 'Por qué puede quedar así lo que no coincide',
-    noteHint: 'Hace falta si los números no coinciden, o si algo no se trae o tiene un problema.',
+    noteHint:
+      'Hace falta si los números no coinciden, si algo no se trae o tiene un problema, o si la práctica muestra algo distinto que nadie explicó.',
     bills: 'Los primeros cobros',
     billsWhy:
       'Las membresías esperan. Mira primero la lista de miembros. Cuando dejes salir los cobros, a cada uno se le cobra en su próxima fecha, y desde entonces sigue solo.',

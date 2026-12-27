@@ -471,6 +471,7 @@ agents: never
   read_export *
   read_all_tables *
   start_export
+  explain_difference *
   start_import
   start_import_file *
   set_import_file *
@@ -500,6 +501,7 @@ agents: never
   list_exports
   get_import
   list_import_rows *
+  get_practice *
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual

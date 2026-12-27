@@ -73,6 +73,22 @@ A merchant has one import, from before it takes bookings until all of it has cha
 - The day on which the old system stops charging is asked for only when classes are among them, because memberships come with the classes. The first bills wait from then on.
 - With the first part the button to take all of it back is gone. The import is over, and its files are deleted 60 days later, once the last line has moved.
 
+**Practice before the change.** While a line follows, our rules answer the same questions as the old system did, and both answers are kept side by side (`practice`). So a studio sees what would have gone differently here before anything depends on it. It begins with the second reading, because the first only says how things stand. A booking that was made before the last reading of bookings is not asked about.
+
+| What happened there | What our rules are asked | What a difference is |
+|---|---|---|
+| Someone booked, and the file says when | Would the client have got a place at that moment, by our booking window, places, waitlist and passes? | Another outcome, or another pass. If the old system does not say what paid, only the outcome counts |
+| Someone cancelled, and the file says when | In time, or late? | The other of the two |
+| A membership was billed | When is the next bill, and how much is it? | Another day or amount |
+
+- A booking is answered in a transaction that is always rolled back (`aside`), after what came later was taken out again, and places that were given up later count as taken. So the answer is the one of that moment, and nothing is kept but the two answers. Nobody is told anything, no money moves, and nothing is ever sent to the old system.
+- A person can say about each difference why it is fine. The note and their name stay.
+- A difference that nobody explained, in a line that is to change over, asks for the note of the change-over.
+- A bill is asked about when its day came, and not for a member on a break. Our day is the one of our billing days that is nearest to theirs.
+- When the studio calls a class off, its clients did not cancel, so nothing is asked. For a class that is over by the next reading, this is known only if the file still has the class, as called off.
+- Not practised: who moves up from the waitlist, free times of private sessions, a booking that came and went between two readings, and how many visits are left on a pass. The last one is compared by the report.
+- The answers go when the import is taken back, and with its files.
+
 **What a newer file does to the older.** A row that is not there any more, a class that is called off and the bookings of that class are taken away. The report counts them on their own, and the button says so before it does it. A column that is missing says nothing, so a list of clients without phone numbers takes no number away; an empty cell does. A row that has a problem now leaves what came over before as it was, and so does a private session whose new time is taken.
 
 What an import made stays marked as made. A second round over the same files changes nothing, and a test holds it to that.

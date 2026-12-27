@@ -411,6 +411,9 @@ pub(super) fn said(
     round: &Round<'_>,
 ) -> Result<Record, DbFault> {
     let mut said = record.clone();
+    // When it was done changes nothing about what is here.
+    said.take(Field::BookedAt);
+    said.take(Field::CancelledAt);
     if part == ImportPart::Passes {
         let left = record.count(Field::VisitsLeft);
         let total = match record.count(Field::VisitsTotal) {

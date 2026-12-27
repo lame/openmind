@@ -22,7 +22,7 @@ use openmind_ports::repos::books::Source;
 use openmind_ports::repos::imports::{ImportRow, StagedRow, Taken};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::memberships::{FreezeRow, FreezeState, MembershipRow};
-use openmind_ports::repos::passes::{UseReason, UseRow};
+use openmind_ports::repos::passes::{NamedPass, UseReason, UseRow};
 use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::{DomainEvent, Saved};
 
@@ -221,7 +221,7 @@ pub(super) fn pay(after: Option<&str>, round: &Round<'_>) -> Result<Option<Step>
 }
 
 /// The pass of ours that a booking names, if its row came over.
-fn named_pass(row: &StagedRow, round: &Round<'_>) -> Result<Option<Id<Pass>>, DbFault> {
+pub(super) fn named_pass(row: &StagedRow, round: &Round<'_>) -> Result<Option<Id<Pass>>, DbFault> {
     let Some(name) = row.record.text(Field::PassId) else {
         return Ok(None);
     };
@@ -241,7 +241,10 @@ struct Payers {
 
 /// What was brought over pays for a visit wherever it was booked, or the client would have it
 /// for nothing. What was sold here does not.
-fn payers(person: &Id<Person>, round: &Round<'_>) -> Result<Payers, DbFault> {
+pub(super) fn may_have_paid(
+    person: &Id<Person>,
+    round: &Round<'_>,
+) -> Result<Vec<NamedPass>, DbFault> {
     let mut passes = round.repos.passes().of(person)?;
     let is_apart = !round.seller.lines.is_empty();
     passes.retain(|pass| {
@@ -251,6 +254,12 @@ fn payers(person: &Id<Person>, round: &Round<'_>) -> Result<Payers, DbFault> {
         );
         pass.merchant == round.import.merchant && (pass.followed || !is_apart || is_brought)
     });
+    Ok(passes)
+}
+
+fn payers(person: &Id<Person>, round: &Round<'_>) -> Result<Payers, DbFault> {
+    let passes = may_have_paid(person, round)?;
+    let is_apart = !round.seller.lines.is_empty();
     let ours = passes.iter().filter(|pass| is_apart && !pass.followed);
     let moved = ours.map(|pass| pass.facts.id.clone()).collect();
     let held = passes.into_iter().map(|pass| pass.facts).collect();

@@ -9,6 +9,7 @@ import { Alert, Note, Section } from '../../ui/page.tsx';
 import { Files } from './files.tsx';
 import { Names } from './names.tsx';
 import { FirstBills, GoOn } from './go-on.tsx';
+import { Practice } from './practice.tsx';
 import { Report } from './report.tsx';
 
 type Import = Schemas['ImportInfo'];
@@ -36,6 +37,7 @@ export function ImportSettings() {
               </>
             )}
             <Report known={known} />
+            {known.state === 'applied' && <Practice importId={known.import_id} />}
             {known.state !== 'moved' && <GoOn known={known} />}
             <FirstBills known={known} />
           </>

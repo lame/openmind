@@ -287,6 +287,15 @@ pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
         if part != ImportPart::People {
             is_more |= imports.sweep(&import.id, part, import.round, SWEPT_AT_ONCE)?;
         }
+        let came = files.iter().filter(is_new);
+        let came = came.filter(|file| part_of(file) == Some(part));
+        if let Some(at) = came.map(|file| file.added_at).max() {
+            let read = (import.round, at);
+            round
+                .repos
+                .practice()
+                .note_reading(&import.id, part, read)?;
+        }
         // Nobody needs the files that these replaced.
         let is_old = |file: &&ImportFileRow| part_of(file) == Some(part) && !is_new(file);
         for file in files.iter().filter(is_old) {

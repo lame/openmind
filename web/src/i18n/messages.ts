@@ -23,6 +23,7 @@ import { rules } from './texts/rules.ts';
 import { schedule } from './texts/schedule.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
+import { practice } from './texts/practice.ts';
 import { products } from './texts/products.ts';
 import { held } from './texts/held.ts';
 import { books } from './texts/books.ts';
@@ -46,6 +47,7 @@ const inOne = (language: AppLanguage) => ({
   setUpPage: setUp[language],
   accountPage: account[language],
   importPage: imports[language],
+  practicePage: practice[language],
   exportPage: exports[language],
   backupsPage: backups[language],
   programsPage: programs[language],

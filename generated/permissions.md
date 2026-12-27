@@ -392,6 +392,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `start_export` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `get_import` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `list_import_rows` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `get_practice` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `explain_difference` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_past_visits` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `start_import` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `start_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
