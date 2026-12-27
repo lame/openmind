@@ -125,8 +125,10 @@ impl DurableObject for CompanyStore {
         if request.path() == box_page::PAGE {
             return routes::box_rules(store);
         }
-        if request.path() == try_out::MAIL {
-            return routes::try_out_mail(self.is_try_out.then_some(store), &request);
+        if request.path().starts_with(try_out::FOLDER) {
+            let answered = routes::of_try_out(self.is_try_out.then_some(store), request).await;
+            self.tell(store);
+            return answered;
         }
         if let Some(page) = request.headers().get("Origin")?.filter(|_| self.is_try_out)
             && let Err(fault) = try_out::let_in(store, &page, &IDS, WorkerClock.now())

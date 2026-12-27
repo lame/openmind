@@ -1,6 +1,8 @@
 //! A try-out studio: the same release, with everything outside made up. An agent can build a website
 //! on it, book and pay, and nobody hears of it. Docs: section 19, "The try-out studio".
 
+pub mod fill;
+
 use std::fmt;
 
 use jiff::Timestamp;
@@ -15,7 +17,11 @@ use openmind_ports::repos::try_out::TryOutMail;
 use openmind_ports::repos::{Ending, Store};
 
 /// Where its mail can be read.
+/// Only a try-out studio has what is in here.
+pub const FOLDER: &str = "/api/try-out/";
 pub const MAIL: &str = "/api/try-out/mail";
+/// Fills an empty one with what anyone can read at a real studio.
+pub const FILL: &str = "/api/try-out/fill";
 /// The word in `features` of the instance.
 pub const FEATURE: &str = "try_out";
 /// Nobody has an address there.

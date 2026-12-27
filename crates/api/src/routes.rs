@@ -13,10 +13,11 @@ use openmind_app::marketing::{clips, feeds, links, media, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
 use openmind_app::try_out;
+use openmind_app::try_out::fill::{NotFilled, fill};
 use openmind_contract::problem::{Param, Problem, ProblemCode};
 use openmind_core::access::Actor;
-use openmind_platform::ambient::IDS;
-use openmind_ports::ambient::IdSource;
+use openmind_platform::ambient::{IDS, WorkerClock};
+use openmind_ports::ambient::{Clock as _, IdSource};
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::Store;
 use worker::{FormEntry, Headers, Method, Request, Response, Result};
@@ -333,11 +334,23 @@ fn json(status: u16, body: String) -> Result<Response> {
         .with_headers(headers))
 }
 
-/// What a try-out studio would have sent. A real one does not have this.
-pub fn try_out_mail<S: Store>(store: Option<&S>, request: &Request) -> Result<Response> {
+/// What only a try-out studio has. For a real one `store` is `None`.
+pub async fn of_try_out<S: Store>(store: Option<&S>, request: Request) -> Result<Response> {
+    let path = request.path();
+    match store {
+        Some(store) if path == try_out::MAIL => try_out_mail(store, &request),
+        Some(store) if path == try_out::FILL && request.method() == Method::Post => {
+            fill_try_out(store, request).await
+        }
+        _ => problem(ProblemCode::NotFound),
+    }
+}
+
+/// What a try-out studio would have sent.
+fn try_out_mail(store: &impl Store, request: &Request) -> Result<Response> {
     let url = request.url()?;
     let to = url.query_pairs().find(|(name, _)| name == "to");
-    let Some((store, (_, to))) = store.zip(to) else {
+    let Some((_, to)) = to else {
         return problem(ProblemCode::NotFound);
     };
     match try_out::mails(store, &to) {
@@ -349,6 +362,22 @@ pub fn try_out_mail<S: Store>(store: Option<&S>, request: &Request) -> Result<Re
         }
         Err(fault) => {
             worker::console_error!("mail of a try-out: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
+/// Copies what anyone can read at a real studio into an empty try-out studio.
+async fn fill_try_out(store: &impl Store, mut request: Request) -> Result<Response> {
+    let Ok(from) = serde_json::from_str(&request.text().await?) else {
+        return problem(ProblemCode::UnreadableRequest);
+    };
+    match fill(store, &from, &IDS, WorkerClock.now()) {
+        Ok(()) => json(200, "{}".to_owned()),
+        Err(NotFilled::NotEmpty) => problem(ProblemCode::AlreadySetUp),
+        Err(NotFilled::Unreadable) => problem(ProblemCode::UnreadableRequest),
+        Err(NotFilled::Db(fault)) => {
+            worker::console_error!("filling a try-out: {fault}");
             problem(ProblemCode::Unavailable)
         }
     }
