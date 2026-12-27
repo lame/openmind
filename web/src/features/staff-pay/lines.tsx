@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { dateText, dayText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
-import { Facts, Note } from '../../ui/page.tsx';
-import { Table } from '../../ui/table.tsx';
+import { Facts, Item, List, Note, Stack } from '../../ui/page.tsx';
 import { useBasisText, useLineName, useMoney } from './facts.ts';
 import type { Line } from './place.ts';
 
@@ -26,22 +25,24 @@ export function Lines({
     return <p>{texts.noLines}</p>;
   }
   return (
-    <Table
-      heads={[texts.forWhat, texts.amount]}
-      rows={lines.map((line) => ({
-        id: `${line.about.type}:${line.about.of}`,
-        cells: [
-          <>
-            {nameOf(line)}
-            {/* The others say their week. */}
-            {!['hours', 'salary'].includes(line.about.type) && ` · ${dayText(line.day, language)}`}
-            <Note>{basisOf(line)}</Note>
-            {extra?.(line)}
-          </>,
-          money(line.amount),
-        ],
-      }))}
-    />
+    <List>
+      {lines.map((line) => (
+        <Item
+          key={`${line.about.type}:${line.about.of}`}
+          actions={
+            <>
+              {extra?.(line)}
+              <strong>{money(line.amount)}</strong>
+            </>
+          }
+        >
+          {nameOf(line)}
+          {/* The others say their week. */}
+          {!['hours', 'salary'].includes(line.about.type) && ` · ${dayText(line.day, language)}`}
+          <Note>{basisOf(line)}</Note>
+        </Item>
+      ))}
+    </List>
   );
 }
 
@@ -65,7 +66,7 @@ export function Sums({
   const language = useLanguage();
   const money = useMoney(currency);
   return (
-    <>
+    <Stack>
       <Facts
         facts={[
           ...(total === to_pay ? [] : [[texts.total, money(total)] as const]),
@@ -75,6 +76,6 @@ export function Sums({
       {carried < 0 && <Note>{texts.carried(money(-carried))}</Note>}
       {total + carried < 0 && <Note>{texts.leftOver(money(-total - carried))}</Note>}
       {paid != null && <p>{texts.paidThen(dateText(paid.on, language), texts.ways[paid.how])}</p>}
-    </>
+    </Stack>
   );
 }

@@ -111,8 +111,6 @@ export const staffPay = both(
     setTerms: 'Say what is paid',
     seeHours: 'See the hours',
     back: 'Everyone in this period',
-    person: 'Person',
-    forWhat: 'For what',
     amount: 'Amount',
     total: 'Total',
     pay: 'To pay',
@@ -172,7 +170,7 @@ export const staffPay = both(
     whoCounts: who,
     fields: {
       base: (currency: string) => `For each class, in ${currency}`,
-      above: 'A bonus from how many people on',
+      above: 'A bonus above this many people',
       aboveHint:
         'Leave both empty for no bonus. With 10, the 11th person is the first that counts.',
       extra: (currency: string) => `Bonus for each person above that, in ${currency}`,
@@ -256,8 +254,6 @@ export const staffPay = both(
     setTerms: 'Decir cuánto se paga',
     seeHours: 'Ver las horas',
     back: 'Todos en este período',
-    person: 'Persona',
-    forWhat: 'Por qué',
     amount: 'Importe',
     total: 'Total',
     pay: 'A pagar',
@@ -317,7 +313,7 @@ export const staffPay = both(
     whoCounts: quienes,
     fields: {
       base: (currency) => `Por cada clase, en ${currency}`,
-      above: 'Un extra a partir de cuántas personas',
+      above: 'Un extra por encima de cuántas personas',
       aboveHint:
         'Deja los dos vacíos si no hay extra. Con 10, la persona 11 es la primera que cuenta.',
       extra: (currency) => `Extra por cada persona por encima, en ${currency}`,

@@ -106,13 +106,14 @@ it('changes nothing for someone who may only look', async () => {
 
 it('shows how each line was worked out', async () => {
   open(ONE, withPay());
-  const rows = within(await screen.findByRole('table')).getAllByRole('row');
-  expect(rows[1]?.textContent).toContain('Flow · Monday, January 4');
-  expect(rows[1]?.textContent).toContain(
+  await screen.findByText(/Flow · Monday/);
+  const rows = within(screen.getByRole('main')).getAllByRole('listitem');
+  expect(rows[0]?.textContent).toContain('Flow · Monday, January 4');
+  expect(rows[0]?.textContent).toContain(
     '$50.00 for each class · $5.00 more for each person above 10 · 12 people count · 60 min',
   );
-  expect(rows[2]?.textContent).toContain('Hours, week of January 4, 20272.5 h at $20.00$50.00');
-  expect(rows[3]?.textContent).toContain('Added by hand');
+  expect(rows[1]?.textContent).toContain('Hours, week of January 4, 20272.5 h at $20.00$50.00');
+  expect(rows[2]?.textContent).toContain('Added by hand');
 });
 
 it('shows a share, a salary, what was paid before, and what is gone', async () => {
@@ -143,7 +144,8 @@ it('shows a share, a salary, what was paid before, and what is gone', async () =
     { ...candles, basis: { type: 'gone' }, worth: 0, paid_before: 500, amount: -500 },
   ];
   open(ONE, withSum({ total: -500, carried: -200, to_pay: 0 }, { lines }));
-  const text = (await screen.findByRole('table')).textContent;
+  await screen.findByText(/Flow · Monday/);
+  const text = screen.getByRole('main').textContent;
   expect(text).toContain(
     '60% of what the class brought in · less 3% for card fees · less $5.00 for costs · a visit with a membership counts as $12.00 · at least $30.00 · 8 people count · 60 min · brought in $90.00 · 2 visits with a membership · $10.00 of it was paid before',
   );

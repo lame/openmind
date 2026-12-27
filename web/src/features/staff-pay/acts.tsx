@@ -12,7 +12,7 @@ const WAYS = ['bank', 'payroll', 'check', 'cash'] as const;
 interface Asked {
   readonly studioId: string;
   readonly currency: string;
-  /** At least one. With one, the button names them for those who only hear it. */
+  /** At least one. */
   readonly people: readonly Sum[];
 }
 
@@ -24,11 +24,10 @@ export function Release({ studioId, currency, day, people }: Asked & { day: stri
   const texts = useMessages().staffPayPage;
   const money = useMoney(currency);
   const [first] = people;
-  const isOne = people.length === 1;
-  const label = isOne ? texts.release : texts.releaseAll(people.length);
-  const said = isOne ? texts.releaseOne(first?.person ?? '') : label;
+  const label =
+    people.length === 1 ? texts.releaseOne(first?.person ?? '') : texts.releaseAll(people.length);
   return (
-    <OpenForm label={label} said={said} title={said}>
+    <OpenForm label={label}>
       {(close, cancel) => (
         <ActForm
           path="/api/v1/pay/release"
@@ -53,12 +52,11 @@ export function MarkPaid({ studioId, currency, zone, people }: Asked & { zone: s
   const texts = useMessages().staffPayPage;
   const money = useMoney(currency);
   const [first] = people;
-  const isOne = people.length === 1;
-  const label = isOne ? texts.markPaid : texts.markAllPaid(people.length);
-  const said = isOne ? texts.markPaidOne(first?.person ?? '') : label;
+  const label =
+    people.length === 1 ? texts.markPaidOne(first?.person ?? '') : texts.markAllPaid(people.length);
   const today = dayIn(zone, usePlatform().now());
   return (
-    <OpenForm label={label} said={said} title={said}>
+    <OpenForm label={label}>
       {(close, cancel) => (
         <ActForm
           path="/api/v1/pay/mark-paid"

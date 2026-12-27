@@ -9,7 +9,7 @@ import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Button, Note, Row } from '../../ui/page.tsx';
+import { Button, Note, Row, Stack } from '../../ui/page.tsx';
 import { MarkPaid, Release } from './acts.tsx';
 import { AddExtra } from './extra.tsx';
 import { useBasisText, useLineName } from './facts.ts';
@@ -77,21 +77,23 @@ function Whole({ detail, ...around }: Around & { detail: Detail }) {
           )
         }
       />
-      <Sums sum={sum} currency={currency} />
-      <Row>
-        {mayChange && <Next {...around} detail={detail} />}
-        {mayChange && (
-          <AddExtra
-            studioId={around.studioId}
-            personId={sum.person_id}
-            currency={currency}
-            day={until}
-          />
-        )}
-        <Download detail={detail} />
-      </Row>
-      {around.edits && !sum.may_change && <Note>{texts.ownPay}</Note>}
-      <Note>{texts.beforeTaxes}</Note>
+      <Stack>
+        <Sums sum={sum} currency={currency} />
+        <Row>
+          {mayChange && <Next {...around} detail={detail} />}
+          {mayChange && (
+            <AddExtra
+              studioId={around.studioId}
+              personId={sum.person_id}
+              currency={currency}
+              day={until}
+            />
+          )}
+          <Download detail={detail} />
+        </Row>
+        {around.edits && !sum.may_change && <Note>{texts.ownPay}</Note>}
+        <Note>{texts.beforeTaxes}</Note>
+      </Stack>
     </>
   );
 }
