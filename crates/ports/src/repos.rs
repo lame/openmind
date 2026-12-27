@@ -14,11 +14,12 @@ use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
-    Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
-    Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass,
-    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
+    Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
+    Discount, Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order,
+    Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
     SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
 };
+use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
 use openmind_core::posting::PostState;
@@ -65,6 +66,7 @@ pub mod homes;
 pub mod imports;
 pub mod jobs;
 pub mod levels;
+pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
@@ -120,6 +122,7 @@ use homes::HomeRepo;
 use imports::ImportRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
+use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
@@ -200,6 +203,10 @@ pub trait Repos {
     fn factors(&self) -> &dyn FactorRepo;
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo;
+    fn audience_links(&self) -> &dyn AudienceLinkRepo;
+    fn folder_files(&self) -> &dyn FolderFileRepo;
+    fn linked(&self) -> &dyn LinkedRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
     fn flags(&self) -> &dyn FlagRepo;
@@ -317,6 +324,12 @@ pub enum DomainEvent {
     CardAccountMoved {
         merchant: Id<Merchant>,
         to: AccountState,
+    },
+    /// An app was connected, or its connection changed.
+    LinkMoved {
+        connection: Id<Connection>,
+        app: LinkedApp,
+        to: LinkState,
     },
     CustomRoleSaved {
         role: Id<CustomRole>,
@@ -693,6 +706,7 @@ impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
+            connection connection: LinkMoved;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
             appointment_option option: AppointmentOptionChanged;

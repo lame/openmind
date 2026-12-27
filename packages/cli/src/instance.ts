@@ -34,6 +34,11 @@ export type Ran =
   /** A person has to agree at its address first. */
   | { readonly type: 'proposed'; readonly set: Fields };
 
+type SignedIn = Extract<Way, { type: 'sign_in' }>;
+
+/** What stays the same in `omr.<grant>.<number>.<proof>` until someone signs in anew. */
+const grantOf = ({ refresh }: SignedIn) => refresh.split('.')[1];
+
 function envelope(name: string, input: Fields): string {
   const meta = {
     'io.modelcontextprotocol/protocolVersion': VERSION,
@@ -57,11 +62,15 @@ export class Instance {
     return this.#profile;
   }
 
-  /** The sign-in as it stands on the disk now. A token goes only to the address it is for. */
-  #kept(): Extract<Way, { type: 'sign_in' }> {
+  /**
+   * The sign-in as it stands on the disk now. A token goes only to the address it is for, and a
+   * command that began as one person never goes on as another.
+   */
+  #kept(before: SignedIn): SignedIn {
     const { name, address } = this.#profile;
     const kept = load(this.#world, name);
-    if (kept?.address !== address || kept.way.type !== 'sign_in') {
+    const isSame = kept?.address === address && kept.way.type === 'sign_in';
+    if (!isSame || grantOf(kept.way) !== grantOf(before)) {
       throw new Failure(EXIT.signIn, 'profile_changed', `Someone changed "${name}" meanwhile.`, {
         next: ['See: openmind auth list'],
       });
@@ -78,12 +87,12 @@ export class Instance {
       return way.access;
     }
     // Another command may have got a newer one since.
-    const newest = this.#kept();
+    const newest = this.#kept(way);
     const isNewer = newest.access !== way.access;
     const next = isNewer ? newest : await refresh(this.#world, this.#profile, newest);
     this.#profile = { name, address, way: next };
     // Meanwhile someone may have signed in anew under this name, or signed out. That stays.
-    if (!isNewer && this.#kept().refresh === newest.refresh) {
+    if (!isNewer && this.#kept(way).refresh === newest.refresh) {
       save(this.#world, this.#profile);
     }
     return next.access;

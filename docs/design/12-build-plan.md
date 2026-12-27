@@ -100,6 +100,12 @@ Spots, equipment, extras, shared passes, bank payments, stock, bundles, commissi
 
 **Done when,** for each: a studio that asked for it uses it, and a studio that does not need it sees nothing of it.
 
+## Connections page (beside M3, M6 and M8)
+
+One page to connect the apps a studio uses, with one press each ([section 23](23-connections.md)). Google Calendar first, then Mailchimp and Google Drive. QuickBooks follows the accountant export of M7, Zoom the live classes of M10. The class sync to Google Calendar of M7 and Mailchimp of M8 are built here.
+
+**Done when:** each app on the page does its work after one press against a stand-in that misbehaves; taking the right back at the provider shows "Connect again" and loses nothing; no answer, log or export has a key; and, once there are accounts, the same with the real provider.
+
 ## Order, and why
 
 ```

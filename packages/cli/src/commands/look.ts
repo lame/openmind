@@ -34,12 +34,10 @@ async function wait(call: Call): Promise<Exit> {
   if (!(minutes > 0 && minutes <= 24 * 60)) {
     throw usage('--minutes is a number from 1 to 1440.');
   }
-  return waitFor(
-    call,
-    instanceOf(call),
-    only(call, 'id of a proposal (its change_set_id)'),
+  return waitFor(call, instanceOf(call), {
+    id: only(call, 'id of a proposal (its change_set_id)'),
     minutes,
-  );
+  });
 }
 
 function guide({ world }: Call): Promise<Exit> {

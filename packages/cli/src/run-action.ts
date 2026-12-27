@@ -172,7 +172,7 @@ export async function runAction(use: Use, action: Action, words: readonly string
   if (own.has('wait-for-yes')) {
     const at = textOf(ran.set['address']);
     note(use, `Proposed as ${id}. A person has to agree at ${at}. Waiting for up to 10 minutes.`);
-    return waitFor(use, use.instance, id, 10);
+    return waitFor(use, use.instance, { id, minutes: 10, made: ran.set });
   }
   print(use, { type: 'proposed', ...ran.set });
   note(use, stillOpen(use, id));

@@ -47,9 +47,23 @@ async function ask(address: string, asked: Asked): Promise<Answer> {
   };
 }
 
+/** Windows refuses for a moment while another command reads or replaces the same file. */
+function whileBusy<T>(work: () => T): T {
+  for (let left = 5; ; left -= 1) {
+    try {
+      return work();
+    } catch (failure) {
+      if (left === 0 || platform !== 'win32' || reason(failure) === 'ENOENT') {
+        throw failure;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
 function read(path: string): string | null {
   try {
-    return readFileSync(path, 'utf8');
+    return whileBusy(() => readFileSync(path, 'utf8'));
   } catch {
     return null;
   }
@@ -65,25 +79,12 @@ function keep(path: string, content: string | null): void {
   const draft = `${path}.${randomBytes(6).toString('hex')}.draft`;
   try {
     writeFileSync(draft, content, { mode: 0o600 });
-    replace(draft, path);
+    whileBusy(() => {
+      renameSync(draft, path);
+    });
   } finally {
     // Only there if something went wrong. It can hold a token.
     rmSync(draft, { force: true });
-  }
-}
-
-/** Windows refuses for a moment while another command reads the file. */
-function replace(draft: string, path: string): void {
-  for (let left = 5; ; left -= 1) {
-    try {
-      renameSync(draft, path);
-      return;
-    } catch (failure) {
-      if (left === 0 || platform !== 'win32') {
-        throw failure;
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    }
   }
 }
 
@@ -138,8 +139,10 @@ function listen(state: string, milliseconds: number): Promise<Listening> {
       answered(null);
     }, milliseconds);
     const server = createServer((asked, reply) => {
-      const url = new URL(asked.url ?? '/', 'http://127.0.0.1');
-      const isBack = url.pathname === '/back' && url.searchParams.get('state') === state;
+      // Any program here can send anything, also what is no address at all.
+      const [path, query = ''] = (asked.url ?? '').split('?');
+      const said = new URLSearchParams(query);
+      const isBack = path === '/back' && said.get('state') === state;
       reply.writeHead(isBack ? 200 : 404, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Security-Policy': "default-src 'none'",
@@ -148,7 +151,7 @@ function listen(state: string, milliseconds: number): Promise<Listening> {
       });
       reply.end(isBack ? DONE : '');
       if (isBack) {
-        answered(url.searchParams);
+        answered(said);
       }
     });
     server.on('error', reject);

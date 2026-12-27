@@ -52,4 +52,6 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   already_set_up: "The set-up was done before, so it is closed for good.",
   not_set_up: "The company has not finished its set-up.",
   service_unavailable: "Another service that this needs did not answer as it should.",
+  rights_not_given: "The person said yes, but took out the rights that the app needs.",
+  app_not_registered: "No app is registered with that provider for this instance.",
 };

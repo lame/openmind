@@ -404,7 +404,11 @@ it('does not lose a proposal when the connection fails while it waits', async ()
   expect(computer.err[0]).toContain('chs_1');
   looks = -1000;
   expect(await computer.run(...tag, '--wait-for-yes')).toBe(EXIT.waits);
-  expect(computer.printed).toMatchObject({ change_set_id: 'chs_1', state: 'unknown' });
+  expect(computer.printed).toMatchObject({ change_set_id: 'chs_1' });
+  expect(computer.err.join()).toContain('it may be decided by now');
+  // This command never saw it, so it can't say that it waits.
+  expect(await computer.run('wait', 'chs_1', '--minutes', '1')).toBe(EXIT.unreachable);
+  expect(computer.told['message']).toContain('not known how chs_1 stands');
 });
 
 it('names the profile in what to do next', async () => {
@@ -524,4 +528,44 @@ it('takes an address in capitals, and help before a command', async () => {
   await computer.run('help', 'create-tag');
   expect(computer.out.join()).toContain('openmind create-tag');
   expect(computer.out.join()).toContain('Makes a tag.');
+});
+
+it('never goes on as another person who signed in under the same name', async () => {
+  const path = 'settings/profiles/studio.example.json';
+  const grant = (id: string) => ({
+    '/oauth/token': () => ({
+      access_token: `access-${id}`,
+      refresh_token: `omr.grt_${id}.1.proof`,
+      expires_in: 3600,
+      scope: '',
+    }),
+  });
+  const other = await signedIn(grant('other'));
+  const computer = await signedIn({
+    ...grant('one'),
+    run_action: () => {
+      computer.files.set(path, other.files.get(path) ?? '');
+      return { status: 401, retryAfter: null, body: '{"code":"needs_sign_in"}' };
+    },
+  });
+  expect(await computer.run('list-tags')).toBe(EXIT.signIn);
+  expect(computer.told['code']).toBe('profile_changed');
+  expect(computer.sentTo('run_action')).toHaveLength(1);
+});
+
+it('tells an instance that is down from an address without one', async () => {
+  const computer = new Computer();
+  computer.says = {
+    '/.well-known/oauth-authorization-server': () => ({ status: 503, retryAfter: null, body: '' }),
+  };
+  expect(await computer.run('auth', 'login', 'studio.example')).toBe(EXIT.unreachable);
+});
+
+it('takes a switch of its own that is turned off, and --version after --json', async () => {
+  const computer = new Computer();
+  computer.says = harbour;
+  const login = ['auth', 'login', 'studio.example', '--no-browser'];
+  expect(await computer.run(...login, '--with-key=false')).toBe(EXIT.waits);
+  expect(await computer.run(...login, '--with-key=maybe')).toBe(EXIT.usage);
+  expect(await computer.run('--json', '--version')).toBe(EXIT.done);
 });

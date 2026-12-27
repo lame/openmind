@@ -32,13 +32,14 @@ function read(typed: readonly string[]): Typed {
   if (profile === '') {
     throw usage('--profile needs a name.', 'See: openmind auth list');
   }
+  const rest = words.filter((word) => !['--json', '--help', '-h'].includes(word));
   const has = (...names: readonly string[]) => words.some((word) => names.includes(word));
   return {
     common: { profile, json: has('--json') },
     isHelp: has('--help', '-h'),
     // Many actions have a field of this name, so it counts only when it stands alone.
-    isVersion: words[0] === '--version',
-    words: words.filter((word) => !['--json', '--help', '-h'].includes(word)),
+    isVersion: rest[0] === '--version',
+    words: rest,
   };
 }
 
@@ -55,6 +56,14 @@ function notOurs(command: Command, flag: string): null {
   throw usage(`openmind ${name} has no --${flag}.`, `See: openmind ${name} --help`);
 }
 
+/** `--no-browser`, or with `=true` or `=false`. `null` if it is off. */
+function switched(flag: string, said: string | undefined): string | null {
+  if (said !== undefined && said !== 'true' && said !== 'false') {
+    throw usage(`--${flag} is on or off, so it takes no value.`);
+  }
+  return said === 'false' ? null : '';
+}
+
 /** The value of a flag of ours, and how many words it took. */
 function valueOf(command: Command, word: string, next: string | undefined) {
   const [flag = '', ...rest] = word.slice(2).split('=');
@@ -62,12 +71,15 @@ function valueOf(command: Command, word: string, next: string | undefined) {
   if (option === undefined) {
     return notOurs(command, flag);
   }
-  const isNext = option.value !== undefined && rest.length === 0;
-  const value = isNext ? (next ?? '') : rest.join('=');
-  if (option.value !== undefined && value === '') {
+  const said = rest.length === 0 ? undefined : rest.join('=');
+  if (option.value === undefined) {
+    return { flag, value: switched(flag, said), took: 1 };
+  }
+  const value = said ?? next ?? '';
+  if (value === '') {
     throw usage(`--${flag} needs a value: ${option.value}.`);
   }
-  return { flag, value, took: isNext ? 2 : 1 };
+  return { flag, value, took: said === undefined ? 2 : 1 };
 }
 
 /** The flags of one of our own commands. Those of an action come from its schema. */
@@ -79,13 +91,12 @@ function readOwn(command: Command, all: readonly string[]) {
   while (at < typed.length) {
     const word = typed[at] ?? '';
     const flag = word.startsWith('--') ? valueOf(command, word, typed[at + 1]) : null;
-    if (flag !== null) {
-      options.set(flag.flag, flag.value);
-      at += flag.took;
-    } else {
+    if (flag === null) {
       words.push(word);
-      at += 1;
+    } else if (flag.value !== null) {
+      options.set(flag.flag, flag.value);
     }
+    at += flag?.took ?? 1;
   }
   return { words, options };
 }

@@ -1,9 +1,10 @@
-import { execFileSync } from 'node:child_process';
-import { get } from 'node:http';
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer, get } from 'node:http';
 import { connect } from 'node:net';
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { text } from 'node:stream/consumers';
 import { afterAll, expect, it } from 'vitest';
 import { withProxy } from './proxy.ts';
 import { real } from './real.ts';
@@ -24,6 +25,9 @@ const status = (address: string) =>
 it('waits for its own browser, and lets go of a connection that was never used', async () => {
   const listening = await real.listen('ours', 10_000);
   expect(await status(`${listening.address}?state=another&code=1`)).toBe(404);
+  const odd = connect(Number(new URL(listening.address).port), '127.0.0.1');
+  odd.write('GET // HTTP/1.1\r\nHost: here\r\n\r\n');
+  expect(await text(odd)).toContain('404');
   const spare = connect(Number(new URL(listening.address).port), '127.0.0.1');
   const isClosed = new Promise((resolve) =>
     spare.on('close', resolve).on('error', () => undefined),
@@ -68,7 +72,12 @@ it('tells Node to use the proxy of the machine, but never for this computer', ()
   expect(withProxy({ https_proxy: 'http://proxy.example', no_proxy: 'a.example' })).toMatchObject({
     NODE_USE_ENV_PROXY: '1',
     NO_PROXY: 'a.example,localhost,127.0.0.1,[::1]',
+    no_proxy: 'a.example,localhost,127.0.0.1,[::1]',
   });
+  expect(withProxy({ HTTPS_PROXY: 'proxy.example:80' })).toMatchObject({
+    HTTPS_PROXY: 'http://proxy.example:80',
+  });
+  expect(withProxy({ HTTPS_PROXY: 'socks5://proxy.example' })).toBeNull();
 });
 
 it('runs as the one file that is installed, also behind a proxy', () => {
@@ -80,4 +89,40 @@ it('runs as the one file that is installed, also behind a proxy', () => {
     });
   expect(run({})).toMatch(/^\d+\.\d+\.\d+\n$/);
   expect(run({ HTTPS_PROXY: 'http://127.0.0.1:1' })).toBe(run({}));
+}, 30_000);
+
+it('stops when it is stopped, also behind a proxy, and never asks the proxy for this computer', async () => {
+  let asked = 0;
+  let begins: () => void = () => undefined;
+  const hasBegun = new Promise<void>((resolve) => {
+    begins = resolve;
+  });
+  // Stands for the instance and for the proxy at once: only a proxy is asked for CONNECT.
+  const server = createServer(() => {
+    begins();
+  }).on('connect', (_, socket) => {
+    asked += 1;
+    socket.destroy();
+    begins();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const bound = server.address();
+  const here = `127.0.0.1:${typeof bound === 'object' && bound !== null ? bound.port : 0}`;
+  const env = {
+    OPENMIND_CONFIG_DIR: folder,
+    OPENMIND_ADDRESS: `http://${here}`,
+    OPENMIND_KEY: 'omk.made-up',
+    HTTP_PROXY: here,
+    no_proxy: 'a.example',
+  };
+  const started = spawn(process.execPath, ['packages/cli/src/main.ts', 'actions'], { env });
+  // Both programs hold this, so it ends only when both have ended.
+  const isOver = text(started.stdout);
+  await hasBegun;
+  started.kill('SIGTERM');
+  await isOver;
+  const exit = started.exitCode ?? (await new Promise((resolve) => started.on('exit', resolve)));
+  expect([exit, asked]).toEqual([143, 0]);
+  server.closeAllConnections();
+  server.close();
 }, 30_000);

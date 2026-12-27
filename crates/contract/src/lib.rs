@@ -27,6 +27,7 @@ pub mod imports;
 pub mod instance;
 pub mod instructors;
 pub mod levels;
+pub mod linked;
 pub mod links;
 pub mod marketing;
 pub mod me;

@@ -13,6 +13,7 @@ license = "Elastic-2.0"
 async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false }
 jiff = { version = "1.1", default-features = false, features = ["std", "serde", "tzdb-bundle-always"] }
+md-5 = "0.11"
 openmind-adapters = { path = "crates/adapters" }
 openmind-app = { path = "crates/app" }
 openmind-contract = { path = "crates/contract" }

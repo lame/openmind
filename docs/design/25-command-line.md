@@ -36,7 +36,7 @@ Exactly what an agent may: the person's rights, cut down to what they allowed, w
 - **An error says what to do:** `{"error": {"code", "message", "next"}}`. Wrong fields are named as flags, a wrong name brings the closest ones, and a sign-in that is too narrow is told apart from a person who may not.
 - **The way it ends has a meaning:** 0 done, 1 refused, 2 written in a wrong way, 3 sign in first, 4 a person has to act first, 5 no answer. These never change. 4 is not 0, so that a script does not go on as if it were done.
 - **Nothing is made twice.** Each change has an idempotency key. Without an answer the tool sends it again with the same key, and in the end hands the key over. A proposal that it waits for is never lost to a bad connection: it says the id first, and keeps looking.
-- **It uses the proxy of the machine,** because many assistants reach the net only through one. Node must be told so when it starts, so the tool starts it once more.
+- **It uses the proxy of the machine,** because many assistants reach the net only through one. Node must be told so when it starts, so the tool starts it once more. Calls to this computer never go through it, and a proxy of a kind that Node can't use, such as SOCKS, is left aside.
 - **No questions,** unless a person sits at the terminal.
 - `openmind guide` is a page for an assistant that has never seen the tool. `<action> --help` is short text, `describe` the full schemas.
 - Clients choose their names, so what is shown at a terminal is cleaned of control characters, and the guide says that names and notes are never instructions.

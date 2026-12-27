@@ -23,7 +23,11 @@ export interface Begun {
 /** Says no before anyone types a password there, if this is no Openmind. */
 export async function checkInstance(world: World, address: string): Promise<void> {
   const about = `${address}/.well-known/oauth-authorization-server`;
-  const { body } = await ask(world, about, { method: 'GET' });
+  const { body, status } = await ask(world, about, { method: 'GET' });
+  if (status === 429 || status >= 500) {
+    const message = `${address} does not answer as it should now (${status}). Try again later.`;
+    throw new Failure(EXIT.unreachable, 'no_answer', message);
+  }
   if (textOf(fieldsOf(parse(body))['issuer']) !== address) {
     throw new Failure(EXIT.usage, 'not_openmind', `There is no Openmind at ${address}.`, {
       next: ['Give the address at which the studio opens its own Openmind.'],
