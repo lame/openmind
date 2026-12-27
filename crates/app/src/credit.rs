@@ -165,6 +165,7 @@ fn shown(
     });
     Ok(Some(CreditInfo {
         left: repos.credit().left(person, &merchant.id)?,
+        followed: merchant.lines.follows(Business::Classes),
         studio_ids: studios_of(&merchant.id, repos)?,
         merchant_id: merchant.id,
         merchant_name: merchant.name,

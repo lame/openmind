@@ -321,6 +321,14 @@ it('can be taken back while a step does not work', async () => {
   await isSent(sent, 'run', { work: 'undo' });
 });
 
+it('gives up only the step once something runs here', async () => {
+  const sent = shows({ ...applied, live: true, busy: 'reading', fault: 'a stored value is wrong' });
+  await press('Give this step up');
+  await pressLast('Give this step up');
+  await isSent(sent, 'run', { work: 'stop' });
+  expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+});
+
 it('changes over with the day of the last charge and a note', async () => {
   const sent = shows(applied);
   await press('Change over');

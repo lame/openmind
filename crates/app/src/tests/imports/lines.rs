@@ -17,9 +17,9 @@ const WORKSHOP: &str = "INSERT INTO services VALUES ('svc_0000000090000000000000
        'none', NULL, NULL, 0, 1, NULL);
      INSERT INTO product_coverage (product_id, line, service_id)
      VALUES ('prd_00000000900000000000000000', 1, 'svc_00000000900000000000000000');";
-const BATH_PASS: &str = "100,Two baths,2,2,12/1/2026,3/1/2027,$60.00\n";
+pub const BATH_PASS: &str = "100,Two baths,2,2,12/1/2026,3/1/2027,$60.00\n";
 const BATH: &str = "Sound bath,1/9/2027,6:00 PM,7:30 PM,Ana Diaz,10\n";
-const IN_BATH: &str = "102,Sound bath,1/9/2027,6:00 PM,Booked\n";
+pub const IN_BATH: &str = "102,Sound bath,1/9/2027,6:00 PM,Booked\n";
 const USES: &str = "SELECT coalesce(sum(uses), 0) AS n FROM entitlement_uses
     JOIN entitlements USING (entitlement_id) WHERE product_id = 'prd_00000000900000000000000000'";
 const OTHER_USES: &str = "SELECT coalesce(sum(uses), 0) AS n FROM entitlement_uses
@@ -27,14 +27,21 @@ const OTHER_USES: &str = "SELECT coalesce(sum(uses), 0) AS n FROM entitlement_us
 
 impl Moving {
     /// Everything is here, and follows. `passes` are those of the workshop.
-    fn with_workshop(passes: &str) -> Self {
+    pub fn with_workshop(passes: &str) -> Self {
+        let moving = Self::read_with(passes, IN_BATH);
+        moving.does(ImportWork::Apply);
+        moving
+    }
+
+    /// Read, and not brought over yet.
+    pub fn read_with(passes: &str, bookings: &str) -> Self {
         let moving = Self::begin();
         moving.office.studio.script(WORKSHOP);
         for (part, text) in ALL {
             let more = [
                 (ImportPart::Passes, passes),
                 (ImportPart::Sessions, BATH),
-                (ImportPart::Bookings, IN_BATH),
+                (ImportPart::Bookings, bookings),
             ];
             let more = more.iter().find(|(one, _)| one == part);
             let more = more.map_or("", |(_, more)| *more);
@@ -42,7 +49,6 @@ impl Moving {
         }
         moving.does(ImportWork::Read);
         moving.decides();
-        moving.does(ImportWork::Apply);
         moving
     }
 
@@ -56,7 +62,7 @@ impl Moving {
         self.office.act(ANA, &cut_over)
     }
 
-    fn starts(&self, lines: &[Business], off: Option<&str>) -> ImportInfo {
+    pub fn starts(&self, lines: &[Business], off: Option<&str>) -> ImportInfo {
         let started = self.cuts(lines, off);
         assert!(started.is_ok(), "{started:?}");
         self.works();
@@ -99,7 +105,7 @@ impl Moving {
         )
     }
 
-    fn books_eve(&self, day: &str) -> Outcome {
+    pub fn books_eve(&self, day: &str) -> Outcome {
         self.office.act(
             ANA,
             &BookForClient {
@@ -112,7 +118,7 @@ impl Moving {
     }
 
     /// Whether the books say what clients still have to get of what runs here.
-    fn books_are_right(&self) -> bool {
+    pub fn books_are_right(&self) -> bool {
         let mut all = Vec::new();
         let compared = self.office.studio.store.look(&mut |repos| {
             all = repos.books().compare(&id(1))?;
@@ -123,9 +129,9 @@ impl Moving {
     }
 }
 
-const BATH_DAY: &str = "2027-01-09";
+pub const BATH_DAY: &str = "2027-01-09";
 const CLASS_DAY: &str = "2027-01-13";
-const BOTH_OTHERS: [Business; 2] = [Business::PrivateSessions, Business::Classes];
+pub const BOTH_OTHERS: [Business; 2] = [Business::PrivateSessions, Business::Classes];
 
 #[test]
 fn workshops_run_here_while_classes_go_on_following() {

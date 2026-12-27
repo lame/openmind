@@ -218,13 +218,16 @@ export const imports = both(
     undo: 'Take all of it back',
     undoWhy:
       'Everything that was brought over is removed, with the files. What you made here yourself stays. Clients whom someone needs meanwhile are archived.',
+    stop: 'Give this step up',
+    stopWhy: 'What was brought over so far stays. Then you can read fresh files and try again.',
     cutOver: 'Change over',
     cutOverWhy:
       'Do this after the last class of a day, and after you read fresh files. First turn off autopay in the old system, or members pay twice. From then on clients can book here, and the books begin with what they still have to get. It cannot be undone.',
     lines: 'What changes over now',
-    linesHint: 'What you leave out goes on following the old system, and can come later.',
+    linesHint:
+      'What you leave out goes on following the old system, and can come later. Leave the bookings of what changes over as they are in the old system, so it still takes their visits from its passes.',
     firstLinesHint:
-      'What you leave out goes on following the old system, and can come later. Choose nothing to begin with emails to groups of clients and things from the shelf.',
+      'What you leave out goes on following the old system, and can come later. Choose nothing to begin with emails to groups of clients and things from the shelf. Leave the bookings of what changes over as they are in the old system, so it still takes their visits from its passes.',
     autopayOff: 'Since when the old system charges nobody',
     autopayOffHint:
       'Needed when classes change over and you have members. The first day on which it charges nobody: today, or tomorrow if it charged already this morning.',
@@ -460,13 +463,17 @@ export const imports = both(
     undo: 'Deshacerlo todo',
     undoWhy:
       'Se quita todo lo que se trajo, y también los archivos. Lo que tú hiciste aquí se queda. Los clientes que alguien ya necesita se archivan.',
+    stop: 'Dejar este paso',
+    stopWhy:
+      'Lo que ya se trajo se queda. Después puedes leer archivos recientes e intentarlo otra vez.',
     cutOver: 'Hacer el cambio',
     cutOverWhy:
       'Hazlo después de la última clase del día, y después de leer archivos recientes. Primero apaga el cobro automático en el sistema anterior, o tus miembros pagan dos veces. Desde entonces los clientes pueden reservar aquí, y los libros empiezan con lo que todavía se les debe. No se puede deshacer.',
     lines: 'Qué cambia ahora',
-    linesHint: 'Lo que dejes fuera sigue al sistema anterior y puede venir después.',
+    linesHint:
+      'Lo que dejes fuera sigue al sistema anterior y puede venir después. Deja las reservas de lo que cambia como están en el sistema anterior, para que siga descontando sus visitas de sus pases.',
     firstLinesHint:
-      'Lo que dejes fuera sigue al sistema anterior y puede venir después. No elijas nada para empezar con los correos a grupos de clientes y los artículos de la tienda.',
+      'Lo que dejes fuera sigue al sistema anterior y puede venir después. No elijas nada para empezar con los correos a grupos de clientes y los artículos de la tienda. Deja las reservas de lo que cambia como están en el sistema anterior, para que siga descontando sus visitas de sus pases.',
     autopayOff: 'Desde cuándo el sistema anterior no le cobra a nadie',
     autopayOffHint:
       'Hace falta si cambian las clases y tienes miembros. El primer día en que no le cobra a nadie: hoy, o mañana si esta mañana ya cobró.',

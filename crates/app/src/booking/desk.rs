@@ -124,6 +124,8 @@ pub fn used_for(
 ) -> Result<Option<PassUse>, Stop> {
     let session = place.facts();
     let held = repos.passes().of(&row.person)?.into_iter();
+    // The old system still takes visits from those that follow.
+    let held = held.filter(|pass| !pass.followed);
     let held: Vec<_> = held.map(|pass| pass.facts).collect();
     Ok(choose(&held, &session.cover, session.uses, wish).ok())
 }

@@ -8,19 +8,22 @@ type Credit = Schemas['CreditInfo'];
 
 /** What can be spent at a studio, or `undefined` if there is nothing. */
 export const creditAt = (items: readonly Credit[], studio: string): Credit | undefined =>
-  items.find(({ studio_ids, left }) => studio_ids.includes(studio) && left > 0);
+  items.find(
+    ({ studio_ids, left, followed }) => studio_ids.includes(studio) && left > 0 && !followed,
+  );
 
 /** What someone has to spend, and how it came and went. */
 export function CreditList({ items }: { items: readonly Credit[] }) {
   const texts = useMessages().creditPage;
   const language = useLanguage();
-  return items.map(({ merchant_id, merchant_name, currency, time_zone, left, moves }) => {
+  return items.map(({ merchant_id, merchant_name, currency, time_zone, left, followed, moves }) => {
     const money = (amount: number) => moneyText(amount, currency, language);
     return (
       <div key={merchant_id}>
         <p>
           {items.length > 1 ? texts.leftAt(money(left), merchant_name) : texts.left(money(left))}
         </p>
+        {followed && <Note>{texts.notHereYet}</Note>}
         <details>
           <summary>{texts.history}</summary>
           <List>

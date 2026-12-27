@@ -6348,6 +6348,10 @@
             "description": "Three letters, such as `USD`.",
             "type": "string"
           },
+          "followed": {
+            "description": "The old system still keeps it, so it cannot be spent here yet.",
+            "type": "boolean"
+          },
           "left": {
             "description": "Whole cents: 1999 is 19.99",
             "maximum": 9007199254740991,
@@ -6388,6 +6392,7 @@
           "currency",
           "time_zone",
           "left",
+          "followed",
           "moves"
         ],
         "type": "object"
@@ -10750,6 +10755,11 @@
             "type": "string"
           },
           {
+            "const": "stop",
+            "description": "Once some of the business runs here: gives up a step that does not work. What is here stays.",
+            "type": "string"
+          },
+          {
             "const": "start_billing",
             "description": "After the move: lets the first bills of the memberships go out.",
             "type": "string"
@@ -14041,6 +14051,10 @@
       },
       "PassInfo": {
         "properties": {
+          "followed": {
+            "description": "The old system still keeps it, so it pays for nothing here yet.",
+            "type": "boolean"
+          },
           "from": {
             "description": "The first good day, while that is still to come. A member has the pass of the next period\nahead of it.",
             "type": [
@@ -14096,7 +14110,8 @@
           "pass_id",
           "name",
           "state",
-          "of_membership"
+          "of_membership",
+          "followed"
         ],
         "type": "object"
       },

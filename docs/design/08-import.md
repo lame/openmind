@@ -67,6 +67,8 @@ A merchant has one import, from before it takes bookings until all of it has cha
 - What an import made for a line that moved is ours from that moment (`import_rows.ours_since`). No later round changes it, takes it away or compares it.
 - Something new of such a line in a later file is a problem on that row, `runs_here`: someone booked in the old system where nobody looks any more. A person puts it right.
 - Each time, the opening entry holds what the lines that moved add to the count of the books. All of them together are the same as one entry for the whole move, and a test holds it to that.
+- A booking that moved keeps what paid for it, also when that pass follows until later (section 2). So its place in the old system stays booked there: the old system goes on taking the visit from its own pass, and here it is taken off a pass that follows for as long as the old system has yet to do it. For a membership with a number of visits a month this is not done, so such a member shows one visit too many until that day.
+- A step that keeps failing can be given up. What is here stays, and fresh files can be read.
 - The day on which the old system stops charging is asked for only when classes are among them, because memberships come with the classes. The first bills wait from then on.
 - With the first part the button to take all of it back is gone. The import is over, and its files are deleted 60 days later, once the last line has moved.
 
@@ -121,7 +123,7 @@ Not in it yet: the value of passes by product, and each full class compared by n
 
 ## Going back
 
-A step is saved together with what comes after it, so one that was cut short is done again and never twice. If a step never works, the page says so and the button to go back still does.
+A step is saved together with what comes after it, so one that was cut short is done again and never twice. If a step never works, the page says so and the button to go back still does. Once a part of the business runs here, that button gives up only the step.
 
 Until the first cut-over, one button removes what the import made, with its files, and puts the merchant back to `setup`. What staff made stays. A class that staff put a client in stays too. Someone who was brought over but is needed meanwhile, such as for a form they signed, is archived. Tags, and details added to a client who was here before, stay too. Nothing in the books or outside has to be undone, because nothing happened there. After cut-over there is no automatic undo: real bookings and payments exist. The old system should stay open for 30 days, read only, and the full Mindbody export should be asked for before its access ends. The checklist has both.
 

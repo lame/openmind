@@ -117,7 +117,7 @@ impl Command for GivePass {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PassGiven, Stop> {
         let product = product(&self.product_id, repos)?;
-        let line = lines::of_product(&product, &repos.services().all()?);
+        let line = lines::of_product(&product, &repos.services().kinds()?);
         check_seller(&product.merchant, line, repos, ask)?;
         let person = repos.directory().get(&self.person_id)?;
         let person = person.ok_or(ProblemCode::NotFound)?;

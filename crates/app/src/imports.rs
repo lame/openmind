@@ -216,8 +216,30 @@ fn apply(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, St
     begin(import, Step::Prepare, repos, ask)
 }
 
+/// Gives up a step that does not work, where not all can be taken back any more. What is here stays,
+/// and fresh files can be read.
+fn stop(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    let is_stuck = import.fault.is_some() && import.step.is_some();
+    if !is_stuck || is_not_live(&import, repos).is_ok() {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    let import = ImportRow {
+        step: None,
+        fault: None,
+        signed: None,
+        ..import
+    };
+    repos.imports().change(&import)?;
+    note(&import.id, repos, ask)?;
+    Ok(Done {})
+}
+
 /// After the move. The old system charged for the last time, so ours may begin.
 fn start_billing(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    // A step writes the import back as it read it, and would lose this.
+    if import.step.is_some() {
+        return Err(ProblemCode::WrongMoment.into());
+    }
     if !bills_wait(import, repos)? {
         return Err(ProblemCode::NotOpen.into());
     }
@@ -259,6 +281,9 @@ impl Command for RunImport {
         if self.work == ImportWork::StartBilling {
             return start_billing(&found(&self.import_id, repos)?, repos, ask);
         }
+        if self.work == ImportWork::Stop {
+            return stop(found(&self.import_id, repos)?, repos, ask);
+        }
         if self.work == ImportWork::Undo {
             let import = undoable(&self.import_id, repos)?;
             is_not_live(&import, repos)?;
@@ -273,7 +298,9 @@ impl Command for RunImport {
         match self.work {
             ImportWork::Read => read(import, repos, ask),
             ImportWork::Apply => apply(import, repos, ask),
-            ImportWork::Undo | ImportWork::StartBilling => begin(import, Step::Undo, repos, ask),
+            ImportWork::Undo | ImportWork::Stop | ImportWork::StartBilling => {
+                begin(import, Step::Undo, repos, ask)
+            }
         }
     }
 }

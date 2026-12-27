@@ -51,8 +51,8 @@ export function PassesOf({ person, isHere }: { person: string; isHere: boolean }
 function Changes({ pass }: { pass: Pass }) {
   const texts = useMessages().heldPage;
   const name = inLanguage(pass.name, useLanguage(), useOwnLanguage()) ?? '';
-  const { pass_id, state, of_membership } = pass;
-  if (of_membership || state === 'void') {
+  const { pass_id, state, of_membership, followed } = pass;
+  if (of_membership || followed || state === 'void') {
     return null;
   }
   return (

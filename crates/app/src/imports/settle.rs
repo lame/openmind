@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use jiff::civil::Date;
 use openmind_core::books::{Account, CheckedPart, Line, SourceKind, opening};
 use openmind_core::business::Business;
-use openmind_core::id::{Booking, Id, Membership, Pass};
+use openmind_core::id::{Booking, Id, Membership, Pass, Service};
 use openmind_core::import::columns::Field;
 use openmind_core::import::plan::{ImportState, Step};
 use openmind_core::import::record::OutsideMembership;
@@ -16,6 +16,7 @@ use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, PassSource, PassState, PassUse, UsesLeft, Wish, choose};
 use openmind_core::product::UsesPerPeriod;
+use openmind_core::service::ServiceKind;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::Source;
 use openmind_ports::repos::imports::{ImportRow, StagedRow, Taken};
@@ -23,7 +24,6 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::memberships::{FreezeRow, FreezeState, MembershipRow};
 use openmind_ports::repos::passes::{UseReason, UseRow};
 use openmind_ports::repos::products::ProductRow;
-use openmind_ports::repos::services::ServiceRow;
 use openmind_ports::repos::{DomainEvent, Saved};
 
 use super::round::{Not, Round, not_there, ours};
@@ -215,6 +215,7 @@ pub(super) fn pay(after: Option<&str>, round: &Round<'_>) -> Result<Option<Step>
         let after = rows.last().map(|row| row.sort.clone());
         return Ok(Some(Step::Pay { after }));
     }
+    imports.hold_back(&round.import.id, round.ask.now)?;
     let is_signed = round.import.signed.is_some();
     Ok(is_signed.then_some(Step::Switch))
 }
@@ -337,24 +338,22 @@ fn owed(round: &Round<'_>) -> Result<Vec<Line>, DbFault> {
 }
 
 /// Makes these lines of business ours. Those that belong to none go with the classes.
-fn take_over(lines: &BTreeSet<Business>, round: &Round<'_>) -> Result<(), DbFault> {
+fn take_over(lines: &BTreeSet<Business>, is_all: bool, round: &Round<'_>) -> Result<(), DbFault> {
     let (repos, ask, import) = (round.repos, round.ask, round.import);
-    let services = repos.services().all()?;
-    let products = repos.products().all()?;
+    let kinds = repos.services().kinds()?;
+    // Clients still have passes of a product that is not sold any more.
+    let products = repos.products().with_archived()?;
     for line in lines {
         let is_of = |other: Option<Business>| match line {
             Business::Classes => other.is_some_and(|other| other != Business::Classes),
             Business::Workshops | Business::PrivateSessions => other == Some(*line),
         };
-        let of_service = |one: &&ServiceRow| is_of(Some(Business::of_service(one.kind)));
-        let of_product = |one: &&ProductRow| is_of(lines::of_product(one, &services));
+        let of_service =
+            |(_, kind): &&(Id<Service>, ServiceKind)| is_of(Some(Business::of_service(*kind)));
+        let of_product = |one: &&ProductRow| is_of(lines::of_product(one, &kinds));
         let what = Taken {
             line: *line,
-            services: services
-                .iter()
-                .filter(of_service)
-                .map(|one| &one.id)
-                .collect(),
+            services: kinds.iter().filter(of_service).map(|(id, _)| id).collect(),
             products: products
                 .iter()
                 .filter(of_product)
@@ -363,7 +362,21 @@ fn take_over(lines: &BTreeSet<Business>, round: &Round<'_>) -> Result<(), DbFaul
         };
         repos.imports().take_over(&import.id, &what, ask.now)?;
     }
+    if is_all {
+        repos.imports().take_over_rest(&import.id, ask.now)?;
+    }
+    split_uses(round)?;
     repos.imports().end_past_uses(&import.id, ask.now)
+}
+
+/// A pass has one keeper. Where a booking runs here by now and its pass still follows, what it took
+/// becomes a pass of its own, so a later reading does not take it away or count it twice.
+fn split_uses(round: &Round<'_>) -> Result<(), DbFault> {
+    let (imports, id, ask) = (round.repos.imports(), &round.import.id, round.ask);
+    for across in imports.across(id)? {
+        imports.split_off(id, &across, &ask.new_id()?, ask.now)?;
+    }
+    imports.hold_back(id, ask.now)
 }
 
 /// The books take in what clients still have to get of these lines.
@@ -424,7 +437,7 @@ pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
     } else {
         Some(owed(round)?)
     };
-    take_over(&taken, round)?;
+    take_over(&taken, is_all, round)?;
     for line in &taken {
         let (books, merchant) = (repos.books(), &import.merchant);
         books.start_line(merchant, *line, &signed, ask.now)?;

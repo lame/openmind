@@ -65,6 +65,8 @@ pub enum ImportWork {
     Apply,
     /// Removes all that the import made.
     Undo,
+    /// Once some of the business runs here: gives up a step that does not work. What is here stays.
+    Stop,
     /// After the move: lets the first bills of the memberships go out.
     StartBilling,
 }

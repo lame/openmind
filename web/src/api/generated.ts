@@ -9944,6 +9944,8 @@ export interface components {
         readonly CreditInfo: {
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
+            /** @description The old system still keeps it, so it cannot be spent here yet. */
+            readonly followed: boolean;
             /** @description Whole cents: 1999 is 19.99 */
             readonly left: number;
             readonly merchant_id: string;
@@ -11108,7 +11110,7 @@ export interface components {
             /** @description What a file about each thing can say. The names are those of our own templates. */
             readonly templates: readonly components["schemas"]["ImportTemplate"][];
         };
-        readonly ImportWork: "read" | "apply" | "undo" | "start_billing";
+        readonly ImportWork: "read" | "apply" | "undo" | "stop" | "start_billing";
         /**
          * @description What sales brought in and what stayed, without tax and tips. What went back as credit stayed. What
          *     was paid from a gift card or with credit came in before, so it does not count again.
@@ -12061,6 +12063,8 @@ export interface components {
             readonly pass_id: string;
         };
         readonly PassInfo: {
+            /** @description The old system still keeps it, so it pays for nothing here yet. */
+            readonly followed: boolean;
             /**
              * @description The first good day, while that is still to come. A member has the pass of the next period
              *     ahead of it.

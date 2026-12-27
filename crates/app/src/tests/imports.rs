@@ -66,6 +66,7 @@ const ALL: &[(ImportPart, &str)] = &[
     (ImportPart::PastSales, SALES),
 ];
 
+mod across;
 mod edges;
 mod lines;
 

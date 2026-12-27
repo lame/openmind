@@ -5,7 +5,7 @@ use jiff::civil::Date;
 use openmind_core::business::Business;
 use openmind_core::contact::Email;
 use openmind_core::id::{
-    Id, Import, Membership, Merchant, Pass, Person, Product, Service, StoredFile, Studio,
+    Booking, Id, Import, Membership, Merchant, Pass, Person, Product, Service, StoredFile, Studio,
 };
 use openmind_core::import::plan::{Compared, Count, Head, ImportState, Layout, SignedOff, Step};
 use openmind_core::import::record::Record;
@@ -146,6 +146,13 @@ pub enum Again {
     All,
 }
 
+/// A booking of a line that runs here, and the pass it took from, which the old system still keeps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Across {
+    pub booking: Id<Booking>,
+    pub pass: Id<Pass>,
+}
+
 pub trait ImportRepo {
     /// The newest first, with those that were undone.
     fn all(&self) -> Result<Vec<ImportRow>, DbFault>;
@@ -274,10 +281,11 @@ pub trait ImportRepo {
     ) -> Result<Vec<StagedRow>, DbFault>;
     /// Takes the periods and the passes of a membership away, to write them anew.
     fn clear_membership(&self, membership: &Id<Membership>) -> Result<(), DbFault>;
-    /// Gives back all that bookings to come took from imported passes, as if no one had chosen yet.
+    /// Gives back all that bookings which still follow took from passes that still follow, as if no
+    /// one had chosen yet. What one of them took from a pass of ours stays, unless it was cancelled.
     fn clear_uses(&self, import: &Id<Import>) -> Result<(), DbFault>;
-    /// Bookings to come that have a place, after this one, by the time of the class. With the row
-    /// they come from.
+    /// Bookings to come that have a place and took from no pass yet, after this one, by the time of
+    /// the class. With the row they come from.
     fn to_pay(
         &self,
         import: &Id<Import>,
@@ -294,6 +302,22 @@ pub trait ImportRepo {
         what: &Taken<'_>,
         now: Timestamp,
     ) -> Result<(), DbFault>;
+    /// All that is left after the last line, so that nothing falls between them.
+    fn take_over_rest(&self, import: &Id<Import>, now: Timestamp) -> Result<(), DbFault>;
+    /// The bookings that run here by now, but took from a pass that still follows.
+    fn across(&self, import: &Id<Import>) -> Result<Vec<Across>, DbFault>;
+    /// Makes what such a booking took a pass of its own, which is ours. The other one has as many
+    /// visits left as before.
+    fn split_off(
+        &self,
+        import: &Id<Import>,
+        what: &Across,
+        new: &Id<Pass>,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
+    /// Where the old system takes a visit only when the class is over: takes what was split off and
+    /// is still to come from the passes that follow, so nobody has it twice.
+    fn hold_back(&self, import: &Id<Import>, now: Timestamp) -> Result<(), DbFault>;
     /// Of what was taken over at this moment: what bookings of classes that are over took from
     /// passes was earned in the old system.
     fn end_past_uses(&self, import: &Id<Import>, now: Timestamp) -> Result<(), DbFault>;

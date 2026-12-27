@@ -874,7 +874,8 @@ CREATE INDEX entitlements_product ON entitlements (product_id);
 CREATE INDEX entitlements_person ON entitlements (person_id, state);
 CREATE INDEX entitlements_expiry ON entitlements (expires_on) WHERE state = 'active';
 
--- Append-only. Uses left = uses_granted - sum(uses).
+-- Append-only, but for what an import wrote. Uses left = uses_granted - sum(uses). A line that is
+-- `assumed` and has no booking: a visit that the old system has yet to take (section 8).
 CREATE TABLE entitlement_uses (
   use_id TEXT PRIMARY KEY,
   entitlement_id TEXT NOT NULL REFERENCES entitlements,
@@ -2377,7 +2378,8 @@ CREATE TABLE import_rows (
   round INTEGER NOT NULL,                   -- the last round it was in
   our_id TEXT,
   made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0,1)), -- 1: the import made ours, so undoing removes it
-  applied_json TEXT, ours_since INTEGER,                        -- the record as it was last brought over
+  applied_json TEXT,                        -- the record as it was last brought over
+  ours_since INTEGER,                       -- when its line changed over. No later reading touches it
   PRIMARY KEY (import_id, part, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX import_rows_verdict ON import_rows (import_id, part, verdict, sort);
@@ -2389,7 +2391,7 @@ CREATE INDEX import_rows_troubled ON import_rows (import_id, part, outside_id) W
 CREATE INDEX import_rows_round ON import_rows (import_id, part, round);
 
 -- What an import made and the old system still keeps, by its id here: it is not in the books, and
--- pays for nothing. `ours_since` is when the line of a row changed over; no later reading touches it.
+-- pays for nothing.
 CREATE VIEW followed AS
 SELECT our_id FROM import_rows JOIN imports USING (import_id)
 WHERE our_id IS NOT NULL AND made = 1 AND ours_since IS NULL AND state IN ('open','applied');

@@ -160,14 +160,14 @@ fn line_of(row: &StagedRow, round: &Round<'_>) -> Looked<Option<Business>> {
         ImportPart::Passes => {
             let product: Option<Id<Product>> =
                 round.named(&row.record, (NameKind::Pass, Field::Product))?;
-            let products = round.repos.products().all()?;
+            let products = round.repos.products().with_archived()?;
             let known = products
                 .iter()
                 .find(|one| Some(&one.id) == product.as_ref());
-            let services = round.repos.services().all()?;
+            let kinds = round.repos.services().kinds()?;
             // One that is made for it is good for all classes.
             known.map_or(Some(Business::Classes), |one| {
-                lines::of_product(one, &services)
+                lines::of_product(one, &kinds)
             })
         }
     })
@@ -175,11 +175,8 @@ fn line_of(row: &StagedRow, round: &Round<'_>) -> Looked<Option<Business>> {
 
 fn line_of_class(record: &Record, round: &Round<'_>) -> Looked<Business> {
     let service: Option<Id<Service>> = round.named(record, (NameKind::Service, Field::Service))?;
-    let services = round.repos.services().all()?;
-    let known = services
-        .iter()
-        .find(|one| Some(&one.id) == service.as_ref());
-    Ok(known.map_or(Business::Classes, |one| Business::of_service(one.kind)))
+    let kinds = round.repos.services().kinds()?;
+    Ok(service.map_or(Business::Classes, |id| lines::of_service(&id, &kinds)))
 }
 
 /// Whether it is over or used up. A pass without visits still matters when the visit of a class to

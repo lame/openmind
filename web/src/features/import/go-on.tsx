@@ -51,7 +51,8 @@ export function GoOn({ known }: { known: Import }) {
   if (known.busy != null) {
     // A step that does not work must not keep anyone here.
     const isStuck = known.fault != null && known.busy !== 'undoing';
-    return isStuck && undo && <Section title={texts.next}>{undo}</Section>;
+    const out = undo || <Step known={known} work="stop" label={texts.stop} why={texts.stopWhy} />;
+    return isStuck && <Section title={texts.next}>{out}</Section>;
   }
   return (
     <Section title={texts.next}>

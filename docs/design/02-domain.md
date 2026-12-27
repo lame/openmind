@@ -129,9 +129,11 @@ A franchise can go live one merchant at a time.
 
 Until a line has changed over, it *follows*: in a merchant that is live, the rules above treat it as in `shadow`. Nobody books, pays or hears anything of it here, and staff do not change it. Emails to groups of clients, and things from the shelf, hang on no line. They come with the first line, or before all of them.
 
-- `Lines::state_of` is the one place that says how a line stands. `MerchantRow::live(line)` and `keeps_books(line)` give the two proofs above, so what forgets to name a line does not compile.
+- `Lines::state_of` is the one place that says how a line stands. `MerchantRow::live(line)` and `keeps_books(line)` give the two proofs above for one line, so whoever wants a proof has to say for which. `None` stands for what hangs on no line.
 - A pass that an import made belongs to the old system until its line moves. It is seen here, and pays for nothing, is not in the books and does not run out here.
 - What pays for more than one line cannot be split, because two systems that take visits from one pass would both be wrong. So it all moves with the classes, and until then a workshop here is paid with a card, or with a pass that is only for workshops.
+- A booking and the pass that paid for it can move on different days. If the booking moves first, what it took becomes a small pass of its own, which is ours: it is earned here, and a cancel gives it back here. The other pass keeps the visits that the old system says. If the pass moves first, what the booking took stays taken, whatever later files say.
+- What is archived moves with its line, and the last line takes all that is left with it.
 - A merchant without rows in `merchant_lines` changed over at once, or never had another system. Then nothing of this applies.
 
 ### Whose day is it
