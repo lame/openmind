@@ -77,6 +77,7 @@ kinds! {
     ExperimentVersion = "exv",
     FlagPlan = "fpl",
     FlagTrigger = "ftr",
+    FlagTest = "fts",
     Channel = "chn",
     MarketingPlan = "mpl",
     Idea = "ide",

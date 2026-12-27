@@ -26,7 +26,7 @@ pub mod reminders;
 pub mod requests;
 pub(crate) mod sending;
 pub mod substitutes;
-mod visit;
+pub(crate) mod visit;
 
 /// The merchant whose clients are told. Only a live one writes to anyone, so what was booked while
 /// a studio is being set up, or is brought over from another system, is told to nobody.

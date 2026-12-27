@@ -34,6 +34,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sign_in_providers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `connect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `disconnect_card_account` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `start_connection` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `finish_connection` | Access | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `connect_with_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `disconnect_app` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
@@ -100,6 +104,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `add_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `end_tax_rate` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `list_card_accounts` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `list_connections` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `money_statement` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `close_month` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `list_payouts` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
@@ -206,6 +211,20 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `plan_flag_change` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
 | `approve_flag_plan` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `cancel_flag_plan` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `list_metrics` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_metric` | Draft | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `change_metric` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `list_flag_tests` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `get_flag_test_results` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `create_flag_test` | Draft | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `change_flag_test` | Draft | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `start_flag_test` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
+| `stop_flag_test` | ReachesPeople | `CanSomewhere(MarketingApprove)` | EditSite | OwnPages |
+| `note_flag_seen` | Draft | `Public` | only a person | StudioSites |
+| `track_flag_event` | Draft | `Public` | only a person | StudioSites |
+| `list_flag_test_visitors` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `note_flags_shown` | Draft | `Public` | only a person | StudioSites |
+| `get_flag_use` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `list_flag_triggers` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `remove_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |

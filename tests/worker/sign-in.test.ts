@@ -189,7 +189,8 @@ it('sends a person who comes back with a form on to our own page', async () => {
 
 it('stops a network that tries too often', async () => {
   const from = { 'CF-Connecting-IP': '192.0.2.7' };
-  const tries = Array.from({ length: 40 }, () => post('/auth/email/finish', {}, from));
+  // More than twice the limit, because a new minute can begin in the middle.
+  const tries = Array.from({ length: 70 }, () => post('/auth/email/finish', {}, from));
   const statuses = (await Promise.all(tries)).map(({ status }) => status);
   expect(new Set(statuses)).toEqual(new Set([400, 429]));
 });

@@ -14,11 +14,13 @@ use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
-    Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole, Discount,
-    Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass,
-    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
-    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task,
+    Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
+    Discount, Experiment, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem, Membership,
+    Merchant, Order, Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series,
+    Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime, Studio,
+    Substitution, Tag, Task,
 };
+use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
 use openmind_core::posting::PostState;
@@ -59,6 +61,7 @@ pub mod experiments;
 pub mod factors;
 pub mod feeds;
 pub mod flag_plans;
+pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
@@ -66,6 +69,7 @@ pub mod homes;
 pub mod imports;
 pub mod jobs;
 pub mod levels;
+pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
@@ -115,6 +119,7 @@ use experiments::{ExperimentRepo, LinkRepo};
 use factors::FactorRepo;
 use feeds::FeedRepo;
 use flag_plans::FlagPlanRepo;
+use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
@@ -122,6 +127,7 @@ use homes::HomeRepo;
 use imports::ImportRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
+use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
@@ -204,10 +210,15 @@ pub trait Repos {
     fn factors(&self) -> &dyn FactorRepo;
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo;
+    fn audience_links(&self) -> &dyn AudienceLinkRepo;
+    fn folder_files(&self) -> &dyn FolderFileRepo;
+    fn linked(&self) -> &dyn LinkedRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
     fn flags(&self) -> &dyn FlagRepo;
     fn flag_plans(&self) -> &dyn FlagPlanRepo;
+    fn flag_tests(&self) -> &dyn FlagTestRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -321,6 +332,12 @@ pub enum DomainEvent {
     CardAccountMoved {
         merchant: Id<Merchant>,
         to: AccountState,
+    },
+    /// An app was connected, or its connection changed.
+    LinkMoved {
+        connection: Id<Connection>,
+        app: LinkedApp,
+        to: LinkState,
     },
     CustomRoleSaved {
         role: Id<CustomRole>,
@@ -588,6 +605,12 @@ pub enum DomainEvent {
     FlagChanged {
         flag: String,
     },
+    MetricChanged {
+        metric: String,
+    },
+    FlagTestChanged {
+        test: Id<FlagTest>,
+    },
     FlagSegmentChanged {
         segment: String,
     },
@@ -702,6 +725,7 @@ impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
+            connection connection: LinkMoved;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
             appointment_option option: AppointmentOptionChanged;
@@ -730,6 +754,8 @@ impl DomainEvent {
             site site: SiteChanged | SiteRemoved;
             flag flag: FlagChanged;
             flag_segment segment: FlagSegmentChanged;
+            metric metric: MetricChanged;
+            flag_test test: FlagTestChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;
