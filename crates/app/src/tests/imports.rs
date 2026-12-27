@@ -67,6 +67,7 @@ const ALL: &[(ImportPart, &str)] = &[
 ];
 
 mod edges;
+mod lines;
 
 pub(super) struct Moving {
     pub office: Office,
@@ -375,6 +376,7 @@ impl Moving {
             import_id: self.import.clone(),
             autopay_off_on: off.map(|day| day.parse().unwrap()),
             note: note.map(str::to_owned),
+            lines: None,
         };
         self.office.act(ANA, &cut_over)
     }

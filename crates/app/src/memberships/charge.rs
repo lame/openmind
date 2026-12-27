@@ -5,11 +5,11 @@ use openmind_contract::checkout::Checkout;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::saved_cards::PayMyBill;
 use openmind_core::access::Need;
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Merchant, PaymentMethod};
 use openmind_core::membership::{
     ChargeFailure, MembershipEvent, MembershipState, Retry, RetryPolicy, after_failure,
 };
-use openmind_core::merchant::LiveMerchant;
 use openmind_core::money::Cents;
 use openmind_core::order::OrderState;
 use openmind_core::payment::PaymentFailure;
@@ -273,7 +273,7 @@ fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, Stop> {
 fn is_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> {
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|one| one.id == *merchant);
-    let live = merchant.and_then(|one| LiveMerchant::check(one.id, one.zone, one.state));
+    let live = merchant.and_then(|one| one.live(Some(Business::Classes)));
     Ok(live.is_some())
 }
 

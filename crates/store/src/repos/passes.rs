@@ -35,6 +35,8 @@ macro_rules! passes {
                 WHERE b.booking_id IN (SELECT booking_id FROM entitlement_uses AS u
                   WHERE u.entitlement_id = e.entitlement_id
                   GROUP BY booking_id HAVING sum(u.uses) > 0)) AS last_used,
+               EXISTS (SELECT 1 FROM followed WHERE our_id = iif(e.source = 'membership',
+                 substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id)) AS followed,
                f.from_on AS away_from, f.until_on AS away_until
              FROM entitlements AS e JOIN products AS p USING (product_id)
              LEFT JOIN membership_freezes AS f ON e.source = 'membership' AND f.state <> 'over'
@@ -103,6 +105,7 @@ fn pass(row: &dyn Row) -> Result<NamedPass, DbFault> {
     Ok(NamedPass {
         person: parsed(row, "person_id")?,
         merchant: parsed(row, "merchant_id")?,
+        followed: row.int("followed")? == 1,
         facts: PassFacts {
             id: parsed(row, "entitlement_id")?,
             state: chosen(row, "state")?,
@@ -332,6 +335,8 @@ impl<S: Sql> PassRepo for SqlRepos<'_, S> {
             "SELECT entitlement_id FROM entitlements AS e JOIN merchants AS m USING (merchant_id)
              WHERE e.state = 'active' AND m.state IN ('setup', 'live')
                AND entitlement_id > coalesce(?, '')
+               AND NOT EXISTS (SELECT 1 FROM followed WHERE our_id = iif(e.source = 'membership',
+                 substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id))
                AND (e.expires_on < ? OR (e.starts_on IS NULL AND EXISTS
                  (SELECT 1 FROM entitlement_uses AS u WHERE u.entitlement_id = e.entitlement_id)))
              ORDER BY entitlement_id LIMIT ?",

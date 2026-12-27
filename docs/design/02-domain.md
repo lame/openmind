@@ -119,6 +119,21 @@ In `shadow`, staff can sign in, look around, correct set-up and practise in the 
 
 A franchise can go live one merchant at a time.
 
+**One line of business at a time.** A studio that comes from another system need not move all on one evening. Three lines (`Business`) change over on their own:
+
+| Line | What belongs to it |
+|---|---|
+| Workshops | Workshops and courses, with the passes and products that are only for them |
+| Private sessions | Private sessions and rentals of a room, with the passes that are only for them |
+| Classes | Classes, and what pays for more than one line: other passes, memberships, gift cards and credit |
+
+Until a line has changed over, it *follows*: in a merchant that is live, the rules above treat it as in `shadow`. Nobody books, pays or hears anything of it here, and staff do not change it. Emails to groups of clients, and things from the shelf, hang on no line. They come with the first line, or before all of them.
+
+- `Lines::state_of` is the one place that says how a line stands. `MerchantRow::live(line)` and `keeps_books(line)` give the two proofs above, so what forgets to name a line does not compile.
+- A pass that an import made belongs to the old system until its line moves. It is seen here, and pays for nothing, is not in the books and does not run out here.
+- What pays for more than one line cannot be split, because two systems that take visits from one pass would both be wrong. So it all moves with the classes, and until then a workshop here is paid with a card, or with a pass that is only for workshops.
+- A merchant without rows in `merchant_lines` changed over at once, or never had another system. Then nothing of this applies.
+
 ### Whose day is it
 
 | Question | Clock |

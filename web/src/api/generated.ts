@@ -2911,7 +2911,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Change over
-         * @description From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.
+         * @description From now on the studio runs here, or only some lines of its business while the others go on following the old system: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.
          */
         readonly post: operations["cut_over"];
         readonly delete?: never;
@@ -8596,6 +8596,11 @@ export interface components {
             readonly reward: number;
             readonly state: components["schemas"]["ReferralState"];
         };
+        /**
+         * @description What changes over together. Emails to groups of clients, and things from the shelf, belong to
+         *     none: they come with the first of them, or before.
+         */
+        readonly Business: "workshops" | "private_sessions" | "classes";
         /** @description What stays together in a draw. */
         readonly By: {
             /**
@@ -9980,7 +9985,10 @@ export interface components {
              */
             readonly version: number;
         };
-        /** @description The studio changes over: from now on it runs here. It cannot be undone. */
+        /**
+         * @description The studio changes over, or some lines of its business: from now on they run here. It cannot be
+         *     undone.
+         */
         readonly CutOver: {
             /**
              * @description Since when the old system charges nobody. Needed when there are memberships.
@@ -9988,6 +9996,13 @@ export interface components {
              */
             readonly autopay_off_on: string | null;
             readonly import_id: string;
+            /**
+             * @description Which lines of business change over now. The others go on following the old system, and can
+             *     come later. Without any in the list, the studio goes live with what hangs on no line: emails to
+             *     groups of clients, and things from the shelf. Leave it out for all that still follow.
+             * @default null
+             */
+            readonly lines: readonly components["schemas"]["Business"][] | null;
             /**
              * @description Why what differs or did not come over may stay so. Needed when there is any.
              * @default null
@@ -11042,7 +11057,11 @@ export interface components {
             /** @description Why the work stands still. It is tried again by itself. */
             readonly fault?: string | null;
             readonly files: readonly components["schemas"]["ImportFileInfo"][];
+            /** @description The lines of business that follow the old system. */
+            readonly follows: readonly components["schemas"]["Business"][];
             readonly import_id: string;
+            /** @description Whether the studio is live, at least with some lines of its business. */
+            readonly live: boolean;
             /** @description Those of the rows that were read. */
             readonly names: readonly components["schemas"]["ImportName"][];
             readonly source: components["schemas"]["ImportSource"];
@@ -14585,7 +14604,7 @@ export interface components {
             readonly kind: components["schemas"]["TroubleKind"];
         };
         /** @description Why a row, or a part of it, cannot come over. */
-        readonly TroubleKind: ("missing" | "unreadable") | "unknown" | "conflict" | "repeated" | "changed_here" | "not_supported" | "assumed" | "owed";
+        readonly TroubleKind: ("missing" | "unreadable") | "unknown" | "conflict" | "repeated" | "changed_here" | "not_supported" | "assumed" | "owed" | "runs_here";
         /** @description Restores a backup in an empty database of its own, to see that it works. */
         readonly TryBackup: {
             readonly backup_id: string;
@@ -20840,6 +20859,7 @@ export interface operations {
                  * @example {
                  *       "autopay_off_on": null,
                  *       "import_id": "imp_00000000010000000000000000",
+                 *       "lines": null,
                  *       "note": null
                  *     }
                  */

@@ -60,6 +60,8 @@ const fresh: Import = {
   compared: [],
   currency: 'USD',
   bills_wait: false,
+  live: false,
+  follows: ['workshops', 'private_sessions', 'classes'],
 };
 
 const names: Partial<Import> = {
@@ -331,6 +333,7 @@ it('changes over with the day of the last charge and a note', async () => {
     import_id: 'imp_1',
     autopay_off_on: '2027-01-04',
     note: 'Two left long ago',
+    lines: ['workshops', 'private_sessions', 'classes'],
   });
 });
 
@@ -340,4 +343,23 @@ it('lets the first bills go out after the move', async () => {
   await pressLast('Let the bills go out');
   await isSent(sent, 'run', { work: 'start_billing' });
   expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+});
+
+it('changes over with one line of business, and goes on with the others', async () => {
+  const sent = shows(applied);
+  await press('Change over');
+  fireEvent.click(screen.getByLabelText(/^Private sessions/));
+  fireEvent.click(screen.getByLabelText(/^Classes, with/));
+  await pressLast('Change over');
+  await isSent(sent, 'cut-over', { lines: ['workshops'], autopay_off_on: null });
+});
+
+it('says what still follows, and takes nothing back once a part runs here', async () => {
+  shows({ ...applied, live: true, follows: ['classes'], bills_wait: true });
+  expect(await screen.findByText(/You changed over in part/)).toBeTruthy();
+  expect(screen.getByText(/still follow the old system.*: Classes, with/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Let the bills go out' })).toBeTruthy();
+  await press('Change over');
+  expect(screen.queryByLabelText(/^Workshops/)).toBeNull();
 });

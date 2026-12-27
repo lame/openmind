@@ -8,6 +8,7 @@ use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
 use openmind_core::board::TaskState;
 use openmind_core::booking::BookingState;
+use openmind_core::business::Business;
 use openmind_core::campaign::CampaignState;
 use openmind_core::card_account::AccountState;
 use openmind_core::consent::{ConsentState, Evidence};
@@ -447,6 +448,11 @@ pub enum DomainEvent {
     ExportStarted {
         export: Id<Export>,
     },
+    /// One line of business runs here from now on.
+    LineMoved {
+        merchant: Id<Merchant>,
+        line: Business,
+    },
     /// Something of it is done, or a person has to look at it.
     ImportMoved {
         import: Id<Import>,
@@ -707,7 +713,7 @@ impl DomainEvent {
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
+            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | LineMoved | CardAccountMoved;
             import import: ImportMoved;
             export export: ExportStarted;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;

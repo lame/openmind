@@ -7,7 +7,6 @@ use jiff::Timestamp;
 use openmind_core::booking::BookingState;
 use openmind_core::id::{Booking, EffectRow, Id, Person};
 use openmind_core::locale::Locale;
-use openmind_core::merchant::MerchantState;
 use openmind_core::schedule::SessionState;
 use openmind_core::telling::{Audience, BookingNews, HELPS_FOR, JUST_TOLD, remind_at};
 use openmind_ports::database::DbFault;
@@ -220,7 +219,7 @@ fn seen(
         return Ok(None);
     };
     let visit = visit(&row, reader, repos).map_err(fault)?;
-    let visit = visit.filter(|visit| visit.place.state == MerchantState::Live);
+    let visit = visit.filter(|visit| visit.place.live.is_some());
     Ok(visit.map(|visit| (row, visit)))
 }
 

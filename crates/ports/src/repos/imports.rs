@@ -2,8 +2,11 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_core::business::Business;
 use openmind_core::contact::Email;
-use openmind_core::id::{Id, Import, Membership, Merchant, Pass, Person, StoredFile, Studio};
+use openmind_core::id::{
+    Id, Import, Membership, Merchant, Pass, Person, Product, Service, StoredFile, Studio,
+};
 use openmind_core::import::plan::{Compared, Count, Head, ImportState, Layout, SignedOff, Step};
 use openmind_core::import::record::Record;
 use openmind_core::import::{
@@ -92,6 +95,17 @@ pub struct StagedRow {
     pub made: bool,
     /// As it was last brought over.
     pub applied: Option<Record>,
+    /// Its line changed over, so what the old system says of it now does not count.
+    pub is_ours: bool,
+}
+
+/// What changes over with a line of business. For classes it is all but these, because whatever
+/// belongs to no other line goes with them.
+#[derive(Debug)]
+pub struct Taken<'a> {
+    pub line: Business,
+    pub services: Vec<&'a Id<Service>>,
+    pub products: Vec<&'a Id<Product>>,
 }
 
 /// How to find a row of another file.
@@ -273,7 +287,15 @@ pub trait ImportRepo {
     /// A pass has more visits and more value than was thought, because the old system had taken this
     /// one off already.
     fn add_to_pass(&self, pass: &str, uses: i64, value: Cents) -> Result<(), DbFault>;
-    /// What bookings of classes that are over took from passes was earned in the old system.
+    /// What was brought over of a line is ours from now on. No later reading touches it.
+    fn take_over(
+        &self,
+        import: &Id<Import>,
+        what: &Taken<'_>,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
+    /// Of what was taken over at this moment: what bookings of classes that are over took from
+    /// passes was earned in the old system.
     fn end_past_uses(&self, import: &Id<Import>, now: Timestamp) -> Result<(), DbFault>;
     /// Lets the first bills of the imported memberships go out. How many there were.
     fn release_bills(&self, import: &Id<Import>) -> Result<u64, DbFault>;

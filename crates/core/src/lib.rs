@@ -11,6 +11,7 @@ pub mod board;
 pub mod booking;
 pub mod books;
 pub mod box_ticket;
+pub mod business;
 pub mod busy;
 pub mod campaign;
 pub mod card_account;

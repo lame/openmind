@@ -1,6 +1,8 @@
 //! How far an import is, and what comes next. Each step is one short piece of work, so a studio that
 //! is open meanwhile stays quick.
 
+use std::collections::BTreeSet;
+
 use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -9,6 +11,7 @@ use super::columns::Columns;
 use super::csv::{self, CsvFault, Rest};
 use super::read::Writing;
 use super::{ImportPart, Verdict};
+use crate::business::Business;
 use crate::id::{Id, Membership, StoredFile};
 use crate::money::Cents;
 
@@ -17,9 +20,9 @@ use crate::money::Cents;
 pub enum ImportState {
     /// Nothing of it is in the studio's own data.
     Open,
-    /// It is, and the old system still runs the studio.
+    /// It is, and the old system still runs the studio, or some lines of its business.
     Applied,
-    /// The studio runs on Openmind.
+    /// All of the studio runs on Openmind.
     Moved,
     Undone,
 }
@@ -79,6 +82,9 @@ pub struct SignedOff {
     pub autopay_off_on: Option<Date>,
     /// Why what differs may stay so.
     pub note: Option<String>,
+    /// The lines of business that change over now. `None`: all that still follow.
+    #[serde(default)]
+    pub lines: Option<BTreeSet<Business>>,
 }
 
 const SAMPLE_ROWS: usize = 20;

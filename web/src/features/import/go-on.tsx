@@ -1,7 +1,7 @@
 import type { Schemas } from '../../api/client.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
-import { LongTextField, TextField } from '../../parts/form.tsx';
+import { ChoicesField, LongTextField, TextField } from '../../parts/form.tsx';
 import { Note, Row, Section } from '../../ui/page.tsx';
 
 type Import = Schemas['ImportInfo'];
@@ -45,31 +45,37 @@ function Step({
 /** What can be done with what was read. */
 export function GoOn({ known }: { known: Import }) {
   const texts = useMessages().importPage;
-  const undo = <Step known={known} work="undo" label={texts.undo} why={texts.undoWhy} />;
+  const undo = !known.live && (
+    <Step known={known} work="undo" label={texts.undo} why={texts.undoWhy} />
+  );
   if (known.busy != null) {
     // A step that does not work must not keep anyone here.
     const isStuck = known.fault != null && known.busy !== 'undoing';
-    return isStuck && <Section title={texts.next}>{undo}</Section>;
+    return isStuck && undo && <Section title={texts.next}>{undo}</Section>;
   }
-  const isHere = known.state === 'applied';
-  const gone = known.counts.filter(({ verdict }) => verdict === 'gone');
-  const goes = gone.reduce((sum, { rows }) => sum + rows, 0);
   return (
     <Section title={texts.next}>
       <Row>
-        {known.counts.length > 0 && (
-          <Step
-            known={known}
-            work="apply"
-            label={isHere ? texts.applyAgain : texts.apply}
-            why={texts.applyWhy}
-            more={goes > 0 ? texts.applyTakes(goes) : undefined}
-          />
-        )}
-        {isHere && <ChangeOver known={known} />}
+        {known.counts.length > 0 && <BringOver known={known} />}
+        {known.state === 'applied' && <ChangeOver known={known} />}
         {undo}
       </Row>
     </Section>
+  );
+}
+
+function BringOver({ known }: { known: Import }) {
+  const texts = useMessages().importPage;
+  const gone = known.counts.filter(({ verdict }) => verdict === 'gone');
+  const goes = gone.reduce((sum, { rows }) => sum + rows, 0);
+  return (
+    <Step
+      known={known}
+      work="apply"
+      label={known.state === 'applied' ? texts.applyAgain : texts.apply}
+      why={known.live ? texts.applyMoreWhy : texts.applyWhy}
+      more={goes > 0 ? texts.applyTakes(goes) : undefined}
+    />
   );
 }
 
@@ -85,11 +91,20 @@ function ChangeOver({ known }: { known: Import }) {
             import_id: known.import_id,
             autopay_off_on: typed.maybe('autopay_off_on'),
             note: typed.maybe('note'),
+            lines: known.follows.filter((line) => typed.all('lines').includes(line)),
           })}
           onDone={close}
           more={cancel}
         >
           <Note>{texts.cutOverWhy}</Note>
+          <ChoicesField
+            kind="any"
+            name="lines"
+            label={texts.lines}
+            hint={known.live ? texts.linesHint : texts.firstLinesHint}
+            choices={known.follows.map((line) => [line, texts.business[line]] as const)}
+            chosen={known.follows}
+          />
           <TextField
             name="autopay_off_on"
             type="date"

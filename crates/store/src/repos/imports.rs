@@ -1,6 +1,7 @@
 //! What another system said about a studio, and what became of it here.
 
 use jiff::Timestamp;
+use openmind_core::business::Business;
 use openmind_core::contact::Email;
 use openmind_core::id::{Id, Import, Membership, Pass, Person, StoredFile};
 use openmind_core::import::plan::{Compared, Count, Measure};
@@ -9,7 +10,7 @@ use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::imports::{
     Again, ImportFileRow, ImportRepo, ImportRow, KeptRow, Known, NameRow, Outside, PastVisitRow,
-    ReadRow, StagedRow,
+    ReadRow, StagedRow, Taken,
 };
 use openmind_ports::repos::people::PersonName;
 
@@ -68,6 +69,7 @@ fn staged(row: &dyn Row) -> Result<StagedRow, DbFault> {
         our_id: row.maybe_text("our_id")?,
         made: row.int("made")? == 1,
         applied: maybe_json(row, "applied_json")?,
+        is_ours: row.maybe_int("ours_since")?.is_some(),
     })
 }
 
@@ -86,7 +88,8 @@ fn maybe_as_json<T: serde::Serialize>(value: Option<&T>) -> Result<SqlValue, DbF
     value.map_or(Ok(SqlValue::Null), |value| as_json(value))
 }
 
-/// Both sides of each measure: what the files say, and what is here.
+/// Both sides of each measure: what the files say, and what is here. Without what is ours by now,
+/// because it has gone on by itself.
 const COMPARED: [(Measure, &str); 7] = [
     (
         Measure::People,
@@ -99,17 +102,17 @@ const COMPARED: [(Measure, &str); 7] = [
         Measure::Credit,
         "SELECT coalesce(sum(CAST(json_extract(record_json, '$.amount') AS INTEGER)), 0) AS theirs,
            (SELECT coalesce(sum(amount_cents), 0) FROM credit_moves
-            WHERE reason = 'import' AND merchant_id = (SELECT merchant_id FROM imports
-              WHERE import_id = ?1)) AS ours
+            WHERE move_id IN (SELECT our_id FROM followed)
+              AND merchant_id = (SELECT merchant_id FROM imports WHERE import_id = ?1)) AS ours
          FROM import_rows
-         WHERE import_id = ?1 AND part = 'credit' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ?1 AND part = 'credit' AND ours_since IS NULL AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::GiftCards,
         "SELECT coalesce(sum(CAST(json_extract(record_json, '$.amount') AS INTEGER)), 0) AS theirs,
            coalesce(sum(amount_cents), 0) AS ours
          FROM import_rows LEFT JOIN gift_cards ON gift_card_id = our_id
-         WHERE import_id = ? AND part = 'gift_cards' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND part = 'gift_cards' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::PassVisits,
@@ -119,27 +122,27 @@ const COMPARED: [(Measure, &str); 7] = [
              FROM entitlement_uses WHERE entitlement_id = our_id))), 0) AS ours
          FROM import_rows JOIN imports USING (import_id)
            LEFT JOIN entitlements ON entitlement_id = our_id
-         WHERE import_id = ? AND part = 'passes' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND part = 'passes' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::Memberships,
         "SELECT count(*) AS theirs, count(membership_id) AS ours
          FROM import_rows LEFT JOIN memberships ON membership_id = our_id
-         WHERE import_id = ? AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::NextBills,
         "SELECT coalesce(sum(CAST(json_extract(record_json, '$.price') AS INTEGER)), 0) AS theirs,
            coalesce(sum(json_extract(terms_json, '$.price')), 0) AS ours
          FROM import_rows LEFT JOIN memberships ON membership_id = our_id
-         WHERE import_id = ? AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
+         WHERE import_id = ? AND ours_since IS NULL AND part = 'memberships' AND verdict NOT IN ('over', 'gone')",
     ),
     (
         Measure::Bookings,
         "SELECT count(*) AS theirs, count(booking_id) AS ours
          FROM import_rows LEFT JOIN bookings ON booking_id = our_id
            AND bookings.state IN ('booked', 'waitlisted')
-         WHERE import_id = ? AND part IN ('bookings', 'appointments')
+         WHERE import_id = ? AND ours_since IS NULL AND part IN ('bookings', 'appointments')
            AND verdict NOT IN ('over', 'gone')",
     ),
 ];
@@ -556,14 +559,15 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                  WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                    SELECT outside_id FROM import_rows INDEXED BY import_rows_verdict
                    WHERE import_id = ?1 AND part = ?2
-                     AND verdict IN ('create', 'link', 'update', 'left_out', 'problem') LIMIT ?3)"
+                     AND verdict IN ('create', 'link', 'update', 'left_out', 'problem')
+                     AND ours_since IS NULL LIMIT ?3)"
             }
             (false, Again::All) => {
                 "UPDATE import_rows SET verdict = 'unchecked'
                  WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                    SELECT outside_id FROM import_rows INDEXED BY import_rows_verdict
                    WHERE import_id = ?1 AND part = ?2 AND verdict IN ('create', 'link', 'update',
-                     'left_out', 'problem', 'same', 'over') LIMIT ?3)"
+                     'left_out', 'problem', 'same', 'over') AND ours_since IS NULL LIMIT ?3)"
             }
         };
         let mut about = vec![id.as_str().into(), word(&part)?, i64::from(most).into()];
@@ -591,8 +595,9 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
             "DELETE FROM import_rows WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                SELECT outside_id FROM import_rows INDEXED BY import_rows_round
                WHERE import_id = ?1 AND part = ?2 AND round < ?3 AND our_id IS NULL LIMIT ?4)",
-            // They count as seen in this round, so the next step does not meet them again.
-            "UPDATE import_rows SET verdict = 'gone', round = ?3
+            // They count as seen in this round, so the next step does not meet them again. What is
+            // ours by now stays as it is.
+            "UPDATE import_rows SET verdict = iif(ours_since IS NULL, 'gone', verdict), round = ?3
              WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                SELECT outside_id FROM import_rows INDEXED BY import_rows_round
                WHERE import_id = ?1 AND part = ?2 AND round < ?3 LIMIT ?4)",
@@ -873,12 +878,14 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         self.each(
             &[
                 "DELETE FROM entitlement_uses WHERE booking_id IN (SELECT our_id FROM import_rows
-                   WHERE import_id = ? AND part IN ('bookings', 'appointments'))",
+                   WHERE import_id = ? AND part IN ('bookings', 'appointments')
+                     AND ours_since IS NULL)",
                 "UPDATE entitlements SET
                    uses_granted = nullif(json_extract(applied_json, '$.visits_left'), 'unlimited'),
                    value_cents = coalesce(json_extract(applied_json, '$.value_left'), 0)
                  FROM import_rows AS r
-                 WHERE r.import_id = ? AND r.part = 'passes' AND r.our_id = entitlement_id",
+                 WHERE r.import_id = ? AND r.part = 'passes' AND r.our_id = entitlement_id
+                   AND r.ours_since IS NULL",
             ],
             id.as_str(),
         )
@@ -892,12 +899,12 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
     ) -> Result<Vec<StagedRow>, DbFault> {
         self.0.rows(
             "SELECT part, outside_id, who, record_json, troubles_json, verdict, our_id, made,
-               applied_json, place AS sort
+               applied_json, ours_since, place AS sort
              FROM (SELECT r.*, printf('%015d %s', s.starts_at, b.booking_id) AS place
                FROM import_rows AS r JOIN bookings AS b ON b.booking_id = r.our_id
                  JOIN sessions AS s USING (session_id)
                WHERE r.import_id = ? AND r.part IN ('bookings', 'appointments')
-                 AND b.state = 'booked')
+                 AND b.state = 'booked' AND r.ours_since IS NULL)
              WHERE place > ? ORDER BY place LIMIT ?",
             &[
                 id.as_str().into(),
@@ -917,12 +924,49 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn take_over(&self, id: &Id<Import>, what: &Taken<'_>, now: Timestamp) -> Result<(), DbFault> {
+        let (services, products) = (as_json(&what.services)?, as_json(&what.products)?);
+        let is_rest = i64::from(what.line == Business::Classes);
+        let of_sessions: [SqlValue; 4] = [id.as_str().into(), at(now), services, is_rest.into()];
+        self.0.run(
+            "UPDATE import_rows SET ours_since = ?2
+             WHERE import_id = ?1 AND part = 'sessions' AND ours_since IS NULL AND our_id IN (
+               SELECT session_id FROM sessions
+               WHERE (service_id IN (SELECT value FROM json_each(?3))) <> ?4)",
+            &of_sessions,
+        )?;
+        self.0.run(
+            "UPDATE import_rows SET ours_since = ?2
+             WHERE import_id = ?1 AND part IN ('bookings', 'appointments') AND ours_since IS NULL
+               AND our_id IN (SELECT booking_id FROM bookings JOIN sessions USING (session_id)
+                 WHERE (service_id IN (SELECT value FROM json_each(?3))) <> ?4)",
+            &of_sessions,
+        )?;
+        self.0.run(
+            "UPDATE import_rows SET ours_since = ?2
+             WHERE import_id = ?1 AND part = 'passes' AND ours_since IS NULL AND our_id IN (
+               SELECT entitlement_id FROM entitlements
+               WHERE (product_id IN (SELECT value FROM json_each(?3))) <> ?4)",
+            &[id.as_str().into(), at(now), products, is_rest.into()],
+        )?;
+        if what.line == Business::Classes {
+            self.0.run(
+                "UPDATE import_rows SET ours_since = ?2
+                 WHERE import_id = ?1 AND part IN ('memberships', 'credit', 'gift_cards')
+                   AND ours_since IS NULL AND our_id IS NOT NULL",
+                &[id.as_str().into(), at(now)],
+            )?;
+        }
+        Ok(())
+    }
+
     fn end_past_uses(&self, id: &Id<Import>, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT OR IGNORE INTO earned_uses (use_id, at)
              SELECT use_id, ?2 FROM import_rows JOIN bookings ON booking_id = our_id
                JOIN sessions USING (session_id) JOIN entitlement_uses USING (booking_id)
-             WHERE import_id = ?1 AND part IN ('bookings', 'appointments') AND ends_at <= ?2",
+             WHERE import_id = ?1 AND part IN ('bookings', 'appointments') AND ends_at <= ?2
+               AND ours_since = ?2",
             &[id.as_str().into(), at(now)],
         )?;
         Ok(())

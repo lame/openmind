@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use jiff::civil::Date;
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Import, Merchant, Person, StoredFile, Studio};
 use openmind_core::import::columns::{Columns, Field, Wanted};
 use openmind_core::import::plan::{Compared, Count, ImportState, Layout};
@@ -101,7 +102,8 @@ pub struct DecideImportNames {
     pub names: Vec<DecidedName>,
 }
 
-/// The studio changes over: from now on it runs here. It cannot be undone.
+/// The studio changes over, or some lines of its business: from now on they run here. It cannot be
+/// undone.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CutOver {
@@ -114,6 +116,12 @@ pub struct CutOver {
     #[serde(default)]
     #[schemars(length(max = 1000))]
     pub note: Option<String>,
+    /// Which lines of business change over now. The others go on following the old system, and can
+    /// come later. Without any in the list, the studio goes live with what hangs on no line: emails to
+    /// groups of clients, and things from the shelf. Leave it out for all that still follow.
+    #[serde(default)]
+    #[schemars(length(max = 3))]
+    pub lines: Option<Vec<Business>>,
 }
 
 /// The import of a merchant, if there is one.
@@ -179,6 +187,10 @@ pub struct ImportInfo {
     pub currency: String,
     /// Whether the first bills of the memberships wait for a person.
     pub bills_wait: bool,
+    /// Whether the studio is live, at least with some lines of its business.
+    pub live: bool,
+    /// The lines of business that follow the old system.
+    pub follows: Vec<Business>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

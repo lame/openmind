@@ -42,6 +42,16 @@ CREATE TABLE merchants (
   CHECK ((state IN ('live','paused')) = (live_from_at IS NOT NULL))
 ) STRICT;
 
+-- The lines of a merchant that changes over one line at a time. Without rows, all of it goes with
+-- the state of the merchant.
+CREATE TABLE merchant_lines (
+  merchant_id TEXT NOT NULL REFERENCES merchants,
+  line TEXT NOT NULL CHECK (line IN ('workshops','private_sessions','classes')),
+  live_from_at INTEGER,                     -- since when it runs here. NULL: it follows the old system
+  signed_json TEXT,                         -- SignedOff: what a person signed when it changed over
+  PRIMARY KEY (merchant_id, line)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE studios (
   studio_id TEXT PRIMARY KEY,
   style TEXT NOT NULL CHECK (style IN ('classes','private','both')), -- what the first screens show; never what is possible
@@ -2367,7 +2377,7 @@ CREATE TABLE import_rows (
   round INTEGER NOT NULL,                   -- the last round it was in
   our_id TEXT,
   made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0,1)), -- 1: the import made ours, so undoing removes it
-  applied_json TEXT,                        -- the record as it was last brought over
+  applied_json TEXT, ours_since INTEGER,                        -- the record as it was last brought over
   PRIMARY KEY (import_id, part, outside_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX import_rows_verdict ON import_rows (import_id, part, verdict, sort);
@@ -2377,6 +2387,12 @@ CREATE INDEX import_rows_who ON import_rows (import_id, part, who)
 CREATE INDEX import_rows_ours ON import_rows (our_id) WHERE our_id IS NOT NULL;
 CREATE INDEX import_rows_troubled ON import_rows (import_id, part, outside_id) WHERE troubles_json <> '[]';
 CREATE INDEX import_rows_round ON import_rows (import_id, part, round);
+
+-- What an import made and the old system still keeps, by its id here: it is not in the books, and
+-- pays for nothing. `ours_since` is when the line of a row changed over; no later reading touches it.
+CREATE VIEW followed AS
+SELECT our_id FROM import_rows JOIN imports USING (import_id)
+WHERE our_id IS NOT NULL AND made = 1 AND ours_since IS NULL AND state IN ('open','applied');
 
 -- What the names of the old system stand for. A person decides each.
 CREATE TABLE import_names (

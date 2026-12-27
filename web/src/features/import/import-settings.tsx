@@ -36,7 +36,8 @@ export function ImportSettings() {
               </>
             )}
             <Report known={known} />
-            {known.state === 'moved' ? <FirstBills known={known} /> : <GoOn known={known} />}
+            {known.state !== 'moved' && <GoOn known={known} />}
+            <FirstBills known={known} />
           </>
         )
       }
@@ -90,9 +91,13 @@ function Start() {
 /** Where it stands, and what is going on now. */
 function Standing({ known }: { known: Import }) {
   const texts = useMessages().importPage;
+  const isPartly = known.live && known.state === 'applied';
   return (
     <Section title={`${texts.title}: ${texts.sources[known.source]}`}>
-      <Note>{texts.states[known.state]}</Note>
+      <Note>{texts.states[isPartly ? 'partly' : known.state]}</Note>
+      {isPartly && (
+        <Note>{texts.stillFollow(known.follows.map((line) => texts.business[line]))}</Note>
+      )}
       {known.busy != null && <p role="status">{texts.busy[known.busy]}</p>}
       {known.fault != null && (
         <Alert>{known.fault === 'unreadable_file' ? texts.unreadable : texts.fault}</Alert>

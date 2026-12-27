@@ -34,6 +34,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, Refusal, Stop};
 use crate::card_accounts::takes_cards;
 use crate::deposits::{ask_for, deposit_of};
+use crate::lines;
 use crate::passes;
 use crate::places::kept;
 use crate::run::require;
@@ -56,6 +57,7 @@ pub struct Place {
     pub session: SessionRow,
     pub studio: StudioRow,
     pub rules: StudioRules,
+    /// How the merchant stands for the line of business of this session.
     pub state: MerchantState,
     /// Only a live studio moves people by itself, or lets clients book.
     pub live: Option<LiveMerchant>,
@@ -112,16 +114,21 @@ impl Place {
         let merchant = merchant.ok_or(DbFault::Corrupt {
             column: "merchant_id",
         })?;
+        let line = if merchant.lines.is_empty() {
+            None
+        } else {
+            Some(lines::of_session(&session, repos)?)
+        };
         Ok(Self {
             session,
             studio,
             rules,
             option,
             course,
-            state: merchant.state,
-            live_from: merchant.live_from,
-            books: KeepsBooks::check(merchant.id.clone(), merchant.zone.clone(), merchant.state),
-            live: LiveMerchant::check(merchant.id, merchant.zone, merchant.state),
+            state: merchant.state_of(line),
+            live_from: merchant.live_from(line),
+            books: merchant.keeps_books(line),
+            live: merchant.live(line),
         })
     }
 
@@ -252,6 +259,7 @@ fn facts(
         .get(person)?
         .is_some_and(|row| row.presence == Presence::Active);
     let mut passes: Vec<_> = repos.passes().of(person)?;
+    passes.retain(|pass| !pass.followed);
     if let Some((late, held)) = late_use(place, person, repos)? {
         // It pays for the same session once more, so nobody pays twice for one place. A bill that
         // nobody paid goes away with the visit, and so does its pass. A deposit goes back, and is

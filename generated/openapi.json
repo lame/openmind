@@ -2208,6 +2208,26 @@
         ],
         "type": "object"
       },
+      "Business": {
+        "description": "What changes over together. Emails to groups of clients, and things from the shelf, belong to\nnone: they come with the first of them, or before.",
+        "oneOf": [
+          {
+            "const": "workshops",
+            "description": "Workshops and courses.",
+            "type": "string"
+          },
+          {
+            "const": "private_sessions",
+            "description": "Private sessions, and the passes that are only for them.",
+            "type": "string"
+          },
+          {
+            "const": "classes",
+            "description": "Classes, and what pays for more than one line: passes, memberships, gift cards and credit.",
+            "type": "string"
+          }
+        ]
+      },
       "By": {
         "additionalProperties": false,
         "description": "What stays together in a draw.",
@@ -6494,7 +6514,7 @@
       },
       "CutOver": {
         "additionalProperties": false,
-        "description": "The studio changes over: from now on it runs here. It cannot be undone.",
+        "description": "The studio changes over, or some lines of its business: from now on they run here. It cannot be\nundone.",
         "properties": {
           "autopay_off_on": {
             "default": null,
@@ -6507,6 +6527,18 @@
           "import_id": {
             "pattern": "^imp_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "lines": {
+            "default": null,
+            "description": "Which lines of business change over now. The others go on following the old system, and can\ncome later. Without any in the list, the studio goes live with what hangs on no line: emails to\ngroups of clients, and things from the shelf. Leave it out for all that still follow.",
+            "items": {
+              "$ref": "#/components/schemas/Business"
+            },
+            "maxItems": 3,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "note": {
             "default": null,
@@ -10438,9 +10470,20 @@
             },
             "type": "array"
           },
+          "follows": {
+            "description": "The lines of business that follow the old system.",
+            "items": {
+              "$ref": "#/components/schemas/Business"
+            },
+            "type": "array"
+          },
           "import_id": {
             "pattern": "^imp_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "live": {
+            "description": "Whether the studio is live, at least with some lines of its business.",
+            "type": "boolean"
           },
           "names": {
             "description": "Those of the rows that were read.",
@@ -10475,7 +10518,9 @@
           "counts",
           "compared",
           "currency",
-          "bills_wait"
+          "bills_wait",
+          "live",
+          "follows"
         ],
         "type": "object"
       },
@@ -10634,12 +10679,12 @@
           },
           {
             "const": "applied",
-            "description": "It is, and the old system still runs the studio.",
+            "description": "It is, and the old system still runs the studio, or some lines of its business.",
             "type": "string"
           },
           {
             "const": "moved",
-            "description": "The studio runs on Openmind.",
+            "description": "All of the studio runs on Openmind.",
             "type": "string"
           }
         ]
@@ -22746,6 +22791,11 @@
             "const": "owed",
             "description": "Money is owed for it in the old system, so a person has to look at it.",
             "type": "string"
+          },
+          {
+            "const": "runs_here",
+            "description": "It is new in the old system, but its line of business runs here by now.",
+            "type": "string"
           }
         ]
       },
@@ -31780,7 +31830,7 @@
     },
     "/api/v1/imports/cut-over": {
       "post": {
-        "description": "From now on the studio runs here: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
+        "description": "From now on the studio runs here, or only some lines of its business while the others go on following the old system: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
         "operationId": "cut_over",
         "parameters": [
           {
@@ -31801,6 +31851,7 @@
               "example": {
                 "autopay_off_on": null,
                 "import_id": "imp_00000000010000000000000000",
+                "lines": null,
                 "note": null
               },
               "schema": {
