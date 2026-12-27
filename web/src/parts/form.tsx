@@ -1,15 +1,25 @@
-import { type ComponentProps, createContext, type ReactNode, useContext, useState } from 'react';
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Failure, Schemas } from '../api/client.ts';
 import type { ActPath } from '../api/client.ts';
 import type { Acting } from '../api/hooks.ts';
 import { type Typed, typed } from '../domain/typed.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
 import { explain } from '../i18n/explain.ts';
-import { Choices, FormBody, Input, Select, TextArea } from '../ui/field.tsx';
+import { Choices, FormBody, Input, Select, TextArea, toWrong } from '../ui/field.tsx';
 import { Alert, Button, Row } from '../ui/page.tsx';
 
 /** What the server found wrong, by the name of the field. */
 const Wrong = createContext<ReadonlyMap<string, string>>(new Map());
+/** The names of the fields that may not stay empty. */
+const Needed = createContext<readonly string[]>([]);
 
 export function Failed({ failure }: { failure: Failure | undefined }) {
   const language = useLanguage();
@@ -48,6 +58,7 @@ export function Form({
   acting,
   submit,
   marks = {},
+  needs,
   onSend,
   onTyped,
   more,
@@ -57,6 +68,8 @@ export function Form({
   submit: string;
   /** The fields that stand for one of the server's, where the names differ. */
   marks?: Marks | undefined;
+  /** The names of the fields that may not stay empty, with what is typed now. They get a mark. */
+  needs?: ((typed: Typed) => readonly string[]) | undefined;
   onSend: (typed: Typed) => void;
   /** Someone began to change it. */
   onTyped?: (() => void) | undefined;
@@ -69,13 +82,38 @@ export function Form({
     unread.length > 0
       ? wrongIn(unread.map((field) => ({ field, code: 'wrong_form' })))
       : acting.failure;
-  const wrong = useWrong(failure, marks);
+  const all = useWrong(failure, marks);
+  // What was changed since. Whether it is right now, the next try tells.
+  const [changed, setChanged] = useState<readonly string[]>([]);
+  const wrong = new Map([...all].filter(([name]) => !changed.includes(name)));
+  const isMended = all.size > 0 && wrong.size === 0;
+  const [now, setNow] = useState(() => typed(new FormData()));
+  const place = useRef<HTMLFormElement>(null);
+  const isSent = useRef(false);
+  useEffect(() => {
+    if (isSent.current && !acting.busy && failure !== undefined && place.current !== null) {
+      isSent.current = false;
+      toWrong(place.current);
+    }
+  });
   return (
     <form
+      ref={place}
       noValidate
-      onInput={onTyped}
+      onInput={(event) => {
+        onTyped?.();
+        if (needs !== undefined) {
+          setNow(typed(new FormData(event.currentTarget)));
+        }
+        const name = event.target instanceof Element ? event.target.getAttribute('name') : null;
+        if (name !== null && wrong.has(name)) {
+          setChanged([...changed, name]);
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
+        isSent.current = true;
+        setChanged([]);
         const found = unreadIn(event.currentTarget);
         setUnread(found);
         if (found.length === 0) {
@@ -84,9 +122,11 @@ export function Form({
       }}
     >
       <Wrong value={wrong}>
-        <FormBody>{children}</FormBody>
+        <Needed value={needs?.(now) ?? []}>
+          <FormBody>{children}</FormBody>
+        </Needed>
       </Wrong>
-      <Failed failure={failure} />
+      <Failed failure={isMended ? undefined : failure} />
       <Row>
         <Button busy={acting.busy}>{submit}</Button>
         {more}
@@ -97,15 +137,21 @@ export function Form({
 
 export const useWrongIn = (name: string): string | undefined => useContext(Wrong).get(name);
 
+/** What the form knows about one of its fields. */
+function useStanding({ name, required = false }: { name: string; required?: boolean | undefined }) {
+  const needed = useContext(Needed);
+  return { wrong: useWrongIn(name), required: required || needed.includes(name) };
+}
+
 export const TextField = (facts: ComponentProps<typeof Input>) => (
-  <Input {...facts} wrong={useWrongIn(facts.name)} />
+  <Input {...facts} {...useStanding(facts)} />
 );
 export const LongTextField = (facts: ComponentProps<typeof TextArea>) => (
-  <TextArea {...facts} wrong={useWrongIn(facts.name)} />
+  <TextArea {...facts} {...useStanding(facts)} />
 );
 export const SelectField = (facts: ComponentProps<typeof Select>) => (
-  <Select {...facts} wrong={useWrongIn(facts.name)} />
+  <Select {...facts} {...useStanding(facts)} />
 );
 export const ChoicesField = (facts: ComponentProps<typeof Choices>) => (
-  <Choices {...facts} wrong={useWrongIn(facts.name)} />
+  <Choices {...facts} {...useStanding(facts)} />
 );

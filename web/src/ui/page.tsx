@@ -1,18 +1,49 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import style from './page.module.css';
+import { hasTyped } from './typed-in.ts';
+import { useWords } from './words.ts';
+
+interface Around {
+  /** Whose pages these are, for the title of the window. */
+  readonly name: string;
+  /** Told about each page that comes on the screen. */
+  readonly onPage?: (main: HTMLElement | null) => void;
+}
+
+const AroundPages = createContext<Around>({ name: '' });
+export const AroundPagesProvider = AroundPages.Provider;
 
 export function Page({
   title,
+  part,
   wide = false,
   children,
 }: {
   title?: string;
+  /** Which of its tabs is open, for the title of the window. */
+  part?: string | undefined;
   /** For what has columns. Text is easier to read in a narrow page. */
   wide?: boolean;
   children: ReactNode;
 }) {
+  const { name, onPage } = useContext(AroundPages);
+  const said = [...new Set([part, title, name])].filter(Boolean).join(' · ');
+  useEffect(() => {
+    if (said !== '') {
+      document.title = said;
+    }
+  }, [said]);
   return (
-    <main className={style[wide ? 'wide' : 'page']}>
+    <main id="page" ref={onPage} className={style[wide ? 'wide' : 'page']}>
       {title !== undefined && <h1 className={style['title']}>{title}</h1>}
       {children}
     </main>
@@ -93,7 +124,11 @@ export function Row({ children }: { children: ReactNode }) {
 }
 
 export function List({ children }: { children: ReactNode }) {
-  return <ul className={style['list']}>{children}</ul>;
+  return (
+    <ul role="list" className={style['list']}>
+      {children}
+    </ul>
+  );
 }
 
 /** What something is, and what can be done with it. */
@@ -133,6 +168,26 @@ export function Alert({ children }: { children: ReactNode }) {
   );
 }
 
+/** Asked once, before what someone typed is gone. */
+function Losing({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const words = useWords();
+  const place = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    place.current?.querySelector('button')?.focus();
+  }, []);
+  return (
+    <div ref={place} className={style['losing']}>
+      <Alert>{words.typed}</Alert>
+      <Row>
+        <Button onPress={onStay}>{words.keepOn}</Button>
+        <Button quiet onPress={onLeave}>
+          {words.closeAnyway}
+        </Button>
+      </Row>
+    </div>
+  );
+}
+
 /** Open for as long as it is on the screen. */
 export function Dialog({
   title,
@@ -145,10 +200,18 @@ export function Dialog({
 }) {
   const place = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Where the person was when they pressed Escape over something that is not saved.
+  const [losing, setLosing] = useState<Element | null>(null);
+  // Before the browser takes it off the screen. Later, it could not give the focus back.
+  const isLeaving = useRef(false);
+  useLayoutEffect(() => {
     const dialog = place.current;
+    isLeaving.current = false;
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      isLeaving.current = true;
+      dialog?.close();
+    };
   }, []);
   return (
     <dialog
@@ -156,12 +219,21 @@ export function Dialog({
       className={style['dialog']}
       aria-labelledby={id}
       onCancel={(event) => {
+        // A field for files says this too, when nobody chose one.
+        if (event.target !== event.currentTarget) {
+          return;
+        }
         event.preventDefault();
-        onClose();
+        if (losing === null && hasTyped(event.currentTarget)) {
+          setLosing(document.activeElement);
+        } else {
+          setLosing(null);
+          onClose();
+        }
       }}
       onClose={(event) => {
         // Browsers close it without asking when Escape is pressed often enough.
-        if (place.current === null || event.currentTarget.open) {
+        if (isLeaving.current || place.current === null || event.currentTarget.open) {
           return;
         }
         onClose();
@@ -173,6 +245,20 @@ export function Dialog({
       }}
     >
       <h2 id={id}>{title}</h2>
+      {losing !== null && (
+        <Losing
+          onStay={() => {
+            setLosing(null);
+            if (losing instanceof HTMLElement) {
+              losing.focus();
+            }
+          }}
+          onLeave={() => {
+            setLosing(null);
+            onClose();
+          }}
+        />
+      )}
       {children}
     </dialog>
   );

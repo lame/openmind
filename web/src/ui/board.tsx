@@ -40,7 +40,7 @@ export function Board({ rows, ...facts }: Facts & { rows: Heads }) {
     <div className={style['around']}>
       {rows.map(([row, name]) => (
         <section key={row} className={style['row']} aria-label={name}>
-          {rows.length > 1 && <h3>{name}</h3>}
+          {rows.length > 1 && <h2>{name}</h2>}
           <div className={style['columns']}>
             {facts.columns.map(([column, head]) => (
               <Column key={column} {...facts} row={row} column={column} head={head} />
@@ -92,10 +92,10 @@ function Column({
           drop(event, null);
         }}
       >
-        <h4>
+        <h3>
           {head} · {own.length}
-        </h4>
-        <ul>
+        </h3>
+        <ul role="list">
           {own.map((card) => (
             <li key={card.id}>
               <button
