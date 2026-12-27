@@ -7,6 +7,7 @@ import {
   type Clause,
   type Flag,
   type Gradual,
+  inUnit,
   isOther,
   progressOf,
   type Serve,
@@ -14,6 +15,7 @@ import {
 } from './values.ts';
 
 type Texts = Messages['flagsPage'];
+const UNIT_CODES = { minutes: 'minute', hours: 'hour', days: 'day' } as const;
 
 /** What staff call a variation. */
 export const nameOf = ({ variations }: Pick<Flag, 'variations'>, key: string): string =>
@@ -38,8 +40,11 @@ export function clauseText(clause: Clause, texts: Texts): string {
   return not ? texts.notSo(text) : text;
 }
 
-/** Everything about a setting in words, at this moment. */
-export function useWords(flag: Pick<Flag, 'variations'>) {
+/**
+ * Everything about a setting in words. A gradual change says how far it is `now`. One that is not
+ * what is set here says its `steps`: how far it would be means nothing.
+ */
+export function useWords(flag: Pick<Flag, 'variations'>, says: 'now' | 'steps' = 'now') {
   const texts = useMessages().flagsPage;
   const language = useLanguage();
   const { now } = usePlatform();
@@ -49,7 +54,19 @@ export function useWords(flag: Pick<Flag, 'variations'>) {
     );
   const moment = (at: string): string => momentText(at, language);
   const name = (key: string): string => nameOf(flag, key);
+  const stepsText = ({ from, to, steps, held_at }: Gradual): string => {
+    const each = steps.map(({ share_bps, minutes }) => {
+      const [long, unit] = inUnit(minutes);
+      const style = { style: 'unit', unit: UNIT_CODES[unit], unitDisplay: 'long' } as const;
+      return texts.stepFor(percent(share_bps), new Intl.NumberFormat(language, style).format(long));
+    });
+    const held = typeof held_at === 'string' ? ` ${texts.stoodAt(moment(held_at))}` : '';
+    return `${texts.stepsFrom(name(from), name(to), each.join(', '))}${held}`;
+  };
   const gradualText = (serve: Gradual): string => {
+    if (says === 'steps') {
+      return stepsText(serve);
+    }
     const { share, state, endsAt } = progressOf(serve, now());
     const has = texts.has(percent(share), name(serve.to), name(serve.from));
     const next = {

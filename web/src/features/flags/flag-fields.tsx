@@ -6,7 +6,7 @@ import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/f
 import { Input, Select, TextArea } from '../../ui/field.tsx';
 import { Alert, Note } from '../../ui/page.tsx';
 import { Repeated } from './repeated.tsx';
-import { type Flag, valueText } from './values.ts';
+import { fieldText, type Flag } from './values.ts';
 
 const MOST = 20;
 export const PURPOSES = [
@@ -81,7 +81,7 @@ function OneVariation({
 }) {
   const texts = useMessages().flagsPage;
   const { yes, no } = useMessages().proposalsPage;
-  const value = variation && valueText(variation.value);
+  const value = variation && fieldText(kind, variation.value);
   const facts = { name: 'variations.value', label: texts.proposed.fields.value, value };
   return (
     <>
@@ -102,7 +102,8 @@ function OneVariation({
         />
       )}
       {kind === 'data' && <TextArea {...facts} hint={texts.dataHint} />}
-      {(kind === 'text' || kind === 'number') && <Input {...facts} />}
+      {kind === 'text' && <TextArea {...facts} />}
+      {kind === 'number' && <Input {...facts} />}
     </>
   );
 }

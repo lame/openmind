@@ -10,7 +10,7 @@ import {
   members,
   setting,
 } from '../../testing/harbour-flags.ts';
-import { open, press, pressLast, type } from '../../testing/screen.tsx';
+import { open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -293,4 +293,96 @@ it('offers no change to whoever may not make one', async () => {
   for (const name of [/^Change/, /^Turn it/, /^Go back/, /^Add a rule/, /^Make a/]) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
+});
+
+const held = { ...gradual, held_at: '2027-01-05T03:00:00Z' };
+
+it('leaves a change that stands still where it is when its rule gets another name', async () => {
+  const sent = show(having({ rules: [{ ...members, serve: held }] }));
+  await press('Change: Members first');
+  expect(await screen.findByText(/^It stands still\. If it begins as before/)).toBeTruthy();
+  await type('Name of the rule', 'Regulars');
+  await press('Save');
+  expect(await last(sent, SET)).toMatchObject({
+    steps: [{ rule: { name: 'Regulars', serve: held } }],
+  });
+});
+
+it('says of an earlier setting which steps it had, not who would have it today', async () => {
+  const long_ago = { ...held, starts_at: '2026-11-01T02:00:00Z' };
+  const change = {
+    version: 3,
+    setting: { ...setting, otherwise: long_ago },
+    note: '',
+    changed_by: null,
+    changed_by_name: null,
+    changed_at: '2026-11-01T02:00:00Z',
+  };
+  show(heading, { '/api/v1/flags/history': { items: [change] } });
+  fireEvent.click(await screen.findByText('Show the changes'));
+  fireEvent.click(await screen.findByText('What it was then'));
+  const steps =
+    /^From As it is to Breathe: 10% for 1 day, 50% for 3 days, then everyone\. It stood/;
+  expect(await screen.findByText(steps)).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: /^Set this again/ }));
+  expect(await screen.findByText(/now begins anew, with its first step/)).toBeTruthy();
+});
+
+it('says why nobody alone can replace the setting of a flag that needs two people', async () => {
+  show({ ...heading, two_people: true, test: heading.live });
+  await press('Copy from the test environment');
+  expect(await screen.findByText(/^This flag needs two people/)).toBeTruthy();
+});
+
+it.each([
+  ['text', ' Move\n with us '],
+  ['data', '5'],
+  ['data', 'abc'],
+  ['number', 5],
+] as const)('keeps the value of a %s when only the name changes: %j', async (value_kind, value) => {
+  const variations = heading.variations.map((one) => ({ ...one, value }));
+  const change = '/api/v1/flags/change';
+  const sent = show({ ...heading, value_kind, variations }, { [change]: {} });
+  await press('Change: New heading');
+  fireEvent.change((await screen.findAllByLabelText('Name'))[0] ?? document.body, {
+    target: { value: 'Heading' },
+  });
+  await press('Save');
+  expect(await last(sent, change)).toMatchObject({ name: 'Heading', variations });
+});
+
+it('shows where a wrong share for everyone else is', async () => {
+  show(heading, { [SET]: refused('wrong_fields', [{ field: 'otherwise', code: 'wrong_form' }]) });
+  await press('Change: Everyone else');
+  await type('They get', 'split');
+  await press('Save');
+  expect(await screen.findByText(/^Please check what they get/)).toBeTruthy();
+});
+
+it('lets a marketer cancel what is planned for the test environment', async () => {
+  const plan: Schemas['FlagPlanInfo'] = {
+    flag_plan_id: 'fpl_1',
+    key: 'new-heading',
+    environment: 'test',
+    steps: [{ type: 'turn_on' }],
+    note: '',
+    state: 'planned',
+    at: '2027-01-06T13:00:00Z',
+    made_by: 'per_2',
+    made_by_name: 'Bo Lind',
+    made_at: '2027-01-05T13:00:00Z',
+    decided_by_name: null,
+    ended_at: null,
+  };
+  const cancel = '/api/v1/flags/plans/cancel';
+  const answers = { '/api/v1/flags/plans': { items: [plan] }, [cancel]: {} };
+  const sent = show(heading, answers, ['marketing.edit']);
+  await type('Where', 'test');
+  await press('Cancel the change');
+  expect(await last(sent, cancel)).toEqual({ flag_plan_id: 'fpl_1' });
+});
+
+it('can set an archived flag, so that it fits again', async () => {
+  show({ ...heading, state: 'archived' });
+  expect(await screen.findByRole('button', { name: 'Change: Everyone else' })).toBeTruthy();
 });

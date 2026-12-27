@@ -96,7 +96,10 @@ export function StepsForm({
   const messages = useMessages();
   const texts = messages.flagsPage;
   const { now, timeZone } = usePlatform();
-  const ways = waysOf(place, useMe(), isOff).filter((way) => !isWhole || way === 'now');
+  const me = useMe();
+  // Then it is the flag that needs a second person.
+  const isAlone = can(me, 'marketing.approve');
+  const ways = waysOf(place, me, isOff).filter((way) => !isWhole || way === 'now');
   const [way, setWay] = useState<string>();
   const picked = ways.find((one) => one === way) ?? ways[0];
   // As it was when the form opened, so nobody undoes what they did not see.
@@ -108,7 +111,7 @@ export function StepsForm({
   if (picked === undefined) {
     return (
       <>
-        <p>{texts.onlyApprover}</p>
+        <p>{isAlone ? texts.notInSteps : texts.onlyApprover}</p>
         {cancel}
       </>
     );
@@ -117,7 +120,7 @@ export function StepsForm({
     <Form
       acting={wrong.length > 0 ? { busy: false, failure } : acting}
       submit={submit ?? messages.save}
-      marks={{ at: ['day', 'time'] }}
+      marks={{ at: ['day', 'time'], chosen: ['key'] }}
       onSend={(typed) => {
         const needed = picked === 'at' ? ['day', 'time'] : [];
         const found = needed.filter((name) => typed.text(name) === '');

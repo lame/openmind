@@ -12,7 +12,7 @@ type Plan = Schemas['FlagPlanInfo'];
 
 /** One step in words, such as "Add a rule: members, On". */
 function useStepText(flag: Flag): (step: FlagStep) => string {
-  const { texts, name, serveText } = useWords(flag);
+  const { texts, name, serveText } = useWords(flag, 'steps');
   const about = (step: FlagStep): string => {
     if ('variation' in step) {
       return name(step.variation);
@@ -94,7 +94,9 @@ function PlanActions({ plan, flag }: { plan: Plan; flag: Flag }) {
   const me = useMe();
   const { flag_plan_id } = plan;
   const mayCancel =
-    can(me, 'marketing.approve') || (plan.state === 'asked' && plan.made_by === me?.person_id);
+    can(me, 'marketing.approve') ||
+    (plan.environment === 'test' && can(me, 'marketing.edit')) ||
+    (plan.state === 'asked' && plan.made_by === me?.person_id);
   return (
     <>
       {mayApprove(me, plan, flag) && (

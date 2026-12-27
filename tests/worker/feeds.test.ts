@@ -65,7 +65,7 @@ it("shows posts on the studio's own site, and asks us only now and then", async 
 
 it.each([
   ['v1.js', 'openmind-feed'],
-  ['flags-v1.js', 'openFlags'],
+  ['flags-v1.js', 'as openFlags'],
 ])('gives other sites %s, in one piece', async (name, has) => {
   const script = await server.fetch(`/embed/${name}`);
   expect(script.headers.get('Access-Control-Allow-Origin')).toBe('*');

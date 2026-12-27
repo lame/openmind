@@ -27,7 +27,7 @@ export function History({ place }: { place: Place }) {
 function Changes({ place }: { place: Place }) {
   const { flag, environment } = place;
   const { texts, moment } = useWords(flag);
-  const mayChange = can(useMe(), 'marketing.edit') && flag.state !== 'archived';
+  const mayChange = can(useMe(), 'marketing.edit');
   const [before, setBefore] = useState<number>();
   const reading = useRead('/api/v1/flags/history', {
     key: flag.key,
@@ -59,7 +59,8 @@ function Changes({ place }: { place: Place }) {
                           close={close}
                           cancel={cancel}
                         >
-                          <SettingWords flag={flag} setting={setting} />
+                          <SettingWords flag={flag} setting={setting} says="steps" />
+                          <Note>{texts.beginsAnew}</Note>
                         </StepsForm>
                       )}
                     </OpenForm>
@@ -69,7 +70,7 @@ function Changes({ place }: { place: Place }) {
                 <strong>{moment(changed_at)}</strong>
                 <Note>{[changed_by_name ?? texts.byItself, note].filter(Boolean).join(' · ')}</Note>
                 <Opens title={texts.whatItWas}>
-                  {() => <SettingWords flag={flag} setting={setting} />}
+                  {() => <SettingWords flag={flag} setting={setting} says="steps" />}
                 </Opens>
               </Item>
             ))}

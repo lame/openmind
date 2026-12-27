@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMessages } from '../../i18n/context.ts';
 import { Page, Tabs } from '../../ui/page.tsx';
@@ -17,6 +17,9 @@ const PARTS = [
   { to: '/marketing/flags', name: 'flags' },
 ] as const;
 
+/** They belong to the flags, and have addresses of their own. */
+const OF_FLAGS = ['/marketing/segments', '/marketing/metrics'];
+
 /** What the parts of the hub have around them. */
 export function MarketingPage({ children }: { children?: ReactNode }) {
   const { marketingPage, emailsPage, feedsPage, codesPage, referralsPage, testsPage, flagsPage } =
@@ -30,6 +33,8 @@ export function MarketingPage({ children }: { children?: ReactNode }) {
     tests: testsPage.title,
     flags: flagsPage.title,
   };
+  const { pathname } = useLocation();
+  const isOfFlags = OF_FLAGS.some((path) => pathname.startsWith(path));
   return (
     <Page title={texts.title} wide>
       <Tabs label={texts.title}>
@@ -38,6 +43,7 @@ export function MarketingPage({ children }: { children?: ReactNode }) {
             key={to}
             to={to}
             activeOptions={{ exact: to === '/marketing', includeSearch: false }}
+            {...(name === 'flags' && isOfFlags && { 'aria-current': 'page' })}
           >
             {texts[name]}
           </Link>

@@ -222,3 +222,56 @@ it('does not take a slow answer about whom it asked for before', async () => {
   await settled();
   expect(flags.value('heading', '')).toBe('second');
 });
+
+it('keeps what it was not told anew, and says again what a visitor who signed in still sees', async () => {
+  const site = page(() => answer(given('Breathe', 'fte_1')));
+  const session = { token: '' };
+  const who = { visitor: { country: 'US' } };
+  const flags = site.open({ who, token: () => session.token });
+  await flags.ready;
+  flags.shown('heading');
+  session.token = 'made-up';
+  await flags.change({});
+  await settled();
+  const seen = { flag_test_id: 'fte_1', variation: 'new', visitor: 'v1', who };
+  expect(site.told('seen')).toEqual([seen, seen]);
+  expect(site.sent.at(-1)?.heads.get('Authorization')).toBe('Bearer made-up');
+  await flags.change({ visitor: undefined });
+  const last = site.sent.findLast(({ url }) => url.pathname.endsWith('evaluate'))?.url.searchParams;
+  expect([last?.has('visitor'), last?.has('who')]).toEqual([false, true]);
+});
+
+it('keeps an answer for each question, and not for whoever comes after a member', async () => {
+  const site = page(({ url }) =>
+    answer({ flags: { [url.searchParams.get('flags') ?? '']: { variation: 'new', value: 'x' } } }),
+  );
+  await site.open({ flags: ['heading'], token: () => 'made-up' }).ready;
+  await site.open({ flags: ['menu'] }).ready;
+  site.state.answer = () => new Promise(() => undefined);
+  expect(site.open({ flags: ['menu'] }).value('menu', '')).toBe('x');
+  expect(site.open({ flags: ['heading'], token: () => 'made-up' }).value('heading', '')).toBe('x');
+  expect(site.open({ flags: ['heading'] }).value('heading', '')).toBe('');
+});
+
+it('goes on without a sign-in when the site can not say who signed in', async () => {
+  const site = page(() => answer(given('Breathe', 'fte_1')));
+  const flags = site.open({
+    token: () => {
+      throw new Error('no session');
+    },
+  });
+  await flags.ready;
+  flags.shown('heading');
+  flags.track('trial-form-sent');
+  await settled();
+  expect(site.told('track')).toHaveLength(1);
+});
+
+it('asks nothing any more once it is closed', async () => {
+  const site = page(() => answer(given('Breathe')));
+  const flags = site.open();
+  await flags.ready;
+  flags.close();
+  await flags.change({ visitor: 'v2' });
+  expect(site.sent).toHaveLength(1);
+});

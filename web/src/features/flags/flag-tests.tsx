@@ -8,7 +8,7 @@ import { SelectField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Badge, Item, List, Note, Section } from '../../ui/page.tsx';
 import type { Place } from './steps-form.tsx';
-import { given, MARKS, PlanFields, readPlan, useMetrics } from './test-plan.tsx';
+import { given, MARKS, misfitsInPlan, PlanFields, readPlan, useMetrics } from './test-plan.tsx';
 import { TestResults } from './test-results.tsx';
 import type { Flag, Serve } from './values.ts';
 import { nameOf, useWords } from './words.ts';
@@ -122,6 +122,7 @@ function MakeTest({ place, tested, close, cancel }: Opened & { tested: readonly 
       path="/api/v1/flags/tests/create"
       marks={MARKS}
       wholes={['days', 'visitors']}
+      misfits={misfitsInPlan}
       read={(typed) => ({
         key: flag.key,
         environment,
@@ -200,6 +201,7 @@ function ChangeTest({ test, place }: { test: Test; place: Place }) {
           version={test.version}
           marks={MARKS}
           wholes={['days', 'visitors']}
+          misfits={misfitsInPlan}
           read={(typed, version) => ({
             flag_test_id: test.flag_test_id,
             plan: readPlan(typed),

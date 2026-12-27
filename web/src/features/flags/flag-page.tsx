@@ -129,7 +129,7 @@ function ChangeFlag({ flag, close, cancel }: Changing) {
         name: typed.text('name'),
         description: typed.text('description'),
         purpose: purposeOf(typed),
-        variations: readVariations(typed, flag.value_kind),
+        variations: readVariations(typed, flag.value_kind, flag.variations),
         tags: tagsOf(typed),
         keeper_id: flag.keeper_id ?? null,
         two_people: flag.two_people && !mayEnd ? null : typed.isOn('two_people'),

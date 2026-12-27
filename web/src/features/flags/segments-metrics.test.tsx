@@ -126,3 +126,26 @@ it('puts a metric of several steps in words', async () => {
     await screen.findByText(/class-seen, then class-booked · More is better · within 1 hour$/),
   ).toBeTruthy();
 });
+
+it('does not take a part of more than everyone, nor a rule without a question', async () => {
+  const sent = showSegments({ [`${SEGMENTS}/save`]: {} });
+  const link = await screen.findByRole('link', { name: 'Flags' });
+  expect(link.getAttribute('aria-current')).toBe('page');
+  await press('Add a rule: Gold members');
+  await screen.findByRole('group', { name: 'Question 1' });
+  expect(screen.queryByRole('button', { name: 'Remove: Question 1' })).toBeNull();
+  await press('Add a question');
+  await press('Remove: Question 2');
+  expect(document.activeElement?.contains(screen.getByRole('group', { name: 'Question 1' }))).toBe(
+    true,
+  );
+  expect(document.activeElement).not.toBe(document.body);
+  const before = sent.length;
+  await type('Only this part of them, in percent', '150');
+  await press('Save');
+  const share = screen.getByLabelText('Only this part of them, in percent');
+  await waitFor(() => {
+    expect(share.getAttribute('aria-invalid')).toBe('true');
+  });
+  expect(sent).toHaveLength(before);
+});

@@ -1,7 +1,7 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { parted } from '../../domain/find.ts';
-import { toBps } from '../../domain/percent.ts';
+import { isPercent, toBps } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ChoicesField, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
@@ -66,6 +66,10 @@ export function readPlan(typed: Typed): Plan {
     when_worse: WORSE.find((one) => one === worse) ?? null,
   };
 }
+
+/** What the server would only see as 0. */
+export const misfitsInPlan = (typed: Typed): string[] =>
+  isPercent(typed.text('sure_at')) ? [] : ['sure_at'];
 
 /** Where the server means a field that has another name here. */
 export const MARKS = {

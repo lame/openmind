@@ -61,8 +61,7 @@ export const flagsPage = both(
     waits: (from: string, to: string, moment: string) =>
       `${from}. The change to ${to} begins at ${moment}.`,
     everyone: (to: string) => `Everyone has ${to}.`,
-    clausesMean:
-      'All questions must be true. Someone of whom it is not known never fits. Without a question, the rule fits everyone.',
+    clausesMean: 'All questions must be true. Someone of whom it is not known never fits.',
     question: (number: number) => `Question ${number}`,
     addQuestion: 'Add a question',
     kind: 'About what',
@@ -78,7 +77,7 @@ export const flagsPage = both(
     wrongClauses:
       'Please check the questions. Each needs something to ask and at least one value that fits.',
     wrongServe:
-      'Please check what they get. Shares make 100 percent together, and each step has more than the one before.',
+      'Please check what they get. Shares make 100 percent together, and each step has more than the one before. A gradual change goes from one variation to another one.',
     sharesMean: 'In percent, together 100. 0 leaves one out.',
     shareOf: (name: string) => `Part for ${name}`,
     from: 'From',
@@ -86,6 +85,15 @@ export const flagsPage = both(
     begins: 'Begins',
     beginsNow: 'When this change is made',
     beginsAsBefore: 'As before',
+    staysHeld:
+      'It stands still. If it begins as before, it still does after this change, until someone presses “Go on”.',
+    beginsAnew: 'A gradual change that does not run here now begins anew, with its first step.',
+    byTheClock:
+      'A gradual change goes by the clock, also while the flag is off. The page shows how far it is.',
+    stepFor: (share: string, long: string) => `${share} for ${long}`,
+    stepsFrom: (from: string, to: string, steps: string) =>
+      `From ${from} to ${to}: ${steps}, then everyone.`,
+    stoodAt: (moment: string) => `It stood still from ${moment}.`,
     howFast: 'How fast',
     plans: {
       usual: 'As usual: 10% for a day, 50% for three days',
@@ -118,6 +126,8 @@ export const flagsPage = both(
     note: 'Why',
     noteHint: 'It stays in the history.',
     onlyApprover: 'Whoever approves marketing can do this.',
+    notInSteps:
+      'This flag needs two people, and nobody can replace its whole setting alone. Ask for the single changes instead.',
     turnsOff: (name: string) => `Everyone gets “${name}” at once.`,
     turnsOn: (says: string) => `From then on the rules decide. Everyone else: ${says}`,
     moveUp: 'Move up',
@@ -135,6 +145,8 @@ export const flagsPage = both(
       'Each of these flags must be on and give this variation. Otherwise this flag is as if it were off.',
     oneNeed: (number: number) => `Flag ${number}`,
     addNeed: 'Add a flag',
+    wrongNeeds:
+      'Please check the flags. Each must exist, have this variation, and not need this flag itself.',
     drawsAgain: 'Many visitors get another variation than before. It ends the tests here.',
     copyFrom: { live: 'Copy from the live site', test: 'Copy from the test environment' },
     copies: 'It replaces the whole setting here.',
@@ -513,7 +525,7 @@ export const flagsPage = both(
       `${from}. El cambio a ${to} empieza: ${moment}.`,
     everyone: (to: string) => `Todos tienen ${to}.`,
     clausesMean:
-      'Todas las preguntas tienen que ser ciertas. Si algo no se sabe de una persona, no la cumple. Sin preguntas, la regla es para todos.',
+      'Todas las preguntas tienen que ser ciertas. Si algo no se sabe de una persona, no la cumple.',
     question: (number: number) => `Pregunta ${number}`,
     addQuestion: 'Agregar una pregunta',
     kind: 'Sobre qué',
@@ -529,7 +541,7 @@ export const flagsPage = both(
     wrongClauses:
       'Revisa las preguntas. Cada una necesita algo que preguntar y al menos un valor adecuado.',
     wrongServe:
-      'Revisa lo que reciben. Las partes suman 100 por ciento, y cada paso tiene más que el anterior.',
+      'Revisa lo que reciben. Las partes suman 100 por ciento, y cada paso tiene más que el anterior. Un cambio gradual va de una variación a otra distinta.',
     sharesMean: 'En por ciento, juntas 100. Con 0 queda fuera.',
     shareOf: (name: string) => `Parte para ${name}`,
     from: 'De',
@@ -537,6 +549,16 @@ export const flagsPage = both(
     begins: 'Empieza',
     beginsNow: 'Cuando se haga este cambio',
     beginsAsBefore: 'Como antes',
+    staysHeld:
+      'Está detenido. Si empieza como antes, sigue detenido después de este cambio, hasta que alguien pulse “Seguir”.',
+    beginsAnew:
+      'Un cambio gradual que ahora no está en marcha aquí empieza de nuevo, con su primer paso.',
+    byTheClock:
+      'Un cambio gradual avanza con el reloj, también con el interruptor apagado. La página muestra por dónde va.',
+    stepFor: (share: string, long: string) => `${share} durante ${long}`,
+    stepsFrom: (from: string, to: string, steps: string) =>
+      `De ${from} a ${to}: ${steps}, y después todos.`,
+    stoodAt: (moment: string) => `Se detuvo: ${moment}.`,
     howFast: 'Con qué rapidez',
     plans: {
       usual: 'Lo normal: 10% durante un día, 50% durante tres días',
@@ -570,6 +592,8 @@ export const flagsPage = both(
     note: 'Por qué',
     noteHint: 'Queda en el historial.',
     onlyApprover: 'Quien aprueba el marketing puede hacer esto.',
+    notInSteps:
+      'Este interruptor necesita dos personas, y nadie puede reemplazar toda su configuración por su cuenta. Pide los cambios uno por uno.',
     turnsOff: (name: string) => `Todos reciben “${name}” al instante.`,
     turnsOn: (says: string) => `A partir de entonces deciden las reglas. Todos los demás: ${says}`,
     moveUp: 'Subir',
@@ -587,6 +611,8 @@ export const flagsPage = both(
       'Cada uno de estos interruptores tiene que estar encendido y dar esta variación. Si no, este actúa como apagado.',
     oneNeed: (number: number) => `Interruptor ${number}`,
     addNeed: 'Agregar un interruptor',
+    wrongNeeds:
+      'Revisa los interruptores. Cada uno tiene que existir, tener esta variación y no necesitar a este.',
     drawsAgain: 'Muchos visitantes reciben otra variación que antes. Termina las pruebas de aquí.',
     copyFrom: { live: 'Copiar del sitio publicado', test: 'Copiar del entorno de prueba' },
     copies: 'Reemplaza toda la configuración de aquí.',

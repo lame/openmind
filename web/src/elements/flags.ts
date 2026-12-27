@@ -52,7 +52,7 @@ export interface Flags {
   track: (event: string, amount?: number) => void;
   /** Calls back when a flag gives something else than before. Answers how to stop that. */
   onChange: (call: () => void) => () => void;
-  /** Someone signed in or out, or more is known of them. */
+  /** Someone signed in or out, or more is known of them. What is not named here stays as it was. */
   change: (asking: Pick<Asking, 'visitor' | 'who'>) => Promise<void>;
   /** Stops asking. */
   close: () => void;
@@ -65,6 +65,8 @@ const EVERY = 300;
 const LEAST_EVERY = 30;
 /** What is kept for the next page is as old as this at most. */
 const KEPT_FOR = 86_400_000;
+/** Pages of one site can ask for different flags. */
+const MOST_KEPT = 5;
 
 type Values = Readonly<Record<string, FlagValue>>;
 
@@ -111,8 +113,13 @@ class Client implements Flags {
   readonly #listeners = new Set<() => void>();
   /** By flag and variation, since it was last said. */
   #counts: Record<string, Record<string, number>> = {};
+  /** The variation of each flag that was last on the screen. */
+  readonly #onScreen = new Map<string, string>();
   /** What was said to be seen, and whether that has arrived. */
   readonly #seen = new Map<string, Promise<void>>();
+  /** Counts how often it was told more about the visitor. */
+  #changes = 0;
+  #isClosed = false;
   readonly #ends: (() => void)[] = [];
 
   constructor(asking: Asking, around: Around) {
@@ -152,11 +159,17 @@ class Client implements Flags {
     if (given === undefined) {
       return;
     }
-    const { variation, flag_test_id } = given;
+    const { variation } = given;
     const counts = (this.#counts[flag] ??= {});
     counts[variation] = (counts[variation] ?? 0) + 1;
+    this.#onScreen.set(flag, variation);
+    this.#saySeen(given);
+  }
+
+  /** Once, and again after someone signed in: only then what they buy and book counts too. */
+  #saySeen({ variation, flag_test_id }: FlagValue): void {
     const { visitor, who } = this.#asking;
-    const key = JSON.stringify([flag_test_id, variation, visitor]);
+    const key = JSON.stringify([this.#changes, flag_test_id, variation, visitor]);
     if (typeof flag_test_id === 'string' && !this.#seen.has(key)) {
       const seen = { flag_test_id, variation, visitor: visitor ?? null, who: who ?? null };
       this.#seen.set(key, this.#tell('seen', seen));
@@ -178,8 +191,12 @@ class Client implements Flags {
     };
   }
 
-  change({ visitor, who }: Pick<Asking, 'visitor' | 'who'>): Promise<void> {
-    this.#asking = { ...this.#asking, visitor, who };
+  change(asking: Pick<Asking, 'visitor' | 'who'>): Promise<void> {
+    if (this.#isClosed) {
+      return Promise.resolve();
+    }
+    this.#asking = { ...this.#asking, ...asking };
+    this.#changes += 1;
     return this.#atMost(this.#ask());
   }
 
@@ -190,6 +207,7 @@ class Client implements Flags {
     }
     this.#listeners.clear();
     this.#asked += 1;
+    this.#isClosed = true;
   }
 
   #query(): string {
@@ -207,13 +225,33 @@ class Client implements Flags {
     return query.toString();
   }
 
+  /** What someone got who was signed in is not for whoever comes after them. */
+  #question(): string {
+    return `${this.#token() === undefined ? '' : 'signed-in&'}${this.#query()}`;
+  }
+
+  /** The answers to earlier questions that are not too old. */
+  #allKept(): readonly (readonly [question: string, answer: unknown])[] {
+    const all = parsed(this.#around.kept.take());
+    const now = this.#around.now();
+    return Object.entries(isRecord(all) ? all : {}).filter(([, one]) => {
+      const age = isRecord(one) && typeof one['at'] === 'number' ? now - one['at'] : -1;
+      return age >= 0 && age < KEPT_FOR;
+    });
+  }
+
   #kept(): Values | undefined {
-    const kept = this.#asking.visitor === undefined ? undefined : parsed(this.#around.kept.take());
-    if (!isRecord(kept) || kept['asked'] !== this.#query() || typeof kept['at'] !== 'number') {
+    if (this.#asking.visitor === undefined) {
       return undefined;
     }
-    const age = this.#around.now() - kept['at'];
-    return age >= 0 && age < KEPT_FOR ? readValues(kept) : undefined;
+    const question = this.#question();
+    return readValues(this.#allKept().find(([one]) => one === question)?.[1]);
+  }
+
+  #keep(question: string, flags: Values): void {
+    const others = this.#allKept().filter(([one]) => one !== question);
+    const all = [...others, [question, { at: this.#around.now(), flags }] as const];
+    this.#around.kept.put(JSON.stringify(Object.fromEntries(all.slice(-MOST_KEPT))));
   }
 
   #atMost(answer: Promise<void>): Promise<void> {
@@ -226,9 +264,19 @@ class Client implements Flags {
     });
   }
 
+  /** It is the site's own code, so it can fail. */
+  #token(): string | undefined {
+    try {
+      const token = this.#asking.token?.();
+      return typeof token === 'string' && token !== '' ? token : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   #heads(): Record<string, string> {
-    const token = this.#asking.token?.();
-    return typeof token === 'string' && token !== '' ? { Authorization: `Bearer ${token}` } : {};
+    const token = this.#token();
+    return token === undefined ? {} : { Authorization: `Bearer ${token}` };
   }
 
   /** Whatever goes wrong, the page keeps what it has. */
@@ -236,6 +284,7 @@ class Client implements Flags {
     this.#asked += 1;
     const asked = this.#asked;
     const query = this.#query();
+    const question = this.#question();
     const giving = new AbortController();
     const stop = this.#around.after(GIVES_UP, () => {
       giving.abort();
@@ -247,7 +296,7 @@ class Client implements Flags {
       );
       const values = response.ok ? readValues(await response.json()) : undefined;
       if (values !== undefined && asked === this.#asked) {
-        this.#take(values, query);
+        this.#take(values, question);
       }
     } catch {
       // Such as no connection.
@@ -256,12 +305,17 @@ class Client implements Flags {
     }
   }
 
-  #take(values: Values, asked: string): void {
+  #take(values: Values, question: string): void {
     const before = this.#values;
     this.#values = values;
     if (this.#asking.visitor !== undefined) {
-      const at = this.#around.now();
-      this.#around.kept.put(JSON.stringify({ asked, at, flags: values }));
+      this.#keep(question, values);
+    }
+    for (const [flag, variation] of this.#onScreen) {
+      const given = values[flag];
+      if (given?.variation === variation) {
+        this.#saySeen(given);
+      }
     }
     const flags = this.#asking.flags;
     const isOther = flags.some(

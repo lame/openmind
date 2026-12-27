@@ -4,6 +4,9 @@ export function toBps(typed: string): number {
   return bps >= 0 && bps <= 10_000 ? bps : 0;
 }
 
+/** Whether `toBps` reads what was typed as it was meant. Nothing typed is 0. */
+export const isPercent = (typed: string): boolean => Number(typed) >= 0 && Number(typed) <= 100;
+
 /** As equal as whole percents allow. What is left goes to the first. */
 export const equalParts = (count: number): readonly number[] =>
   Array.from({ length: count }, (_, place) => {

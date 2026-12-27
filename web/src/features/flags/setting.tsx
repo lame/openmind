@@ -4,10 +4,10 @@ import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
-import { SelectField, TextField } from '../../parts/form.tsx';
+import { SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Input } from '../../ui/field.tsx';
-import { Badge, Facts, Item, List, Note, Row, Stack } from '../../ui/page.tsx';
+import { Alert, Badge, Facts, Item, List, Note, Row, Stack } from '../../ui/page.tsx';
 import { ClauseFields, NEW_CLAUSE } from './clause-fields.tsx';
 import { Repeated } from './repeated.tsx';
 import { ServeFields } from './serve-fields.tsx';
@@ -19,8 +19,16 @@ type Setting = Schemas['Setting'];
 type Rule = Schemas['Rule'];
 
 /** What it decides, in words: for now, and for an earlier one in the history. */
-export function SettingWords({ flag, setting }: { flag: Flag; setting: Setting }) {
-  const { texts, name, serveText } = useWords(flag);
+export function SettingWords({
+  flag,
+  setting,
+  says,
+}: {
+  flag: Flag;
+  setting: Setting;
+  says?: 'now' | 'steps';
+}) {
+  const { texts, name, serveText } = useWords(flag, says);
   const { is_on, off, needs, chosen, rules, otherwise } = setting;
   return (
     <Lines
@@ -67,7 +75,7 @@ export function SettingPart({ place }: { place: Place }) {
   const { flag, environment } = place;
   const texts = useMessages().flagsPage;
   const { setting } = flag[environment];
-  const mayChange = can(useMe(), 'marketing.edit') && flag.state !== 'archived';
+  const mayChange = can(useMe(), 'marketing.edit');
   return (
     <Stack>
       <p>
@@ -128,6 +136,9 @@ function Simple({
   );
 }
 
+const hasGradual = ({ rules, otherwise }: Setting): boolean =>
+  [otherwise, ...rules.map(({ serve }) => serve)].some(({ type }) => type === 'gradual');
+
 function Everyone({ place, mayChange }: { place: Place; mayChange: boolean }) {
   const { flag, environment } = place;
   const { texts, name, serveText } = useWords(flag);
@@ -157,7 +168,10 @@ function Everyone({ place, mayChange }: { place: Place; mayChange: boolean }) {
             <Simple
               place={place}
               label={kinds.turn_on}
-              explains={texts.turnsOn(serveText(setting.otherwise))}
+              explains={[
+                texts.turnsOn(serveText(setting.otherwise)),
+                hasGradual(setting) ? texts.byTheClock : '',
+              ].join(' ')}
               step={{ type: 'turn_on' }}
             />
           )}
@@ -169,16 +183,12 @@ function Everyone({ place, mayChange }: { place: Place; mayChange: boolean }) {
 
 const ruleId = (): string => `r-${crypto.randomUUID().slice(0, 8)}`;
 
-/** The moment when a gradual change begins that was edited, or is new. */
-const beginOf = (typed: Typed, before: Serve | undefined, at: string): string =>
-  typed.text('serve.begins') === 'same' && before?.type === 'gradual' ? before.starts_at : at;
-
 function readRule(typed: Typed, rule: Rule | undefined, at: string): Rule {
   return {
     id: rule?.id ?? ruleId(),
     name: typed.text('name'),
     all: readClauses(typed),
-    serve: readServe(typed, beginOf(typed, rule?.serve, at)),
+    serve: readServe(typed, rule?.serve, at),
   };
 }
 
@@ -233,7 +243,7 @@ function Rules({ place, mayChange }: { place: Place; mayChange: boolean }) {
                       steps={(typed, moment) => [
                         {
                           type: 'set_otherwise',
-                          serve: readServe(typed, beginOf(typed, otherwise, moment)),
+                          serve: readServe(typed, otherwise, moment),
                         },
                       ]}
                       close={close}
@@ -399,7 +409,7 @@ function More({ place }: { place: Place }) {
         <Simple
           place={place}
           label={texts.copyFrom[other]}
-          explains={texts.copies}
+          explains={`${texts.copies} ${texts.beginsAnew}`}
           step={{ type: 'replace', setting: flag[other].setting }}
           isWhole
         />
@@ -480,6 +490,12 @@ function NeedsForm({ place, close, cancel }: Opened) {
           </>
         )}
       </Repeated>
+      <WrongNeeds />
     </StepsForm>
   );
+}
+
+function WrongNeeds() {
+  const texts = useMessages().flagsPage;
+  return useWrongIn('needs') === undefined ? null : <Alert>{texts.wrongNeeds}</Alert>;
 }

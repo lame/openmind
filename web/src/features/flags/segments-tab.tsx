@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { toBps } from '../../domain/percent.ts';
+import { isPercent, toBps } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -186,6 +186,7 @@ function SegmentRuleForm({
     <ActForm
       path="/api/v1/flags/segments/save"
       version={segment.version}
+      misfits={(typed) => (isPercent(typed.text('share')) ? [] : ['share'])}
       read={(typed, version) => ({ key, name, description, rules: readAll(typed), version })}
       onDone={close}
       more={

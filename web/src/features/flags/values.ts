@@ -46,16 +46,33 @@ export function valueOf(kind: Kind, text: string): unknown {
   }
 }
 
-/** As it stands in its field. */
+/** For people to read. */
 export const valueText = (value: unknown): string =>
   typeof value === 'string' ? value : JSON.stringify(value);
 
-export const readVariations = (typed: Typed, kind: Kind): Variation[] =>
-  typed.all('variations.key').map((key, place) => ({
-    key: key.trim(),
-    name: at(typed, 'variations.name', place),
-    value: valueOf(kind, at(typed, 'variations.value', place)),
-  }));
+/** As it stands in its field. In JSON a text has its quotes, or it would come back as something else. */
+export const fieldText = (kind: Kind, value: unknown): string =>
+  kind === 'data' ? JSON.stringify(value) : valueText(value);
+
+/** A browser gives back other line ends than it got. */
+const inLines = (text: string): string => text.replace(/\r\n?/g, '\n');
+
+/** Who changes only a name keeps the value `before`, to the last space. */
+export const readVariations = (
+  typed: Typed,
+  kind: Kind,
+  before: readonly Variation[] = [],
+): Variation[] =>
+  typed.all('variations.key').map((key, place) => {
+    const text = inLines(typed.all('variations.value')[place] ?? '');
+    const old = before.find((one) => one.key === key.trim());
+    const isOld = old !== undefined && inLines(fieldText(kind, old.value)) === text;
+    return {
+      key: key.trim(),
+      name: at(typed, 'variations.name', place),
+      value: isOld ? old.value : valueOf(kind, kind === 'text' ? text : text.trim()),
+    };
+  });
 
 /** JSON that nobody can read, or a number that is none. The server would only see it missing. */
 export const misfitsIn = (typed: Typed, kind: Kind): string[] =>
@@ -164,8 +181,11 @@ const readSteps = (typed: Typed): Steps =>
     return { share_bps: toBps(share.trim()), minutes: minutes > 0 ? minutes : 0 };
   });
 
-/** What the fields of `ServeFields` say. `begins` is when a gradual change does. */
-export function readServe(typed: Typed, begins: string): Serve {
+/**
+ * What the fields of `ServeFields` say, for a change that is made at this `moment`. A gradual change
+ * that begins as `before` goes on, or still stands still.
+ */
+export function readServe(typed: Typed, before: Serve | undefined, moment: string): Serve {
   switch (typed.text('serve.type')) {
     case 'split': {
       const shares = typed.all('shares.variation').map((variation, place) => ({
@@ -178,16 +198,18 @@ export function readServe(typed: Typed, begins: string): Serve {
         shares: shares.filter(({ share_bps }) => share_bps > 0),
       };
     }
-    case 'gradual':
+    case 'gradual': {
+      const goesOn = typed.text('serve.begins') === 'same' && before?.type === 'gradual';
       return {
         type: 'gradual',
         by: readBy(typed),
         from: typed.text('serve.from'),
         to: typed.text('serve.to'),
-        starts_at: begins,
+        starts_at: goesOn ? before.starts_at : moment,
         steps: readSteps(typed),
-        held_at: null,
+        held_at: goesOn ? (before.held_at ?? null) : null,
       };
+    }
     default:
       return { type: 'one', variation: typed.text('serve.variation') };
   }

@@ -25,7 +25,7 @@ The first of these that applies:
 5. The first rule whose questions are all true. A question compares an attribute (one of, starts with, ends with, contains, pattern, numbers, times, version numbers) or asks for a segment, and can be turned around. Someone without the attribute never fits, either way.
 6. Everyone else.
 
-Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` stops it where it is or `go_back` ends it, at once. `go_on` lets a change that was held grow again from the share it has, as if no time had passed. A change that waited for its hour or for a second person starts when it is made, never in the middle.
+Points 5 and 6 give one variation, a split by shares, or a **gradual** change: from one variation to another in steps, such as 1% for a day, 10% for three days, then everyone. The share follows from the clock, so no job has to run, and `hold` stops it where it is or `go_back` ends it, at once. `go_on` lets a change that was held grow again from the share it has, as if no time had passed. A change that waited for its hour or for a second person starts when it is made. So does one that comes back with an earlier setting or is copied from the other environment, unless it runs there already. Editing one that is held does not let it go on: only `go_on` does. The clock also runs while the flag is off, so whoever turns it on later starts in the middle, and the page says so.
 
 The draw is a keyed hash of the flag, the kind and the key, or of an attribute, so that a family or a device gets the same. Whoever has the new variation keeps it while the share grows. A visitor without an id gets the first variation of a split, and the old one during a gradual change.
 
@@ -67,9 +67,9 @@ form.addEventListener('submit', () => flags.track('trial-form-sent'));
 ```
 
 - **The page always has something to show.** Without an answer, or with a value of another kind than the page has, `value` gives what the page has.
-- **The next page waits for nothing.** The last answer is kept in the browser for a day and used at once, and the new one is asked for behind it. `onChange` says when a flag gives something else, such as one that was turned off in a hurry. Every five minutes it asks again.
-- **`rememberVisitor` keeps a random id** in the browser. It is for visitors who agreed to that. Without `visitor` nobody is drawn and nothing is kept. `forgetVisitor` takes both away.
-- **Someone who signed in:** `token` gives the site session, and `change` asks anew.
+- **The next page waits for nothing.** The last answer to each question is kept in the browser for a day and used at once, and the new one is asked for behind it. `onChange` says when a flag gives something else, such as one that was turned off in a hurry. Every five minutes it asks again.
+- **`rememberVisitor` keeps a random id** in the browser. It is for visitors who agreed to that. Without `visitor` nobody is drawn and nothing is kept. `rememberVisitor` gives none where the browser keeps nothing, or one person would count as many. `forgetVisitor` takes both away, and every open page goes on without the id. A site with ids of its own calls `change({ visitor: undefined })`.
+- **Someone who signed in:** `token` gives the site session, and `change` asks anew, with whatever it is not told as before. Then it says again what is on the screen, so that what they buy and book counts. An answer kept for someone signed in is not used for whoever comes after they signed out.
 - What was seen arrives before what was done after it, or the event would count for nobody. An event that got no answer is sent once more with the same id.
 
 The page of a flag shows this code ready to paste. The packages of section 19 will bring the same with types.
@@ -100,7 +100,7 @@ A new flag decides nothing until someone sets it, so making one never changes a 
 
 A change can be written down now and made later (`plan_flag_change`): at a time, or as soon as someone approves it. It holds steps, not a finished setting, so two planned changes can both be made. The step `replace` can't be planned: it would undo what was changed until then, such as turning the flag off in a hurry. In `live` a plan does nothing until someone who may approve it does. One whose time has passed by then is made at once. In `test` it needs a time and no approval.
 
-When its time comes, a timed job (`ChangeFlags`) makes the steps on whatever is set then, all or none, and checks the result as if someone pressed the button. A plan that does not fit any more, because a rule is gone or a value is not what was seen, changes nothing and shows as `failed`. So does one that a person approved alone, if the flag needs two people by then. The history names who approved it.
+When its time comes, a timed job (`ChangeFlags`) makes the steps on whatever is set then, all or none, and checks the result as if someone pressed the button. A plan that does not fit any more, because a rule is gone or a value is not what was seen, changes nothing and shows as `failed`. The same goes for an edit of a gradual change that was ended or let go on since then, or it would start again what a test took back. So does one that a person approved alone, if the flag needs two people by then. The history names who approved it.
 
 **Two people.** A flag can ask for a second person (`two_people`). Then its `live` setting changes only by a plan that someone other than its maker approved. One person can still turn it off, archive it or hide it from sites, because taking something away must be quick, and set it in `test`. While it is on, it can't be brought back from the archive or shown to sites: turn it off first. What it uses is not covered: a segment, or another flag that it needs. That other flag can ask for two people too.
 

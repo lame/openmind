@@ -28,7 +28,8 @@ const byOf = (serve: Serve | undefined): By | undefined =>
 export function ServeFields({ flag, serve }: { flag: Flag; serve?: Serve | undefined }) {
   const texts = useMessages().flagsPage;
   const [type, setType] = useState<string>(serve?.type ?? 'one');
-  const isWrong = useWrongIn('rules.serve') !== undefined;
+  const wrong = [useWrongIn('rules.serve'), useWrongIn('otherwise')];
+  const isWrong = wrong.some((one) => one !== undefined);
   return (
     <>
       <SelectField
@@ -106,15 +107,7 @@ function GradualFields({ flag, serve }: { flag: Flag; serve: Serve | undefined }
     <>
       <SelectField name="serve.from" label={texts.from} value={from} choices={choicesOf(flag)} />
       <SelectField name="serve.to" label={texts.to} value={to} choices={choicesOf(flag)} />
-      <SelectField
-        name="serve.begins"
-        label={texts.begins}
-        value={before === undefined ? 'now' : 'same'}
-        choices={[
-          ...(before === undefined ? [] : [['same', texts.beginsAsBefore] as const]),
-          ['now', texts.beginsNow],
-        ]}
-      />
+      <BeginsField before={before} />
       <SelectField
         name="plan"
         label={texts.howFast}
@@ -136,6 +129,22 @@ function GradualFields({ flag, serve }: { flag: Flag; serve: Serve | undefined }
         steps.map((step) => <KnownStep key={step.share_bps} step={step} />)
       )}
       <Note>{texts.stepsMean}</Note>
+    </>
+  );
+}
+
+function BeginsField({ before }: { before: Gradual | undefined }) {
+  const texts = useMessages().flagsPage;
+  const now = ['now', texts.beginsNow] as const;
+  return (
+    <>
+      <SelectField
+        name="serve.begins"
+        label={texts.begins}
+        value={before === undefined ? 'now' : 'same'}
+        choices={before === undefined ? [now] : [['same', texts.beginsAsBefore], now]}
+      />
+      {typeof before?.held_at === 'string' && <Note>{texts.staysHeld}</Note>}
     </>
   );
 }

@@ -28,7 +28,7 @@ export function ClauseFields({ clauses }: { clauses: readonly Clause[] }) {
       <Note>{texts.clausesMean}</Note>
       <Repeated
         first={clauses.length}
-        least={0}
+        least={1}
         most={MOST}
         title={texts.question}
         add={texts.addQuestion}

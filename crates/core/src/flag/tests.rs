@@ -348,6 +348,47 @@ fn a_change_that_waited_starts_when_it_is_made() {
 }
 
 #[test]
+fn a_change_that_is_held_stays_held_when_it_is_edited() {
+    let studio = Studio::new(&json!({ "heading": gradual() }));
+    let before = &studio.flags["heading"];
+    let at = |hours| studio.now + SignedDuration::from_hours(hours);
+    let stop = FlagStep::Hold { rule_id: None };
+    let held = apply(before, &[stop], at(1)).unwrap();
+    let edit = FlagStep::SetOtherwise {
+        serve: before.otherwise.clone(),
+    };
+    assert_eq!(apply(&held, &[edit], at(900)).unwrap(), held);
+}
+
+#[test]
+fn a_change_that_is_brought_back_begins_anew() {
+    let studio = Studio::new(&json!({ "heading": gradual() }));
+    let before = &studio.flags["heading"];
+    let at = |hours| studio.now + SignedDuration::from_hours(hours);
+    let replace = |setting: &Setting| FlagStep::Replace {
+        setting: Box::new(setting.clone()),
+    };
+    let share = |setting: &Setting, now| match &setting.otherwise {
+        Serve::Gradual(gradual) => gradual.share_at(now),
+        Serve::One { .. } | Serve::Split { .. } => panic!("not gradual"),
+    };
+    let first = share(before, studio.now);
+    let back = FlagStep::GoBack { rule_id: None };
+    let ended = apply(before, &[back], at(1)).unwrap();
+
+    let again = apply(&ended, &[replace(before)], at(900)).unwrap();
+    assert_eq!(share(&again, at(900)), first);
+    // It stands still where it begins, if it stood still.
+    let stop = FlagStep::Hold { rule_id: None };
+    let held = apply(before, &[stop], at(1)).unwrap();
+    let again = apply(&ended, &[replace(&held)], at(900)).unwrap();
+    assert_eq!(share(&again, at(9_000)), first);
+    // One that runs here already is not touched.
+    let same = apply(before, &[replace(before)], at(900)).unwrap();
+    assert_eq!(&same, before);
+}
+
+#[test]
 fn a_segment_is_its_lists_and_then_its_rules() {
     let clause = json!([{ "is": "in_segment", "values": ["members"] }]);
     let rule = json!([{ "id": "members", "all": clause, "serve": one("new") }]);

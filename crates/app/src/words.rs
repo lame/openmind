@@ -367,8 +367,8 @@ fn flag_news(news: &FlagNews) -> (&'static str, String, &'static str) {
         ),
         FlagNews::HeldForWorse { metric } => (
             "the change stands still",
-            format!("“{metric}” got worse with the new variation, so nobody more gets it now."),
-            "Look at the results, and then let the change go on or go back.",
+            format!("“{metric}” got worse with the new variation, so it stands still where it was."),
+            "The page of the flag says who has it. Look at the results, and then let the change go on or go back.",
         ),
         FlagNews::HeldForShares => (
             "the change stands still",
@@ -397,8 +397,8 @@ fn flag_news_in_spanish(news: &FlagNews) -> (&'static str, String, &'static str)
         ),
         FlagNews::HeldForWorse { metric } => (
             "el cambio está detenido",
-            format!("“{metric}” empeoró con la variación nueva, así que por ahora nadie más la recibe."),
-            "Mira los resultados y decide si el cambio sigue o vuelve atrás.",
+            format!("“{metric}” empeoró con la variación nueva, así que el cambio se detuvo donde estaba."),
+            "La página del interruptor dice quién la tiene. Mira los resultados y decide si el cambio sigue o vuelve atrás.",
         ),
         FlagNews::HeldForShares => (
             "el cambio está detenido",
