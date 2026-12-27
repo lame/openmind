@@ -105,6 +105,24 @@ pub struct ChangePreview {
     pub problem: Option<Problem>,
 }
 
+/// Tries up to 50 changes together. It makes neither the changes nor a proposal.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewChanges {
+    #[schemars(length(min = 1, max = 50))]
+    pub changes: Vec<ProposedChange>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ChangesPreview {
+    /// A program could not make them alone. A person would have to agree.
+    pub needs_person: bool,
+    pub changes: Vec<ChangePreview>,
+    /// As in a proposal.
+    pub names: BTreeMap<String, String>,
+    pub currency: Option<String>,
+}
+
 /// Makes all the changes, or none if one of them is no longer what was looked at.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

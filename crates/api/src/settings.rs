@@ -6,11 +6,13 @@ use async_trait::async_trait;
 use openmind_adapters::amazon::news::Topic;
 use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
 use openmind_adapters::client::Outside;
+use openmind_adapters::linked::AllApps;
 use openmind_adapters::live_variables::LiveVariables;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::twilio::TwilioAccounts;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
 use openmind_core::variable::{Deployment, Values, Variable};
@@ -38,12 +40,17 @@ pub fn set_up_code(env: &Env) -> Option<Secret> {
     said(env, "SETUP_CODE").map(Secret::new)
 }
 
-/// What counts where nothing is set in the app.
+/// What counts where nothing is set in the app. It has to look the same as there.
 pub fn given(env: &Env) -> Values {
-    let given = Variable::ALL.into_iter();
-    given
-        .filter_map(|variable| Some((variable, Secret::new(said(env, variable.as_str())?))))
-        .collect()
+    let read = |variable: Variable| {
+        let value = variable.read(&said(env, variable.as_str())?);
+        if value.is_none() {
+            let name = variable.as_str();
+            worker::console_error!("{name} at Cloudflare can't be right, so it does not count");
+        }
+        Some((variable, value?))
+    };
+    Variable::ALL.into_iter().filter_map(read).collect()
 }
 
 /// What makes this a deployment for tests.
@@ -100,6 +107,14 @@ pub fn outside_sign_in() -> OpenIdConnect {
 
 pub fn card_accounts() -> StripeAccounts {
     StripeAccounts::new(outside())
+}
+
+pub fn apps() -> AllApps {
+    AllApps::new(&outside())
+}
+
+pub fn text_accounts() -> TwilioAccounts {
+    TwilioAccounts::new(outside())
 }
 
 pub fn programs() -> DescribedPrograms {

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import cells from '../../../crates/core/src/import/csv_cells.json' with { type: 'json' };
 import { csvOf } from './csv.ts';
 
 it('writes a table with one line for each row', () => {
@@ -10,12 +11,6 @@ it('writes a table with one line for each row', () => {
   ).toBe('\uFEFFPerson,Hours\r\nAna Díaz,1.5\r\n');
 });
 
-it.each([
-  ['a comma', 'a, b', '"a, b"'],
-  ['a quote', 'the "big" mat', '"the ""big"" mat"'],
-  ['a second line', 'one\ntwo', '"one\ntwo"'],
-  ['what would run', '=1+1', "'=1+1"],
-  ['what would run, with a comma', '@a,b', `"'@a,b"`],
-])('keeps %s in its cell', (_, text, written) => {
+it.each(cells)('keeps %j in its cell', (text, written) => {
   expect(csvOf([[text]])).toBe(`\uFEFF${written}\r\n`);
 });

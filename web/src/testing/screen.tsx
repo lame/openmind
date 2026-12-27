@@ -50,12 +50,17 @@ export const ana: Schemas['Me'] = {
   strong: false,
 };
 
+export const noPasskeys: Platform['passkeys'] = {
+  works: false,
+  use: () => Promise.resolve(null),
+  make: () => Promise.resolve(null),
+  canOffer: () => Promise.resolve(false),
+  offer: () => Promise.resolve(null),
+  tellKept: () => Promise.resolve(),
+};
+
 const device: Platform = {
-  passkeys: {
-    works: false,
-    use: () => Promise.resolve(null),
-    make: () => Promise.resolve(null),
-  },
+  passkeys: noPasskeys,
   kept: keeper(),
   origin: 'https://studio.example',
   leave: () => undefined,
@@ -95,6 +100,9 @@ function reply(answer: unknown): Promise<Response> {
   if (answer === NEVER) {
     return new Promise(() => undefined);
   }
+  if (answer instanceof Promise) {
+    return answer.then(reply);
+  }
   return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
 }
 
@@ -118,6 +126,7 @@ export function open(
       comes_back_since: null,
       no_we_miss_you: null,
     },
+    '/api/v1/me/texts': { offered: false, phone: null, wanted: false, stopped: false },
     '/api/v1/people/consents': {
       marketing_email: 'unknown',
       evidence: null,

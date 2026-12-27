@@ -129,7 +129,7 @@ impl Reader<'_> {
             if end == End::Piece && (rest == Rest::Follows || self.is_open(start)) {
                 return None;
             }
-            row.push(text(cell));
+            row.push(unsafe_cell(text(cell)));
             if end != End::Cell {
                 return Some(row);
             }
@@ -208,7 +208,7 @@ fn is_formula(cell: &str) -> bool {
             .all(|sign| sign.is_ascii_digit() || " .()-".contains(sign))
     };
     match cell.split_at_checked(1) {
-        Some(("=" | "@" | "\t", _)) => true,
+        Some(("=" | "@" | "\t" | "\r", _)) => true,
         Some(("+" | "-", rest)) => !is_number(rest),
         Some(_) | None => false,
     }
@@ -227,10 +227,11 @@ fn written(cell: &str) -> String {
     }
 }
 
-/// What was in the cell before [`line`] made it safe.
-pub fn unsafe_cell(cell: &str) -> &str {
+/// What was in the cell before someone made it safe. Other programs write the sign before every
+/// number with a plus or a minus too.
+fn unsafe_cell(cell: String) -> String {
     match cell.strip_prefix('\'') {
-        Some(rest) if is_formula(rest) => rest,
+        Some(rest) if rest.starts_with(['=', '+', '-', '@', '\t', '\r']) => rest.to_owned(),
         Some(_) | None => cell,
     }
 }
@@ -307,24 +308,24 @@ mod tests {
         assert_eq!(read.rows, [["Jos\u{e9}"]]);
     }
 
+    /// The page of the app writes the same file, and its test reads the same list.
     #[test]
     fn what_is_written_reads_back_and_never_runs() {
-        let cells = [
-            "=1+1",
-            "-12.50",
-            "+13055550123",
-            "-x",
-            "a \"b\", c",
-            " x",
-            "@y",
-        ];
-        let cells = cells.map(str::to_owned);
-        let text = line(&cells);
-        assert!(text.starts_with("'=1+1,-12.50,+13055550123,'-x,"));
-        let back = read(&text);
-        let back: Vec<_> = back[0].iter().map(|cell| unsafe_cell(cell)).collect();
-        // Spaces around a cell mean nothing.
-        let expected: Vec<_> = cells.iter().map(|cell| cell.trim()).collect();
-        assert_eq!(back, expected);
+        let cells: Vec<(String, String)> =
+            serde_json::from_str(include_str!("csv_cells.json")).unwrap();
+        for (cell, written) in cells {
+            let text = line(&[cell.clone(), "end".to_owned()]);
+            assert_eq!(text, format!("{written},end\r\n"), "{cell:?}");
+            // Spaces around a cell mean nothing.
+            assert_eq!(read(&text), [[cell.trim(), "end"]]);
+        }
+    }
+
+    #[test]
+    fn a_number_that_another_program_made_safe_is_a_number() {
+        assert_eq!(
+            read("'+13055550123,'-12.50,'tis")[0],
+            ["+13055550123", "-12.50", "'tis"]
+        );
     }
 }

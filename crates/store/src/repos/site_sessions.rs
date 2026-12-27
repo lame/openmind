@@ -18,14 +18,14 @@ fn origin(row: &dyn Row) -> Result<Origin, DbFault> {
     chosen(row, "origin")
 }
 
-fn place(row: &dyn Row) -> Result<SitePlace, DbFault> {
+pub fn place(row: &dyn Row) -> Result<SitePlace, DbFault> {
     Ok(SitePlace {
         site: parsed(row, "site_id")?,
         origin: origin(row)?,
     })
 }
 
-fn facts(row: &dyn Row) -> Result<ChallengeFacts, DbFault> {
+pub fn facts(row: &dyn Row) -> Result<ChallengeFacts, DbFault> {
     let used = maybe_time(row, "used_at")?;
     Ok(ChallengeFacts {
         tries_left: number(row, "attempts_left")?,

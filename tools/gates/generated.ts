@@ -23,3 +23,30 @@ export function staleFiles(
     .filter(([path, text]) => read(path) !== text)
     .map(([path]) => `${path} is out of date: run npm run gen`);
 }
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null;
+
+const inside = (value: unknown, path: readonly string[]): unknown =>
+  path.reduce<unknown>((part, step) => (isRecord(part) ? part[step] : undefined), value);
+
+/** What the API description says about each problem, for the command line tool. */
+export function problemTexts(description: string): string {
+  const codes = inside(JSON.parse(description), ['components', 'schemas', 'ProblemCode', 'oneOf']);
+  const lines = (Array.isArray(codes) ? codes : []).filter(isRecord).flatMap((one) => {
+    const { const: code, description: text } = one;
+    return typeof code === 'string' && typeof text === 'string'
+      ? [`  ${code}: ${JSON.stringify(text.replaceAll('\n', ' '))},`]
+      : [];
+  });
+  if (lines.length === 0) {
+    throw new Error('the API description names no problems');
+  }
+  return [
+    '// Made by `npm run gen`. Do not edit.',
+    'export const PROBLEMS: Readonly<Record<string, string>> = {',
+    ...lines,
+    '};',
+    '',
+  ].join('\n');
+}

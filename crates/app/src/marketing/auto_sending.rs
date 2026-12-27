@@ -25,10 +25,12 @@ use openmind_ports::repos::auto_emails::{
     AmongClients, AutoEmailRow, AutoEmailToOne, Near, NearClient,
 };
 use openmind_ports::repos::books::MerchantRow;
-use openmind_ports::service::IdempotencyKey;
+use openmind_ports::service::{IdempotencyKey, ServiceFault};
 
 use super::auto_emails::{rewards_friends, still_gives};
-use super::sending::{Became, STOP_AT_ONCE, STOP_PAGE, became, ending_of, work};
+use super::sending::{
+    Became, STOP_AT_ONCE, STOP_PAGE, TOO_MANY_REFUSED, became, costly_wait, ending_of, work,
+};
 use crate::action::Ask;
 use crate::company::languages;
 use crate::effects::{Outside, wait};
@@ -507,13 +509,17 @@ pub(crate) async fn send(
     };
     let written = outside.messages.send_marketing(&handed.message).await;
     match became(written, outside.messages.knows_marketing_again()) {
-        Became::Settled(state) => {
-            settle(state)?;
+        Became::Taken => {
+            settle(DeliveryState::Sent)?;
             Ok(EffectResult::Done)
+        }
+        Became::Refused(fault) => {
+            settle(DeliveryState::Failed)?;
+            hold_up((fault, TOO_MANY_REFUSED), &handed.zone, outside)
         }
         Became::Lost(fault) => {
             settle(DeliveryState::Failed)?;
-            Ok(EffectResult::Failed(fault))
+            hold_up((fault, 1), &handed.zone, outside)
         }
         Became::Waits { fault, is_nowhere } => {
             let is_nowhere = is_nowhere && handed.is_first;
@@ -533,4 +539,27 @@ pub(crate) async fn send(
             Ok(EffectResult::Failed(fault))
         }
     }
+}
+
+/// This email is over, but each of the others is work of its own and would go right after it. What
+/// is to be tried again holds up its lane, so this one is, although there is nothing left to do.
+/// How long depends on how many went the same way, and only from `most` of them on.
+fn hold_up(
+    (fault, most): (ServiceFault, u32),
+    zone: &Zone,
+    outside: Outside<'_>,
+) -> Result<EffectResult, DbFault> {
+    let failed = work(outside, |work| {
+        let since = after(work.now, SignedDuration::from_hours(-24));
+        work.repos.auto_emails().failed_in_a_row(since)
+    })?;
+    // This one is among them.
+    let failed = failed.unwrap_or_default().max(1);
+    if failed < most {
+        return Ok(EffectResult::Done);
+    }
+    let tries = failed.saturating_sub(most).saturating_add(1);
+    let pause = fault.retry_after.unwrap_or_else(|| costly_wait(tries));
+    let at = good_time(zone, after(outside.clock.now(), pause));
+    Ok(EffectResult::TryAgain { at, fault })
 }

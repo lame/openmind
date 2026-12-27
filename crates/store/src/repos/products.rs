@@ -86,6 +86,29 @@ fn maybe_id<K: openmind_core::id::Kind>(id: Option<&Id<K>>) -> SqlValue {
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
+    fn products(&self, with_archived: bool) -> Result<Vec<ProductRow>, DbFault> {
+        let which = [i64::from(with_archived).into()];
+        let mut products = self.0.rows(
+            "SELECT product_id, merchant_id, terms_json, copy_json, digital, client_level_id,
+               tax_rate_id, on_sale, version
+             FROM products WHERE archived_at IS NULL OR ? ORDER BY product_id",
+            &which,
+            product,
+        )?;
+        let lines = self.0.rows(
+            "SELECT c.* FROM product_coverage c JOIN products p ON p.product_id = c.product_id
+             WHERE p.archived_at IS NULL OR ? ORDER BY c.product_id, c.line",
+            &which,
+            covered,
+        )?;
+        for (id, line) in lines {
+            if let Some(product) = products.iter_mut().find(|product| product.id == id) {
+                product.coverage.push(line);
+            }
+        }
+        Ok(products)
+    }
+
     fn cover(&self, product: &ProductRow) -> Result<(), DbFault> {
         for (number, line) in (0_i64..).zip(&product.coverage) {
             self.0.run(
@@ -115,25 +138,11 @@ impl<S: Sql> SqlRepos<'_, S> {
 
 impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
     fn all(&self) -> Result<Vec<ProductRow>, DbFault> {
-        let mut products = self.0.rows(
-            "SELECT product_id, merchant_id, terms_json, copy_json, digital, client_level_id,
-               tax_rate_id, on_sale, version
-             FROM products WHERE archived_at IS NULL ORDER BY product_id",
-            &[],
-            product,
-        )?;
-        let lines = self.0.rows(
-            "SELECT c.* FROM product_coverage c JOIN products p ON p.product_id = c.product_id
-             WHERE p.archived_at IS NULL ORDER BY c.product_id, c.line",
-            &[],
-            covered,
-        )?;
-        for (id, line) in lines {
-            if let Some(product) = products.iter_mut().find(|product| product.id == id) {
-                product.coverage.push(line);
-            }
-        }
-        Ok(products)
+        self.products(false)
+    }
+
+    fn with_archived(&self) -> Result<Vec<ProductRow>, DbFault> {
+        self.products(true)
     }
 
     fn terms(&self, product: &Id<Product>) -> Result<Option<ProductTerms>, DbFault> {

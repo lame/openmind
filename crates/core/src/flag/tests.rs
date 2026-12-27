@@ -292,11 +292,100 @@ fn holding_a_change_moves_nobody_and_going_back_moves_all() {
         ..after(FlagStep::Hold { rule_id: None })
     };
     assert_eq!(later.count("new"), studio.count("new"));
+    let share = |studio: &Studio, hours: i64| {
+        let Serve::Gradual(gradual) = &studio.flags["heading"].otherwise else {
+            panic!("no longer gradual");
+        };
+        gradual.share_at(studio.now + SignedDuration::from_hours(hours))
+    };
+    let go_on = [FlagStep::GoOn { rule_id: None }];
+    let goes_on = apply(&later.flags["heading"], &go_on, later.now).unwrap();
+    let mut on = Studio::new(&json!({}));
+    on.flags.insert("heading".to_owned(), goes_on);
+    on.now = later.now;
+    for hours in 0..60 {
+        assert_eq!(share(&on, hours), share(&studio, hours), "{hours}");
+    }
     let back = after(FlagStep::GoBack { rule_id: None });
     assert_eq!(back.count("new"), 0);
     let not_gradual = &back.flags["heading"];
     let again = apply(not_gradual, &[FlagStep::Hold { rule_id: None }], back.now);
     assert_eq!(again, Err(NoSuchRule));
+}
+
+#[test]
+fn a_change_that_waited_starts_when_it_is_made() {
+    let studio = Studio::new(&json!({ "heading": with("rules", json!([])) }));
+    let now = studio.now + SignedDuration::from_hours(9);
+    let setting = |value: &Value| serde_json::from_value::<Setting>(value.clone()).unwrap();
+    let serve = setting(&gradual()).otherwise;
+    let start = |serve: &Serve| match serve {
+        Serve::Gradual(gradual) => gradual.starts_at,
+        Serve::One { .. } | Serve::Split { .. } => panic!("not gradual"),
+    };
+    let rule: Rule =
+        serde_json::from_value(json!({ "id": "all", "all": [], "serve": serve })).unwrap();
+    let steps = [
+        FlagStep::SetOtherwise {
+            serve: serve.clone(),
+        },
+        FlagStep::AddRule {
+            rule: rule.clone(),
+            place: None,
+        },
+    ];
+    let made = apply(&studio.flags["heading"], &steps, now).unwrap();
+    assert_eq!(start(&made.otherwise), now);
+    assert_eq!(start(&made.rules[0].serve), now);
+
+    // Whoever edits a change that runs already keeps its start, and a later start stays later.
+    let running = apply(&studio.flags["heading"], &steps, studio.now).unwrap();
+    let edits = [steps[0].clone(), FlagStep::ChangeRule { rule }];
+    assert_eq!(apply(&running, &edits, now).unwrap(), running);
+    let early = studio.now - SignedDuration::from_hours(1);
+    let waits = apply(&studio.flags["heading"], &steps, early).unwrap();
+    assert_eq!(start(&waits.otherwise), studio.now);
+}
+
+#[test]
+fn a_change_that_is_held_stays_held_when_it_is_edited() {
+    let studio = Studio::new(&json!({ "heading": gradual() }));
+    let before = &studio.flags["heading"];
+    let at = |hours| studio.now + SignedDuration::from_hours(hours);
+    let stop = FlagStep::Hold { rule_id: None };
+    let held = apply(before, &[stop], at(1)).unwrap();
+    let edit = FlagStep::SetOtherwise {
+        serve: before.otherwise.clone(),
+    };
+    assert_eq!(apply(&held, &[edit], at(900)).unwrap(), held);
+}
+
+#[test]
+fn a_change_that_is_brought_back_begins_anew() {
+    let studio = Studio::new(&json!({ "heading": gradual() }));
+    let before = &studio.flags["heading"];
+    let at = |hours| studio.now + SignedDuration::from_hours(hours);
+    let replace = |setting: &Setting| FlagStep::Replace {
+        setting: Box::new(setting.clone()),
+    };
+    let share = |setting: &Setting, now| match &setting.otherwise {
+        Serve::Gradual(gradual) => gradual.share_at(now),
+        Serve::One { .. } | Serve::Split { .. } => panic!("not gradual"),
+    };
+    let first = share(before, studio.now);
+    let back = FlagStep::GoBack { rule_id: None };
+    let ended = apply(before, &[back], at(1)).unwrap();
+
+    let again = apply(&ended, &[replace(before)], at(900)).unwrap();
+    assert_eq!(share(&again, at(900)), first);
+    // It stands still where it begins, if it stood still.
+    let stop = FlagStep::Hold { rule_id: None };
+    let held = apply(before, &[stop], at(1)).unwrap();
+    let again = apply(&ended, &[replace(&held)], at(900)).unwrap();
+    assert_eq!(share(&again, at(9_000)), first);
+    // One that runs here already is not touched.
+    let same = apply(before, &[replace(before)], at(900)).unwrap();
+    assert_eq!(&same, before);
 }
 
 #[test]
@@ -550,4 +639,33 @@ fn a_new_flag_is_off_and_a_finished_one_says_so() {
     let done = now + SignedDuration::from_hours(2);
     assert_eq!(change.same_for_all(done), Some("new"));
     assert_eq!(change.names(), ["old", "old", "new"]);
+}
+
+#[test]
+fn a_group_is_never_one_person() {
+    let by = |attribute: &str| By {
+        attribute: Some(attribute.to_owned()),
+        ..By::default()
+    };
+    for names in [
+        "key",
+        "Email",
+        "user_email",
+        "userEmail",
+        "full-name",
+        "/email",
+        "id",
+    ] {
+        assert!(by(names).names_someone(), "{names}");
+    }
+    assert!(By::default().names_someone());
+    for says in ["country", "level", "has_pass", "video"] {
+        assert!(!by(says).names_someone(), "{says}");
+    }
+    let who: Who = serde_json::from_value(json!({ "visitor": {
+        "key": "x", "from": "ana@example.com", "call": "+1 555 010 0199", "country": "US",
+    }}))
+    .unwrap();
+    let said = ["from", "call", "country"].map(|name| who.says(&by(name)));
+    assert_eq!(said, [None, None, Some("US".to_owned())]);
 }

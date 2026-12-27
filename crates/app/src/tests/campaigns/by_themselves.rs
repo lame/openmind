@@ -339,6 +339,46 @@ fn a_service_that_would_send_it_twice_gets_it_once() {
     }
 }
 
+/// Each of them is work of its own. While the service is down, not all may be lost.
+#[test]
+fn a_service_that_is_down_costs_one_of_them_each_time_and_waits_longer_and_longer() {
+    let office = studio();
+    for person in [IDA, JON, KAI, LEA] {
+        office.came(person, &[1]);
+    }
+    office.turns_all_on();
+    let mail = Mailbox::default();
+    mail.forgets.set(true);
+    let lost = || Written::Maybe(fault(FaultKind::Down));
+    mail.outcomes.borrow_mut().extend([lost(), lost()]);
+    office.writes_what_is_due(&mail);
+    for (minutes, handed_over) in [(5, 1), (6, 2), (16, 2), (17, 4)] {
+        office.post_in(minutes, &mail);
+        assert_eq!(arrived(&mail).len(), handed_over, "{minutes}");
+    }
+    let sent = "SELECT count(*) AS n FROM auto_email_people WHERE state = 'sent'";
+    assert_eq!(office.studio.count(sent), 2);
+}
+
+#[test]
+fn three_refused_in_a_row_hold_up_the_others_that_send_themselves() {
+    let office = studio();
+    for person in [IDA, JON, KAI, LEA] {
+        office.came(person, &[1]);
+    }
+    office.turns_all_on();
+    let mail = Mailbox::default();
+    let refused = || Written::Not(fault(FaultKind::Refused));
+    mail.outcomes
+        .borrow_mut()
+        .extend([refused(), refused(), refused()]);
+    office.writes_what_is_due(&mail);
+    office.post_in(5, &mail);
+    assert_eq!(arrived(&mail).len(), 0);
+    office.post_in(6, &mail);
+    assert_eq!(arrived(&mail).len(), 1);
+}
+
 /// The evening class of yesterday is over, and nobody was checked in yet.
 #[test]
 fn nobody_is_thanked_for_a_visit_until_it_is_sure_that_they_came() {

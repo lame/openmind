@@ -1,5 +1,7 @@
 //! How a request says who it is from, and how a browser is told to remember it.
 
+use std::net::IpAddr;
+
 use openmind_app::action::{AtBox, SessionChange};
 use openmind_app::sign_in::on_site;
 use openmind_core::id::{Id, Site};
@@ -72,6 +74,19 @@ pub fn read(request: &Request) -> Result<Brought> {
     }
 }
 
+const CARD_SECRET: &str = "Openmind-Card-Secret";
+
+/// The key that the server of a website sends along.
+pub fn site_key(request: &Request) -> Result<Option<String>> {
+    request.headers().get("Openmind-Site-Key")
+}
+
+/// For whom the server of a website asks: one address, and nothing beside it.
+pub fn visitor(request: &Request) -> Result<Option<IpAddr>> {
+    let said = request.headers().get("Openmind-Visitor")?;
+    Ok(said.and_then(|said| said.trim().parse().ok()))
+}
+
 /// What our payment box brings. It counts only from our own page, and only at the actions of the
 /// box, which take nothing else.
 pub fn at_box(request: &Request) -> Result<Option<AtBox>> {
@@ -82,9 +97,11 @@ pub fn at_box(request: &Request) -> Result<Option<AtBox>> {
     }
     let sent = headers.get("Authorization")?;
     let ticket = sent.and_then(|sent| sent.strip_prefix("Ticket ").map(str::to_owned));
+    let opened = headers.get(CARD_SECRET)?.map(Secret::new);
     let network = headers.get("CF-Connecting-IP")?.unwrap_or_default();
     Ok(ticket.map(|ticket| AtBox {
         ticket: Secret::new(ticket),
+        opened,
         network,
     }))
 }

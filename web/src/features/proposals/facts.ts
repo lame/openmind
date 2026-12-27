@@ -17,6 +17,9 @@ export interface Reader {
 /** One line of what a change says, such as "Room: Blue room". */
 export type Fact = readonly [label: string, value: string];
 
+/** In hundredths of a percent. */
+const PARTS = new Set(['bps', 'share_bps', 'sure_at_bps']);
+
 /** Of use to the server, not to a person who decides. */
 const LEFT_OUT = new Set(['version', 'flag_version', 'position', 'type']);
 
@@ -53,7 +56,7 @@ function plain(value: unknown, field: string, reader: Reader): string {
   }
   if (typeof value === 'number') {
     // Hundredths of a percent are nothing that anyone reads.
-    const plainly = field === 'bps' || field === 'share_bps' ? `${value / 100}%` : String(value);
+    const plainly = PARTS.has(field) ? `${value / 100}%` : String(value);
     return MONEY.has(field) ? moneyText(value, currency, language) : plainly;
   }
   if (typeof value === 'string') {
@@ -84,7 +87,7 @@ function word(
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     ...flagsPage.proposed.words,
-    of: groupsPage.ofs,
+    of: { ...groupsPage.ofs, ...flagsPage.proposed.words.of },
     holds: groupsPage.holding,
     state: {
       ...flagsPage.proposed.words.state,
@@ -306,6 +309,12 @@ const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
   save_flag_segment: forFlags,
   remove_flag_segment: forFlags,
   list_in_segment: forFlags,
+  create_metric: forFlags,
+  change_metric: forFlags,
+  create_flag_test: forFlags,
+  change_flag_test: forFlags,
+  start_flag_test: forFlags,
+  stop_flag_test: forFlags,
   create_task: forTasks,
   change_task: forTasks,
   move_task: forTasks,

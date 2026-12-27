@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { Suspense, useEffect, useState } from 'react';
 import { useRead } from '../api/hooks.ts';
 import { SEES_SALES } from '../parts/rights.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
@@ -6,8 +7,13 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
 import { can, canFor, useMe } from '../parts/me.ts';
+import { Links } from '../ui/links.tsx';
+import { Guard } from '../ui/not-loaded.tsx';
+import { AroundPagesProvider } from '../ui/page.tsx';
+import { WordsProvider } from '../ui/words.ts';
 import { useArrival } from './arrival.ts';
 import { Branded } from './branded.tsx';
+import { keepFocus, pageTaker, toPage } from './focus.ts';
 import { useLiveUpdates } from './live-updates.ts';
 import style from './shell.module.css';
 
@@ -50,16 +56,43 @@ function ToSales() {
   );
 }
 
-/** Clients, tasks, hours and marketing. */
+/** Clients, tasks, hours, pay, reports and marketing. */
 function ToWork() {
-  const { clientsPage, boardPage, timePage, marketingPage } = useMessages();
+  const { clientsPage, boardPage, timePage, staffPayPage, marketingPage, reportsPage } =
+    useMessages();
   const me = useMe();
   return (
     <>
       {can(me, 'people.view') && <Link to="/clients">{clientsPage.title}</Link>}
       {can(me, 'tasks.edit') && <Link to="/board">{boardPage.title}</Link>}
       {(can(me, 'tasks.edit') || can(me, 'team.view')) && <Link to="/hours">{timePage.title}</Link>}
+      {(can(me, 'tasks.edit') || can(me, 'pay.view')) && (
+        <Link to="/staff-pay">{staffPayPage.title}</Link>
+      )}
+      {can(me, 'reports.view') && <Link to="/reports">{reportsPage.title}</Link>}
       {can(me, 'marketing.edit') && <Link to="/marketing">{marketingPage.title}</Link>}
+    </>
+  );
+}
+
+/** Where only the staff may go. Its words come with their screens, and nobody else loads them. */
+function StaffMenu() {
+  const messages = useMessages();
+  const me = useMe();
+  return (
+    <>
+      {can(me, 'schedule.view') && (
+        <>
+          <Link to="/today">{messages.deskPage.title}</Link>
+          <ToPrivate />
+          <Link to="/calendar">{messages.schedulePage.title}</Link>
+          <Link to="/substitutes">{messages.substitutesPage.title}</Link>
+          <ToCourses />
+        </>
+      )}
+      <ToSales />
+      <ToWork />
+      {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
     </>
   );
 }
@@ -73,18 +106,13 @@ function Menu() {
   const isHere = ['/', '/sign-in', '/sign-in/return'].includes(pathname);
   return (
     <>
-      {can(me, 'schedule.view') && (
-        <>
-          <Link to="/today">{messages.deskPage.title}</Link>
-          <ToPrivate />
-          <Link to="/calendar">{messages.schedulePage.title}</Link>
-          <ToCourses />
-        </>
-      )}
-      <ToSales />
-      <ToWork />
-      {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
-      {me != null && <ToDecide />}
+      {/* Without the texts of the staff, the links of everyone still stand. */}
+      <Guard instead={() => null}>
+        <Suspense fallback={null}>
+          {(me?.permissions.length ?? 0) > 0 && <StaffMenu />}
+          {me != null && <ToDecide />}
+        </Suspense>
+      </Guard>
       {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       <Link to="/prices">{messages.shopPage.title}</Link>
       {me === null && (
@@ -97,6 +125,27 @@ function Menu() {
   );
 }
 
+/** The first stop of the keyboard, seen only there, so nobody has to go through the menu each time. */
+function SkipMenu() {
+  const messages = useMessages();
+  return (
+    <a
+      href="#page"
+      className={style['skip']}
+      onClick={(event) => {
+        // The address stays as it is: some pages read what is after the #.
+        event.preventDefault();
+        const main = document.querySelector('main');
+        if (main !== null) {
+          toPage(main);
+        }
+      }}
+    >
+      {messages.toContent}
+    </a>
+  );
+}
+
 /** What is around every screen. */
 export function Shell() {
   const messages = useMessages();
@@ -105,20 +154,39 @@ export function Shell() {
   useArrival();
   // It is read again with everything else, so it speaks for all.
   const { outcome, isOld } = useRead('/api/instance');
+  const instance = outcome?.type === 'ok' ? outcome.value : undefined;
+  const [onPage] = useState(pageTaker);
+  useEffect(() => keepFocus(document), []);
   return (
-    <Branded color={outcome?.type === 'ok' ? outcome.value.brand.color : undefined}>
-      <AskAgain toAccount={() => void navigate({ to: '/account' })}>
-        {outcome?.type === 'ok' && (
-          <nav className={style['bar']} aria-label={messages.menu}>
-            <Link to="/" className={style['home']}>
-              {outcome.value.name}
-            </Link>
-            <Menu />
-          </nav>
-        )}
-        {isOld && <p role="status">{messages.outOfDate}</p>}
-        <Outlet />
-      </AskAgain>
+    <Branded color={instance?.brand.color}>
+      <WordsProvider value={messages.words}>
+        <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
+          <AskAgain toAccount={() => void navigate({ to: '/account' })}>
+            {instance !== undefined && (
+              <>
+                <SkipMenu />
+                <Links
+                  label={messages.menu}
+                  folded={messages.menuButton}
+                  look={style['bar']}
+                  most={2}
+                  first={
+                    <Link to="/" className={style['home']}>
+                      {instance.name}
+                    </Link>
+                  }
+                >
+                  <Menu />
+                </Links>
+              </>
+            )}
+            {isOld && <p role="status">{messages.outOfDate}</p>}
+            <Suspense fallback={<p role="status">{messages.loading}</p>}>
+              <Outlet />
+            </Suspense>
+          </AskAgain>
+        </AroundPagesProvider>
+      </WordsProvider>
     </Branded>
   );
 }

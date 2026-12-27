@@ -125,6 +125,14 @@ fn a_name_with_other_letters_is_encoded_in_pieces() {
     for plain in ["news@studio.example", "Studio <news@studio.example>"] {
         assert_eq!(sender(plain), plain);
     }
+    for (name, wanted) in [
+        ("Harbour Yoga, Inc.", r#""Harbour Yoga, Inc.""#),
+        (r#""Harbour Yoga, Inc.""#, r#""Harbour Yoga, Inc.""#),
+        (r#"The "Harbour""#, r#""The \"Harbour""#),
+    ] {
+        let sent = sender(&format!("{name} <news@studio.example>"));
+        assert_eq!(sent, format!("{wanted} <news@studio.example>"));
+    }
     let short = sender("Estudio Niña <news@studio.example>");
     assert_eq!(
         short,
@@ -197,12 +205,20 @@ mod news {
                 "timestamp": at });
             json!({ "notificationType": "Complaint", "complaint": complaint, "mail": {} })
         };
+        let about = |about: &str| {
+            let mut event = complaint(None);
+            event["complaint"]["complaintFeedbackType"] = about.into();
+            event
+        };
         let not_tried = complaint(Some("OnAccountSuppressionList"));
         for (event, wanted) in [
             (bounce("Permanent"), MailNews::CameBack(of(at))),
             (bounce("Transient"), MailNews::Other),
             (bounce("Undetermined"), MailNews::Other),
             (complaint(None), MailNews::CalledSpam(of(at))),
+            (about("abuse"), MailNews::CalledSpam(of(at))),
+            (about("not-spam"), MailNews::Other),
+            (about("auth-failure"), MailNews::Other),
             (not_tried, MailNews::CameBack(of(at))),
             (json!({ "eventType": "Bounce" }), MailNews::Other),
             (json!({ "eventType": "Delivery" }), MailNews::Other),
@@ -234,7 +250,7 @@ mod news {
             "",
         ] {
             asks["TopicArn"] = arn.into();
-            assert_eq!(hears(&asks), Heard::News(MailNews::Other), "{arn}");
+            assert_eq!(hears(&asks), Heard::CannotAnswer, "{arn}");
         }
     }
 }

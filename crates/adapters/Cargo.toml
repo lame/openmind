@@ -11,6 +11,7 @@ license.workspace = true
 async-trait.workspace = true
 base64 = "0.23"
 jiff.workspace = true
+md-5.workspace = true
 openmind-core.workspace = true
 openmind-ports.workspace = true
 serde.workspace = true

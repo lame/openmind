@@ -56,7 +56,7 @@ The contract, its order of work and the trial are in [section 19](19-site-interf
 
 What a real studio cannot be without on its first day: instructor pay statements, the month's money report and close, expenses, accountant export, the "we have moved" announcement with consent rules, shifts, playbooks, referrals, class sync to Google Calendar, guest passes for workshops, help pages. Also from [section 24](24-everyday-needs.md): reports, fees for late cancels and no-shows, finding a substitute, messages that send themselves, text messages for studios that connect Twilio, and a card reader at the desk ([section 5](05-integrations.md)). Terms and the first plan of Openmind Cloud, if the pilot is hosted there. A security review of sign-in, money and agents.
 
-The board, projects and time cards ([section 20](20-board-and-time.md)) are built ahead of the rest, because Ryan asked for them. Pay statements then read the approved hours.
+The board, projects and time cards ([section 20](20-board-and-time.md)) are built ahead of the rest, because Ryan asked for them. Pay statements read the approved hours. They are built too: terms, statements, extras and salaries, with their place in the books ([section 2](02-domain.md)).
 
 **Done when:** made-up versions of the hardest pay terms match a hand calculation; an accountant has looked at the export; the reports match a count by hand on a made-up year; a fee is charged once and never without a yes; a substitute is found without a phone call; each message that sends itself goes once to a made-up client it is meant for, in their language, and to nobody else; with no Twilio account nothing is missing but the texts; a sale paid on a real reader is recorded once, also when the answer is lost or the client walks away; five people who do these jobs have tried the journeys of section 17; the pilot's checklist is green.
 
@@ -99,6 +99,12 @@ An assistant for clients on the studio's website and by text, with the studio's 
 Spots, equipment, extras, shared passes, bank payments, stock, bundles, commission, card fees, room rental, points, ClassPass, franchise fees and apps under a studio's name: the table in [section 24](24-everyday-needs.md). Each may start once the pilot runs, or before it if the pilot's studio cannot start without it.
 
 **Done when,** for each: a studio that asked for it uses it, and a studio that does not need it sees nothing of it.
+
+## Connections page (beside M3, M6 and M8)
+
+One page to connect the apps a studio uses, with one press each ([section 23](23-connections.md)). Google Calendar first, then Mailchimp and Google Drive. QuickBooks follows the accountant export of M7, Zoom the live classes of M10. The class sync to Google Calendar of M7 and Mailchimp of M8 are built here.
+
+**Done when:** each app on the page does its work after one press against a stand-in that misbehaves; taking the right back at the provider shows "Connect again" and loses nothing; no answer, log or export has a key; and, once there are accounts, the same with the real provider.
 
 ## Order, and why
 

@@ -109,14 +109,28 @@ fn text(data: &str) -> Text<'_> {
 /// The longest piece of a name that fits in one encoded word of 75 characters (RFC 2047).
 const PIECE: usize = 45;
 
-/// A name with other letters than those of plain English has to be encoded.
+/// The name as an email carries it (RFC 5322 and 2047). A comma or a dot in it would otherwise end
+/// it, and Amazon would refuse every email.
 fn sender(from: &str) -> String {
-    let named = from.split_once('<').filter(|_| !from.is_ascii());
-    let Some((name, address)) = named else {
+    let Some((name, address)) = from.split_once('<') else {
         return from.to_owned();
     };
+    let name = name.trim().trim_matches('"');
+    let is_plain = |letter: char| letter.is_ascii_alphanumeric() || " -'&!".contains(letter);
+    let name = if name.chars().all(is_plain) {
+        name.to_owned()
+    } else if name.is_ascii() {
+        let name = name.replace('\\', "\\\\").replace('"', "\\\"");
+        format!("\"{name}\"")
+    } else {
+        encoded(name)
+    };
+    format!("{name} <{address}")
+}
+
+fn encoded(name: &str) -> String {
     let mut pieces = vec![String::new()];
-    for letter in name.trim().trim_matches('"').chars() {
+    for letter in name.chars() {
         let is_full = |piece: &String| piece.len().saturating_add(letter.len_utf8()) > PIECE;
         if pieces.last().is_none_or(is_full) {
             pieces.push(String::new());
@@ -127,7 +141,7 @@ fn sender(from: &str) -> String {
     }
     let encoded = pieces.iter().map(|one| STANDARD.encode(one));
     let words: Vec<_> = encoded.map(|one| format!("=?UTF-8?B?{one}?=")).collect();
-    format!("{} <{address}", words.join(" "))
+    words.join(" ")
 }
 
 /// Such as `MessageRejected`. Behind a colon there can be an address with more about it.
@@ -218,10 +232,11 @@ impl AmazonSes {
 
     pub async fn send(&self, message: &MarketingMessage) -> Written<()> {
         let Some(request) = self.request(message) else {
+            // What is wrong is the account, so no email could go out.
             return Written::Not(ServiceFault {
                 service: Service::AmazonSes,
                 step: SEND,
-                kind: FaultKind::Refused,
+                kind: FaultKind::SignIn,
                 status: None,
                 code: None,
                 retry_after: None,

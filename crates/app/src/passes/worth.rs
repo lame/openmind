@@ -36,7 +36,10 @@ pub fn visit_is_worth(
 ) -> Result<(), DbFault> {
     let seller = keeper(repos, &held.merchant)?;
     let host = place.books.clone();
-    let pass = repos.passes().get(&held.pass)?;
+    let pass = repos
+        .passes()
+        .get(&held.pass)?
+        .filter(|pass| !pass.followed);
     // Without one of them, its books are kept elsewhere.
     let Some(((seller, host), pass)) = seller.zip(host).zip(pass) else {
         return Ok(());
@@ -109,7 +112,10 @@ pub fn state_shown(pass: &PassFacts, today: Date) -> PassState {
 /// nobody can use any more. To be called after anything that changes its days, state or visits.
 pub fn bring_up_to_date(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     let Some(NamedPass {
-        facts, merchant, ..
+        facts,
+        merchant,
+        followed,
+        ..
     }) = repos.passes().get(id)?
     else {
         return Ok(());
@@ -131,7 +137,13 @@ pub fn bring_up_to_date(id: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
         let event = DomainEvent::PassChanged { pass, what };
         repos.events().add(&event, ask.actor, ask.now)?;
     }
-    let Some(merchant) = keeper(repos, &merchant)? else {
+    // What is lost with one that follows, is lost in the old system.
+    let books = if followed {
+        None
+    } else {
+        keeper(repos, &merchant)?
+    };
+    let Some(merchant) = books else {
         return Ok(());
     };
     let is_done = match state {

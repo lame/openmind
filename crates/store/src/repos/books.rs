@@ -1,9 +1,13 @@
 //! The journal, and the months that are closed.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{Account, BalancedEntry, Check, CheckedPart, EntryKind, Line};
+use openmind_core::business::{Business, Lines};
 use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
+use openmind_core::import::plan::SignedOff;
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
@@ -15,6 +19,9 @@ use super::SqlRepos;
 use crate::columns::{
     as_json, at, cents, chosen, first, json, maybe_parsed, maybe_time, number, parsed, time, word,
 };
+
+/// A line of business, and since when it runs here.
+type LineSince = (Business, Option<Timestamp>);
 
 fn day(day: Date) -> SqlValue {
     day.to_string().as_str().into()
@@ -30,6 +37,22 @@ fn line(row: &dyn Row) -> Result<Line, DbFault> {
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
+    fn lines(&self) -> Result<BTreeMap<Id<Merchant>, Vec<LineSince>>, DbFault> {
+        let mut lines: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        let found = self.0.rows(
+            "SELECT merchant_id, line, live_from_at FROM merchant_lines",
+            &[],
+            |row| {
+                let since = (chosen(row, "line")?, maybe_time(row, "live_from_at")?);
+                Ok((parsed(row, "merchant_id")?, since))
+            },
+        )?;
+        for (merchant, since) in found {
+            lines.entry(merchant).or_default().push(since);
+        }
+        Ok(lines)
+    }
+
     fn entry(&self, id: &str, kind: EntryKind) -> Result<BalancedEntry, DbFault> {
         let lines = self.0.rows(
             "SELECT account, amount_cents, other_merchant_id FROM journal_lines
@@ -51,6 +74,7 @@ impl<S: Sql> SqlRepos<'_, S> {
             CheckedPart::DeferredRevenue => Account::DeferredRevenue,
             CheckedPart::GiftCardLiability => Account::GiftCardLiability,
             CheckedPart::ClientCredit => Account::ClientCredit,
+            CheckedPart::InstructorPayable => Account::InstructorPayable,
         };
         self.one_sum(
             "SELECT coalesce(sum(amount_cents), 0) AS n
@@ -80,7 +104,10 @@ impl<S: Sql> SqlRepos<'_, S> {
 /// What each part of the books should say. A pass that is over has nothing left but the visits that
 /// are not final yet. The price of a membership is with its periods. A gift card that several
 /// payments paid is void once the first of them goes back, and the rest is still owed.
-const COUNTED: [(CheckedPart, &str); 5] = [
+///
+/// What the old system still keeps while a studio changes over one line at a time, is not in our
+/// books yet.
+const COUNTED: [(CheckedPart, &str); 6] = [
     (CheckedPart::Entries, "SELECT 0 AS n WHERE ?1 IS NOT NULL"),
     (
         CheckedPart::Receivable,
@@ -96,12 +123,14 @@ const COUNTED: [(CheckedPart, &str); 5] = [
              LEFT JOIN earned_uses USING (use_id)
            WHERE merchant_id = ?1 AND source <> 'membership' GROUP BY entitlement_id)
          SELECT (SELECT coalesce(sum(earned_cents - amount_cents), 0)
-             FROM billing_periods JOIN memberships USING (membership_id) WHERE merchant_id = ?1)
+             FROM billing_periods JOIN memberships USING (membership_id) WHERE merchant_id = ?1
+               AND NOT EXISTS (SELECT 1 FROM followed WHERE our_id = membership_id))
            - (SELECT coalesce(sum(coalesce(used.waiting_cents, 0)
                + iif(state IN ('expired', 'void') OR coalesce(used.uses, 0) >= uses_granted, 0,
                    e.value_cents - coalesce(used.value_cents, 0))), 0)
              FROM entitlements e LEFT JOIN used USING (entitlement_id)
-             WHERE merchant_id = ?1 AND source <> 'membership') AS n",
+             WHERE merchant_id = ?1 AND source <> 'membership'
+               AND NOT EXISTS (SELECT 1 FROM followed WHERE our_id = e.entitlement_id)) AS n",
     ),
     (
         CheckedPart::GiftCardLiability,
@@ -109,11 +138,18 @@ const COUNTED: [(CheckedPart, &str); 5] = [
              SELECT coalesce(sum(r.amount_cents), 0)
              FROM refund_parts JOIN refunds r USING (refund_id)
              WHERE order_line_id = c.order_line_id AND r.state <> 'failed'), 0)), 0) AS n
-         FROM gift_cards c WHERE merchant_id = ?1 AND state IN ('active', 'void')",
+         FROM gift_cards c WHERE merchant_id = ?1 AND state IN ('active', 'void')
+           AND NOT EXISTS (SELECT 1 FROM followed WHERE our_id = gift_card_id)",
     ),
     (
         CheckedPart::ClientCredit,
-        "SELECT -coalesce(sum(amount_cents), 0) AS n FROM credit_moves WHERE merchant_id = ?1",
+        "SELECT -coalesce(sum(amount_cents), 0) AS n FROM credit_moves WHERE merchant_id = ?1
+           AND NOT EXISTS (SELECT 1 FROM followed WHERE our_id = move_id)",
+    ),
+    (
+        CheckedPart::InstructorPayable,
+        "SELECT coalesce(sum(iif(paid_on IS NULL, 0, to_pay_cents) - total_cents), 0) AS n
+         FROM pay_statements JOIN studios USING (studio_id) WHERE merchant_id = ?1",
     ),
 ];
 
@@ -140,13 +176,16 @@ fn head(row: &dyn Row, source: &Source, entry: BalancedEntry) -> Result<Head, Db
 
 impl<S: Sql> BookRepo for SqlRepos<'_, S> {
     fn merchants(&self) -> Result<Vec<MerchantRow>, DbFault> {
+        let lines = self.lines()?;
         self.0.rows(
             "SELECT merchant_id, name, currency, time_zone, tax_mode, state, live_from_at FROM merchants
              ORDER BY created_at, merchant_id",
             &[],
             |row| {
+                let id = parsed(row, "merchant_id")?;
                 Ok(MerchantRow {
-                    id: parsed(row, "merchant_id")?,
+                    lines: Lines::new(lines.get(&id).cloned().unwrap_or_default()),
+                    id,
                     name: row.text("name")?,
                     currency: parsed(row, "currency")?,
                     zone: parsed(row, "time_zone")?,
@@ -267,6 +306,36 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn begin_lines(&self, merchant: &Id<Merchant>) -> Result<(), DbFault> {
+        for line in Business::ALL {
+            self.0.run(
+                "INSERT INTO merchant_lines (merchant_id, line) VALUES (?, ?)",
+                &[merchant.as_str().into(), word(&line)?],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn start_line(
+        &self,
+        merchant: &Id<Merchant>,
+        line: Business,
+        signed: &SignedOff,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE merchant_lines SET live_from_at = ?, signed_json = ?
+             WHERE merchant_id = ? AND line = ? AND live_from_at IS NULL",
+            &[
+                at(now),
+                as_json(signed)?,
+                merchant.as_str().into(),
+                word(&line)?,
+            ],
+        )?;
+        Ok(())
+    }
+
     fn set_state(&self, merchant: &Id<Merchant>, state: MerchantState) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE merchants SET state = ? WHERE merchant_id = ?",
@@ -359,6 +428,21 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
             |row| head(row, source, entry.clone()),
         )?;
         Ok(first(found).map(|(row, standing)| LastEntry { row, standing }))
+    }
+
+    fn has_entries(
+        &self,
+        merchant: &Id<Merchant>,
+        from: Date,
+        until: Date,
+    ) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM journal_entries
+             WHERE merchant_id = ? AND on_day >= ? AND on_day <= ? LIMIT 1",
+            &[merchant.as_str().into(), day(from), day(until)],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
     }
 
     fn totals(

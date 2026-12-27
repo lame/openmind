@@ -119,6 +119,23 @@ In `shadow`, staff can sign in, look around, correct set-up and practise in the 
 
 A franchise can go live one merchant at a time.
 
+**One line of business at a time.** A studio that comes from another system need not move all on one evening. Three lines (`Business`) change over on their own:
+
+| Line | What belongs to it |
+|---|---|
+| Workshops | Workshops and courses, with the passes and products that are only for them |
+| Private sessions | Private sessions and rentals of a room, with the passes that are only for them |
+| Classes | Classes, and what pays for more than one line: other passes, memberships, gift cards and credit |
+
+Until a line has changed over, it *follows*: in a merchant that is live, the rules above treat it as in `shadow`. Nobody books, pays or hears anything of it here, and staff do not change it. Emails to groups of clients, and things from the shelf, hang on no line. They come with the first line, or before all of them.
+
+- `Lines::state_of` is the one place that says how a line stands. `MerchantRow::live(line)` and `keeps_books(line)` give the two proofs above for one line, so whoever wants a proof has to say for which. `None` stands for what hangs on no line.
+- A pass that an import made belongs to the old system until its line moves. It is seen here, and pays for nothing, is not in the books and does not run out here.
+- What pays for more than one line cannot be split, because two systems that take visits from one pass would both be wrong. So it all moves with the classes, and until then a workshop here is paid with a card, or with a pass that is only for workshops.
+- A booking and the pass that paid for it can move on different days. If the booking moves first, what it took becomes a small pass of its own, which is ours: it is earned here, and a cancel gives it back here. The other pass keeps the visits that the old system says. If the pass moves first, what the booking took stays taken until the old system says that it was cancelled.
+- What is archived moves with its line, and the last line takes all that is left with it.
+- A merchant without rows in `merchant_lines` changed over at once, or never had another system. Then nothing of this applies.
+
 ### Whose day is it
 
 | Question | Clock |
@@ -148,6 +165,9 @@ A franchise can go live one merchant at a time.
 - When the studio cancels a class, whoever had cancelled late gets the visit back too.
 - A use is earned once (`earned_uses`), when the outcome is final or at a late cancel. Giving it back later undoes that. Sessions from before the studio went live are never earned here.
 - Late cancel and no-show: policy says keep the use, charge a fee, or neither. A fee is an ordinary order, so it appears in the books and can be refunded.
+  - Who pays a fee gets the visit back. The studio chooses whether everyone pays it, or only who has a pass without a limit; for the others the visit is used up. Who has to pay a deposit pays no fee besides.
+  - It is made a day after the session ends (`fees_due`), so the desk can let it pass before. If they come after all, take the place again, or the studio cancels, there is none, and one that was paid goes back.
+  - A saved card pays it by itself only if that person said yes to at least this amount when booking (`fee_agreements`), and only on our own pages: a page of a website or an assistant could say yes without them. It is tried once. Otherwise it is a bill.
 - When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
 
 ### Courses
@@ -298,7 +318,8 @@ Every money event writes a balanced entry through one function per event, in `co
 | Credit given for nothing | other_expense | client_credit |
 | Membership month | receivable | deferred_revenue, then revenue_memberships for each day passed |
 | Refund | tax_payable in proportion; deferred_revenue and revenue by the rule below | provider_clearing, or how it is paid back |
-| Instructor statement released | instructor_cost | instructor_payable |
+| Pay statement released, on the last day of its period | instructor_cost | instructor_payable |
+| Pay statement paid | instructor_payable | cash_on_hand, or bank |
 
 - **A sale and its payments are separate entries that meet in `receivable`.** So an order paid with credit and a card, a deposit, or an invoice paid weeks later all follow the same two rules. Goods that are handed over at once, such as a mat, are income with the sale.
 - **What a use is worth:** an equal share of what is left on the pass. So the last use takes the last cent, also when a refund lowered the value halfway. Visits of a membership are worth nothing by themselves, because its days are.
@@ -309,25 +330,38 @@ Every money event writes a balanced entry through one function per event, in `co
 - When an amount is corrected, the right entry stands on the day of the wrong one, or on today when that month is closed.
 - A wrong entry is reversed, then posted again with the next `revision`.
 - A closed month (`book_closings`) takes no new entries. A late correction is dated today and points to the original.
-- A nightly job (`CheckBooks`, at three by the company's clock, one merchant at a time) counts the books a second time, from what they should follow from. Both sides of each entry are equal; `receivable` is the sum of the open bills; `deferred_revenue` is the value left on passes, visits that are not final yet, and what is not earned yet of billing periods; `gift_card_liability` is the cards nobody used, less what was paid back of them; `client_credit` is the sum of the clients' credit. `provider_clearing` is compared with the provider each time its balance is read (the account may have other sales, from the old website for example). What differs is kept in `book_checks` and shown on top of the books, until there is a card for it on the task board. It is never put right by itself. The same count runs after every test of the app.
+- A nightly job (`CheckBooks`, at three by the company's clock, one merchant at a time) counts the books a second time, from what they should follow from. Both sides of each entry are equal; `receivable` is the sum of the open bills; `deferred_revenue` is the value left on passes, visits that are not final yet, and what is not earned yet of billing periods; `gift_card_liability` is the cards nobody used, less what was paid back of them; `client_credit` is the sum of the clients' credit; `instructor_payable` is the pay statements that are released and not paid. `provider_clearing` is compared with the provider each time its balance is read (the account may have other sales, from the old website for example). What differs is kept in `book_checks` and shown on top of the books, until there is a card for it on the task board. It is never put right by itself. The same count runs after every test of the app.
 - **Franchise passes:** when a pass sold by one merchant is used at another's studio, the use posts to `due_between_studios` on both sides. The report shows who owes whom. Openmind does not move that money.
 
 These are management accounts, not a tax filing. An export for the company's accountant is part of milestone 7.
 
-### Instructor pay
+### Pay for people who work here
+
+Built (`core::pay`, `app::pay`).
 
 ```rust
 pub enum PayTerms {
-    PerSession   { base: Cents, bonus: Option<HeadcountBonus> },
-    PerHead      { each: Cents, floor: Cents, cap: Option<Cents>, counts: HeadcountRule },
-    RevenueShare { share: Bps, of: ShareBase, minus: Vec<Deduction>, floor: Cents },
-    Hourly       { rate: Cents, rounding_minutes: NonZeroU8 },
-    PassThrough,
+    PerSession    { base: Cents, bonus: Option<Bonus>, who: WhoCounts },
+    PerPerson     { each: Cents, least: Cents, most: Option<Cents>, who: WhoCounts },
+    PerTaughtHour { rate: Cents, who: WhoCounts },
+    Share         { share: Bps, fees: Bps, costs: Cents, member_visit: Cents, least: Cents },
+    Hourly        { rate: Cents },
+    Salary        { yearly: Cents },
+    NotPaidHere,
 }
-pub enum PayResult { Computed(PayCalculation), CannotCompute(PayGap) }
 ```
 
-A statement keeps to these rules: terms as data, a result that is either a full calculation or a named gap (never a guess), a negative result carried to the next statement, and a person who releases each statement. A released statement is frozen: later changes make a correction line on the next one. Where the hours of `Hourly` come from: [section 20](20-board-and-time.md).
+- **Terms are agreed with a person in a studio, from a day on.** One set for teaching, one for a single service, one for approved hours, and one for all the rest (`Salary` or `NotPaidHere`). They are never edited: the next ones begin on a day, also one in the past. A salary covers each class and hour without terms of its own, so a manager on a salary who also teaches can be paid for classes or not, as agreed.
+- **A statement is for one person, studio and pay period.** The pay period is a setting of the studio ([section 20](20-board-and-time.md)). Until it is released it is worked out each time it is read, and nothing of it is stored.
+- **Each line is about one thing**: a session, the hours of a week, a week of salary, or an extra that someone added with a reason. It holds what the thing is worth now, less what earlier statements paid for it. So nothing is paid twice, and what changes after a release comes on the next statement by itself, for half a year.
+- **What is missing is a named gap** (`PayGap`), never a guess: no terms, a week that is not approved, a class that is not final, a period that is not over. A statement with a gap cannot be released. What is missing for days that were released already is named too, but holds nothing up.
+- **A balance of nothing or less pays nothing** and goes on to the next statement.
+- **A person releases.** They send the totals they saw, and if one of them has changed since, nothing is released. A statement can be held back with a reason. A released one never changes. Whoever got nothing for a pay period is named in the later ones, and so is a statement that nobody paid, also when the pay period changes. Then it is marked as paid, by bank, cash, check or payroll, and that can be taken back.
+- **A session's money** is what its visits took from passes, without tax, and what was paid after a deposit, and never what was sold that day. A refund does not change it: if it should cost the instructor something, that is an extra. A visit with a membership has no price of its own, so `Share` says what it counts as. Only who leads the session is paid for it. Who did not come, or cancelled too late, counts where the terms say so.
+- **A salary** is spread over the days of the year, 364 of them, so each week is the 52nd part.
+- **Nobody changes their own pay**, except owners and admins. That also goes for marking it as paid. Managers and bookkeepers see the pay of their studios. Everyone else sees only their own released statements. A program can read pay with the right for money, and can change nothing.
+
+Amounts are before taxes. Openmind files nothing, withholds nothing, and does not work out overtime. The payroll service does, from files with the totals and the lines.
 
 ### Segments and tags
 
@@ -374,7 +408,7 @@ Built so far (`core::consent`, `core::campaign`, `app::consents`, `app::marketin
 
   Waiting for a place that never came is no visit. Someone who never booked fits only where the entity is the whole company, or has their home studio. It is read when the email goes out, not when it was written. One address gets one email, to the person who was added first. If they take their yes back before their turn, nobody at that address gets it. Whoever approves on the screen reads the group in words; a proposal to send names the email only. Whoever may write these emails can learn what one person holds, by asking for a group so small that it has one person in it; no name is shown. A test compares the SQL with a plain rule on people made up at random. The full `SegmentRule`, with "any of" and "not", comes when tags are kept by a rule.
 - **A marketer writes, someone who may approve sends.** New words or another group end the approval. An email to the whole company needs the right for the whole company.
-- **It goes out in batches of ten**, one after the other in a lane of its own, so a code to sign in with waits for one batch at most, some seconds, and not for the whole list. Cancelling takes whoever still waits out of the line. An email that has no text in the language of the reader or of the company goes out in the first one it has. Right before each one the consent is read again. If an answer is lost, the same email is handed over again with the same key while the email service knows it (23 hours). After a day the rest is given up, and the screen says how many.
+- **It goes out in batches of ten**, one after the other in a lane of its own, so a code to sign in with waits for one batch at most, some seconds, and not for the whole list. Cancelling takes whoever still waits out of the line. An email that has no text in the language of the reader or of the company goes out in the first one it has. Right before each one the consent is read again. If an answer is lost, the same email is handed over again with the same key while the email service knows it (23 hours). Amazon SES knows no keys, so there it counts as failed ([05](05-integrations.md)). When three in a row are refused, the fault is hardly theirs, so the rest waits. After a day the rest is given up, and the screen says how many.
 - Each ends with the studio's name, its postal address, why the reader gets it, and the link. A studio without an address, or one that is not live, cannot send.
 - **What comes back.** Resend tells us at `/hooks/resend`, signed with `RESEND_NEWS_KEY`, and Amazon SES at an address with `SES_NEWS_KEY` in it (`app::marketing::returned`). An address that can't be reached for good is noted in `returned_mail`, and no news or offers go out to it. The yes of its people stays. It ends when another address becomes their main one, or when a code to sign in with, sent to this one, is typed in, here or on a website of the studio. Both keep a list of their own that we do not change: someone takes the address off there too, or the next email brings the note back. A full mailbox is not noted. Whoever calls an email spam has said no themselves, and so has everyone whose emails go to that address. News that comes late or twice does not undo what someone did since. They tell of everything that the account there sent, also of a newsletter from elsewhere, and a complaint counts the same. Staff and the person read that nothing arrives. Emails about bookings and codes still go out, because they take another way.
 - Not yet: pictures, a test to oneself, how many of an email came back, quiet hours and a limit for each person (the emails that send themselves have both), and text messages.

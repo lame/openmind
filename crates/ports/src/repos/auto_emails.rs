@@ -138,6 +138,8 @@ pub trait AutoEmailRepo {
         offer: Option<&AutoOffer>,
         now: Timestamp,
     ) -> Result<(), DbFault>;
+    /// How many of the company failed since then, and since the last one that was taken.
+    fn failed_in_a_row(&self, since: Timestamp) -> Result<u32, DbFault>;
     /// It did not get through, for sure, so it is as if it had never been handed over.
     fn take_back(&self, id: &Id<AutoEmail>) -> Result<(), DbFault>;
     fn settle(

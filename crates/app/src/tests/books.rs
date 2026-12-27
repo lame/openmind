@@ -13,11 +13,11 @@ use super::second_factor::read;
 use super::*;
 use crate::books::{Happened, correct, write};
 
-fn cents(amount: i64) -> Cents {
+pub(super) fn cents(amount: i64) -> Cents {
     Cents::new(amount).unwrap()
 }
 
-fn about(kind: SourceKind, id: &str) -> Source {
+pub(super) fn about(kind: SourceKind, id: &str) -> Source {
     Source {
         kind,
         id: id.to_owned(),
@@ -57,7 +57,7 @@ impl Office {
         })
     }
 
-    fn writes(&self, at: &str, source: Source, posting: Posting) -> Result<(), DbFault> {
+    pub(super) fn writes(&self, at: &str, source: Source, posting: Posting) -> Result<(), DbFault> {
         let entry = posting.unwrap();
         let work = |repos: &dyn Repos, ask: &Ask<'_>, what: &Happened<'_>| {
             write(repos, ask, what, entry.clone())

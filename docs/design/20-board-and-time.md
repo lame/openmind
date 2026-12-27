@@ -32,7 +32,7 @@ Later: tasks about a person, a class or an order; playbooks; pictures and files.
 
 For work outside of teaching and the front desk. Classes and shifts are known already, so nobody writes them down twice.
 
-- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, or for something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together, in all studios. No line is for a day to come, or for one more than a year ago.
+- **A line** is a person, a studio, a day, what it was for, and minutes in steps of 15. It is for a task, or for something else, which needs a note. One line is at most 24 hours, and so are all lines of one day together, in all studios. No line is for a day to come, or for one more than half a year ago, because no pay statement looks back further.
 - **A week** runs from Monday to Sunday, for one person in one studio.
 
 | From | Event | To |
@@ -59,12 +59,12 @@ There is no clock to start and stop. It invites to forget it, and the earlier pr
 
 ## How hours reach pay
 
-Instructor pay is in [section 2](02-domain.md), built in M7. Hours fit into it like this:
+Pay is in [section 2](02-domain.md). Hours fit into it like this:
 
 1. **A pay period** is a setting of the studio: its first Monday and how many weeks it has.
 2. **Approved lines for tasks and other work** are what the term `Hourly` counts. A week that is not approved gives a named gap (`PayGap`), never a guess.
 3. **Classes count for the limit only.** They are paid by their own terms, so nothing is paid twice.
-4. **Front desk hours** come from `shifts` and `time_entries`, also with `Hourly`. A time card has no line for them.
+4. **Front desk hours** will come from `shifts` and `time_entries`, also with `Hourly`. Until those are built, who works at the desk by the hour writes the time down like other work.
 5. A released statement keeps the lines it paid. If a week is given back later, the difference is a line on the next statement.
 
-Until M7, a manager downloads the lines of a pay period as a file for whoever runs the payroll. Lines of weeks that were not approved are marked in it. The browser makes the file, and guards it against text that a spreadsheet would run. Openmind holds no pay rate before then.
+A manager can also download the lines of a pay period as a file, for a payroll service that has its own rates. Lines of weeks that were not approved are marked in it. The browser makes the file, and guards it against text that a spreadsheet would run.

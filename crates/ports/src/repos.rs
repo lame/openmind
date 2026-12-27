@@ -9,23 +9,27 @@ use openmind_core::appointment::request::RequestState;
 use openmind_core::auto_email::Occasion;
 use openmind_core::board::TaskState;
 use openmind_core::booking::BookingState;
+use openmind_core::business::Business;
 use openmind_core::campaign::CampaignState;
 use openmind_core::card_account::AccountState;
 use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, AutoEmail, Booking, Campaign,
-    ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, CourseRun, CustomRole,
-    Discount, Experiment, Id, Idea, Import, MarketingPlan, MediaItem, Membership, Merchant, Order,
-    Pass, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
-    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Tag, Task,
+    ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun,
+    CustomRole, Discount, Experiment, Export, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem,
+    Membership, Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel, Product,
+    Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed,
+    SocialPost, StandingTime, Studio, Substitution, Tag, Task,
 };
+use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
 use openmind_core::money::Currency;
 use openmind_core::posting::PostState;
 use openmind_core::sign_in::Proof;
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
+use openmind_core::substitute::SubstituteState;
 use openmind_core::time_card::WeekState;
 use openmind_core::variable::Variable;
 use openmind_core::zone::Zone;
@@ -47,6 +51,7 @@ pub mod bookings;
 pub mod books;
 pub mod campaigns;
 pub mod card_payments;
+pub mod card_readers;
 pub mod card_refunds;
 pub mod change_sets;
 pub mod codes;
@@ -57,9 +62,12 @@ pub mod credit;
 pub mod directory;
 pub mod discounts;
 pub mod experiments;
+pub mod exports;
 pub mod factors;
 pub mod feeds;
+pub mod fees;
 pub mod flag_plans;
+pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
@@ -67,6 +75,7 @@ pub mod homes;
 pub mod imports;
 pub mod jobs;
 pub mod levels;
+pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
@@ -74,11 +83,16 @@ pub mod news;
 pub mod orders;
 pub mod outside;
 pub mod passes;
+pub mod pay;
 pub mod payment_box;
 pub mod people;
 pub mod places;
+pub mod practice;
 pub mod products;
 pub mod referrals;
+pub mod report_emails;
+pub mod report_sales;
+pub mod reports;
 pub mod requests;
 pub mod saved_cards;
 pub mod schedule;
@@ -87,8 +101,10 @@ pub mod sign_in;
 pub mod site_sessions;
 pub mod sites;
 pub mod standing;
+pub mod substitutes;
 pub mod tags;
 pub mod team;
+pub mod texts;
 pub mod time_cards;
 pub mod variables;
 
@@ -103,6 +119,7 @@ use bookings::BookingRepo;
 use books::BookRepo;
 use campaigns::CampaignRepo;
 use card_payments::CardPaymentRepo;
+use card_readers::CardReaderRepo;
 use card_refunds::CardRefundRepo;
 use change_sets::ChangeSetRepo;
 use codes::CodeRepo;
@@ -113,9 +130,12 @@ use credit::CreditRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
 use experiments::{ExperimentRepo, LinkRepo};
+use exports::ExportRepo;
 use factors::FactorRepo;
 use feeds::FeedRepo;
+use fees::FeeRepo;
 use flag_plans::FlagPlanRepo;
+use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
@@ -123,6 +143,7 @@ use homes::HomeRepo;
 use imports::ImportRepo;
 use jobs::JobRepo;
 use levels::LevelRepo;
+use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
@@ -130,11 +151,16 @@ use news::NewsRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
+use pay::PayRepo;
 use payment_box::PaymentBoxRepo;
 use people::PeopleRepo;
 use places::PlaceRepo;
+use practice::PracticeRepo;
 use products::ProductRepo;
 use referrals::ReferralRepo;
+use report_emails::ReportEmailRepo;
+use report_sales::ReportSalesRepo;
+use reports::ReportRepo;
 use requests::RequestRepo;
 use saved_cards::SavedCardRepo;
 use schedule::ScheduleRepo;
@@ -143,8 +169,10 @@ use sign_in::SignInRepo;
 use site_sessions::SiteSessionRepo;
 use sites::SiteRepo;
 use standing::StandingRepo;
+use substitutes::SubstituteRepo;
 use tags::TagRepo;
 use team::TeamRepo;
+use texts::{TextPurpose, TextRepo};
 use time_cards::TimeCardRepo;
 use variables::VariableRepo;
 
@@ -175,12 +203,20 @@ pub trait Repos {
     fn appointments(&self) -> &dyn AppointmentRepo;
     fn courses(&self) -> &dyn CourseRepo;
     fn homes(&self) -> &dyn HomeRepo;
+    fn exports(&self) -> &dyn ExportRepo;
+    fn practice(&self) -> &dyn PracticeRepo;
     fn imports(&self) -> &dyn ImportRepo;
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
+    fn reports(&self) -> &dyn ReportRepo;
+    fn report_sales(&self) -> &dyn ReportSalesRepo;
+    fn report_emails(&self) -> &dyn ReportEmailRepo;
     fn requests(&self) -> &dyn RequestRepo;
+    fn substitutes(&self) -> &dyn SubstituteRepo;
+    fn texts(&self) -> &dyn TextRepo;
     fn board(&self) -> &dyn BoardRepo;
     fn time_cards(&self) -> &dyn TimeCardRepo;
+    fn pay(&self) -> &dyn PayRepo;
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
@@ -192,7 +228,9 @@ pub trait Repos {
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
     fn referrals(&self) -> &dyn ReferralRepo;
+    fn fees(&self) -> &dyn FeeRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
+    fn card_readers(&self) -> &dyn CardReaderRepo;
     fn payment_box(&self) -> &dyn PaymentBoxRepo;
     fn card_refunds(&self) -> &dyn CardRefundRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
@@ -204,10 +242,15 @@ pub trait Repos {
     fn factors(&self) -> &dyn FactorRepo;
     fn jobs(&self) -> &dyn JobRepo;
     fn levels(&self) -> &dyn LevelRepo;
+    fn calendar_links(&self) -> &dyn CalendarLinkRepo;
+    fn audience_links(&self) -> &dyn AudienceLinkRepo;
+    fn folder_files(&self) -> &dyn FolderFileRepo;
+    fn linked(&self) -> &dyn LinkedRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
     fn flags(&self) -> &dyn FlagRepo;
     fn flag_plans(&self) -> &dyn FlagPlanRepo;
+    fn flag_tests(&self) -> &dyn FlagTestRepo;
     fn arrivals(&self) -> &dyn ArrivalRepo;
     fn marketing(&self) -> &dyn MarketingRepo;
     fn media(&self) -> &dyn MediaRepo;
@@ -322,6 +365,12 @@ pub enum DomainEvent {
         merchant: Id<Merchant>,
         to: AccountState,
     },
+    /// An app was connected, or its connection changed.
+    LinkMoved {
+        connection: Id<Connection>,
+        app: LinkedApp,
+        to: LinkState,
+    },
     CustomRoleSaved {
         role: Id<CustomRole>,
     },
@@ -432,6 +481,34 @@ pub enum DomainEvent {
     PayPeriodSet {
         studio: Id<Studio>,
     },
+    /// What was agreed with someone, or for how long.
+    PayTermsChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+    },
+    /// Something was added to what someone is owed, or taken away.
+    PayExtraChanged {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        extra: Id<PayExtra>,
+    },
+    /// The statement of the pay period that begins on this day waits, or goes on.
+    PayHeld {
+        person: Id<Person>,
+        studio: Id<Studio>,
+        from: Date,
+        is_held: bool,
+    },
+    PayReleased {
+        person: Id<Person>,
+        statement: Id<PayStatement>,
+    },
+    /// Or not after all.
+    PayPaid {
+        person: Id<Person>,
+        statement: Id<PayStatement>,
+        is_paid: bool,
+    },
     PersonTagged {
         person: Id<Person>,
         tag: Id<Tag>,
@@ -443,6 +520,15 @@ pub enum DomainEvent {
     ClientLevelsChanged,
     WentLive {
         merchant: Id<Merchant>,
+    },
+    /// Someone takes everything along.
+    ExportStarted {
+        export: Id<Export>,
+    },
+    /// One line of business runs here from now on.
+    LineMoved {
+        merchant: Id<Merchant>,
+        line: Business,
     },
     /// Something of it is done, or a person has to look at it.
     ImportMoved {
@@ -516,6 +602,11 @@ pub enum DomainEvent {
         standing: Id<StandingTime>,
         day: Date,
     },
+    /// Someone is looked for, was found, or is not looked for any more.
+    SubstituteMoved {
+        substitution: Id<Substitution>,
+        to: SubstituteState,
+    },
     RequestMoved {
         request: Id<AppointmentRequest>,
         to: RequestState,
@@ -583,6 +674,12 @@ pub enum DomainEvent {
     FlagChanged {
         flag: String,
     },
+    MetricChanged {
+        metric: String,
+    },
+    FlagTestChanged {
+        test: Id<FlagTest>,
+    },
     FlagSegmentChanged {
         segment: String,
     },
@@ -618,6 +715,21 @@ pub enum DomainEvent {
         person: Id<Person>,
         state: ConsentState,
         evidence: Evidence,
+    },
+    /// The same for texts about what they booked, or for news by text.
+    TextConsentChanged {
+        person: Id<Person>,
+        purpose: TextPurpose,
+        state: ConsentState,
+        evidence: Evidence,
+    },
+    TextAccountMoved {
+        merchant: Id<Merchant>,
+        to: AccountState,
+    },
+    TextLimitSet {
+        merchant: Id<Merchant>,
+        monthly_parts: u32,
     },
     ClientLevelGiven {
         person: Id<Person>,
@@ -706,16 +818,20 @@ impl DomainEvent {
     /// The kind and id of what the event is about.
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
+            connection connection: LinkMoved;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet
                 | AutoEmailChanged;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
+            substitution substitution: SubstituteMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | CardAccountMoved;
+            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | LineMoved
+                | CardAccountMoved | TextAccountMoved | TextLimitSet;
             import import: ImportMoved;
+            export export: ExportStarted;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
             order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;
@@ -734,6 +850,8 @@ impl DomainEvent {
             site site: SiteChanged | SiteRemoved;
             flag flag: FlagChanged;
             flag_segment segment: FlagSegmentChanged;
+            metric metric: MetricChanged;
+            flag_test test: FlagTestChanged;
             experiment experiment: ExperimentChanged;
             media media: MediaChanged;
             idea idea: IdeaChanged;
@@ -743,9 +861,10 @@ impl DomainEvent {
             campaign campaign: CampaignChanged;
             auto_email email: AutoEmailAnswered;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
-                | PersonTagged | PersonUntagged | ConsentChanged | ContactsChanged | GuardiansChanged
+                | PersonTagged | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
-                | TimeCardChanged | HourLimitsSet | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
+                | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
+                | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged

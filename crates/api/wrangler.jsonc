@@ -43,13 +43,23 @@
   // Those terms allow no news or offers. For these, RESEND_KEY is a key of Resend that may only send,
   // and MARKETING_FROM the address they come from, such as "Studio <news@studio.example>".
   // Amazon SES instead of Resend: SES_KEY_ID, SES_SECRET_KEY and SES_REGION.
+  // GOOGLE_APP_ID and GOOGLE_APP_SECRET: the app that is registered with Google, so that the studio can
+  // connect its calendar. Without them the page for it says how to register one.
+  // MAILCHIMP_APP_ID and MAILCHIMP_APP_SECRET: the same for Mailchimp. A pasted key works without.
   "send_email": [{ "name": "EMAIL" }],
   "ratelimits": [
     { "name": "SIGN_IN_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
     // Short links and what the studio's own site asks and counts.
     { "name": "PUBLIC_LIMIT", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
     // For each token of a program, or of a person's phone.
-    { "name": "PROGRAM_LIMIT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } }
+    { "name": "PROGRAM_LIMIT", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } },
+    // For the server of a website, which asks for many visitors. Each of them has the limits above.
+    { "name": "SERVER_LIMIT", "namespace_id": "1004", "simple": { "limit": 3000, "period": 60 } },
+    {
+      "name": "SERVER_GUESS_LIMIT",
+      "namespace_id": "1005",
+      "simple": { "limit": 300, "period": 60 }
+    }
   ],
   // Deployments for tests: npx wrangler preview --name pr-12 --var DEPLOYMENT:pr-12. Each has a database of its own. They ask the live one
   // for their variables, and never get one that is live. docs/design/22-variables.md has the steps.
@@ -69,7 +79,13 @@
     "ratelimits": [
       { "name": "SIGN_IN_LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
       { "name": "PUBLIC_LIMIT", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
-      { "name": "PROGRAM_LIMIT", "namespace_id": "2003", "simple": { "limit": 300, "period": 60 } }
+      { "name": "PROGRAM_LIMIT", "namespace_id": "2003", "simple": { "limit": 300, "period": 60 } },
+      { "name": "SERVER_LIMIT", "namespace_id": "2004", "simple": { "limit": 3000, "period": 60 } },
+      {
+        "name": "SERVER_GUESS_LIMIT",
+        "namespace_id": "2005",
+        "simple": { "limit": 300, "period": 60 }
+      }
     ]
   },
   "build": {

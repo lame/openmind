@@ -4,7 +4,7 @@ use openmind_contract::agents::{AccessInfo, GetAccessAsked, ReturnPlace};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, ApiScope};
 use openmind_core::agent::{
-    Program, ReturnsTo, is_challenge, may_return, returns_to, site_of_program,
+    CODE_PAGE, Program, ReturnsTo, built_in, is_challenge, may_return, returns_to, site_of_program,
 };
 use openmind_ports::http::Url;
 use openmind_ports::programs::Programs;
@@ -60,7 +60,10 @@ pub fn program_of(
 ) -> Result<Program, Stop> {
     let known = match ask.outside {
         Some(Said::Program(program)) if program.id == asked.client_id => Some(program.clone()),
-        Some(_) | None => repos.agents().program(&asked.client_id)?,
+        Some(_) | None => match built_in(&asked.client_id, ask.origin) {
+            Some(ours) => Some(ours),
+            None => repos.agents().program(&asked.client_id)?,
+        },
     };
     let program = known.filter(|program| may_return(&program.returns, &asked.redirect_uri));
     program
@@ -136,6 +139,11 @@ fn wanted(asked: Option<&str>, actor: &Actor) -> Vec<ApiScope> {
     scopes
 }
 
+/// Whether the person is shown the code, to carry it over by hand.
+pub fn shows_code(asked: &GetAccessAsked, origin: &str) -> bool {
+    asked.redirect_uri == format!("{origin}{CODE_PAGE}")
+}
+
 /// The program's address with our answer. `iss` says that it is ours (RFC 9207).
 pub fn way_back(asked: &GetAccessAsked, answer: (&str, &str), ask: &Ask<'_>) -> String {
     let mut pairs = vec![answer, ("iss", ask.origin)];
@@ -149,7 +157,7 @@ pub fn way_back(asked: &GetAccessAsked, answer: (&str, &str), ask: &Ask<'_>) -> 
 }
 
 pub fn info(checked: Checked, asked: &GetAccessAsked, ask: &Ask<'_>) -> Result<AccessInfo, Stop> {
-    let returns_to = match returns_to(&asked.redirect_uri).ok_or(ProblemCode::UnknownProgram)? {
+    let place = match returns_to(&asked.redirect_uri).ok_or(ProblemCode::UnknownProgram)? {
         ReturnsTo::Site(host) => ReturnPlace::Site {
             host: host.to_owned(),
         },
@@ -159,9 +167,14 @@ pub fn info(checked: Checked, asked: &GetAccessAsked, ask: &Ask<'_>) -> Result<A
         },
     };
     Ok(AccessInfo {
+        is_built_in: built_in(&checked.program.id, ask.origin).is_some(),
         site: site_of_program(&checked.program.id).map(str::to_owned),
         program: checked.program.name,
-        returns_to,
+        returns_to: if shows_code(asked, ask.origin) {
+            ReturnPlace::ShownCode
+        } else {
+            place
+        },
         scopes: checked.scopes,
         refuse_address: way_back(asked, ("error", "access_denied"), ask),
     })

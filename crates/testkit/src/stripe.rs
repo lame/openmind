@@ -69,12 +69,51 @@ struct Sale {
     status: Status,
     created: i64,
     card: Option<String>,
+    customer: Option<String>,
     /// Whose card is kept once it paid.
     keeps_for: Option<String>,
     ours: Option<String>,
     decline: Option<Value>,
     /// Only the secret key can confirm it.
     is_manual: bool,
+    /// Only a card held to a reader pays it.
+    is_at_counter: bool,
+}
+
+/// A card reader on a counter.
+#[derive(Debug)]
+struct Reader {
+    id: String,
+    name: String,
+    is_online: bool,
+    /// The payment it asks a card for, and how that goes.
+    does: Option<(String, &'static str)>,
+    /// It has a key to stop it.
+    can_be_stopped: bool,
+}
+
+impl Reader {
+    fn shown(&self) -> Value {
+        let action = self.does.as_ref().map(|(payment, status)| {
+            json!({
+                "type": "process_payment_intent",
+                "status": status,
+                "process_payment_intent": { "payment_intent": payment },
+            })
+        });
+        json!({
+            "id": self.id,
+            "object": "terminal.reader",
+            "label": self.name,
+            "serial_number": "123-456-789",
+            "status": if self.is_online { "online" } else { "offline" },
+            "action": action,
+        })
+    }
+
+    fn is_at_work(&self) -> bool {
+        matches!(self.does, Some((_, "in_progress")))
+    }
 }
 
 impl Sale {
@@ -191,10 +230,10 @@ fn reply(outcome: Outcome) -> Reply {
 
 /// The names and values of a form, or of the question in an address.
 #[derive(Default)]
-struct Fields(BTreeMap<String, String>);
+pub(crate) struct Fields(BTreeMap<String, String>);
 
 impl Fields {
-    fn read(text: &str) -> Option<Self> {
+    pub(crate) fn read(text: &str) -> Option<Self> {
         let pairs = text.split('&').filter(|pair| !pair.is_empty());
         let read = |pair: &str| {
             let (name, value) = pair.split_once('=')?;
@@ -203,7 +242,7 @@ impl Fields {
         pairs.map(read).collect::<Option<_>>().map(Self)
     }
 
-    fn get(&self, name: &str) -> Option<String> {
+    pub(crate) fn get(&self, name: &str) -> Option<String> {
         self.0.get(name).cloned()
     }
 
@@ -286,6 +325,15 @@ fn webhook_secret(number: usize) -> String {
     format!("whsec_example_{number}")
 }
 
+/// What happens before an answer comes.
+struct Meanwhile(Box<dyn FnOnce()>);
+
+impl std::fmt::Debug for Meanwhile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Meanwhile")
+    }
+}
+
 #[derive(Debug)]
 pub struct FakeStripe {
     clock: Rc<SetClock>,
@@ -295,6 +343,7 @@ pub struct FakeStripe {
     lines: RefCell<Vec<Line>>,
     customers: RefCell<Vec<String>>,
     cards: RefCell<Vec<Card>>,
+    readers: RefCell<Vec<Reader>>,
     answers: RefCell<BTreeMap<String, Answer>>,
     /// What the key has no right to.
     closed: RefCell<Vec<String>>,
@@ -302,6 +351,7 @@ pub struct FakeStripe {
     /// How every saved card behaves from now on.
     mood: Cell<Option<&'static str>>,
     slow_refunds: Cell<bool>,
+    meanwhile: RefCell<Option<Meanwhile>>,
     no_refunds: Cell<bool>,
 }
 
@@ -316,6 +366,8 @@ impl FakeStripe {
             lines: RefCell::default(),
             customers: RefCell::default(),
             cards: RefCell::default(),
+            readers: RefCell::default(),
+            meanwhile: RefCell::default(),
             answers: RefCell::default(),
             closed: RefCell::default(),
             webhooks: RefCell::default(),
@@ -457,7 +509,7 @@ impl FakeStripe {
 
     /// The person fills in the form with this card. Whether the card was taken.
     pub fn fills_in(&self, payment: &str, card: &str) -> bool {
-        let typed = |sale: &Sale| (!sale.is_manual).then(|| card.to_owned());
+        let typed = |sale: &Sale| (!sale.is_manual && !sale.is_at_counter).then(|| card.to_owned());
         let is_paid = self.charge(payment, typed).is_ok();
         let sales = self.sales.borrow();
         let sale = sales.iter().find(|sale| sale.id == payment);
@@ -466,6 +518,130 @@ impl FakeStripe {
             self.saves_card(customer);
         }
         is_paid
+    }
+
+    /// The merchant sets up a card reader at Stripe. Its number.
+    pub fn sets_up_reader(&self, name: &str) -> String {
+        let mut readers = self.readers.borrow_mut();
+        let id = numbered("tmr", readers.len());
+        readers.push(Reader {
+            id: id.clone(),
+            name: name.to_owned(),
+            is_online: true,
+            does: None,
+            can_be_stopped: false,
+        });
+        id
+    }
+
+    pub fn turns_reader(&self, id: &str, is_online: bool) {
+        self.at_reader(id, |reader| reader.is_online = is_online);
+    }
+
+    /// The next reader that is told to ask for a card does so, but says too late that it did. This
+    /// happens before.
+    pub fn answers_after(&self, happens: impl FnOnce() + 'static) {
+        self.meanwhile.replace(Some(Meanwhile(Box::new(happens))));
+    }
+
+    /// The payment that it asked for last is on it again, as if it was never cleared.
+    pub fn sticks(&self, id: &str, payment: &str) {
+        let stuck = (payment.to_owned(), "in_progress");
+        self.at_reader(id, |reader| reader.does = Some(stuck));
+    }
+
+    /// The bank refuses a tap, and the reader asks for the chip.
+    pub fn wants_chip(&self, id: &str) {
+        let payment = self.on_reader(id).unwrap_or_default();
+        self.with_sale(&payment, |sale| {
+            sale.decline = Some(json!({ "code": "card_declined" }));
+            Ok(Value::Null)
+        })
+        .ok();
+    }
+
+    /// Someone uses the reader from elsewhere, such as from Stripe's own pages.
+    pub fn uses_reader(&self, id: &str) {
+        let other = ("pi_elsewhere".to_owned(), "in_progress");
+        self.at_reader(id, |reader| reader.does = Some(other));
+    }
+
+    /// The payment that the reader asks a card for now.
+    pub fn on_reader(&self, id: &str) -> Option<String> {
+        let readers = self.readers.borrow();
+        let reader = readers.iter().find(|reader| reader.id == id)?;
+        let (payment, _) = reader.does.as_ref().filter(|_| reader.is_at_work())?;
+        Some(payment.clone())
+    }
+
+    /// The person holds this card to the reader. Whether it was taken.
+    pub fn taps(&self, id: &str, card: &str) -> bool {
+        let Some(payment) = self.on_reader(id) else {
+            return false;
+        };
+        let held = |sale: &Sale| sale.is_at_counter.then(|| card.to_owned());
+        let is_paid = self.charge(&payment, held).is_ok();
+        let status = if is_paid { "succeeded" } else { "failed" };
+        self.at_reader(id, |reader| reader.does = Some((payment, status)));
+        is_paid
+    }
+
+    /// The person presses the red key of the reader.
+    pub fn stops_reader(&self, id: &str) {
+        self.at_reader(id, |reader| {
+            if let Some((_, status)) = reader.does.as_mut().filter(|_| reader.can_be_stopped) {
+                *status = "failed";
+            }
+        });
+    }
+
+    fn at_reader(&self, id: &str, act: impl FnOnce(&mut Reader)) {
+        let mut readers = self.readers.borrow_mut();
+        if let Some(reader) = readers.iter_mut().find(|reader| reader.id == id) {
+            act(reader);
+        }
+    }
+
+    fn with_reader(&self, id: &str, act: impl FnOnce(&mut Reader) -> Outcome) -> Outcome {
+        let mut readers = self.readers.borrow_mut();
+        let reader = readers.iter_mut().find(|reader| reader.id == id);
+        act(reader.ok_or_else(missing)?)
+    }
+
+    fn show_on_reader(&self, id: &str, form: &Fields) -> Outcome {
+        let payment: String = form.need("payment_intent")?;
+        let sales = self.sales.borrow();
+        let sale = sales.iter().find(|sale| sale.id == payment);
+        let sale = sale.ok_or_else(missing)?;
+        if !sale.is_at_counter || sale.status != Status::NeedsCard {
+            return Err(refusal(400, "payment_intent_unexpected_state"));
+        }
+        let shown = self.with_reader(id, |reader| {
+            if !reader.is_online {
+                return Err(refusal(400, "terminal_reader_offline"));
+            }
+            if reader.is_at_work() {
+                return Err(refusal(400, "terminal_reader_busy"));
+            }
+            reader.does = Some((payment, "in_progress"));
+            reader.can_be_stopped = form
+                .get("process_config[enable_customer_cancellation]")
+                .is_some();
+            Ok(reader.shown())
+        })?;
+        drop(sales);
+        let meanwhile = self.meanwhile.take();
+        if let Some(Meanwhile(happens)) = meanwhile {
+            happens();
+            return Err(refusal(400, "terminal_reader_timeout"));
+        }
+        Ok(shown)
+    }
+
+    fn list_readers(&self) -> Value {
+        let readers = self.readers.borrow();
+        let all: Vec<_> = readers.iter().map(Reader::shown).collect();
+        json!({ "object": "list", "data": all, "has_more": false })
     }
 
     /// The person saves a card in the form for that. Its number.
@@ -593,10 +769,12 @@ impl FakeStripe {
             status: Status::NeedsCard,
             created: self.clock.now().as_second(),
             card: None,
+            customer: None,
             keeps_for: None,
             ours: None,
             decline: None,
             is_manual: false,
+            is_at_counter: false,
         }
     }
 
@@ -629,6 +807,9 @@ impl FakeStripe {
             },
             card,
             is_manual: form.get("confirmation_method").as_deref() == Some("manual"),
+            is_at_counter: form.get("allowed_payment_method_types[]").as_deref()
+                == Some("card_present"),
+            customer: customer.clone(),
             keeps_for: customer.filter(|_| form.get("setup_future_usage").is_some()),
             ours: form.get("metadata[openmind_payment]"),
             ..self.new_sale(form.need("amount")?, form.need("currency")?)
@@ -636,6 +817,13 @@ impl FakeStripe {
         let shown = sale.shown();
         self.sales.borrow_mut().push(sale);
         Ok(shown)
+    }
+
+    /// Stripe takes a saved card only for the one who keeps it.
+    fn keeps(&self, card: &str, customer: Option<&str>) -> bool {
+        let cards = self.cards.borrow();
+        let mut theirs = cards.iter().filter(|one| one.customer.is_some());
+        theirs.any(|one| one.id == card && one.customer.as_deref() == customer)
     }
 
     fn confirm(&self, id: &str, form: &Fields) -> Outcome {
@@ -649,6 +837,13 @@ impl FakeStripe {
         let shown = self.charge(id, |sale| {
             if let Some(token) = form.get("confirmation_token") {
                 return (sale.status == Status::NeedsCard).then(|| token.replace("ctoken", "pm"));
+            }
+            if let Some(card) = form.get("payment_method") {
+                // Without it, only an address to come back to would let a bank ask.
+                let shows = !sale.is_manual || form.get("use_stripe_sdk").is_some();
+                let is_theirs = shows && self.keeps(&card, sale.customer.as_deref());
+                let card = self.mood.get().map_or(card, str::to_owned);
+                return (is_theirs && sale.status == Status::NeedsCard).then_some(card);
             }
             let waits = sale.status == Status::NeedsConfirmation;
             let card = sale.card.clone().filter(|_| waits)?;
@@ -819,11 +1014,21 @@ impl FakeStripe {
     fn post(&self, steps: &[&str], form: &Fields) -> Outcome {
         form.only(match steps {
             ["payment_intents"] => CREATE,
-            ["payment_intents", _, "confirm"] => &["off_session", "confirmation_token"],
+            ["payment_intents", _, "confirm"] => &[
+                "off_session",
+                "confirmation_token",
+                "payment_method",
+                "use_stripe_sdk",
+            ],
             ["refunds"] => &["payment_intent", "amount", "metadata[openmind_refund]"],
             ["customers"] => &["metadata[openmind_person]"],
             ["setup_intents"] => &["customer", "usage", "allowed_payment_method_types[]"],
             ["webhook_endpoints"] => &["url", "api_version", "enabled_events[]"],
+            ["terminal", "readers", _, "process_payment_intent"] => &[
+                "payment_intent",
+                "process_config[skip_tipping]",
+                "process_config[enable_customer_cancellation]",
+            ],
             _ => &[],
         })?;
         match steps {
@@ -835,6 +1040,11 @@ impl FakeStripe {
             ["setup_intents"] => self.open_card_form(form),
             ["payment_methods", id, "detach"] => self.detach(id),
             ["webhook_endpoints"] => self.add_webhook(form),
+            ["terminal", "readers", id, "process_payment_intent"] => self.show_on_reader(id, form),
+            ["terminal", "readers", id, "cancel_action"] => self.with_reader(id, |reader| {
+                reader.does = None;
+                Ok(reader.shown())
+            }),
             _ => Err(missing()),
         }
     }
@@ -860,6 +1070,8 @@ impl FakeStripe {
             ["confirmation_tokens", token] => Ok(typed(token)),
             ["payment_methods", id] => self.with_card(id, |card| Ok(card.shown())),
             ["balance_transactions"] => self.list_lines(query),
+            ["terminal", "readers"] => Ok(self.list_readers()),
+            ["terminal", "readers", id] => self.with_reader(id, |reader| Ok(reader.shown())),
             _ => Err(missing()),
         }
     }

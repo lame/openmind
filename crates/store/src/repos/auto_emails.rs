@@ -398,6 +398,17 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn failed_in_a_row(&self, since: Timestamp) -> Result<u32, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(*) AS n FROM auto_email_people
+             WHERE state = 'failed' AND settled_at >= ?1 AND settled_at > coalesce(
+               (SELECT max(settled_at) FROM auto_email_people WHERE state = 'sent'), 0)",
+            &[at(since)],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
     fn take_back(&self, id: &Id<AutoEmail>) -> Result<(), DbFault> {
         let gone = "DELETE FROM auto_email_promises WHERE auto_email_id = ?";
         self.0.run(gone, &[id.as_str().into()])?;

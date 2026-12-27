@@ -1,0 +1,17 @@
+{
+  "name": "openmind",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The command line of Openmind, for people and for their assistants",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "openmind": "dist/openmind.js"
+  },
+  "files": [
+    "dist"
+  ]
+}

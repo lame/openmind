@@ -2,6 +2,7 @@
 
 use openmind_app::action::{Ask, CalledFrom};
 use openmind_app::actions::{Kind, find};
+use openmind_app::flags::counting::COUNTS;
 use openmind_app::marketing::feeds;
 use openmind_app::sign_in::on_site;
 use worker::{Cache, Context, Env, Headers, Method, Request, Response, Result};
@@ -85,7 +86,8 @@ fn readers(method: &str, path: &str, names_someone: bool) -> Readers {
     if action.is_none_or(|action| action.facts.from == CalledFrom::OwnPages) {
         return Readers::Nobody;
     }
-    if is_query && !names_someone {
+    // What a page counts names nobody either, and its answer says nothing.
+    if (is_query || COUNTS.contains(&path)) && !names_someone {
         return Readers::Anyone;
     }
     Readers::Listed {

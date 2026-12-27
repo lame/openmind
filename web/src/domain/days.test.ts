@@ -19,11 +19,8 @@ it('begins a week on Monday', () => {
 });
 
 it('reads days and times', () => {
-  expect([isDay('2027-01-05'), isDay('2027-13-05'), isDay('tomorrow')]).toEqual([
-    true,
-    false,
-    false,
-  ]);
+  const days = ['2027-01-05', '2027-13-05', '2027-02-30', 'tomorrow', '2027-01'];
+  expect(days.filter(isDay)).toEqual(['2027-01-05']);
   expect(timeText('18:30', 'en')).toMatch(/6:30\sPM/);
   expect(timeText('18:30', 'es')).toBe('18:30');
 });

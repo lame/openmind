@@ -13,6 +13,7 @@ use super::paying::check_not_too_many;
 use super::{Guest, Place, book, current};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::family::on_behalf_of;
+use crate::fees::agree;
 
 pub fn made(row: BookingRow) -> BookingMade {
     BookingMade {
@@ -45,6 +46,7 @@ impl Command for BookSession {
             attendance: None,
             pass_id: None,
             wait: false,
+            agrees_to_fees: None,
         }
     }
 
@@ -79,6 +81,7 @@ impl Command for BookSession {
         };
         let row = book(&place, &guest, &wish, repos, ask)?;
         check_not_too_many(&row, repos, ask)?;
+        agree(&row.id, self.agrees_to_fees.as_ref(), repos, ask)?;
         Ok(made(row))
     }
 }

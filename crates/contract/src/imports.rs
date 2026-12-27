@@ -2,13 +2,16 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Import, Merchant, Person, StoredFile, Studio};
 use openmind_core::import::columns::{Columns, Field, Wanted};
 use openmind_core::import::plan::{Compared, Count, ImportState, Layout};
 use openmind_core::import::{
     ImportPart, ImportSource, NameDecision, NameKind, PastOutcome, Trouble, Verdict,
 };
+use openmind_core::practice::{PracticeAnswer, PracticeQuestion};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +67,8 @@ pub enum ImportWork {
     Apply,
     /// Removes all that the import made.
     Undo,
+    /// Once some of the business runs here: gives up a step that does not work. What is here stays.
+    Stop,
     /// After the move: lets the first bills of the memberships go out.
     StartBilling,
 }
@@ -101,7 +106,8 @@ pub struct DecideImportNames {
     pub names: Vec<DecidedName>,
 }
 
-/// The studio changes over: from now on it runs here. It cannot be undone.
+/// The studio changes over, or some lines of its business: from now on they run here. It cannot be
+/// undone.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CutOver {
@@ -114,6 +120,12 @@ pub struct CutOver {
     #[serde(default)]
     #[schemars(length(max = 1000))]
     pub note: Option<String>,
+    /// Which lines of business change over now. The others go on following the old system, and can
+    /// come later. Without any in the list, the studio goes live with what hangs on no line: emails to
+    /// groups of clients, and things from the shelf. Leave it out for all that still follow.
+    #[serde(default)]
+    #[schemars(length(max = 3))]
+    pub lines: Option<Vec<Business>>,
 }
 
 /// The import of a merchant, if there is one.
@@ -179,6 +191,10 @@ pub struct ImportInfo {
     pub currency: String,
     /// Whether the first bills of the memberships wait for a person.
     pub bills_wait: bool,
+    /// Whether the studio is live, at least with some lines of its business.
+    pub live: bool,
+    /// The lines of business that follow the old system.
+    pub follows: Vec<Business>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -245,6 +261,81 @@ pub struct ImportRowInfo {
     /// What it says, by field.
     pub said: BTreeMap<Field, String>,
     pub troubles: Vec<Trouble>,
+}
+
+/// Practice: what our rules would have done with what clients did in the old system, and where that
+/// differs from what it did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetPractice {
+    pub import_id: Id<Import>,
+    /// `next` of the page before.
+    #[serde(default)]
+    pub before: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Practice {
+    /// Those lines of business that were practised.
+    pub lines: Vec<PracticeLine>,
+    /// The differences, the newest first.
+    pub differences: Vec<PracticeDifference>,
+    pub time_zone: String,
+    pub currency: String,
+    pub next: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PracticeLine {
+    pub line: Business,
+    /// How many bookings, cancellations and bills were answered here too.
+    pub asked: u32,
+    pub differ: u32,
+    /// Differences that nobody has explained.
+    pub unexplained: u32,
+    #[schemars(with = "String")]
+    pub since: Timestamp,
+    /// When the last one was that nobody has explained.
+    #[schemars(with = "Option<String>")]
+    pub last_unexplained_at: Option<Timestamp>,
+}
+
+/// Something that would have gone differently here.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PracticeDifference {
+    pub question: PracticeQuestion,
+    pub part: ImportPart,
+    pub outside_id: String,
+    pub line: Business,
+    pub person_id: Id<Person>,
+    pub person_name: String,
+    /// What was booked. A bill has none.
+    pub service_name: Option<String>,
+    #[schemars(with = "Option<String>")]
+    pub starts_at: Option<Timestamp>,
+    /// When the client did it. For a bill, when we read of it.
+    #[schemars(with = "String")]
+    pub at: Timestamp,
+    pub theirs: PracticeAnswer,
+    pub ours: PracticeAnswer,
+    pub note: Option<String>,
+    /// The name of the one who wrote it.
+    pub noted_by: Option<String>,
+}
+
+/// Says why a difference is fine, or takes that back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExplainDifference {
+    pub import_id: Id<Import>,
+    pub question: PracticeQuestion,
+    pub part: ImportPart,
+    #[schemars(length(max = 500))]
+    pub outside_id: String,
+    /// Without one, it counts as not explained again.
+    #[serde(default)]
+    #[schemars(length(max = 1000))]
+    pub note: Option<String>,
 }
 
 /// What a client did in the old system, the newest first.

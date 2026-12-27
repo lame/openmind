@@ -34,8 +34,18 @@ use crate::plan::check_free;
 pub(super) fn bring(row: StagedRow, round: &Round<'_>) -> Result<Option<StagedRow>, DbFault> {
     let mut row = row;
     if row.verdict == Verdict::Gone {
+        let is_booking = matches!(row.part, ImportPart::Bookings | ImportPart::Appointments);
+        if is_booking && undo::stays(&row, round)? {
+            row.verdict = Verdict::Same;
+            return Ok(Some(row));
+        }
         if undo::remove(&row, round)? {
             return Ok(None);
+        }
+        // Whoever was in a class that is over needs nobody to decide.
+        if undo::stays(&row, round)? {
+            row.verdict = Verdict::Same;
+            return Ok(Some(row));
         }
         // Someone here put a client in this class, so a person decides what becomes of it.
         row.verdict = Verdict::Problem;
@@ -125,6 +135,9 @@ fn person(row: &StagedRow, round: &Round<'_>, notes: &mut Vec<Trouble>) -> Looke
         Some(id) => ours(Some(id))?,
         None => people::make(&row.record, round)?,
     };
+    if row.verdict == Verdict::Link {
+        people::bring_back(&id, round)?;
+    }
     let before = row.applied.clone().unwrap_or_default();
     notes.extend(people::update(&id, (&before, &row.record), round)?);
     Ok(id.to_string())

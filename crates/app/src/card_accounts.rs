@@ -37,7 +37,7 @@ const ASKS_FOR_NEWS: SignedDuration = SignedDuration::from_hours(12);
 /// Of so many people we ask again which cards they have, when a key is new.
 const LOOKED_UP: u32 = 200;
 
-fn manages() -> Need {
+pub fn manages() -> Need {
     Need::Can(Permission::ConnectionsEdit, Scope::Company)
 }
 
@@ -302,6 +302,8 @@ impl Command for ConnectCardAccount {
         let before = repos.connections().card_accounts_of(&self.merchant_id)?;
         if before.first().is_some_and(|last| !is_same(last)) {
             repos.saved_cards().forget_all(&self.merchant_id)?;
+            let readers = repos.card_readers();
+            readers.remove_all(&self.merchant_id, ask.now)?;
         }
         let same = before.iter().find(|row| is_same(row));
         let row = with_keys(&self.merchant_id, keys, repos, ask)?;

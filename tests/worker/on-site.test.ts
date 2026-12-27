@@ -8,6 +8,7 @@ const WEBSITE = 'https://www.example.com';
 const ELSEWHERE = 'https://elsewhere.example';
 let siteId = '';
 let cookie = '';
+let ourOrigin = '';
 let pulledAt = '';
 let owner: Awaited<ReturnType<typeof openStudio>>;
 
@@ -15,6 +16,7 @@ beforeAll(async () => {
   mkdirSync('.wrangler/tmp/email', { recursive: true });
   owner = await openStudio(server);
   cookie = owner.cookie();
+  ourOrigin = owner.origin;
   const site = await owner.post('/api/v1/sites/create', {
     name: 'Our website',
     origins: [WEBSITE],
@@ -206,6 +208,57 @@ it('keeps the sign-in in a cookie where the website is under the same name as we
   expect((await at(`${session}/renew`, {}, kept)).status).toBe(401);
 });
 
+it('counts in a test on a flag what a page of any website says', async () => {
+  const ours = (path: string, input?: object) => call(ourOrigin, path, input, { cookie });
+  const shares = ['on', 'off'].map((variation) => ({ variation, share_bps: 5000 }));
+  const split = { type: 'set_otherwise', serve: { type: 'split', shares } };
+  const test = { key: 'help', environment: 'test' };
+  const steps = [{ type: 'turn_on' }, split];
+  await ours('/api/v1/flags/set', { ...test, steps, version: 1, flag_version: 1 });
+  const counting = { type: 'happened', event: 'asked' };
+  const measure = { counting, more_is_better: true, hours: 24 };
+  await ours('/api/v1/flags/metrics/create', { key: 'asked', name: 'Asked', measure });
+  const judging = { method: 'sequential', sure_at_bps: 9500 };
+  const plan = {
+    name: 'Help',
+    present: 'off',
+    metrics: ['asked'],
+    judging,
+    days: 14,
+    visitors: 20,
+  };
+  const made = await ours('/api/v1/flags/tests/create', { ...test, plan });
+  const flag_test_id = textAt(await made.json(), 'flag_test_id');
+  const started = await ours('/api/v1/flags/tests/start', { flag_test_id, version: 1 });
+  expect(started.status).toBe(200);
+
+  const asked = await call(ELSEWHERE, '/api/v1/flags/evaluate?visitor=v&environment=test');
+  const given: unknown = await asked.json();
+  expect(given).toMatchObject({ flags: { help: { flag_test_id } } });
+  // Visitors until someone has each of the two.
+  const visitors = new Map<string, string>();
+  for (let number = 0; visitors.size < 2 && number < 60; number += 1) {
+    const visitor = `v-${String(number)}`;
+    const asks = `/api/v1/flags/evaluate?visitor=${visitor}&environment=test&flags=help`;
+    const answer: unknown = await (await call(ELSEWHERE, asks)).json();
+    visitors.set(textAt(answer, 'flags', 'help', 'variation'), visitor);
+  }
+  for (const [variation, visitor] of visitors) {
+    const saw = { flag_test_id, variation, visitor };
+    const seen = await call(ELSEWHERE, '/api/v1/flags/seen', saw);
+    expect([seen.status, ...reads(seen)]).toEqual([200, '*', null]);
+  }
+  const did = { event_id: 'e-1', event: 'asked', visitor: visitors.get('on') };
+  const tracked = await call(ELSEWHERE, '/api/v1/flags/track', did);
+  expect(tracked.status).toBe(200);
+  const results = `/api/v1/flags/tests/results?flag_test_id=${flag_test_id}`;
+  const found = await ours(results);
+  const readings = [{ variation: 'on' }, { variation: 'off' }];
+  expect(await found.json()).toMatchObject({
+    found: { seen: [1, 1], metrics: [{ key: 'asked', readings }] },
+  });
+});
+
 it('turns a flag off for a service that calls its address, and not for one that only looks', async () => {
   const given = async () => {
     const answer = await call(ELSEWHERE, '/api/v1/flags/evaluate?visitor=v&flags=help');
@@ -218,4 +271,67 @@ it('turns a flag off for a service that calls its address, and not for one that 
   expect(await given()).toMatchObject(variation('off'));
   const guessed = await server.fetch('/t/guessed', { method: 'POST' });
   expect(guessed.status).toBe(404);
+});
+
+it("counts the visitors behind a website's own server, each for themselves", async () => {
+  const wanted = { site_id: siteId, name: 'Our server', days: 30 };
+  const made = await owner.post('/api/v1/sites/keys/create', wanted);
+  const key = { 'Openmind-Site-Key': textAt(made, 'key') };
+  const asks = async (visitor: string, more: Record<string, string> = key) => {
+    const from = { ...more, 'Openmind-Visitor': visitor };
+    // No such code, so each call is a guess.
+    const typed = {
+      type: 'code',
+      challenge_id: 'cha_00000000010000000000000000',
+      code: '00000000',
+    };
+    const { status } = await call(WEBSITE, `${session}/finish`, typed, from);
+    return status;
+  };
+  const many = [];
+  for (let guess = 0; guess < 31; guess += 1) {
+    many.push(await asks('192.0.2.7'));
+  }
+  expect([many[0], many.at(-1)]).toEqual([422, 429]);
+  // The next visitor of the same server is not slowed down by that, and a neighbour is the same.
+  expect(await asks('2001:db8::7')).toBe(422);
+  expect(await asks('::ffff:192.0.2.7')).toBe(429);
+  // Who does not say it in a way we can read is told so.
+  for (const odd of ['192.0.2.8:51234', '192.0.2.8, 198.51.100.1', '']) {
+    expect(await asks(odd)).toBe(400);
+  }
+  const elsewhere = await call(ELSEWHERE, '/api/v1/schedule', undefined, key);
+  expect(await elsewhere.json()).toMatchObject({ code: 'site_key_over' });
+  await owner.post('/api/v1/sites/keys/end', { site_key_id: textAt(made, 'site_key_id') });
+  expect(await asks('192.0.2.9')).toBe(403);
+  // What anyone may see needs no key.
+  const here = await call(WEBSITE, '/api/v1/public/sites/here', undefined, key);
+  expect(here.status).toBe(200);
+});
+
+it('believes nobody without a good key who the visitor is, and lets no page send one', async () => {
+  const typed = { type: 'code', challenge_id: 'cha_00000000010000000000000000', code: '00000000' };
+  const guess = (number: number, key: object) =>
+    call(WEBSITE, `${session}/finish`, typed, {
+      'CF-Connecting-IP': '198.51.100.9',
+      'Openmind-Visitor': `192.0.2.${String(number)}`,
+      ...key,
+    });
+  const madeUp = { 'Openmind-Site-Key': 'osk.made-up' };
+  const seen = new Set<number>();
+  for (let number = 0; number < 40; number += 1) {
+    const { status } = await guess(number, madeUp);
+    seen.add(status);
+  }
+  expect([...seen]).toEqual([403, 429]);
+  const first = await server.fetch(`${session}/finish`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: WEBSITE,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'openmind-site-key',
+    },
+  });
+  const allowed = first.headers.get('Access-Control-Allow-Headers') ?? '';
+  expect(allowed.toLowerCase()).not.toContain('site-key');
 });

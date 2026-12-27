@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use jiff::Timestamp;
+use openmind_contract::card_readers::NoReaders;
 use openmind_contract::problem::{FieldCode, FieldProblem, Param, ProblemCode};
 use openmind_contract::site_sessions::SiteCookie;
 use openmind_core::access::{Actor, ApiScope, Need};
@@ -13,12 +14,15 @@ use openmind_core::id::{AuthSession, Id, Kind, Person, Site};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
 use openmind_core::secret::Secret;
+use openmind_core::texting::TextKeys;
 use openmind_core::variable::Values;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
-use openmind_ports::payments::{MethodSeen, PaymentSeen};
+use openmind_ports::linked::Granted;
+use openmind_ports::payments::{MethodSeen, PaymentSeen, ReaderSeen};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sites::SiteRow;
+use openmind_ports::texts::AccountSeen;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -51,6 +55,18 @@ pub enum Said {
     SaveForm(Secret),
     /// The cards that Stripe keeps of the caller.
     Cards(Vec<MethodSeen>),
+    /// The card readers of a merchant, or why we do not know them.
+    Readers(Result<Vec<ReaderSeen>, NoReaders>),
+    /// The account that apps are connected to, and its keys.
+    Granted(Granted),
+    /// These keys open an account that sends texts, and how it stands.
+    TextKeys(TextKeys, AccountSeen),
+    /// How such an account stands. `None` if it no longer takes our keys.
+    TextAccount {
+        /// The keys that were tried, as they are kept. There may be others by now.
+        sealed: Option<String>,
+        seen: Option<AccountSeen>,
+    },
 }
 
 /// A web page with another address than ours, from which something was asked.
@@ -68,6 +84,8 @@ pub struct Page {
 #[derive(Clone, PartialEq, Eq)]
 pub struct AtBox {
     pub ticket: Secret,
+    /// What the box got for the code of a saved card.
+    pub opened: Option<Secret>,
     pub network: String,
 }
 

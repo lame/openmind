@@ -101,6 +101,11 @@ pub fn code_from_elsewhere(merchant: &Id<Merchant>, typed: &str) -> Secret {
     Secret::new(format!("{merchant}:{letters}"))
 }
 
+/// A code as it stands on the card, also of one from elsewhere.
+pub fn on_the_card(code: &str) -> &str {
+    code.rsplit_once(':').map_or(code, |(_, typed)| typed)
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;

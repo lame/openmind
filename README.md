@@ -4,8 +4,8 @@ Studio management on one platform: scheduling for classes and instructors, clien
 tags and tracking, analytics, financial statements, hosted video and live sessions, and social
 media. A faster, more cohesive alternative to Mindbody.
 
-The backend is Rust on Cloudflare Workers. One front end is to serve the web and the iPhone and
-Android apps; it is not started yet.
+The backend is Rust on Cloudflare Workers. One front end serves the web, and is to
+serve the iPhone and Android apps too.
 
 ## Layout
 
@@ -20,7 +20,9 @@ Android apps; it is not started yet.
 | `crates/store` | The database: migrations and SQL |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
-| `web` | The app in React. Today one screen: who the instance belongs to |
+| `web` | The app in React, for clients and for staff |
+| `packages/cli` | The command line tool `openmind`, for people and their assistants. [How to use it](packages/cli/README.md) |
+| `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
@@ -44,7 +46,9 @@ npm run format                 # fix the format
 npm run gen                    # after a change to an action: API description, web types, agent tools
 npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
+npm run build:cli              # the command line tool, as one file: packages/cli/dist/openmind.js
 npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release
+npm run load:import -- 100000 2000000 # and while a large studio moves in?
 cd crates/api && npx wrangler dev
 ```
 
@@ -61,7 +65,7 @@ echo "EMAIL_FROM=studio@example.com" >> crates/api/.dev.vars
 ```
 
 Emails are not sent there: Wrangler writes each to a file and prints its path. News and offers need
-`RESEND_KEY` and `MARKETING_FROM` too. They would really go out, so leave them away unless you mean it.
+`MARKETING_FROM` too, with `RESEND_KEY` or with `SES_KEY_ID`, `SES_SECRET_KEY` and `SES_REGION`. They would really go out, so leave them away unless you mean it.
 All but the first two can also be set in the app, under Settings, Variables and secrets. What is set
 there counts first: `docs/design/22-variables.md`.
 

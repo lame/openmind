@@ -54,7 +54,13 @@ export function EmailFields({
   const texts = useMessages().emailsPage;
   return (
     <>
-      <TextField name="name" label={texts.name} hint={texts.nameHint} value={email?.name} />
+      <TextField
+        name="name"
+        required
+        label={texts.name}
+        hint={texts.nameHint}
+        value={email?.name}
+      />
       <Letters letters={email?.letters ?? {}} languages={languages} />
       <Note>{texts.ends}</Note>
       <CodeToTell />
@@ -78,12 +84,14 @@ function Letters({
         <>
           <TextField
             name={`${fields}.subject`}
+            required={fields === PATH}
             label={label(texts.subject)}
             hint={fields === PATH ? undefined : texts.otherHint}
             value={letters[tag]?.subject}
           />
           <LongTextField
             name={`${fields}.text`}
+            required={fields === PATH}
             label={label(texts.text)}
             hint={fields === PATH ? texts.textHint : undefined}
             value={letters[tag]?.text}

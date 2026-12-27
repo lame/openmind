@@ -135,6 +135,14 @@ impl Translated {
     }
 }
 
+/// An empty cell says that a pass never ends. Without the column, nobody said so. Neither does a row
+/// without a first day in a file that has them: that pass begins with its first use, which we cannot
+/// know the length of.
+fn is_end_unsaid(record: &Record, columns: &Columns) -> bool {
+    let is_unbegun = columns.contains_key(&Field::StartsOn) && !record.has(Field::StartsOn);
+    !columns.contains_key(&Field::ExpiresOn) || (is_unbegun && !record.has(Field::ExpiresOn))
+}
+
 /// `None` for a row with nothing in it, such as the last line of many reports.
 pub fn translate(row: &[String], reading: Reading<'_>) -> Option<Translated> {
     let mut record = Record::default();
@@ -164,8 +172,7 @@ pub fn translate(row: &[String], reading: Reading<'_>) -> Option<Translated> {
             field: Field::Amount,
         });
     }
-    // An empty cell says that it never ends. Without the column, nobody said so.
-    if reading.part == ImportPart::Passes && !reading.columns.contains_key(&Field::ExpiresOn) {
+    if reading.part == ImportPart::Passes && is_end_unsaid(&record, reading.columns) {
         troubles.push(Trouble::of(TroubleKind::Assumed, Field::ExpiresOn));
     }
     set_minutes(&mut record);
@@ -188,6 +195,8 @@ enum Kind {
     /// Of a class, which may have its time with it.
     When,
     Day,
+    /// A day with its time, which without the time says nothing.
+    Moment,
     Birthday,
     Time,
     Money,
@@ -239,6 +248,7 @@ fn kind(field: Field) -> Kind {
         F::BilledEvery => Kind::Interval,
         F::MembershipState => Kind::Membership,
         F::BookingState => Kind::Booking,
+        F::BookedAt | F::CancelledAt => Kind::Moment,
     }
 }
 
@@ -252,6 +262,11 @@ fn value(kind: Kind, text: &str, reading: Reading<'_>) -> Option<String> {
         Kind::Answer => read::answer(text).map(|yes| if yes { YES } else { NO }.to_owned()),
         Kind::When => moment(text, reading).map(|moment| moment.day.to_string()),
         Kind::Day => read::day(text, writing.days, reading.zone).map(|day| day.to_string()),
+        Kind::Moment => {
+            let moment = moment(text, reading)?;
+            let at = reading.zone.end_at(moment.day, moment.time?)?;
+            Some(at.to_string())
+        }
         Kind::Birthday => {
             let day = read::day(text, writing.days, reading.zone)?;
             read::birthday(text, day, reading.today).map(|day| day.to_string())
@@ -555,6 +570,11 @@ mod tests {
         let headers = "Email|Pricing Option|Remaining";
         let found = troubles(ImportPart::Passes, headers, "ana@example.com|10 classes|4");
         assert_eq!(found, [(TroubleKind::Assumed, Field::ExpiresOn)]);
+        // It begins with its first use, and nobody says how long it lasts then.
+        let headers = "Email|Pricing Option|Remaining|Start Date|Expiration Date";
+        let of = |row| troubles(ImportPart::Passes, headers, row);
+        assert_eq!(of("ana@example.com|10 classes|4||"), found);
+        assert_eq!(of("ana@example.com|10 classes|4|1/2/2026|"), []);
     }
 
     #[test]

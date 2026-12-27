@@ -58,6 +58,8 @@ pub struct NamedPass {
     pub name: BTreeMap<String, String>,
     /// Uses it had at first. `None`: no limit.
     pub granted: Option<u32>,
+    /// The system that the studio used before still keeps it, so it pays for nothing here.
+    pub followed: bool,
 }
 
 /// A pass that begins.

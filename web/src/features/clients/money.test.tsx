@@ -35,6 +35,7 @@ const pass: Schemas['PassInfo'] = {
   granted: 10,
   until: '2027-03-01',
   of_membership: false,
+  followed: false,
 };
 const membership: Schemas['MembershipInfo'] = {
   membership_id: 'mem_1',

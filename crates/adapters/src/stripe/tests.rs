@@ -7,7 +7,7 @@ use openmind_core::payment::{
 };
 use openmind_ports::ambient::Clock;
 use openmind_ports::payments::{
-    DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf, WaitsFor,
+    CardHere, DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf, WaitsFor,
 };
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
@@ -466,22 +466,22 @@ fn the_address_of_stripe_is_one() {
     assert_eq!(Url::parse(LIVE), Some(Url::fixed(LIVE)));
 }
 
-fn typed(token: &str, keep_for: Option<&str>) -> PaymentAsk {
-    ask(PayHow::Here {
-        typed: token.parse().unwrap(),
-        keep_for: keep_for.map(|customer| customer.parse().unwrap()),
-    })
+fn typed(token: &str, keep_for: Option<&str>) -> (PaymentAsk, CardHere) {
+    let how = PayHow::Here {
+        customer: keep_for.map(|customer| customer.parse().unwrap()),
+        keeps: keep_for.is_some(),
+    };
+    (ask(how), CardHere::Typed(token.parse().unwrap()))
 }
 
 /// Makes the payment, and then asks the card for the money.
-fn takes(scene: &Scene, ask: &PaymentAsk) -> Written<PaymentSeen> {
-    let PayHow::Here { typed, keep_for } = &ask.how else {
+fn takes(scene: &Scene, (ask, card): &(PaymentAsk, CardHere)) -> Written<PaymentSeen> {
+    let PayHow::Here { keeps, .. } = ask.how else {
         panic!("not in the box");
     };
     let made = done(block_on(scene.stripe.start(ask)));
     assert_eq!((made.waits_for, made.decline), (Some(WaitsFor::Card), None));
-    let keeps = keep_for.is_some();
-    block_on(scene.stripe.take(&ask.payment, &made.payment, typed, keeps))
+    block_on(scene.stripe.take(&ask.payment, &made.payment, card, keeps))
 }
 
 #[test]
@@ -490,10 +490,8 @@ fn only_our_key_confirms_what_was_typed_on_a_website() {
     let paid = done(takes(&scene, &typed("ctoken_good", Some("cus_000"))));
     assert_eq!((paid.shown, paid.waits_for), (Shown::Succeeded, None));
     assert_eq!(scene.fake.cards(), 1);
-    let second = PaymentAsk {
-        payment: Id::example(2),
-        ..typed("ctoken_empty", None)
-    };
+    let mut second = typed("ctoken_empty", None);
+    second.0.payment = Id::example(2);
     let declined = done(takes(&scene, &second));
     assert_eq!(declined.waits_for, Some(WaitsFor::Card));
     assert_eq!(declined.decline.unwrap().reason, DeclineReason::MayPass);
@@ -518,7 +516,7 @@ fn after_the_bank_has_checked_someone_we_confirm_once_more() {
         let now = scene.clock.now();
         let again = scene
             .stripe
-            .confirm_again(&ask.payment, &waits.payment, now);
+            .confirm_again(&ask.0.payment, &waits.payment, now);
         block_on(again)
     };
     assert_eq!(done(again()).shown, Shown::Succeeded);
@@ -534,4 +532,102 @@ fn a_saved_card_or_one_to_keep_does_not_slip_in() {
         assert!(matches!(outcome, Written::Not(_)), "{token}");
         assert_eq!(scene.fake.paid(), 0);
     }
+}
+
+/// A payment for the reader `tmr_000`, which does not show it yet.
+fn for_the_reader(scene: &Scene) -> (ProviderReader, ProviderPayment) {
+    let reader = scene.fake.sets_up_reader("Front desk").parse().unwrap();
+    let made = done(block_on(scene.stripe.start(&ask(PayHow::Reader))));
+    assert_eq!(made.waits_for, Some(WaitsFor::Reader));
+    (reader, made.payment)
+}
+
+fn shows(scene: &Scene, reader: &ProviderReader, payment: &ProviderPayment) -> Written<OnReader> {
+    let ours = Id::example(1);
+    block_on(scene.stripe.show_on(reader, &ours, payment))
+}
+
+#[test]
+fn a_card_is_held_to_the_reader() {
+    let scene = scene(&[]);
+    let (reader, payment) = for_the_reader(&scene);
+    let look = || block_on(scene.stripe.look_at(&reader, &payment)).unwrap();
+    assert_eq!(look().waits_for, Some(WaitsFor::Reader));
+    assert!(!scene.fake.fills_in(payment.as_str(), GOOD_CARD));
+    assert_eq!(done(shows(&scene, &reader, &payment)), OnReader::Shown);
+    assert_eq!(done(shows(&scene, &reader, &payment)), OnReader::Shown);
+    assert_eq!(look().waits_for, Some(WaitsFor::Card));
+    assert!(scene.fake.taps(reader.as_str(), GOOD_CARD));
+    assert_eq!((look().shown, look().waits_for), (Shown::Succeeded, None));
+    let readers = block_on(scene.stripe.readers()).unwrap();
+    let name = "Front desk".to_owned();
+    let is_online = true;
+    assert_eq!(
+        readers,
+        [ReaderSeen {
+            reader,
+            name,
+            is_online
+        }]
+    );
+}
+
+#[test]
+fn the_reader_lets_go_of_a_payment() {
+    let scene = scene(&[]);
+    let (reader, payment) = for_the_reader(&scene);
+    let waits = || {
+        let seen = block_on(scene.stripe.look_at(&reader, &payment)).unwrap();
+        (seen.waits_for, seen.decline.is_some())
+    };
+    done(shows(&scene, &reader, &payment));
+    scene.fake.stops_reader(reader.as_str());
+    assert_eq!(waits(), (Some(WaitsFor::Reader), false));
+    let second = self::scene(&[]);
+    let (reader, payment) = for_the_reader(&second);
+    done(shows(&second, &reader, &payment));
+    assert!(!second.fake.taps(reader.as_str(), EMPTY_CARD));
+    let seen = block_on(second.stripe.look_at(&reader, &payment)).unwrap();
+    assert_eq!(seen.waits_for, Some(WaitsFor::Card));
+    assert_eq!(seen.decline.unwrap().reason, DeclineReason::MayPass);
+}
+
+#[test]
+fn a_reader_that_is_off_or_at_work_says_so() {
+    let scene = scene(&[]);
+    let (reader, payment) = for_the_reader(&scene);
+    scene.fake.turns_reader(reader.as_str(), false);
+    assert_eq!(done(shows(&scene, &reader, &payment)), OnReader::Off);
+    scene.fake.turns_reader(reader.as_str(), true);
+    scene.fake.uses_reader(reader.as_str());
+    assert_eq!(done(shows(&scene, &reader, &payment)), OnReader::Busy);
+    // What the reader does for someone else goes on.
+    block_on(scene.stripe.take_off(&reader, &payment));
+    let shown = scene.fake.on_reader(reader.as_str());
+    assert_eq!(shown.as_deref(), Some("pi_elsewhere"));
+}
+
+#[test]
+fn a_payment_is_taken_off_the_reader() {
+    let scene = scene(&[]);
+    let (reader, payment) = for_the_reader(&scene);
+    done(shows(&scene, &reader, &payment));
+    block_on(scene.stripe.take_off(&reader, &payment));
+    assert_eq!(scene.fake.on_reader(reader.as_str()), None);
+    assert_eq!(
+        done(block_on(scene.stripe.cancel(&payment))).shown,
+        Shown::Closed(Closed::GivenUp)
+    );
+}
+
+#[test]
+fn a_key_without_the_right_to_readers_is_still_good() {
+    let scene = scene(&[]);
+    let (reader, payment) = for_the_reader(&scene);
+    scene.fake.closes("terminal");
+    assert_eq!(block_on(scene.stripe.try_out()), Ok(()));
+    let fault = block_on(scene.stripe.readers()).unwrap_err();
+    assert_eq!((fault.kind, fault.status), (FaultKind::Refused, Some(403)));
+    let refused = shows(&scene, &reader, &payment);
+    assert!(matches!(refused, Written::Not(fault) if fault.kind == FaultKind::Refused));
 }

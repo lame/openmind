@@ -16,8 +16,9 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
 use super::*;
@@ -487,7 +488,7 @@ fn a_post_for_a_kind_without_media_says_what_is_missing() {
 }
 
 /// Sends what is due at that time.
-fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
+pub fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now.parse().unwrap()),
@@ -496,6 +497,8 @@ fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
         messages: mail,
         files: &MemoryFiles::default(),
         accounts: &no_cards(),
+        apps: &no_apps(),
+        texting: &Phones::default(),
         entropy: &CountedBytes::default(),
     };
     run_due(outside).now_or_never().unwrap().unwrap();

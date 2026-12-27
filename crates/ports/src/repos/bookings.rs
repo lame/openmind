@@ -10,6 +10,7 @@ use openmind_core::schedule::Slot;
 use serde::{Deserialize, Serialize};
 
 use super::Saved;
+use super::orders::BookingPart;
 use super::people::PersonName;
 use super::schedule::SessionRow;
 use crate::database::DbFault;
@@ -100,8 +101,13 @@ pub trait BookingRepo {
     fn kept_for(&self, person: &Id<Person>, now: Timestamp) -> Result<u32, DbFault>;
     /// The places that are kept for this person now, the first to run out first.
     fn held_by(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<BookingRow>, DbFault>;
-    /// The order that pays for this booking, in place of any other.
-    fn tie(&self, booking: &Id<Booking>, order: &Id<Order>) -> Result<(), DbFault>;
+    /// The order that pays for this booking, or its deposit, in place of any other.
+    fn tie(
+        &self,
+        booking: &Id<Booking>,
+        order: &Id<Order>,
+        part: BookingPart,
+    ) -> Result<(), DbFault>;
     /// No order that is still to be paid is for it any more, nor for one that this person had in
     /// this session before. A bill stays with it.
     fn untie(&self, booking: &Id<Booking>) -> Result<(), DbFault>;

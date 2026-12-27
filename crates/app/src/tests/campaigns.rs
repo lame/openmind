@@ -18,8 +18,9 @@ use openmind_ports::service::{FaultKind, Service, ServiceFault, Step, Written};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
-use super::cards::no_cards;
+use super::cards::{no_apps, no_cards};
 use super::marketing::hub;
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
@@ -167,6 +168,8 @@ impl Office {
             messages: mail,
             files: &MemoryFiles::default(),
             accounts: &no_cards(),
+            apps: &no_apps(),
+            texting: &Phones::default(),
             entropy: &CountedBytes::default(),
         };
         run_due(outside).now_or_never().unwrap()
@@ -578,8 +581,12 @@ fn a_service_that_would_send_it_twice_is_not_asked_again_after_a_lost_answer() {
     // Each fault holds up the rest, but only a lost answer costs someone their email.
     office.post_in(0, &mail);
     assert_eq!(office.campaign().people.waiting, 3);
+    // The first wait is of five minutes and more.
     office.post_in(5, &mail);
+    assert_eq!(mail.outcomes.borrow().len(), 2);
+    office.post_in(6, &mail);
     office.post_in(30, &mail);
+    assert_eq!(mail.outcomes.borrow().len(), 0);
     assert_eq!(office.campaign().people.waiting, 3);
     // Here the program itself was stopped before it heard an answer.
     office.studio.script(
@@ -591,6 +598,27 @@ fn a_service_that_would_send_it_twice_is_not_asked_again_after_a_lost_answer() {
     assert_eq!(reached(&mail), wanted);
     let people = office.campaign().people;
     assert_eq!((people.sent, people.failed), (2, 2));
+}
+
+/// Such as when the service takes nothing from the address of the studio.
+#[test]
+fn three_refused_in_a_row_hold_up_the_rest() {
+    let office = scene();
+    office.all_agree();
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    let mail = Mailbox::default();
+    let refused = || Written::Not(fault(FaultKind::Refused));
+    mail.outcomes
+        .borrow_mut()
+        .extend([refused(), refused(), refused()]);
+    office.post_in(0, &mail);
+    office.post_in(5, &mail);
+    let people = office.campaign().people;
+    assert_eq!((people.sent, people.failed, people.waiting), (0, 3, 1));
+    office.post_in(6, &mail);
+    let people = office.campaign().people;
+    assert_eq!((people.sent, people.failed, people.waiting), (1, 3, 0));
 }
 
 #[test]

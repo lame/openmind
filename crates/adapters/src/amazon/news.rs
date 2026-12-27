@@ -29,6 +29,8 @@ pub enum Heard {
     News(MailNews),
     /// The topic asks whether it may call here. Until it has its answer, it tells nothing.
     MayICall(Topic),
+    /// It asks, but not in a way that we could answer.
+    CannotAnswer,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -81,7 +83,17 @@ struct Complaint {
     /// Given when they did not even try, because someone there had called an email spam before.
     #[serde(rename = "complaintSubType")]
     not_tried: Option<String>,
+    /// What it is about. Not every mailbox says.
+    #[serde(rename = "complaintFeedbackType")]
+    about: Option<String>,
     timestamp: Option<String>,
+}
+
+impl Complaint {
+    /// Someone can also say that it is no spam, and a program that its sender can't be proven.
+    fn is_one(&self) -> bool {
+        !matches!(self.about.as_deref(), Some("not-spam" | "auth-failure"))
+    }
 }
 
 #[derive(Deserialize)]
@@ -109,7 +121,7 @@ fn news(text: &[u8], now: Timestamp) -> MailNews {
             let at = bounce.timestamp.as_deref();
             MailNews::CameBack(reached(&bounce.bounced_recipients, at, now))
         }
-        ("Complaint", _, Some(complaint)) => {
+        ("Complaint", _, Some(complaint)) if complaint.is_one() => {
             let at = complaint.timestamp.as_deref();
             let reached = reached(&complaint.complained_recipients, at, now);
             match complaint.not_tried {
@@ -137,10 +149,11 @@ pub fn read(key: &Secret, given: &str, body: &[u8], now: Timestamp) -> Result<He
     let Ok(wrapped) = serde_json::from_slice::<Wrapped>(body) else {
         return Ok(Heard::News(news(body, now)));
     };
-    let asks = wrapped.kind == "SubscriptionConfirmation";
-    let topic = asks.then(|| topic(wrapped.topic_arn, wrapped.token));
-    let other = news(wrapped.message.as_bytes(), now);
-    Ok(topic.flatten().map_or(Heard::News(other), Heard::MayICall))
+    if wrapped.kind == "SubscriptionConfirmation" {
+        let topic = topic(wrapped.topic_arn, wrapped.token);
+        return Ok(topic.map_or(Heard::CannotAnswer, Heard::MayICall));
+    }
+    Ok(Heard::News(news(wrapped.message.as_bytes(), now)))
 }
 
 /// Says yes to a topic. Its message holds an address for that too, but we make our own, so nobody

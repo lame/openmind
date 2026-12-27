@@ -1,0 +1,446 @@
+{
+  "codes": [
+    {
+      "code": "unreadable_request",
+      "means": null,
+      "next": "tell_builder",
+      "status": 400
+    },
+    {
+      "code": "too_large",
+      "means": null,
+      "next": "tell_builder",
+      "status": 413
+    },
+    {
+      "code": "wrong_fields",
+      "means": null,
+      "next": "correct",
+      "status": 422
+    },
+    {
+      "code": "needs_idempotency_key",
+      "means": null,
+      "next": "tell_builder",
+      "status": 400
+    },
+    {
+      "code": "needs_sign_in",
+      "means": null,
+      "next": "sign_in",
+      "status": 401
+    },
+    {
+      "code": "not_allowed",
+      "means": null,
+      "next": "give_up",
+      "status": 403
+    },
+    {
+      "code": "not_found",
+      "means": null,
+      "next": "ask_again",
+      "status": 404
+    },
+    {
+      "code": "changed_meanwhile",
+      "means": null,
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "too_many_requests",
+      "means": null,
+      "next": "wait",
+      "status": 429
+    },
+    {
+      "code": "unavailable",
+      "means": null,
+      "next": "wait",
+      "status": 503
+    },
+    {
+      "code": "key_used_before",
+      "means": "The key was used before, for another request.",
+      "next": "tell_builder",
+      "status": 409
+    },
+    {
+      "code": "needs_fresh_sign_in",
+      "means": "Sign in again first, because the last time is too long ago.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
+      "code": "needs_strong_sign_in",
+      "means": "A second factor is needed, or the last time is too long ago.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
+      "code": "needs_person",
+      "means": "An agent asked for something only a person may do.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
+      "code": "on_our_pages_only",
+      "means": "A website of the studio asked for something that is done on our own pages. `url` says where.",
+      "next": "go_to_instance",
+      "status": 403
+    },
+    {
+      "code": "origin_not_listed",
+      "means": "The page has another address than the ones that the studio wrote down. For its builder.",
+      "next": "tell_builder",
+      "status": 403
+    },
+    {
+      "code": "site_key_over",
+      "means": "The key of a website's server ended, was never ours, or is for another address than the one in\n`Origin`. For its builder.",
+      "next": "tell_builder",
+      "status": 403
+    },
+    {
+      "code": "turned_off_here",
+      "means": "The studio does not let visitors do this on that website. For its builder.",
+      "next": "tell_builder",
+      "status": 403
+    },
+    {
+      "code": "wrong_code",
+      "means": "The code is not the right one. It can be tried again.",
+      "next": "correct",
+      "status": 422
+    },
+    {
+      "code": "code_over",
+      "means": "The code was used, is too old, or was tried too often. Ask for a new one.",
+      "next": "sign_in",
+      "status": 422
+    },
+    {
+      "code": "wrong_password",
+      "means": "The address or the password is wrong. It does not say which.",
+      "next": "give_up",
+      "status": 422
+    },
+    {
+      "code": "shown_once",
+      "means": "The command ran before, and its answer was shown only then.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "use_email_code",
+      "means": "Another service said who they are, but is not sure enough to open what this address has\nhere. A code by email is.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "already_there",
+      "means": "It has to be removed first.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "unknown_program",
+      "means": "A program does not say who it is, or would send the person to an address it did not name.",
+      "next": "give_up",
+      "status": 422
+    },
+    {
+      "code": "last_owner",
+      "means": "The company would have no owner left.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "wrong_moment",
+      "means": "What was asked for does not fit the state it is in now, such as a post that is already out.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "does_not_fit",
+      "means": "What is bought does not pay for the place that is kept, or that place is not the caller's.",
+      "next": "correct",
+      "status": 422
+    },
+    {
+      "code": "post_not_ready",
+      "means": "The network would refuse the post. Its `problems` say why.",
+      "next": "give_up",
+      "status": 422
+    },
+    {
+      "code": "daily_limit",
+      "means": "The network takes no more posts in 24 hours.",
+      "next": "give_up",
+      "status": 422
+    },
+    {
+      "code": "in_use",
+      "means": "Someone still has it, or something is still planned with it.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "room_taken",
+      "means": "Something else is in the room then. `day` says when.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "instructor_taken",
+      "means": "The instructor does something else then. `day` says when.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "clock_change",
+      "means": "The clocks change on `day`, and this time is skipped or comes twice.",
+      "next": "give_up",
+      "status": 422
+    },
+    {
+      "code": "time_taken",
+      "means": "Someone else took that time, or it is not free. `closest` has up to three that are, with a\nspace between them.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "someone_said_yes",
+      "means": "Someone else has said yes to this class already.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "ask_first",
+      "means": "This time can only be asked for.",
+      "next": "other_way",
+      "status": 409
+    },
+    {
+      "code": "not_open",
+      "means": "It is cancelled or over.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "not_open_yet",
+      "means": "Booking has not opened yet. `opens_at` says when it does.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "booking_closed",
+      "means": "It is too late to book or to cancel this.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "session_full",
+      "means": "Every place is taken. `can_wait` is 1 when there is a line to wait in, and 0 when not.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "no_usable_pass",
+      "means": "The person has no pass for this.",
+      "next": "other_way",
+      "status": 409
+    },
+    {
+      "code": "pass_frozen",
+      "means": "The pass must be unfrozen first.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "course_only",
+      "means": "People join this course as a whole, and not one session of it.",
+      "next": "other_way",
+      "status": 409
+    },
+    {
+      "code": "already_joined",
+      "means": "They are in this course.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "booked_elsewhere",
+      "means": "The person has something else at that time.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "not_live",
+      "means": "The studio does not take bookings with Openmind yet, or has paused them.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "needs_second_person",
+      "means": "Changes to this flag need a second person: one plans it, another approves.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "no_cards",
+      "means": "The studio takes no cards here at the moment.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "reader_at_work",
+      "means": "The card reader still asks for another card.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "no_marketing_email",
+      "means": "No email service that takes marketing is connected here.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "no_postal_address",
+      "means": "A marketing email has to name the studio's postal address, and it has none yet.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "their_own_no",
+      "means": "They said no themselves, so only they can say yes again.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "unknown_discount",
+      "means": "There is no such discount code, or it does not work yet.",
+      "next": "correct",
+      "status": 422
+    },
+    {
+      "code": "discount_over",
+      "means": "The discount code no longer works.",
+      "next": "correct",
+      "status": 409
+    },
+    {
+      "code": "discount_used",
+      "means": "The buyer has used the discount code as often as they may.",
+      "next": "correct",
+      "status": 409
+    },
+    {
+      "code": "only_new_clients",
+      "means": "The code of a client works only for someone new, whom they bring.",
+      "next": "correct",
+      "status": 409
+    },
+    {
+      "code": "code_gives_nothing",
+      "means": "The code of a client takes nothing off this sale, so it is better kept for another.",
+      "next": "correct",
+      "status": 409
+    },
+    {
+      "code": "discount_not_for_this",
+      "means": "Without anyone at the desk, the code does not work for what was picked.",
+      "next": "correct",
+      "status": 409
+    },
+    {
+      "code": "unknown_gift_card",
+      "means": "There is no such gift card.",
+      "next": "correct",
+      "status": 422
+    },
+    {
+      "code": "gift_card_over",
+      "means": "The gift card was used or paid back, or nobody used it in time.",
+      "next": "correct",
+      "status": 409
+    },
+    {
+      "code": "two_currencies",
+      "means": "The studios have different currencies, so their amounts have no sum. Ask about one of them.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "needs_review",
+      "means": "A colleague who may has to look at it first.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
+      "code": "already_set_up",
+      "means": "The set-up was done before, so it is closed for good.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "not_set_up",
+      "means": "The company has not finished its set-up.",
+      "next": "give_up",
+      "status": 503
+    },
+    {
+      "code": "service_unavailable",
+      "means": "Another service that this needs did not answer as it should.",
+      "next": "wait",
+      "status": 503
+    },
+    {
+      "code": "rights_not_given",
+      "means": "The person said yes, but took out the rights that the app needs.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "app_not_registered",
+      "means": "No app is registered with that provider for this instance.",
+      "next": "give_up",
+      "status": 409
+    }
+  ],
+  "next": [
+    {
+      "do": "Ask for the email address, and send a code.",
+      "next": "sign_in"
+    },
+    {
+      "do": "Something has changed. Read again, and show what is possible now.",
+      "next": "ask_again"
+    },
+    {
+      "do": "It can't be had in this way. Offer another: sell a pass that covers it, ask the studio for the\ntime, or join the whole course.",
+      "next": "other_way"
+    },
+    {
+      "do": "Wait for `params.minutes`, or for some seconds where that is missing, then send the same again\nwith the same key. Don't do it by itself when it is more than a minute: say it, with a button.",
+      "next": "wait"
+    },
+    {
+      "do": "Say what is wrong beside the field, and let the visitor change it.",
+      "next": "correct"
+    },
+    {
+      "do": "Only our own pages do this. Link to `params.url`.",
+      "next": "go_to_instance"
+    },
+    {
+      "do": "The page itself is wrong, or not listed. Write the code to the console.",
+      "next": "tell_builder"
+    },
+    {
+      "do": "Link to the studio's own pages.",
+      "next": "give_up"
+    }
+  ]
+}

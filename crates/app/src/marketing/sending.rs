@@ -299,7 +299,10 @@ pub(super) fn work<T>(
 
 /// What became of one that was handed over.
 pub(super) enum Became {
-    Settled(DeliveryState),
+    Taken,
+    /// The service wants nothing of this one. If it says so of one after the other, the fault is
+    /// not theirs.
+    Refused(ServiceFault),
     /// It can go out later. So can the rest.
     Waits {
         fault: ServiceFault,
@@ -315,20 +318,43 @@ pub(super) enum Became {
 /// it twice.
 pub(super) fn became(written: Written<()>, is_known_again: bool) -> Became {
     let (is_nowhere, fault) = match written {
-        Written::Done(()) => return Became::Settled(DeliveryState::Sent),
+        Written::Done(()) => return Became::Taken,
         Written::Maybe(fault) if !is_known_again => return Became::Lost(fault),
         Written::Maybe(fault) => (false, fault),
         Written::Not(fault) => (true, fault),
     };
-    let is_theirs_alone = matches!(
+    let is_refused = matches!(
         fault.kind,
         FaultKind::Refused | FaultKind::NotFound | FaultKind::ChangedFormat
     );
-    if is_nowhere && is_theirs_alone {
-        Became::Settled(DeliveryState::Failed)
+    if is_nowhere && is_refused {
+        Became::Refused(fault)
     } else {
         Became::Waits { fault, is_nowhere }
     }
+}
+
+/// So many that failed one after the other are no accident any more.
+pub(super) const TOO_MANY_REFUSED: u32 = 3;
+
+/// How long the rest waits when each try costs someone their email: five minutes at first, then
+/// twice as long each time, up to an hour. `tries` begins at one.
+pub(super) fn costly_wait(tries: u32) -> SignedDuration {
+    wait(tries.saturating_add(5))
+}
+
+/// How it went with one of a list.
+enum Handed {
+    Taken,
+    Refused(ServiceFault),
+    Stopped(Halt),
+}
+
+/// Why the rest of a list waits.
+struct Halt {
+    fault: ServiceFault,
+    /// Someone went without, and with each try one more would.
+    is_costly: bool,
 }
 
 /// How a batch went.
@@ -336,37 +362,46 @@ enum Went {
     /// There may be more people.
     On,
     Over,
-    Stopped(ServiceFault),
+    Stopped(Halt),
 }
 
-/// Hands one over, and notes how it went. The rest waits for as long as there is a fault.
+/// Hands one over, and notes how it went.
 async fn hand_over(
     outside: Outside<'_>,
     campaign: &Id<Campaign>,
     (message, is_first): &(MarketingMessage, bool),
-) -> Result<Option<ServiceFault>, DbFault> {
+) -> Result<Handed, DbFault> {
     let person = message.agreed.person();
+    let settle = |state| work(outside, |work| work.settle(campaign, person, state));
     let written = outside.messages.send_marketing(message).await;
-    let (state, fault) = match became(written, outside.messages.knows_marketing_again()) {
-        Became::Settled(state) => (Some(state), None),
-        Became::Lost(fault) => (Some(DeliveryState::Failed), Some(fault)),
+    let (fault, is_costly) = match became(written, outside.messages.knows_marketing_again()) {
+        Became::Taken => {
+            settle(DeliveryState::Sent)?;
+            return Ok(Handed::Taken);
+        }
+        Became::Refused(fault) => {
+            settle(DeliveryState::Failed)?;
+            return Ok(Handed::Refused(fault));
+        }
+        Became::Lost(fault) => {
+            settle(DeliveryState::Failed)?;
+            (fault, true)
+        }
         Became::Waits { fault, is_nowhere } => {
             if is_nowhere && *is_first {
                 work(outside, |work| {
                     work.repos.campaigns().take_back(campaign, person)
                 })?;
             }
-            (None, Some(fault))
+            (fault, false)
         }
     };
-    if let Some(state) = state {
-        work(outside, |work| work.settle(campaign, person, state))?;
-    }
-    Ok(fault)
+    Ok(Handed::Stopped(Halt { fault, is_costly }))
 }
 
 async fn send_some(outside: Outside<'_>, campaign: &Id<Campaign>) -> Result<Went, DbFault> {
     let until = after(outside.clock.now(), TIME_FOR_A_BATCH);
+    let mut refused = 0_u32;
     for _ in 0..PEOPLE_IN_A_BATCH {
         if outside.clock.now() >= until {
             break;
@@ -376,8 +411,16 @@ async fn send_some(outside: Outside<'_>, campaign: &Id<Campaign>) -> Result<Went
             Some(Turn::NotThem) => continue,
             Some(Turn::Over) | None => return Ok(Went::Over),
         };
-        if let Some(fault) = hand_over(outside, campaign, &message).await? {
-            return Ok(Went::Stopped(fault));
+        match hand_over(outside, campaign, &message).await? {
+            Handed::Taken => refused = 0,
+            Handed::Stopped(halt) => return Ok(Went::Stopped(halt)),
+            Handed::Refused(fault) => {
+                refused = refused.saturating_add(1);
+                if refused >= TOO_MANY_REFUSED {
+                    let is_costly = true;
+                    return Ok(Went::Stopped(Halt { fault, is_costly }));
+                }
+            }
         }
     }
     Ok(Went::On)
@@ -399,9 +442,10 @@ pub async fn send(
             work(outside, |work| plan_next(outside, batch, work))?;
             Ok(EffectResult::Done)
         }
-        Went::Stopped(fault) => {
+        Went::Stopped(Halt { fault, is_costly }) => {
             let now = outside.clock.now();
-            let pause = fault.retry_after.unwrap_or_else(|| wait(claimed.attempt));
+            let usual = if is_costly { costly_wait } else { wait };
+            let pause = fault.retry_after.unwrap_or_else(|| usual(claimed.attempt));
             let at = after(now, pause);
             if at < claimed.give_up_at {
                 return Ok(EffectResult::TryAgain { at, fault });

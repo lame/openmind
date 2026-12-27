@@ -10,6 +10,7 @@ pub mod plan;
 pub mod read;
 pub mod record;
 pub mod translate;
+pub mod write;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -203,6 +204,8 @@ pub enum TroubleKind {
     Assumed,
     /// Money is owed for it in the old system, so a person has to look at it.
     Owed,
+    /// It is new in the old system, but its line of business runs here by now.
+    RunsHere,
 }
 
 #[derive(
@@ -244,7 +247,10 @@ impl Trouble {
             TroubleKind::ChangedHere | TroubleKind::Assumed | TroubleKind::Owed => false,
             // Of a pass that costs nothing any more, the report says so.
             TroubleKind::Missing => self.field != columns::Field::ValueLeft,
-            TroubleKind::Unknown | TroubleKind::Conflict | TroubleKind::Repeated => true,
+            TroubleKind::Unknown
+            | TroubleKind::Conflict
+            | TroubleKind::Repeated
+            | TroubleKind::RunsHere => true,
             TroubleKind::Unreadable | TroubleKind::NotSupported => !self.field.is_extra(),
         }
     }

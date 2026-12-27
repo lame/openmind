@@ -1,7 +1,7 @@
 //! Payments that go through a provider, from the first request until they are over.
 
 use jiff::Timestamp;
-use openmind_core::id::{Id, Merchant, Order, Payment, PaymentMethod, Person};
+use openmind_core::id::{CardReader, Id, Merchant, Order, Payment, PaymentMethod, Person};
 use openmind_core::money::Cents;
 use openmind_core::payment::{PaymentFailure, PaymentState};
 
@@ -26,10 +26,19 @@ pub struct CardPaymentRow {
     pub card: Option<Id<PaymentMethod>>,
     /// It is paid in the payment box of a website, with this.
     pub here: Option<InBox>,
+    /// The person holds their card to this reader.
+    pub reader: Option<Id<CardReader>>,
     /// Known before the end too, when a saved card was declined.
     pub failure: Option<PaymentFailure>,
     pub created_at: Timestamp,
     pub settled_at: Option<Timestamp>,
+}
+
+impl CardPaymentRow {
+    /// Whether nobody is asked for money before we know its number and say so.
+    pub fn waits_for_our_go(&self) -> bool {
+        self.here.is_some() || self.reader.is_some()
+    }
 }
 
 pub trait CardPaymentRepo {

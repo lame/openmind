@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { dayIn, dayText, later, weekOf } from '../domain/days.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
-import { usePlatform } from '../platform/platform.ts';
+import { type Platform, usePlatform } from '../platform/platform.ts';
 import { Select } from '../ui/field.tsx';
 import { Button, Note } from '../ui/page.tsx';
 import { type Card, Week } from '../ui/week.tsx';
@@ -19,12 +19,18 @@ interface Named {
 }
 
 /** The studio and the week of an address. Without them, the first studio and this week. */
-export function useWeek<T extends Named>(studios: readonly T[], place: Place) {
-  const { now, timeZone } = usePlatform();
+export function weekAt<T extends Named>(
+  studios: readonly T[],
+  place: Place,
+  { now, timeZone }: Pick<Platform, 'now' | 'timeZone'>,
+) {
   const studio = studios.find((one) => one.studio_id === place.studio) ?? studios[0];
   const today = dayIn(studio?.time_zone ?? timeZone, now());
   return { studio, today, days: weekOf(place.day ?? today) };
 }
+
+export const useWeek = <T extends Named>(studios: readonly T[], place: Place) =>
+  weekAt(studios, place, usePlatform());
 
 /** Goes a week back or on. Without a day, to this week. */
 export function WeekSteps({

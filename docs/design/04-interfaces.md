@@ -20,7 +20,9 @@ Six habits come from an earlier project, where they held up across several outsi
 pub enum Service {
     // has a row in `connections`; the names match its CHECK list, by test
     Stripe, GoogleCalendar, GoogleBusiness, Meta, Threads, Tiktok, Youtube, Pinterest, Linkedin, Mailchimp,
-    CloudflareEmail, Resend, AmazonSes, Twilio, RealtimeKit, CloudflareStream, Mindbody, Arketa,
+    CloudflareEmail, Resend, Twilio, RealtimeKit, CloudflareStream, Mindbody, Arketa,
+    // set up as variables, no row
+    AmazonSes,
     // part of the platform, no row
     PushRelay, Broker, Webhook,
 }
@@ -60,6 +62,7 @@ pub enum Resend {
     WithKey(IdempotencyKey), // the provider drops repeats of this key
     SameResult,              // a PUT or DELETE: twice is the same as once
     Never,                   // a lost answer becomes Written::Maybe
+    OnlyIfBusy,              // the same, but again after a clear "too many requests"
 }
 
 /// An address is built from parts: `url.step(id).query("limit", "100")`. A part is encoded, so it
@@ -287,6 +290,7 @@ pub enum Effect {
     AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
     ForgetVisitors(Id<Experiment>),
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
+    TellOfFlag { test: Id<FlagTest>, person: Id<Person> }, // what a test did to a release by itself
     SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
     SendAutoEmail(Id<AutoEmail>),             // one of the emails that send themselves
     SendReceipt { order: Id<Order>, refund: Option<Id<Refund>> },
@@ -343,7 +347,7 @@ waiting ──claim──► running ──► done
 
 `failed`, `uncertain` for more than an hour, and `needs_person` each open a task for staff and show on the health page.
 
-A connection's write is dropped with the reason "switched off" until its switch is on. This is a habit of the earlier project, moved from code to `connections.switches_json`: a new connection reads first, shows what it would do, and a person turns the writes on.
+A connection's write is dropped with the reason "switched off" until its switch is on. This is a habit of the earlier project, moved from code to `connections.switches_json`: a new connection reads first, shows what it would do, and a person turns the writes on. Pressing "Connect" on the page of [section 23](23-connections.md) is that yes: the page says before what the app will do.
 
 ## 4.5 Jobs
 
@@ -351,7 +355,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends, WriteToClients,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
-                   CheckConnections, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, ChangeFlags, WebhookFanOut,
+                   CheckConnections, CompareApps, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, ChangeFlags, WebhookFanOut,
                    Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }
 
 pub enum Next { At(Timestamp), Again }          // Again: more to do, continue with the saved cursor
@@ -414,12 +418,24 @@ pub trait Audience { // a newsletter tool the company already uses
     async fn forget(&self, email: &Email) -> Written<()>;
 }
 
+/// The one way to all connected apps; section 23.
+pub trait OutsideApps {
+    fn sign_in(&self, provider: AppProvider) -> &dyn AppSignIn;
+    fn google_calendar(&self) -> &dyn Calendar;
+}
+
+#[async_trait(?Send)]
+pub trait AppSignIn { // one for each provider
+    async fn exchange(&self, code: &AppCode) -> Result<Granted, ServiceFault>;
+    async fn renew(&self, registration: &Registration, lasting: &Secret) -> Result<Renewed, ServiceFault>;
+    async fn give_back(&self, lasting: &Secret) -> Written<()>;
+}
+
 #[async_trait(?Send)]
 pub trait Calendar { // writes only in a calendar this app created
-    async fn ensure_calendar(&self, name: &str) -> Written<OutsideCalendar>;
-    async fn put(&self, calendar: &OutsideCalendar, event: &CalendarEvent) -> Written<OutsideEvent>;
-    async fn remove(&self, calendar: &OutsideCalendar, event: &OutsideEvent) -> Written<()>;
-    async fn busy(&self, between: &Between) -> Result<Vec<Between>, ServiceFault>;
+    async fn make(&self, access: &Secret, name: &str, time_zone: &str) -> Written<String>;
+    async fn put(&self, calendar: OurCalendar<'_>, event: &CalendarEvent) -> Written<Put>; // Put: Done, CalendarGone
+    async fn remove(&self, calendar: OurCalendar<'_>, event: &str) -> Written<()>;
 }
 
 #[async_trait(?Send)]

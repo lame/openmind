@@ -21,6 +21,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Full API and MCP server; agents create and manage sites | [15](15-agents-api-mcp.md), [6](06-api.md) |
 | Usable by static and dynamic sites; replaces Mindbody on a studio's present site | [16](16-sites.md) |
 | Websites built by agents on the API: flexible, secure, checkout on the site | [19](19-site-interface.md), [16](16-sites.md) |
+| Connect Google, Mailchimp and other apps in one press | [23](23-connections.md), [5](05-integrations.md) |
 | Businesses with only private sessions, or a mix | [18](18-private-sessions.md) |
 | A board for tasks and projects, and time cards for other work | [20](20-board-and-time.md) |
 | One journey for owners, employees and clients, with administration | [17](17-journeys.md) |
@@ -30,6 +31,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Build order | [12](12-build-plan.md) |
 | A page for variables and secrets, for each environment and each deployment | [22](22-variables.md) |
 | What studios count on in other software: reports, fees, texts, leads, a front desk that answers | [24](24-everyday-needs.md) |
+| A command line tool that signs in to any instance, hosted or self-hosted, and that agents use well | [25](25-command-line.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
 
 Also: [security and privacy](10-security-privacy.md).
