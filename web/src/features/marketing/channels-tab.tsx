@@ -110,7 +110,7 @@ function NameFields({ channel }: { channel?: Channel }) {
   const texts = useMessages().marketingPage;
   return (
     <>
-      <TextField name="name" label={texts.name} value={channel?.name} />
+      <TextField name="name" required label={texts.name} value={channel?.name} />
       <TextField
         name="link"
         label={texts.page}

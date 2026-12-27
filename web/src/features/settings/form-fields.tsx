@@ -111,11 +111,13 @@ export function BodyFields({ now, languages }: { now: Body; languages: readonly 
           <>
             <TextField
               name={`${fields}.title`}
+              required={fields === COPY}
               label={label(texts.heading)}
               value={now.copy[tag]?.title}
             />
             <LongTextField
               name={`${fields}.text`}
+              required={fields === COPY}
               label={label(texts.text)}
               hint={texts.textHint}
               value={now.copy[tag]?.text}
@@ -185,7 +187,12 @@ function OneQuestion({
     <>
       <InLanguages path={at(id, 'ask')} languages={languages}>
         {({ tag, fields, label }) => (
-          <TextField name={`${fields}.text`} label={label(texts.ask)} value={now?.ask[tag]} />
+          <TextField
+            name={`${fields}.text`}
+            required={fields === at(id, 'ask')}
+            label={label(texts.ask)}
+            value={now?.ask[tag]}
+          />
         )}
       </InLanguages>
       <SelectField
@@ -202,6 +209,7 @@ function OneQuestion({
           {({ tag, fields, label }) => (
             <LongTextField
               name={`${fields}.text`}
+              required={fields === at(id, 'options')}
               label={label(texts.options)}
               hint={languages.length > 1 ? texts.optionsHint : undefined}
               value={options.map((one) => one[tag] ?? '').join('\n')}

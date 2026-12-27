@@ -24,7 +24,7 @@ export function DetailFields({ now }: { now?: Details }) {
   const isOther = language !== '' && !LANGUAGES.some(([tag]) => tag === language);
   return (
     <>
-      <TextField name="details.given_name" label={texts.given} value={now?.given_name} />
+      <TextField name="details.given_name" required label={texts.given} value={now?.given_name} />
       <TextField name="details.family_name" label={texts.family} value={now?.family_name} />
       <TextField name="details.pronouns" label={texts.pronouns} value={now?.pronouns} />
       <TextField

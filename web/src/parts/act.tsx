@@ -30,6 +30,7 @@ export function ActForm<Path extends ActPath>({
   needs,
   wholes = [],
   misfits = () => [],
+  isEither = false,
   marks,
   submit,
   onDone,
@@ -53,6 +54,8 @@ export function ActForm<Path extends ActPath>({
   wholes?: readonly string[];
   /** The names of filled fields that hold what the server could not even read. */
   misfits?: (typed: Typed) => readonly string[];
+  /** One of what it needs is enough, so none of them is marked as needed. */
+  isEither?: boolean;
   /** Where to show what the server says about a field that is asked for under other names. */
   marks?: Readonly<Record<string, readonly string[]>>;
   submit?: string;
@@ -76,6 +79,7 @@ export function ActForm<Path extends ActPath>({
       acting={wrong.length > 0 ? { busy: false, failure: wrongIn(wrong) } : acting}
       submit={submit ?? messages.save}
       marks={marks}
+      needs={(typed) => [...wholes, ...(isEither ? [] : (needs?.(typed) ?? []))]}
       onSend={(typed) => {
         const found = wrongOnes(
           typed,
