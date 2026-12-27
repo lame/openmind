@@ -10,7 +10,7 @@ use openmind_contract::agents::{
     EndGrant, GetAccessAsked, Grants, ProgramInfo, RemoveProgram, ReturnPlace, StopAgents,
 };
 use openmind_contract::sign_in::SetPassword;
-use openmind_core::agent::Program;
+use openmind_core::agent::{COMMAND_LINE, Program};
 use openmind_ports::http::Url;
 use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
 use openmind_ports::programs::Programs;
@@ -373,6 +373,62 @@ fn a_code_waits_two_minutes() {
     office.now += SignedDuration::from_mins(2);
     let late = office.exchange(&program, &code);
     assert_eq!(late.body["error"], json!("invalid_grant"));
+}
+
+#[test]
+fn our_command_line_tool_needs_no_one_to_write_it_down() {
+    let mut office = Office::open();
+    let mut yes = yes(COMMAND_LINE);
+    yes.asked.redirect_uri = "http://127.0.0.1:4711/back".to_owned();
+    let seen = info(office.asks(ANA, &yes.asked));
+    assert!(seen.is_built_in);
+    assert_eq!(seen.returns_to, ReturnPlace::ThisComputer);
+    // A second sign-in, where no browser is.
+    office.code(ANA, &yes);
+    yes.asked.redirect_uri = format!("{HERE}/oauth/code");
+    let seen = info(office.asks(ANA, &yes.asked));
+    assert_eq!(seen.returns_to, ReturnPlace::ShownCode);
+    let code = office.code(ANA, &yes);
+    office.now += SignedDuration::from_mins(9);
+    let tokens = office.oauth(&[
+        ("grant_type", "authorization_code"),
+        ("code", &code),
+        ("client_id", COMMAND_LINE),
+        ("redirect_uri", &yes.asked.redirect_uri),
+        ("code_verifier", VERIFIER),
+    ]);
+    assert_eq!(tokens.status, 200, "{tokens:?}");
+    assert!(field(&tokens, "person").starts_with("Ana"), "{tokens:?}");
+    // Nobody wrote it down, so nobody can take it off a list.
+    let programs: openmind_contract::agents::Programs = read(office.ask::<ListPrograms>(
+        ANA,
+        Sent {
+            input: Input::Pairs(""),
+            idempotency_key: None,
+        },
+    ));
+    assert_eq!(programs.items, []);
+
+    let late = office.code(ANA, &yes);
+    office.now += SignedDuration::from_mins(10);
+    let refused = office.oauth(&[
+        ("grant_type", "authorization_code"),
+        ("code", &late),
+        ("client_id", COMMAND_LINE),
+        ("redirect_uri", &yes.asked.redirect_uri),
+        ("code_verifier", VERIFIER),
+    ]);
+    assert_eq!(refused.status, 400);
+
+    yes.asked.redirect_uri = "https://thief.example/oauth/code".to_owned();
+    let unknown = Some(ProblemCode::UnknownProgram);
+    assert_eq!(super::code(office.asks(ANA, &yes.asked)), unknown);
+}
+
+#[test]
+fn another_program_is_not_told_who_the_person_is() {
+    let (_, tokens) = Office::open().connected(ANA);
+    assert_eq!(field(&tokens, "person"), "");
 }
 
 #[test]

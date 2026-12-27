@@ -9,6 +9,15 @@ export const programs = both(
     noSite: 'Your studio added it by hand.',
     returnsTo: 'Afterwards you go to',
     thisComputer: 'a program on this computer',
+    shownCode: 'a page with a code, to type into the program',
+    builtIn: 'It says it is the Openmind command line tool, which needs no one to add it.',
+    codeTitle: 'Your code',
+    typeCode: 'Type this code into the program that you started. It works once, for ten minutes.',
+    copyCode: 'Copy the code',
+    keepCode:
+      'Give it to nobody who asked you for it. Whoever has it could act for you from the program that they started.',
+    noCodeTitle: 'There is no code',
+    noCode: 'You said no, or the program did not ask in the right way. You can close this page.',
     app: (scheme: string) => `the app that opens ${scheme}: links`,
     beware: 'Say yes only if you started this yourself just now. Nobody checked its name.',
     may: 'What it may do',
@@ -67,6 +76,17 @@ export const programs = both(
     noSite: 'Tu estudio lo agregó a mano.',
     returnsTo: 'Después vas a',
     thisComputer: 'un programa en esta computadora',
+    shownCode: 'una página con un código, para escribirlo en el programa',
+    builtIn:
+      'Dice que es la herramienta de línea de comandos de Openmind, que nadie tiene que agregar.',
+    codeTitle: 'Tu código',
+    typeCode: 'Escribe este código en el programa que empezaste. Sirve una vez, por diez minutos.',
+    copyCode: 'Copiar el código',
+    keepCode:
+      'No se lo des a nadie que te lo haya pedido. Quien lo tenga podría actuar por ti desde el programa que empezó.',
+    noCodeTitle: 'No hay código',
+    noCode:
+      'Dijiste que no, o el programa no preguntó de la forma correcta. Puedes cerrar esta página.',
     app: (scheme) => `la aplicación que abre enlaces ${scheme}:`,
     beware: 'Di que sí solo si tú empezaste esto ahora mismo. Nadie revisó su nombre.',
     may: 'Qué puede hacer',

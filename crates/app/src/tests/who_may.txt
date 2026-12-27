@@ -187,6 +187,7 @@ people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontD
 sign-in: usual
 agents: with more than one scope
   propose_changes
+  preview_changes
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual

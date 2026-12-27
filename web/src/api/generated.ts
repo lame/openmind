@@ -1300,6 +1300,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/change-sets/preview": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Try changes without making them
+         * @description A dry run: says what up to 50 changes would do together, or refuses them with the number of the one that cannot be made. Nothing is changed, and nothing is proposed.
+         */
+        readonly post: operations["preview_changes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/change-sets/propose": {
         readonly parameters: {
             readonly query?: never;
@@ -8490,6 +8510,8 @@ export interface components {
             readonly type: "back";
         };
         readonly AccessInfo: {
+            /** @description It says that it is a tool of Openmind's own. Any program can say so. */
+            readonly is_built_in: boolean;
             /** @description The name the program gives itself. Nobody checked it. */
             readonly program: string;
             /** @description Where to send the person if they say no. */
@@ -9780,6 +9802,16 @@ export interface components {
             readonly site_id: string;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly ChangesPreview: {
+            readonly changes: readonly components["schemas"]["ChangePreview"][];
+            readonly currency?: string | null;
+            /** @description As in a proposal. */
+            readonly names: {
+                readonly [key: string]: string;
+            };
+            /** @description A program could not make them alone. A person would have to agree. */
+            readonly needs_person: boolean;
         };
         /** @description Replaces what is said about a studio. Its address on the web stays. */
         readonly ChangeStudio: {
@@ -13490,6 +13522,10 @@ export interface components {
             /** @constant */
             readonly type: "at";
         };
+        /** @description Tries up to 50 changes together. It makes neither the changes nor a proposal. */
+        readonly PreviewChanges: {
+            readonly changes: readonly components["schemas"]["ProposedChange"][];
+        };
         readonly PriceInfo: {
             /** @description Whole cents: 1999 is 19.99 */
             readonly amount: number;
@@ -14113,6 +14149,9 @@ export interface components {
         } | {
             /** @constant */
             readonly type: "this_computer";
+        } | {
+            /** @constant */
+            readonly type: "shown_code";
         } | {
             readonly scheme: string;
             /** @constant */
@@ -18720,6 +18759,55 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ChangeSetInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly preview_changes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "changes": [
+                 *         {
+                 *           "action": "create_tag",
+                 *           "input": {
+                 *             "color": "#336699",
+                 *             "name": "Regulars"
+                 *           }
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PreviewChanges"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ChangesPreview"];
                 };
             };
             /** @description A problem */

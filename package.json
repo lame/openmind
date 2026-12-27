@@ -14,6 +14,7 @@
     "types": "tsc -b",
     "lint": "eslint --max-warnings 0 .",
     "build:web": "vite build web",
+    "build:cli": "vite build packages/cli",
     "test": "vitest run --project unit --project web",
     "test:worker": "vitest run --project worker",
     "load": "node tests/load/run.ts",

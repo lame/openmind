@@ -74,6 +74,10 @@
       },
       "AccessInfo": {
         "properties": {
+          "is_built_in": {
+            "description": "It says that it is a tool of Openmind's own. Any program can say so.",
+            "type": "boolean"
+          },
           "program": {
             "description": "The name the program gives itself. Nobody checked it.",
             "type": "string"
@@ -102,6 +106,7 @@
         },
         "required": [
           "program",
+          "is_built_in",
           "returns_to",
           "scopes",
           "refuse_address"
@@ -4283,6 +4288,39 @@
         },
         "required": [
           "answers"
+        ],
+        "type": "object"
+      },
+      "ChangesPreview": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangePreview"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "As in a proposal.",
+            "type": "object"
+          },
+          "needs_person": {
+            "description": "A program could not make them alone. A person would have to agree.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needs_person",
+          "changes",
+          "names"
         ],
         "type": "object"
       },
@@ -17160,6 +17198,24 @@
         ],
         "type": "object"
       },
+      "PreviewChanges": {
+        "additionalProperties": false,
+        "description": "Tries up to 50 changes together. It makes neither the changes nor a proposal.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedChange"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "type": "object"
+      },
       "PriceInfo": {
         "properties": {
           "amount": {
@@ -19431,6 +19487,19 @@
             "properties": {
               "type": {
                 "const": "this_computer",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Our own page shows a code, and the person types it into the program.",
+            "properties": {
+              "type": {
+                "const": "shown_code",
                 "type": "string"
               }
             },
@@ -29396,6 +29465,69 @@
           }
         },
         "summary": "One set of proposed changes"
+      }
+    },
+    "/api/v1/change-sets/preview": {
+      "post": {
+        "description": "A dry run: says what up to 50 changes would do together, or refuses them with the number of the one that cannot be made. Nothing is changed, and nothing is proposed.",
+        "operationId": "preview_changes",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "changes": [
+                  {
+                    "action": "create_tag",
+                    "input": {
+                      "color": "#336699",
+                      "name": "Regulars"
+                    }
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PreviewChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesPreview"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Try changes without making them"
       }
     },
     "/api/v1/change-sets/propose": {
