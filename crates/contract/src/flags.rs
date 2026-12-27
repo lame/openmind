@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use openmind_core::flag::{
     Environment, FlagStep, Purpose, SegmentRule, Setting, ValueKind, Variation,
 };
-use openmind_core::id::{FlagPlan, FlagTrigger, Id, Person};
+use openmind_core::id::{FlagPlan, FlagTest, FlagTrigger, Id, Person};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -179,6 +179,9 @@ pub struct FlagValues {
 pub struct FlagValue {
     pub variation: String,
     pub value: Value,
+    /// The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flag_test_id: Option<Id<FlagTest>>,
 }
 
 /// What the flags would give someone, and why.
@@ -424,4 +427,32 @@ pub struct FlagTriggerInfo {
     #[schemars(with = "Option<String>")]
     pub ended_at: Option<Timestamp>,
     pub uses: u32,
+}
+
+/// How often the page showed each variation of each flag since it last said so.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NoteFlagsShown {
+    pub environment: Environment,
+    /// By the key of the flag, and then of the variation. Up to 50 flags, and
+    /// 100 variations of all of them together.
+    pub shown: BTreeMap<String, BTreeMap<String, u32>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagUse {
+    /// Only pages can say it, so of a flag that no page may ask for nothing is ever counted.
+    pub for_sites: bool,
+    /// The last day on which any page said how often it showed any flag here. Missing if none ever
+    /// did. Then an empty list says nothing about this flag.
+    pub last_said_on: Option<String>,
+    pub items: Vec<FlagUseDay>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagUseDay {
+    pub on: String,
+    pub variation: String,
+    /// As pages say, so about right.
+    pub times: i64,
 }

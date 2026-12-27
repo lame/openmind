@@ -142,6 +142,11 @@ pub const NAMED: &[(&str, &str)] = &[
     ),
     ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
     (
+        "fts",
+        "SELECT f.name || ': ' || (t.plan_json ->> 'name') AS name
+         FROM flag_tests AS t JOIN flags AS f USING (flag_key) WHERE t.flag_test_id = ?",
+    ),
+    (
         "fpl",
         "SELECT f.name || rtrim(': ' || p.note, ': ') AS name
          FROM flag_plans AS p JOIN flags AS f USING (flag_key) WHERE p.flag_plan_id = ?",
@@ -274,6 +279,16 @@ pub const NAMED: &[(&str, &str)] = &[
          LEFT JOIN rooms USING (room_id), json_each(services.copy_json) AS said
          LEFT JOIN company ON company.default_locale = said.key
          WHERE session_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "sub",
+        "SELECT json_extract(said.value, '$.name') || ', ' || local_on || ' ' || local_time || ', '
+           || studios.name || coalesce(': ' || trim(p.given_name || ' ' || p.family_name), '') AS name
+         FROM substitution_requests AS r JOIN sessions USING (session_id)
+         JOIN services USING (service_id) JOIN studios USING (studio_id)
+         LEFT JOIN people AS p ON p.person_id = r.taken_by, json_each(services.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE substitution_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
     ),
     (
         "pst",

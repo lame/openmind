@@ -10,7 +10,9 @@ use openmind_core::flag::{
 };
 use openmind_core::id::{Id, Person};
 use openmind_core::pass::{PassState, UsesLeft};
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
+use openmind_ports::repos::flag_tests::FlagTestRow;
 use openmind_ports::repos::flags::Audience;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -20,6 +22,7 @@ use super::known::Read;
 use super::makes;
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
 use crate::levels::level_now;
+use crate::marketing::choosing::is_staff;
 use crate::passes::worth::{earliest_today, state_shown};
 use crate::run::require;
 
@@ -50,17 +53,34 @@ pub struct EvaluateFlags {
     pub environment: Environment,
 }
 
+pub(super) fn check_visitor(visitor: &str) -> Result<(), Refusal> {
+    if visitor.is_empty() || visitor.len() > LONGEST_VISITOR {
+        return Err(Refusal::wrong("visitor"));
+    }
+    Ok(())
+}
+
+/// As much as an address can hold, so that both ways of saying it have the same limit.
+pub(super) fn check_who(who: &Who) -> Result<(), Refusal> {
+    let long = serde_json::to_string(who).map_or(usize::MAX, |text| text.len());
+    if long > LONGEST_WHO || who.0.len() > MOST_KINDS {
+        return Err(Refusal::wrong("who"));
+    }
+    Ok(())
+}
+
 fn read_who(typed: Option<&str>) -> Result<Who, Refusal> {
     let Some(text) = typed.filter(|text| !text.trim().is_empty()) else {
         return Ok(Who::default());
     };
     let read = serde_json::from_str::<Who>(text).ok();
-    let fits = |who: &Who| text.len() <= LONGEST_WHO && who.0.len() <= MOST_KINDS;
-    read.filter(fits).ok_or_else(|| Refusal::wrong("who"))
+    let who = read.ok_or_else(|| Refusal::wrong("who"))?;
+    check_who(&who)?;
+    Ok(who)
 }
 
 /// What Openmind itself knows of someone who signed in.
-fn person(id: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Traits, Stop> {
+pub(super) fn person(id: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Traits, Stop> {
     let mut known = Map::new();
     if let Some(level) = level_now(repos, id, ask.now)? {
         known.insert("level".to_owned(), level.name.into());
@@ -100,6 +120,35 @@ fn value(variations: &[Variation], wanted: &str) -> Option<Value> {
     Some(found.value.clone())
 }
 
+/// Those that run there. Who works here looks at the site often, and would spoil the counts.
+fn tests(
+    environment: Environment,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Vec<FlagTestRow>, DbFault> {
+    let mut tests = repos.flag_tests().running()?;
+    tests.retain(|test| test.environment == environment);
+    if !tests.is_empty() && is_staff(repos, ask)? {
+        return Ok(Vec::new());
+    }
+    Ok(tests)
+}
+
+/// The test of the place that decided, if it compares this visitor with others.
+fn counted_in<'a>(
+    tests: &'a [FlagTestRow],
+    flag: &str,
+    decision: Decision<'_>,
+) -> Option<&'a FlagTestRow> {
+    let rule = match decision.why {
+        Why::Rule { id } => Some(id),
+        Why::Otherwise => None,
+        Why::Off | Why::Needs { .. } | Why::Chosen => return None,
+    };
+    let mut tests = tests.iter().filter(|_| decision.is_compared);
+    tests.find(|test| test.flag == flag && test.rule.as_deref() == rule)
+}
+
 impl Query for EvaluateFlags {
     type Answer = FlagValues;
     const FACTS: Facts = Facts {
@@ -129,9 +178,7 @@ impl Query for EvaluateFlags {
         // A page can say anything, so who someone is comes from their sign-in alone.
         who.0.remove(PERSON);
         if let Some(visitor) = &self.visitor {
-            if visitor.is_empty() || visitor.len() > LONGEST_VISITOR {
-                return Err(Refusal::wrong("visitor").into());
-            }
+            check_visitor(visitor)?;
             let traits = who.0.entry(VISITOR.to_owned()).or_default();
             traits.key.clone_from(visitor);
         }
@@ -142,6 +189,7 @@ impl Query for EvaluateFlags {
         let only = listed(self.flags.as_deref());
         let read = Read::of(self.environment, only.as_deref(), &who, repos, ask)?;
         let flags = repos.flags().variations(Audience::Sites, only.as_deref())?;
+        let tests = tests(self.environment, repos, ask)?;
         let mut deciding = Deciding::new(&who, &read);
         let mut given = BTreeMap::new();
         for (key, variations) in &flags {
@@ -150,7 +198,14 @@ impl Query for EvaluateFlags {
             };
             let variation = decision.variation.to_owned();
             if let Some(value) = value(variations, &variation) {
-                given.insert(key.clone(), FlagValue { variation, value });
+                let test = counted_in(&tests, key, decision);
+                let flag_test_id = test.map(|test| test.id.clone());
+                let value = FlagValue {
+                    variation,
+                    value,
+                    flag_test_id,
+                };
+                given.insert(key.clone(), value);
             }
         }
         Ok(FlagValues { flags: given })

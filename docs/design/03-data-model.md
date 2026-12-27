@@ -9,7 +9,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Company and places | company, merchants, studios, locations, rooms, tax_rates |
 | People and access | people, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, passwords, passkeys, authenticators, recovery_codes, sign_in_providers, outside_identities, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
-| Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests |
+| Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests, substitution_noes, service_teachers |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, fee_agreements, fees_due, fee_products, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
@@ -80,6 +80,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 | Import rows (raw outside records) | 60 days after cut-over | Company, shorter |
 | Visitors in a test | 30 days after the test ends, then only daily counts | Fixed |
 | Social comments | 400 days | Company |
+| The note of a class that needed a substitute | Until someone has it, or nobody is looked for any more | Fixed |
 | Backups | 30 daily, 12 monthly | Company |
 
 ## Forgetting a person

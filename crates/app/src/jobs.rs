@@ -23,7 +23,7 @@ use crate::books::check_next;
 use crate::checkout::balance::read_all;
 use crate::checkout::in_box;
 use crate::fees::make_due;
-use crate::flags::plans;
+use crate::flags::{plans, watching};
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
 use crate::linked::catch_up::compare;
@@ -32,6 +32,7 @@ use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
+use crate::substitutes;
 use crate::telling::reminders::plan_reminders;
 
 /// In one go, so a request never waits long for a job.
@@ -84,11 +85,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::MakeSessions => again(make_sessions(repos, ask)?, ask),
                 JobName::FinishSessions => again(finish_sessions(repos, ask)?, ask),
                 JobName::MoveWaitlists => move_waitlists(repos, ask)?,
-                JobName::SettleVisits => {
-                    let more = settle(repos, ask, SETTLED_AT_ONCE).map_err(fault)?;
-                    let more_fees = make_due(SETTLED_AT_ONCE, repos, ask).map_err(fault)?;
-                    again(more || more_fees, ask)
-                }
+                JobName::SettleVisits => again(settle_visits(repos, ask).map_err(fault)?, ask),
                 JobName::KeepStandingTimes => again(keep(repos, ask).map_err(fault)?, ask),
                 JobName::PayStandingTimes => {
                     again(pay_due(repos, ask, PAID_AT_ONCE).map_err(fault)?, ask)
@@ -107,6 +104,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     moving::move_all(repos, ask)?;
                     after(ask.now, DAY)
                 }
+                JobName::SeekSubstitutes => substitutes::seek(repos, ask).map_err(fault)?,
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
                 JobName::ReadBalances => {
@@ -115,6 +113,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 }
                 JobName::CheckBooks => check_books(repos, ask)?,
                 JobName::ChangeFlags => plans::make_due(repos, ask)?,
+                JobName::WatchFlagTests => watching::watch_all(repos, ask)?,
                 JobName::CompareApps => compare(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
@@ -133,6 +132,13 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
         repos.jobs().failed(job.name, &fault.to_string(), next)?;
         Ok(Ending::Keep)
     })
+}
+
+/// Bookings that are over, and the fees of those who missed them. Whether there are more.
+fn settle_visits(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
+    let more = settle(repos, ask, SETTLED_AT_ONCE)?;
+    let more_fees = make_due(SETTLED_AT_ONCE, repos, ask)?;
+    Ok(more || more_fees)
 }
 
 /// Soon if there is more to do.

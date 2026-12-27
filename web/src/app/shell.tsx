@@ -78,6 +78,7 @@ function Menu() {
           <Link to="/today">{messages.deskPage.title}</Link>
           <ToPrivate />
           <Link to="/calendar">{messages.schedulePage.title}</Link>
+          <Link to="/substitutes">{messages.substitutesPage.title}</Link>
           <ToCourses />
         </>
       )}

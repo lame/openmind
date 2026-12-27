@@ -34,6 +34,7 @@ import { readers } from './texts/readers.ts';
 import { sales } from './texts/sales.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
+import { substitutes } from './texts/substitutes.ts';
 import { testsPage } from './texts/tests.ts';
 import { variables } from './texts/variables.ts';
 
@@ -59,6 +60,7 @@ const inOne = (language: AppLanguage) => ({
   optionsPage: options[language],
   rulesPage: rules[language],
   formsPage: forms[language],
+  substitutesPage: substitutes[language],
   schedulePage: schedule[language],
   marketingPage: marketing[language],
   emailsPage: emailsPage[language],

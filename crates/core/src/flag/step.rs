@@ -61,6 +61,11 @@ pub enum FlagStep {
         #[serde(default)]
         rule_id: Option<String>,
     },
+    /// Lets a gradual change that was held go on from the share it has.
+    GoOn {
+        #[serde(default)]
+        rule_id: Option<String>,
+    },
     /// Everything at once, such as what it was before or what it is in the other environment.
     Replace {
         setting: Box<Setting>,
@@ -104,7 +109,8 @@ fn change(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result<(), N
         | FlagStep::RemoveRule { .. }
         | FlagStep::MoveRule { .. }
         | FlagStep::GoBack { .. }
-        | FlagStep::Hold { .. }) => return change_rules(setting, step, now),
+        | FlagStep::Hold { .. }
+        | FlagStep::GoOn { .. }) => return change_rules(setting, step, now),
     }
     Ok(())
 }
@@ -139,6 +145,10 @@ fn change_rules(setting: &mut Setting, step: FlagStep, now: Timestamp) -> Result
         FlagStep::Hold { rule_id } => {
             let gradual = gradual(serve(setting, rule_id.as_deref())?)?;
             gradual.held_at.get_or_insert(now);
+        }
+        FlagStep::GoOn { rule_id } => {
+            let gradual = gradual(serve(setting, rule_id.as_deref())?)?;
+            *gradual = gradual.gone_on(now);
         }
         FlagStep::TurnOn
         | FlagStep::TurnOff
