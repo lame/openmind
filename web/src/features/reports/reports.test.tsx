@@ -47,7 +47,7 @@ it('opens the people behind a number, and goes back', async () => {
   await follow('5. Who is new: Slow Flow');
   const title = await screen.findByRole('heading', { name: 'Who is new' });
   expect(document.activeElement).toBe(title);
-  expect(document.title).toBe('Who is new · Reports');
+  expect(document.title).toBe('Who is new · Reports · Harbour Yoga');
   const line = await screen.findByRole('listitem');
   expect(line.textContent).toContain('January 4, 2027');
   expect(within(line).getByRole('link').getAttribute('href')).toBe('/clients/per_7');
@@ -216,7 +216,7 @@ it('shows what was sold only to who may see money', async () => {
   open('/reports?view=sales', reporting());
   expect(await figure('Visits to classes')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Sales' })).toBeNull();
-  expect(document.title).toBe('Attendance · Reports');
+  expect(document.title).toBe('Attendance · Reports · Harbour Yoga');
 });
 
 it('opens the sales behind a number, and goes on where the list stopped', async () => {

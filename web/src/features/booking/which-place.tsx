@@ -65,7 +65,7 @@ function AddPlace({ person, onAdded }: { person: string; onAdded: (place: string
           }}
           more={cancel}
         >
-          <TextField name="label" label={texts.placeLabel} hint={texts.placeLabelHint} />
+          <TextField name="label" required label={texts.placeLabel} hint={texts.placeLabelHint} />
           <LongTextField name="address" label={texts.address} hint={texts.addressHint} />
         </ActForm>
       )}

@@ -25,12 +25,12 @@ interface Facts {
   readonly onGo: (place: ReportsPlace) => void;
 }
 
-function titleOf(around: Around, texts: Messages['reportsPage']): string {
-  const { who, orders } = around.place;
+function titleOf(place: ReportsPlace, seesMoney: boolean, texts: Messages['reportsPage']): string {
+  const { who, orders } = place;
   if (who !== undefined) {
     return texts.who[who];
   }
-  return orders === undefined ? texts.views[viewOf(around)] : texts.orders[orders];
+  return orders === undefined ? texts.views[viewOf(place, seesMoney)] : texts.orders[orders];
 }
 
 /** How the studios are doing. */
@@ -38,7 +38,11 @@ export function ReportsPage({ place, onGo }: Facts) {
   const texts = useMessages().reportsPage;
   const me = useMe();
   return (
-    <Page title={texts.title} wide>
+    <Page
+      title={texts.title}
+      part={titleOf(place, can(me, 'money.view', place.studio), texts)}
+      wide
+    >
       <Shown reading={useRead('/api/v1/places')}>
         {({ items }) => {
           // What happened in one that has closed still counts.
@@ -56,22 +60,10 @@ export function ReportsPage({ place, onGo }: Facts) {
   );
 }
 
-/** Among many open tabs, this one can be told from the others. */
-function useTitle(part: string) {
-  const { title } = useMessages().reportsPage;
-  useEffect(() => {
-    const before = document.title;
-    document.title = `${part} · ${title}`;
-    return () => {
-      document.title = before;
-    };
-  }, [part, title]);
-}
-
 /** Without the money, whoever may not see it gets the first one. */
-const viewsFor = ({ seesMoney }: Around) => VIEWS.filter((one) => one !== 'sales' || seesMoney);
-const viewOf = (around: Around): View =>
-  viewsFor(around).find((one) => one === around.place.view) ?? 'attendance';
+const viewsFor = (seesMoney: boolean) => VIEWS.filter((one) => one !== 'sales' || seesMoney);
+const viewOf = (place: ReportsPlace, seesMoney: boolean): View =>
+  viewsFor(seesMoney).find((one) => one === place.view) ?? 'attendance';
 
 function OfStudios({ studios, place, onGo }: Facts & { studios: readonly OneStudio[] }) {
   const texts = useMessages().reportsPage;
@@ -90,7 +82,6 @@ function OfStudios({ studios, place, onGo }: Facts & { studios: readonly OneStud
     seesMoney: can(me, 'money.view', chosen),
     missesMoney: misses('money.view'),
   };
-  useTitle(titleOf(around, texts));
   const report = useRef<HTMLDivElement>(null);
   const list = place.who ?? place.orders;
   const listed = useRef(list);
@@ -143,11 +134,11 @@ function OfStudios({ studios, place, onGo }: Facts & { studios: readonly OneStud
 function Report({ around }: { around: Around }) {
   const texts = useMessages().reportsPage;
   const { place } = around;
-  const view = viewOf(around);
+  const view = viewOf(place, around.seesMoney);
   return (
     <>
       <Tabs label={texts.which}>
-        {viewsFor(around).map((one) => {
+        {viewsFor(around.seesMoney).map((one) => {
           const current = one === view ? 'page' : undefined;
           return (
             <Link

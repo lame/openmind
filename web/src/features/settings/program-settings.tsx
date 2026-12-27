@@ -72,7 +72,7 @@ function KeyForm({
       }}
       more={cancel}
     >
-      <TextField name="name" label={texts.name} />
+      <TextField name="name" required label={texts.name} />
       <PowerFields scopes={scopes} chosen={[]} />
     </ActForm>
   );
@@ -117,7 +117,7 @@ function Programs() {
             onDone={close}
             more={cancel}
           >
-            <TextField name="name" label={texts.name} />
+            <TextField name="name" required label={texts.name} />
             <TextField name="redirect_uris" label={texts.returns} />
           </ActForm>
         )}

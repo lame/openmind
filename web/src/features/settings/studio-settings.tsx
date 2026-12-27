@@ -57,7 +57,7 @@ function StudioFields({ now }: { now: ReturnType<typeof readStudio> }) {
   const texts = messages.setUpPage;
   return (
     <>
-      <TextField name="name" label={messages.settingsPage.name} value={now.name} />
+      <TextField name="name" required label={messages.settingsPage.name} value={now.name} />
       <ChoicesField
         name="style"
         kind="one"
@@ -67,6 +67,7 @@ function StudioFields({ now }: { now: ReturnType<typeof readStudio> }) {
       />
       <TextField
         name="time_zone"
+        required
         label={texts.timeZone}
         value={now.time_zone}
         suggestions={Intl.supportedValuesOf('timeZone')}
@@ -155,12 +156,22 @@ function LocationFields({ now }: { now?: Location }) {
   const address = now?.address;
   return (
     <>
-      <TextField name="name" label={texts.name} value={now?.name} />
-      <LongTextField name="address.lines" label={texts.street} value={address?.lines.join('\n')} />
-      <TextField name="address.city" label={texts.city} value={address?.city} />
+      <TextField name="name" required label={texts.name} value={now?.name} />
+      <LongTextField
+        name="address.lines"
+        required
+        label={texts.street}
+        value={address?.lines.join('\n')}
+      />
+      <TextField name="address.city" required label={texts.city} value={address?.city} />
       <TextField name="address.region" label={texts.region} value={address?.region} />
       <TextField name="address.postal_code" label={texts.postalCode} value={address?.postal_code} />
-      <TextField name="address.country" label={texts.country} value={address?.country ?? 'US'} />
+      <TextField
+        name="address.country"
+        required
+        label={texts.country}
+        value={address?.country ?? 'US'}
+      />
     </>
   );
 }
@@ -230,7 +241,7 @@ function RoomFields({ now }: { now?: Schemas['RoomInfo'] }) {
   const texts = useMessages().settingsPage;
   return (
     <>
-      <TextField name="name" label={texts.name} value={now?.name} />
+      <TextField name="name" required label={texts.name} value={now?.name} />
       <TextField name="capacity" type="number" label={texts.fits} value={now?.capacity ?? 10} />
     </>
   );

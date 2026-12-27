@@ -66,6 +66,7 @@ function Name({ me }: { me: Me }) {
       >
         <TextField
           name="given_name"
+          required
           label={messages.signInPage.givenName}
           value={me.given_name}
           autoComplete="given-name"
@@ -103,6 +104,7 @@ function Password({ me }: { me: Me }) {
       >
         <TextField
           name="password"
+          required
           type="password"
           label={texts.newPassword}
           hint={texts.passwordHint}

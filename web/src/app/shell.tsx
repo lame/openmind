@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { useRead } from '../api/hooks.ts';
 import { SEES_SALES } from '../parts/rights.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
@@ -6,8 +7,11 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
 import { can, canFor, useMe } from '../parts/me.ts';
+import { AroundPagesProvider } from '../ui/page.tsx';
+import { WordsProvider } from '../ui/words.ts';
 import { useArrival } from './arrival.ts';
 import { Branded } from './branded.tsx';
+import { keepFocus, pageTaker, toPage } from './focus.ts';
 import { useLiveUpdates } from './live-updates.ts';
 import style from './shell.module.css';
 
@@ -99,6 +103,27 @@ function Menu() {
   );
 }
 
+/** The first stop of the keyboard, seen only there, so nobody has to go through the menu each time. */
+function SkipMenu() {
+  const messages = useMessages();
+  return (
+    <a
+      href="#page"
+      className={style['skip']}
+      onClick={(event) => {
+        // The address stays as it is: some pages read what is after the #.
+        event.preventDefault();
+        const main = document.querySelector('main');
+        if (main !== null) {
+          toPage(main);
+        }
+      }}
+    >
+      {messages.toContent}
+    </a>
+  );
+}
+
 /** What is around every screen. */
 export function Shell() {
   const messages = useMessages();
@@ -107,20 +132,30 @@ export function Shell() {
   useArrival();
   // It is read again with everything else, so it speaks for all.
   const { outcome, isOld } = useRead('/api/instance');
+  const instance = outcome?.type === 'ok' ? outcome.value : undefined;
+  const [onPage] = useState(pageTaker);
+  useEffect(() => keepFocus(document), []);
   return (
-    <Branded color={outcome?.type === 'ok' ? outcome.value.brand.color : undefined}>
-      <AskAgain toAccount={() => void navigate({ to: '/account' })}>
-        {outcome?.type === 'ok' && (
-          <nav className={style['bar']} aria-label={messages.menu}>
-            <Link to="/" className={style['home']}>
-              {outcome.value.name}
-            </Link>
-            <Menu />
-          </nav>
-        )}
-        {isOld && <p role="status">{messages.outOfDate}</p>}
-        <Outlet />
-      </AskAgain>
+    <Branded color={instance?.brand.color}>
+      <WordsProvider value={messages.words}>
+        <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
+          <AskAgain toAccount={() => void navigate({ to: '/account' })}>
+            {instance !== undefined && (
+              <>
+                <SkipMenu />
+                <nav className={style['bar']} aria-label={messages.menu}>
+                  <Link to="/" className={style['home']}>
+                    {instance.name}
+                  </Link>
+                  <Menu />
+                </nav>
+              </>
+            )}
+            {isOld && <p role="status">{messages.outOfDate}</p>}
+            <Outlet />
+          </AskAgain>
+        </AroundPagesProvider>
+      </WordsProvider>
     </Branded>
   );
 }
