@@ -46,6 +46,10 @@ use openmind_contract::experiments::{
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
+use openmind_contract::flag_tests::{
+    ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, NoteFlagSeen, StartFlagTest,
+    StopFlagTest, TrackFlagEvent,
+};
 use openmind_contract::flags::{
     ApproveFlagPlan, CancelFlagPlan, ChangeFlag, CreateFlag, CreateFlagTrigger, GetFlagHistory,
     GetSegmentKeys, ListInSegment, PlanFlagChange, RemoveFlagSegment, RemoveFlagTrigger,
@@ -132,6 +136,10 @@ use openmind_contract::sites::{ChangeSite, CreateSite, RemoveSite};
 use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StartStandingTime,
 };
+use openmind_contract::substitutes::{
+    AnswerSubstitute, AskForSubstitute, DecideSubstitute, GetSubstituteRules, ListSubstitutions,
+    SetServiceTeachers, SetSubstituteRules, StopSubstitute,
+};
 use openmind_contract::tags::{ArchiveTag, ChangeTag, CreateTag, TagPerson, UntagPerson};
 use openmind_contract::team::{ArchiveRole, ChangeRole, CreateRole, GiveRole, TakeRole};
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
@@ -161,9 +169,13 @@ use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
+use crate::flags::comparing::{GetFlagTestResults, ListFlagTests};
+use crate::flags::metrics::ListMetrics;
 use crate::flags::plans::ListFlagPlans;
 use crate::flags::segments::ListFlagSegments;
 use crate::flags::triggers::ListFlagTriggers;
+use crate::flags::using::GetFlagUse;
+use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
 use crate::levels::ListClientLevels;
@@ -191,9 +203,11 @@ use crate::services::ListServices;
 use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::sites::ListSites;
+use crate::substitutes::rules::ListTeachers;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
 use crate::variables::ListVariables;
+use openmind_contract::flags::NoteFlagsShown;
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -616,6 +630,20 @@ fn flags(visitor: &mut impl Visit) {
     visitor.command::<PlanFlagChange>();
     visitor.command::<ApproveFlagPlan>();
     visitor.command::<CancelFlagPlan>();
+    visitor.query::<ListMetrics>();
+    visitor.command::<CreateMetric>();
+    visitor.command::<ChangeMetric>();
+    visitor.query::<ListFlagTests>();
+    visitor.query::<GetFlagTestResults>();
+    visitor.command::<CreateFlagTest>();
+    visitor.command::<ChangeFlagTest>();
+    visitor.command::<StartFlagTest>();
+    visitor.command::<StopFlagTest>();
+    visitor.command::<NoteFlagSeen>();
+    visitor.command::<TrackFlagEvent>();
+    visitor.query::<ListFlagTestVisitors>();
+    visitor.command::<NoteFlagsShown>();
+    visitor.query::<GetFlagUse>();
     visitor.query::<ListFlagTriggers>();
     visitor.command::<CreateFlagTrigger>();
     visitor.command::<RemoveFlagTrigger>();
@@ -663,6 +691,15 @@ fn schedule(visitor: &mut impl Visit) {
     visitor.command::<ChangeSession>();
     visitor.command::<OpenSession>();
     visitor.command::<CancelSession>();
+    visitor.query::<ListSubstitutions>();
+    visitor.command::<AskForSubstitute>();
+    visitor.command::<AnswerSubstitute>();
+    visitor.command::<DecideSubstitute>();
+    visitor.command::<StopSubstitute>();
+    visitor.query::<GetSubstituteRules>();
+    visitor.command::<SetSubstituteRules>();
+    visitor.query::<ListTeachers>();
+    visitor.command::<SetServiceTeachers>();
     visitor.query::<ListCourses>();
     visitor.query::<ListCourseRuns>();
     visitor.query::<ListCoursePeople>();

@@ -22,7 +22,7 @@ use crate::booking::waitlist::fill;
 use crate::books::check_next;
 use crate::checkout::balance::read_all;
 use crate::checkout::in_box;
-use crate::flags::plans;
+use crate::flags::{plans, watching};
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
 use crate::linked::catch_up::compare;
@@ -31,6 +31,7 @@ use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
+use crate::substitutes;
 use crate::telling::reminders::plan_reminders;
 
 /// In one go, so a request never waits long for a job.
@@ -104,6 +105,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     moving::move_all(repos, ask)?;
                     after(ask.now, DAY)
                 }
+                JobName::SeekSubstitutes => substitutes::seek(repos, ask).map_err(fault)?,
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
                 JobName::ReadBalances => {
@@ -112,6 +114,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 }
                 JobName::CheckBooks => check_books(repos, ask)?,
                 JobName::ChangeFlags => plans::make_due(repos, ask)?,
+                JobName::WatchFlagTests => watching::watch_all(repos, ask)?,
                 JobName::CompareApps => compare(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),

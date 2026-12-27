@@ -99,9 +99,13 @@ fn sort(happened: &Happened, news: &mut News) {
         news.tell.insert(of_person(owner));
     }
     let topic = match happened.subject_kind.as_str() {
-        "session" | "series" | "course" | "booking" | "appointment_request" | "standing_time" => {
-            SCHEDULE
-        }
+        "session"
+        | "series"
+        | "course"
+        | "booking"
+        | "appointment_request"
+        | "standing_time"
+        | "substitution" => SCHEDULE,
         // Who leads a class sees what is still to pay.
         "pass" => {
             news.tell.insert(PEOPLE.to_owned());

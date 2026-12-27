@@ -43,6 +43,7 @@ mod discounts;
 mod experiments;
 mod feeds;
 mod flag_plans;
+mod flag_tests;
 mod flags;
 mod forms;
 mod gift_cards;
@@ -75,6 +76,7 @@ mod sign_in;
 mod sites;
 mod sold;
 mod standing;
+mod substitutes;
 mod tax_rates;
 mod telling;
 mod time_cards;
@@ -419,6 +421,14 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_campaign", ProblemCode::NotFound),
     ("schedule_campaign", ProblemCode::NotFound),
     ("cancel_campaign", ProblemCode::NotFound),
+    ("change_metric", ProblemCode::NotFound),
+    ("get_flag_test_results", ProblemCode::NotFound),
+    ("create_flag_test", ProblemCode::WrongFields),
+    ("change_flag_test", ProblemCode::NotFound),
+    ("start_flag_test", ProblemCode::NotFound),
+    ("stop_flag_test", ProblemCode::NotFound),
+    ("list_flag_test_visitors", ProblemCode::NotFound),
+    ("get_flag_use", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
     // Nobody asks from a page of a website here.
@@ -563,6 +573,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_session", ProblemCode::NotFound),
     ("open_session", ProblemCode::NotFound),
     ("cancel_session", ProblemCode::NotFound),
+    ("ask_for_substitute", ProblemCode::NotFound),
+    ("answer_substitute", ProblemCode::NotFound),
+    ("decide_substitute", ProblemCode::NotFound),
+    ("stop_substitute", ProblemCode::NotFound),
+    ("get_substitute_rules", ProblemCode::NotFound),
+    ("set_substitute_rules", ProblemCode::NotFound),
+    ("set_service_teachers", ProblemCode::NotFound),
     ("list_courses", ProblemCode::NotFound),
     ("list_course_runs", ProblemCode::NotFound),
     ("list_course_people", ProblemCode::NotFound),
