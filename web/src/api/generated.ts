@@ -7191,7 +7191,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Add an email or a phone number
-         * @description Adds a way to reach someone. An email signs them in only once they have proven it is theirs.
+         * @description Adds a way to reach someone. An email can become a way into the account, so an agent can only propose one.
          */
         readonly post: operations["add_contact"];
         readonly delete?: never;

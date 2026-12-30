@@ -145,7 +145,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `archive_person` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `restore_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
-| `add_contact` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `add_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `remove_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `make_main_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `set_guardian` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |

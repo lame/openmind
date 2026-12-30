@@ -52576,7 +52576,7 @@
     },
     "/api/v1/people/contacts/add": {
       "post": {
-        "description": "Adds a way to reach someone. An email signs them in only once they have proven it is theirs.",
+        "description": "Adds a way to reach someone. An email can become a way into the account, so an agent can only propose one.",
         "operationId": "add_contact",
         "parameters": [
           {
