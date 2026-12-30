@@ -127,12 +127,14 @@ it.skipIf(path === null)('knows what the policy of the page kept away', async ()
 it.skipIf(path === null)(
   'waits for no page without end',
   async () => {
+    const hasty = await openChrome(path ?? '', 3_000);
     for (const page of ['silent', 'busy']) {
-      const { failed } = await browser.visit(address + page);
+      const { failed } = await hasty.visit(address + page);
       expect(failed, page).toMatch(/^it does not answer/);
     }
+    await hasty.close();
   },
-  90_000,
+  60_000,
 );
 
 const folders = () => readdirSync(tmpdir()).filter((name) => name.startsWith('openmind-check-'));
