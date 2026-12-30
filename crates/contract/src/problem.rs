@@ -76,6 +76,8 @@ pub enum ProblemCode {
     SiteKeyOver,
     /// The studio does not let visitors do this on that website. For its builder.
     TurnedOffHere,
+    /// A try-out studio has its own made-up service for this, and no other.
+    NotInTryOut,
     NotFound,
     ChangedMeanwhile,
     /// The code is not the right one. It can be tried again.
@@ -198,7 +200,8 @@ impl ProblemCode {
             | Self::OnOurPagesOnly
             | Self::OriginNotListed
             | Self::SiteKeyOver
-            | Self::TurnedOffHere => 403,
+            | Self::TurnedOffHere
+            | Self::NotInTryOut => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
             Self::KeyUsedBefore

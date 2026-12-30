@@ -62,6 +62,7 @@ impl ProblemCode {
             Self::OriginNotListed
             | Self::SiteKeyOver
             | Self::TurnedOffHere
+            | Self::NotInTryOut
             | Self::NeedsIdempotencyKey
             | Self::KeyUsedBefore
             | Self::TooLarge

@@ -354,7 +354,7 @@ it('asks for a new code when the bank waits and the box was closed meanwhile', a
   show.push(at({ type: 'bank_check', client_secret: 'secret_1' }), at({ type: 'paid' }));
   await press('Go on');
   expect(await screen.findByText(/^It is paid/)).toBeTruthy();
-  expect(card.bankCheck).toHaveBeenCalledExactlyOnceWith('secret_1');
+  expect(card.bankCheck).toHaveBeenCalledExactlyOnceWith('secret_1', expect.any(AbortSignal));
   expect(sent.find(({ path }) => path === GO_ON)?.secret).toBe('opened_1');
 });
 
@@ -393,7 +393,7 @@ it('goes on after the check of the bank', async () => {
   );
   says(hello);
   expect(await screen.findByText(/^It is paid/)).toBeTruthy();
-  expect(card.bankCheck).toHaveBeenCalledExactlyOnceWith('secret_1');
+  expect(card.bankCheck).toHaveBeenCalledExactlyOnceWith('secret_1', expect.any(AbortSignal));
   expect(sent.map(({ path }) => path)).toContain(GO_ON);
 });
 

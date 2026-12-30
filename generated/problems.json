@@ -109,6 +109,12 @@
       "status": 403
     },
     {
+      "code": "not_in_try_out",
+      "means": "A try-out studio has its own made-up service for this, and no other.",
+      "next": "tell_builder",
+      "status": 403
+    },
+    {
       "code": "wrong_code",
       "means": "The code is not the right one. It can be tried again.",
       "next": "correct",

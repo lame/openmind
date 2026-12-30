@@ -5,11 +5,9 @@ import '../ui/tokens.css';
 import { BoxApp } from './app.tsx';
 import { openEar } from './page-around.ts';
 
-/** Only the public key of a try-out studio begins like this. */
-const TRY_OUT = 'pk_test_try_out_';
 const send = window.fetch.bind(window);
-const stripe = async (publicKey: string) =>
-  publicKey.startsWith(TRY_OUT)
+const stripe = async (publicKey: string, isTryOut: boolean) =>
+  isTryOut
     ? import('./try-out.tsx').then(
         ({ madeUpStripe }) => madeUpStripe(send, document),
         () => null,

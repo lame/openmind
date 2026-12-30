@@ -65,7 +65,7 @@ function Bank({ onAnswer }: { onAnswer: (isGood: boolean) => void }) {
   );
 }
 
-/** Shows something in a place, and answers what takes it away. */
+/** Shows something in a place, and answers what takes both away. */
 function show(place: HTMLElement, language: string, children: ReactNode): () => void {
   const root = createRoot(place);
   root.render(
@@ -77,6 +77,7 @@ function show(place: HTMLElement, language: string, children: ReactNode): () => 
     // React takes nothing away while it is drawing.
     queueMicrotask(() => {
       root.unmount();
+      place.remove();
     });
   };
 }
@@ -101,28 +102,29 @@ function form({ place, language }: BoxFormAsk) {
   return { read: () => Promise.resolve(read()), draw: () => undefined, close };
 }
 
-const askPerson = (document: Document): Promise<boolean> =>
+/** `null` if nobody waits for the answer any more. */
+const askPerson = (document: Document, gone: AbortSignal): Promise<boolean | null> =>
   new Promise((resolve) => {
     const place = document.createElement('div');
     document.body.append(place);
-    const close = show(
-      place,
-      document.documentElement.lang,
-      <Bank
-        onAnswer={(isGood) => {
-          close();
-          place.remove();
-          resolve(isGood);
-        }}
-      />,
-    );
+    const answer = (isGood: boolean | null) => {
+      close();
+      resolve(isGood);
+    };
+    const close = show(place, document.documentElement.lang, <Bank onAnswer={answer} />);
+    gone.addEventListener('abort', () => {
+      answer(null);
+    });
   });
 
 /** What stands in the place of Stripe in a try-out studio: four cards, and a bank that asks. */
 export const madeUpStripe = (send: typeof fetch, document: Document): BoxStripe => ({
   form: (asked) => Promise.resolve(form(asked)),
-  bankCheck: async (secret) => {
-    const good = await askPerson(document);
+  bankCheck: async (secret, gone) => {
+    const good = await askPerson(document, gone);
+    if (good === null) {
+      return false;
+    }
     const body = JSON.stringify({ secret, good });
     const { ok } = await send('/api/try-out/bank', { method: 'POST', body });
     return ok;

@@ -20312,6 +20312,11 @@
             "type": "string"
           },
           {
+            "const": "not_in_try_out",
+            "description": "A try-out studio has its own made-up service for this, and no other.",
+            "type": "string"
+          },
+          {
             "const": "wrong_code",
             "description": "The code is not the right one. It can be tried again.",
             "type": "string"

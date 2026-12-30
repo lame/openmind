@@ -24,10 +24,13 @@ import {
 
 type Shown = Schemas['BoxShown'];
 
+/** A try-out never gets the real one, whatever its key is. */
+export type OpenStripe = (publicKey: string, isTryOut: boolean) => Promise<BoxStripe | null>;
+
 export interface Around {
   readonly page: PageAround;
   readonly look: Drawn | undefined;
-  readonly stripe: (publicKey: string) => Promise<BoxStripe | null>;
+  readonly stripe: OpenStripe;
   readonly time: () => Date;
   /** Takes what an emailed code gave, and sends it with each later call. */
   readonly keepSecret: (secret: string) => void;
@@ -144,11 +147,11 @@ function useBusy({ tell }: PageAround, shown: Shown) {
   return { isBusy, onBusy };
 }
 
-function useStripe(open: Around['stripe'], publicKey: string | null | undefined) {
+function useStripe(open: OpenStripe, { public_key: publicKey, is_try_out: isTryOut }: Shown) {
   const [stripe, setStripe] = useState<BoxStripe | null | undefined>();
   useEffect(() => {
     let isGone = false;
-    const opened = publicKey == null ? Promise.resolve(null) : open(publicKey);
+    const opened = publicKey == null ? Promise.resolve(null) : open(publicKey, isTryOut);
     void opened.then((stripe) => {
       if (!isGone) {
         setStripe(stripe);
@@ -157,14 +160,14 @@ function useStripe(open: Around['stripe'], publicKey: string | null | undefined)
     return () => {
       isGone = true;
     };
-  }, [open, publicKey]);
+  }, [open, publicKey, isTryOut]);
   return stripe;
 }
 
 function Known({ shown, again, ...around }: Around & { shown: Shown; again: () => void }) {
   const texts = useMessages().payPage;
   const { page, outside } = around;
-  const stripe = useStripe(around.stripe, shown.public_key);
+  const stripe = useStripe(around.stripe, shown);
   const { isBusy, onBusy } = useBusy(page, shown);
   const tellAgain = useTelling(page, shown);
   const [sent, setSent] = useState(0);
@@ -504,10 +507,15 @@ function BankCheck({
   const texts = useMessages().payPage;
   const { act } = useAct('/api/v1/checkout/box/go-on');
   const [state, setState] = useState<'open' | 'closed' | 'failed'>('open');
+  const leaving = useRef(new AbortController());
   const check = async () => {
+    const { signal } = leaving.current;
     setState('open');
     onBusy('asking');
-    const wasShown = await stripe.bankCheck(secret).catch(() => false);
+    const wasShown = await stripe.bankCheck(secret, signal).catch(() => false);
+    if (signal.aborted) {
+      return;
+    }
     const outcome = await act({});
     onSend();
     setState(wasShown ? 'closed' : 'failed');
@@ -515,7 +523,12 @@ function BankCheck({
   };
   const latest = useRef(check);
   useEffect(() => {
+    const here = new AbortController();
+    leaving.current = here;
     void latest.current();
+    return () => {
+      here.abort();
+    };
   }, []);
   return (
     <>

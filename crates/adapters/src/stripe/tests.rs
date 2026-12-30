@@ -550,6 +550,40 @@ fn what_it_knows_can_be_kept_as_text() {
     assert_eq!(done(block_on(again)).shown, Shown::Succeeded);
 }
 
+/// The studio's database takes no text without end.
+#[test]
+fn what_is_long_over_is_forgotten_and_no_number_comes_twice() {
+    let scene = scene(&[]);
+    let sells = |number: u8, token: &str| {
+        let mut wanted = typed(token, None);
+        wanted.0.payment = Id::example(number);
+        done(takes(&scene, &wanted)).payment
+    };
+    let open = sells(1, "ctoken_careful");
+    let old = sells(2, "ctoken_good");
+    let new = sells(3, "ctoken_good");
+    scene.fake.forgets_old(1);
+    let looks = |payment| block_on(scene.stripe.look(payment));
+    assert!(looks(&open).is_ok());
+    assert!(looks(&old).is_err());
+    assert!(looks(&new).is_err());
+    let later = sells(4, "ctoken_good");
+    assert_eq!(later.as_str(), "pi_003");
+    assert!(looks(&later).is_ok());
+}
+
+#[test]
+fn money_moves_in_the_currency_of_the_sale() {
+    let scene = scene(&[]);
+    let mut wanted = typed("ctoken_good", None);
+    wanted.0.money.currency = "EUR".parse().unwrap();
+    done(takes(&scene, &wanted));
+    let moves = all_moves(&scene);
+    assert_ne!(moves, []);
+    let in_euros = |one: &MoneyMove| one.money.currency == "EUR".parse().unwrap();
+    assert!(moves.iter().all(in_euros), "{moves:?}");
+}
+
 #[test]
 fn a_saved_card_or_one_to_keep_does_not_slip_in() {
     for token in ["ctoken_saved", "ctoken_keep"] {

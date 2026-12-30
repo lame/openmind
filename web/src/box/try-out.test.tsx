@@ -62,10 +62,26 @@ it.each([
 ])('tells the made-up bank what the person said: %s', async (button, good) => {
   document.documentElement.lang = 'en';
   const sent = send();
-  const checked = madeUpStripe(sent, document).bankCheck('pi_1_secret');
+  const checked = madeUpStripe(sent, document).bankCheck(
+    'pi_1_secret',
+    new AbortController().signal,
+  );
   await press(button);
   expect(await checked).toBe(true);
   const body = JSON.stringify({ secret: 'pi_1_secret', good });
   expect(sent.mock.calls).toEqual([['/api/try-out/bank', { method: 'POST', body }]]);
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('takes the question of the bank away when nobody waits for it', async () => {
+  const sent = send();
+  const leaving = new AbortController();
+  const checked = madeUpStripe(sent, document).bankCheck('pi_1_secret', leaving.signal);
+  await screen.findByRole('dialog');
+  await act(async () => {
+    leaving.abort();
+    await checked;
+  });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(sent).not.toHaveBeenCalled();
 });

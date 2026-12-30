@@ -231,6 +231,14 @@ fn with_keys(
     })
 }
 
+/// The made-up provider takes every key, also a real one, and then the box would ask for real cards.
+fn not_in_try_out(repos: &dyn Repos) -> Result<(), Stop> {
+    if repos.try_out().is_one()? {
+        return Err(ProblemCode::NotInTryOut.into());
+    }
+    Ok(())
+}
+
 /// The account of a try-out studio, at the made-up provider. Its payment box knows the public key.
 pub(crate) fn made_up(
     merchant: &Id<Merchant>,
@@ -314,6 +322,7 @@ impl Command for ConnectCardAccount {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CardAccount, Stop> {
+        not_in_try_out(repos)?;
         let Some(Said::CardAccount(keys)) = ask.outside else {
             return Err(ProblemCode::ServiceUnavailable.into());
         };
@@ -371,6 +380,7 @@ impl Command for DisconnectCardAccount {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        not_in_try_out(repos)?;
         let row = repos.connections().card_account(&self.connection_id)?;
         let row = row.filter(|row| row.state != AccountState::Removed);
         let row = row.ok_or(ProblemCode::NotFound)?;

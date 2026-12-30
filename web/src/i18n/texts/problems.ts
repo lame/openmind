@@ -24,6 +24,8 @@ export const problems = both<Texts>(
     origin_not_listed: 'The studio has not added this website yet.',
     site_key_over: 'The key of this website no longer works. Tell the studio.',
     turned_off_here: 'The studio has turned this off for this website.',
+    not_in_try_out:
+      'This is a try-out. Its cards are made up, and no real account can be used here.',
     not_found: 'It is not there any more.',
     changed_meanwhile: 'Someone else changed this meanwhile. Look at it again, then repeat it.',
     wrong_code: 'That is not the right code.',
@@ -104,6 +106,8 @@ export const problems = both<Texts>(
     origin_not_listed: 'El estudio todavía no ha agregado este sitio web.',
     site_key_over: 'La clave de este sitio web ya no sirve. Avísale al estudio.',
     turned_off_here: 'El estudio ha desactivado esto para este sitio web.',
+    not_in_try_out:
+      'Esto es una prueba. Sus tarjetas son inventadas, y aquí no se puede usar ninguna cuenta real.',
     not_found: 'Ya no está ahí.',
     changed_meanwhile: 'Otra persona lo cambió mientras tanto. Míralo de nuevo y repítelo.',
     wrong_code: 'Ese no es el código correcto.',

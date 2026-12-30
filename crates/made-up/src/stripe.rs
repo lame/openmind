@@ -349,6 +349,7 @@ impl std::fmt::Debug for Meanwhile {
 pub struct FakeStripe {
     clock: Rc<dyn Clock>,
     mishaps: RefCell<VecDeque<Mishap>>,
+    gone: Cell<Gone>,
     sales: RefCell<Vec<Sale>>,
     refunds: RefCell<Vec<GivenBack>>,
     lines: RefCell<Vec<Line>>,
@@ -375,6 +376,7 @@ impl std::fmt::Debug for FakeStripe {
 /// What it knows, as text. The readers on a counter are left out.
 #[derive(Default, Serialize, Deserialize)]
 struct Known {
+    gone: Gone,
     sales: Vec<Sale>,
     refunds: Vec<GivenBack>,
     lines: Vec<Line>,
@@ -385,10 +387,50 @@ struct Known {
     answers: Vec<(String, u16, String)>,
 }
 
+/// For what no sale says it.
+const USD: &str = "usd";
+
+/// How many of the oldest were forgotten, so that no number is given twice.
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+struct Gone {
+    sales: usize,
+    refunds: usize,
+    lines: usize,
+}
+
+/// Its list, without the oldest of those that are over. How many went.
+fn forget<T>(list: &RefCell<Vec<T>>, most: usize, is_over: impl Fn(&T) -> bool) -> usize {
+    let mut list = list.borrow_mut();
+    let before = list.len();
+    let mut too_many = before.saturating_sub(most);
+    list.retain(|one| {
+        let goes = too_many > 0 && is_over(one);
+        too_many = too_many.saturating_sub(usize::from(goes));
+        !goes
+    });
+    before.saturating_sub(list.len())
+}
+
 /// So many of its last answers are kept as text. A request is sent again soon or not at all.
 const ANSWERS: usize = 100;
 
 impl FakeStripe {
+    /// Keeps so many of the newest sales, refunds and lines, and every sale that is not over. What is
+    /// gone can't be refunded any more.
+    pub fn forgets_old(&self, most: usize) {
+        let is_over = |sale: &Sale| matches!(sale.status, Status::Paid | Status::Cancelled);
+        let Gone {
+            sales,
+            refunds,
+            lines,
+        } = self.gone.get();
+        self.gone.set(Gone {
+            sales: sales.saturating_add(forget(&self.sales, most, is_over)),
+            refunds: refunds.saturating_add(forget(&self.refunds, most, |_| true)),
+            lines: lines.saturating_add(forget(&self.lines, most, |_| true)),
+        });
+    }
+
     /// `None` if it can't be written, which does not happen.
     pub fn known(&self) -> Option<String> {
         let answers = self.answers.borrow();
@@ -398,6 +440,7 @@ impl FakeStripe {
             (key.clone(), answer.status, body)
         });
         let known = Known {
+            gone: self.gone.get(),
             sales: self.sales.borrow().clone(),
             refunds: self.refunds.borrow().clone(),
             lines: self.lines.borrow().clone(),
@@ -414,6 +457,7 @@ impl FakeStripe {
         let Ok(known) = serde_json::from_str::<Known>(known) else {
             return false;
         };
+        self.gone.set(known.gone);
         self.sales.replace(known.sales);
         self.refunds.replace(known.refunds);
         self.lines.replace(known.lines);
@@ -446,6 +490,7 @@ impl FakeStripe {
         Self {
             clock,
             mishaps: RefCell::new(mishaps.into_iter().collect()),
+            gone: Cell::default(),
             sales: RefCell::default(),
             refunds: RefCell::default(),
             lines: RefCell::default(),
@@ -501,7 +546,8 @@ impl FakeStripe {
         for refund in refunds.iter_mut().filter(|one| one.status != "failed") {
             status.clone_into(&mut refund.status);
             if status == "failed" {
-                self.moves("refund_failure", refund.amount, &[], &refund.shown());
+                let money = (refund.amount, &*self.currency_of(&refund.payment));
+                self.moves("refund_failure", money, &[], &refund.shown());
             }
         }
     }
@@ -750,7 +796,7 @@ impl FakeStripe {
         let id = format!("po_{}", before.count().saturating_add(1));
         drop(lines);
         let source = json!({ "id": id, "object": "payout", "arrival_date": arrives });
-        self.moves("payout", amount.saturating_neg(), &[], &source);
+        self.moves("payout", (amount.saturating_neg(), USD), &[], &source);
     }
 
     /// What is in the balance, after the fees.
@@ -771,34 +817,51 @@ impl FakeStripe {
     /// The bank does not take the first payout.
     pub fn bank_sends_back(&self, amount: i64, arrives: i64) {
         let source = json!({ "id": "po_1", "object": "payout", "arrival_date": arrives });
-        self.moves("payout_failure", amount, &[], &source);
+        self.moves("payout_failure", (amount, USD), &[], &source);
     }
 
     /// The old website of the studio sells something through the same account.
     pub fn takes_elsewhere(&self, amount: i64) {
         let source = json!({ "id": "ch_old", "object": "charge", "payment_intent": "pi_old" });
-        self.moves("charge", amount, &FEES, &source);
+        self.moves("charge", (amount, USD), &FEES, &source);
     }
 
     /// The bank of a client takes a payment back, or gives it back above zero.
     pub fn disputes(&self, payment: &str, amount: i64) {
         let source = json!({ "id": "du_1", "object": "dispute", "payment_intent": payment });
-        self.moves("adjustment", amount, &[("stripe_fee", 1_500)], &source);
+        self.moves(
+            "adjustment",
+            (amount, USD),
+            &[("stripe_fee", 1_500)],
+            &source,
+        );
     }
 
     /// Stripe writes a bill for something of its own.
     pub fn bills(&self, amount: i64) {
-        self.moves("stripe_fee", amount.saturating_neg(), &[], &Value::Null);
+        self.moves(
+            "stripe_fee",
+            (amount.saturating_neg(), USD),
+            &[],
+            &Value::Null,
+        );
     }
 
     /// Stripe begins to do something that we have never heard of.
     pub fn invents(&self, kind: &str) {
-        self.moves(kind, -1, &[], &Value::Null);
+        self.moves(kind, (-1, USD), &[], &Value::Null);
     }
 
-    fn moves(&self, kind: &str, amount: i64, fees: &[(&str, i64)], source: &Value) {
+    fn currency_of(&self, payment: &str) -> String {
+        let sales = self.sales.borrow();
+        let sale = sales.iter().find(|sale| sale.id == payment);
+        sale.map_or_else(|| USD.to_owned(), |sale| sale.currency.clone())
+    }
+
+    fn moves(&self, kind: &str, money: (i64, &str), fees: &[(&str, i64)], source: &Value) {
+        let (amount, currency) = money;
         let mut lines = self.lines.borrow_mut();
-        let id = numbered("txn", lines.len());
+        let id = numbered("txn", self.gone.get().lines.saturating_add(lines.len()));
         let created = self.clock.now().as_second();
         let parts = fees.iter();
         let parts: Vec<_> = parts
@@ -809,7 +872,7 @@ impl FakeStripe {
             "object": "balance_transaction",
             "amount": amount,
             "created": created,
-            "currency": "usd",
+            "currency": currency,
             "fee": fees.iter().map(|(_, amount)| amount).sum::<i64>(),
             "fee_details": parts,
             "type": kind,
@@ -837,19 +900,25 @@ impl FakeStripe {
             "payment_intent": id,
             "metadata": metadata("openmind_payment", ours.as_deref()),
         });
-        self.moves("charge", paid, &FEES, &source);
+        self.moves("charge", (paid, &*self.currency_of(id)), &FEES, &source);
         Ok(outcome)
     }
 
     /// Someone starts to pay for a thing that has nothing to do with us.
     pub fn sells_elsewhere(&self) {
-        let sale = self.new_sale(100, "usd".to_owned());
+        let sale = self.new_sale(100, USD.to_owned());
         self.sales.borrow_mut().push(sale);
     }
 
     fn new_sale(&self, amount: i64, currency: String) -> Sale {
         Sale {
-            id: numbered("pi", self.sales.borrow().len()),
+            id: numbered(
+                "pi",
+                self.gone
+                    .get()
+                    .sales
+                    .saturating_add(self.sales.borrow().len()),
+            ),
             amount,
             currency,
             status: Status::NeedsCard,
@@ -998,7 +1067,8 @@ impl FakeStripe {
             ours: None,
             status: "succeeded".to_owned(),
         };
-        self.moves("refund", amount.saturating_neg(), &[], &refund.shown());
+        let money = (amount.saturating_neg(), &*self.currency_of(payment));
+        self.moves("refund", money, &[], &refund.shown());
         self.refunds.borrow_mut().push(refund);
     }
 
@@ -1016,7 +1086,7 @@ impl FakeStripe {
         }
         let mut refunds = self.refunds.borrow_mut();
         let refund = GivenBack {
-            id: numbered("re", refunds.len()),
+            id: numbered("re", self.gone.get().refunds.saturating_add(refunds.len())),
             amount: form.need("amount")?,
             payment: form.need("payment_intent")?,
             ours: form.get("metadata[openmind_refund]"),
@@ -1027,7 +1097,11 @@ impl FakeStripe {
             },
         };
         let shown = refund.shown();
-        self.moves("refund", refund.amount.saturating_neg(), &[], &shown);
+        let money = (
+            refund.amount.saturating_neg(),
+            &*self.currency_of(&refund.payment),
+        );
+        self.moves("refund", money, &[], &shown);
         refunds.push(refund);
         Ok(shown)
     }

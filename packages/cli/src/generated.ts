@@ -8,6 +8,7 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   origin_not_listed: "The page has another address than the ones that the studio wrote down. For its builder.",
   site_key_over: "The key of a website's server ended, was never ours, or is for another address than the one in `Origin`. For its builder.",
   turned_off_here: "The studio does not let visitors do this on that website. For its builder.",
+  not_in_try_out: "A try-out studio has its own made-up service for this, and no other.",
   wrong_code: "The code is not the right one. It can be tried again.",
   code_over: "The code was used, is too old, or was tried too often. Ask for a new one.",
   wrong_password: "The address or the password is wrong. It does not say which.",

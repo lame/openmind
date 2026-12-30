@@ -16,6 +16,7 @@ export const NEXT: Readonly<Record<string, Next>> = {
   origin_not_listed: 'tell_builder',
   site_key_over: 'tell_builder',
   turned_off_here: 'tell_builder',
+  not_in_try_out: 'tell_builder',
   wrong_code: 'correct',
   code_over: 'sign_in',
   already_there: 'ask_again',
