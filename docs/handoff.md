@@ -32,7 +32,7 @@ The batch before it was 78, with 65 to 77.
 
 | Work | State | Next step |
 |---|---|---|
-| Managed service | Its rules are written, and nothing runs them | The Workers for it, the button, moving between hosts |
+| Managed service | The front door and the control plane run on one machine, against a made-up Cloudflare ([how to run it](managed-service.md)) | A real account, the relay, a payment provider, the button, moving between hosts |
 | Try-out studio | It exists, without cards | Made-up cards, then the site checker |
 
 ## Not proven yet

@@ -1,0 +1,86 @@
+# Running the managed service
+
+For whoever runs Openmind for other companies. Why it is built this way: [section 9 of the design](design/09-hosting.md#managed-openmind-cloud). The license lets nobody but its owner offer this to others.
+
+> **Never run on Cloudflare yet.** It is tested in Cloudflare's own runtime on one machine, against a made-up Cloudflare. The steps below follow Cloudflare's documentation and have not been tried on an account.
+
+## Setting it up, once
+
+Everything is in one Cloudflare account with Workers for Platforms, R2 and a domain. In `crates/control`:
+
+```bash
+npx wrangler dispatch-namespace create openmind-instances
+npx wrangler r2 bucket create openmind-releases
+npx wrangler kv namespace create OPENMIND_DIRECTORY
+```
+
+1. Put the KV id in `wrangler.jsonc` of both `crates/control` and `crates/front`. They must be the same.
+2. In `crates/control/wrangler.jsonc` set `ACCOUNT_ID`, `DOMAIN` (companies get `{name}.{DOMAIN}`) and `RELEASE_KEYS`, a JSON list of `{"name", "public_key"}` of whoever signs releases.
+3. Give the front door the route `*.{DOMAIN}/*`, with a proxied DNS record for `*.{DOMAIN}` and a certificate that covers it.
+4. Give the control plane an address of its own on another host name, or it answers nobody. Cloudflare Access in front of it is a good second lock. Its key is then not the only thing that keeps others out.
+5. Make the secrets:
+
+```bash
+npx wrangler secret put CLOUDFLARE_TOKEN   # an API token of this account
+npx wrangler secret put OPERATORS          # one line for each operator: name, a space, hash of the key
+```
+
+The token needs to edit Workers scripts and R2 storage, and to read Account Analytics. It can change every company's Worker, so it belongs nowhere else.
+
+An operator's key, and what goes into `OPERATORS`:
+
+```bash
+KEY=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+printf %s "$KEY" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '='
+```
+
+The operator keeps the key. Only its hash is stored. To take someone's access away, remove the line.
+
+## The calls
+
+JSON over HTTPS, with `Authorization: Bearer <key>`. What an operator changes is in the audit list with their name. A refusal is `{"refusal": "<word>"}`, with status 409 when the state does not allow it.
+
+| Call | Body | What it does |
+|---|---|---|
+| `GET /v1/accounts` | | Companies and how they stand with their bills |
+| `POST /v1/accounts` | `company_name`, `owner_email`, `is_ours` | Adds a company. One that is ours gets no invoices |
+| `POST /v1/accounts/{id}/notice` | `invoice_id` | Writes down that a notice about this unpaid invoice was sent |
+| `GET /v1/instances`, `GET /v1/instances/{id}` | | What runs, and its operations |
+| `POST /v1/instances` | `account_id`, `name`, `ring`, `release` | Makes an instance. The name is in its address and is never used again |
+| `POST /v1/instances/{id}/set-up-code` | | Makes a code for the owner's first visit. It is shown once and stored nowhere |
+| `POST /v1/instances/{id}/upgrade`, `/roll-back` | `release` | Moves one instance to a release |
+| `POST /v1/instances/{id}/door` | `door`: `open`, `read_only` | Stops changes by the staff, or lets them again |
+| `POST /v1/instances/{id}/suspend`, `/resume` | | Closes it but for exports, or opens it |
+| `POST /v1/instances/{id}/delete` | `name` | Deletes a closed one **with its data and backups.** The name has to be typed |
+| `POST /v1/operations/{id}/try-again`, `/let-go` | | For an operation that waits for a person |
+| `GET /v1/releases` | | |
+| `PUT /v1/releases` | the `.tar.gz` | Takes in a signed release |
+| `POST /v1/releases/{release}/offer`, `/withdraw` | | Only an offered one can be installed. Withdrawing also ends its rollout |
+| `GET /v1/rollout` | | The newest rollout, and which companies it leaves out and why |
+| `POST /v1/rollout`, `/v1/rollout/carry-on`, `/v1/rollout/end` | `release` | Begins one, goes on after it stopped, or ends it |
+| `GET /v1/health` | | The last look at each instance |
+| `GET /v1/usage?month=2027-01`, `PUT /v1/usage` | a list of `instance_id`, `on_day`, `meter`, `amount` | Use of each day. Requests and files are read by themselves. The rest is put in by hand until the relay counts it |
+| `PUT /v1/rates` | `kind` (`price`, `cost`), `meter`, `from_on`, `micros_per_thousand` | What 1,000 units cost from a day on, in millionths |
+| `PUT /v1/monthly` | `from_on`, `amount_cents` | The fixed part of a month |
+| `POST /v1/invoices` | `month` | Drafts the invoices of a month that is over and whose use was read |
+| `GET /v1/invoices?month=2027-01` | | |
+| `POST /v1/invoices/{id}/release`, `/paid`, `/void` | | Lets a held one go on, or writes down what happened to it |
+| `POST /v1/invoices/{id}/sent` | `due_on` | Writes down that it was sent. From here on it can be late |
+| `GET /v1/audit` | | What operators, rollouts and late payment did |
+
+No email goes out and no card is charged: an operator sends the invoice and says so afterwards.
+
+## A new company, from start to end
+
+1. Add the account, then the instance. It takes a minute or two; `GET /v1/instances/{id}` shows the step.
+2. Ask for the set-up code and give the owner the address and the code, by a way that you trust.
+3. When they leave: they take an export, then `suspend`, then `delete`.
+
+## When something is wrong
+
+| What you see | What to do |
+|---|---|
+| An operation says `needs_person` | Read its step and last fault. `try-again` after the cause is gone. `let-go` ends it as failed and changes nothing |
+| A rollout stopped | `GET /v1/health` names the ill one. Roll that company back, or mend the cause, then `carry-on`. One that was rolled back is left out |
+| `use_not_read` when drafting | The use of a day is missing. It is read again for 30 days back. After that, put it in by hand |
+| The control plane is down | Studios go on as they were. Only changes wait |

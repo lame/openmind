@@ -61,7 +61,7 @@ crates/
   import/     Mindbody, Arketa and CSV readers, and the import engine.
   sites/      Turns page blocks into HTML. Pure.
   api/        The instance Worker: routes, MCP, the Durable Object, the one composition root.
-  cloud/      The managed service's rules and its Cloudflare API client.
+  cloud/      The managed service's rules, database and Cloudflare API client.
   front/      The front door Worker: looks up the host, applies its door, passes the request on.
   control/    The control plane Worker: operators' calls, releases, operations and their alarm.
   testkit/    Fakes for every port, builders with made-up data, the contract test suites.

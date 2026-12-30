@@ -1,6 +1,6 @@
-//! The rules of the managed service (docs/design/09-hosting.md, "Managed"). Their database is in
-//! [`book`]; the Workers around them and the real `Host` come later. None of it reads a clock or
-//! the network by itself.
+//! The managed service (docs/design/09-hosting.md, "Managed"): its rules, its database in [`book`],
+//! and Cloudflare as its [`run::Host`] in [`cloudflare`]. The Workers around it are `crates/control`
+//! and `crates/front`. None of it reads a clock or the network by itself.
 
 pub mod book;
 pub mod cloudflare;
