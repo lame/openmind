@@ -87,6 +87,7 @@ pub fn operation(row: &dyn Row) -> Result<Operation, DbFault> {
         looks: number(row, "looks")?,
         faults: number(row, "faults")?,
         begun_at: time(row, "begun_at")?,
+        last_fault: row.maybe_text("last_fault")?,
     })
 }
 
@@ -112,7 +113,8 @@ pub(crate) fn newest_operation(
     let sql = "SELECT o.operation_id AS operation_id, o.instance_id AS instance_id,
         o.kind AS kind, o.release AS release, o.step AS step, o.state AS state,
         o.looks AS looks, o.faults AS faults, o.asked_by AS asked_by,
-        o.begun_at AS begun_at, o.due_at AS due_at, o.ended_at AS ended_at
+        o.begun_at AS begun_at, o.due_at AS due_at, o.ended_at AS ended_at,
+        o.last_fault AS last_fault
         FROM operations o WHERE o.instance_id = ?
         ORDER BY o.begun_at DESC, o.rowid DESC LIMIT 1";
     let found = tx.rows(sql, &[text(instance_id)], read_operation_row)?;

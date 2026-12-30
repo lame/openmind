@@ -1,6 +1,6 @@
 //! Beginning, carrying on and ending a rollout, and moving it forward by one step.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use openmind_ports::ambient::IdSource;
@@ -15,8 +15,8 @@ use super::rows::{
 use super::{Book, BookFault, Channel, InstanceState, Refusal};
 use crate::operation::{Kind, Operation, Release, State};
 use crate::rollout::{
-    Company, HealthView, LeftBehindReason, Next, Origin, Plan, Rollout, RolloutState, left_behind,
-    plan as decide,
+    Company, HealthView, Holding, LeftBehindReason, Next, Origin, Plan, Rollout, RolloutState,
+    left_behind, plan as decide,
 };
 
 const ROLLOUT_OPERATOR: &str = "rollout";
@@ -93,7 +93,7 @@ fn read_instance_facts(tx: &impl Sql, instance_id: &str) -> Result<Option<Instan
 
 fn read_operations(tx: &impl Sql, instance_id: &str) -> Result<Vec<OperationEnd>, DbFault> {
     tx.rows(
-        "SELECT kind, release, step, state, looks, faults, begun_at, ended_at
+        "SELECT kind, release, step, state, looks, faults, begun_at, ended_at, last_fault
          FROM operations WHERE instance_id = ?",
         &[text(instance_id)],
         |row| Ok((super::rows::operation(row)?, maybe_time(row, "ended_at")?)),
@@ -199,6 +199,15 @@ fn read_health_view(tx: &impl Sql, instance_id: &str) -> Result<Option<HealthVie
     Ok(first(found))
 }
 
+fn read_left_out(tx: &impl Sql, release: &Release) -> Result<BTreeSet<String>, DbFault> {
+    let found = tx.rows(
+        "SELECT instance_id FROM rollout_left_out WHERE release = ?",
+        &[text(release.as_str())],
+        |row| row.text("instance_id"),
+    )?;
+    Ok(found.into_iter().collect())
+}
+
 fn read_companies(tx: &impl Sql, rollout: &Rollout) -> Result<Vec<Company>, DbFault> {
     let ids = tx.rows(
         "SELECT instance_id FROM instances ORDER BY number",
@@ -206,6 +215,7 @@ fn read_companies(tx: &impl Sql, rollout: &Rollout) -> Result<Vec<Company>, DbFa
         |row| row.text("instance_id"),
     )?;
     let mut companies = Vec::new();
+    let left_out = read_left_out(tx, &rollout.release)?;
     for instance_id in ids {
         let Some(facts) = read_instance_facts(tx, &instance_id)? else {
             continue;
@@ -215,7 +225,14 @@ fn read_companies(tx: &impl Sql, rollout: &Rollout) -> Result<Vec<Company>, DbFa
         let health = read_health_view(tx, &instance_id)?;
         let failed_to_release =
             has_failed_since(&operations, &rollout.release, rollout.counts_from);
-        let rolled_back = is_rolled_back(&operations, rollout, facts.release.as_ref());
+        let is_rolled_back = is_rolled_back(&operations, rollout, facts.release.as_ref());
+        let holding = if left_out.contains(&facts.instance_id) {
+            Holding::LeftOut
+        } else if is_rolled_back {
+            Holding::RolledBack
+        } else {
+            Holding::None
+        };
         companies.push(Company {
             instance_id: facts.instance_id,
             number: facts.number,
@@ -228,7 +245,7 @@ fn read_companies(tx: &impl Sql, rollout: &Rollout) -> Result<Vec<Company>, DbFa
             bring_end: exchange.bring_end,
             origin: exchange.origin,
             failed_to_release,
-            rolled_back,
+            holding,
         });
     }
     Ok(companies)
@@ -407,6 +424,16 @@ impl<D: Database> Book<D> {
         asked_by: &str,
         now: Timestamp,
     ) -> Result<(), BookFault> {
+        self.carry_on_leaving_out(release_wanted, &[], asked_by, now)
+    }
+
+    pub fn carry_on_leaving_out(
+        &self,
+        release_wanted: &Release,
+        leave_out: &[String],
+        asked_by: &str,
+        now: Timestamp,
+    ) -> Result<(), BookFault> {
         self.database().transact(|tx| {
             let state = rollout_state(tx, release_wanted)?;
             let Some(state) = state else {
@@ -415,10 +442,18 @@ impl<D: Database> Book<D> {
             if state != RolloutState::Stopped {
                 return Err(Refusal::NotAllowed.into());
             }
+            check_known_instances(tx, leave_out)?;
             tx.run(
                 "UPDATE rollouts SET state = 'running', counts_from = ? WHERE release = ?",
                 &[super::rows::at(now), text(release_wanted.as_str())],
             )?;
+            for instance_id in leave_out {
+                tx.run(
+                    "INSERT OR IGNORE INTO rollout_left_out (release, instance_id)
+                     VALUES (?, ?)",
+                    &[text(release_wanted.as_str()), text(instance_id)],
+                )?;
+            }
             note(
                 tx,
                 asked_by,
@@ -526,6 +561,20 @@ impl<D: Database> Book<D> {
             }))
         })
     }
+}
+
+fn check_known_instances(tx: &impl Sql, leave_out: &[String]) -> Result<(), BookFault> {
+    for instance_id in leave_out {
+        let known = tx.rows(
+            "SELECT 1 AS n FROM instances WHERE instance_id = ?",
+            &[text(instance_id)],
+            |row| row.int("n"),
+        )?;
+        if known.is_empty() {
+            return Err(BookFault::NotThere);
+        }
+    }
+    Ok(())
 }
 
 fn rollout_state(tx: &impl Sql, release_wanted: &Release) -> Result<Option<RolloutState>, DbFault> {

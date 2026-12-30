@@ -1,3 +1,5 @@
+use crate::operation::State;
+
 use super::{Door, InstanceState, Life, release};
 
 #[test]
@@ -21,4 +23,21 @@ fn a_create_failing_once_at_each_call_still_ends() {
             "call {at}"
         );
     }
+}
+
+#[test]
+fn a_clear_no_is_recorded_with_its_status_and_code_only() {
+    let life = Life::new(&[("1.2.3", "1.2.3", "v1")], Some((0, 403)));
+    life.drive();
+    let row = life.row();
+    let operation = row.operation.unwrap().operation;
+    assert_eq!(operation.state, State::NeedsPerson);
+    assert_eq!(operation.last_fault.as_deref(), Some("no:403:403"));
+    assert!(
+        !operation
+            .last_fault
+            .as_deref()
+            .unwrap()
+            .contains("made-up failure")
+    );
 }

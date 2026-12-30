@@ -1,6 +1,8 @@
 ALTER TABLE accounts ADD COLUMN is_ours INTEGER NOT NULL DEFAULT 0 CHECK (is_ours IN (0,1));
 ALTER TABLE accounts ADD COLUMN standing TEXT CHECK (standing IS NULL OR standing IN ('paid','reminded','read_only','suspended','may_be_deleted'));
 ALTER TABLE instances ADD COLUMN door_by TEXT NOT NULL DEFAULT 'operator' CHECK (door_by IN ('operator','payment'));
+ALTER TABLE instances ADD COLUMN door_asked TEXT NOT NULL DEFAULT 'open' CHECK (door_asked IN ('open','read_only','closed'));
+ALTER TABLE operations ADD COLUMN last_fault TEXT;
 
 CREATE TABLE rollouts (
   release TEXT PRIMARY KEY REFERENCES releases,
@@ -22,6 +24,7 @@ CREATE TABLE health (
   release TEXT,
   trouble TEXT CHECK (trouble IS NULL OR trouble IN ('no_answer','database_refused','no_root_key','other_release','backup_old')),
   ill_since INTEGER,
+  set_up_seen_at INTEGER,
   CHECK ((trouble IS NULL) = (ill_since IS NULL))
 ) STRICT;
 
@@ -74,4 +77,10 @@ CREATE INDEX notices_account ON notices (account_id);
 CREATE TABLE sweep_days (
   name TEXT PRIMARY KEY,
   on_day TEXT NOT NULL CHECK (on_day GLOB '????-??-??')
+) STRICT;
+
+CREATE TABLE rollout_left_out (
+  release TEXT NOT NULL REFERENCES releases,
+  instance_id TEXT NOT NULL REFERENCES instances,
+  PRIMARY KEY (release, instance_id)
 ) STRICT;

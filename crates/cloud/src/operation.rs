@@ -206,6 +206,8 @@ pub struct Operation {
     /// And how often the platform did not answer.
     pub faults: u32,
     pub begun_at: Timestamp,
+    /// Why it last waited, as a short word, or `None` when the last step worked.
+    pub last_fault: Option<String>,
 }
 
 impl Operation {
@@ -218,6 +220,7 @@ impl Operation {
             looks: 0,
             faults: 0,
             begun_at: now,
+            last_fault: None,
         }
     }
 

@@ -140,6 +140,23 @@ fn read_state(tx: &impl Sql, invoice_id: &str) -> Result<Option<InvoiceState>, D
     Ok(first(found))
 }
 
+fn read_account(tx: &impl Sql, invoice_id: &str) -> Result<Option<String>, DbFault> {
+    let found = tx.rows(
+        "SELECT account_id FROM invoices WHERE invoice_id = ?",
+        &[text(invoice_id)],
+        |row| row.text("account_id"),
+    )?;
+    Ok(first(found))
+}
+
+fn clear_overdue_mark(tx: &impl Sql, account_id: &str) -> Result<(), DbFault> {
+    tx.run(
+        "DELETE FROM sweep_days WHERE name = ?",
+        &[text(&format!("overdue:{account_id}"))],
+    )?;
+    Ok(())
+}
+
 fn all_days_read(tx: &impl Sql, month: Month) -> Result<bool, DbFault> {
     for day in month.days() {
         if !super::usage::day_read(tx, day)? {
@@ -452,6 +469,9 @@ impl<D: Database> Book<D> {
         asked_by: &str,
         now: Timestamp,
     ) -> Result<InvoiceRow, BookFault> {
+        if due_on < today_utc(now) {
+            return Err(Refusal::NotAllowed.into());
+        }
         self.database().transact(|tx| {
             let Some(state) = read_state(tx, invoice_id)? else {
                 return Err(BookFault::NotThere);
@@ -485,6 +505,9 @@ impl<D: Database> Book<D> {
                 "UPDATE invoices SET state = 'paid' WHERE invoice_id = ?",
                 &[text(invoice_id)],
             )?;
+            if let Some(account_id) = read_account(tx, invoice_id)? {
+                clear_overdue_mark(tx, &account_id)?;
+            }
             note(tx, asked_by, "invoice.paid", Some(invoice_id), now)?;
             read_invoice_by_id(tx, invoice_id)?.ok_or(BookFault::NotThere)
         })
@@ -507,6 +530,9 @@ impl<D: Database> Book<D> {
                 "UPDATE invoices SET state = 'void' WHERE invoice_id = ?",
                 &[text(invoice_id)],
             )?;
+            if let Some(account_id) = read_account(tx, invoice_id)? {
+                clear_overdue_mark(tx, &account_id)?;
+            }
             note(tx, asked_by, "invoice.void", Some(invoice_id), now)?;
             read_invoice_by_id(tx, invoice_id)?.ok_or(BookFault::NotThere)
         })

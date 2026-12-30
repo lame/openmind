@@ -35,8 +35,14 @@ words! {
     }; read
 }
 
-fn is_backup_old(health: &Health, made_at: Timestamp, now: Timestamp) -> bool {
-    if health.is_set_up != Some(true) || now.duration_since(made_at) <= OLD_AFTER {
+fn is_backup_old(health: &Health, set_up_seen_at: Option<Timestamp>, now: Timestamp) -> bool {
+    if health.is_set_up != Some(true) {
+        return false;
+    }
+    let Some(seen_at) = set_up_seen_at else {
+        return false;
+    };
+    if now.duration_since(seen_at) <= OLD_AFTER {
         return false;
     }
     health
@@ -48,7 +54,7 @@ fn is_backup_old(health: &Health, made_at: Timestamp, now: Timestamp) -> bool {
 pub fn trouble(
     health: Option<&Health>,
     wanted: &Release,
-    made_at: Timestamp,
+    set_up_seen_at: Option<Timestamp>,
     now: Timestamp,
 ) -> Option<Trouble> {
     let Some(health) = health else {
@@ -63,7 +69,7 @@ pub fn trouble(
     if health.release.as_ref() != Some(wanted) {
         return Some(Trouble::OtherRelease);
     }
-    if is_backup_old(health, made_at, now) {
+    if is_backup_old(health, set_up_seen_at, now) {
         return Some(Trouble::BackupOld);
     }
     None
@@ -97,10 +103,16 @@ async fn look<D: Database>(
         return Ok(());
     };
     let health = host.probe(&job.instance).await.unwrap_or(None);
-    let found = trouble(health.as_ref(), wanted, job.made_at, started);
+    let seen = match health.as_ref().map(|health| health.is_set_up) {
+        Some(Some(true)) => job.set_up_seen_at.or(Some(started)),
+        Some(Some(false)) => None,
+        _ => job.set_up_seen_at,
+    };
+    let found = trouble(health.as_ref(), wanted, seen, started);
     let look = HealthLook {
         release: health.as_ref().and_then(|health| health.release.as_ref()),
         trouble: found,
+        set_up_seen_at: seen,
     };
     book.record_health(&job.instance_id, started, look)
 }
@@ -129,39 +141,56 @@ mod tests {
     #[test]
     fn each_trouble_has_its_word_and_a_healthy_one_none() {
         let wanted = release("2.0.0");
-        let old = NOW.checked_sub(SignedDuration::from_hours(96)).unwrap();
-        assert_eq!(trouble(None, &wanted, NOW, NOW), Some(Trouble::NoAnswer));
+        let old_set_up = NOW.checked_sub(SignedDuration::from_hours(96)).unwrap();
+        assert_eq!(
+            trouble(None, &wanted, Some(old_set_up), NOW),
+            Some(Trouble::NoAnswer)
+        );
         let mut broken = health();
         broken.is_database_ready = false;
         assert_eq!(
-            trouble(Some(&broken), &wanted, NOW, NOW),
+            trouble(Some(&broken), &wanted, Some(old_set_up), NOW),
             Some(Trouble::DatabaseRefused)
         );
         let mut no_key = health();
         no_key.has_root_key = false;
         assert_eq!(
-            trouble(Some(&no_key), &wanted, NOW, NOW),
+            trouble(Some(&no_key), &wanted, Some(old_set_up), NOW),
             Some(Trouble::NoRootKey)
         );
         assert_eq!(
-            trouble(Some(&health()), &release("3.0.0"), NOW, NOW),
+            trouble(Some(&health()), &release("3.0.0"), Some(old_set_up), NOW),
             Some(Trouble::OtherRelease)
         );
-        let mut stale = health();
-        stale.newest_good_at = None;
         assert_eq!(
-            trouble(Some(&stale), &wanted, old, NOW),
-            Some(Trouble::BackupOld)
+            trouble(Some(&health()), &wanted, Some(old_set_up), NOW),
+            None
         );
-        assert_eq!(trouble(Some(&health()), &wanted, old, NOW), None);
-        let mut empty = health();
-        empty.is_set_up = Some(false);
-        empty.newest_good_at = None;
-        assert_eq!(trouble(Some(&empty), &wanted, old, NOW), None);
-        assert_eq!(trouble(Some(&health()), &wanted, NOW, NOW), None);
+        assert_eq!(trouble(Some(&health()), &wanted, None, NOW), None);
         assert_eq!(
             Trouble::read(Trouble::BackupOld.as_str()),
             Some(Trouble::BackupOld)
         );
+    }
+
+    #[test]
+    fn the_backup_clock_starts_at_the_first_look_that_saw_it_set_up() {
+        let wanted = release("2.0.0");
+        let old_set_up = NOW.checked_sub(SignedDuration::from_hours(96)).unwrap();
+        let mut stale = health();
+        stale.newest_good_at = None;
+        assert_eq!(
+            trouble(Some(&stale), &wanted, Some(old_set_up), NOW),
+            Some(Trouble::BackupOld)
+        );
+        assert_eq!(
+            trouble(Some(&stale), &wanted, Some(NOW), NOW),
+            None,
+            "a company just set up needs no backup yet"
+        );
+        let mut empty = health();
+        empty.is_set_up = Some(false);
+        empty.newest_good_at = None;
+        assert_eq!(trouble(Some(&empty), &wanted, Some(old_set_up), NOW), None);
     }
 }

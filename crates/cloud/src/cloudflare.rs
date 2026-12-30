@@ -98,7 +98,10 @@ impl fmt::Debug for Cloudflare<'_> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum CallFault {
-    No,
+    No {
+        status: Option<u16>,
+        code: Option<i64>,
+    },
     Later,
     /// Too many calls; only a few places say what that means for them.
     Busy,
@@ -107,7 +110,7 @@ pub(super) enum CallFault {
 impl From<CallFault> for HostFault {
     fn from(fault: CallFault) -> Self {
         match fault {
-            CallFault::No => Self::No,
+            CallFault::No { status, code } => Self::No { status, code },
             CallFault::Later | CallFault::Busy => Self::Later,
         }
     }
@@ -123,6 +126,25 @@ pub(super) enum Reply<T> {
 struct Envelope<T> {
     success: bool,
     result: Option<T>,
+    #[serde(default)]
+    errors: Vec<ApiError>,
+}
+
+#[derive(Deserialize)]
+struct ApiError {
+    #[serde(default)]
+    code: Option<i64>,
+}
+
+fn first_error_code(body: &[u8]) -> Option<i64> {
+    let parsed: ErrorAnswer = serde_json::from_slice(body).ok()?;
+    parsed.errors.first().and_then(|error| error.code)
+}
+
+#[derive(Deserialize)]
+struct ErrorAnswer {
+    #[serde(default)]
+    errors: Vec<ApiError>,
 }
 
 impl Cloudflare<'_> {
@@ -187,12 +209,19 @@ impl Cloudflare<'_> {
             return Err(CallFault::Busy);
         }
         if (400..500).contains(&status) {
-            return Err(CallFault::No);
+            return Err(CallFault::No {
+                status: Some(status),
+                code: first_error_code(&answer.body),
+            });
         }
         let envelope: Envelope<T> =
             serde_json::from_slice(&answer.body).map_err(|_| CallFault::Later)?;
         if !envelope.success {
-            return Err(CallFault::No);
+            let code = envelope.errors.first().and_then(|error| error.code);
+            return Err(CallFault::No {
+                status: Some(status),
+                code,
+            });
         }
         if !(200..300).contains(&status) {
             return Err(CallFault::Later);
@@ -220,7 +249,7 @@ impl Cloudflare<'_> {
     fn json_request(method: Method, url: Url, value: &impl serde::Serialize) -> Hosted<Request> {
         Request::new(method, url)
             .json(value)
-            .map_err(|_| HostFault::No)
+            .map_err(|_| HostFault::NO)
     }
 
     /// Sends a GraphQL question. Any error in its answer is worth another try.
@@ -244,7 +273,7 @@ impl Cloudflare<'_> {
             return Err(HostFault::Later);
         }
         if (400..500).contains(&status) {
-            return Err(HostFault::No);
+            return Err(HostFault::NO);
         }
         if !(200..300).contains(&status) {
             return Err(HostFault::Later);

@@ -12,12 +12,12 @@ use crate::run::Instance;
 
 const LOOK_EVERY: SignedDuration = SignedDuration::from_mins(15);
 
-/// One instance that is due a look, with the time it was made.
+/// One instance that is due a look.
 #[derive(Clone, Debug)]
 pub struct Look {
     pub instance_id: String,
     pub instance: Instance,
-    pub made_at: Timestamp,
+    pub set_up_seen_at: Option<Timestamp>,
 }
 
 /// What a look found, for the health row.
@@ -25,6 +25,7 @@ pub struct Look {
 pub struct HealthLook<'a> {
     pub release: Option<&'a Release>,
     pub trouble: Option<Trouble>,
+    pub set_up_seen_at: Option<Timestamp>,
 }
 
 struct Before {
@@ -68,7 +69,8 @@ impl<D: Database> Book<D> {
         self.database().look(|tx| {
             let found = tx.rows(
                 "SELECT i.instance_id AS instance_id, i.number AS number, i.name AS name,
-                        i.release AS release, i.door AS door, i.created_at AS created_at
+                        i.release AS release, i.door AS door,
+                        h.set_up_seen_at AS set_up_seen_at
                  FROM instances i LEFT JOIN health h ON h.instance_id = i.instance_id
                  WHERE i.state = 'running' AND i.release IS NOT NULL
                    AND (h.looked_at IS NULL OR h.looked_at < ?)
@@ -88,7 +90,7 @@ impl<D: Database> Book<D> {
                     Ok(Look {
                         instance_id: row.text("instance_id")?,
                         instance,
-                        made_at: time(row, "created_at")?,
+                        set_up_seen_at: maybe_time(row, "set_up_seen_at")?,
                     })
                 },
             )?;
@@ -130,12 +132,15 @@ impl<D: Database> Book<D> {
                 .release
                 .map_or(SqlValue::Null, |release| text(release.as_str()));
             tx.run(
-                "INSERT INTO health (instance_id, looked_at, is_well, release, trouble, ill_since)
-                 VALUES (?, ?, ?, ?, ?, ?)
+                "INSERT INTO health
+                 (instance_id, looked_at, is_well, release, trouble, ill_since,
+                  set_up_seen_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT(instance_id) DO UPDATE SET
                    looked_at = excluded.looked_at, is_well = excluded.is_well,
                    release = excluded.release, trouble = excluded.trouble,
-                   ill_since = excluded.ill_since",
+                   ill_since = excluded.ill_since,
+                   set_up_seen_at = excluded.set_up_seen_at",
                 &[
                     text(instance_id),
                     at(now),
@@ -143,6 +148,7 @@ impl<D: Database> Book<D> {
                     release_word,
                     trouble_word,
                     maybe_at(ill_since),
+                    maybe_at(look.set_up_seen_at),
                 ],
             )?;
             Ok(())
@@ -152,7 +158,8 @@ impl<D: Database> Book<D> {
     pub fn health(&self) -> Result<Vec<HealthRow>, BookFault> {
         self.database().look(|tx| {
             let found = tx.rows(
-                "SELECT instance_id, looked_at, is_well, release, trouble, ill_since
+                "SELECT instance_id, looked_at, is_well, release, trouble, ill_since,
+                        set_up_seen_at
                  FROM health ORDER BY instance_id",
                 &[],
                 |row| {
@@ -170,6 +177,7 @@ impl<D: Database> Book<D> {
                         release: maybe_release(row, "release")?,
                         trouble,
                         ill_since: maybe_time(row, "ill_since")?,
+                        set_up_seen_at: maybe_time(row, "set_up_seen_at")?,
                     })
                 },
             )?;
@@ -188,4 +196,5 @@ pub struct HealthRow {
     pub release: Option<Release>,
     pub trouble: Option<Trouble>,
     pub ill_since: Option<Timestamp>,
+    pub set_up_seen_at: Option<Timestamp>,
 }

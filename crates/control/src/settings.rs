@@ -3,7 +3,6 @@
 use openmind_cloud::package::TrustedKey;
 use openmind_core::secret::Secret;
 use openmind_ports::http::Url;
-use serde::Deserialize;
 use worker::Env;
 use worker::js_sys::Reflect;
 use worker::wasm_bindgen::JsValue;
@@ -35,21 +34,17 @@ pub struct Settings {
     pub operators: Vec<Operator>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct KeySpec {
-    name: String,
-    public_key: String,
-}
-
 impl Settings {
     pub fn read(env: &Env) -> Result<Self, &'static str> {
         check_bindings(env)?;
         let account_id = said(env, "ACCOUNT_ID")?;
         let namespace = said(env, "NAMESPACE")?;
         let domain = said(env, "DOMAIN")?;
-        let keys = said(env, "RELEASE_KEYS")?;
-        let release_keys = parse_keys(&keys).map_err(|()| "RELEASE_KEYS")?;
+        let key = said(env, "RELEASE_KEY")?;
+        let mut release_keys = vec![parse_key_line(&key).map_err(|()| "RELEASE_KEY")?];
+        if let Some(next) = optional_said(env, "RELEASE_KEY_NEXT") {
+            release_keys.push(parse_key_line(&next).map_err(|()| "RELEASE_KEY_NEXT")?);
+        }
         let token = Secret::new(said(env, "CLOUDFLARE_TOKEN")?);
         let lines = said(env, "OPERATORS")?;
         let operators = parse_operators(&lines).map_err(|()| "OPERATORS")?;
@@ -88,15 +83,17 @@ fn optional_said(env: &Env, name: &'static str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-fn parse_keys(text: &str) -> Result<Vec<TrustedKey>, ()> {
-    let specs: Vec<KeySpec> = serde_json::from_str(text).map_err(|_| ())?;
-    Ok(specs
-        .into_iter()
-        .map(|spec| TrustedKey {
-            name: spec.name,
-            public_key: spec.public_key,
-        })
-        .collect())
+fn parse_key_line(text: &str) -> Result<TrustedKey, ()> {
+    let mut parts = text.split_whitespace();
+    let name = parts.next().ok_or(())?;
+    let public_key = parts.next().ok_or(())?;
+    if parts.next().is_some() || name.is_empty() || public_key.is_empty() {
+        return Err(());
+    }
+    Ok(TrustedKey {
+        name: name.to_owned(),
+        public_key: public_key.to_owned(),
+    })
 }
 
 fn parse_operators(text: &str) -> Result<Vec<Operator>, ()> {
@@ -149,19 +146,26 @@ mod tests {
     }
 
     #[test]
-    fn reads_release_keys_and_refuses_other_shapes() {
-        let text = r#"[{"name":"the key","public_key":"made-up-key"}]"#;
-        let keys = parse_keys(text).unwrap();
-        assert_eq!(keys.len(), 1);
-        assert_eq!(keys[0].name, "the key");
-        assert_eq!(keys[0].public_key, "made-up-key");
+    fn reads_a_release_key_line_and_refuses_other_shapes() {
+        let key = parse_key_line("  the-made-up-key  made-up-key ").unwrap();
+        assert_eq!(key.name, "the-made-up-key");
+        assert_eq!(key.public_key, "made-up-key");
         for bad in [
             "",
             "{}",
-            r#"[{"name":"x"}]"#,
-            r#"[{"name":"x","public_key":"y","more":1}]"#,
+            "onlyone",
+            "a b c",
+            r#"[{"name":"x","public_key":"y"}]"#,
         ] {
-            assert!(parse_keys(bad).is_err(), "{bad}");
+            assert!(parse_key_line(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_wrangler_config_uses_our_own_limit_namespace_and_one_line_keys() {
+        let config = include_str!("../wrangler.jsonc");
+        assert!(config.contains(r#""namespace_id": "1""#));
+        assert!(config.contains(r#""RELEASE_KEY":"#));
+        assert!(!config.contains("RELEASE_KEYS"));
     }
 }

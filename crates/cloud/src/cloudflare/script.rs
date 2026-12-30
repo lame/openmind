@@ -146,7 +146,7 @@ impl Cloudflare<'_> {
         let _upload = self.uploads.lock().await;
         let package = self.packages.open(release).await?;
         if package.manifest.version != *release {
-            return Err(HostFault::No);
+            return Err(HostFault::NO);
         }
         let tag_now = self.script_migration_tag(&instance.script).await?;
         let migrations = migrations_plan(
@@ -170,7 +170,7 @@ impl Cloudflare<'_> {
         });
         match self.call::<Value>(request, &self.account.token).await? {
             Reply::Ok { .. } => Ok(()),
-            Reply::NotFound | Reply::Conflict => Err(HostFault::No),
+            Reply::NotFound | Reply::Conflict => Err(HostFault::NO),
         }
     }
 
@@ -187,7 +187,7 @@ impl Cloudflare<'_> {
                 Ok(tag.filter(|tag| !tag.is_empty()))
             }
             Reply::NotFound => Ok(None),
-            Reply::Conflict => Err(HostFault::No),
+            Reply::Conflict => Err(HostFault::NO),
         }
     }
 
@@ -207,7 +207,7 @@ impl Cloudflare<'_> {
                 ..
             } => session,
             Reply::Ok { result: None, .. } => return Err(HostFault::Later),
-            Reply::NotFound | Reply::Conflict => return Err(HostFault::No),
+            Reply::NotFound | Reply::Conflict => return Err(HostFault::NO),
         };
         let first_jwt = session
             .jwt
@@ -260,7 +260,7 @@ impl Cloudflare<'_> {
             Reply::Ok { result, .. } => Ok(result
                 .and_then(|answer| answer.jwt)
                 .filter(|jwt| !jwt.is_empty())),
-            Reply::NotFound | Reply::Conflict => Err(HostFault::No),
+            Reply::NotFound | Reply::Conflict => Err(HostFault::NO),
         }
     }
 }
@@ -304,21 +304,23 @@ fn migrations_plan(
     }
 }
 
+/// An instance's limits are `number * 100 + position`. Numbers below 100 are ours, such as the
+/// operators' own limit.
 fn add_rate_limits<'a>(
     list: &mut Vec<Binding<'a>>,
     limits: &'a [RateLimit],
     number: u32,
 ) -> Hosted<()> {
     if limits.len() > 99 {
-        return Err(HostFault::No);
+        return Err(HostFault::NO);
     }
-    let base = number.checked_mul(100).ok_or(HostFault::No)?;
+    let base = number.checked_mul(100).ok_or(HostFault::NO)?;
     for (index, limit) in limits.iter().enumerate() {
         let position = u32::try_from(index)
-            .map_err(|_| HostFault::No)?
+            .map_err(|_| HostFault::NO)?
             .checked_add(1)
-            .ok_or(HostFault::No)?;
-        let id = base.checked_add(position).ok_or(HostFault::No)?;
+            .ok_or(HostFault::NO)?;
+        let id = base.checked_add(position).ok_or(HostFault::NO)?;
         list.push(Binding::Ratelimit {
             name: &limit.name,
             namespace_id: id.to_string(),
@@ -396,7 +398,7 @@ fn metadata<'a>(
 }
 
 fn script_parts<'a>(metadata: &Metadata<'_>, package: &'a Package) -> Hosted<Vec<Part<'a>>> {
-    let json = serde_json::to_vec(metadata).map_err(|_| HostFault::No)?;
+    let json = serde_json::to_vec(metadata).map_err(|_| HostFault::NO)?;
     let mut parts = vec![Part {
         name: Cow::Borrowed("metadata"),
         filename: None,
@@ -479,7 +481,7 @@ fn collect_assets(package: &Package) -> Hosted<Collected<'_>> {
         };
         let extension = extension_of(relative);
         let hash = asset_hash(bytes, extension);
-        let size = u64::try_from(bytes.len()).map_err(|_| HostFault::No)?;
+        let size = u64::try_from(bytes.len()).map_err(|_| HostFault::NO)?;
         manifest.insert(
             format!("/{relative}"),
             AssetDigest {

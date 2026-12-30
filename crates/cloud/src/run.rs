@@ -68,7 +68,29 @@ pub enum HostFault {
     /// No answer, or too many calls. Another try may do.
     Later,
     /// A clear no. Another try would not change it.
-    No,
+    No {
+        status: Option<u16>,
+        code: Option<i64>,
+    },
+}
+
+impl HostFault {
+    pub const NO: Self = Self::No {
+        status: None,
+        code: None,
+    };
+
+    /// A short word for the record, without any text from outside.
+    pub fn word(self) -> String {
+        match self {
+            Self::Later => "later".to_owned(),
+            Self::No { status, code } => match (status, code) {
+                (Some(status), Some(code)) => format!("no:{status}:{code}"),
+                (Some(status), None) => format!("no:{status}"),
+                (None, _) => "no".to_owned(),
+            },
+        }
+    }
 }
 
 pub type Hosted<T> = Result<T, HostFault>;
@@ -119,8 +141,8 @@ enum Went {
     Well,
     /// There is nothing to do but to look again.
     NotYet,
-    /// Only a person can say what is right.
-    Unclear,
+    /// Only a person can say what is right, shown by a short word.
+    Unclear(&'static str),
 }
 
 /// Does the next step and saves what came of it. Answers how long to wait before the one after it,
@@ -134,22 +156,37 @@ pub async fn advance(
         return Ok(None);
     }
     let mut then = (instance.clone(), operation.clone());
+    let release = then.0.release.as_ref();
     let wait = match carry_out(tools, instance, operation).await {
         Ok(Went::Well) => {
             settle(&mut then.0, &mut then.1);
+            then.1.last_fault = None;
             SignedDuration::ZERO
         }
         Ok(Went::NotYet) => {
-            look_again(&mut then.1);
+            look_again(&mut then.1, release);
+            then.1.last_fault = Some("not_well".to_owned());
             BETWEEN
         }
-        Ok(Went::Unclear) | Err(HostFault::No) => {
+        Ok(Went::Unclear(word)) => {
             then.1.state = State::NeedsPerson;
+            then.1.last_fault = Some(word.to_owned());
             SignedDuration::ZERO
         }
-        Err(HostFault::Later) => {
-            try_again(&mut then.1);
-            pause(then.1.faults)
+        Err(fault) => {
+            let word = fault.word();
+            let wait = match fault {
+                HostFault::No { .. } => {
+                    then.1.state = State::NeedsPerson;
+                    SignedDuration::ZERO
+                }
+                HostFault::Later => {
+                    try_again(&mut then.1, release);
+                    pause(then.1.faults)
+                }
+            };
+            then.1.last_fault = Some(word);
+            wait
         }
     };
     tools.desk.keep(&then.0, &then.1).await?;
@@ -164,14 +201,14 @@ fn pause(attempt: u32) -> SignedDuration {
     long.min(LONGEST_WAIT)
 }
 
-fn try_again(operation: &mut Operation) {
+fn try_again(operation: &mut Operation, release: Option<&Release>) {
     operation.faults = operation.faults.saturating_add(1);
     if operation.faults >= TRIES {
-        give_up(operation);
+        give_up(operation, release);
     }
 }
 
-fn look_again(operation: &mut Operation) {
+fn look_again(operation: &mut Operation, release: Option<&Release>) {
     operation.looks = operation.looks.saturating_add(1);
     let takes_a_while = matches!(operation.step, Step::BackUp | Step::RemoveBucket);
     let most = if takes_a_while {
@@ -180,15 +217,22 @@ fn look_again(operation: &mut Operation) {
         LOOKS
     };
     if operation.looks >= most {
-        give_up(operation);
+        give_up(operation, release);
     }
 }
 
-fn give_up(operation: &mut Operation) {
+fn give_up(operation: &mut Operation, release: Option<&Release>) {
     match (&operation.kind, operation.step) {
         // Nothing was changed yet.
         (_, Step::BackUp) => operation.state = State::Failed,
         (Kind::Upgrade { .. }, Step::Look) => operation.go_to(Some(Step::PutBack)),
+        (Kind::RollBack { to }, Step::Look) => {
+            if release == Some(to) {
+                operation.state = State::NeedsPerson;
+            } else {
+                operation.go_to(Some(Step::PutBack));
+            }
+        }
         _ => operation.state = State::NeedsPerson,
     }
 }
@@ -239,13 +283,13 @@ async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation)
         }
         Step::PutScript => {
             let Some(release) = wanted(instance, operation) else {
-                return Ok(Went::Unclear);
+                return Ok(Went::Unclear("no_release"));
             };
             host.put_script(instance, release).await?;
         }
         Step::PutBack => {
             let Some(release) = &instance.release else {
-                return Ok(Went::Unclear);
+                return Ok(Went::Unclear("no_release"));
             };
             host.put_script(instance, release).await?;
         }
@@ -294,7 +338,7 @@ async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Hosted<Went> {
     let script = &instance.script;
     if !health.has_root_key {
         if health.is_set_up != Some(false) {
-            return Ok(Went::Unclear);
+            return Ok(Went::Unclear("no_root_key"));
         }
         let root = new_key(tools.entropy);
         tools.host.put_secret(script, "ROOT_SECRET", &root).await?;

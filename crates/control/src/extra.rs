@@ -17,7 +17,7 @@ pub(crate) fn answer_more(call: &Call<'_>, more: More) -> Result<Outcome> {
     match more {
         More::Rollout => list_rollout(call),
         More::BeginRollout(release) => begin_rollout(call, &release),
-        More::CarryOn(release) => carry_on(call, &release),
+        More::CarryOn(release, leave_out) => carry_on(call, &release, &leave_out),
         More::EndRollout(release) => end_rollout(call, &release),
         More::Health => list_health(call),
         More::PutUsage(rows) => put_usage(call, &rows),
@@ -49,8 +49,11 @@ fn begin_rollout(call: &Call<'_>, release: &Release) -> Result<Outcome> {
     list_rollout(call)
 }
 
-fn carry_on(call: &Call<'_>, release: &Release) -> Result<Outcome> {
-    if let Err(fault) = call.book.carry_on(release, call.operator, now()) {
+fn carry_on(call: &Call<'_>, release: &Release, leave_out: &[String]) -> Result<Outcome> {
+    if let Err(fault) = call
+        .book
+        .carry_on_leaving_out(release, leave_out, call.operator, now())
+    {
         return book_trouble(fault);
     }
     list_rollout(call)

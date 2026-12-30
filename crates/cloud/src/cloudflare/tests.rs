@@ -28,6 +28,17 @@ const DOMAIN: &str = "example.com";
 const ACCOUNT: &str = "acc_harbour";
 const OPERATOR: &str = "ops@example.com";
 
+#[test]
+fn a_clear_no_keeps_only_the_first_error_code() {
+    let body = br#"{"success":false,"errors":[{"code":10000,"message":"outside text"},{"code":2}],"result":null}"#;
+    assert_eq!(super::first_error_code(body), Some(10_000));
+    assert_eq!(
+        super::first_error_code(br#"{"success":false,"errors":[]}"#),
+        None
+    );
+    assert_eq!(super::first_error_code(b"outside text"), None);
+}
+
 fn release(text: &str) -> Release {
     Release::parse(text).unwrap()
 }

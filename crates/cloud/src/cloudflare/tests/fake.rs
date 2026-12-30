@@ -245,7 +245,7 @@ impl Packages for Fake {
             .packages
             .get(release.as_str())
             .cloned()
-            .ok_or(HostFault::No)
+            .ok_or(HostFault::NO)
     }
 }
 

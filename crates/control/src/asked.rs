@@ -49,7 +49,7 @@ pub enum Asked {
 pub enum More {
     Rollout,
     BeginRollout(Release),
-    CarryOn(Release),
+    CarryOn(Release, Vec<String>),
     EndRollout(Release),
     Health,
     PutUsage(Vec<UsageRowInput>),
@@ -112,6 +112,14 @@ pub struct AddInstance {
 #[serde(deny_unknown_fields)]
 pub struct WithRelease {
     pub release: Release,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithCarryOn {
+    pub release: Release,
+    #[serde(default)]
+    pub leave_out: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -284,7 +292,8 @@ fn rollout_action(method: &str, what: &str, body: &[u8]) -> Result<Asked, Mistak
         return Err(Mistake::NotFound);
     }
     match what {
-        "carry-on" => with_release(body).map(|release| Asked::More(More::CarryOn(release))),
+        "carry-on" => parse::<WithCarryOn>(body)
+            .map(|with| Asked::More(More::CarryOn(with.release, with.leave_out))),
         "end" => with_release(body).map(|release| Asked::More(More::EndRollout(release))),
         _ => Err(Mistake::NotFound),
     }
@@ -474,6 +483,23 @@ mod tests {
             Ok(Asked::Audit {
                 at_most: DEFAULT_AUDIT
             })
+        );
+    }
+
+    #[test]
+    fn reads_carry_on_with_and_without_leave_out() {
+        let plain = body(r#"{"release":"1.2.3"}"#);
+        assert_eq!(
+            asked("POST", "/v1/rollout/carry-on", None, &plain),
+            Ok(Asked::More(More::CarryOn(release(), Vec::new())))
+        );
+        let left = body(r#"{"release":"1.2.3","leave_out":["ins_1","ins_2"]}"#);
+        assert_eq!(
+            asked("POST", "/v1/rollout/carry-on", None, &left),
+            Ok(Asked::More(More::CarryOn(
+                release(),
+                vec!["ins_1".to_owned(), "ins_2".to_owned()]
+            )))
         );
     }
 

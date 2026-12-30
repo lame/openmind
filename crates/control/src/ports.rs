@@ -48,10 +48,10 @@ impl Packages for ReleasePackages {
             .execute()
             .await
             .map_err(|_| HostFault::Later)?
-            .ok_or(HostFault::No)?;
-        let body = object.body().ok_or(HostFault::No)?;
+            .ok_or(HostFault::NO)?;
+        let body = object.body().ok_or(HostFault::NO)?;
         let bytes = body.bytes().await.map_err(|_| HostFault::Later)?;
-        let package = Rc::new(Package::open(&bytes, &self.keys).map_err(|_| HostFault::No)?);
+        let package = Rc::new(Package::open(&bytes, &self.keys).map_err(|_| HostFault::NO)?);
         *kept = Some((release.clone(), Rc::clone(&package)));
         Ok(package)
     }
@@ -71,7 +71,7 @@ impl KvDirectory {
 #[async_trait(?Send)]
 impl Directory for KvDirectory {
     async fn put(&self, hostname: &str, entry: &Entry) -> Hosted<()> {
-        let text = serde_json::to_string(entry).map_err(|_| HostFault::No)?;
+        let text = serde_json::to_string(entry).map_err(|_| HostFault::NO)?;
         self.kv
             .put(hostname, text)
             .map_err(|_| HostFault::Later)?

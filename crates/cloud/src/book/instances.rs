@@ -149,8 +149,9 @@ impl<D: Database> Book<D> {
                 return Err(refusal.into());
             }
             tx.run(
-                "UPDATE instances SET door = ?, door_by = 'operator' WHERE instance_id = ?",
-                &[text(door.as_str()), text(instance_id)],
+                "UPDATE instances SET door = ?, door_asked = ?, door_by = 'operator'
+                 WHERE instance_id = ?",
+                &[text(door.as_str()), text(door.as_str()), text(instance_id)],
             )?;
             note(tx, asked_by, "instance.set_door", Some(instance_id), now)?;
             Ok(())
@@ -233,22 +234,40 @@ impl<D: Database> Book<D> {
             let Some((instance_id, script, door, state)) = first(found) else {
                 return Ok(Address::Unknown);
             };
-            if state == InstanceState::Running {
-                return Ok(Address::Running(Entry { script, door }));
+            if has_unfinished_delete(tx, &instance_id)? {
+                return Ok(Address::Holding);
             }
-            let busy = tx.rows(
-                "SELECT 1 AS n FROM operations
-                 WHERE instance_id = ? AND state = 'running' LIMIT 1",
-                &[text(&instance_id)],
-                |row| row.int("n"),
-            )?;
-            if busy.is_empty() {
-                Ok(Address::Gone)
-            } else {
-                Ok(Address::Holding)
+            if state != InstanceState::Running {
+                return address_when_not_running(tx, &instance_id);
             }
+            Ok(Address::Running(Entry { script, door }))
         })
     }
+}
+
+fn address_when_not_running(tx: &impl Sql, instance_id: &str) -> Result<Address, BookFault> {
+    let busy = tx.rows(
+        "SELECT 1 AS n FROM operations
+         WHERE instance_id = ? AND state = 'running' LIMIT 1",
+        &[text(instance_id)],
+        |row| row.int("n"),
+    )?;
+    if busy.is_empty() {
+        Ok(Address::Gone)
+    } else {
+        Ok(Address::Holding)
+    }
+}
+
+fn has_unfinished_delete(tx: &impl Sql, instance_id: &str) -> Result<bool, DbFault> {
+    let found = tx.rows(
+        "SELECT 1 AS n FROM operations
+         WHERE instance_id = ? AND kind = 'delete'
+           AND state IN ('running','needs_person') LIMIT 1",
+        &[text(instance_id)],
+        |row| row.int("n"),
+    )?;
+    Ok(!found.is_empty())
 }
 
 fn may_set_door(standing: &super::operations::Standing, door: Door) -> Result<(), Refusal> {

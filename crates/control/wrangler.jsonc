@@ -20,15 +20,17 @@
   // The Workers for Platforms namespace that holds one Worker for each company.
   // Make it once: npx wrangler dispatch-namespace create openmind-instances
   "dispatch_namespaces": [{ "binding": "DISPATCH", "namespace": "openmind-instances" }],
-  // Operators may try a key 60 times a minute from one network.
+  // Operators may try a key 60 times a minute from one network. Numbers below 100 are ours; an
+  // instance's own limits are its number * 100 plus one.
   "ratelimits": [
-    { "name": "OPERATOR_LIMIT", "namespace_id": "3001", "simple": { "limit": 60, "period": 60 } }
+    { "name": "OPERATOR_LIMIT", "namespace_id": "1", "simple": { "limit": 60, "period": 60 } }
   ],
   // Every ten minutes, repair the directory and restore an alarm that was lost.
   "triggers": { "crons": ["*/10 * * * *"] },
   // Set these to the account and namespace that hold the company Workers. example.com is a
   // placeholder domain for the companies: change it to the one that serves their addresses.
-  // RELEASE_KEYS: the public keys of whoever signs releases, as a JSON list of {name, public_key}.
+  // RELEASE_KEY: the name and public key of whoever signs releases, on one line. RELEASE_KEY_NEXT is
+  // an optional second one, on one line of the same form.
   // CLOUDFLARE_API: leave as it is, or point it at a test server.
   // CLOUDFLARE_TOKEN and OPERATORS are secrets:
   //   npx wrangler secret put CLOUDFLARE_TOKEN
@@ -37,7 +39,7 @@
     "ACCOUNT_ID": "00000000000000000000000000000000",
     "NAMESPACE": "openmind-instances",
     "DOMAIN": "studios.example.com",
-    "RELEASE_KEYS": "[]",
+    "RELEASE_KEY": "the-made-up-key AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     "CLOUDFLARE_API": "https://api.cloudflare.com/client/v4"
   },
   "build": {

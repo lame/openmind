@@ -10,7 +10,7 @@ use super::operations::{OperationWrite, insert_operation};
 use super::rows::{at, first, text};
 use super::{Book, BookFault, InvoiceState, Refusal};
 use crate::operation::{Kind, Operation};
-use crate::overdue::{DoorBy, Standing, door_for, is_more_open, standing};
+use crate::overdue::{DoorBy, Standing, door_for, is_more_open, less_open, standing};
 use crate::run::Door;
 
 const PAYMENT_OPERATOR: &str = "payment";
@@ -25,6 +25,7 @@ struct DoorFacts {
     instance_id: String,
     door: Door,
     door_by: DoorBy,
+    door_asked: Door,
     is_busy: bool,
 }
 
@@ -87,7 +88,7 @@ fn stored_standing(tx: &impl Sql, account_id: &str) -> Result<Option<Standing>, 
 
 fn read_doors(tx: &impl Sql, account_id: &str) -> Result<Vec<DoorFacts>, DbFault> {
     let rows = tx.rows(
-        "SELECT instance_id, door, door_by FROM instances
+        "SELECT instance_id, door, door_by, door_asked FROM instances
          WHERE account_id = ? AND state = 'running' ORDER BY number",
         &[text(account_id)],
         |row| {
@@ -95,11 +96,15 @@ fn read_doors(tx: &impl Sql, account_id: &str) -> Result<Vec<DoorFacts>, DbFault
             let door = Door::read(&door_word).ok_or(DbFault::Corrupt { column: "door" })?;
             let by_word = row.text("door_by")?;
             let door_by = DoorBy::read(&by_word).ok_or(DbFault::Corrupt { column: "door_by" })?;
-            Ok((row.text("instance_id")?, door, door_by))
+            let asked_word = row.text("door_asked")?;
+            let door_asked = Door::read(&asked_word).ok_or(DbFault::Corrupt {
+                column: "door_asked",
+            })?;
+            Ok((row.text("instance_id")?, door, door_by, door_asked))
         },
     )?;
     let mut facts = Vec::new();
-    for (instance_id, door, door_by) in rows {
+    for (instance_id, door, door_by, door_asked) in rows {
         let busy = tx.rows(
             "SELECT 1 AS n FROM operations
              WHERE instance_id = ? AND state IN ('running','needs_person') LIMIT 1",
@@ -110,6 +115,7 @@ fn read_doors(tx: &impl Sql, account_id: &str) -> Result<Vec<DoorFacts>, DbFault
             instance_id,
             door,
             door_by,
+            door_asked,
             is_busy: !busy.is_empty(),
         });
     }
@@ -170,7 +176,7 @@ impl<S: Sql> DoorJob<'_, S> {
         wanted: Standing,
         is_changed: bool,
     ) -> Result<bool, BookFault> {
-        let desired = door_for(wanted);
+        let desired = less_open(door_for(wanted), facts.door_asked);
         if facts.door == desired {
             return Ok(true);
         }

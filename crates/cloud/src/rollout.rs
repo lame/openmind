@@ -77,6 +77,13 @@ pub enum Origin {
     Upgraded,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holding {
+    None,
+    RolledBack,
+    LeftOut,
+}
+
 /// One company, as the rollout sees it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Company {
@@ -91,7 +98,7 @@ pub struct Company {
     pub bring_end: Option<Timestamp>,
     pub origin: Origin,
     pub failed_to_release: bool,
-    pub rolled_back: bool,
+    pub holding: Holding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -99,6 +106,7 @@ pub struct Company {
 pub enum LeftBehindReason {
     TooOld,
     RolledBack,
+    LeftOut,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -120,13 +128,16 @@ fn held_back(company: &Company, rollout: &Rollout) -> Option<LeftBehindReason> {
         return None;
     }
     let release = company.release.as_ref()?;
+    if company.holding == Holding::LeftOut {
+        return Some(LeftBehindReason::LeftOut);
+    }
     if release >= &rollout.release {
         return None;
     }
     if release < &rollout.upgrades_from {
         return Some(LeftBehindReason::TooOld);
     }
-    if company.rolled_back {
+    if company.holding == Holding::RolledBack {
         return Some(LeftBehindReason::RolledBack);
     }
     None
@@ -171,40 +182,69 @@ fn is_ill_on_release(company: &Company, rollout: &Rollout) -> bool {
     is_on_release && look_after_bring(company).is_some_and(|health| !health.is_well)
 }
 
-fn fill_ring(rollout: &Rollout, companies: &[Company]) -> (Ring, Vec<HeldBack>) {
-    let mut ring = Ring::default();
-    let mut left_behind = Vec::new();
-    for company in companies {
-        if company.state != InstanceState::Running {
-            continue;
-        }
-        if company.release.is_none() {
-            continue;
-        }
-        if let Some(reason) = held_back(company, rollout) {
-            left_behind.push(HeldBack {
-                instance_id: company.instance_id.clone(),
-                reason,
-            });
-            continue;
-        }
-        if company.ring != rollout.ring {
-            continue;
-        }
-        ring.companies = ring.companies.saturating_add(1);
-        if is_ill_on_release(company, rollout) {
-            ring.ill = ring.ill.saturating_add(1);
-        } else if is_well_on_release(company, rollout) {
-            ring.well = ring.well.saturating_add(1);
-        }
+fn counts_for_ring(company: &Company, rollout: &Rollout) -> bool {
+    company.state == InstanceState::Running
+        && company.release.is_some()
+        && held_back(company, rollout).is_none()
+}
+
+fn count_company(ring: &mut Ring, company: &Company, rollout: &Rollout) {
+    let is_ill = is_ill_on_release(company, rollout);
+    if company.ring <= rollout.ring && is_ill {
+        ring.ill = ring.ill.saturating_add(1);
+    }
+    if company.ring != rollout.ring {
+        return;
+    }
+    ring.companies = ring.companies.saturating_add(1);
+    if !is_ill && is_well_on_release(company, rollout) {
+        ring.well = ring.well.saturating_add(1);
+    }
+}
+
+fn ring_since(companies: &[Company], rollout: &Rollout) -> Option<Timestamp> {
+    let mut upgraded: Option<Timestamp> = None;
+    let mut made: Option<Timestamp> = None;
+    for company in companies
+        .iter()
+        .filter(|company| counts_for_ring(company, rollout) && company.ring == rollout.ring)
+    {
         let is_on_or_newer = company
             .release
             .as_ref()
             .is_some_and(|release| release >= &rollout.release);
-        if is_on_or_newer && let Some(end) = company.bring_end {
-            ring.since = Some(ring.since.map_or(end, |old| old.max(end)));
+        if !is_on_or_newer {
+            continue;
+        }
+        let Some(end) = company.bring_end else {
+            continue;
+        };
+        match company.origin {
+            Origin::Upgraded => upgraded = Some(upgraded.map_or(end, |old| old.max(end))),
+            Origin::Made => made = Some(made.map_or(end, |old| old.min(end))),
         }
     }
+    upgraded.or(made)
+}
+
+fn fill_ring(rollout: &Rollout, companies: &[Company]) -> (Ring, Vec<HeldBack>) {
+    let left_behind = companies
+        .iter()
+        .filter_map(|company| {
+            held_back(company, rollout).map(|reason| HeldBack {
+                instance_id: company.instance_id.clone(),
+                reason,
+            })
+        })
+        .collect();
+    let mut ring = Ring::default();
+    for company in companies
+        .iter()
+        .filter(|company| counts_for_ring(company, rollout))
+    {
+        count_company(&mut ring, company, rollout);
+    }
+    ring.since = ring_since(companies, rollout);
     (ring, left_behind)
 }
 
@@ -215,7 +255,7 @@ fn may_upgrade(company: &Company, rollout: &Rollout) -> bool {
     if release >= &rollout.release || release < &rollout.upgrades_from {
         return false;
     }
-    if company.failed_to_release || company.rolled_back {
+    if company.failed_to_release || company.holding != Holding::None {
         return false;
     }
     let standing = Standing {
@@ -362,7 +402,7 @@ mod tests {
             bring_end: Some(NOW.checked_sub(SignedDuration::from_hours(23)).unwrap()),
             origin: Origin::Upgraded,
             failed_to_release: false,
-            rolled_back: false,
+            holding: Holding::None,
         }
     }
 
@@ -391,6 +431,59 @@ mod tests {
     }
 
     #[test]
+    fn an_ill_company_in_an_earlier_ring_still_stops_it() {
+        let mut earlier = company("ins_a", 0, "2.0.0");
+        earlier.failed_to_release = true;
+        let current = company("ins_b", 1, "2.0.0");
+        let plan = plan(&rollout(1, false), &[earlier, current], NOW);
+        assert_eq!(plan.next, Next::Stop);
+        assert_eq!(plan.ring.companies, 1);
+        assert_eq!(plan.ring.ill, 1);
+    }
+
+    #[test]
+    fn new_companies_use_the_earliest_creation_and_upgrades_use_the_latest() {
+        let mut first = company("ins_a", 0, "2.0.0");
+        first.origin = Origin::Made;
+        first.bring_end = Some(NOW.checked_sub(SignedDuration::from_hours(30)).unwrap());
+        let mut second = company("ins_b", 0, "2.0.0");
+        second.origin = Origin::Made;
+        second.bring_end = Some(NOW.checked_sub(SignedDuration::from_hours(2)).unwrap());
+        let made_only = plan(&rollout(0, false), &[first, second], NOW);
+        assert_eq!(
+            made_only.ring.since,
+            Some(NOW.checked_sub(SignedDuration::from_hours(30)).unwrap())
+        );
+        let upgraded = company("ins_c", 0, "2.0.0");
+        let mut only_made = company("ins_d", 0, "2.0.0");
+        only_made.origin = Origin::Made;
+        only_made.bring_end = Some(NOW.checked_sub(SignedDuration::from_hours(48)).unwrap());
+        let mixed = plan(&rollout(0, false), &[only_made, upgraded], NOW);
+        assert_eq!(
+            mixed.ring.since,
+            Some(NOW.checked_sub(SignedDuration::from_hours(23)).unwrap())
+        );
+    }
+
+    #[test]
+    fn a_left_out_company_is_listed_and_not_counted() {
+        let mut left = company("ins_a", 0, "1.0.0");
+        left.holding = Holding::LeftOut;
+        left.failed_to_release = true;
+        let plan = plan(&rollout(0, false), &[left], NOW);
+        assert_eq!(plan.ring.companies, 0);
+        assert_eq!(plan.ring.ill, 0);
+        assert_eq!(plan.upgrades, Vec::<String>::new());
+        assert_eq!(
+            plan.left_behind,
+            [HeldBack {
+                instance_id: "ins_a".to_owned(),
+                reason: LeftBehindReason::LeftOut,
+            }]
+        );
+    }
+
+    #[test]
     fn an_ended_rollout_begins_nothing() {
         let old = company("ins_a", 0, "1.0.0");
         let mut done = rollout(0, false);
@@ -402,7 +495,7 @@ mod tests {
     #[test]
     fn a_roll_back_after_the_rollout_began_holds_the_company_back() {
         let mut back = company("ins_a", 0, "1.0.0");
-        back.rolled_back = true;
+        back.holding = Holding::RolledBack;
         let plan = plan(&rollout(0, false), &[back], NOW);
         assert_eq!(plan.ring.companies, 0);
         assert_eq!(plan.ring.well, 0);
@@ -420,7 +513,7 @@ mod tests {
     #[test]
     fn two_versions_compare_by_number_not_as_text() {
         let mut old = company("ins_a", 0, "9.0.0");
-        old.rolled_back = false;
+        old.holding = Holding::None;
         let mut newer = rollout(0, false);
         newer.release = release("10.0.0");
         newer.upgrades_from = release("1.0.0");

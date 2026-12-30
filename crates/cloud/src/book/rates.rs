@@ -68,7 +68,7 @@ fn read_rate(row: &dyn openmind_ports::database::Row) -> Result<RateRow, DbFault
     })
 }
 
-fn is_billed(tx: &impl Sql, day: Date) -> Result<bool, DbFault> {
+fn covered_by_invoice(tx: &impl Sql, day: Date) -> Result<bool, DbFault> {
     let month = Month::of(day).text();
     let found = tx.rows(
         "SELECT 1 AS n FROM invoices WHERE month >= ? AND state <> 'void' LIMIT 1",
@@ -76,6 +76,48 @@ fn is_billed(tx: &impl Sql, day: Date) -> Result<bool, DbFault> {
         |row| row.int("n"),
     )?;
     Ok(!found.is_empty())
+}
+
+fn has_rate_in_force(
+    tx: &impl Sql,
+    kind: RateKind,
+    meter: Meter,
+    day: Date,
+) -> Result<bool, DbFault> {
+    let found = tx.rows(
+        "SELECT 1 AS n FROM rates
+         WHERE kind = ? AND meter = ? AND from_on <= ? LIMIT 1",
+        &[
+            text(kind.as_str()),
+            text(meter.as_str()),
+            text(&format!("{day}")),
+        ],
+        |row| row.int("n"),
+    )?;
+    Ok(!found.is_empty())
+}
+
+fn has_monthly_in_force(tx: &impl Sql, day: Date) -> Result<bool, DbFault> {
+    let found = tx.rows(
+        "SELECT 1 AS n FROM monthly WHERE from_on <= ? LIMIT 1",
+        &[text(&format!("{day}"))],
+        |row| row.int("n"),
+    )?;
+    Ok(!found.is_empty())
+}
+
+fn is_rate_billed(tx: &impl Sql, kind: RateKind, meter: Meter, day: Date) -> Result<bool, DbFault> {
+    if !has_rate_in_force(tx, kind, meter, day)? {
+        return Ok(false);
+    }
+    covered_by_invoice(tx, day)
+}
+
+fn is_monthly_billed(tx: &impl Sql, day: Date) -> Result<bool, DbFault> {
+    if !has_monthly_in_force(tx, day)? {
+        return Ok(false);
+    }
+    covered_by_invoice(tx, day)
 }
 
 pub(crate) fn read_rates(tx: &impl Sql) -> Result<Vec<RateRow>, DbFault> {
@@ -112,7 +154,7 @@ impl<D: Database> Book<D> {
         now: Timestamp,
     ) -> Result<(), BookFault> {
         self.database().transact(|tx| {
-            if is_billed(tx, rate.from_on)? {
+            if is_rate_billed(tx, rate.kind, rate.meter, rate.from_on)? {
                 return Err(Refusal::AlreadyBilled.into());
             }
             let micros = i64::try_from(rate.micros_per_thousand).map_err(|_| DbFault::TooLarge)?;
@@ -151,7 +193,7 @@ impl<D: Database> Book<D> {
             return Err(Refusal::NotAllowed.into());
         }
         self.database().transact(|tx| {
-            if is_billed(tx, from_on)? {
+            if is_monthly_billed(tx, from_on)? {
                 return Err(Refusal::AlreadyBilled.into());
             }
             let day = format!("{from_on}");

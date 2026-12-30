@@ -308,7 +308,7 @@ fn an_account_that_does_not_pay_is_read_only_then_closed_then_opened_when_paid()
 }
 
 #[test]
-fn two_standing_changes_in_one_day_change_the_door_once() {
+fn paying_clears_the_mark_so_the_same_day_sweep_opens_the_door() {
     let due = date(2027, 1, 31);
     let (book, id, _platform, _clock) = running_with_sent_invoice(due);
     let ids = FreshIds;
@@ -318,8 +318,19 @@ fn two_standing_changes_in_one_day_change_the_door_once() {
     book.mark_invoice_paid("inv_1", OPERATOR, day_midday(day21))
         .unwrap();
     book.overdue(&ids, day_midday(day21)).unwrap();
+    assert_eq!(book.instance(&id).unwrap().unwrap().door, Door::Open);
+}
+
+#[test]
+fn voiding_clears_the_mark_so_the_same_day_sweep_opens_the_door() {
+    let due = date(2027, 1, 31);
+    let (book, id, _platform, _clock) = running_with_sent_invoice(due);
+    let ids = FreshIds;
+    let day21 = due.checked_add(21.days()).unwrap();
+    book.overdue(&ids, day_midday(day21)).unwrap();
     assert_eq!(book.instance(&id).unwrap().unwrap().door, Door::ReadOnly);
-    let next = due.checked_add(22.days()).unwrap();
-    book.overdue(&ids, day_midday(next)).unwrap();
+    book.void_invoice("inv_1", OPERATOR, day_midday(day21))
+        .unwrap();
+    book.overdue(&ids, day_midday(day21)).unwrap();
     assert_eq!(book.instance(&id).unwrap().unwrap().door, Door::Open);
 }

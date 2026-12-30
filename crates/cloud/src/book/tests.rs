@@ -564,7 +564,7 @@ fn a_person_holds_others_up_until_it_is_tried_again() {
     let (book, id, platform, clock) = running();
     offer_release(&book, "2.0.0", "1.0.0");
     platform.calls.set(0);
-    platform.fails_at.set(Some((0, false, HostFault::No)));
+    platform.fails_at.set(Some((0, false, HostFault::NO)));
     let operation_id = begin(
         &book,
         &id,
@@ -621,7 +621,7 @@ fn letting_a_person_go_ends_it_as_failed_and_frees_the_instance() {
     let (book, id, platform, clock) = running();
     offer_release(&book, "2.0.0", "1.0.0");
     platform.calls.set(0);
-    platform.fails_at.set(Some((0, false, HostFault::No)));
+    platform.fails_at.set(Some((0, false, HostFault::NO)));
     let operation_id = begin(
         &book,
         &id,
@@ -846,7 +846,7 @@ fn a_delete_let_go_halfway_leaves_nothing_to_open() {
     begin(&book, &id, Kind::Suspend, NOW).unwrap();
     drive(&book, &platform, &clock);
     platform.calls.set(0);
-    platform.fails_at.set(Some((3, false, HostFault::No)));
+    platform.fails_at.set(Some((3, false, HostFault::NO)));
     let operation_id = begin(&book, &id, Kind::Delete, NOW).unwrap();
     let entropy = CountedBytes::default();
     run_due(&book, &platform, &entropy, &clock)
@@ -1058,8 +1058,12 @@ fn an_upgrade_needs_a_newer_offered_release_that_is_not_too_far() {
 }
 
 #[test]
-fn a_roll_back_needs_an_older_release_that_is_not_withdrawn() {
+fn a_roll_back_needs_an_older_release_unless_it_is_the_one_already_run() {
     let open = open_standing();
+    let two = Standing {
+        release: Some(release("2.0.0")),
+        ..open.clone()
+    };
     let one = offered_from("1.0.0");
     let withdrawn = Candidate {
         channel: Channel::Withdrawn,
@@ -1070,6 +1074,7 @@ fn a_roll_back_needs_an_older_release_that_is_not_withdrawn() {
             &Kind::RollBack {
                 to: release("2.0.0"),
             },
+            &open,
             Some(&one),
             Err(Refusal::NotOlder),
         ),
@@ -1077,14 +1082,24 @@ fn a_roll_back_needs_an_older_release_that_is_not_withdrawn() {
             &Kind::RollBack {
                 to: release("1.0.0"),
             },
+            &two,
             Some(&withdrawn),
             Err(Refusal::Withdrawn),
         ),
+        (
+            &Kind::RollBack {
+                to: release("1.0.0"),
+            },
+            &open,
+            Some(&withdrawn),
+            Ok(()),
+        ),
     ];
-    for (kind, candidate, wanted) in cases {
-        assert_eq!(may_begin(kind, &open, candidate), wanted, "{kind:?}");
+    for (kind, standing, candidate, wanted) in cases {
+        assert_eq!(may_begin(kind, standing, candidate), wanted, "{kind:?}");
     }
 }
 
+mod final_round;
 mod mending;
 mod more;

@@ -18,15 +18,15 @@ use crate::run::{HostFault, Hosted};
 use crate::usage::{Meters, UsageFault, days_to_read, read_usage};
 
 #[derive(Clone, Copy)]
-struct InvoiceInsert<'a> {
-    id: &'a str,
-    month: &'a str,
-    state: &'a str,
-    due_on: Option<jiff::civil::Date>,
-    lines_json: &'a str,
+pub(super) struct InvoiceInsert<'a> {
+    pub(super) id: &'a str,
+    pub(super) month: &'a str,
+    pub(super) state: &'a str,
+    pub(super) due_on: Option<jiff::civil::Date>,
+    pub(super) lines_json: &'a str,
 }
 
-fn insert_invoice(book: &Book<Sqlite>, inv: InvoiceInsert<'_>) {
+pub(super) fn insert_invoice(book: &Book<Sqlite>, inv: InvoiceInsert<'_>) {
     book.database()
         .transact(|tx| {
             tx.run(
@@ -149,6 +149,21 @@ fn rows_alone_do_not_bill_an_account_whose_instance_did_not_live_then() {
 #[test]
 fn rates_refuse_a_day_that_an_invoice_already_covers_or_a_later_month() {
     let (book, _, _, _) = running();
+    let rate = |kind, day, meter| RateWrite {
+        kind,
+        meter,
+        from_on: day,
+        micros_per_thousand: 1_000,
+    };
+    let price = crate::book::RateKind::Price;
+    book.set_rate(
+        &rate(price, date(2026, 1, 1), Meter::Requests),
+        OPERATOR,
+        NOW,
+    )
+    .unwrap();
+    book.set_monthly(date(2026, 1, 1), Cents::new(100).unwrap(), OPERATOR, NOW)
+        .unwrap();
     insert_invoice(
         &book,
         InvoiceInsert {
@@ -159,28 +174,38 @@ fn rates_refuse_a_day_that_an_invoice_already_covers_or_a_later_month() {
             lines_json: "[]",
         },
     );
-    let rate = |day, meter| RateWrite {
-        kind: crate::book::RateKind::Price,
-        meter,
-        from_on: day,
-        micros_per_thousand: 1_000,
-    };
     let billed = Err(BookFault::Refused(Refusal::AlreadyBilled));
+    for day in [date(2027, 1, 15), date(2026, 12, 15)] {
+        assert_eq!(
+            book.set_rate(&rate(price, day, Meter::Requests), OPERATOR, NOW),
+            billed
+        );
+    }
     assert_eq!(
-        book.set_rate(&rate(date(2027, 1, 15), Meter::Requests), OPERATOR, NOW),
-        billed
-    );
-    assert_eq!(
-        book.set_rate(&rate(date(2026, 12, 15), Meter::Requests), OPERATOR, NOW),
-        billed
-    );
-    assert_eq!(
-        book.set_rate(&rate(date(2027, 2, 1), Meter::Requests), OPERATOR, NOW),
+        book.set_rate(
+            &rate(price, date(2027, 2, 1), Meter::Requests),
+            OPERATOR,
+            NOW
+        ),
         Ok(())
     );
     let monthly = |day| book.set_monthly(day, Cents::new(100).unwrap(), OPERATOR, NOW);
     assert_eq!(monthly(date(2027, 1, 1)), billed);
     assert_eq!(monthly(date(2027, 2, 1)), Ok(()));
+}
+
+#[test]
+fn a_monthly_amount_can_be_set_when_none_was_in_force_for_that_day() {
+    let (book, _, _, _) = running_with_sent_invoice(date(2027, 1, 31));
+    let amount = Cents::new(100).unwrap();
+    assert_eq!(
+        book.set_monthly(date(2027, 1, 15), amount, OPERATOR, NOW),
+        Ok(())
+    );
+    assert_eq!(
+        book.set_monthly(date(2027, 1, 20), amount, OPERATOR, NOW),
+        Err(BookFault::Refused(Refusal::AlreadyBilled))
+    );
 }
 
 #[test]
@@ -227,6 +252,7 @@ fn a_reported_release_the_book_does_not_know_is_stored() {
     let look = HealthLook {
         release: Some(&unknown),
         trouble: None,
+        set_up_seen_at: None,
     };
     book.record_health(&id, clock.now(), look).unwrap();
     let rows = book.health().unwrap();
@@ -548,7 +574,7 @@ fn the_whole_way_from_use_to_draft_sent_suspended_paid_and_open() {
     assert_eq!(report.invoices.len(), 1);
     let invoice_id = report.invoices[0].invoice_id.clone();
     assert_eq!(report.invoices[0].state, InvoiceState::Draft);
-    let due = date(2027, 2, 1);
+    let due = date(2027, 2, 2);
     let sent = book.send_invoice(&invoice_id, due, OPERATOR, now).unwrap();
     assert_eq!(sent.state, InvoiceState::Sent);
     book.add_notice(ACCOUNT, &invoice_id, OPERATOR, now)

@@ -548,7 +548,7 @@ async function start(): Promise<Running> {
     ACCOUNT_ID: ACCOUNT,
     NAMESPACE,
     DOMAIN,
-    RELEASE_KEYS: JSON.stringify([{ name: 'the made-up key', public_key: RELEASE.public_key }]),
+    RELEASE_KEY: `the-made-up-key ${RELEASE.public_key}`,
     CLOUDFLARE_API: `${base}/client/v4`,
     CLOUDFLARE_TOKEN: TOKEN,
     OPERATORS: `ops@example.com ${hashOf(OPERATOR_KEY)}`,

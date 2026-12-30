@@ -199,7 +199,7 @@ fn without_a_backup_nothing_is_upgraded() {
 #[test]
 fn a_clear_no_and_a_lost_root_key_are_for_a_person() {
     let cloud = Cloud::running();
-    let no = Some((1, false, HostFault::No));
+    let no = Some((1, false, HostFault::NO));
     cloud.platform.fails_at.set(no);
     assert_eq!(cloud.run(upgrade()), State::NeedsPerson);
     cloud.platform.fails_at.set(None);
@@ -214,9 +214,55 @@ fn it_waits_longer_after_each_failure_and_gives_up_in_the_end() {
     assert_eq!(waits, [30, 60, 120, 1800, 1800]);
     let mut operation = Operation::begin(Kind::Suspend, NOW);
     for _ in 1..TRIES {
-        try_again(&mut operation);
+        try_again(&mut operation, None);
         assert_eq!(operation.state, State::Running);
     }
-    try_again(&mut operation);
+    try_again(&mut operation, None);
     assert_eq!(operation.state, State::NeedsPerson);
+}
+
+#[test]
+fn a_roll_back_that_does_not_come_up_is_put_back_and_fails() {
+    let cloud = Cloud::running();
+    assert_eq!(cloud.run(upgrade()), State::Done);
+    cloud.platform.ill.borrow_mut().insert("1.0.0".to_owned());
+    let back = Kind::RollBack {
+        to: release("1.0.0"),
+    };
+    assert_eq!(cloud.run(back), State::Failed);
+    assert_eq!(cloud.instance().release, Some(release("2.0.0")));
+    assert_eq!(cloud.runs(), Some(release("2.0.0")));
+}
+
+#[test]
+fn a_roll_back_to_the_same_release_that_fails_waits_for_a_person() {
+    let cloud = Cloud::running();
+    cloud.platform.ill.borrow_mut().insert("1.0.0".to_owned());
+    let back = Kind::RollBack {
+        to: release("1.0.0"),
+    };
+    assert_eq!(cloud.run(back), State::NeedsPerson);
+    assert_eq!(cloud.instance().release, Some(release("1.0.0")));
+}
+
+#[test]
+fn a_fault_word_carries_only_the_place_and_code() {
+    assert_eq!(HostFault::Later.word(), "later");
+    assert_eq!(HostFault::NO.word(), "no");
+    assert_eq!(
+        HostFault::No {
+            status: Some(403),
+            code: Some(10_000),
+        }
+        .word(),
+        "no:403:10000"
+    );
+    assert_eq!(
+        HostFault::No {
+            status: Some(403),
+            code: None,
+        }
+        .word(),
+        "no:403"
+    );
 }

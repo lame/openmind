@@ -9,7 +9,7 @@ use super::instances::hosted_instance;
 use super::rows::{
     at, door, first, maybe_at, maybe_release, number, operation, read_operation_row, text, time,
 };
-use super::{Book, BookFault, InstanceState, Job, Kept, OperationRow, Refusal};
+use super::{Book, BookFault, Channel, InstanceState, Job, Kept, OperationRow, Refusal};
 use crate::operation::{Kind, Operation, State, Step};
 use crate::run::{Desk, Instance, NotSaved};
 
@@ -53,7 +53,7 @@ impl<D: Database> Book<D> {
                         i.release AS instance_release, i.door AS door,
                         o.kind AS kind, o.release AS release, o.step AS step, o.state AS state,
                         o.looks AS looks, o.faults AS faults, o.begun_at AS begun_at,
-                        o.revision AS revision
+                        o.last_fault AS last_fault, o.revision AS revision
                  FROM operations o JOIN instances i ON i.instance_id = o.instance_id
                  WHERE o.state = 'running' AND o.due_at IS NOT NULL AND o.due_at <= ?
                  ORDER BY o.due_at ASC, o.rowid ASC LIMIT ?",
@@ -105,13 +105,20 @@ impl<D: Database> Book<D> {
         now: Timestamp,
     ) -> Result<(), BookFault> {
         self.database().transact(|tx| {
-            let Some((step, state, begun_at)) = progress(tx, operation_id)? else {
+            let Some(found) = progress(tx, operation_id)? else {
                 return Err(BookFault::NotThere);
             };
-            if state != State::NeedsPerson {
+            if found.state != State::NeedsPerson {
                 return Err(Refusal::NotWaiting.into());
             }
-            let begun_at = if step == Step::BackUp { now } else { begun_at };
+            if found.still_installs() {
+                check_not_withdrawn(tx, found.target.as_deref())?;
+            }
+            let begun_at = if found.step == Step::BackUp {
+                now
+            } else {
+                found.begun_at
+            };
             let changed = tx.run(
                 "UPDATE operations SET state = 'running', looks = 0, faults = 0, due_at = ?,
                    ended_at = NULL, begun_at = ?, revision = revision + 1
@@ -133,10 +140,10 @@ impl<D: Database> Book<D> {
         now: Timestamp,
     ) -> Result<(), BookFault> {
         self.database().transact(|tx| {
-            let Some((_, state, _)) = progress(tx, operation_id)? else {
+            let Some(found) = progress(tx, operation_id)? else {
                 return Err(BookFault::NotThere);
             };
-            if state != State::NeedsPerson {
+            if found.state != State::NeedsPerson {
                 return Err(Refusal::NotWaiting.into());
             }
             let changed = tx.run(
@@ -160,7 +167,8 @@ impl<D: Database> Book<D> {
                 "SELECT o.operation_id AS operation_id, o.instance_id AS instance_id,
                         o.kind AS kind, o.release AS release, o.step AS step, o.state AS state,
                         o.looks AS looks, o.faults AS faults, o.asked_by AS asked_by,
-                        o.begun_at AS begun_at, o.due_at AS due_at, o.ended_at AS ended_at
+                        o.begun_at AS begun_at, o.due_at AS due_at, o.ended_at AS ended_at,
+                        o.last_fault AS last_fault
                  FROM operations o WHERE o.instance_id = ?
                  ORDER BY o.begun_at DESC, o.rowid DESC",
                 &[text(instance_id)],
@@ -184,9 +192,10 @@ fn write_keep(tx: &impl Sql, saving: &Saving<'_>) -> Result<i64, BookFault> {
     let operation = saving.operation;
     let due_at = (operation.state == State::Running).then_some(saving.now);
     let ended_at = matches!(operation.state, State::Done | State::Failed).then_some(saving.now);
+    let last_fault: SqlValue = operation.last_fault.as_deref().map_or(SqlValue::Null, text);
     let changed = tx.run(
         "UPDATE operations SET step = ?, state = ?, looks = ?, faults = ?, begun_at = ?,
-           due_at = ?, ended_at = ?, revision = revision + 1
+           due_at = ?, ended_at = ?, last_fault = ?, revision = revision + 1
          WHERE operation_id = ? AND state = 'running' AND revision = ?",
         &[
             text(operation.step.as_str()),
@@ -196,6 +205,7 @@ fn write_keep(tx: &impl Sql, saving: &Saving<'_>) -> Result<i64, BookFault> {
             super::rows::at(operation.begun_at),
             maybe_at(due_at),
             maybe_at(ended_at),
+            last_fault,
             text(saving.operation_id),
             saving.revision.into(),
         ],
@@ -248,19 +258,58 @@ fn write_instance(
     Ok(())
 }
 
-fn progress(
-    tx: &impl Sql,
-    operation_id: &str,
-) -> Result<Option<(Step, State, Timestamp)>, DbFault> {
+struct Progress {
+    step: Step,
+    state: State,
+    begun_at: Timestamp,
+    target: Option<String>,
+    /// The release that the instance should have now.
+    current: Option<String>,
+}
+
+impl Progress {
+    /// Whether it goes on to a release that the instance does not have. Putting the one before back
+    /// does not.
+    fn still_installs(&self) -> bool {
+        let is_going_back = matches!(self.step, Step::PutBack | Step::LookAgain);
+        !is_going_back && self.target != self.current
+    }
+}
+
+fn check_not_withdrawn(tx: &impl Sql, target: Option<&str>) -> Result<(), BookFault> {
+    let Some(target) = target else {
+        return Ok(());
+    };
+    let channel = tx.rows(
+        "SELECT channel FROM releases WHERE release = ?",
+        &[text(target)],
+        |row| super::rows::channel(row, "channel"),
+    )?;
+    if first(channel) == Some(Channel::Withdrawn) {
+        return Err(Refusal::Withdrawn.into());
+    }
+    Ok(())
+}
+
+fn progress(tx: &impl Sql, operation_id: &str) -> Result<Option<Progress>, DbFault> {
     let found = tx.rows(
-        "SELECT step, state, begun_at FROM operations WHERE operation_id = ?",
+        "SELECT o.step AS step, o.state AS state, o.begun_at AS begun_at, o.release AS release,
+                i.release AS instance_release
+         FROM operations o JOIN instances i ON i.instance_id = o.instance_id
+         WHERE o.operation_id = ?",
         &[text(operation_id)],
         |row| {
             let step_word = row.text("step")?;
             let step = Step::read(&step_word).ok_or(DbFault::Corrupt { column: "step" })?;
             let state_word = row.text("state")?;
             let state = State::read(&state_word).ok_or(DbFault::Corrupt { column: "state" })?;
-            Ok((step, state, time(row, "begun_at")?))
+            Ok(Progress {
+                step,
+                state,
+                begun_at: time(row, "begun_at")?,
+                target: row.maybe_text("release")?,
+                current: row.maybe_text("instance_release")?,
+            })
         },
     )?;
     Ok(first(found))

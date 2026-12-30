@@ -103,6 +103,7 @@ impl<D: Database> Book<D> {
             note(tx, asked_by, action, Some(release.as_str()), now)?;
             if to == Channel::Withdrawn {
                 end_on_withdraw(tx, release, asked_by, now)?;
+                fail_unput_operations(tx, release, now)?;
             }
             Ok(())
         })
@@ -164,5 +165,25 @@ fn end_on_withdraw(
     if ended > 0 {
         note(tx, asked_by, "rollout.end", Some(release.as_str()), now)?;
     }
+    Ok(())
+}
+
+/// Ends what would still install the release. From `put_script` on, the instance may run it already,
+/// so that goes on. Putting an instance's own release again goes on too.
+fn fail_unput_operations(
+    tx: &impl Sql,
+    release: &Release,
+    now: Timestamp,
+) -> Result<(), super::BookFault> {
+    tx.run(
+        "UPDATE operations SET state = 'failed', due_at = NULL, ended_at = ?,
+           revision = revision + 1
+         WHERE release = ? AND kind IN ('upgrade','roll_back')
+           AND state IN ('running','needs_person')
+           AND step = 'back_up'
+           AND release IS NOT (SELECT i.release FROM instances i
+                               WHERE i.instance_id = operations.instance_id)",
+        &[at(now), text(release.as_str())],
+    )?;
     Ok(())
 }

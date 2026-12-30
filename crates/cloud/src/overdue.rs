@@ -70,6 +70,15 @@ pub fn is_more_open(wanted: Door, current: Door) -> bool {
     openness(wanted) > openness(current)
 }
 
+/// The less open of two doors.
+pub fn less_open(one: Door, other: Door) -> Door {
+    if openness(one) <= openness(other) {
+        one
+    } else {
+        other
+    }
+}
+
 /// `due_on` is the day the oldest open invoice was to be paid. `notices` counts those that said the
 /// data will be deleted.
 pub fn standing(due_on: Option<Date>, today: Date, notices: u32) -> Standing {

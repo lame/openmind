@@ -87,17 +87,20 @@ fn may_roll_back(
     current: Option<&Release>,
     candidate: Option<&Candidate>,
 ) -> Result<(), Refusal> {
+    let Some(current) = current else {
+        return Err(Refusal::NotOlder);
+    };
+    if to > current {
+        return Err(Refusal::NotOlder);
+    }
+    if to == current {
+        return Ok(());
+    }
     let Some(candidate) = candidate else {
         return Err(Refusal::Withdrawn);
     };
     if candidate.channel == Channel::Withdrawn {
         return Err(Refusal::Withdrawn);
-    }
-    let Some(current) = current else {
-        return Err(Refusal::NotOlder);
-    };
-    if to >= current {
-        return Err(Refusal::NotOlder);
     }
     Ok(())
 }
@@ -164,8 +167,8 @@ pub(crate) fn insert_operation(tx: &impl Sql, new: &OperationWrite<'_>) -> Resul
     tx.run(
         "INSERT INTO operations
          (operation_id, instance_id, kind, release, step, state, looks, faults, revision,
-          asked_by, begun_at, due_at, ended_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
+          asked_by, begun_at, due_at, ended_at, last_fault)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)",
         &[
             text(new.operation_id),
             text(new.instance_id),
@@ -179,6 +182,10 @@ pub(crate) fn insert_operation(tx: &impl Sql, new: &OperationWrite<'_>) -> Resul
             at(new.operation.begun_at),
             super::rows::maybe_at(due_at),
             super::rows::maybe_at(ended_at),
+            new.operation
+                .last_fault
+                .as_deref()
+                .map_or(SqlValue::Null, text),
         ],
     )?;
     Ok(())
@@ -214,11 +221,28 @@ impl<D: Database> Book<D> {
                     now,
                 },
             )?;
-            if matches!(new.kind, Kind::Suspend | Kind::Resume | Kind::Delete) {
-                tx.run(
-                    "UPDATE instances SET door_by = 'operator' WHERE instance_id = ?",
-                    &[text(instance_id)],
-                )?;
+            match &new.kind {
+                Kind::Suspend => {
+                    tx.run(
+                        "UPDATE instances SET door_by = 'operator', door_asked = 'closed'
+                         WHERE instance_id = ?",
+                        &[text(instance_id)],
+                    )?;
+                }
+                Kind::Resume => {
+                    tx.run(
+                        "UPDATE instances SET door_by = 'operator', door_asked = 'open'
+                         WHERE instance_id = ?",
+                        &[text(instance_id)],
+                    )?;
+                }
+                Kind::Delete => {
+                    tx.run(
+                        "UPDATE instances SET door_by = 'operator' WHERE instance_id = ?",
+                        &[text(instance_id)],
+                    )?;
+                }
+                Kind::Create | Kind::Upgrade { .. } | Kind::RollBack { .. } => {}
             }
             note(tx, asked_by, &action, Some(&operation_id), now)?;
             Ok(operation_id)

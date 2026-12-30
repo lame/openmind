@@ -58,7 +58,7 @@ pub const STEPS: &[Migration] = &[
     },
 ];
 
-/// The only step is the first one, and nothing reads an older one.
+/// The oldest step a release may still read is the first one. There are two steps today.
 pub const READABLE_FROM: i64 = 1;
 
 #[derive(Debug)]

@@ -58,7 +58,7 @@ impl Cloudflare<'_> {
         match self.call::<Value>(request, &self.account.token).await? {
             Reply::Ok { .. } => Ok(()),
             Reply::Conflict => self.find_bucket(bucket).await,
-            Reply::NotFound => Err(HostFault::No),
+            Reply::NotFound => Err(HostFault::NO),
         }
     }
 
@@ -66,7 +66,7 @@ impl Cloudflare<'_> {
         let request = Request::new(Method::Get, self.bucket_url(bucket));
         match self.call::<Value>(request, &self.account.token).await? {
             Reply::Ok { .. } => Ok(()),
-            Reply::NotFound | Reply::Conflict => Err(HostFault::No),
+            Reply::NotFound | Reply::Conflict => Err(HostFault::NO),
         }
     }
 
@@ -85,7 +85,7 @@ impl Cloudflare<'_> {
         let request = Self::json_request(Method::Put, url, &body)?;
         match self.call::<Value>(request, &self.account.token).await? {
             Reply::Ok { .. } => Ok(()),
-            Reply::NotFound | Reply::Conflict => Err(HostFault::No),
+            Reply::NotFound | Reply::Conflict => Err(HostFault::NO),
         }
     }
 
@@ -94,7 +94,7 @@ impl Cloudflare<'_> {
         let request = Request::new(Method::Delete, url);
         match self.call::<Value>(request, &self.account.token).await? {
             Reply::Ok { .. } | Reply::NotFound => Ok(()),
-            Reply::Conflict => Err(HostFault::No),
+            Reply::Conflict => Err(HostFault::NO),
         }
     }
 
@@ -121,7 +121,7 @@ impl Cloudflare<'_> {
                     return Ok(false);
                 }
             }
-            Reply::NotFound | Reply::Conflict => return Err(HostFault::No),
+            Reply::NotFound | Reply::Conflict => return Err(HostFault::NO),
         }
         let body = PrefixDelete {
             job_type: "prefixDelete",
@@ -131,7 +131,7 @@ impl Cloudflare<'_> {
         let request = Self::json_request(Method::Post, url, &body)?;
         match self.call::<Value>(request, &self.account.token).await {
             Ok(Reply::Ok { .. }) | Err(CallFault::Busy) => Ok(false),
-            Ok(Reply::NotFound | Reply::Conflict) => Err(HostFault::No),
+            Ok(Reply::NotFound | Reply::Conflict) => Err(HostFault::NO),
             Err(other) => Err(other.into()),
         }
     }

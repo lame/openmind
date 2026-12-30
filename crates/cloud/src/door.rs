@@ -13,6 +13,11 @@ const EXPORTS: &str = "/api/v1/exports";
 const ME: &str = "/api/v1/me";
 const COMPANY: &str = "/api/v1/company";
 const EVALUATE: &str = "/api/v1/flags/evaluate";
+const INSTANCE: &str = "/api/instance";
+const STOP_EMAILS: &str = "/api/v1/marketing-emails/stop";
+const PAUSE_EMAILS: &str = "/api/v1/marketing-emails/pause";
+const MEDIA_LIST: &str = "/api/v1/marketing/media";
+const MEDIA_FILE: &str = "/api/v1/marketing/media/file";
 pub(crate) const STOP_AT_ONCE: &str = "/u/";
 
 pub(crate) const COUNTS: [&str; 3] = [
@@ -59,7 +64,11 @@ fn is_unsafe(path: &str) -> bool {
 }
 
 fn read_only(method: &str, path: &str) -> bool {
-    is_read(method) || is_always_read_only(path) || is_client_action(path)
+    is_read(method) || is_always_read_only(path) || is_client_action(path) || is_leaving_email(path)
+}
+
+fn is_leaving_email(path: &str) -> bool {
+    path == STOP_EMAILS || path == PAUSE_EMAILS
 }
 
 fn is_read(method: &str) -> bool {
@@ -85,9 +94,17 @@ fn closed(method: &str, path: &str) -> bool {
         || path.starts_with(AUTH)
         || is_get(method, path, ME)
         || is_get(method, path, COMPANY)
+        || is_closed_read(method, path)
         || path == EXPORTS
         || path.starts_with(EXPORTS_FOLDER)
         || path.starts_with(STOP_AT_ONCE)
+        || is_leaving_email(path)
+}
+
+fn is_closed_read(method: &str, path: &str) -> bool {
+    is_get(method, path, INSTANCE)
+        || is_get(method, path, MEDIA_LIST)
+        || is_get(method, path, MEDIA_FILE)
 }
 
 fn is_web_file(method: &str, path: &str) -> bool {
@@ -106,14 +123,17 @@ fn is_get(method: &str, path: &str, wanted: &str) -> bool {
 mod tests {
     use openmind_app::action::{Command, Query};
     use openmind_app::checkout::news;
-    use openmind_app::company::GetCompany;
+    use openmind_app::company::{GetCompany, GetInstance};
     use openmind_app::flags::asking::EvaluateFlags;
     use openmind_app::flags::counting::COUNTS as APP_COUNTS;
-    use openmind_app::marketing::sending::STOP_AT_ONCE as APP_STOP;
+    use openmind_app::marketing::PAUSE_PAGE;
+    use openmind_app::marketing::media::{self, ListMedia};
+    use openmind_app::marketing::sending::{STOP_AT_ONCE as APP_STOP, STOP_PAGE};
     use openmind_app::me::GetMe;
     use openmind_contract::appointments::{BookAppointment, MoveAppointment};
     use openmind_contract::bookings::{BookSession, CancelBooking};
     use openmind_contract::company::ChangeCompany;
+    use openmind_contract::consents::{PauseWeMissYou, StopMarketing};
     use openmind_contract::courses::LeaveCourse;
     use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
     use openmind_contract::me::{SignOut, UpdateMe};
@@ -282,6 +302,11 @@ mod tests {
             ("/api/v1/sites/session/start", command::<StartSiteSignIn>()),
             (EVALUATE, query::<EvaluateFlags>()),
             ("/api/v1/public/snapshot", query::<GetSnapshot>()),
+            (STOP_EMAILS, command::<StopMarketing>()),
+            (PAUSE_EMAILS, command::<PauseWeMissYou>()),
+            (INSTANCE, query::<GetInstance>()),
+            (MEDIA_LIST, query::<ListMedia>()),
+            (MEDIA_FILE, media::ADDRESS),
         ];
         for (wanted, path) in cases {
             assert_eq!(wanted, path);
@@ -305,5 +330,37 @@ mod tests {
             command::<EndStandingTime>(),
         ];
         assert_eq!(CLIENT_PATHS, expected);
+    }
+    #[test]
+    fn the_stop_page_paths_work_through_both_doors() {
+        for page in [STOP_PAGE, PAUSE_PAGE] {
+            let path = format!("{page}made-up-token");
+            check(&[
+                (Door::ReadOnly, "GET", &path, true),
+                (Door::Closed, "GET", &path, true),
+            ]);
+        }
+        let cases = [
+            (Door::ReadOnly, "POST", STOP_EMAILS, true),
+            (Door::Closed, "POST", STOP_EMAILS, true),
+            (Door::ReadOnly, "POST", PAUSE_EMAILS, true),
+            (Door::Closed, "POST", PAUSE_EMAILS, true),
+            (Door::ReadOnly, "GET", INSTANCE, true),
+            (Door::Closed, "GET", INSTANCE, true),
+            (Door::ReadOnly, "GET", ME, true),
+            (Door::Closed, "GET", ME, true),
+        ];
+        check(&cases);
+    }
+
+    #[test]
+    fn the_closed_door_lets_exports_read_their_pictures_and_videos() {
+        check(&[
+            (Door::Closed, "GET", MEDIA_LIST, true),
+            (Door::Closed, "GET", MEDIA_FILE, true),
+            (Door::Closed, "POST", MEDIA_FILE, false),
+            (Door::ReadOnly, "GET", MEDIA_LIST, true),
+            (Door::ReadOnly, "GET", MEDIA_FILE, true),
+        ]);
     }
 }

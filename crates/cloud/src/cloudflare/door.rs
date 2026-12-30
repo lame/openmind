@@ -69,7 +69,7 @@ fn new_door_key(entropy: &dyn Entropy) -> String {
 }
 
 fn upkeep_url(instance: &Instance, path: &str) -> Hosted<Url> {
-    let base = Url::parse(&format!("https://{}", instance.hostname)).ok_or(HostFault::No)?;
+    let base = Url::parse(&format!("https://{}", instance.hostname)).ok_or(HostFault::NO)?;
     Ok(base.step("api").step("upkeep").step(path))
 }
 
@@ -110,7 +110,7 @@ impl Cloudflare<'_> {
         let request = Request::new(Method::Put, self.door_object_url(instance, hash));
         match self.call::<Value>(request, &self.account.token).await? {
             Reply::Ok { .. } => Ok(()),
-            Reply::NotFound | Reply::Conflict => Err(HostFault::No),
+            Reply::NotFound | Reply::Conflict => Err(HostFault::NO),
         }
     }
 
