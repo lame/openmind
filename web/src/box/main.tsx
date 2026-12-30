@@ -5,6 +5,17 @@ import '../ui/tokens.css';
 import { BoxApp } from './app.tsx';
 import { openEar } from './page-around.ts';
 
+/** Only the public key of a try-out studio begins like this. */
+const TRY_OUT = 'pk_test_try_out_';
+const send = window.fetch.bind(window);
+const stripe = async (publicKey: string) =>
+  publicKey.startsWith(TRY_OUT)
+    ? import('./try-out.tsx').then(
+        ({ madeUpStripe }) => madeUpStripe(send, document),
+        () => null,
+      )
+    : boxStripe(publicKey);
+
 const hear = openEar(window);
 const place = document.getElementById('box');
 if (place === null) {
@@ -20,10 +31,10 @@ createRoot(place).render(
   <BoxApp
     window={window}
     hear={hear}
-    send={window.fetch.bind(window)}
+    send={send}
     ticket={ticket}
     language={language}
-    stripe={boxStripe}
+    stripe={stripe}
     // eslint-disable-next-line no-restricted-syntax -- the one place of the box where the time comes in
     now={() => new Date()}
   />,

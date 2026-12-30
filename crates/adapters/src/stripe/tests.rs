@@ -524,6 +524,32 @@ fn after_the_bank_has_checked_someone_we_confirm_once_more() {
     assert_eq!(scene.fake.paid(), 1);
 }
 
+/// A try-out studio keeps it, because the platform may start the studio anew at any time.
+#[test]
+fn what_it_knows_can_be_kept_as_text() {
+    let before = scene(&[]);
+    let paid = typed("ctoken_good", Some("cus_000"));
+    let seen = done(takes(&before, &paid));
+    let mut waiting = typed("ctoken_careful", None);
+    waiting.0.payment = Id::example(2);
+    let waits = done(takes(&before, &waiting));
+
+    let after = scene(&[]);
+    assert!(!after.fake.recall("{}"));
+    assert!(after.fake.recall(&before.fake.known().unwrap()));
+    assert_eq!(after.fake.known(), before.fake.known());
+    assert_eq!((after.fake.paid(), after.fake.cards()), (1, 1));
+    // The same request again gets the same answer, and is not paid twice.
+    assert_eq!(done(takes(&after, &paid)).payment, seen.payment);
+    assert_eq!(after.fake.paid(), 1);
+    after.fake.bank_checks(waits.payment.as_str(), true);
+    let now = after.clock.now();
+    let again = after
+        .stripe
+        .confirm_again(&waiting.0.payment, &waits.payment, now);
+    assert_eq!(done(block_on(again)).shown, Shown::Succeeded);
+}
+
 #[test]
 fn a_saved_card_or_one_to_keep_does_not_slip_in() {
     for token in ["ctoken_saved", "ctoken_keep"] {

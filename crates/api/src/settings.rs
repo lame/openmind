@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::made_up_cards::MadeUpCards;
 use async_trait::async_trait;
 use openmind_adapters::client::Outside;
 use openmind_adapters::linked::AllApps;
@@ -130,8 +131,11 @@ pub fn outside_sign_in(env: &Env) -> OpenIdConnect {
     OpenIdConnect::new(outside(env))
 }
 
-pub fn card_accounts(env: &Env) -> StripeAccounts {
-    StripeAccounts::new(outside(env))
+/// With the made-up cards of a try-out studio, if it is one.
+pub fn card_accounts(env: &Env, made_up: Option<Rc<MadeUpCards>>) -> StripeAccounts {
+    let outside = outside(env);
+    let http = made_up.map_or(outside.http, |cards| cards);
+    StripeAccounts::new(Outside { http, ..outside })
 }
 
 pub fn websites(env: &Env) -> CalledWebsites {

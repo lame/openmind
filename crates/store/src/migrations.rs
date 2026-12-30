@@ -299,6 +299,10 @@ pub const ALL: &[Migration] = &[
         name: "webhook_targets",
         sql: include_str!("../migrations/0132_webhook_targets.sql"),
     },
+    Migration {
+        name: "try_out_cards",
+        sql: include_str!("../migrations/0133_try_out_cards.sql"),
+    },
 ];
 
 const STEPS_TABLE: &str = "

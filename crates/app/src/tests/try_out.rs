@@ -100,14 +100,21 @@ fn it_shows_the_same_as_the_real_studio_under_the_same_ids() {
     let copy = Studio::empty();
     let now = office.now;
     assert_eq!(settle(&copy.store, true, now), Ok(()));
-    assert_eq!(fill(&copy.store, &from, &copy.ids, now), Ok(()));
-
     let ask = Ask {
         now,
         ..copy.ask(&Actor::Visitor)
     };
+    assert_eq!(fill(&copy.store, &from, &ask), Ok(()));
+
     let shown: Snapshot = read(answer::<GetSnapshot>(&copy.store, &ask, NOTHING));
+    // The real one has no account for cards. A try-out has a made-up one.
+    let mut private_sessions = from.facts.private_sessions.clone();
+    for option in &mut private_sessions.items {
+        assert!(!option.takes_cards);
+        option.takes_cards = true;
+    }
     let same = SiteFacts {
+        private_sessions,
         company: shown.facts.company.clone(),
         products: shown.facts.products.clone(),
         ..from.facts
@@ -126,7 +133,13 @@ fn only_an_empty_try_out_can_be_filled() {
     let from = told(&private);
     let now = private.desk.classes.office.now;
     let real = Studio::empty();
-    let fills = |studio: &Studio| fill(&studio.store, &from, &studio.ids, now);
+    let fills = |studio: &Studio| {
+        let ask = Ask {
+            now,
+            ..studio.ask(&Actor::Visitor)
+        };
+        fill(&studio.store, &from, &ask)
+    };
     assert_eq!(fills(&real), Err(NotFilled::NotEmpty));
     let copy = Studio::empty();
     assert_eq!(settle(&copy.store, true, now), Ok(()));

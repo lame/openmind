@@ -7,6 +7,7 @@ import { useLanguage, useMessages } from '../i18n/context.ts';
 import { useAgainAt, useAgainWhile } from '../parts/again-while.ts';
 import { Form, TextField } from '../parts/form.tsx';
 import { OrderLines } from '../parts/order-lines.tsx';
+import { TryOut } from '../parts/try-out.tsx';
 import type { BoxForm, BoxStripe } from '../platform/box-form.ts';
 import { Alert, Button, Note, Row } from '../ui/page.tsx';
 import type { Drawn } from './look.ts';
@@ -185,6 +186,7 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
   useAgainAt(shown.ends_at, around.time, again);
   return (
     <>
+      {shown.is_try_out && <TryOut />}
       <h1>{shown.studio}</h1>
       <p>{texts.boxFor(buyer.name, buyer.email)}</p>
       <OrderLines order={order} />

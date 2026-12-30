@@ -16,12 +16,14 @@ use openmind_ports::repos::sites::SiteRow;
 use openmind_ports::repos::try_out::TryOutMail;
 use openmind_ports::repos::{Ending, Store};
 
-/// Where its mail can be read.
 /// Only a try-out studio has what is in here.
 pub const FOLDER: &str = "/api/try-out/";
+/// Where its mail can be read.
 pub const MAIL: &str = "/api/try-out/mail";
 /// Fills an empty one with the snapshot of a real studio.
 pub const FILL: &str = "/api/try-out/fill";
+/// What someone answers their made-up bank.
+pub const BANK: &str = "/api/try-out/bank";
 /// The word in `features` of the instance.
 pub const FEATURE: &str = "try_out";
 /// Nobody has an address there.

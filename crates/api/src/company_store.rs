@@ -50,6 +50,7 @@ use worker::{
 
 use crate::caller::{self, Brought, read};
 use crate::files;
+use crate::made_up_cards::MadeUpCards;
 use crate::public;
 use crate::trial_restore::TrialRoom;
 use crate::variables::{InUse, Loaded};
@@ -81,6 +82,8 @@ pub struct CompanyStore {
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
     accounts: StripeAccounts,
+    /// Only in a try-out studio.
+    made_up_cards: Option<Rc<MadeUpCards>>,
     websites: CalledWebsites,
     apps: AllApps,
     texting: TwilioAccounts,
@@ -108,6 +111,15 @@ impl DurableObject for CompanyStore {
             let fits = try_out::settle(&store, is_try_out, WorkerClock.now());
             fits.map(|()| store).map_err(|fault| fault.to_string())
         });
+        let cards = store.and_then(|store| {
+            let cards = is_try_out.then(|| MadeUpCards::of(&state)).transpose();
+            let cards = cards.map_err(|fault| format!("made-up cards: {fault}"))?;
+            Ok((store, cards.map(Rc::new)))
+        });
+        let (store, made_up_cards) = match cards {
+            Ok((store, cards)) => (Ok(store), cards),
+            Err(fault) => (Err(fault), None),
+        };
         let newest = store.as_ref().ok().map(|store| live::newest(store));
         let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
@@ -119,7 +131,8 @@ impl DurableObject for CompanyStore {
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(&env),
             programs: settings::programs(&env),
-            accounts: settings::card_accounts(&env),
+            accounts: settings::card_accounts(&env, made_up_cards.clone()),
+            made_up_cards,
             websites: settings::websites(&env),
             apps: settings::apps(&env),
             texting: settings::text_accounts(&env),
@@ -144,11 +157,6 @@ impl DurableObject for CompanyStore {
         }
         if request.path() == box_page::PAGE {
             return routes::box_rules(store);
-        }
-        if request.path().starts_with(try_out::FOLDER) {
-            let answered = routes::of_try_out(self.is_try_out.then_some(store), request).await;
-            self.tell(store);
-            return answered;
         }
         if let Some(page) = request.headers().get("Origin")?.filter(|_| self.is_try_out)
             && let Err(fault) = try_out::let_in(store, &page, &IDS, WorkerClock.now())
@@ -250,6 +258,13 @@ impl CompanyStore {
         request: Request,
     ) -> Result<Response> {
         let path = request.path();
+        if path.starts_with(try_out::FOLDER) {
+            let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
+            let cards = self.made_up_cards.as_deref();
+            let answered = routes::of_try_out(store, cards, &ask, request).await;
+            self.tell(store);
+            return answered;
+        }
         if let Some(secret) = path.strip_prefix(PULLED_AT) {
             return self.pull(store, with, (secret, &request.method()));
         }

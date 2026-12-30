@@ -862,6 +862,7 @@ dependencies = [
  "openmind-app",
  "openmind-contract",
  "openmind-core",
+ "openmind-made-up",
  "openmind-platform",
  "openmind-ports",
  "openmind-store",
@@ -947,6 +948,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "openmind-made-up"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "openmind-core",
+ "openmind-ports",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "openmind-open-backup"
 version = "0.1.0"
 dependencies = [
@@ -1001,6 +1013,7 @@ dependencies = [
  "jiff",
  "md-5",
  "openmind-core",
+ "openmind-made-up",
  "openmind-ports",
  "rusqlite",
  "serde_json",

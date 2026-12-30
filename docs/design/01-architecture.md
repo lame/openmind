@@ -62,6 +62,7 @@ crates/
   sites/      Turns page blocks into HTML. Pure.
   api/        The instance Worker: routes, MCP, the Durable Object, the one composition root.
   cloud/      The managed service's Workers: front door, control plane, relay, payment relay.
+  made-up/    A made-up Stripe, for the tests and for a try-out studio.
   testkit/    Fakes for every port, builders with made-up data, the contract test suites.
 web/          TypeScript app, shared by browser and phones (section 7).
 packages/     Published to npm: sdk (typed client without a look), edge (for sites with a server).

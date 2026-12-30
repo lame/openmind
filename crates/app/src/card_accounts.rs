@@ -231,6 +231,34 @@ fn with_keys(
     })
 }
 
+/// The account of a try-out studio, at the made-up provider. Its payment box knows the public key.
+pub(crate) fn made_up(
+    merchant: &Id<Merchant>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let secret = Secret::new("rk_test_try_out_studio".to_owned());
+    let keys = AccountKeys::read(&secret, "pk_test_try_out_studio");
+    let keys = keys.map_err(|_| DbFault::Corrupt {
+        column: "public_key",
+    })?;
+    let id = ask.new_id()?;
+    let access = AccountAccess {
+        key: keys.secret,
+        news_secret: None,
+    };
+    let row = AccountRow {
+        sealed: Some(seal(&id, &access, &ask.secrets.root, ask.random())?),
+        id,
+        merchant: merchant.clone(),
+        public: keys.public,
+        // It sends no news. We look by ourselves, as we do when news get lost.
+        state: AccountState::Working,
+    };
+    repos.connections().keep_card_account(&row, ask.now)?;
+    balance::begin(&row.id, None, repos, ask)
+}
+
 fn ask_for_news(row: &AccountRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     let id = ask.new_id()?;
     let effect = NewEffect {

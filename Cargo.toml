@@ -18,6 +18,7 @@ openmind-adapters = { path = "crates/adapters" }
 openmind-app = { path = "crates/app" }
 openmind-contract = { path = "crates/contract" }
 openmind-core = { path = "crates/core" }
+openmind-made-up = { path = "crates/made-up" }
 openmind-platform = { path = "crates/platform" }
 openmind-ports = { path = "crates/ports" }
 openmind-store = { path = "crates/store" }

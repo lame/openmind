@@ -10385,6 +10385,8 @@ export interface components {
             readonly ends_at?: string | null;
             /** @description The buyer keeps a card here, and can pay with it after a code by email. */
             readonly has_saved_card: boolean;
+            /** @description Nothing here is real, also not the cards. */
+            readonly is_try_out: boolean;
             /**
              * @description The card is kept, and memberships are charged to it from now on. Then the email address has
              *     to be typed.

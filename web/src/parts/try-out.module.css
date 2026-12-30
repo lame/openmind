@@ -1,0 +1,12 @@
+.label {
+  margin: 0;
+  padding: 0.5rem var(--gap);
+  border-bottom: 1px solid var(--warn);
+  background: var(--warn-paper);
+}
+
+.label strong {
+  margin-inline-end: 0.5rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}

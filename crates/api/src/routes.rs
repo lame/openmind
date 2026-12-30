@@ -1,6 +1,7 @@
 //! From a request to an action of `openmind-app`, and back.
 
 use crate::caller::cookie;
+use crate::made_up_cards::MadeUpCards;
 use openmind_adapters::resend;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
@@ -18,10 +19,11 @@ use openmind_app::texts::mine::hear_answer;
 use openmind_app::try_out;
 use openmind_app::try_out::fill::{NotFilled, fill};
 use openmind_contract::problem::{Param, Problem, ProblemCode};
+use openmind_contract::try_out::BankAnswer;
 use openmind_core::access::Actor;
 use openmind_core::variable::Variable;
-use openmind_platform::ambient::{IDS, WorkerClock};
-use openmind_ports::ambient::{Clock as _, IdSource};
+use openmind_platform::ambient::IDS;
+use openmind_ports::ambient::IdSource;
 use openmind_ports::messages::SignedNews;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::Store;
@@ -405,14 +407,35 @@ fn json(status: u16, body: String) -> Result<Response> {
 }
 
 /// What only a try-out studio has. For a real one `store` is `None`.
-pub async fn of_try_out<S: Store>(store: Option<&S>, request: Request) -> Result<Response> {
-    let path = request.path();
-    match store {
-        Some(store) if path == try_out::MAIL => try_out_mail(store, &request),
-        Some(store) if path == try_out::FILL && request.method() == Method::Post => {
-            fill_try_out(store, request).await
-        }
+pub async fn of_try_out(
+    store: &impl Store,
+    cards: Option<&MadeUpCards>,
+    ask: &Ask<'_>,
+    request: Request,
+) -> Result<Response> {
+    // Only a try-out studio has them.
+    let Some(cards) = cards else {
+        return problem(ProblemCode::NotFound);
+    };
+    match (request.method(), request.path().as_str()) {
+        (Method::Get, try_out::MAIL) => try_out_mail(store, &request),
+        (Method::Post, try_out::FILL) => fill_try_out(store, ask, request).await,
+        (Method::Post, try_out::BANK) => answer_bank(cards, request).await,
         _ => problem(ProblemCode::NotFound),
+    }
+}
+
+/// What the person tells the made-up bank.
+async fn answer_bank(cards: &MadeUpCards, mut request: Request) -> Result<Response> {
+    let Ok(BankAnswer { secret, good }) = serde_json::from_str(&request.text().await?) else {
+        return problem(ProblemCode::UnreadableRequest);
+    };
+    match cards.bank_checks(&secret, good) {
+        Ok(()) => json(200, "{}".to_owned()),
+        Err(fault) => {
+            worker::console_error!("the bank of a try-out: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
     }
 }
 
@@ -438,11 +461,11 @@ fn try_out_mail(store: &impl Store, request: &Request) -> Result<Response> {
 }
 
 /// Copies what anyone can read at a real studio into an empty try-out studio.
-async fn fill_try_out(store: &impl Store, mut request: Request) -> Result<Response> {
+async fn fill_try_out(store: &impl Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
     let Ok(from) = serde_json::from_str(&request.text().await?) else {
         return problem(ProblemCode::UnreadableRequest);
     };
-    match fill(store, &from, &IDS, WorkerClock.now()) {
+    match fill(store, &from, ask) {
         Ok(()) => json(200, "{}".to_owned()),
         Err(NotFilled::NotEmpty) => problem(ProblemCode::AlreadySetUp),
         Err(NotFilled::Unreadable) => problem(ProblemCode::UnreadableRequest),

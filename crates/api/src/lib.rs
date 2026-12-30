@@ -3,6 +3,7 @@
 mod caller;
 mod company_store;
 mod files;
+mod made_up_cards;
 mod public;
 mod routes;
 mod settings;

@@ -29,6 +29,10 @@ export const general = both(
       closeAnyway: 'Close without saving',
       show: 'Show what I typed',
     },
+    tryOut: {
+      name: 'Try-out',
+      nothingReal: 'Nothing here is real: no money is taken, and no email is sent.',
+    },
   },
   {
     loading: 'Un momento…',
@@ -57,6 +61,10 @@ export const general = both(
       keepOn: 'Seguir escribiendo',
       closeAnyway: 'Cerrar sin guardar',
       show: 'Mostrar lo que escribí',
+    },
+    tryOut: {
+      name: 'Prueba',
+      nothingReal: 'Aquí nada es real: no se cobra dinero y no se envía ningún correo.',
     },
   },
 );

@@ -2195,6 +2195,12 @@ CREATE TABLE try_out_mails (
 ) STRICT;
 CREATE INDEX try_out_mails_of ON try_out_mails(to_email, mail_no);
 
+-- What the made-up provider of cards of a try-out studio knows: its payments and its cards.
+CREATE TABLE try_out_cards (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  known_json TEXT NOT NULL
+) STRICT;
+
 -- Of a website's own server. Each says by itself which site it is for and when it ends, so the key is
 -- not kept. It opens nothing: it lets limits count the visitors behind that server.
 CREATE TABLE site_keys (
@@ -2262,13 +2268,6 @@ CREATE TABLE site_challenges (
 ) STRICT;
 CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
 CREATE INDEX site_challenges_order ON site_challenges (order_id) WHERE order_id IS NOT NULL;
-
--- One row, written when the instance is made, only in a try-out studio (section 19). The program
--- does not start if this and its settings differ.
-CREATE TABLE try_out (
-  one INTEGER PRIMARY KEY CHECK (one = 1),
-  made_at INTEGER NOT NULL
-) STRICT;
 
 -- An order of a site that is paid in the payment box, and what credit pays of it. The rest is for a card.
 CREATE TABLE box_orders (

@@ -1,4 +1,5 @@
-//! A made-up Stripe that keeps its payments in memory, and that can lose requests and answers.
+//! A made-up Stripe that keeps its payments in memory, and that can lose requests and answers. What it
+//! knows can be read as text and given back to it.
 //!
 //! It does what Stripe's API description says: the same key gives the same answer, also when that
 //! was a failure; a declined card leaves the payment open; what is paid cannot be cancelled. A request that it cannot read, it refuses.
@@ -14,10 +15,19 @@ use openmind_core::secret::Secret;
 use openmind_core::signed::sign_hex;
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::{Answer, Http, Limits, Method, NoAnswer, Request};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::ambient::SetClock;
-use crate::http::{Reply, answer};
+/// What comes back, if anything does.
+pub type Reply = Result<Answer, NoAnswer>;
+
+fn answer(status: u16, body: String) -> Answer {
+    Answer {
+        status,
+        headers: Vec::new(),
+        body: body.into_bytes(),
+    }
+}
 
 /// What goes wrong with one request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,7 +50,7 @@ pub const EMPTY_CARD: &str = "pm_empty";
 pub const STOLEN_CARD: &str = "pm_stolen";
 pub const CAREFUL_BANK: &str = "pm_careful";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Status {
     NeedsCard,
     NeedsBank,
@@ -61,7 +71,7 @@ impl Status {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct Sale {
     id: String,
     amount: i64,
@@ -161,33 +171,35 @@ impl Sale {
 }
 
 /// A line of the balance.
-#[derive(Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct Line {
     id: String,
     created: i64,
     shown: Value,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct Card {
     id: String,
+    last4: String,
     customer: Option<String>,
 }
 
 impl Card {
     fn shown(&self) -> Value {
-        let card = json!({ "brand": "visa", "last4": "4242", "exp_month": 12, "exp_year": 2030 });
+        let card =
+            json!({ "brand": "visa", "last4": self.last4, "exp_month": 12, "exp_year": 2030 });
         json!({ "id": self.id, "type": "card", "customer": self.customer, "card": card })
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 struct GivenBack {
     id: String,
     amount: i64,
     payment: String,
     ours: Option<String>,
-    status: &'static str,
+    status: String,
 }
 
 impl GivenBack {
@@ -221,19 +233,19 @@ fn missing() -> Refusal {
     refusal(404, "resource_missing")
 }
 
-fn reply(outcome: Outcome) -> Reply {
+fn reply(outcome: Outcome) -> Answer {
     match outcome {
-        Ok(body) => answer(200, &body.to_string()),
-        Err(Refusal(status, error)) => answer(status, &json!({ "error": error }).to_string()),
+        Ok(body) => answer(200, body.to_string()),
+        Err(Refusal(status, error)) => answer(status, json!({ "error": error }).to_string()),
     }
 }
 
 /// The names and values of a form, or of the question in an address.
-#[derive(Default)]
-pub(crate) struct Fields(BTreeMap<String, String>);
+#[derive(Debug, Default)]
+pub struct Fields(BTreeMap<String, String>);
 
 impl Fields {
-    pub(crate) fn read(text: &str) -> Option<Self> {
+    pub fn read(text: &str) -> Option<Self> {
         let pairs = text.split('&').filter(|pair| !pair.is_empty());
         let read = |pair: &str| {
             let (name, value) = pair.split_once('=')?;
@@ -242,7 +254,7 @@ impl Fields {
         pairs.map(read).collect::<Option<_>>().map(Self)
     }
 
-    pub(crate) fn get(&self, name: &str) -> Option<String> {
+    pub fn get(&self, name: &str) -> Option<String> {
         self.0.get(name).cloned()
     }
 
@@ -334,9 +346,8 @@ impl std::fmt::Debug for Meanwhile {
     }
 }
 
-#[derive(Debug)]
 pub struct FakeStripe {
-    clock: Rc<SetClock>,
+    clock: Rc<dyn Clock>,
     mishaps: RefCell<VecDeque<Mishap>>,
     sales: RefCell<Vec<Sale>>,
     refunds: RefCell<Vec<GivenBack>>,
@@ -344,7 +355,7 @@ pub struct FakeStripe {
     customers: RefCell<Vec<String>>,
     cards: RefCell<Vec<Card>>,
     readers: RefCell<Vec<Reader>>,
-    answers: RefCell<BTreeMap<String, Answer>>,
+    answers: RefCell<Vec<(String, Answer)>>,
     /// What the key has no right to.
     closed: RefCell<Vec<String>>,
     webhooks: RefCell<Vec<String>>,
@@ -355,9 +366,83 @@ pub struct FakeStripe {
     no_refunds: Cell<bool>,
 }
 
+impl std::fmt::Debug for FakeStripe {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FakeStripe").finish_non_exhaustive()
+    }
+}
+
+/// What it knows, as text. The readers on a counter are left out.
+#[derive(Default, Serialize, Deserialize)]
+struct Known {
+    sales: Vec<Sale>,
+    refunds: Vec<GivenBack>,
+    lines: Vec<Line>,
+    customers: Vec<String>,
+    cards: Vec<Card>,
+    webhooks: Vec<String>,
+    /// The key, the status and the body.
+    answers: Vec<(String, u16, String)>,
+}
+
+/// So many of its last answers are kept as text. A request is sent again soon or not at all.
+const ANSWERS: usize = 100;
+
 impl FakeStripe {
+    /// `None` if it can't be written, which does not happen.
+    pub fn known(&self) -> Option<String> {
+        let answers = self.answers.borrow();
+        let old = answers.len().saturating_sub(ANSWERS);
+        let answers = answers.iter().skip(old).map(|(key, answer)| {
+            let body = String::from_utf8_lossy(&answer.body).into_owned();
+            (key.clone(), answer.status, body)
+        });
+        let known = Known {
+            sales: self.sales.borrow().clone(),
+            refunds: self.refunds.borrow().clone(),
+            lines: self.lines.borrow().clone(),
+            customers: self.customers.borrow().clone(),
+            cards: self.cards.borrow().clone(),
+            webhooks: self.webhooks.borrow().clone(),
+            answers: answers.collect(),
+        };
+        serde_json::to_string(&known).ok()
+    }
+
+    /// Goes on from what [`FakeStripe::known`] gave. `false`: that is not what this is.
+    pub fn recall(&self, known: &str) -> bool {
+        let Ok(known) = serde_json::from_str::<Known>(known) else {
+            return false;
+        };
+        self.sales.replace(known.sales);
+        self.refunds.replace(known.refunds);
+        self.lines.replace(known.lines);
+        self.customers.replace(known.customers);
+        self.cards.replace(known.cards);
+        self.webhooks.replace(known.webhooks);
+        let answers = known
+            .answers
+            .into_iter()
+            .map(|(key, status, body)| (key, answer(status, body)));
+        self.answers.replace(answers.collect());
+        true
+    }
+
+    /// Someone who has kept two cards from the start: `cus_000` with `pm_000` and `pm_001`.
+    #[must_use]
+    pub fn with_someone(self) -> Self {
+        let customer = numbered("cus", 0);
+        self.customers.borrow_mut().push(customer.clone());
+        self.saves_card(&customer);
+        self.saves_card(&customer);
+        if let Some(card) = self.cards.borrow_mut().last_mut() {
+            "0005".clone_into(&mut card.last4);
+        }
+        self
+    }
+
     /// The first requests meet these mishaps, in order. The rest goes well.
-    pub fn new(clock: Rc<SetClock>, mishaps: impl IntoIterator<Item = Mishap>) -> Self {
+    pub fn new(clock: Rc<impl Clock + 'static>, mishaps: impl IntoIterator<Item = Mishap>) -> Self {
         Self {
             clock,
             mishaps: RefCell::new(mishaps.into_iter().collect()),
@@ -414,7 +499,7 @@ impl FakeStripe {
     pub fn settles(&self, status: &'static str) {
         let mut refunds = self.refunds.borrow_mut();
         for refund in refunds.iter_mut().filter(|one| one.status != "failed") {
-            refund.status = status;
+            status.clone_into(&mut refund.status);
             if status == "failed" {
                 self.moves("refund_failure", refund.amount, &[], &refund.shown());
             }
@@ -650,6 +735,7 @@ impl FakeStripe {
         let id = numbered("pm", cards.len());
         cards.push(Card {
             id: id.clone(),
+            last4: "4242".to_owned(),
             customer: Some(customer.to_owned()),
         });
         id
@@ -910,7 +996,7 @@ impl FakeStripe {
             amount,
             payment: payment.to_owned(),
             ours: None,
-            status: "succeeded",
+            status: "succeeded".to_owned(),
         };
         self.moves("refund", amount.saturating_neg(), &[], &refund.shown());
         self.refunds.borrow_mut().push(refund);
@@ -935,9 +1021,9 @@ impl FakeStripe {
             payment: form.need("payment_intent")?,
             ours: form.get("metadata[openmind_refund]"),
             status: if self.slow_refunds.get() {
-                "pending"
+                "pending".to_owned()
             } else {
-                "succeeded"
+                "succeeded".to_owned()
             },
         };
         let shown = refund.shown();
@@ -1099,43 +1185,52 @@ impl FakeStripe {
 
     /// Stripe keeps the first answer of a key, and gives it again whatever happened since. A key
     /// without the right to ask is turned away before that.
-    fn with_key(&self, request: &Request, mishap: Mishap) -> Reply {
+    fn with_key(&self, request: &Request, mishap: Mishap) -> Answer {
         let key = request
             .headers
             .iter()
             .find(|(name, _)| *name == "idempotency-key");
         let key = key.map(|(_, key)| key.reveal().to_owned());
-        let kept = key
-            .as_ref()
-            .and_then(|key| self.answers.borrow().get(key).cloned());
+        let kept = key.as_ref().and_then(|key| {
+            let answers = self.answers.borrow();
+            let mut same = answers.iter().filter(|(one, _)| one == key);
+            same.next().map(|(_, answer)| answer.clone())
+        });
         if let Some(kept) = kept {
-            return Ok(kept);
+            return kept;
         }
         let answered = if mishap == Mishap::Fail {
             reply(Err(refusal(500, "api_error")))
         } else {
             reply(self.carry_out(request))
         };
-        if let (Some(key), Ok(answer)) = (key, &answered)
-            && answer.status != 403
+        if let Some(key) = key
+            && answered.status != 403
         {
-            self.answers.borrow_mut().insert(key, answer.clone());
+            self.answers.borrow_mut().push((key, answered.clone()));
         }
         answered
+    }
+}
+
+impl FakeStripe {
+    /// Nothing here waits for anything, so nothing has to be awaited either.
+    pub fn hears(&self, request: &Request) -> Reply {
+        let mishap = self.mishaps.borrow_mut().pop_front();
+        match mishap.unwrap_or(Mishap::None) {
+            Mishap::LoseRequest => Err(NoAnswer::ConnectionLost),
+            Mishap::LoseAnswer => {
+                self.with_key(request, Mishap::LoseAnswer);
+                Err(NoAnswer::ConnectionLost)
+            }
+            mishap @ (Mishap::None | Mishap::Fail) => Ok(self.with_key(request, mishap)),
+        }
     }
 }
 
 #[async_trait(?Send)]
 impl Http for FakeStripe {
     async fn send(&self, request: &Request, _: Limits) -> Reply {
-        let mishap = self.mishaps.borrow_mut().pop_front();
-        match mishap.unwrap_or(Mishap::None) {
-            Mishap::LoseRequest => Err(NoAnswer::ConnectionLost),
-            Mishap::LoseAnswer => {
-                self.with_key(request, Mishap::LoseAnswer).ok();
-                Err(NoAnswer::ConnectionLost)
-            }
-            mishap @ (Mishap::None | Mishap::Fail) => self.with_key(request, mishap),
-        }
+        self.hears(request)
     }
 }

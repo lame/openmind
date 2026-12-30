@@ -7,6 +7,7 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
 import { can, canFor, useMe } from '../parts/me.ts';
+import { TryOut } from '../parts/try-out.tsx';
 import { Links } from '../ui/links.tsx';
 import { Guard } from '../ui/not-loaded.tsx';
 import { AroundPagesProvider } from '../ui/page.tsx';
@@ -165,6 +166,7 @@ export function Shell() {
             {instance !== undefined && (
               <>
                 <SkipMenu />
+                {instance.features.includes('try_out') && <TryOut />}
                 <Links
                   label={messages.menu}
                   folded={messages.menuButton}

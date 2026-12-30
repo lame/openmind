@@ -2816,6 +2816,10 @@
             "description": "The buyer keeps a card here, and can pay with it after a code by email.",
             "type": "boolean"
           },
+          "is_try_out": {
+            "description": "Nothing here is real, also not the cards.",
+            "type": "boolean"
+          },
           "keeps_card": {
             "description": "The card is kept, and memberships are charged to it from now on. Then the email address has\nto be typed.",
             "type": "boolean"
@@ -2861,6 +2865,7 @@
           "buyer",
           "keeps_card",
           "has_saved_card",
+          "is_try_out",
           "now"
         ],
         "type": "object"

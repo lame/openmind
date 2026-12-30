@@ -53,6 +53,7 @@ const shown: Schemas['BoxShown'] = {
   keeps_card: false,
   repeats: null,
   has_saved_card: false,
+  is_try_out: false,
   public_key: 'pk_test_1',
   now: { type: 'ready' },
   ends_at: null,
@@ -192,6 +193,17 @@ it('takes a card, and tells the page to look, never that it is paid', async () =
     { v: 1, type: 'look_now' },
   ]);
   expect(around.postMessage.mock.calls.every(([, origin]) => origin === WEBSITE)).toBe(true);
+});
+
+it('says in a try-out studio, and only there, that nothing is real', async () => {
+  open({ [SHOW]: [{ ...shown, is_try_out: true }] });
+  says(hello);
+  expect(await screen.findByText('Try-out')).toBeTruthy();
+  cleanup();
+  open({ [SHOW]: [shown] });
+  says(hello);
+  expect(await screen.findByText('Harbour Yoga')).toBeTruthy();
+  expect(screen.queryByText('Try-out')).toBeNull();
 });
 
 it('says each time that the bank said no', async () => {
