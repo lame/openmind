@@ -76,6 +76,8 @@ pub struct Page {
     pub origin: String,
     /// The website, if the studio wrote this address down.
     pub site: Option<SiteRow>,
+    /// Its own server asks, and showed the key it has for that.
+    pub is_server: bool,
     /// What the browser keeps for us there. It helps only to renew a sign-in and to end it.
     pub cookie: Option<Secret>,
 }
@@ -137,6 +139,11 @@ impl Ask<'_> {
             | Actor::Agent { person: id, .. }
             | Actor::OnSite { person: id, .. } => Ok(id),
         }
+    }
+
+    /// Whether the server of a website asks. What it gets stays there.
+    pub fn is_from_server(&self) -> bool {
+        self.page.is_some_and(|page| page.is_server)
     }
 
     /// Whether a website of the studio asks, or any other page.

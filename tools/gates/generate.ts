@@ -24,6 +24,17 @@ files.set(
   'packages/sdk/src/next/generated.ts',
   nextTable(readProblems(files.get('generated/problems.json') ?? '')),
 );
+const CASES = 'generated/flag-cases.json';
+const cases = files.get(CASES);
+if (cases === undefined) {
+  throw new Error('openmind-gen decided no flags');
+}
+// As TypeScript, so that its types are checked. Only a test reads it.
+files.delete(CASES);
+files.set(
+  'web/src/testing/flag-cases/generated.ts',
+  `// Made by \`npm run gen\`. Do not edit.\nimport type { Cases } from './cases.ts';\n\nexport const made: Cases = ${cases.trimEnd()};\n`,
+);
 
 files.set('packages/cli/src/generated.ts', problemTexts(description));
 

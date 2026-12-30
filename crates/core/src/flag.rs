@@ -16,12 +16,14 @@ mod decide;
 mod rollout;
 mod semver;
 mod step;
+mod travel;
 mod who;
 
 pub use check::{Others, check_segment, check_setting, check_variations};
 pub use decide::{Deciding, Decision, Known, Why};
 pub use rollout::Gradual;
 pub use step::{FlagStep, NoSuchRule, apply};
+pub use travel::{Travels, Whole};
 pub use who::{PERSON, Traits, VISITOR, Who};
 
 /// What the values of a flag are.

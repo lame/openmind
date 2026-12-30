@@ -497,7 +497,8 @@ fn who_asks(
 ) -> Result<std::result::Result<Caller, ProblemCode>> {
     // What anyone may see needs no key, and a wrong one does no harm there.
     let key = caller::site_key(request)?;
-    if let Some(key) = key.filter(|_| !request.path().starts_with(crate::PUBLIC)) {
+    let key = key.filter(|_| !request.path().starts_with(crate::PUBLIC));
+    if let Some(key) = &key {
         let page = request.headers().get("Origin")?;
         let asked = (key.as_str(), page.as_deref());
         match serves(store, asked, &secrets.root, now) {
@@ -516,6 +517,8 @@ fn who_asks(
             let from = on_site::FromPage {
                 origin: &page.origin,
                 token: page.token.as_deref(),
+                // A wrong one was refused above.
+                is_server: key.is_some(),
                 cookies: &page.cookies,
             };
             caller_from(store, from, &secrets.root, now)

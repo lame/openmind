@@ -189,6 +189,7 @@ use crate::flags::asking::{EvaluateFlags, TryFlags};
 use crate::flags::comparing::{GetFlagTestResults, ListFlagTests};
 use crate::flags::metrics::ListMetrics;
 use crate::flags::plans::ListFlagPlans;
+use crate::flags::rules::GetFlagRules;
 use crate::flags::segments::ListFlagSegments;
 use crate::flags::triggers::ListFlagTriggers;
 use crate::flags::using::GetFlagUse;
@@ -693,6 +694,7 @@ fn flags(visitor: &mut impl Visit) {
     visitor.query::<GetSegmentKeys>();
     visitor.command::<RemoveFlagSegment>();
     visitor.query::<EvaluateFlags>();
+    visitor.query::<GetFlagRules>();
     visitor.query::<ListFlagPlans>();
     visitor.command::<PlanFlagChange>();
     visitor.command::<ApproveFlagPlan>();

@@ -220,6 +220,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_segment_keys` | Reads | `CanSomewhere(MarketingEdit)` | ReadPeople | OwnPages |
 | `remove_flag_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
 | `evaluate_flags` | Reads | `Public` | ReadPublic | StudioSites |
+| `get_flag_rules` | Reads | `Public` | only a person | StudioSites |
 | `list_flag_plans` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `plan_flag_change` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
 | `approve_flag_plan` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |

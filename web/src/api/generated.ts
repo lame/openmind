@@ -2729,7 +2729,7 @@ export interface paths {
         };
         /**
          * What the flags give a visitor
-         * @description The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.
+         * @description The variation and value of each flag for one visitor. Only flags that web pages may ask for, or all to a website's server that sends its key. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.
          */
         readonly get: operations["evaluate_flags"];
         readonly put?: never;
@@ -2894,6 +2894,26 @@ export interface paths {
          * @description Writes down a change to who gets what, for a time or for as soon as it is approved. In the live environment nothing happens until someone who may approve it does. In the test environment it needs a time, and is made then. The steps are made on whatever the flag is set to at that moment, all or none. The step `replace` can't be planned.
          */
         readonly post: operations["plan_flag_change"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The rules of the flags, for a website's server
+         * @description Everything a website's own server needs to decide the flags itself, without a question for each visitor. It is answered only to a server that sends its key in `Openmind-Site-Key`. A flag that asks who signed in, who is named in a segment, or for a pattern or a time stands in `asks`: ask `evaluate_flags` for it. The rules never belong in a page. The kit for servers does all of this.
+         */
+        readonly get: operations["get_flag_rules"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7971,7 +7991,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Make a key for a website's server
-         * @description For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.
+         * @description For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.
          */
         readonly post: operations["create_site_key"];
         readonly delete?: never;
@@ -12471,6 +12491,24 @@ export interface components {
             /** @constant */
             readonly type: "otherwise";
         };
+        /** @description What the server of a website decides flags by. */
+        readonly FlagRules: {
+            /**
+             * @description The flags that only we can decide: ask `evaluate_flags` for these. One that is in neither
+             *     decides nothing.
+             */
+            readonly asks: readonly string[];
+            /** @description The key of the draws. With it one can tell what a visitor gets, so it stays on the server. */
+            readonly draw_key: string;
+            /** @description By the key of the flag. */
+            readonly flags: {
+                readonly [key: string]: components["schemas"]["RulesOfFlag"];
+            };
+            /** @description Those that these flags ask for. */
+            readonly segments: {
+                readonly [key: string]: components["schemas"]["Segment"];
+            };
+        };
         readonly Flags: {
             readonly items: readonly components["schemas"]["FlagInfo"][];
         };
@@ -16102,6 +16140,15 @@ export interface components {
             readonly waitlist_most: number;
             readonly without_pass: components["schemas"]["WithoutPass"];
         };
+        readonly RulesOfFlag: {
+            readonly setting: components["schemas"]["Setting"];
+            /** @description The tests that run. */
+            readonly tests: readonly components["schemas"]["TestAtRule"][];
+            /** @description The value of each variation. */
+            readonly values: {
+                readonly [key: string]: unknown;
+            };
+        };
         /** @description The next piece of work of an import. It is done in the background. */
         readonly RunImport: {
             readonly import_id: string;
@@ -16335,6 +16382,14 @@ export interface components {
         };
         /** @enum {string} */
         readonly SecondWay: "passkey" | "authenticator" | "recovery_code";
+        /** @description A group of visitors, to use in many flags. Its lists of keys are kept apart from it. */
+        readonly Segment: {
+            /**
+             * @description Whoever fits one of them is in it, unless a list says otherwise.
+             * @default []
+             */
+            readonly rules: readonly components["schemas"]["SegmentRule"][];
+        };
         readonly SegmentKey: {
             readonly is_in: boolean;
             readonly key: string;
@@ -17580,6 +17635,11 @@ export interface components {
         /** @description How money comes in. */
         readonly Tender: ("card" | "cash" | "check" | "gift_card" | "credit") | "bank" | "external";
         readonly Test: ("one_of" | "starts_with" | "ends_with" | "contains" | "less" | "at_most" | "greater" | "at_least" | "after" | "version_below" | "version_above") | "matches" | "before" | "version_is" | "in_segment";
+        readonly TestAtRule: {
+            readonly flag_test_id: string;
+            /** @description The rule whose split or gradual change it compares. `null` for that of everyone else. */
+            readonly rule?: string | null;
+        };
         readonly TestKey: {
             /** @description Shown only now. */
             readonly key: string;
@@ -23984,6 +24044,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["FlagChangePlanned"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_flag_rules: {
+        readonly parameters: {
+            readonly query?: {
+                readonly environment?: components["schemas"]["Environment"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagRules"];
                 };
             };
             /** @description A problem */

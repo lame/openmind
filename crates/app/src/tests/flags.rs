@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use jiff::ToSpan as _;
 use openmind_contract::flags::{
-    ChangeFlag, CreateFlag, FlagHistory, FlagInfo, FlagReason, FlagSegments, FlagState, FlagValues,
-    Flags, FlagsTried, GetFlagHistory, GetSegmentKeys, ListInSegment, RemoveFlagSegment,
-    SaveFlagSegment, SegmentKeys, SegmentPlace, SetFlag, SetFlagState,
+    ChangeFlag, CreateFlag, FlagHistory, FlagInfo, FlagReason, FlagRules, FlagSegments, FlagState,
+    FlagValues, Flags, FlagsTried, GetFlagHistory, GetSegmentKeys, ListInSegment,
+    RemoveFlagSegment, SaveFlagSegment, SegmentKeys, SegmentPlace, SetFlag, SetFlagState,
 };
 use openmind_contract::tags::{CreateTag, TagCreated, TagPerson};
 use openmind_core::flag::{Environment, FlagStep};
@@ -19,6 +19,7 @@ use super::*;
 use crate::action::Risk;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
+use crate::flags::rules::GetFlagRules;
 use crate::flags::segments::ListFlagSegments;
 
 /// Bo writes and Ana approves. Cy is a visitor, because Cy holds no role.
@@ -549,4 +550,50 @@ fn a_new_flag_must_make_sense() {
     let fields = wrong(site.0.act(ANA, &of_text)).into_iter();
     let fields: Vec<_> = fields.map(|(field, _)| field).collect();
     assert_eq!(fields, ["key", "variations"]);
+}
+
+#[test]
+fn a_websites_server_gets_the_rules_and_nobody_else_does() {
+    let site = with_footer();
+    let hidden = CreateFlag {
+        key: "new-prices".to_owned(),
+        for_sites: false,
+        ..CreateFlag::example()
+    };
+    assert!(site.0.act(ANA, &hidden).is_ok());
+    let on = json!([{ "type": "turn_on" }]);
+    let set = site.setting_of("new-prices", Environment::Live, &on);
+    assert!(site.0.act(ANA, &set).is_ok());
+    // Who works there is for us to say.
+    let of_staff = json!([{ "type": "turn_on" }, { "type": "add_rule", "rule": {
+        "id": "staff", "name": "Staff",
+        "all": [{ "kind": "person", "attribute": "is_staff", "is": "one_of", "values": [true] }],
+        "serve": { "type": "one", "variation": "on" } } }]);
+    site.set(&of_staff);
+
+    let query = GetFlagRules::example();
+    for person in [CY, ANA] {
+        let refused = sent(&query, |sent| site.0.ask::<GetFlagRules>(person, sent));
+        assert_eq!(refused.unwrap_err().problem.code, ProblemCode::NotAllowed);
+    }
+    let rules: FlagRules = read(sent(&query, |sent| {
+        site.0.ask_as_server::<GetFlagRules>(sent)
+    }));
+    let keys: Vec<_> = rules.flags.keys().map(String::as_str).collect();
+    assert_eq!(keys, ["new-prices"]);
+    // The footer needs the heading, which asks who signed in.
+    assert_eq!(rules.asks, ["new-footer", "new-heading"]);
+    let prices = rules.flags.get("new-prices").unwrap();
+    assert_eq!(prices.values.get("on"), Some(&json!(true)));
+
+    let query = EvaluateFlags {
+        flags: Some("new-prices".to_owned()),
+        ..EvaluateFlags::example()
+    };
+    let page: FlagValues = read(site.evaluate(CY, &query));
+    assert!(page.flags.is_empty());
+    let server: FlagValues = read(sent(&query, |sent| {
+        site.0.ask_as_server::<EvaluateFlags>(sent)
+    }));
+    assert!(server.flags.contains_key("new-prices"));
 }

@@ -49,6 +49,8 @@ const LONGEST_ADDRESS: usize = 2_000;
 pub struct FromPage<'a> {
     pub origin: &'a str,
     pub token: Option<&'a str>,
+    /// The key of the website's own server came along, and is good.
+    pub is_server: bool,
     /// Those that the browser keeps for websites here: the website's id, and what is kept.
     pub cookies: &'a [(String, String)],
 }
@@ -75,6 +77,7 @@ pub fn caller_from(
         };
         caller.page = Some(Page {
             origin: from.origin.to_owned(),
+            is_server: from.is_server,
             cookie: site.as_ref().and_then(kept),
             site,
         });

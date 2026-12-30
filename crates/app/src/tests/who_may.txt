@@ -766,6 +766,7 @@ agents: with ReadMoney
 people: nobody; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
+  get_flag_rules
   show_payment_box
   start_saved_card
   open_saved_cards

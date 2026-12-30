@@ -10102,6 +10102,43 @@
           }
         ]
       },
+      "FlagRules": {
+        "description": "What the server of a website decides flags by.",
+        "properties": {
+          "asks": {
+            "description": "The flags that only we can decide: ask `evaluate_flags` for these. One that is in neither\ndecides nothing.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "draw_key": {
+            "description": "The key of the draws. With it one can tell what a visitor gets, so it stays on the server.",
+            "type": "string"
+          },
+          "flags": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RulesOfFlag"
+            },
+            "description": "By the key of the flag.",
+            "type": "object"
+          },
+          "segments": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "description": "Those that these flags ask for.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "draw_key",
+          "flags",
+          "asks",
+          "segments"
+        ],
+        "type": "object"
+      },
       "FlagSegmentInfo": {
         "properties": {
           "description": {
@@ -23206,6 +23243,31 @@
         ],
         "type": "object"
       },
+      "RulesOfFlag": {
+        "properties": {
+          "setting": {
+            "$ref": "#/components/schemas/Setting"
+          },
+          "tests": {
+            "description": "The tests that run.",
+            "items": {
+              "$ref": "#/components/schemas/TestAtRule"
+            },
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": true,
+            "description": "The value of each variation.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "setting",
+          "values",
+          "tests"
+        ],
+        "type": "object"
+      },
       "RunImport": {
         "additionalProperties": false,
         "description": "The next piece of work of an import. It is done in the background.",
@@ -23938,6 +24000,21 @@
           "recovery_code"
         ],
         "type": "string"
+      },
+      "Segment": {
+        "additionalProperties": false,
+        "description": "A group of visitors, to use in many flags. Its lists of keys are kept apart from it.",
+        "properties": {
+          "rules": {
+            "default": [],
+            "description": "Whoever fits one of them is in it, unless a list says otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/SegmentRule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
       },
       "SegmentKey": {
         "properties": {
@@ -27882,6 +27959,25 @@
             "type": "string"
           }
         ]
+      },
+      "TestAtRule": {
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The rule whose split or gradual change it compares. `null` for that of everyone else.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "flag_test_id"
+        ],
+        "type": "object"
       },
       "TestKey": {
         "properties": {
@@ -37309,7 +37405,7 @@
     },
     "/api/v1/flags/evaluate": {
       "get": {
-        "description": "The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
+        "description": "The variation and value of each flag for one visitor. Only flags that web pages may ask for, or all to a website's server that sends its key. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
         "operationId": "evaluate_flags",
         "parameters": [
           {
@@ -37824,6 +37920,47 @@
         },
         "summary": "Plan a change to a flag",
         "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/rules": {
+      "get": {
+        "description": "Everything a website's own server needs to decide the flags itself, without a question for each visitor. It is answered only to a server that sends its key in `Openmind-Site-Key`. A flag that asks who signed in, who is named in a segment, or for a pattern or a time stands in `asks`: ask `evaluate_flags` for it. The rules never belong in a page. The kit for servers does all of this.",
+        "operationId": "get_flag_rules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Environment",
+              "default": "live"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagRules"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rules of the flags, for a website's server",
+        "x-studio-sites": true
       }
     },
     "/api/v1/flags/seen": {
@@ -51695,7 +51832,7 @@
     },
     "/api/v1/sites/keys/create": {
       "post": {
-        "description": "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
+        "description": "For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
         "operationId": "create_site_key",
         "parameters": [
           {

@@ -343,7 +343,7 @@ impl Command for CreateSiteKey {
         name: "create_site_key",
         path: "/api/v1/sites/keys/create",
         title: "Make a key for a website's server",
-        description: "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
+        description: "For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

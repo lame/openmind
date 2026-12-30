@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use openmind_core::flag::{
-    Environment, FlagStep, Purpose, SegmentRule, Setting, ValueKind, Variation,
+    Environment, FlagStep, Purpose, Segment, SegmentRule, Setting, ValueKind, Variation,
 };
 use openmind_core::id::{FlagPlan, FlagTest, FlagTrigger, Id, Person};
 use schemars::JsonSchema;
@@ -182,6 +182,36 @@ pub struct FlagValue {
     /// The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flag_test_id: Option<Id<FlagTest>>,
+}
+
+/// What the server of a website decides flags by.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FlagRules {
+    /// The key of the draws. With it one can tell what a visitor gets, so it stays on the server.
+    pub draw_key: Token,
+    /// By the key of the flag.
+    pub flags: BTreeMap<String, RulesOfFlag>,
+    /// The flags that only we can decide: ask `evaluate_flags` for these. One that is in neither
+    /// decides nothing.
+    pub asks: Vec<String>,
+    /// Those that these flags ask for.
+    pub segments: BTreeMap<String, Segment>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct RulesOfFlag {
+    pub setting: Setting,
+    /// The value of each variation.
+    pub values: BTreeMap<String, Value>,
+    /// The tests that run.
+    pub tests: Vec<TestAtRule>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TestAtRule {
+    pub flag_test_id: Id<FlagTest>,
+    /// The rule whose split or gradual change it compares. `null` for that of everyone else.
+    pub rule: Option<String>,
 }
 
 /// What the flags would give someone, and why.

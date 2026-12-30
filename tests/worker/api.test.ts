@@ -223,6 +223,7 @@ it("runs every action's example on the platform's database", async () => {
     'pause_experiment failed: NotFound',
     'decide_experiment failed: NotFound',
     'cancel_experiment failed: NotFound',
+    'get_flag_rules failed: NotAllowed',
     'approve_flag_plan failed: NotFound',
     'cancel_flag_plan failed: NotFound',
     'get_flag_test_results failed: NotFound',

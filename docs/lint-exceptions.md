@@ -18,6 +18,7 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `packages/sdk/src/calls.ts` | `@typescript-eslint/consistent-type-assertions` | The same in the kit for websites |
 | `web/src/api/client.ts` | `@typescript-eslint/consistent-type-assertions` | The one place where an answer of the server gets its type |
 | `web/src/box/main.tsx` | `no-restricted-syntax` | The payment box is a small page of its own, without `browser.ts`. The time comes in here |
+| `web/src/elements/flags-server-v1.ts` | `no-restricted-syntax` | A website's own server has no page whose clock could be used. The time comes in here |
 | `web/src/i18n/messages.ts` | `@typescript-eslint/only-throw-error` | This is how React is told to wait for texts that are not there yet |
 | `web/src/i18n/messages.ts` | `@typescript-eslint/consistent-type-assertions` | Each text is looked up when it is read, and the parts have all of them |
 | `web/src/platform/browser.ts` | `no-restricted-syntax` | The one place where the time of the device comes in |

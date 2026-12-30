@@ -54,6 +54,8 @@ pub enum Purpose {
     ExperimentDraw,
     /// Which variation of a flag someone gets.
     FlagDraw,
+    /// Who was counted in a test of a flag, without naming them.
+    FlagUnit,
     /// Where a client lives.
     HomeAddress,
     /// What a client answered in a form.
@@ -101,6 +103,7 @@ impl Purpose {
             Self::Backup => "backup",
             Self::ExperimentDraw => "experiment draw",
             Self::FlagDraw => "flag draw",
+            Self::FlagUnit => "flag unit",
             Self::HomeAddress => "home address",
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",
@@ -159,6 +162,14 @@ impl RootKey {
         let mut mac = Hmac::<Sha256>::new((&*self.key(purpose)).into());
         mac.update(text.as_bytes());
         mac.finalize().into_bytes().into()
+    }
+
+    /// The key behind the draws of flags, for the studio's own server that decides them itself. With
+    /// it one can tell what a visitor gets, and nothing else.
+    pub fn draw_key(&self) -> Secret {
+        // As long as in `mark`.
+        let key: Zeroizing<[u8; 64]> = self.key(Purpose::FlagDraw);
+        Secret::new(URL_SAFE_NO_PAD.encode(*key))
     }
 
     /// [`Self::mark`] as text, for a column.

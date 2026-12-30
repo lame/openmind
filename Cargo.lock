@@ -938,6 +938,7 @@ dependencies = [
 name = "openmind-gen"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "openmind-app",
  "openmind-contract",
  "openmind-core",

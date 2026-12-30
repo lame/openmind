@@ -1,0 +1,2384 @@
+{
+  "now": "2027-01-05T14:00:00Z",
+  "flags": {
+    "off": {
+      "is_on": false,
+      "off": "third",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      }
+    },
+    "split": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "split",
+        "by": {
+          "kind": "visitor"
+        },
+        "shares": [
+          {
+            "variation": "old",
+            "share_bps": 3333
+          },
+          {
+            "variation": "new",
+            "share_bps": 3333
+          },
+          {
+            "variation": "third",
+            "share_bps": 3334
+          }
+        ]
+      }
+    },
+    "split-again": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "split",
+        "by": {
+          "kind": "visitor"
+        },
+        "shares": [
+          {
+            "variation": "old",
+            "share_bps": 5000
+          },
+          {
+            "variation": "new",
+            "share_bps": 5000
+          },
+          {
+            "variation": "third",
+            "share_bps": 0
+          }
+        ]
+      },
+      "draw": 7
+    },
+    "split-city": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "split",
+        "by": {
+          "kind": "visitor",
+          "attribute": "/address/city"
+        },
+        "shares": [
+          {
+            "variation": "old",
+            "share_bps": 5000
+          },
+          {
+            "variation": "new",
+            "share_bps": 5000
+          },
+          {
+            "variation": "third",
+            "share_bps": 0
+          }
+        ]
+      }
+    },
+    "split-visits": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "split",
+        "by": {
+          "kind": "visitor",
+          "attribute": "visits"
+        },
+        "shares": [
+          {
+            "variation": "old",
+            "share_bps": 5000
+          },
+          {
+            "variation": "new",
+            "share_bps": 5000
+          },
+          {
+            "variation": "third",
+            "share_bps": 0
+          }
+        ]
+      }
+    },
+    "split-device": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "split",
+        "by": {
+          "kind": "device",
+          "attribute": null
+        },
+        "shares": [
+          {
+            "variation": "old",
+            "share_bps": 5000
+          },
+          {
+            "variation": "new",
+            "share_bps": 5000
+          },
+          {
+            "variation": "third",
+            "share_bps": 0
+          }
+        ]
+      }
+    },
+    "gradual": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "gradual",
+        "by": {
+          "kind": "visitor"
+        },
+        "from": "old",
+        "to": "new",
+        "starts_at": "2027-01-05T14:00:00Z",
+        "steps": [
+          {
+            "share_bps": 1000,
+            "minutes": 1440
+          },
+          {
+            "share_bps": 4000,
+            "minutes": 1440
+          },
+          {
+            "share_bps": 8000,
+            "minutes": 600
+          }
+        ],
+        "held_at": null
+      }
+    },
+    "gradual-held": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "gradual",
+        "by": {
+          "kind": "visitor"
+        },
+        "from": "old",
+        "to": "new",
+        "starts_at": "2027-01-05T14:00:00Z",
+        "steps": [
+          {
+            "share_bps": 1000,
+            "minutes": 1440
+          },
+          {
+            "share_bps": 4000,
+            "minutes": 1440
+          },
+          {
+            "share_bps": 8000,
+            "minutes": 600
+          }
+        ],
+        "held_at": "2027-01-05T20:00:00Z"
+      }
+    },
+    "gradual-fine": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "gradual",
+        "by": {
+          "kind": "visitor"
+        },
+        "from": "old",
+        "to": "new",
+        "starts_at": "2027-01-05T13:59:59.123456789Z",
+        "steps": [
+          {
+            "share_bps": 5000,
+            "minutes": 1800
+          }
+        ],
+        "held_at": null
+      }
+    },
+    "needs": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "split",
+          "variation": "new"
+        }
+      ]
+    },
+    "needs-off": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "off",
+          "variation": "third"
+        }
+      ]
+    },
+    "needs-gone": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "needs": [
+        {
+          "flag": "nowhere",
+          "variation": "new"
+        }
+      ]
+    },
+    "needs-itself": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "needs": [
+        {
+          "flag": "needs-itself",
+          "variation": "old"
+        }
+      ]
+    },
+    "chosen": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "chosen": [
+        {
+          "kind": "visitor",
+          "key": "v-1",
+          "variation": "third"
+        },
+        {
+          "kind": "visitor",
+          "key": "v-2",
+          "variation": "third",
+          "until": "2027-01-05T14:00:00Z"
+        },
+        {
+          "kind": "device",
+          "key": "d-1",
+          "variation": "new"
+        }
+      ]
+    },
+    "segment": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "seg",
+          "all": [
+            {
+              "is": "in_segment",
+              "values": ["miami", "part"]
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "not-segment": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "is": "in_segment",
+              "values": ["nested"],
+              "not": true
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "two-rules": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "first",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "one_of",
+              "values": ["ES"],
+              "not": false
+            },
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "greater",
+              "values": [3],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "third"
+          }
+        },
+        {
+          "id": "second",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "one_of",
+              "values": ["ES", "US"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "split",
+            "by": {
+              "kind": "visitor"
+            },
+            "shares": [
+              {
+                "variation": "old",
+                "share_bps": 2000
+              },
+              {
+                "variation": "new",
+                "share_bps": 8000
+              },
+              {
+                "variation": "third",
+                "share_bps": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "asks-00-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "one_of",
+              "values": ["US", 7],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-01-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "one_of",
+              "values": ["US"],
+              "not": true
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-02-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "one_of",
+              "values": [7.0, "7"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-03-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "anonymous",
+              "is": "one_of",
+              "values": [false],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-04-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "anonymous",
+              "is": "one_of",
+              "values": [true],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-05-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "member",
+              "is": "one_of",
+              "values": [true],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-06-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "tags",
+              "is": "one_of",
+              "values": ["vip"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-07-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "tags",
+              "is": "one_of",
+              "values": ["vip"],
+              "not": true
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-08-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "many",
+              "is": "one_of",
+              "values": ["last"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-09-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "/address/city",
+              "is": "one_of",
+              "values": ["Miami"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-10-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "/address/a~1b",
+              "is": "one_of",
+              "values": [1],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-11-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "/tags/1",
+              "is": "one_of",
+              "values": ["vip"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-12-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "/tags/01",
+              "is": "one_of",
+              "values": ["vip"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-13-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "/country",
+              "is": "one_of",
+              "values": ["US"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-14-starts-with": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "starts_with",
+              "values": ["U"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-15-ends-with": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "ends_with",
+              "values": ["S"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-16-contains": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "tags",
+              "is": "contains",
+              "values": ["natal"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-17-starts-with": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "starts_with",
+              "values": ["7"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-18-one-of": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "nothing",
+              "is": "one_of",
+              "values": ["x"],
+              "not": true
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-19-starts-with": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "key",
+              "is": "starts_with",
+              "values": ["v-1"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-20-less": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "less",
+              "values": [7.5],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-21-at-most": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "at_most",
+              "values": [7],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-22-greater": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "greater",
+              "values": [6],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-23-at-least": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "at_least",
+              "values": [7],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-24-less": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "less",
+              "values": ["9"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-25-version-below": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "app",
+              "is": "version_below",
+              "values": ["2.4"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-26-version-above": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "app",
+              "is": "version_above",
+              "values": ["2.3.9"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-27-version-is": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "app",
+              "is": "version_is",
+              "values": ["2.4.0-beta.1"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-28-version-is": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "app",
+              "is": "version_is",
+              "values": ["2.4"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-29-version-below": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "app",
+              "is": "version_below",
+              "values": ["2.4.0-beta.11"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-30-version-above": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "app",
+              "is": "version_above",
+              "values": ["2.4.0-beta"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-31-version-above": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r1",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "app",
+              "is": "version_above",
+              "values": ["1.0.0-18446744073709551616"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "gradual-whole-step": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "gradual",
+        "by": {
+          "kind": "visitor"
+        },
+        "from": "old",
+        "to": "new",
+        "starts_at": "2027-01-05T14:00:00Z",
+        "steps": [
+          {
+            "share_bps": 10000,
+            "minutes": 2400
+          }
+        ],
+        "held_at": null
+      }
+    },
+    "split-inside-key": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "split",
+        "by": {
+          "kind": "visitor",
+          "attribute": "/key"
+        },
+        "shares": [
+          {
+            "variation": "old",
+            "share_bps": 5000
+          },
+          {
+            "variation": "new",
+            "share_bps": 5000
+          }
+        ]
+      }
+    },
+    "split-large": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "split",
+        "by": {
+          "kind": "visitor",
+          "attribute": "large"
+        },
+        "shares": [
+          {
+            "variation": "old",
+            "share_bps": 5000
+          },
+          {
+            "variation": "new",
+            "share_bps": 5000
+          }
+        ]
+      }
+    },
+    "asks-inside-key": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "/key",
+              "is": "one_of",
+              "values": ["v-1", "v-9"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-not-anonymous": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "anonymous",
+              "is": "one_of",
+              "values": [true],
+              "not": true
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-not-visits": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "one_of",
+              "values": [7],
+              "not": true
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "asks-word-order": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "r",
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "word",
+              "is": "version_below",
+              "values": ["1.0.0-😀"],
+              "not": false
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "segment-itself": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "old"
+      },
+      "rules": [
+        {
+          "id": "loop",
+          "all": [
+            {
+              "is": "in_segment",
+              "values": ["itself", "around"],
+              "not": true
+            }
+          ],
+          "serve": {
+            "type": "one",
+            "variation": "new"
+          }
+        }
+      ]
+    },
+    "deep-00": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-01",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-01": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-02",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-02": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-03",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-03": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-04",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-04": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-05",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-05": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-06",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-06": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-07",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-07": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-08",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-08": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-09",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-09": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-10",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-10": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-11",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-11": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-12",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-12": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-13",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-13": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-14",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-14": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-15",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-15": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-16",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-16": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-17",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-17": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-18",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-18": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-19",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-19": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-20",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-20": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-21",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-21": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-22",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-22": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-23",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-23": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-24",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-24": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-25",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-25": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-26",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-26": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-27",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-27": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-28",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-28": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-29",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-29": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-30",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-30": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-31",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-31": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-32",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-32": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-33",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-33": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-34",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-34": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-35",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-35": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-36",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-36": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-37",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-37": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-38",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-38": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-39",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-39": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-40",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-40": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-41",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-41": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-42",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-42": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-43",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-43": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      },
+      "needs": [
+        {
+          "flag": "deep-44",
+          "variation": "new"
+        }
+      ]
+    },
+    "deep-44": {
+      "is_on": true,
+      "off": "old",
+      "otherwise": {
+        "type": "one",
+        "variation": "new"
+      }
+    }
+  },
+  "segments": {
+    "miami": {
+      "rules": [
+        {
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "/address/city",
+              "is": "one_of",
+              "values": ["Miami"],
+              "not": false
+            }
+          ]
+        }
+      ]
+    },
+    "part": {
+      "rules": [
+        {
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "one_of",
+              "values": ["ES"],
+              "not": false
+            }
+          ],
+          "share_bps": 5000
+        },
+        {
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "one_of",
+              "values": ["ES"],
+              "not": false
+            }
+          ],
+          "share_bps": 2000,
+          "by": {
+            "kind": "visitor",
+            "attribute": "visits"
+          }
+        }
+      ]
+    },
+    "nested": {
+      "rules": [
+        {
+          "all": [
+            {
+              "is": "in_segment",
+              "values": ["miami"]
+            },
+            {
+              "kind": "visitor",
+              "attribute": "visits",
+              "is": "at_least",
+              "values": [1],
+              "not": false
+            }
+          ]
+        }
+      ]
+    },
+    "itself": {
+      "rules": [
+        {
+          "all": [
+            {
+              "is": "in_segment",
+              "values": ["itself"]
+            }
+          ]
+        }
+      ]
+    },
+    "around": {
+      "rules": [
+        {
+          "all": [
+            {
+              "is": "in_segment",
+              "values": ["and-back"]
+            }
+          ]
+        }
+      ]
+    },
+    "and-back": {
+      "rules": [
+        {
+          "all": [
+            {
+              "is": "in_segment",
+              "values": ["around"]
+            }
+          ]
+        },
+        {
+          "all": [
+            {
+              "kind": "visitor",
+              "attribute": "country",
+              "is": "one_of",
+              "values": ["US"],
+              "not": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "known": [
+    {
+      "country": "US",
+      "visits": 7,
+      "app": "2.4.0-beta.1",
+      "tags": ["prenatal", "vip"],
+      "address": {
+        "city": "Miami",
+        "a/b": 1
+      },
+      "large": 9007199254740994,
+      "word": "1.0.0-"
+    },
+    {
+      "country": "ES",
+      "visits": 2,
+      "app": "2.4",
+      "anonymous": true,
+      "member": true,
+      "nothing": null,
+      "large": 18446744073709552000,
+      "word": "1.0.0-😁"
+    },
+    {
+      "country": "us",
+      "visits": "7",
+      "app": "2.4.0",
+      "tags": "vip",
+      "many": [
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "x",
+        "last"
+      ],
+      "large": -9223372036854775000,
+      "word": "1.0.0-😀a"
+    },
+    {
+      "country": "ES",
+      "visits": 7.5,
+      "app": "2.4.0-beta.2+build.9",
+      "tags": [],
+      "address": "Miami",
+      "large": 1.5,
+      "word": "1.0.0-z"
+    },
+    {
+      "app": "1.x",
+      "tags": [
+        null,
+        ["vip"],
+        {
+          "a": "vip"
+        }
+      ],
+      "member": "true",
+      "visits": -3,
+      "address": {
+        "city": "Miami"
+      }
+    },
+    {
+      "country": "",
+      "app": "10.0.0",
+      "visits": 0,
+      "many": ["last", "x", "x", "x"],
+      "address": {
+        "city": ["Miami"]
+      }
+    },
+    {
+      "app": "1.0.0-rc.1.x",
+      "country": "Ünited States",
+      "visits": 1000,
+      "anonymous": null
+    },
+    {
+      "app": "",
+      "country": "ES",
+      "visits": 4,
+      "large": 18446744073709550000
+    }
+  ],
+  "others": [
+    {},
+    {
+      "visitor": {
+        "country": "ES",
+        "visits": 9
+      }
+    },
+    {
+      "visitor": {
+        "key": "",
+        "country": "US"
+      },
+      "device": {
+        "key": "d-1"
+      }
+    },
+    {
+      "device": {
+        "key": "d-2"
+      }
+    },
+    {
+      "visitor": {
+        "key": "v-é😀"
+      }
+    },
+    {
+      "visitor": {
+        "key": "v-1"
+      },
+      "device": {
+        "key": "d-1"
+      }
+    }
+  ]
+}

@@ -464,6 +464,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("forget_deployment", ProblemCode::NotFound),
     // No key for tests was made.
     ("read_test_variables", ProblemCode::NotAllowed),
+    // Only a website's server gets them.
+    ("get_flag_rules", ProblemCode::NotAllowed),
     ("finish_second_step", ProblemCode::CodeOver),
     ("confirm_authenticator", ProblemCode::NotFound),
     ("renew_recovery_codes", ProblemCode::NotFound),
