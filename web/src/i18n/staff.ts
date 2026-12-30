@@ -3,6 +3,7 @@ import { backups } from './texts/backups.ts';
 import { board } from './texts/board.ts';
 import { books } from './texts/books.ts';
 import { month } from './texts/month.ts';
+import { accounts } from './texts/accounts.ts';
 import { clients } from './texts/clients.ts';
 import { connections } from './texts/connections.ts';
 import { desk } from './texts/desk.ts';
@@ -53,6 +54,7 @@ export const staff = (language: AppLanguage) => ({
   variablesPage: variables[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
+  accountsPage: accounts[language],
   notesPage: notes[language],
   historyPage: history[language],
   joiningPage: joining[language],

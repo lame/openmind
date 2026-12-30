@@ -3,6 +3,7 @@ import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { ActButton } from '../../parts/act.tsx';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
 import type { Me } from '../../parts/me.ts';
 import { GrantList } from '../../parts/grants.tsx';
@@ -14,6 +15,7 @@ import { Bills } from './bills.tsx';
 import { Friends } from './friends.tsx';
 import { Memberships, Passes } from './owned.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
+import { OwnEmails } from './emails.tsx';
 import { News } from './news.tsx';
 import { OwnTexts } from './texts.tsx';
 import { Passkeys } from './passkeys.tsx';
@@ -35,6 +37,7 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Friends />
             <Cards />
             <Name me={me} />
+            <OwnEmails />
             <News />
             <OwnTexts />
             <Password me={me} />
@@ -167,6 +170,11 @@ function Sessions() {
               ))}
             </List>
             {sites.length > 0 && <Websites sites={sites} />}
+            {items.length + sites.length > 1 && (
+              <ActButton path="/api/v1/auth/sessions/end-others" input={{}}>
+                {texts.endOthers}
+              </ActButton>
+            )}
           </>
         )}
       </Shown>

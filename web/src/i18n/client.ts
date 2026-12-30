@@ -12,6 +12,7 @@ import { programs } from './texts/programs.ts';
 import { referralsPage } from './texts/referrals.ts';
 import { schedule } from './texts/schedule.ts';
 import { letterPage } from './texts/letter.ts';
+import { openId } from './texts/openid.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
 import { websites } from './texts/websites.ts';
@@ -27,6 +28,7 @@ export const client = (language: AppLanguage) => ({
   accountPage: account[language],
   programsPage: programs[language],
   websitesPage: websites[language],
+  openIdPage: openId[language],
   bookingPage: booking[language],
   coursesPage: courses[language],
   schedulePage: schedule[language],

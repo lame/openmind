@@ -17,6 +17,7 @@ use openmind_app::flags::rules::GetFlagRules;
 use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
+use openmind_app::sign_in::openid::server;
 use openmind_app::variables::FOR_TEST;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
@@ -117,9 +118,16 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
 /// The rest is the web app, which the platform serves by itself.
 fn is_ours(path: &str) -> bool {
     [box_page::PAGE, "/mcp"].contains(&path)
-        || ["/api/", "/oauth/", FOLDER, PULLED_AT, news::FOLDER]
-            .iter()
-            .any(|start| path.starts_with(start))
+        || [
+            "/api/",
+            "/oauth/",
+            "/oidc/",
+            FOLDER,
+            PULLED_AT,
+            news::FOLDER,
+        ]
+        .iter()
+        .any(|start| path.starts_with(start))
 }
 
 /// What is stopped here, before the one object has any work: whoever guesses codes or floods the
@@ -130,7 +138,12 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
     if path == "/mcp" && request.method() == Method::Post && token.is_none() {
         return routes::sign_in_first(origin, false).map(Some);
     }
-    let refusal = if let Some(limit) = limit_for(&request.method(), &path) {
+    if path == server::USER_INFO && token.is_none() {
+        return routes::no_info(None).map(Some);
+    }
+    let refusal = if [server::TOKEN, server::REVOKE].contains(&path.as_str()) {
+        over_as_server(request, env).await?
+    } else if let Some(limit) = limit_for(&request.method(), &path) {
         over(request, env, limit).await?
     } else if let Some(token) = token {
         let is_within = within(env, "PROGRAM_LIMIT", token_hash(&token)).await?;
@@ -160,6 +173,34 @@ async fn over(request: &Request, env: &Env, limit: &str) -> Result<Option<Proble
             let network = request.headers().get("CF-Connecting-IP")?;
             within(env, limit, household_of(&network.unwrap_or_default())).await?
         }
+    };
+    Ok((!is_within).then_some(ProblemCode::TooManyRequests))
+}
+
+/// Many websites have their servers behind the same few addresses. So one that shows a key of ours is
+/// counted by that. Whoever opens the website's own address to come back to makes it ask us, so what
+/// is for it is large, and the website has to count those itself.
+async fn over_as_server(request: &Request, env: &Env) -> Result<Option<ProblemCode>> {
+    // A body that does not say how long it is could be of any length.
+    let form = if request.headers().has("Content-Length")? {
+        request.clone()?.text().await?
+    } else {
+        String::new()
+    };
+    let authorization = request.headers().get("Authorization")?;
+    let shown = server::shown_key(server::Sent {
+        authorization: authorization.as_deref(),
+        form: &form,
+    });
+    let known = shown.zip(settings::root(env));
+    let known = known.and_then(|(key, root)| read_site_key(&root, key.reveal(), WorkerClock.now()));
+    let is_within = if let Some(facts) = known {
+        // A name of its own, so that nobody who asks for codes on the website's page stops those
+        // who come back from ours.
+        within(env, "SERVER_LIMIT", format!("{} openid", facts.id)).await?
+    } else {
+        let network = request.headers().get("CF-Connecting-IP")?;
+        within(env, GUESSES, household_of(&network.unwrap_or_default())).await?
     };
     Ok((!is_within).then_some(ProblemCode::TooManyRequests))
 }

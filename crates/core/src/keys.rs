@@ -84,6 +84,8 @@ pub enum Purpose {
     IncomingTexts,
     /// Signs what we tell a server of the studio's.
     Webhook,
+    /// What the server of a website brings to get the next token of a visitor.
+    OpenIdRefresh,
 }
 
 impl Purpose {
@@ -124,6 +126,7 @@ impl Purpose {
             Self::SiteBuild => "site build",
             Self::IncomingTexts => "incoming texts",
             Self::Webhook => "webhook",
+            Self::OpenIdRefresh => "openid refresh",
         }
     }
 }

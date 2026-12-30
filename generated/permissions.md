@@ -28,6 +28,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `update_me` | Change | `SignedIn` | only a person | StudioSites |
 | `list_sessions` | Reads | `SignedIn` | only a person | OwnPages |
 | `end_session` | Access | `SignedIn` | only a person | OwnPages |
+| `sign_out_elsewhere` | Access | `SignedIn` | only a person | OwnPages |
+| `list_my_emails` | Reads | `SignedIn` | only a person | OwnPages |
+| `start_my_email` | ReachesPeople | `Fresh(SignedIn)` | only a person | OwnPages |
+| `finish_my_email` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `make_my_main_email` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `remove_my_email` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `remove_my_service` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
 | `sign_out` | Change | `SignedIn` | only a person | OwnPages |
 | `get_company` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `change_company` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
@@ -53,6 +60,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_site_facts` | Reads | `Public` | ReadPublic | StudioSites |
 | `get_snapshot` | Reads | `Public` | ReadPublic | StudioSites |
 | `get_site_sign_in_asked` | Reads | `Public` | only a person | OwnPages |
+| `get_openid_asked` | Reads | `Public` | only a person | OwnPages |
+| `allow_openid` | Access | `SignedIn` | only a person | OwnPages |
+| `get_openid_sign_out` | Reads | `Public` | only a person | OwnPages |
 | `allow_site_sign_in` | Access | `SignedIn` | only a person | OwnPages |
 | `end_my_site_session` | Access | `SignedIn` | only a person | OwnPages |
 | `create_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
@@ -155,6 +165,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_note` | Draft | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
 | `remove_note` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
 | `untag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `list_accounts` | Reads | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |
+| `get_account` | Reads | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |
+| `sign_out_person` | Access | `Fresh(CanSomewhere(PeopleEdit))` | only a person | OwnPages |
+| `block_sign_in` | Access | `Fresh(CanSomewhere(PeopleEdit))` | only a person | OwnPages |
+| `allow_sign_in` | Access | `Fresh(CanSomewhere(PeopleEdit))` | only a person | OwnPages |
+| `reset_second_factor` | Access | `Strong(CanSomewhere(PeopleEdit))` | only a person | OwnPages |
 | `marketing_calendar` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `list_networks` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `list_channels` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |

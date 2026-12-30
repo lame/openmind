@@ -2,6 +2,7 @@
 
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
+use openmind_ports::repos::accounts::AccountRepo;
 use openmind_ports::repos::agents::AgentRepo;
 use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::arrivals::ArrivalRepo;
@@ -48,6 +49,7 @@ use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
 use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::notes::NoteRepo;
+use openmind_ports::repos::openid::OpenIdRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
@@ -79,6 +81,7 @@ use openmind_ports::repos::variables::VariableRepo;
 use openmind_ports::repos::webhooks::WebhookRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
+mod accounts;
 mod agents;
 mod appointments;
 mod arrivals;
@@ -130,6 +133,7 @@ mod media;
 mod memberships;
 mod news;
 mod notes;
+mod openid;
 mod orders;
 mod outside;
 mod passes;
@@ -441,6 +445,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn site_sessions(&self) -> &dyn SiteSessionRepo {
+        self
+    }
+    fn openid(&self) -> &dyn OpenIdRepo {
+        self
+    }
+    fn accounts(&self) -> &dyn AccountRepo {
         self
     }
     fn directory(&self) -> &dyn DirectoryRepo {

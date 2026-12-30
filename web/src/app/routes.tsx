@@ -19,9 +19,12 @@ import { readPayPlace } from '../features/staff-pay/place.ts';
 import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
+import type { AccountsShown } from '../features/accounts/accounts-page.tsx';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import type { Asked as AskedForSite } from '../features/for-site/for-site-page.tsx';
+import type { Asked as AskedOpenId } from '../features/openid/openid-page.tsx';
+import type { SignOutAsked } from '../features/openid/sign-out-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import type { BooksPlace } from '../features/books/books-page.tsx';
 import type { SalesPlace } from '../features/sales/sales-page.tsx';
@@ -53,11 +56,20 @@ const text = (value: unknown): string => (Array.isArray(value) ? one(value.at(-1
 const one = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
+/** What was said in the address, without what was left out. */
+const saidIn = (search: Record<string, unknown>, names: readonly string[]) =>
+  Object.fromEntries(
+    names.map((name) => [name, text(search[name])] as const).filter(([, value]) => value !== ''),
+  );
+
 /** How someone comes in without leaving the page. What waits for them is read again by itself. */
 const entry = {
   signIn: <SignIn onDone={() => undefined} />,
   name: <NameStep onDone={() => undefined} />,
 };
+
+/** For a page that has to know who signed in on it, and not in another tab. */
+const signInHere = (onDone: () => void) => <SignIn onDone={onDone} />;
 
 /** Which studio and week, for the calendar and the page for everyone. */
 const readPlace = (search: Record<string, unknown>): Place => {
@@ -416,14 +428,11 @@ const ASKED = [
 const consent = createRoute({
   getParentRoute: () => root,
   path: '/oauth/authorize',
-  validateSearch: (search): Asked => {
-    const said = ASKED.map((name) => [name, text(search[name])] as const);
-    return {
-      ...Object.fromEntries(said.filter(([, value]) => value !== '')),
-      client_id: text(search['client_id']),
-      redirect_uri: text(search['redirect_uri']),
-    };
-  },
+  validateSearch: (search): Asked => ({
+    ...saidIn(search, ASKED),
+    client_id: text(search['client_id']),
+    redirect_uri: text(search['redirect_uri']),
+  }),
   component: function ConsentRoute() {
     return <Consent asked={consent.useSearch()} {...entry} />;
   },
@@ -458,6 +467,67 @@ const forSite = createRoute({
   }),
   component: function ForSiteRoute() {
     return <ForSite asked={forSite.useSearch()} {...entry} />;
+  },
+});
+
+const OPEN_ID = [
+  'response_type',
+  'response_mode',
+  'scope',
+  'state',
+  'nonce',
+  'code_challenge',
+  'code_challenge_method',
+  'prompt',
+  'max_age',
+] as const;
+const OpenId = lazyRouteComponent(() => import('../features/openid/openid-page.tsx'), 'OpenIdPage');
+/** Where a website with its own server sends a person who signs in, by the standard. */
+const openId = createRoute({
+  getParentRoute: () => root,
+  path: '/oidc/authorize',
+  validateSearch: (search): AskedOpenId => ({
+    ...saidIn(search, OPEN_ID),
+    client_id: text(search['client_id']),
+    redirect_uri: text(search['redirect_uri']),
+  }),
+  component: function OpenIdRoute() {
+    return <OpenId asked={openId.useSearch()} signIn={signInHere} name={entry.name} />;
+  },
+});
+
+const LEAVES = ['client_id', 'id_token_hint', 'post_logout_redirect_uri', 'state'] as const;
+const OpenIdSignOut = lazyRouteComponent(
+  () => import('../features/openid/sign-out-page.tsx'),
+  'OpenIdSignOutPage',
+);
+/** And where it sends them after they signed out there. */
+const openIdSignOut = createRoute({
+  getParentRoute: () => root,
+  path: '/oidc/sign-out',
+  validateSearch: (search): SignOutAsked => saidIn(search, LEAVES),
+  component: function OpenIdSignOutRoute() {
+    return <OpenIdSignOut asked={openIdSignOut.useSearch()} />;
+  },
+});
+
+const Accounts = lazyRouteComponent(
+  () => import('../features/accounts/accounts-page.tsx'),
+  'AccountsPage',
+);
+const accounts = createRoute({
+  getParentRoute: () => root,
+  path: '/accounts',
+  validateSearch: (search): { show?: AccountsShown } =>
+    search['show'] === 'blocked' ? { show: 'blocked' } : {},
+  component: function AccountsRoute() {
+    const navigate = useNavigate();
+    return (
+      <Accounts
+        show={accounts.useSearch().show ?? 'recent'}
+        onShow={(show) => void navigate({ to: '/accounts', search: { show } })}
+      />
+    );
   },
 });
 
@@ -1054,6 +1124,9 @@ const routeTree = root.addChildren([
   consent,
   programCode,
   forSite,
+  openId,
+  openIdSignOut,
+  accounts,
   settings.addChildren(settingsParts),
   connectionReturn,
   board,

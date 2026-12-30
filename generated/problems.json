@@ -79,6 +79,12 @@
       "status": 403
     },
     {
+      "code": "sign_in_blocked",
+      "means": "The studio keeps this person out. Only the studio can let them in again.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
       "code": "needs_person",
       "means": "An agent asked for something only a person may do.",
       "next": "give_up",
@@ -141,6 +147,18 @@
     {
       "code": "already_there",
       "means": "It has to be removed first.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "too_many_addresses",
+      "means": "Nobody needs more email addresses than they have now. One can go first.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "address_taken",
+      "means": "It signs in someone else here. That may be a second record of the same person, and the studio\ncan join the two.",
       "next": "ask_again",
       "status": 409
     },

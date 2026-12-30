@@ -116,11 +116,13 @@ fn an_address_that_could_be_anyones_or_is_taken_is_refused() {
     let many: Vec<_> = (0..11).map(|n| format!("https://a{n}.example")).collect();
     let many: Vec<_> = many.iter().map(String::as_str).collect();
     assert_eq!(refused(&site(&many)), field("origins", FieldCode::TooLong));
-    let odd = CreateSite {
-        returns: vec!["javascript:alert(1)".to_owned()],
-        ..site(&[])
-    };
-    assert_eq!(refused(&odd), field("returns", FieldCode::WrongForm));
+    for address in ["javascript:alert(1)", "https://www.example.com/#/back"] {
+        let odd = CreateSite {
+            returns: vec![address.to_owned()],
+            ..site(&[])
+        };
+        assert_eq!(refused(&odd), field("returns", FieldCode::WrongForm));
+    }
     let unknown_buyers = CreateSite {
         allows: SiteAllows {
             sign_in: false,

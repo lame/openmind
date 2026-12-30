@@ -23,14 +23,16 @@ use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use crate::action::{Ask, AtBox, Page, SessionChange, Stop};
 use crate::agents;
 
+pub mod addresses;
 pub mod authenticator;
 pub(crate) mod email;
 pub mod on_site;
+pub mod openid;
 mod outside;
 mod passkey;
 mod password;
 mod providers;
-mod recovery;
+pub(crate) mod recovery;
 pub mod second_step;
 mod set_up;
 
@@ -69,12 +71,21 @@ fn add_person(
     Ok(id)
 }
 
+/// Whether someone still comes here, and nobody keeps them out.
+fn may_sign_in(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    Ok(repos.people().is_active(person)? && repos.accounts().block(person)?.is_none())
+}
+
 fn start_session(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     person: Id<Person>,
     (client, proof): (Client, Proof),
 ) -> Result<SignedIn, Stop> {
+    // Said only after a right proof, so no stranger learns it.
+    if !may_sign_in(&person, repos)? {
+        return Err(Stop::RefusedAndNoted(ProblemCode::SignInBlocked.into()));
+    }
     let secret = token(ask.random());
     let session: Id<AuthSession> = ask.new_id()?;
     repos.sign_in().add_session(
@@ -159,9 +170,13 @@ fn first_step_done(
     }
 }
 
-/// Ends all sign-ins of the person but this one, also where they still listen for changes, and on
+/// Ends all sign-ins of the person but the one that asks, also where they still listen for changes, and on
 /// the studio's websites.
-fn end_others(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+pub(crate) fn end_all(
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     repos
         .site_sessions()
         .end_site_sessions_of(person, ask.now)?;
@@ -177,7 +192,7 @@ fn end_others(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(
 }
 
 /// Writes down that the ways to sign in changed, and tells the person by email.
-fn ways_changed(
+pub(crate) fn ways_changed(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     person: &Id<Person>,

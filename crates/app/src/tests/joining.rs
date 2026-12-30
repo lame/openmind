@@ -277,3 +277,32 @@ fn records_that_look_alike_are_listed_until_someone_says_they_are_not() {
     assert!(join(&desk, CY).is_ok());
     assert_eq!(list(), []);
 }
+
+const BLOCKED: &str = "
+INSERT INTO sign_in_blocks (person_id, reason, blocked_by, blocked_at) VALUES
+  ('per_00000000060000000000000000', 'Asked for it', 'per_00000000030000000000000000', 0);";
+
+/// Bo works here, and would be kept out by it. Eve would be, and is meant to.
+#[test]
+fn whoever_is_kept_out_stays_out_and_takes_no_colleague_along() {
+    let desk = Desk::open();
+    desk.classes.office.studio.script(BLOCKED);
+    let into_staff = JoinRecords {
+        keep_id: id(BO),
+        other_id: id(FLO),
+    };
+    let refused = desk.act(ANA, &into_staff);
+    assert_eq!(code(refused), Some(ProblemCode::CannotJoin));
+    let asked = format!(
+        "keep_id={}&other_id={}",
+        id::<Person>(BO),
+        id::<Person>(FLO)
+    );
+    let office = &desk.classes.office;
+    let shown: RecordsCompared = read(office.ask::<CompareRecords>(ANA, pairs(&asked)));
+    assert_eq!(shown.obstacles, [Obstacle::KeptOut]);
+    assert_eq!(code(join(&desk, CY)), None);
+    let kept_out = "SELECT count(*) AS n FROM sign_in_blocks
+        WHERE person_id = 'per_00000000050000000000000000'";
+    assert_eq!(office.studio.count(kept_out), 1);
+}

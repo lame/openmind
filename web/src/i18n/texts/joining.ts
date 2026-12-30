@@ -17,6 +17,8 @@ const english: Obstacles = {
   same_session: 'Both have a place in the same class or session. Cancel one of the two first.',
   same_course: 'Both are in the same course. Take one of the two out first.',
   same_request: 'Both wait for an answer to the same request. Answer one of the two first.',
+  kept_out:
+    'One of them is kept out, and the other works here. Let the one in again first, or keep them apart.',
 };
 const spanish: Obstacles = {
   works_here:
@@ -32,6 +34,8 @@ const spanish: Obstacles = {
   same_session: 'Las dos tienen lugar en la misma clase o sesión. Cancela una primero.',
   same_course: 'Las dos están en el mismo curso. Saca una primero.',
   same_request: 'Las dos esperan respuesta a la misma solicitud. Responde una primero.',
+  kept_out:
+    'Una de las dos no puede entrar, y la otra trabaja aquí. Primero déjala entrar de nuevo, o no las unas.',
 };
 
 export const joining = both(

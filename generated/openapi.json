@@ -113,6 +113,138 @@
         ],
         "type": "object"
       },
+      "Account": {
+        "description": "How one person signs in.",
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "emails": {
+            "description": "The addresses that are proven to be theirs. A code goes to any of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "may_change": {
+            "description": "Whether the person who asks may change something here. For someone who works here, that is\nonly for who gives them their role, and nobody else is told the rest: it is all empty then.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "second_ways": {
+            "description": "What they would have to show as well.",
+            "items": {
+              "$ref": "#/components/schemas/SecondWay"
+            },
+            "type": "array"
+          },
+          "services": {
+            "description": "Other services that open this account.",
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/Sessions"
+          }
+        },
+        "required": [
+          "person_id",
+          "emails",
+          "has_password",
+          "second_ways",
+          "services",
+          "sessions",
+          "may_change"
+        ],
+        "type": "object"
+      },
+      "AccountBlock": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "description": "The colleague who decided it.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "AccountLine": {
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "description": "`None`: never yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "signed_in": {
+            "description": "Signed in now, here or on a website of the studio.",
+            "type": "boolean"
+          },
+          "works_here": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "works_here",
+          "signed_in",
+          "blocked"
+        ],
+        "type": "object"
+      },
       "AccountState": {
         "oneOf": [
           {
@@ -131,6 +263,53 @@
           {
             "const": "needs_sign_in",
             "description": "Stripe refuses the key. Until there is a new one, nobody pays by card.",
+            "type": "string"
+          }
+        ]
+      },
+      "Accounts": {
+        "properties": {
+          "accounts": {
+            "description": "People with an address that is proven to be theirs.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "blocked": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccountLine"
+            },
+            "type": "array"
+          },
+          "signed_in": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "accounts",
+          "signed_in",
+          "blocked"
+        ],
+        "type": "object"
+      },
+      "AccountsShown": {
+        "oneOf": [
+          {
+            "const": "recent",
+            "description": "Whoever came last stands first.",
+            "type": "string"
+          },
+          {
+            "const": "blocked",
+            "description": "Whom staff keep out.",
             "type": "string"
           }
         ]
@@ -628,6 +807,32 @@
           "asked",
           "scopes",
           "days"
+        ],
+        "type": "object"
+      },
+      "AllowOpenId": {
+        "additionalProperties": false,
+        "description": "The person's yes.",
+        "properties": {
+          "asked": {
+            "$ref": "#/components/schemas/GetOpenIdAsked"
+          }
+        },
+        "required": [
+          "asked"
+        ],
+        "type": "object"
+      },
+      "AllowSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
         ],
         "type": "object"
       },
@@ -2594,6 +2799,27 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "BlockSignIn": {
+        "additionalProperties": false,
+        "description": "Keeps someone out until a colleague lets them in again.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "description": "For colleagues. The person is not told it.",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "reason"
         ],
         "type": "object"
       },
@@ -10554,6 +10780,23 @@
         ],
         "type": "object"
       },
+      "FinishMyEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "code"
+        ],
+        "type": "object"
+      },
       "FinishOutsideSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -12705,6 +12948,85 @@
             ]
           },
           "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client_id",
+          "redirect_uri"
+        ],
+        "type": "object"
+      },
+      "GetOpenIdAsked": {
+        "additionalProperties": false,
+        "description": "What the website put into the address of our page, by the names of the standard.",
+        "properties": {
+          "client_id": {
+            "description": "The id of the website.",
+            "type": "string"
+          },
+          "code_challenge": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code_challenge_method": {
+            "description": "`S256`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_age": {
+            "description": "In seconds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nonce": {
+            "description": "Given back in the ID token.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "redirect_uri": {
+            "description": "Exactly one of the addresses to go back to that the studio wrote down.",
+            "type": "string"
+          },
+          "response_mode": {
+            "description": "`query`, or nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_type": {
+            "description": "`code`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "Given back as it is.",
             "type": [
               "string",
               "null"
@@ -15197,6 +15519,20 @@
         ],
         "type": "object"
       },
+      "MakeMyMainEmail": {
+        "additionalProperties": false,
+        "description": "What the studio sends goes there from now on.",
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_point_id"
+        ],
+        "type": "object"
+      },
       "MakeTestKey": {
         "additionalProperties": false,
         "type": "object"
@@ -16586,6 +16922,29 @@
         ],
         "type": "object"
       },
+      "MyEmails": {
+        "description": "The email addresses of the person who asks.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array"
+          },
+          "services": {
+            "description": "Other services that sign them in too, whatever address stands there.",
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "services"
+        ],
+        "type": "object"
+      },
       "MyForms": {
         "properties": {
           "signed": {
@@ -17396,6 +17755,11 @@
             "const": "same_request",
             "description": "Each waits for an answer to the same request.",
             "type": "string"
+          },
+          {
+            "const": "kept_out",
+            "description": "Staff keep one of them out, and the one that stays works here. Joined, a colleague would be\nkept out by it, or an owner, and by someone who may not do that.",
+            "type": "string"
           }
         ]
       },
@@ -17821,6 +18185,129 @@
           "until",
           "open"
         ],
+        "type": "object"
+      },
+      "OpenIdAllowed": {
+        "properties": {
+          "address": {
+            "description": "Where the browser goes now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "OpenIdAsked": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenIdQuestion"
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "ask",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "description": "There is nothing to ask the person. The browser goes back at once, and the address says why.",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "type": {
+                "const": "go_back",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "address"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "OpenIdQuestion": {
+        "properties": {
+          "host": {
+            "description": "Such as `www.example.com`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the studio calls the website.",
+            "type": "string"
+          },
+          "refuse": {
+            "description": "Where the browser goes if the person says no.",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OpenIdScope"
+            },
+            "type": "array"
+          },
+          "sign_in_again": {
+            "description": "The website wants to be sure who is there now, and the last sign-in is too long ago.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "host",
+          "scopes",
+          "sign_in_again",
+          "refuse"
+        ],
+        "type": "object"
+      },
+      "OpenIdScope": {
+        "description": "What a website may be told, and whether it may go on without the person.",
+        "oneOf": [
+          {
+            "enum": [
+              "openid",
+              "email",
+              "profile"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "offline_access",
+            "description": "A new token without asking, for as long as it is used.",
+            "type": "string"
+          }
+        ]
+      },
+      "OpenIdSignOut": {
+        "properties": {
+          "address": {
+            "description": "Where the browser goes afterwards. `None` if the website named no address, or one that the\nstudio did not write down.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "What the studio calls the website. `None` if we do not know which one it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "OpenRequest": {
@@ -22136,6 +22623,11 @@
             "type": "string"
           },
           {
+            "const": "sign_in_blocked",
+            "description": "The studio keeps this person out. Only the studio can let them in again.",
+            "type": "string"
+          },
+          {
             "const": "needs_person",
             "description": "An agent asked for something only a person may do.",
             "type": "string"
@@ -22188,6 +22680,16 @@
           {
             "const": "already_there",
             "description": "It has to be removed first.",
+            "type": "string"
+          },
+          {
+            "const": "too_many_addresses",
+            "description": "Nobody needs more email addresses than they have now. One can go first.",
+            "type": "string"
+          },
+          {
+            "const": "address_taken",
+            "description": "It signs in someone else here. That may be a second record of the same person, and the studio\ncan join the two.",
             "type": "string"
           },
           {
@@ -24135,6 +24637,20 @@
         ],
         "type": "object"
       },
+      "RemoveMyEmail": {
+        "additionalProperties": false,
+        "description": "It no longer signs the person in. The last one that does stays.",
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_point_id"
+        ],
+        "type": "object"
+      },
       "RemoveMyPlace": {
         "additionalProperties": false,
         "description": "Forgets the address for good.",
@@ -24146,6 +24662,19 @@
         },
         "required": [
           "client_place_id"
+        ],
+        "type": "object"
+      },
+      "RemoveMyService": {
+        "additionalProperties": false,
+        "description": "That service no longer signs the person in.",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        },
+        "required": [
+          "provider"
         ],
         "type": "object"
       },
@@ -24746,6 +25275,20 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "ResetSecondFactor": {
+        "additionalProperties": false,
+        "description": "For someone who lost their phone and their recovery codes. Be sure that it is them.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
         ],
         "type": "object"
       },
@@ -27903,6 +28446,25 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "SignOutElsewhere": {
+        "additionalProperties": false,
+        "description": "Signs the person who asks out everywhere but here.",
+        "type": "object"
+      },
+      "SignOutPerson": {
+        "additionalProperties": false,
+        "description": "Ends every sign-in of someone, here and on the studio's websites. They can sign in again.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
       "SignedForm": {
         "properties": {
           "counts": {
@@ -28955,6 +29517,26 @@
           "import_id",
           "name",
           "bytes"
+        ],
+        "type": "object"
+      },
+      "StartMyEmail": {
+        "additionalProperties": false,
+        "description": "Sends a code to an address that the person wants to add.",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "description": "Of the email with the code. Without one, that of the company.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email"
         ],
         "type": "object"
       },
@@ -32418,6 +33000,328 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/accounts": {
+      "get": {
+        "description": "The people who sign in, here or on the studio's websites: whoever came last first, or those whom staff keep out. Colleagues are only shown to who may change how they sign in. Also how many there are, with everyone.",
+        "operationId": "list_accounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "description": "50 if it is not said.",
+              "format": "uint32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AccountsShown",
+              "default": "recent"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accounts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who signs in",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/allow": {
+      "post": {
+        "description": "Someone whom staff kept out can sign in again, in the same ways as before.",
+        "operationId": "allow_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AllowSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let someone in again",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/block": {
+      "post": {
+        "description": "Signs someone out everywhere, stops the programs that act for them, and refuses every later sign-in, here and on the studio's websites, until a colleague lets them in again. What they have booked stays. For someone who works here, only who gives roles can do it.",
+        "operationId": "block_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000",
+                "reason": "Someone else reads their email."
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BlockSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep someone out",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/one": {
+      "get": {
+        "description": "The addresses, second factors and other services with which one person signs in, where they are signed in now, and whether staff keep them out. Of a colleague, that is only said to who may change it.",
+        "operationId": "get_account",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How someone signs in",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/reset-second-factor": {
+      "post": {
+        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
+        "operationId": "reset_second_factor",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ResetSecondFactor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take away someone's second factors",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/sign-out": {
+      "post": {
+        "description": "Ends every sign-in of someone, here and on the studio's websites. They can sign in again. For someone who works here, only who gives roles can do it.",
+        "operationId": "sign_out_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SignOutPerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign someone out everywhere",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/agents/allow": {
       "post": {
         "description": "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves.",
@@ -34560,6 +35464,262 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/auth/emails": {
+      "get": {
+        "description": "The addresses of the person who asks: which sign them in, and to which one the studio writes. Also the other services that sign them in.",
+        "operationId": "list_my_emails",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyEmails"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My email addresses",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/finish": {
+      "post": {
+        "description": "Adds the address that the code was sent to. From then on it signs the person in. One that signs someone else in here is refused.",
+        "operationId": "finish_my_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "challenge_id": "cha_00000000010000000000000000",
+                "code": "0123 4567"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishMyEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Prove an email address of mine",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/make-main": {
+      "post": {
+        "description": "Messages to the person who asks go to this address of theirs from now on. It has to be proven.",
+        "operationId": "make_my_main_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MakeMyMainEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose where the studio writes to me",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/remove": {
+      "post": {
+        "description": "The address no longer signs the person in, and nothing is sent there. The last one that signs them in stays.",
+        "operationId": "remove_my_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMyEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove an email address of mine",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/start": {
+      "post": {
+        "description": "Sends a code to an address that the person who asks wants to sign in with.",
+        "operationId": "start_my_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "email": "ana.diaz@example.com",
+                "language": "en"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartMyEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSent"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add an email address of mine",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/auth/outside/finish": {
       "post": {
         "description": "Signs in the person the other service names. Someone new becomes a client. Someone with a second factor has to show it next.",
@@ -35275,6 +36435,62 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/auth/services/remove": {
+      "post": {
+        "description": "An account at that service no longer signs the person in. A code to their email address always does.",
+        "operationId": "remove_my_service",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "provider": "google"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMyService"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop signing in with another service",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/auth/sessions": {
       "get": {
         "description": "The browsers and phones where the person who asks is signed in.",
@@ -35414,6 +36630,60 @@
           }
         },
         "summary": "Sign out on another website",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/sessions/end-others": {
+      "post": {
+        "description": "Ends every sign-in of the person who asks but this one, also on the studio's websites. Programs that act for them stay.",
+        "operationId": "sign_out_elsewhere",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/SignOutElsewhere"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign out everywhere else",
         "x-studio-sites": false
       }
     },
@@ -55971,7 +57241,7 @@
     },
     "/api/v1/sites/keys/create": {
       "post": {
-        "description": "For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
+        "description": "For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and it is the client secret with which the server signs visitors in by OpenID Connect (the issuer is `/oidc` at our address, the client id is the id of the website). It opens nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
         "operationId": "create_site_key",
         "parameters": [
           {
@@ -56080,6 +57350,306 @@
           }
         },
         "summary": "End a key of a website's server",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/sites/openid/allow": {
+      "post": {
+        "description": "The person who is signed in here also signs in on the website that sent them, by OpenID Connect. The answer is the address to go back to, with a code in it that only that website's server can use, once and for two minutes.",
+        "operationId": "allow_openid",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "asked": {
+                  "client_id": "sit_00000000010000000000000000",
+                  "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                  "code_challenge_method": "S256",
+                  "max_age": null,
+                  "nonce": "made-up-as-well",
+                  "prompt": null,
+                  "redirect_uri": "https://www.example.com/thank-you",
+                  "response_mode": null,
+                  "response_type": "code",
+                  "scope": "openid email profile",
+                  "state": "made-up-by-the-website"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AllowOpenId"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdAllowed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tell a website who I am",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/sites/openid/asked": {
+      "get": {
+        "description": "Names the website that sent the person to our page to sign in there by OpenID Connect, and what it wants to know.",
+        "operationId": "get_openid_asked",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "description": "The id of the website.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_challenge",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": false,
+            "schema": {
+              "description": "`S256`",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_age",
+            "required": false,
+            "schema": {
+              "description": "In seconds.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "nonce",
+            "required": false,
+            "schema": {
+              "description": "Given back in the ID token.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "prompt",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "description": "Exactly one of the addresses to go back to that the studio wrote down.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_mode",
+            "required": false,
+            "schema": {
+              "description": "`query`, or nothing.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_type",
+            "required": false,
+            "schema": {
+              "description": "`code`",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "description": "Given back as it is.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdAsked"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which website asks who someone is",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/sites/openid/sign-out": {
+      "get": {
+        "description": "Names the website that sent the person to our page after it signed them out, and where they go back to.",
+        "operationId": "get_openid_sign_out",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "id_token_hint",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "post_logout_redirect_uri",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "description": "Given back as it is.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdSignOut"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which website signed someone out",
         "x-studio-sites": false
       }
     },

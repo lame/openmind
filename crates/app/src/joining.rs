@@ -16,6 +16,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::people::{check_reach, contact, known, line};
+use crate::sign_in::end_all;
 
 const MOST_DOUBLES: usize = 100;
 
@@ -117,6 +118,11 @@ impl Command for JoinRecords {
             .end_site_sessions_of(&other, ask.now)?;
         repos.joining().join(&keep.id, &other, ask.now)?;
         let person = keep.id;
+        if repos.accounts().block(&person)?.is_some() {
+            // Staff kept one of the two out, and that counts for the one that stays.
+            repos.agents().end_grants(Some(&person), ask.now)?;
+            end_all(&person, repos, ask)?;
+        }
         // They come still, if either of them did.
         repos
             .directory()

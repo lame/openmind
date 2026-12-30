@@ -166,6 +166,27 @@ const PEOPLE: Carry = Carry {
         "DELETE FROM authenticators WHERE person_id = ?1",
         "DELETE FROM recovery_codes WHERE person_id = ?1",
         "DELETE FROM outside_identities WHERE person_id = ?1",
+        "DELETE FROM sign_in_blocks WHERE person_id = ?1",
+    ],
+};
+
+/// Who is kept out today stays out, and who may come again stays let in.
+const BLOCKS: Carry = Carry {
+    // Whoever is kept out was perhaps joined since, and is two people again in the backup.
+    read: "SELECT * FROM sign_in_blocks
+         UNION ALL SELECT p.person_id, b.reason, b.blocked_by, b.blocked_at
+         FROM people AS p JOIN sign_in_blocks AS b ON b.person_id = p.merged_into",
+    columns: &[
+        Text("person_id"),
+        Text("reason"),
+        Text("blocked_by"),
+        Int("blocked_at"),
+    ],
+    write: &[
+        "INSERT INTO sign_in_blocks (person_id, reason, blocked_by, blocked_at)
+         SELECT ?1, ?2, (SELECT person_id FROM people WHERE person_id = ?3), ?4
+         WHERE EXISTS (SELECT 1 FROM people WHERE person_id = ?1)
+         ON CONFLICT DO UPDATE SET reason = ?2, blocked_by = excluded.blocked_by, blocked_at = ?4",
     ],
 };
 
@@ -331,12 +352,13 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 21] = [
+const CARRIES: [&Carry; 22] = [
     &BACKUPS,
     &REFUSALS,
     &WISHES,
     &RETURNED,
     &PEOPLE,
+    &BLOCKS,
     &PASSWORDS,
     &PASSKEYS,
     &AUTHENTICATORS,

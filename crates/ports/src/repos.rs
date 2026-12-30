@@ -40,6 +40,7 @@ use openmind_core::outside::Provider;
 
 use crate::effects::{EffectRepo, Notice};
 
+pub mod accounts;
 pub mod agents;
 pub mod appointments;
 pub mod arrivals;
@@ -84,6 +85,7 @@ pub mod media;
 pub mod memberships;
 pub mod news;
 pub mod notes;
+pub mod openid;
 pub mod orders;
 pub mod outside;
 pub mod passes;
@@ -114,6 +116,7 @@ pub mod try_out;
 pub mod variables;
 pub mod webhooks;
 
+use accounts::AccountRepo;
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
 use arrivals::ArrivalRepo;
@@ -158,6 +161,7 @@ use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
 use news::NewsRepo;
 use notes::NoteRepo;
+use openid::OpenIdRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
@@ -283,6 +287,8 @@ pub trait Repos {
     fn sign_in(&self) -> &dyn SignInRepo;
     fn sites(&self) -> &dyn SiteRepo;
     fn site_sessions(&self) -> &dyn SiteSessionRepo;
+    fn openid(&self) -> &dyn OpenIdRepo;
+    fn accounts(&self) -> &dyn AccountRepo;
     fn tags(&self) -> &dyn TagRepo;
     fn notes(&self) -> &dyn NoteRepo;
     fn joining(&self) -> &dyn JoiningRepo;
@@ -792,6 +798,12 @@ pub enum DomainEvent {
     ChangesRefused {
         set: Id<ChangeSet>,
     },
+    SignInBlocked {
+        person: Id<Person>,
+    },
+    SignInAllowed {
+        person: Id<Person>,
+    },
     SignInWaysChanged {
         person: Id<Person>,
         notice: Notice,
@@ -899,7 +911,7 @@ impl DomainEvent {
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
                 | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
-                | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged
+                | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged | SignInBlocked | SignInAllowed
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved

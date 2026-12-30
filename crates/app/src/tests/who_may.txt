@@ -189,12 +189,26 @@ agents: with ReadStudio
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: again
+agents: never
+  sign_out_person
+  block_sign_in
+  allow_sign_in *
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: again
 agents: proposes with EditPeople
   join_records *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
+sign-in: again, with all factors
+agents: never
+  reset_second_factor *
+
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: usual
 agents: never
+  list_accounts
+  get_account
   list_answers
   set_person_consents
   pay_sale *
@@ -677,6 +691,8 @@ agents: never
   end_site_session
   get_site_here
   get_site_sign_in_asked
+  get_openid_asked
+  get_openid_sign_out
   stop_marketing *
   pause_we_miss_you *
   look_at_letter *
@@ -716,6 +732,11 @@ agents: never
   confirm_authenticator *
   start_passkey *
   finish_passkey
+  start_my_email
+  finish_my_email
+  make_my_main_email *
+  remove_my_email *
+  remove_my_service *
   allow_agent
 
 people: anyone signed in
@@ -734,8 +755,11 @@ agents: never
   update_me
   list_sessions
   end_session *
+  sign_out_elsewhere
+  list_my_emails
   sign_out *
   get_site_visitor *
+  allow_openid
   allow_site_sign_in
   end_my_site_session *
   get_my_texts

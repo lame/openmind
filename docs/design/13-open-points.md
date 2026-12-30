@@ -15,6 +15,7 @@ None of these stops milestone 0. Each has a default that the plan uses until he 
 | Sell video and online group classes inside the iPhone app | No. On the web only | M10 |
 | May a visitor pay with a saved card without leaving the studio's site | **Decided by Ryan, 2026-12-26: yes,** with a fresh emailed code typed in the payment box each time (section 19) | Done |
 | Signing a waiver on the studio's own site | No. A link to the hosted page, after paying. It is asked for after booking and stops nothing. If a studio may one day demand it before booking, its new clients have to leave the site for that step | M6 |
+| Which signatures an ID token for a website may have | `HS256` only, because RSA and elliptic curves do not withstand a quantum computer. Programs that insist on `RS256` cannot sign people in with an instance then. Allowing it for websites would be one more exception in section 10 | When a studio needs such a program |
 | Our payment box, or Stripe's form directly in the site | Our box, with Stripe's form in it. It always shows the true price and terms. Stripe's form alone would give the site more freedom | M6 |
 
 ## Checked, with source

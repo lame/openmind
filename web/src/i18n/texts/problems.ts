@@ -19,6 +19,7 @@ export const problems = both<Texts>(
     needs_fresh_sign_in: 'Please sign in again first.',
     needs_strong_sign_in: 'This needs a second step at sign-in. You can add one in your account.',
     not_allowed: 'This is not open to you.',
+    sign_in_blocked: 'You can no longer sign in here. Please talk to the studio.',
     needs_person: 'Only a person can do this.',
     on_our_pages_only: 'This is done on our own pages: {url}',
     origin_not_listed: 'The studio has not added this website yet.',
@@ -33,6 +34,9 @@ export const problems = both<Texts>(
     shown_once: 'This was done, and its answer was shown only once.',
     use_email_code: 'Please sign in with a code by email this time.',
     already_there: 'There is one already.',
+    too_many_addresses: 'You have as many addresses as fit here. Remove one first.',
+    address_taken:
+      'This address belongs to another record here. If that is you too, ask the studio to join the two.',
     unknown_program:
       'This program does not say who it is, or wants to send you somewhere it did not name.',
     two_currencies: 'These studios have different currencies, so there is no sum. Choose one.',
@@ -100,6 +104,7 @@ export const problems = both<Texts>(
     needs_strong_sign_in:
       'Para esto hace falta un segundo paso al entrar. Puedes agregarlo en tu cuenta.',
     not_allowed: 'No tienes acceso a esto.',
+    sign_in_blocked: 'Ya no puedes entrar aquí. Habla con el estudio.',
     needs_person: 'Solo una persona puede hacer esto.',
     on_our_pages_only: 'Esto se hace en nuestras propias páginas: {url}',
     origin_not_listed: 'El estudio todavía no ha agregado este sitio web.',
@@ -114,6 +119,9 @@ export const problems = both<Texts>(
     shown_once: 'Ya se hizo, y la respuesta se mostró una sola vez.',
     use_email_code: 'Esta vez entra con un código por correo.',
     already_there: 'Ya hay uno.',
+    too_many_addresses: 'Ya tienes todos los correos que caben aquí. Quita uno primero.',
+    address_taken:
+      'Este correo es de otra ficha de aquí. Si también eres tú, pide al estudio que una las dos.',
     unknown_program: 'Este programa no dice quién es, o quiere enviarte a un lugar que no nombró.',
     two_currencies: 'Estos estudios tienen monedas distintas, así que no hay una suma. Elige uno.',
     last_owner: 'Alguien tiene que seguir siendo la persona dueña.',

@@ -22,6 +22,8 @@ pub enum ChallengeKind {
     OutsideSignIn,
     /// Someone connects apps of the studio.
     ConnectApp,
+    /// Someone who is signed in adds an address of theirs.
+    NewAddress,
 }
 
 /// What is needed to go on.

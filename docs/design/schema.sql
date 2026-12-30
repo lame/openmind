@@ -210,7 +210,7 @@ CREATE UNIQUE INDEX level_once ON person_levels (person_id, client_level_id) WHE
 CREATE TABLE auth_challenges (
   challenge_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN (
-    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in','connect_app')),
+    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in','connect_app','new_address')),
   subject_hash TEXT NOT NULL,
   data_json TEXT,                           -- ChallengeData. The code itself is not stored: it is worked out from the id and the root key
   attempts_left INTEGER NOT NULL,
@@ -218,6 +218,14 @@ CREATE TABLE auth_challenges (
   used_at INTEGER
 ) STRICT;
 CREATE INDEX auth_challenges_expiry ON auth_challenges (expires_at);
+
+-- People whom staff keep out. Whoever stands here signs in nowhere, in no way.
+CREATE TABLE sign_in_blocks (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  reason TEXT NOT NULL,                     -- for colleagues. The person is not told it
+  blocked_by TEXT REFERENCES people,        -- NULL: not known any more, after a restore
+  blocked_at INTEGER NOT NULL
+) STRICT;
 
 CREATE TABLE passwords (
   person_id TEXT PRIMARY KEY REFERENCES people,
@@ -2348,6 +2356,27 @@ CREATE TABLE site_challenges (
 ) STRICT;
 CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
 CREATE INDEX site_challenges_order ON site_challenges (order_id) WHERE order_id IS NOT NULL;
+
+-- A person goes from our page to a website with its own server, by OpenID Connect. The code opens
+-- one site_sessions row, and says for as long as that lasts what the website may be told.
+CREATE TABLE openid_codes (
+  code_hash TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  person_id TEXT NOT NULL REFERENCES people,
+  callback TEXT NOT NULL,                   -- where the person was sent back to
+  scopes_json TEXT NOT NULL,                -- OpenIdScope[]
+  nonce TEXT,                               -- made by the website, and given back in the ID token
+  verifier_challenge TEXT,                  -- PKCE S256
+  signed_in_at INTEGER NOT NULL,            -- when the person last showed us who they are
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,              -- of the code. The row stays as long as what it began
+  used_at INTEGER,
+  site_session_id TEXT REFERENCES site_sessions, -- what it began. NULL: nothing yet, or it was called off
+  CHECK (nonce IS NOT NULL OR verifier_challenge IS NOT NULL)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX openid_codes_person ON openid_codes (person_id);
+CREATE UNIQUE INDEX openid_codes_session ON openid_codes (site_session_id) WHERE site_session_id IS NOT NULL;
+CREATE INDEX openid_codes_expiry ON openid_codes (expires_at);
 
 -- One row, written when the instance is made, only in a try-out studio (section 19). The program
 -- does not start if this and its settings differ.

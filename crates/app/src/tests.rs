@@ -23,6 +23,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod accounts;
 mod agents;
 mod arrivals;
 mod backups;
@@ -64,6 +65,7 @@ mod media;
 mod notes;
 mod office;
 mod on_site;
+mod openid;
 mod outside;
 mod passes;
 mod passkeys;
@@ -454,6 +456,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_flag_use", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
+    ("finish_my_email", ProblemCode::CodeOver),
+    ("make_my_main_email", ProblemCode::NotFound),
+    ("remove_my_email", ProblemCode::NotFound),
+    ("remove_my_service", ProblemCode::NotFound),
+    ("sign_out_person", ProblemCode::NotFound),
+    ("block_sign_in", ProblemCode::NotFound),
+    ("allow_sign_in", ProblemCode::NotFound),
+    ("reset_second_factor", ProblemCode::NotFound),
+    ("get_openid_asked", ProblemCode::OriginNotListed),
+    ("allow_openid", ProblemCode::OriginNotListed),
     // The clock here stands at 1970, and those days are still to come.
     ("attendance_report", ProblemCode::WrongFields),
     ("retention_report", ProblemCode::WrongFields),

@@ -44,7 +44,9 @@ impl ProblemCode {
             | Self::BookingClosed
             | Self::BookedElsewhere
             | Self::AlreadyJoined
-            | Self::AlreadyThere => Next::AskAgain,
+            | Self::AlreadyThere
+            | Self::TooManyAddresses
+            | Self::AddressTaken => Next::AskAgain,
             Self::NoUsablePass | Self::AskFirst | Self::CourseOnly => Next::OtherWay,
             Self::TooManyRequests | Self::Unavailable | Self::ServiceUnavailable => Next::Wait,
             Self::WrongFields
@@ -69,6 +71,7 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
+            | Self::SignInBlocked
             | Self::NeedsPerson
             | Self::WrongPassword
             | Self::ShownOnce

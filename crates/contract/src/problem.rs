@@ -65,6 +65,8 @@ pub enum ProblemCode {
     /// A second factor is needed, or the last time is too long ago.
     NeedsStrongSignIn,
     NotAllowed,
+    /// The studio keeps this person out. Only the studio can let them in again.
+    SignInBlocked,
     /// An agent asked for something only a person may do.
     NeedsPerson,
     /// A website of the studio asked for something that is done on our own pages. `url` says where.
@@ -92,6 +94,11 @@ pub enum ProblemCode {
     UseEmailCode,
     /// It has to be removed first.
     AlreadyThere,
+    /// Nobody needs more email addresses than they have now. One can go first.
+    TooManyAddresses,
+    /// It signs in someone else here. That may be a second record of the same person, and the studio
+    /// can join the two.
+    AddressTaken,
     /// A program does not say who it is, or would send the person to an address it did not name.
     UnknownProgram,
     /// The company would have no owner left.
@@ -195,6 +202,7 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
+            | Self::SignInBlocked
             | Self::NeedsReview
             | Self::NeedsPerson
             | Self::OnOurPagesOnly
@@ -242,7 +250,9 @@ impl ProblemCode {
             | Self::RightsNotGiven
             | Self::AppNotRegistered
             | Self::TwoCurrencies
-            | Self::AlreadyThere => 409,
+            | Self::AlreadyThere
+            | Self::TooManyAddresses
+            | Self::AddressTaken => 409,
             Self::WrongFields
             | Self::DoesNotFit
             | Self::UnknownGiftCard

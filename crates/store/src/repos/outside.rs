@@ -78,4 +78,11 @@ impl<S: Sql> OutsideRepo for SqlRepos<'_, S> {
         )?;
         Ok(())
     }
+
+    fn remove_identities(&self, person: &Id<Person>, provider: Provider) -> Result<u64, DbFault> {
+        self.0.run(
+            "DELETE FROM outside_identities WHERE person_id = ? AND provider = ?",
+            &[person.as_str().into(), word(&provider)?],
+        )
+    }
 }

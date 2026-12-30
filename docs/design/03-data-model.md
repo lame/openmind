@@ -7,7 +7,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Area | Tables |
 |---|---|
 | Company and places | company, merchants, merchant_lines, studios, locations, rooms, tax_rates |
-| People and access | people, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, passwords, passkeys, authenticators, recovery_codes, sign_in_providers, outside_identities, auth_sessions, devices |
+| People and access | people, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, sign_in_blocks, passwords, passkeys, authenticators, recovery_codes, sign_in_providers, outside_identities, auth_sessions, devices |
 | Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests, substitution_noes, service_teachers |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, fee_agreements, fees_due, fee_products, standing_appointments, appointment_requests, client_places |
@@ -21,7 +21,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, plan_codes, link_codes, recipes, recipe_runs |
 | Experiments | experiments, experiment_moving, experiment_versions, experiment_units, experiment_days |
 | Flags | flags, flag_settings, flag_segments, flag_segment_keys, flag_two_people, flag_plans, flag_triggers |
-| Sites | sites, hosted_sites, site_rebuilds, site_sessions, site_challenges, site_orders, box_orders, box_payments, card_declines, try_out, site_pages, site_releases, site_redirects, inquiries |
+| Sites | sites, hosted_sites, site_rebuilds, site_sessions, site_challenges, openid_codes, site_orders, box_orders, box_payments, card_declines, try_out, site_pages, site_releases, site_redirects, inquiries |
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |

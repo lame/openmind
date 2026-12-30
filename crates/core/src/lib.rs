@@ -45,6 +45,7 @@ pub mod merchant;
 pub mod money;
 pub mod network;
 pub mod note;
+pub mod openid;
 pub mod order;
 pub mod outside;
 pub mod pass;

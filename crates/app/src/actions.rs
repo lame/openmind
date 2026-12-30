@@ -1,6 +1,11 @@
 //! The one list of everything Openmind can do. The routes, the API description, the web types and
 //! the agent tools all come from it.
 
+use openmind_contract::accounts::{
+    AllowSignIn, BlockSignIn, FinishMyEmail, GetAccount, ListAccounts, MakeMyMainEmail,
+    RemoveMyEmail, RemoveMyService, ResetSecondFactor, SignOutElsewhere, SignOutPerson,
+    StartMyEmail,
+};
 use openmind_contract::agents::{
     AddProgram, AllowAgent, CreateApiKey, EndGrant, GetAccessAsked, RemoveProgram, StopAgents,
 };
@@ -103,6 +108,7 @@ use openmind_contract::memberships::{
     UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
 };
 use openmind_contract::notes::{ChangeNote, ListNotes, RemoveNote, WriteNote};
+use openmind_contract::openid::{AllowOpenId, GetOpenIdAsked, GetOpenIdSignOut};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -234,6 +240,7 @@ use crate::products::{ListAtDesk, ListForSale, ListProducts};
 use crate::run::{self, Stepped};
 use crate::saved_cards::ListMyCards;
 use crate::services::ListServices;
+use crate::sign_in::addresses::ListMyEmails;
 use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::site_facts::GetSiteFacts;
@@ -264,6 +271,7 @@ pub fn visit(visitor: &mut impl Visit) {
     roles(visitor);
     offer(visitor);
     people(visitor);
+    accounts(visitor);
     visit_marketing(visitor);
     board(visitor);
     time_cards(visitor);
@@ -469,6 +477,13 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<UpdateMe>();
     visitor.query::<ListSessions>();
     visitor.command::<EndSession>();
+    visitor.command::<SignOutElsewhere>();
+    visitor.query::<ListMyEmails>();
+    visitor.command::<StartMyEmail>();
+    visitor.command::<FinishMyEmail>();
+    visitor.command::<MakeMyMainEmail>();
+    visitor.command::<RemoveMyEmail>();
+    visitor.command::<RemoveMyService>();
     visitor.command::<SignOut>();
     visitor.query::<GetCompany>();
     visitor.command::<ChangeCompany>();
@@ -497,6 +512,9 @@ fn websites(visitor: &mut impl Visit) {
     visitor.query::<GetSiteFacts>();
     visitor.query::<GetSnapshot>();
     visitor.query::<GetSiteSignInAsked>();
+    visitor.query::<GetOpenIdAsked>();
+    visitor.command::<AllowOpenId>();
+    visitor.query::<GetOpenIdSignOut>();
     visitor.command::<AllowSiteSignIn>();
     visitor.command::<EndMySiteSession>();
     visitor.command::<CreateSite>();
@@ -814,6 +832,15 @@ fn people(visitor: &mut impl Visit) {
     visitor.command::<ChangeNote>();
     visitor.command::<RemoveNote>();
     visitor.command::<UntagPerson>();
+}
+
+fn accounts(visitor: &mut impl Visit) {
+    visitor.query::<ListAccounts>();
+    visitor.query::<GetAccount>();
+    visitor.command::<SignOutPerson>();
+    visitor.command::<BlockSignIn>();
+    visitor.command::<AllowSignIn>();
+    visitor.command::<ResetSecondFactor>();
 }
 
 fn schedule(visitor: &mut impl Visit) {

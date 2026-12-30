@@ -89,7 +89,10 @@ const OBSTACLES: &str = concat!(
      SELECT 'same_request' WHERE EXISTS (SELECT 1 FROM appointment_requests AS mine
        JOIN appointment_requests AS theirs USING (appointment_option_id, studio_id)
        WHERE mine.person_id = ?1 AND mine.state IN ('new', 'offered')
-         AND theirs.person_id = ?2 AND theirs.state IN ('new', 'offered'))"
+         AND theirs.person_id = ?2 AND theirs.state IN ('new', 'offered'))
+     UNION ALL
+     SELECT 'kept_out' WHERE EXISTS (SELECT 1 FROM sign_in_blocks WHERE person_id IN (?1, ?2))
+       AND EXISTS (SELECT 1 FROM role_grants WHERE person_id = ?1 AND revoked_at IS NULL)"
 );
 
 /// What moves, in this order: ?1 stays, ?2 goes into it. Where only one of the two can stand, it
@@ -128,6 +131,10 @@ pub(super) const MOVES: &[&str] = &[
     "UPDATE passkeys SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE outside_identities SET person_id = ?1 WHERE person_id = ?2",
     "DELETE FROM site_challenges WHERE person_id = ?2",
+    "DELETE FROM openid_codes WHERE person_id = ?2",
+    // Whoever is kept out stays out, whichever record they had it on.
+    "UPDATE OR IGNORE sign_in_blocks SET person_id = ?1 WHERE person_id = ?2",
+    "DELETE FROM sign_in_blocks WHERE person_id = ?2",
     // An address that both have stands once: the row that signs in, or else the one that stays. The
     // main address stays the main one.
     "DELETE FROM contact_points AS theirs WHERE person_id = ?2 AND sign_in = 0 AND EXISTS (
@@ -380,7 +387,7 @@ mod tests {
         pay_statements.released_by people_apart.said_by person_levels.given_by
         person_tags.added_by practice.noted_by projects.led_by refunds.by_person_id report_emails.person_id role_grants.granted_by
         role_grants.person_id series.instructor_id session_staff.person_id session_staff.replaces
-        service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
+        sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
         staff_profiles.person_id standing_appointments.instructor_id
         substitution_noes.person_id substitution_requests.asked_by
         substitution_requests.instructor_id substitution_requests.taken_by task_log.person_id

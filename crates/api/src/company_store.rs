@@ -444,10 +444,10 @@ impl CompanyStore {
     ) -> Result<Response> {
         let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
-        if request.path().starts_with("/oauth/") {
-            // The program shows what it holds in the form. Nobody is signed in.
+        if let Some(by) = routes::by_form(&request.path()) {
+            // The program, or the server of a website, shows what it holds. Nobody is signed in.
             let ask = with.ask(&Caller::VISITOR, now, &origin);
-            return routes::oauth(store, &ask, request).await;
+            return routes::with_form(by, store, &ask, request).await;
         }
         let who = match who_asks(store, &request, (now, &origin), &with.secrets)? {
             Ok(who) => who,

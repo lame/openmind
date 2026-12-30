@@ -22,6 +22,8 @@ pub enum Effect {
     SendSignInCode(Id<Challenge>),
     /// The same for a website of the studio.
     SendSiteCode(Id<Challenge>),
+    /// A code that proves a new address of someone who is signed in.
+    SendAddressCode(Id<Challenge>),
     /// A code that lets a saved card pay one order on a website.
     SendCardCode(Id<Challenge>),
     /// Tells a person that someone, they hope they themselves, changed how they sign in.
@@ -209,6 +211,13 @@ pub enum Notice {
     EmailRemoved,
     /// Staff chose another one for all that is sent.
     MainEmailChanged,
+    /// Staff took all of them away, for someone who had lost them.
+    SecondFactorReset,
+    /// By the person, and proven.
+    OwnEmailAdded,
+    OwnEmailRemoved,
+    OwnMainEmailChanged,
+    ServiceRemoved,
     Card(CardNews),
 }
 
@@ -237,6 +246,7 @@ impl Effect {
         match self {
             Self::SendSignInCode(_) => "SendSignInCode",
             Self::SendSiteCode(_) => "SendSiteCode",
+            Self::SendAddressCode(_) => "SendAddressCode",
             Self::SendCardCode(_) => "SendCardCode",
             Self::SendNotice { .. } => "SendNotice",
             Self::SendLastNotice { .. } => "SendLastNotice",

@@ -201,6 +201,26 @@ fn a_no_counts_for_both_records_again_and_no_automatic_email_goes_twice() {
     assert_eq!((past.count(sent), past.count(all)), (1, 1));
 }
 
+/// Cy's record went into Bo's, whom a colleague keeps out who came after the copy was made.
+#[test]
+fn whoever_is_kept_out_since_stays_out_with_both_records() {
+    let mut past = Past::new();
+    let old = past.back_up();
+    past.go_to("2027-01-08T14:00:00Z");
+    past.office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000090000000000000000', 'New', 'One', 'active', 0, 0);
+         UPDATE people SET state = 'merged', merged_into = 'per_00000000020000000000000000'
+           WHERE person_id = 'per_00000000030000000000000000';
+         INSERT INTO sign_in_blocks (person_id, reason, blocked_by, blocked_at)
+         VALUES ('per_00000000020000000000000000', 'Asked for it',
+           'per_00000000090000000000000000', 9);",
+    );
+    assert_eq!(past.refusal(&old, false), None);
+    let kept_out = "SELECT count(*) AS n FROM sign_in_blocks WHERE blocked_by IS NULL";
+    assert_eq!(past.count(kept_out), 2);
+}
+
 /// It may have been removed since, or its secret replaced.
 #[test]
 fn a_server_of_the_studios_waits_until_someone_turns_it_on() {
