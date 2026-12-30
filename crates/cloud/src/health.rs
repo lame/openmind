@@ -1,0 +1,167 @@
+//! Whether an instance is well, and the quiet looks that find out.
+
+use futures_util::future::join_all;
+use jiff::{SignedDuration, Timestamp};
+use openmind_ports::ambient::Clock;
+use openmind_ports::database::Database;
+use serde::Serialize;
+
+use crate::book::{Book, BookFault, HealthLook, Look};
+use crate::operation::Release;
+use crate::run::{Health, Host};
+use crate::words::words;
+
+const OLD_AFTER: SignedDuration = SignedDuration::from_hours(72);
+const AT_ONCE: usize = 6;
+const AT_MOST: u32 = 20;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trouble {
+    NoAnswer,
+    DatabaseRefused,
+    NoRootKey,
+    OtherRelease,
+    BackupOld,
+}
+
+words! {
+    Trouble {
+        NoAnswer = "no_answer",
+        DatabaseRefused = "database_refused",
+        NoRootKey = "no_root_key",
+        OtherRelease = "other_release",
+        BackupOld = "backup_old",
+    }; read
+}
+
+fn is_backup_old(health: &Health, made_at: Timestamp, now: Timestamp) -> bool {
+    if health.is_set_up != Some(true) || now.duration_since(made_at) <= OLD_AFTER {
+        return false;
+    }
+    health
+        .newest_good_at
+        .is_none_or(|newest| now.duration_since(newest) > OLD_AFTER)
+}
+
+/// What is wrong with an instance now, if anything. An empty instance needs no backup.
+pub fn trouble(
+    health: Option<&Health>,
+    wanted: &Release,
+    made_at: Timestamp,
+    now: Timestamp,
+) -> Option<Trouble> {
+    let Some(health) = health else {
+        return Some(Trouble::NoAnswer);
+    };
+    if !health.is_database_ready {
+        return Some(Trouble::DatabaseRefused);
+    }
+    if !health.has_root_key {
+        return Some(Trouble::NoRootKey);
+    }
+    if health.release.as_ref() != Some(wanted) {
+        return Some(Trouble::OtherRelease);
+    }
+    if is_backup_old(health, made_at, now) {
+        return Some(Trouble::BackupOld);
+    }
+    None
+}
+
+/// Looks at up to twenty instances that have not been looked at for fifteen minutes, six at once.
+pub async fn watch<D: Database>(
+    book: &Book<D>,
+    host: &dyn Host,
+    clock: &dyn Clock,
+) -> Result<(), BookFault> {
+    let started = clock.now();
+    let jobs = book.looks_due(started, AT_MOST)?;
+    for chunk in jobs.chunks(AT_ONCE) {
+        let looked = chunk.iter().map(|job| look(book, host, started, job));
+        let outcomes: Vec<Result<(), BookFault>> = join_all(looked).await;
+        for outcome in outcomes {
+            outcome?;
+        }
+    }
+    Ok(())
+}
+
+async fn look<D: Database>(
+    book: &Book<D>,
+    host: &dyn Host,
+    started: Timestamp,
+    job: &Look,
+) -> Result<(), BookFault> {
+    let Some(wanted) = job.instance.release.as_ref() else {
+        return Ok(());
+    };
+    let health = host.probe(&job.instance).await.unwrap_or(None);
+    let found = trouble(health.as_ref(), wanted, job.made_at, started);
+    let look = HealthLook {
+        release: health.as_ref().and_then(|health| health.release.as_ref()),
+        trouble: found,
+    };
+    book.record_health(&job.instance_id, started, look)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: Timestamp = Timestamp::UNIX_EPOCH;
+
+    fn release(text: &str) -> Release {
+        Release::parse(text).unwrap()
+    }
+
+    fn health() -> Health {
+        Health {
+            release: Some(release("2.0.0")),
+            is_database_ready: true,
+            is_set_up: Some(true),
+            has_root_key: true,
+            has_set_up_code: true,
+            newest_good_at: Some(NOW),
+        }
+    }
+
+    #[test]
+    fn each_trouble_has_its_word_and_a_healthy_one_none() {
+        let wanted = release("2.0.0");
+        let old = NOW.checked_sub(SignedDuration::from_hours(96)).unwrap();
+        assert_eq!(trouble(None, &wanted, NOW, NOW), Some(Trouble::NoAnswer));
+        let mut broken = health();
+        broken.is_database_ready = false;
+        assert_eq!(
+            trouble(Some(&broken), &wanted, NOW, NOW),
+            Some(Trouble::DatabaseRefused)
+        );
+        let mut no_key = health();
+        no_key.has_root_key = false;
+        assert_eq!(
+            trouble(Some(&no_key), &wanted, NOW, NOW),
+            Some(Trouble::NoRootKey)
+        );
+        assert_eq!(
+            trouble(Some(&health()), &release("3.0.0"), NOW, NOW),
+            Some(Trouble::OtherRelease)
+        );
+        let mut stale = health();
+        stale.newest_good_at = None;
+        assert_eq!(
+            trouble(Some(&stale), &wanted, old, NOW),
+            Some(Trouble::BackupOld)
+        );
+        assert_eq!(trouble(Some(&health()), &wanted, old, NOW), None);
+        let mut empty = health();
+        empty.is_set_up = Some(false);
+        empty.newest_good_at = None;
+        assert_eq!(trouble(Some(&empty), &wanted, old, NOW), None);
+        assert_eq!(trouble(Some(&health()), &wanted, NOW, NOW), None);
+        assert_eq!(
+            Trouble::read(Trouble::BackupOld.as_str()),
+            Some(Trouble::BackupOld)
+        );
+    }
+}

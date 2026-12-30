@@ -18,26 +18,45 @@ pub use openmind_store::migrations::MigrateFault;
 
 mod accounts;
 mod audit;
+mod health;
 mod instances;
+mod invoices;
+mod life;
 mod names;
 mod operations;
+mod overdue;
+mod rates;
 mod releases;
+mod rollout;
 mod rows;
 mod runner;
 mod running;
+mod usage;
 
+pub use health::{HealthLook, HealthRow, Look};
 pub use instances::Address;
+pub use invoices::{DraftFault, DraftReport, InvoiceRow, InvoiceState};
 pub use operations::{Candidate, Standing, may_begin};
+pub use overdue::OverdueReport;
+pub use rates::{MonthlyRow, RateKind, RateRow, RateWrite};
+pub use rollout::{LeftBehind, Rolled, RolloutRow, RolloutView, roll};
 pub use runner::run_due;
+pub use usage::{UsageInstance, UsageRow, UsageWrite};
 
 const AT_ONCE: u32 = 6;
 const MOST_TRIES: u32 = 20;
 
 /// The steps of the control plane's own database.
-pub const STEPS: &[Migration] = &[Migration {
-    name: "control",
-    sql: include_str!("../migrations/0001_control.sql"),
-}];
+pub const STEPS: &[Migration] = &[
+    Migration {
+        name: "control",
+        sql: include_str!("../migrations/0001_control.sql"),
+    },
+    Migration {
+        name: "rollout_and_bills",
+        sql: include_str!("../migrations/0002_rollout_and_bills.sql"),
+    },
+];
 
 /// The only step is the first one, and nothing reads an older one.
 pub const READABLE_FROM: i64 = 1;
@@ -123,6 +142,10 @@ pub enum Refusal {
     NotWaiting,
     RingNotGood,
     AccountNotGood,
+    AlreadyBilled,
+    TooMany,
+    MonthNotOver,
+    UseNotRead,
 }
 
 words! {
@@ -145,6 +168,10 @@ words! {
         NotWaiting = "not_waiting",
         RingNotGood = "ring_not_good",
         AccountNotGood = "account_not_good",
+        AlreadyBilled = "already_billed",
+        TooMany = "too_many",
+        MonthNotOver = "month_not_over",
+        UseNotRead = "use_not_read",
     }
 }
 
@@ -194,6 +221,8 @@ pub struct AccountRow {
     pub company_name: String,
     pub owner_email: String,
     pub created_at: Timestamp,
+    pub is_ours: bool,
+    pub standing: crate::overdue::Standing,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -201,6 +230,7 @@ pub struct NewAccount {
     pub account_id: String,
     pub company_name: String,
     pub owner_email: String,
+    pub is_ours: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

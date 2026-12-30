@@ -59,6 +59,8 @@ pub struct Health {
     pub is_set_up: Option<bool>,
     pub has_root_key: bool,
     pub has_set_up_code: bool,
+    /// When the newest good backup began, if there is one.
+    pub newest_good_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

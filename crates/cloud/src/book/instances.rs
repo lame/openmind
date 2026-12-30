@@ -149,7 +149,7 @@ impl<D: Database> Book<D> {
                 return Err(refusal.into());
             }
             tx.run(
-                "UPDATE instances SET door = ? WHERE instance_id = ?",
+                "UPDATE instances SET door = ?, door_by = 'operator' WHERE instance_id = ?",
                 &[text(door.as_str()), text(instance_id)],
             )?;
             note(tx, asked_by, "instance.set_door", Some(instance_id), now)?;

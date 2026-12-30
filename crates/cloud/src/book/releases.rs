@@ -101,6 +101,9 @@ impl<D: Database> Book<D> {
                 &[text(to.as_str()), text(release.as_str())],
             )?;
             note(tx, asked_by, action, Some(release.as_str()), now)?;
+            if to == Channel::Withdrawn {
+                end_on_withdraw(tx, release, asked_by, now)?;
+            }
             Ok(())
         })
     }
@@ -145,4 +148,21 @@ fn read_release(row: &dyn Row) -> Result<ReleaseRow, openmind_ports::database::D
         channel: channel(row, "channel")?,
         added_at: time(row, "added_at")?,
     })
+}
+
+fn end_on_withdraw(
+    tx: &impl Sql,
+    release: &Release,
+    asked_by: &str,
+    now: Timestamp,
+) -> Result<(), super::BookFault> {
+    let ended = tx.run(
+        "UPDATE rollouts SET state = 'done', ended_at = ?
+         WHERE release = ? AND state IN ('running','stopped')",
+        &[at(now), text(release.as_str())],
+    )?;
+    if ended > 0 {
+        note(tx, asked_by, "rollout.end", Some(release.as_str()), now)?;
+    }
+    Ok(())
 }

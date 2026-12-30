@@ -22,6 +22,7 @@ mod script;
 #[cfg(test)]
 mod tests;
 pub mod tidy;
+mod usage;
 
 pub use script::Uploads;
 
@@ -221,6 +222,52 @@ impl Cloudflare<'_> {
             .json(value)
             .map_err(|_| HostFault::No)
     }
+
+    /// Sends a GraphQL question. Any error in its answer is worth another try.
+    pub(super) async fn graphql(
+        &self,
+        query: &str,
+        variables: serde_json::Value,
+    ) -> Hosted<serde_json::Value> {
+        let url = self.account.api.clone().step("graphql");
+        let body = serde_json::json!({ "query": query, "variables": variables });
+        let request = Self::json_request(Method::Post, url, &body)?;
+        let authorization = Secret::new(format!("Bearer {}", self.account.token.reveal()));
+        let request = request.header("authorization", HeaderText::Secret(authorization));
+        let limits = Limits {
+            deadline: CALL_DEADLINE,
+            max_bytes: CALL_MAX_BYTES,
+        };
+        let answer = self.send_to_cloudflare(&request, limits).await?;
+        let status = answer.status;
+        if status == 408 || (500..=599).contains(&status) || status == 429 {
+            return Err(HostFault::Later);
+        }
+        if (400..500).contains(&status) {
+            return Err(HostFault::No);
+        }
+        if !(200..300).contains(&status) {
+            return Err(HostFault::Later);
+        }
+        let parsed: GraphAnswer =
+            serde_json::from_slice(&answer.body).map_err(|_| HostFault::Later)?;
+        if parsed
+            .errors
+            .as_ref()
+            .is_some_and(|errors| !errors.is_empty())
+        {
+            return Err(HostFault::Later);
+        }
+        parsed.data.ok_or(HostFault::Later)
+    }
+}
+
+#[derive(Deserialize)]
+struct GraphAnswer {
+    #[serde(default)]
+    data: Option<serde_json::Value>,
+    #[serde(default)]
+    errors: Option<Vec<serde_json::Value>>,
 }
 
 #[async_trait(?Send)]

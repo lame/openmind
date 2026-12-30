@@ -214,6 +214,12 @@ impl<D: Database> Book<D> {
                     now,
                 },
             )?;
+            if matches!(new.kind, Kind::Suspend | Kind::Resume | Kind::Delete) {
+                tx.run(
+                    "UPDATE instances SET door_by = 'operator' WHERE instance_id = ?",
+                    &[text(instance_id)],
+                )?;
+            }
             note(tx, asked_by, &action, Some(&operation_id), now)?;
             Ok(operation_id)
         })

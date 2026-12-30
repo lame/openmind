@@ -36,14 +36,14 @@ pub(crate) struct Outcome {
 }
 
 impl Outcome {
-    fn quiet(response: Response) -> Self {
+    pub(crate) fn quiet(response: Response) -> Self {
         Self {
             response,
             wakes: false,
         }
     }
 
-    fn woken(response: Response) -> Self {
+    pub(crate) fn woken(response: Response) -> Self {
         Self {
             response,
             wakes: true,
@@ -101,6 +101,7 @@ impl ControlRoom {
             Asked::Offer { release } => change_release(call, &release, true),
             Asked::Withdraw { release } => change_release(call, &release, false),
             Asked::Audit { at_most } => audit(call, at_most),
+            Asked::More(more) => crate::extra::answer_more(call, more),
         }
     }
 
@@ -235,15 +236,15 @@ fn has_busy_operation(operations: &[OperationRow]) -> bool {
         .any(|row| matches!(row.operation.state, State::Running | State::NeedsPerson))
 }
 
-fn now() -> Timestamp {
+pub(crate) fn now() -> Timestamp {
     WorkerClock.now()
 }
 
-fn book_trouble(fault: BookFault) -> Result<Outcome> {
+pub(crate) fn book_trouble(fault: BookFault) -> Result<Outcome> {
     trouble(fault).map(Outcome::quiet)
 }
 
-fn trouble(fault: BookFault) -> Result<Response> {
+pub(crate) fn trouble(fault: BookFault) -> Result<Response> {
     match fault {
         BookFault::Refused(refusal) => reply::refusal(refusal.as_str()),
         BookFault::NotThere => reply::not_found(),
@@ -288,7 +289,8 @@ fn instance_of(row: &InstanceRow, domain: &str) -> openmind_cloud::run::Instance
 }
 
 fn list_accounts(call: &Call<'_>) -> Result<Outcome> {
-    match call.book.accounts() {
+    let today = openmind_cloud::month::today_utc(now());
+    match call.book.accounts_on(today) {
         Ok(rows) => reply::json(200, &rows).map(Outcome::quiet),
         Err(fault) => book_trouble(fault),
     }
@@ -300,6 +302,7 @@ fn add_account(call: &Call<'_>, new: &AddAccount) -> Result<Outcome> {
         account_id: account_id.clone(),
         company_name: new.company_name.clone(),
         owner_email: new.owner_email.clone(),
+        is_ours: new.is_ours,
     };
     if let Err(fault) = call.book.add_account(&row, call.operator, now()) {
         return book_trouble(fault);

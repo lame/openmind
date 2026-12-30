@@ -1,11 +1,13 @@
 //! Our customers.
 
 use jiff::Timestamp;
-use openmind_ports::database::{Database, Sql};
+use openmind_ports::database::{Database, DbFault, Sql};
 
 use super::audit::note;
-use super::rows::{at, first, text, time};
+use super::overdue::standing_at;
+use super::rows::{at, first, flag, text, time};
 use super::{AccountRow, Book, BookFault, NewAccount, Refusal};
+use crate::overdue::Standing;
 
 fn is_good_email(email: &str) -> bool {
     let mut parts = email.split('@');
@@ -40,13 +42,15 @@ impl<D: Database> Book<D> {
                 return Err(Refusal::EmailTaken.into());
             }
             tx.run(
-                "INSERT INTO accounts (account_id, company_name, owner_email, created_at)
-                 VALUES (?, ?, ?, ?)",
+                "INSERT INTO accounts
+                 (account_id, company_name, owner_email, created_at, is_ours)
+                 VALUES (?, ?, ?, ?, ?)",
                 &[
                     text(&new.account_id),
                     text(&new.company_name),
                     text(&new.owner_email),
                     at(now),
+                    flag(new.is_ours),
                 ],
             )?;
             note(tx, asked_by, "account.add", Some(&new.account_id), now)?;
@@ -57,19 +61,42 @@ impl<D: Database> Book<D> {
     pub fn accounts(&self) -> Result<Vec<AccountRow>, BookFault> {
         self.database().look(|tx| {
             let found = tx.rows(
-                "SELECT account_id, company_name, owner_email, created_at
+                "SELECT account_id, company_name, owner_email, created_at, is_ours, standing
                  FROM accounts ORDER BY created_at, account_id",
                 &[],
-                |row| {
-                    Ok(AccountRow {
-                        account_id: row.text("account_id")?,
-                        company_name: row.text("company_name")?,
-                        owner_email: row.text("owner_email")?,
-                        created_at: time(row, "created_at")?,
-                    })
-                },
+                |row| read_account(row),
             )?;
             Ok(found)
         })
     }
+
+    pub fn accounts_on(&self, today: jiff::civil::Date) -> Result<Vec<AccountRow>, BookFault> {
+        self.database().look(|tx| {
+            let mut found = tx.rows(
+                "SELECT account_id, company_name, owner_email, created_at, is_ours, standing
+                 FROM accounts ORDER BY created_at, account_id",
+                &[],
+                |row| read_account(row),
+            )?;
+            for row in &mut found {
+                row.standing = standing_at(tx, &row.account_id, today)?;
+            }
+            Ok(found)
+        })
+    }
+}
+
+fn read_account(row: &dyn openmind_ports::database::Row) -> Result<AccountRow, DbFault> {
+    let standing = match row.maybe_text("standing")? {
+        Some(word) => Standing::read(&word).ok_or(DbFault::Corrupt { column: "standing" })?,
+        None => Standing::Paid,
+    };
+    Ok(AccountRow {
+        account_id: row.text("account_id")?,
+        company_name: row.text("company_name")?,
+        owner_email: row.text("owner_email")?,
+        created_at: time(row, "created_at")?,
+        is_ours: row.int("is_ours")? != 0,
+        standing,
+    })
 }

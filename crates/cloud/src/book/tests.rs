@@ -51,6 +51,7 @@ fn new_account(account_id: &str, company_name: &str, owner_email: &str) -> NewAc
         account_id: account_id.to_owned(),
         company_name: company_name.to_owned(),
         owner_email: owner_email.to_owned(),
+        is_ours: false,
     }
 }
 
@@ -1084,3 +1085,6 @@ fn a_roll_back_needs_an_older_release_that_is_not_withdrawn() {
         assert_eq!(may_begin(kind, &open, candidate), wanted, "{kind:?}");
     }
 }
+
+mod mending;
+mod more;

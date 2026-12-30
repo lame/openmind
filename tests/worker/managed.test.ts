@@ -20,6 +20,7 @@ const CONTROL_CONFIG = 'crates/control/wrangler.jsonc';
 
 const RELEASE = makeRelease({ version: '1.0.0' });
 const WRONG = makeRelease({ version: '1.1.0', seed: OTHER_SEED });
+const NEXT = makeRelease({ version: '2.0.0', upgrades_from: '1.0.0' });
 
 interface Script {
   readonly release: string;
@@ -165,6 +166,23 @@ function readJson(body: Buffer): unknown {
   } catch {
     return undefined;
   }
+}
+
+function graphqlAnswer(body: Buffer): unknown {
+  const query = field(readJson(body), 'query');
+  const text = typeof query === 'string' ? query : '';
+  const account: Record<string, unknown> = {};
+  const pattern = /(\w+):\s*(workersInvocationsAdaptive|r2StorageAdaptiveGroups)/gu;
+  for (const [, alias, dataset] of text.matchAll(pattern)) {
+    if (alias === undefined) {
+      continue;
+    }
+    account[alias] =
+      dataset === 'workersInvocationsAdaptive'
+        ? [{ sum: { requests: 0 } }]
+        : [{ max: { payloadSize: 0, metadataSize: 0 } }];
+  }
+  return { data: { viewer: { accounts: [account] } }, errors: null };
 }
 
 function field(value: unknown, name: string): unknown {
@@ -477,6 +495,15 @@ async function route(
     admin(world, response, url);
     return;
   }
+  if (url.pathname === '/client/v4/graphql') {
+    if (request.headers.authorization !== `Bearer ${TOKEN}`) {
+      refuse(response, 401, 'token required');
+      return;
+    }
+    const body = await readBody(request);
+    send(response, 200, graphqlAnswer(body));
+    return;
+  }
   const prefix = `/client/v4/accounts/${ACCOUNT}/`;
   if (!url.pathname.startsWith(prefix)) {
     refuse(response, 404, 'elsewhere');
@@ -762,4 +789,98 @@ it('runs a company from a release to running, through its doors, then deletes it
   await checkSuspended(instanceId, host);
   await checkUnknownHost();
   await checkDeleted(instanceId, host);
+}, 120_000);
+
+async function makeInstance(
+  ownerEmail: string,
+  name: string,
+  ring: number,
+  releaseVersion: string,
+): Promise<string> {
+  const account = await controlCall(
+    'POST',
+    '/v1/accounts',
+    JSON.stringify({ company_name: 'Harbour Yoga', owner_email: ownerEmail }),
+  );
+  expect(account.status).toBe(200);
+  const accountId = textAt(account.body, 'account_id');
+  const made = await controlCall(
+    'POST',
+    '/v1/instances',
+    JSON.stringify({ account_id: accountId, name, ring, release: releaseVersion }),
+  );
+  expect(made.status).toBe(200);
+  const instanceId = textAt(made.body, 'instance_id');
+  await expect
+    .poll(async () => at(await readInstance(instanceId), ['state']), {
+      timeout: 60_000,
+      interval: 2_000,
+    })
+    .toBe('running');
+  return instanceId;
+}
+
+function daysAgo(days: number): string {
+  return new Date(performance.timeOrigin - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+it('runs a rollout begun by an operator onto an instance by the cron', async () => {
+  const instanceId = await makeInstance('rollout@example.com', 'rollout-yoga', 0, '1.0.0');
+  const uploaded = await controlCall('PUT', '/v1/releases', NEXT.archive);
+  expect(uploaded.status).toBe(200);
+  const offered = await controlCall('POST', '/v1/releases/2.0.0/offer');
+  expect(offered.status).toBe(200);
+  const begun = await controlCall('POST', '/v1/rollout', JSON.stringify({ release: '2.0.0' }));
+  expect(begun.status).toBe(200);
+  expect(at(begun.body, ['state'])).toBe('running');
+  expect(at(begun.body, ['ring'])).toBe(0);
+  await worker(CONTROL).scheduled({
+    cron: '*/10 * * * *',
+    scheduledTime: new Date(performance.timeOrigin),
+  });
+  await expect
+    .poll(async () => at(await readInstance(instanceId), ['release']), {
+      timeout: 60_000,
+      interval: 2_000,
+    })
+    .toBe('2.0.0');
+}, 120_000);
+
+it('drafts only lived use and takes use for today but not tomorrow', async () => {
+  const instanceId = await makeInstance('usage@example.com', 'usage-yoga', 1, '1.0.0');
+  const rows = Array.from({ length: 31 }, (_unused, index) => ({
+    instance_id: instanceId,
+    on_day: `2020-01-${String(index + 1).padStart(2, '0')}`,
+    meter: 'requests',
+    amount: 0,
+  }));
+  const counted = await controlCall('PUT', '/v1/usage', JSON.stringify(rows));
+  expect(counted.status).toBe(200);
+  const past = await controlCall('POST', '/v1/invoices', JSON.stringify({ month: '2020-01' }));
+  expect(past.status).toBe(200);
+  expect(past.body).toEqual({ invoices: [], faults: [] });
+  const today = daysAgo(0);
+  const currentMonth = today.slice(0, 7);
+  const early = await controlCall('POST', '/v1/invoices', JSON.stringify({ month: currentMonth }));
+  expect(early.status).toBe(409);
+  expect(early.body).toEqual({ refusal: 'month_not_over' });
+  const put = await controlCall(
+    'PUT',
+    '/v1/usage',
+    JSON.stringify([{ instance_id: instanceId, on_day: today, meter: 'requests', amount: 3 }]),
+  );
+  expect(put.status).toBe(200);
+  const shown = await controlCall('GET', `/v1/usage?month=${currentMonth}`);
+  expect(shown.status).toBe(200);
+  expect(shown.text).toContain(instanceId);
+  expect(shown.text).toContain(today);
+  const future = await controlCall(
+    'PUT',
+    '/v1/usage',
+    JSON.stringify([
+      { instance_id: instanceId, on_day: daysAgo(-1), meter: 'requests', amount: 3 },
+    ]),
+  );
+  expect(future.status).toBe(409);
+  expect(future.body).toEqual({ refusal: 'not_allowed' });
 }, 120_000);

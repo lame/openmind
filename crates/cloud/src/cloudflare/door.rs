@@ -54,6 +54,10 @@ impl UpkeepState {
             is_set_up: self.is_set_up,
             has_root_key: self.has_root_key,
             has_set_up_code: self.has_set_up_code,
+            newest_good_at: self
+                .backup
+                .as_ref()
+                .and_then(|backup| backup.newest_good_at),
         }
     }
 }

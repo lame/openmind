@@ -20,7 +20,12 @@ pub(crate) struct Platform {
     pub(crate) hostnames: RefCell<BTreeMap<String, (String, Door)>>,
     /// Releases that do not come up.
     pub(crate) ill: RefCell<BTreeSet<String>>,
+    /// Scripts that do not come up, whatever release they run.
+    pub(crate) ill_scripts: RefCell<BTreeSet<String>>,
+    /// Scripts whose probe does not answer at all.
+    pub(crate) probe_fails: RefCell<BTreeSet<String>>,
     pub(crate) is_set_up: Cell<bool>,
+    pub(crate) newest_good_at: Cell<Option<Timestamp>>,
     pub(crate) backups_fail: Cell<bool>,
     pub(crate) roots_given: Cell<u32>,
     pub(crate) calls: Cell<u32>,
@@ -87,6 +92,9 @@ impl Host for Platform {
     }
 
     async fn probe(&self, instance: &Instance) -> Hosted<Option<Health>> {
+        if self.probe_fails.borrow().contains(instance.script.as_str()) {
+            return Err(HostFault::Later);
+        }
         self.call(|| {
             let hostnames = self.hostnames.borrow();
             let (script, _) = hostnames.get(&instance.hostname)?;
@@ -95,10 +103,12 @@ impl Host for Platform {
             let secrets = self.secrets.borrow();
             Some(Health {
                 release: Some(release.clone()),
-                is_database_ready: !self.ill.borrow().contains(release.as_str()),
+                is_database_ready: !self.ill.borrow().contains(release.as_str())
+                    && !self.ill_scripts.borrow().contains(instance.script.as_str()),
                 is_set_up: Some(self.is_set_up.get()),
                 has_root_key: secrets.contains_key("ROOT_SECRET"),
                 has_set_up_code: secrets.contains_key("SETUP_CODE"),
+                newest_good_at: self.newest_good_at.get(),
             })
         })
     }
@@ -106,7 +116,11 @@ impl Host for Platform {
     async fn back_up(&self, _instance: &Instance, since: Timestamp) -> Hosted<bool> {
         self.call(|| {
             self.backup_sinces.borrow_mut().push(since);
-            !self.backups_fail.get()
+            let is_done = !self.backups_fail.get();
+            if is_done {
+                self.newest_good_at.set(Some(since));
+            }
+            is_done
         })
     }
 

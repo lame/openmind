@@ -1,10 +1,16 @@
 //! What an operator asked for, read from the path, the query and the body.
 
+use jiff::civil::Date;
+use openmind_cloud::book::RateKind;
+use openmind_cloud::invoice::Meter;
+use openmind_cloud::month::Month;
 use openmind_cloud::operation::Release;
 use openmind_cloud::run::Door;
+use openmind_core::money::Cents;
 use serde::{Deserialize, Serialize};
 
 const BODY_LIMIT: usize = 16 * 1024;
+const USAGE_LIMIT: usize = 1024 * 1024;
 const PACKAGE_LIMIT: usize = 32 * 1024 * 1024;
 const DEFAULT_AUDIT: u32 = 100;
 
@@ -36,6 +42,52 @@ pub enum Asked {
     Offer { release: Release },
     Withdraw { release: Release },
     Audit { at_most: u32 },
+    More(More),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum More {
+    Rollout,
+    BeginRollout(Release),
+    CarryOn(Release),
+    EndRollout(Release),
+    Health,
+    PutUsage(Vec<UsageRowInput>),
+    Usage(Option<Month>),
+    PutRate(RateRowInput),
+    PutMonthly(MonthlyRowInput),
+    DraftInvoices(Month),
+    Invoices(Option<Month>),
+    ReleaseInvoice(String),
+    SendInvoice(String, Date),
+    PayInvoice(String),
+    VoidInvoice(String),
+    Notice(String, String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UsageRowInput {
+    pub instance_id: String,
+    pub on_day: Date,
+    pub meter: Meter,
+    pub amount: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RateRowInput {
+    pub kind: RateKind,
+    pub meter: Meter,
+    pub from_on: Date,
+    pub micros_per_thousand: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MonthlyRowInput {
+    pub from_on: Date,
+    pub amount_cents: Cents,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +95,8 @@ pub enum Asked {
 pub struct AddAccount {
     pub company_name: String,
     pub owner_email: String,
+    #[serde(default)]
+    pub is_ours: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,9 +126,29 @@ pub struct WithName {
     pub name: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithMonth {
+    pub month: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithDueOn {
+    pub due_on: Date,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithInvoice {
+    pub invoice_id: String,
+}
+
 pub fn body_limit(method: &str, path: &str) -> usize {
     if method == "PUT" && path == "/v1/releases" {
         PACKAGE_LIMIT
+    } else if method == "PUT" && path == "/v1/usage" {
+        USAGE_LIMIT
     } else {
         BODY_LIMIT
     }
@@ -94,6 +168,22 @@ pub fn asked(method: &str, path: &str, query: Option<&str>, body: &[u8]) -> Resu
     match (method, parts.as_slice()) {
         ("GET", ["accounts"]) => Ok(Asked::Accounts),
         ("POST", ["accounts"]) => parse(body).map(Asked::AddAccount),
+        (method, ["accounts", id, "notice"]) => account_notice(method, id, body),
+        ("GET", ["rollout"]) => Ok(Asked::More(More::Rollout)),
+        ("POST", ["rollout"]) => {
+            with_release(body).map(|release| Asked::More(More::BeginRollout(release)))
+        }
+        (method, ["rollout", what]) => rollout_action(method, what, body),
+        ("GET", ["health"]) => Ok(Asked::More(More::Health)),
+        ("PUT", ["usage"]) => parse_usage(body),
+        ("GET", ["usage"]) => Ok(Asked::More(More::Usage(month_of(query)?))),
+        ("PUT", ["rates"]) => parse(body).map(|row| Asked::More(More::PutRate(row))),
+        ("PUT", ["monthly"]) => parse(body).map(|row| Asked::More(More::PutMonthly(row))),
+        ("POST", ["invoices"]) => {
+            with_month(body).map(|month| Asked::More(More::DraftInvoices(month)))
+        }
+        ("GET", ["invoices"]) => Ok(Asked::More(More::Invoices(month_of(query)?))),
+        (method, ["invoices", id, what]) => invoice_action(method, id, what, body),
         ("GET", ["instances"]) => Ok(Asked::Instances),
         ("POST", ["instances"]) => parse(body).map(Asked::AddInstance),
         ("GET", ["instances", id]) => Ok(Asked::Instance((*id).to_owned())),
@@ -181,6 +271,69 @@ fn audit_limit(query: Option<&str>) -> Result<u32, Mistake> {
     Ok(at_most.unwrap_or(DEFAULT_AUDIT))
 }
 
+fn account_notice(method: &str, id: &str, body: &[u8]) -> Result<Asked, Mistake> {
+    if method != "POST" {
+        return Err(Mistake::NotFound);
+    }
+    let with = parse::<WithInvoice>(body)?;
+    Ok(Asked::More(More::Notice(id.to_owned(), with.invoice_id)))
+}
+
+fn rollout_action(method: &str, what: &str, body: &[u8]) -> Result<Asked, Mistake> {
+    if method != "POST" {
+        return Err(Mistake::NotFound);
+    }
+    match what {
+        "carry-on" => with_release(body).map(|release| Asked::More(More::CarryOn(release))),
+        "end" => with_release(body).map(|release| Asked::More(More::EndRollout(release))),
+        _ => Err(Mistake::NotFound),
+    }
+}
+
+fn parse_usage(body: &[u8]) -> Result<Asked, Mistake> {
+    let rows: Vec<UsageRowInput> = parse(body)?;
+    if rows.len() > 1000 {
+        return Err(Mistake::TooLarge);
+    }
+    Ok(Asked::More(More::PutUsage(rows)))
+}
+
+fn with_month(body: &[u8]) -> Result<Month, Mistake> {
+    let with = parse::<WithMonth>(body)?;
+    Month::parse(&with.month).ok_or(Mistake::BadBody)
+}
+
+fn month_of(query: Option<&str>) -> Result<Option<Month>, Mistake> {
+    let mut month = None;
+    for pair in query
+        .unwrap_or_default()
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+    {
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if name == "month" {
+            month = Some(Month::parse(value).ok_or(Mistake::BadBody)?);
+        }
+    }
+    Ok(month)
+}
+
+fn invoice_action(method: &str, id: &str, what: &str, body: &[u8]) -> Result<Asked, Mistake> {
+    if method != "POST" {
+        return Err(Mistake::NotFound);
+    }
+    let id = id.to_owned();
+    match what {
+        "release" => no_body(body).map(|()| Asked::More(More::ReleaseInvoice(id))),
+        "sent" => {
+            parse::<WithDueOn>(body).map(|with| Asked::More(More::SendInvoice(id, with.due_on)))
+        }
+        "paid" => no_body(body).map(|()| Asked::More(More::PayInvoice(id))),
+        "void" => no_body(body).map(|()| Asked::More(More::VoidInvoice(id))),
+        _ => Err(Mistake::NotFound),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -200,6 +353,7 @@ mod tests {
         let wanted = AddAccount {
             company_name: "Harbour Yoga".to_owned(),
             owner_email: "owner@example.com".to_owned(),
+            is_ours: false,
         };
         assert_eq!(
             asked("POST", "/v1/accounts", None, &account),

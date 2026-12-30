@@ -97,6 +97,7 @@ impl Life {
             account_id: ACCOUNT.to_owned(),
             company_name: "Harbour Yoga".to_owned(),
             owner_email: "owner@example.com".to_owned(),
+            is_ours: false,
         };
         book.add_account(&new, OPERATOR, NOW).unwrap();
         for (position, (version, upgrades_from, tag)) in releases.iter().enumerate() {
