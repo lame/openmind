@@ -43,7 +43,7 @@ Exactly what an agent may: the person's rights, cut down to what they allowed, w
 
 ## What is not made from an action
 
-`src/commands/index.ts` lists the tool's own commands. `check-site` and `try-out` (section 19) go there. They need no sign-in, and load what is large only when they run.
+`src/commands/index.ts` lists the tool's own commands. `check-site` (section 19) is there, and `try-out` will be. They need no sign-in, and load what is large only when they run.
 
 ## Not done yet
 
