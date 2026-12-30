@@ -845,7 +845,7 @@ fn a_delete_let_go_halfway_leaves_nothing_to_open() {
     begin(&book, &id, Kind::Suspend, NOW).unwrap();
     drive(&book, &platform, &clock);
     platform.calls.set(0);
-    platform.fails_at.set(Some((2, false, HostFault::No)));
+    platform.fails_at.set(Some((3, false, HostFault::No)));
     let operation_id = begin(&book, &id, Kind::Delete, NOW).unwrap();
     let entropy = CountedBytes::default();
     run_due(&book, &platform, &entropy, &clock)

@@ -10,15 +10,18 @@ license.workspace = true
 [dependencies]
 async-trait.workspace = true
 base64 = "0.23"
-futures-util = { workspace = true, features = ["alloc"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["miniz_oxide"] }
+futures-util = { workspace = true, features = ["alloc", "std"] }
 jiff.workspace = true
 openmind-core.workspace = true
 openmind-ports.workspace = true
 openmind-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
+ml-dsa = { version = "0.1.3", default-features = false, features = ["alloc", "pkcs8"] }
 openmind-testkit.workspace = true
 
 [lints]

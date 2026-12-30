@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use openmind_core::secret::Secret;
 
 use crate::operation::Release;
-use crate::run::{Health, Host, HostFault, Hosted, Instance};
+use crate::run::{Door, Health, Host, HostFault, Hosted, Instance};
 
 /// A made-up platform with one company. Its calls can fail one by one.
 #[derive(Default)]
@@ -16,7 +16,8 @@ pub(crate) struct Platform {
     pub(crate) buckets: RefCell<BTreeSet<String>>,
     pub(crate) scripts: RefCell<BTreeMap<String, Release>>,
     pub(crate) secrets: RefCell<BTreeMap<String, String>>,
-    pub(crate) hostnames: RefCell<BTreeMap<String, String>>,
+    /// The script and door that each address points at.
+    pub(crate) hostnames: RefCell<BTreeMap<String, (String, Door)>>,
     /// Releases that do not come up.
     pub(crate) ill: RefCell<BTreeSet<String>>,
     pub(crate) is_set_up: Cell<bool>,
@@ -27,6 +28,8 @@ pub(crate) struct Platform {
     pub(crate) fails_at: Cell<Option<(u32, bool, HostFault)>>,
     /// What each backup asked for as its start.
     pub(crate) backup_sinces: RefCell<Vec<Timestamp>>,
+    /// This many looks say the bucket is still there.
+    pub(crate) bucket_looks_left: Cell<u32>,
 }
 
 /// How often it was counted before.
@@ -76,18 +79,19 @@ impl Host for Platform {
         })
     }
 
-    async fn ensure_hostname(&self, hostname: &str, script: &str) -> Hosted<()> {
+    async fn publish(&self, hostname: &str, script: &str, door: Door) -> Hosted<()> {
         self.call(|| {
             let mut hostnames = self.hostnames.borrow_mut();
-            hostnames.insert(hostname.to_owned(), script.to_owned());
+            hostnames.insert(hostname.to_owned(), (script.to_owned(), door));
         })
     }
 
     async fn probe(&self, instance: &Instance) -> Hosted<Option<Health>> {
         self.call(|| {
             let hostnames = self.hostnames.borrow();
+            let (script, _) = hostnames.get(&instance.hostname)?;
             let scripts = self.scripts.borrow();
-            let release = scripts.get(hostnames.get(&instance.hostname)?)?;
+            let release = scripts.get(script)?;
             let secrets = self.secrets.borrow();
             Some(Health {
                 release: Some(release.clone()),
@@ -106,7 +110,7 @@ impl Host for Platform {
         })
     }
 
-    async fn remove_hostname(&self, hostname: &str) -> Hosted<()> {
+    async fn unpublish(&self, hostname: &str) -> Hosted<()> {
         self.call(|| {
             self.hostnames.borrow_mut().remove(hostname);
         })
@@ -119,9 +123,15 @@ impl Host for Platform {
         })
     }
 
-    async fn remove_bucket(&self, bucket: &str) -> Hosted<()> {
+    async fn remove_bucket(&self, bucket: &str) -> Hosted<bool> {
         self.call(|| {
+            let left = self.bucket_looks_left.get();
+            if left > 0 {
+                self.bucket_looks_left.set(left.saturating_sub(1));
+                return false;
+            }
             self.buckets.borrow_mut().remove(bucket);
+            true
         })
     }
 }

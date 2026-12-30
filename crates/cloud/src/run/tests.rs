@@ -52,6 +52,7 @@ impl Cloud {
             hostname: "one.example.com".to_owned(),
             release: Some(release("1.0.0")),
             door: Door::Closed,
+            number: 1,
         };
         Self {
             platform: Platform::default(),

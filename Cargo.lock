@@ -897,14 +897,17 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64",
+ "flate2",
  "futures-util",
  "jiff",
+ "ml-dsa",
  "openmind-core",
  "openmind-ports",
  "openmind-store",
  "openmind-testkit",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

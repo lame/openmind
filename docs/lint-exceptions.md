@@ -6,6 +6,7 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | File | Rule | Why |
 | ---- | ---- | --- |
 | `crates/adapters/src/client.rs` | `clippy::disallowed_methods` | The one place that may call `Http::send` |
+| `crates/cloud/src/cloudflare.rs` | `clippy::disallowed_methods` | The Cloudflare API client for the managed service sends its own calls |
 | `crates/contract/src/next.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
 | `crates/contract/src/problem.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
 | `crates/core/src/experiment/judge.rs` | `clippy::float_arithmetic` | What we believe about one rate: chances are no whole numbers |

@@ -63,13 +63,13 @@ impl<D: Database> Book<D> {
                     let instance = hosted_instance(
                         &name,
                         self.domain(),
+                        number(row, "number")?,
                         maybe_release(row, "instance_release")?,
                         door(row, "door")?,
                     );
                     Ok(Job {
                         operation_id: row.text("operation_id")?,
                         instance_id: row.text("instance_id")?,
-                        number: number(row, "number")?,
                         account_id: row.text("account_id")?,
                         instance,
                         operation: operation(row)?,

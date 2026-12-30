@@ -57,6 +57,7 @@ pub mod posting;
 pub mod practice;
 pub mod product;
 pub mod referral;
+pub mod release;
 pub mod report;
 pub mod role;
 pub mod schedule;

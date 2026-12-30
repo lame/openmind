@@ -6,7 +6,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Entropy;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::operation::{Kind, Operation, Release, State, Step, next};
 use crate::words::words;
@@ -20,7 +20,7 @@ const LOOKS_FOR_A_BACKUP: u32 = 80;
 const TRIES: u32 = 10;
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_mins(30);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Door {
     /// The front door lets nobody in but an owner who exports the data.
@@ -47,6 +47,7 @@ pub struct Instance {
     /// The one that works. While another is tried, still the one before.
     pub release: Option<Release>,
     pub door: Door,
+    pub number: u32,
 }
 
 /// How an instance says it is, through its upkeep door.
@@ -77,14 +78,15 @@ pub trait Host {
     async fn ensure_bucket(&self, bucket: &str) -> Hosted<()>;
     async fn put_script(&self, instance: &Instance, release: &Release) -> Hosted<()>;
     async fn put_secret(&self, script: &str, name: &str, value: &Secret) -> Hosted<()>;
-    async fn ensure_hostname(&self, hostname: &str, script: &str) -> Hosted<()>;
+    async fn publish(&self, hostname: &str, script: &str, door: Door) -> Hosted<()>;
     /// `None` if it does not answer.
     async fn probe(&self, instance: &Instance) -> Hosted<Option<Health>>;
     /// Asks for a backup if none is under way. Whether there is a new one that began after `since`.
     async fn back_up(&self, instance: &Instance, since: Timestamp) -> Hosted<bool>;
-    async fn remove_hostname(&self, hostname: &str) -> Hosted<()>;
+    async fn unpublish(&self, hostname: &str) -> Hosted<()>;
     async fn remove_script(&self, script: &str) -> Hosted<()>;
-    async fn remove_bucket(&self, bucket: &str) -> Hosted<()>;
+    /// Whether the bucket is gone.
+    async fn remove_bucket(&self, bucket: &str) -> Hosted<bool>;
 }
 
 /// The control database was not there. Nothing was saved, so the same step comes again.
@@ -169,7 +171,8 @@ fn try_again(operation: &mut Operation) {
 
 fn look_again(operation: &mut Operation) {
     operation.looks = operation.looks.saturating_add(1);
-    let most = if operation.step == Step::BackUp {
+    let takes_a_while = matches!(operation.step, Step::BackUp | Step::RemoveBucket);
+    let most = if takes_a_while {
         LOOKS_FOR_A_BACKUP
     } else {
         LOOKS
@@ -213,13 +216,25 @@ async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation)
         Step::MakeBucket => host.ensure_bucket(&instance.bucket).await?,
         Step::GiveAddress => {
             let script = &instance.script;
-            host.ensure_hostname(&instance.hostname, script).await?;
+            let door = instance.door;
+            host.publish(&instance.hostname, script, door).await?;
         }
-        Step::TakeAddress => host.remove_hostname(&instance.hostname).await?,
+        Step::TakeAddress => host.unpublish(&instance.hostname).await?,
         Step::RemoveScript => host.remove_script(&instance.script).await?,
-        Step::RemoveBucket => host.remove_bucket(&instance.bucket).await?,
-        // The front door reads this from the control database.
-        Step::OpenDoor | Step::CloseDoor => {}
+        Step::RemoveBucket => {
+            if !host.remove_bucket(&instance.bucket).await? {
+                return Ok(Went::NotYet);
+            }
+        }
+        Step::OpenDoor => {
+            let script = &instance.script;
+            host.publish(&instance.hostname, script, Door::Open).await?;
+        }
+        Step::CloseDoor => {
+            let script = &instance.script;
+            host.publish(&instance.hostname, script, Door::Closed)
+                .await?;
+        }
         Step::PutScript => {
             let Some(release) = wanted(instance, operation) else {
                 return Ok(Went::Unclear);

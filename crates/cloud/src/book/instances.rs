@@ -11,12 +11,14 @@ use super::rows::{
     at, door, first, instance_state, maybe_release, newest_operation, number, text, time,
 };
 use super::{Book, BookFault, InstanceRow, InstanceState, NewInstance, Refusal};
+use crate::cloudflare::Entry;
 use crate::operation::{Kind, Operation, Release};
 use crate::run::{Door, Instance};
 
 pub(crate) fn hosted_instance(
     name: &str,
     domain: &str,
+    number: u32,
     release: Option<Release>,
     door: Door,
 ) -> Instance {
@@ -26,6 +28,7 @@ pub(crate) fn hosted_instance(
         hostname: format!("{name}.{domain}"),
         release,
         door,
+        number,
     }
 }
 
@@ -172,6 +175,23 @@ impl<D: Database> Book<D> {
             };
             row.operation = newest_operation(tx, id)?;
             Ok(Some(row))
+        })
+    }
+
+    /// The host name and entry of every instance that is running now.
+    pub fn directory(&self) -> Result<Vec<(String, Entry)>, BookFault> {
+        self.database().look(|tx| {
+            let found = tx.rows(
+                "SELECT name, door FROM instances WHERE state = 'running' ORDER BY number",
+                &[],
+                |row| {
+                    let script = row.text("name")?;
+                    let door = door(row, "door")?;
+                    let hostname = format!("{script}.{}", self.domain());
+                    Ok((hostname, Entry { script, door }))
+                },
+            )?;
+            Ok(found)
         })
     }
 }

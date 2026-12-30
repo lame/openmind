@@ -22,7 +22,7 @@ pub fn sign(
     now: Timestamp,
 ) -> Option<Request> {
     let body = request.body.as_ref()?;
-    let (kind, digest) = (body.content_type, digest_hex(&body.bytes));
+    let (kind, digest) = (body.content_type.as_ref(), digest_hex(&body.bytes));
     let at = now.strftime("%Y%m%dT%H%M%SZ").to_string();
     let day = now.strftime("%Y%m%d").to_string();
     let asked = format!(

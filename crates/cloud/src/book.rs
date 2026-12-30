@@ -276,7 +276,6 @@ pub struct AuditRow {
 pub struct Job {
     pub operation_id: String,
     pub instance_id: String,
-    pub number: u32,
     pub account_id: String,
     pub instance: Instance,
     pub operation: Operation,

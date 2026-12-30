@@ -81,7 +81,7 @@ fn translate(request: &Request) -> worker::Result<worker::Request> {
     }
     let mut init = RequestInit::new();
     if let Some(body) = &request.body {
-        headers.set("content-type", body.content_type)?;
+        headers.set("content-type", body.content_type.as_ref())?;
         init.with_body(Some(Uint8Array::from(body.bytes.as_slice()).into()));
     }
     init.with_headers(headers)
