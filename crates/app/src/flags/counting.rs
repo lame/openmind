@@ -37,7 +37,7 @@ pub const COUNTS: [&str; 3] = [
 /// A mark that says nothing to anyone without the root key, and is another one in each test.
 fn mark(test: &Id<FlagTest>, kind: &str, key: &str, ask: &Ask<'_>) -> String {
     let whose = format!("unit {test}:{kind}:{key}");
-    ask.secrets.root.mark_text(Purpose::FlagDraw, &whose)
+    ask.secrets.root.mark_text(Purpose::FlagUnit, &whose)
 }
 
 /// Who looks at the page, if they signed in.

@@ -15,7 +15,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
 | Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, card_readers, reader_payments, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_extras, pay_holds, pay_statements, pay_lines |
-| Messages | consents, returned_mail, suppressions, message_wishes, templates, campaigns, campaign_people, messages, threads, thread_posts |
+| Messages | consents, returned_mail, suppressions, message_wishes, templates, campaigns, campaign_people, auto_emails, auto_email_offers, auto_email_people, auto_email_promises, auto_email_answers, messages, threads, thread_posts |
 | Video and live | videos, collections, collection_videos, video_progress, live_rooms, live_visits |
 | Connections | variables, test_deployments, test_key, connections, calendar_links, audience_links, audience_reads, folder_files, webhook_receipts |
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, plan_codes, link_codes, recipes, recipe_runs |
@@ -27,7 +27,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log |
 | Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, report_emails |
 | Import and export | imports, import_files, import_rows, import_names, split_passes, practice, practice_readings, past_visits, past_sales, exports |
-| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps |
+| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps, schema_readers |
 
 ## Choices worth knowing
 
@@ -57,7 +57,9 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 
 ## Changing the schema
 
-Migrations are numbered SQL files with a hash, run once each inside a transaction when the object wakes with a newer release. Besides that:
+Migrations are numbered SQL files with a hash, run once each inside a transaction when the object wakes with a newer release. Beside `schema_steps`, the runner keeps `schema_readers` with the oldest step count a release must know to read this database. It lets an older release open a newer database when the steps it knows are unchanged and that count is not above its own; raise it only when a step takes away or changes something older code reads, a release after the last code that read it.
+
+Besides that:
 
 1. **Two-step changes.** Release N adds and writes both shapes; release N+1 removes the old one. So a release can always be rolled back by one.
 2. A backup bookmark is taken before the first migration of a release.
@@ -88,7 +90,7 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 `EraseSubject` runs as a job with steps, each safe to repeat:
 
 1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, video progress, arrivals from plans, files about them, consents, returned addresses, places, appointment requests, inquiries, answers of the practice, texts, agreements to pay a fee, addresses that reports go to, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals. What was written by hand about their pay, as the name of something extra or the reason to hold it, is replaced.
+2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, video progress, arrivals from plans, files about them, consents, wishes about messages, emails that went out to them, returned addresses, places, appointment requests, inquiries, answers of the practice, texts, agreements to pay a fee, addresses that reports go to, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals. What was written by hand about their pay, as the name of something extra or the reason to hold it, is replaced.
 3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
 4. Queue effects to remove them at each connected service that holds a copy.
 5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.

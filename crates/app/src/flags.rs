@@ -29,6 +29,7 @@ pub mod counting;
 mod known;
 pub mod metrics;
 pub mod plans;
+pub mod rules;
 pub mod segments;
 pub mod setting;
 pub mod telling;

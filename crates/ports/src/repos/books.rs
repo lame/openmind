@@ -40,6 +40,16 @@ impl MerchantRow {
         })
     }
 
+    /// Since when all of its lines run on Openmind. `None`: it is not live, or the old system still
+    /// keeps some of what its clients do.
+    pub fn all_live_from(&self) -> Option<Timestamp> {
+        if self.state != MerchantState::Live || self.lines.follow_any() {
+            return None;
+        }
+        let lines = Business::ALL.into_iter().map(Some).chain([None]);
+        lines.filter_map(|line| self.live_from(line)).max()
+    }
+
     /// The proof that something of this line may move money or reach a client.
     pub fn live(&self, line: Option<Business>) -> Option<LiveMerchant> {
         LiveMerchant::check(self.id.clone(), self.zone.clone(), self.state_of(line))
@@ -100,6 +110,29 @@ pub struct CashCountRow {
     pub at: Timestamp,
 }
 
+/// An entry as the accountant sees it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JournalRow {
+    pub id: Id<JournalEntry>,
+    pub on_day: Date,
+    pub kind: EntryKind,
+    pub source: Source,
+    pub studio: Option<String>,
+    /// Who was paid, when it is an expense or takes one back.
+    pub payee: Option<String>,
+    pub lines: Vec<Line>,
+}
+
+/// Which entries. Both days are included.
+#[derive(Clone, Copy, Debug)]
+pub struct JournalAsked<'a> {
+    pub merchant: &'a Id<Merchant>,
+    pub from: Date,
+    pub until: Date,
+    pub after: Option<&'a Id<JournalEntry>>,
+    pub most: u32,
+}
+
 /// What the last check of the books found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Checked {
@@ -152,6 +185,8 @@ pub trait BookRepo {
     ) -> Result<(), DbFault>;
     /// Fails if there is one about the same already.
     fn write(&self, row: &EntryRow, at: Timestamp) -> Result<(), DbFault>;
+    /// The oldest first.
+    fn journal(&self, asked: JournalAsked<'_>) -> Result<Vec<JournalRow>, DbFault>;
     fn last(&self, kind: EntryKind, source: &Source) -> Result<Option<LastEntry>, DbFault>;
     /// Whether anything was written down for these days, also if it adds up to nothing.
     fn has_entries(

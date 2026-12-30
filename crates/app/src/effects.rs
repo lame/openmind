@@ -19,19 +19,23 @@ use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use openmind_ports::texts::Texting;
+use openmind_ports::websites::Websites;
 
 use crate::action::Secrets;
 use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
 use crate::flags;
 use crate::linked;
+use crate::marketing::auto_sending;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
 use crate::saved_cards;
+use crate::sites::builds;
 use crate::telling::{self, sending};
 use crate::texts::planning::Beside;
 use crate::texts::sending::{self as sending_texts, Wanted};
+use crate::webhooks::sending as sending_news;
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -56,6 +60,7 @@ pub struct Outside<'a> {
     pub apps: &'a dyn OutsideApps,
     pub texting: &'a dyn Texting,
     pub entropy: &'a dyn Entropy,
+    pub websites: &'a dyn Websites,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -84,6 +89,7 @@ pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
 /// The same for connected apps, in a run beside the other one. No app waits for another here: what is
 /// taken at once is always for different ones.
 pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    sending_news::plan(outside)?;
     let mut broken = None;
     for _ in 0..MOST_ROUNDS {
         let claimed = claim(outside, Lanes::Apps)?;
@@ -117,6 +123,8 @@ async fn run_one(outside: Outside<'_>, effect: &ClaimedEffect) -> Result<(), DbF
 
 /// When something is due next, an hour from now at the latest.
 pub fn due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    // What happened just now may be news for someone.
+    sending_news::plan(outside)?;
     let mut due = None;
     outside.store.look(&mut |repos| {
         due = repos.effects().next_due()?;
@@ -162,6 +170,9 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         };
         return sending_marketing::send(outside, batch, claimed).await;
     }
+    if let Effect::SendAutoEmail(id) = &claimed.effect {
+        return auto_sending::send(outside, id, claimed).await;
+    }
     if let Effect::SendText {
         person,
         merchant,
@@ -193,7 +204,7 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     }
     let mut message = None;
     outside.store.change(&mut |repos| {
-        message = write(repos, outside, claimed)?;
+        message = write(repos, outside, &for_whom(claimed, repos)?)?;
         Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
@@ -201,6 +212,19 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
+}
+
+/// The same for the record that theirs went into, if it was joined with another meanwhile.
+fn for_whom(claimed: &ClaimedEffect, repos: &dyn Repos) -> Result<ClaimedEffect, DbFault> {
+    let mut claimed = claimed.clone();
+    if let Effect::SendNotice { person, .. }
+    | Effect::TellOfBookings(person)
+    | Effect::TellOfRequest { person, .. }
+    | Effect::RemindOfCard { person, .. } = &mut claimed.effect
+    {
+        *person = repos.joining().now_of(person)?;
+    }
+    Ok(claimed)
 }
 
 /// For the texts that go beside an email.
@@ -225,17 +249,7 @@ fn write(
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
         Effect::SendCardCode(challenge) => card_code(repos, outside, challenge),
         Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
-        Effect::SendLastNotice {
-            person,
-            address,
-            language,
-            notice,
-        } => last_notice(
-            repos,
-            outside,
-            (person, address),
-            (language.as_deref(), *notice),
-        ),
+        Effect::SendLastNotice { .. } => last_notice(repos, outside, &claimed.effect),
         Effect::TellOfBookings(person) => sending::news(repos, person, &beside),
         Effect::RemindOfVisit {
             booking,
@@ -259,10 +273,16 @@ fn write(
         Effect::SendNumbers { person, until } => {
             telling::numbers::letter(repos, person, *until, now)
         }
+        Effect::RemindOfCard {
+            person,
+            merchant,
+            page,
+        } => saved_cards::letter(repos, (person, merchant), page),
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
@@ -272,6 +292,8 @@ fn write(
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
+        | Effect::RebuildSite(_)
+        | Effect::TellServer(_)
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. } => Ok(None),
     }
@@ -312,6 +334,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::SendCardCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
+        | Effect::RemindOfCard { .. }
         | Effect::DeleteFile { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
@@ -321,9 +344,12 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
+        | Effect::RebuildSite(_)
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. }
+        | Effect::TellServer(_)
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
         | Effect::RemindToPost { .. } => false,
     }
@@ -362,9 +388,10 @@ async fn act_outside(
         }
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
-        Effect::CatchUpApp(_) | Effect::GiveBackAccess { .. } => {
-            linked::carry_out(outside, &claimed.effect).await?
-        }
+        Effect::RebuildSite(_)
+        | Effect::TellServer(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. } => call_theirs(outside, &claimed.effect).await?,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendCardCode(_)
@@ -375,14 +402,30 @@ async fn act_outside(
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::RemindOfCard { .. }
         | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
+}
+
+/// What goes to a website of the studio's own or to an app it uses.
+async fn call_theirs(
+    outside: Outside<'_>,
+    effect: &Effect,
+) -> Result<Option<Written<()>>, DbFault> {
+    if let Effect::RebuildSite(site) = effect {
+        return builds::start(outside, site).await;
+    }
+    if let Effect::TellServer(target) = effect {
+        return sending_news::tell(outside, target).await;
+    }
+    linked::carry_out(outside, effect).await
 }
 
 /// All its parts, up to the first that stays.
@@ -466,9 +509,17 @@ fn notice_to(
 fn last_notice(
     repos: &dyn Repos,
     outside: Outside<'_>,
-    (person, sealed): (&Id<Person>, &str),
-    (language, notice): (Option<&str>, Notice),
+    effect: &Effect,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Effect::SendLastNotice {
+        person,
+        address: sealed,
+        language,
+        notice,
+    } = effect
+    else {
+        return Ok(None);
+    };
     let Some(company) = repos.company().get()? else {
         return Ok(None);
     };
@@ -480,9 +531,9 @@ fn last_notice(
         .root
         .open(Purpose::OldAddress, person.as_str(), sealed);
     let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());
-    let language = language.and_then(|language| language.parse().ok());
+    let language = language.as_ref().and_then(|language| language.parse().ok());
     let language = language.unwrap_or(company.default_locale);
-    let letter = words::notice(&language, &company.name, notice);
+    let letter = words::notice(&language, &company.name, *notice);
     Ok(Some(message(to.ok_or(fault)?, letter)))
 }
 
@@ -500,7 +551,7 @@ fn time_to_post(
     Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
 }
 
-fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
+pub(crate) fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
     OutgoingMessage {
         to,
         subject: letter.subject,

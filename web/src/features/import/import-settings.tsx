@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -6,9 +7,10 @@ import { ActForm } from '../../parts/act.tsx';
 import { SelectField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Alert, Note, Section } from '../../ui/page.tsx';
+import { Direct } from './direct.tsx';
 import { Files } from './files.tsx';
 import { Names } from './names.tsx';
-import { FirstBills, GoOn } from './go-on.tsx';
+import { FirstBills, GoOn, MissingCards } from './go-on.tsx';
 import { Practice } from './practice.tsx';
 import { Report } from './report.tsx';
 
@@ -32,11 +34,14 @@ export function ImportSettings() {
             <Standing known={known} />
             {known.state !== 'moved' && (
               <>
+                <Direct known={known} />
                 <Files known={known} templates={templates} />
                 <Names key={known.busy ?? 'waits'} known={known} />
               </>
             )}
             <Report known={known} />
+            <MissingCards known={known} />
+            {known.state !== 'open' && <Doubles />}
             {known.state === 'applied' && <Practice importId={known.import_id} />}
             {known.state !== 'moved' && <GoOn known={known} />}
             <FirstBills known={known} />
@@ -44,6 +49,17 @@ export function ImportSettings() {
         )
       }
     </Shown>
+  );
+}
+
+/** Some came twice, and some were here before. */
+function Doubles() {
+  const texts = useMessages().joiningPage;
+  return (
+    <Section title={texts.title}>
+      <Note>{texts.why}</Note>
+      <Link to="/clients/doubles">{texts.doubles}</Link>
+    </Section>
   );
 }
 
@@ -93,6 +109,8 @@ function Start() {
 /** Where it stands, and what is going on now. */
 function Standing({ known }: { known: Import }) {
   const texts = useMessages().importPage;
+  // Some wait for a person. All others go away by themselves.
+  const faults = new Map(Object.entries(texts.faults));
   const isPartly = known.live && known.state === 'applied';
   return (
     <Section title={`${texts.title}: ${texts.sources[known.source]}`}>
@@ -101,9 +119,8 @@ function Standing({ known }: { known: Import }) {
         <Note>{texts.stillFollow(known.follows.map((line) => texts.business[line]))}</Note>
       )}
       {known.busy != null && <p role="status">{texts.busy[known.busy]}</p>}
-      {known.fault != null && (
-        <Alert>{known.fault === 'unreadable_file' ? texts.unreadable : texts.fault}</Alert>
-      )}
+      {known.asked != null && <Note>{texts.asked(known.asked)}</Note>}
+      {known.fault != null && <Alert>{faults.get(known.fault) ?? texts.fault}</Alert>}
     </Section>
   );
 }

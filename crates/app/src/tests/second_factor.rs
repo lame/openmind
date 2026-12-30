@@ -1,15 +1,18 @@
 //! Passwords, the authenticator app, and what a sign-in is worth.
 
+use openmind_contract::joining::JoinRecords;
 use openmind_contract::sign_in::{
     AuthenticatorStarted, ConfirmAuthenticator, FinishSecondStep, PasswordSignIn, RecoveryCodes,
     RemoveAuthenticator, RenewRecoveryCodes, SecondProof, SecondStep, SecondWay, SetPassword,
     SetUp, SignInAnswer, StartAuthenticator, StartConfirm, Token,
 };
+use openmind_core::id::{Id, Person};
 use openmind_core::sign_in::Client;
 use openmind_core::totp;
 use openmind_ports::ambient::Clock;
 use serde::de::DeserializeOwned;
 
+use super::office::{ANA, Office};
 use super::sign_in::{Desk, cookie};
 use super::*;
 use crate::action::SessionChange;
@@ -343,4 +346,49 @@ fn what_is_shown_once_is_neither_kept_nor_shown_again() {
     let kept = kept.unwrap().concat();
     assert!(kept.contains("argon2id"));
     assert!(!kept.contains(app.secret.0.reveal()) && !kept.contains(GOOD));
+}
+
+/// The app and the codes on paper were made for the record that goes.
+#[test]
+fn whoever_was_joined_with_another_record_still_signs_in() {
+    let office = Office::open();
+    let owner = office.person(ANA);
+    let desk = Desk::of(office.studio);
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    let (secret, codes) = desk.add_app(&session);
+    let bea = desk.me(&session).unwrap().person_id;
+    desk.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000050000000000000000', 'Bea', 'Hill', 'active', 0, 0)",
+    );
+    let keep: Id<Person> = id(5);
+    let join = JoinRecords {
+        keep_id: keep.clone(),
+        other_id: bea,
+    };
+    let ask = Ask {
+        now: desk.clock.now(),
+        ..desk.studio.ask(&owner)
+    };
+    let input = serde_json::to_string(&join).unwrap();
+    let sent = Sent {
+        input: Input::Json(&input),
+        idempotency_key: Some(KEY),
+    };
+    execute::<JoinRecords>(&desk.studio.store, &ask, sent).unwrap();
+    assert_eq!(code(desk.me(&session)), Some(ProblemCode::NeedsSignIn));
+
+    desk.pass(2);
+    let on_paper = SecondProof::RecoveryCode {
+        code: codes[0].0.reveal().to_owned(),
+    };
+    for proof in [app_code(&shown(&desk, &secret)), on_paper.clone()] {
+        let step = desk.half_way("bea@example.com");
+        let session = cookie(desk.show(None, &step, proof));
+        assert_eq!(desk.me(&session).unwrap().person_id, keep);
+    }
+    let step = desk.half_way("bea@example.com");
+    let twice = desk.show(None, &step, on_paper);
+    assert_eq!(code(twice), Some(ProblemCode::WrongCode));
 }

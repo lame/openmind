@@ -46,7 +46,7 @@ pub fn check_reach(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Res
     require(ask.actor, &Need::Strong(Box::new(gives_roles)))
 }
 
-fn line(row: DirectoryLine) -> PersonLine {
+pub(crate) fn line(row: DirectoryLine) -> PersonLine {
     PersonLine {
         person_id: row.id,
         given_name: row.name.given,
@@ -132,7 +132,7 @@ fn details(row: Details) -> PersonDetails {
     }
 }
 
-fn contact(row: ContactRow) -> Contact {
+pub(crate) fn contact(row: ContactRow) -> Contact {
     Contact {
         contact_point_id: row.id,
         address: match row.reach {
@@ -179,7 +179,7 @@ impl Query for GetPerson {
         name: "get_person",
         path: "/api/v1/people/one",
         title: "One person",
-        description: "What the company knows about one person: how to reach them, their family here, tags and levels.",
+        description: "What the company knows about one person: how to reach them, their family here, tags and levels. For a record that was joined with another, it is the other one.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadPeople),
     };
@@ -195,7 +195,7 @@ impl Query for GetPerson {
     }
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<PersonRecord, Stop> {
-        let id = &self.person_id;
+        let id = &repos.joining().now_of(&self.person_id)?;
         let row = known(id, repos)?;
         let directory = repos.directory();
         let family = |rows: Vec<GuardianRow>| {

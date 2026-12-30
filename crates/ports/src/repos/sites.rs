@@ -39,7 +39,25 @@ pub struct SiteKeyRow {
     pub name: String,
 }
 
+/// How the build of a website is started.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SiteBuildRow {
+    pub site: Id<Site>,
+    pub host: String,
+    pub address_sealed: String,
+    /// The mark of what stood in the snapshot when the build was last started.
+    pub seen: Option<String>,
+    pub asked_at: Option<Timestamp>,
+    /// `None`: there is no answer yet.
+    pub went_well: Option<bool>,
+}
+
 pub trait SiteRepo {
+    /// Of websites that are still there.
+    fn builds(&self) -> Result<Vec<SiteBuildRow>, DbFault>;
+    /// In place of the one before.
+    fn keep_build(&self, build: &SiteBuildRow) -> Result<(), DbFault>;
+    fn stop_build(&self, site: &Id<Site>) -> Result<(), DbFault>;
     /// Those that nobody ended and whose last day is after this time, of websites that are still
     /// there.
     fn site_keys(&self, since: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault>;

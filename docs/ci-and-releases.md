@@ -10,8 +10,9 @@ batch, by feature where that is possible, and only the batch is marked ready.
 
 - **Each pull request stays a draft.** Its author runs the commit hooks, gets the fresh review and says that it
   is final. It never starts the checks by itself.
-- **The batch is one branch from `main`.** The branches are merged into it one after the other, each with a merge
-  commit of its own, so one part can be found or taken back. The pull request of the batch lists them in order.
+- **The batch is one branch from `main`.** The branches are merged into it one after the other, each and the
+  pull request of the batch lists them in order. Because the hooks take long, one merge commit with all of them
+  as parents is enough: GitHub still sees each as merged.
 - **Join by hand what git can't see:** the order of the migrations (those on `main` stay first), lists that count
   their lines, and rules that one branch added and another does not know. Generated files are never joined by
   hand: take either side, then `npm run gen`.
@@ -104,5 +105,22 @@ Nothing is deployed yet, because there is no Cloudflare account for Openmind. Wh
 3. If a build fails, the version before it stays up. To go back, use Cloudflare's rollback, or revert the merge
    with a pull request.
 
-The signed package for people who host Openmind themselves ([section 9](design/09-hosting.md)) is a later
-milestone and comes on top of this.
+### The signed package
+
+For people who host Openmind themselves ([section 9](design/09-hosting.md)). It is made by hand from `main`,
+because CI may hold no key:
+
+```bash
+npm ci && npm run release:build            # compiles the Worker and the web app; uploads nothing
+npm run release:pack -- 1.2.0 notes.txt    # add --security, or --upgrades-from 1.0.0
+npm run release:sign -- target/releases/openmind-1.2.0 /path/to/the/key
+```
+
+Before the very first release, set `READABLE_FROM` in `crates/store/src/migrations.rs` to the number of steps there
+are then.
+
+The result is `target/releases/openmind-1.2.0.tar.gz`. The key is a file outside the repository that only its
+owner can read; `node tools/release/make-key.ts <file>` makes one and prints its public half. **There is no real
+key yet:** Ryan decides where it is kept. Its public half then goes into `deploy/src/trusted-keys.ts`. Whoever has
+the key can make a package that every installer accepts, so it belongs on no shared computer and in no backup that
+others can read.

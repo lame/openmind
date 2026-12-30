@@ -61,7 +61,7 @@ pub fn removed(
 }
 
 /// People type them with or without the spaces, and in small letters.
-pub fn recovery_hash(person: &Id<Person>, typed: &str, ask: &Ask<'_>) -> String {
+fn recovery_hash(person: &Id<Person>, typed: &str, ask: &Ask<'_>) -> String {
     let code: String = typed
         .chars()
         .filter(char::is_ascii_alphanumeric)
@@ -69,6 +69,23 @@ pub fn recovery_hash(person: &Id<Person>, typed: &str, ask: &Ask<'_>) -> String 
         .collect();
     let root = &ask.secrets.root;
     root.mark_text(Purpose::RecoveryCode, &format!("{person}:{code}"))
+}
+
+/// Whether it is one of their codes. It uses the code up. One that was made for a record that went
+/// into theirs still works.
+pub fn shows(
+    person: &Id<Person>,
+    typed: &str,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<bool, DbFault> {
+    for one in repos.joining().all_of(person)? {
+        let hash = recovery_hash(&one, typed, ask);
+        if repos.factors().use_recovery_code(person, &hash, ask.now)? > 0 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn new_recovery_codes(

@@ -47,7 +47,7 @@ A change is a list of steps, with the versions of the setting and of the flag th
 
 `GET /api/v1/flags/evaluate?visitor=…&who=…&flags=…&environment=…` answers the variation and the value of each flag. It works from a static page and needs no key. Any page may read it, and with a sign-in only a listed website of the studio. A page treats a slow, broken or missing answer as "use what I have". It names the flags it wants, because every answer reads the flags that are asked for and those they need.
 
-- **Only flags marked for sites** are answered. Anyone can read what they say, in the test environment too, so a flag hides nothing by itself. What must stay secret is decided on a server.
+- **Only flags marked for sites** are answered, except to a website's own server. Anyone can read what they say, in the test environment too, so a flag hides nothing by itself. What must stay secret is decided on a server.
 - **What a page says of a visitor is only that**: it can say anything. The kind `person` is the exception. We fill it from the sign-in and drop what the page sent: `level`, `tags`, `has_pass` and `is_staff`. So a rule on members can be trusted, with no signature by the site (LaunchDarkly's secure mode). It works for someone who signed in on the studio's own site ([section 19](19-site-interface.md)), whose page then sends the token of the site session, and on the instance's own pages. `has_pass` means a pass that can be used today.
 - **The reason is never sent to a page**, because it could tell a client which tag staff gave them. The variation itself can hint at it: do not write a rule on a tag whose effect its bearer should not see.
 - **Nothing is stored** about a visitor by asking.
@@ -73,6 +73,31 @@ form.addEventListener('submit', () => flags.track('trial-form-sent'));
 - What was seen arrives before what was done after it, or the event would count for nobody. An event that got no answer is sent once more with the same id.
 
 The page of a flag shows this code ready to paste. The packages of section 19 will bring the same with types.
+
+## On a website's own server
+
+A website with a server of its own can decide flags there: the page is right from its first byte, no visitor waits for a question to us, and a flag can hide something. The server needs the key of [section 19](19-site-interface.md). `GET /api/v1/flags/rules?environment=…` gives it the settings, the values, the running tests and the key of the draws, and refuses everyone else. `/embed/flags-server-v1.js` does the rest. Most servers can't import from an address, so the site keeps a copy of the file.
+
+```js
+import { openFlagRules } from './flags-server-v1.js';
+const rules = openFlagRules({
+  instance: 'https://book.example.com', site: 'https://www.example.com', key: process.env.OPENMIND_SITE_KEY,
+});
+// For each request:
+const flags = rules.for({ flags: ['new-heading'], visitor: idOfTheirs, network: addressOfTheirs });
+await flags.ready;
+const heading = flags.value('new-heading', 'Move with us');
+flags.shown('new-heading');
+flags.close();
+```
+
+- **The same answer as ours.** The decision is written a second time, in TypeScript. `npm run gen` lets the Rust code decide made-up flags for made-up visitors, and a test asks the copy the same. Whoever changes how a flag decides changes both, or that test fails.
+- **What only we know stays here.** A flag that asks who signed in or whom a segment names is not in the rules, nor is one that needs such a flag. The same goes for patterns and times, which other languages read a little differently. The rules list these flags, and the script asks us for them alone, visitor by visitor. An id that is named in a flag itself does travel. A key that is in neither list decides nothing, and nobody is asked.
+- **Every flag**, also those that no page may ask for. The server decides what it shows, so whoever writes it must not pass on the rules. A test still needs a flag for sites.
+- **New rules** are asked for when the ones it has are older than 30 seconds, behind the visitor who comes then. When they are twice as old, that visitor waits for the new ones. So a flag turned off in a hurry is off a minute later at most, as long as the instance answers.
+- **Without an answer the old rules stay**, however old. Before the first answer the page has what it has. A visitor waits three quarters of their `wait` at most, and nobody waits behind a question that takes long. After one that failed the script rests for five seconds. It writes a line to the log of the server when something is wrong, such as an ended key. Ending a key stops new rules, not the ones a server already has.
+- **A server that sleeps between visitors** passes `later: (work) => context.waitUntil(work)`, or what was seen may never arrive.
+- **The key of the draws** tells what a visitor gets, and nothing else. Whom a test counted is marked with another key, so nobody can find a visitor in it.
 
 ## Who may
 
@@ -181,7 +206,7 @@ A start shows nobody anything new, so it needs no approval. Pages must be able t
 2. **Safe releases**: changes planned for a time, changes that a second person approves, and addresses that turn a flag on or off when another service calls them. Built.
 3. **Tests on a flag**: metrics, tests, and releases that go back by themselves, as above. Groups, less noise, holdouts and exclusion, export, and how often a flag is used. Built. Webhooks for changes come with those for everything else ([section 19](19-site-interface.md), step 9).
 4. **Screens** in the marketing hub, an email when a release goes back by itself, and the script for websites, with an answer kept for the next page. Built.
-5. **Deciding on a website's own server**, without a question to Openmind for each visitor. It needs the keys for servers of [section 19](19-site-interface.md).
+5. **Deciding on a website's own server**, without a question to Openmind for each visitor. Built.
 
 ## What is left out, and why
 

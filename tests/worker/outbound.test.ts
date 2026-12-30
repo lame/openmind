@@ -71,7 +71,7 @@ describe('a call to the outside', () => {
   });
 
   it('says why there is no answer', async () => {
-    expect(await call('/large')).toBe('TooLarge');
+    expect(await call('/large')).toBe('TooLarge { status: 200 }');
     expect(await call('/silent', { ms: '200' })).toBe('TimedOut');
     expect(await call('/slow-body', { ms: '200' })).toBe('TimedOut');
     expect(await call('/lost')).toBe('ConnectionLost');

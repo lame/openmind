@@ -20,7 +20,7 @@ use openmind_ports::programs::Programs;
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
 use serde_json::{Value, json};
 
-use super::cards::{no_apps, no_cards};
+use super::cards::{no_apps, no_cards, no_old_systems};
 use super::second_factor::read;
 use super::sign_in::{Desk, cookie};
 use super::*;
@@ -122,6 +122,7 @@ impl Desk {
                 programs: &NoPrograms,
                 accounts: &no_cards(),
                 apps: &no_apps(),
+                old_systems: &no_old_systems(),
                 texting: &Phones::default(),
             };
             let said = before(services, &self.studio.store, ask, (path, &input));

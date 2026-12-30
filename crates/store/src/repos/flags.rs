@@ -250,6 +250,16 @@ impl<S: Sql> FlagRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn segments_with_names(&self) -> Result<Vec<String>, DbFault> {
+        // One name is enough to know, and a segment can have 100,000.
+        self.0.rows(
+            "SELECT segment_key FROM flag_segments s
+             WHERE EXISTS (SELECT 1 FROM flag_segment_keys k WHERE k.segment_key = s.segment_key)",
+            &[],
+            |row| row.text("segment_key"),
+        )
+    }
+
     fn segments(&self) -> Result<Vec<SegmentRow>, DbFault> {
         self.0.rows(
             "SELECT s.*, coalesce(sum(is_in), 0) AS included, count(key) - coalesce(sum(is_in), 0) AS excluded

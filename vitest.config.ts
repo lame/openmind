@@ -6,7 +6,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['tools/**/*.test.ts', 'packages/cli/**/*.test.ts'],
+          include: ['deploy/**/*.test.ts', 'tools/**/*.test.ts', 'packages/cli/**/*.test.ts'],
           exclude: ['tools/hooks/**'],
         },
       },

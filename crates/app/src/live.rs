@@ -90,6 +90,11 @@ fn sort(happened: &Happened, news: &mut News) {
         ("RoleGiven" | "RoleTaken" | "PersonArchived", _) => {
             news.close.insert(of_person(id));
         }
+        // Neither of the two is who they were.
+        ("RecordsJoined", _) => {
+            news.close.insert(of_person(id));
+            news.close.extend(happened.owner.as_deref().map(of_person));
+        }
         ("CustomRoleSaved" | "CustomRoleArchived", _) => {
             news.close.insert(OFFICE.to_owned());
         }
@@ -110,6 +115,11 @@ fn sort(happened: &Happened, news: &mut News) {
         "pass" => {
             news.tell.insert(PEOPLE.to_owned());
             SCHEDULE
+        }
+        // Not a word of it to the client. Whoever leads a class sees what is pinned.
+        "person" if happened.kind == "NotesChanged" => {
+            news.tell.insert(SCHEDULE.to_owned());
+            PEOPLE
         }
         "person" => {
             news.tell.insert(of_person(id));

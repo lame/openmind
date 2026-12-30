@@ -114,6 +114,21 @@ impl Office {
         answer::<Q>(&self.studio.store, &ask, NOTHING)
     }
 
+    /// Reads as the website's own server, with its key and nobody signed in.
+    pub fn ask_as_server<Q: Query>(&self, sent: Sent<'_>) -> Outcome {
+        let (_, page) = on_website(CY);
+        let page = Page {
+            is_server: true,
+            ..page
+        };
+        let ask = Ask {
+            now: self.now,
+            page: Some(&page),
+            ..self.studio.ask(&Actor::Visitor)
+        };
+        answer::<Q>(&self.studio.store, &ask, sent)
+    }
+
     /// Our own timed work, as it is due now.
     pub fn run_jobs(&self) {
         let actor = Actor::Job(OwnWork::TimedJobs);
@@ -170,6 +185,7 @@ pub fn on_website(person: u8) -> (Actor, Page) {
     let page = Page {
         origin: origin.to_owned(),
         site: Some(site),
+        is_server: false,
         cookie: None,
     };
     (actor, page)

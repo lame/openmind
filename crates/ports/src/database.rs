@@ -253,16 +253,46 @@ pub trait Sql {
 
     fn count(&self, table: &Table) -> Result<u64, DbFault>;
 
+    /// Every view of ours, by name.
+    fn views(&self) -> Result<Vec<String>, DbFault> {
+        self.rows(
+            "SELECT name FROM pragma_table_list
+             WHERE schema = 'main' AND type = 'view' AND name NOT GLOB '_*' ORDER BY name",
+            &[],
+            |row| row.text("name"),
+        )
+    }
+
+    /// Takes a table away with all its rows, or a view. Only a restore does that.
+    fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault>;
+
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is. For showing
     /// what a change would do, and keeping that.
     fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E>;
+}
+
+/// What a restore takes away before it brings the old one back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dropped<'a> {
+    Table(&'a Table),
+    View(&'a str),
+}
+
+impl Dropped<'_> {
+    pub fn sql(&self) -> String {
+        match self {
+            Self::Table(table) => format!("DROP TABLE \"{}\"", table.name),
+            Self::View(name) => format!("DROP VIEW \"{name}\""),
+        }
+    }
 }
 
 pub trait Database {
     type Tx: Sql;
 
     /// All or nothing: an `Err` from `work` undoes everything it did. `work` is not async, so
-    /// nothing can wait for the network inside a transaction.
+    /// nothing can wait for the network inside a transaction. One inside another undoes only its
+    /// own part, and what it did counts when the outer one ends.
     fn transact<T, E: From<DbFault>>(
         &self,
         work: impl FnOnce(&Self::Tx) -> Result<T, E>,

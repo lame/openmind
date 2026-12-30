@@ -216,6 +216,65 @@
         ],
         "type": "object"
       },
+      "AddExpense": {
+        "additionalProperties": false,
+        "description": "Writes down what was paid. Fees of Stripe and pay that was released are in the books already.",
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "day": {
+            "description": "When it was paid, at the earliest when the books began here. If that month is closed, it\ncounts today.",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/PaidFrom"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExpenseKind"
+          },
+          "merchant_id": {
+            "default": null,
+            "description": "Whose books. It may be left out when the company has only one merchant.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payee": {
+            "description": "Who got the money.",
+            "type": "string"
+          },
+          "studio_id": {
+            "default": null,
+            "description": "The studio it is for. It has to be there when the money came from the drawer.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "kind",
+          "payee",
+          "amount",
+          "from"
+        ],
+        "type": "object"
+      },
       "AddMyPlace": {
         "additionalProperties": false,
         "description": "Keeps a place of the caller, or of someone they look after.",
@@ -336,6 +395,29 @@
           "name",
           "rate_millionths",
           "from"
+        ],
+        "type": "object"
+      },
+      "AddWebhook": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "Whole, with `https`, on the open net, without a `?`.",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/PublicEventKind"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "address",
+          "kinds"
         ],
         "type": "object"
       },
@@ -506,6 +588,21 @@
         ],
         "type": "object"
       },
+      "Alike": {
+        "description": "What two records have in common, so they may be of one person.",
+        "oneOf": [
+          {
+            "const": "address",
+            "description": "An email or a phone number, and the first name.",
+            "type": "string"
+          },
+          {
+            "const": "name",
+            "description": "The whole name, and no different day of birth.",
+            "type": "string"
+          }
+        ]
+      },
       "AllowAgent": {
         "additionalProperties": false,
         "description": "The person says yes.",
@@ -621,6 +718,72 @@
           }
         ]
       },
+      "AnswerCount": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer",
+          "count"
+        ],
+        "type": "object"
+      },
+      "AnswerInfo": {
+        "properties": {
+          "answer": {
+            "description": "In the language of the company.",
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          }
+        },
+        "required": [
+          "occasion",
+          "answer",
+          "at"
+        ],
+        "type": "object"
+      },
+      "AnswerLetter": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "One of those the page shows, word for word.",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Whatever they want to add.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "answer"
+        ],
+        "type": "object"
+      },
       "AnswerRequest": {
         "additionalProperties": false,
         "description": "Answers a request. A new answer replaces the last one, until the client has taken it.",
@@ -681,6 +844,21 @@
         "type": "object"
       },
       "Answers": {
+        "description": "What a client answered to emails, the latest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Answers2": {
         "additionalProperties": {
           "$ref": "#/components/schemas/Answer"
         },
@@ -1642,6 +1820,27 @@
         ]
       },
       "Audience2": {
+        "description": "Whom a note is for.",
+        "oneOf": [
+          {
+            "enum": [
+              "managers"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "all_staff",
+            "description": "Everyone who works with this client.",
+            "type": "string"
+          },
+          {
+            "const": "instructors",
+            "description": "Managers, and whoever teaches this client.",
+            "type": "string"
+          }
+        ]
+      },
+      "Audience3": {
         "additionalProperties": false,
         "description": "Who an email is for. Only those of them who agreed to marketing email ever get it. A person\nmust fit everything that is said here.",
         "properties": {
@@ -1827,6 +2026,265 @@
         ],
         "type": "object"
       },
+      "AutoEmailInfo": {
+        "properties": {
+          "answered": {
+            "description": "In the last 90 days, the most frequent first.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerCount"
+            },
+            "type": "array"
+          },
+          "is_on": {
+            "type": "boolean"
+          },
+          "least": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "letters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AutoLetter"
+            },
+            "description": "By language, such as `en` or `es-US`.",
+            "type": "object"
+          },
+          "link": {
+            "description": "Where the button leads. Only for a review. The others lead into this app.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "most": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "needs_a_yes": {
+            "description": "Whether it goes only to people who agreed to news and offers. The others go to everyone who\nhas not said no.",
+            "type": "boolean"
+          },
+          "number": {
+            "description": "Days after a first or last visit, days before a pass ends, or visits in the last 60 days.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What its reader can take on the page behind it."
+          },
+          "sent": {
+            "description": "In the last 30 days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "taken": {
+            "description": "How many took what it offers, in the last 90 days.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "description": "0 for one that was never changed.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "is_on",
+          "needs_a_yes",
+          "number",
+          "least",
+          "most",
+          "letters",
+          "sent",
+          "taken",
+          "answered",
+          "version"
+        ],
+        "type": "object"
+      },
+      "AutoEmailReach": {
+        "description": "About how many would have got it in the last 30 days, with its number as saved.",
+        "properties": {
+          "emails": {
+            "description": "Of them, those who let the studio write to them and have an address that works.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "people": {
+            "description": "Whom it is about.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "people",
+          "emails"
+        ],
+        "type": "object"
+      },
+      "AutoEmails": {
+        "properties": {
+          "can_send": {
+            "description": "Whether this instance has an email service that takes marketing. Without one, none can be\nturned on.",
+            "type": "boolean"
+          },
+          "gifts": {
+            "description": "What each studio can give away with an email after a long time.",
+            "items": {
+              "$ref": "#/components/schemas/AutoGift"
+            },
+            "type": "array"
+          },
+          "items": {
+            "description": "Each kind for each studio where the caller does marketing, also those that were never changed.",
+            "items": {
+              "$ref": "#/components/schemas/AutoEmailInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "can_send",
+          "gifts"
+        ],
+        "type": "object"
+      },
+      "AutoGift": {
+        "properties": {
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "product_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AutoLetter": {
+        "additionalProperties": false,
+        "description": "The words in one language. `{name}` stands for the first name of whoever gets it. In an email\nabout a pass, `{left}` stands for what is left on it, such as \"3 visits\", and `{last_day}` for its\nlast day. The button, the studio's name and address and the way to stop these emails are added\nat the end.",
+        "properties": {
+          "answers": {
+            "default": [],
+            "description": "What its reader can answer with one tap, such as \"I have been busy\". Only for an email after a\nfirst visit or after a while, with as many in each language, in the same order.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "button": {
+            "description": "What stands before the link, such as \"Book a class\".",
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 150,
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text",
+          "button"
+        ],
+        "type": "object"
+      },
+      "AutoOffer": {
+        "description": "What its reader can take on the page behind it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A visit or a pack for nothing.",
+            "properties": {
+              "product_id": {
+                "pattern": "^prd_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "type": {
+                "const": "free_class",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "product_id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The pass it is about lasts so many days longer.",
+            "properties": {
+              "days": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "more_days",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "days"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "BackTo": {
         "description": "How money goes back to the client.",
         "oneOf": [
@@ -1945,6 +2403,108 @@
           "is_failing"
         ],
         "type": "object"
+      },
+      "BeforeClosing": {
+        "oneOf": [
+          {
+            "description": "Pay for days of this month or before was not released, so it is no cost yet.",
+            "properties": {
+              "day": {
+                "description": "A day of the last such pay period.",
+                "type": "string"
+              },
+              "people": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "studio": {
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "what": {
+                "const": "pay_not_released",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "studio_id",
+              "studio",
+              "people",
+              "day"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Paid in both months before, and not written down in this one.",
+            "properties": {
+              "expense": {
+                "$ref": "#/components/schemas/ExpenseKind"
+              },
+              "what": {
+                "const": "expense_missing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "expense"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "There is cash by the books, and nobody counted it since the month began.",
+            "properties": {
+              "studio": {
+                "type": "string"
+              },
+              "studio_id": {
+                "pattern": "^stu_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "what": {
+                "const": "cash_not_counted",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what",
+              "studio_id",
+              "studio"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Stripe was not read to the end of the month, so fees may be missing.",
+            "properties": {
+              "what": {
+                "const": "stripe_not_read",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The second count of the books did not match.",
+            "properties": {
+              "what": {
+                "const": "books_off",
+                "type": "string"
+              }
+            },
+            "required": [
+              "what"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Bill": {
         "properties": {
@@ -2373,6 +2933,22 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "BookStudio": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "name"
         ],
         "type": "object"
       },
@@ -2927,6 +3503,25 @@
         ],
         "type": "object"
       },
+      "BuildState": {
+        "oneOf": [
+          {
+            "const": "waiting",
+            "description": "About to be started.",
+            "type": "string"
+          },
+          {
+            "const": "started",
+            "description": "The host said yes. Whether the build went well is to be seen there.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "The host said no, or nothing. If it was only down, it is tried again for some minutes. After that\nthe next change starts it, or setting the address again.",
+            "type": "string"
+          }
+        ]
+      },
       "Business": {
         "description": "What changes over together. Emails to groups of clients, and things from the shelf, belong to\nnone: they come with the first of them, or before.",
         "oneOf": [
@@ -3024,7 +3619,7 @@
             ]
           },
           "audience": {
-            "$ref": "#/components/schemas/Audience2"
+            "$ref": "#/components/schemas/Audience3"
           },
           "author_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -3652,12 +4247,70 @@
         ],
         "type": "object"
       },
+      "ChangeAutoEmail": {
+        "additionalProperties": false,
+        "description": "Changes the words and the number. One that is on is off after it.",
+        "properties": {
+          "letters": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AutoLetter"
+            },
+            "type": "object"
+          },
+          "link": {
+            "default": null,
+            "description": "Only for a review, and needed there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A free class only for an email after a long time, and needed there. More days only for one\nabout a pass."
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "number",
+          "letters",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeCampaign": {
         "additionalProperties": false,
         "description": "Replaces everything but the studio. One that was approved is a draft again.",
         "properties": {
           "audience": {
-            "$ref": "#/components/schemas/Audience2",
+            "$ref": "#/components/schemas/Audience3",
             "default": {
               "away_for_days": null,
               "first_visit_within_days": null,
@@ -4288,6 +4941,34 @@
           "key",
           "name",
           "is_archived",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ChangeNote": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/NoteContent"
+          },
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "note_id",
+          "content",
           "version"
         ],
         "type": "object"
@@ -5454,6 +6135,28 @@
         ],
         "type": "object"
       },
+      "ClientHistory": {
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/HistoryLine"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "Missing after the last ones.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ClientLevelCreated": {
         "properties": {
           "client_level_id": {
@@ -5849,6 +6552,35 @@
         "type": "object"
       },
       "Compared": {
+        "description": "Income is above zero, and so are costs.",
+        "properties": {
+          "amount": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "before": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "year_before": {
+            "description": "Whole cents: 1999 is 19.99",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "before",
+          "year_before"
+        ],
+        "type": "object"
+      },
+      "Compared2": {
         "properties": {
           "measure": {
             "$ref": "#/components/schemas/Measure"
@@ -5904,6 +6636,47 @@
           "merchant_id",
           "secret_key",
           "public_key"
+        ],
+        "type": "object"
+      },
+      "ConnectOldSystem": {
+        "additionalProperties": false,
+        "description": "Lets us read the old system directly. The sign-in is tried there first.",
+        "properties": {
+          "country_code": {
+            "default": null,
+            "description": "For phone numbers without one, such as `1`. Without it, such numbers are left out. When it is\nnot sent, the one from before still counts.",
+            "maxLength": 3,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "site": {
+            "description": "The studio's number there.",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "user": {
+            "description": "The sign-in of someone on the staff there.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id",
+          "site",
+          "user",
+          "password"
         ],
         "type": "object"
       },
@@ -6108,6 +6881,14 @@
           },
           "marketing_email": {
             "$ref": "#/components/schemas/ConsentState"
+          },
+          "no_we_miss_you": {
+            "default": null,
+            "description": "They want no emails that ask them to come back.\n`None` for anyone who reads about someone else: it is between them and their mailbox.",
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6600,7 +7381,7 @@
         "additionalProperties": false,
         "properties": {
           "audience": {
-            "$ref": "#/components/schemas/Audience2",
+            "$ref": "#/components/schemas/Audience3",
             "default": {
               "away_for_days": null,
               "first_visit_within_days": null,
@@ -8142,6 +8923,23 @@
         ],
         "type": "string"
       },
+      "DirectWay": {
+        "description": "Whether the old system can be read without files.",
+        "oneOf": [
+          {
+            "enum": [
+              "files_only",
+              "open"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "needs_key",
+            "description": "It could be, but this instance has no key from the other company.",
+            "type": "string"
+          }
+        ]
+      },
       "DisconnectApp": {
         "additionalProperties": false,
         "properties": {
@@ -8170,6 +8968,20 @@
         },
         "required": [
           "connection_id"
+        ],
+        "type": "object"
+      },
+      "DisconnectOldSystem": {
+        "additionalProperties": false,
+        "description": "Forgets the sign-in. What was read stays.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
         ],
         "type": "object"
       },
@@ -8310,6 +9122,41 @@
       },
       "Done": {
         "description": "Nothing more to say.",
+        "type": "object"
+      },
+      "Double": {
+        "properties": {
+          "alike": {
+            "$ref": "#/components/schemas/Alike"
+          },
+          "one": {
+            "$ref": "#/components/schemas/PersonLine",
+            "description": "The older record."
+          },
+          "two": {
+            "$ref": "#/components/schemas/PersonLine"
+          }
+        },
+        "required": [
+          "one",
+          "two",
+          "alike"
+        ],
+        "type": "object"
+      },
+      "Doubles": {
+        "properties": {
+          "items": {
+            "description": "The surest first, and at most a hundred.",
+            "items": {
+              "$ref": "#/components/schemas/Double"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "DropSale": {
@@ -8559,6 +9406,26 @@
         ],
         "type": "object"
       },
+      "EntryKind": {
+        "enum": [
+          "sale",
+          "payment",
+          "fee",
+          "refund",
+          "dispute",
+          "payout",
+          "revenue_earned",
+          "breakage",
+          "gift_issued",
+          "credit_change",
+          "instructor_pay",
+          "expense",
+          "opening_balance",
+          "reversal",
+          "adjustment"
+        ],
+        "type": "string"
+      },
       "Environment": {
         "description": "Where a flag is set. What is tried out in one never shows in the other.",
         "oneOf": [
@@ -8613,6 +9480,156 @@
             "type": "string"
           }
         ]
+      },
+      "ExpenseAdded": {
+        "properties": {
+          "counts_on": {
+            "description": "The day it counts in the books.",
+            "type": "string"
+          },
+          "expense_id": {
+            "pattern": "^xpn_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expense_id",
+          "counts_on"
+        ],
+        "type": "object"
+      },
+      "ExpenseInfo": {
+        "properties": {
+          "amount": {
+            "description": "Below zero, one of a closed month was taken back.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "counts_on": {
+            "description": "The day it counts in the books. It is a later one when the month was closed.",
+            "type": "string"
+          },
+          "day": {
+            "description": "When it was paid.",
+            "type": "string"
+          },
+          "expense_id": {
+            "pattern": "^xpn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/PaidFrom"
+          },
+          "is_removed": {
+            "description": "It was taken back, here or in a later month.",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExpenseKind"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payee": {
+            "type": "string"
+          },
+          "studio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "studio_id": {
+            "description": "The studio it is for, when it was said.",
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "expense_id",
+          "day",
+          "counts_on",
+          "kind",
+          "payee",
+          "amount",
+          "from",
+          "is_removed"
+        ],
+        "type": "object"
+      },
+      "ExpenseKind": {
+        "description": "What was paid for.",
+        "oneOf": [
+          {
+            "enum": [
+              "rent",
+              "utilities",
+              "supplies",
+              "marketing",
+              "software",
+              "insurance",
+              "other"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "wages",
+            "description": "Pay that did not go through a pay statement, and what an employer pays on top.",
+            "type": "string"
+          },
+          {
+            "const": "tax",
+            "description": "Taxes of the business itself, and licences.",
+            "type": "string"
+          },
+          {
+            "const": "sales_tax",
+            "description": "Tax that clients paid with their purchases, sent to the state. It is no cost.",
+            "type": "string"
+          },
+          {
+            "const": "tips",
+            "description": "Tips of clients, given to whom they are for. They are no cost.",
+            "type": "string"
+          }
+        ]
+      },
+      "Expenses": {
+        "description": "What was written down, as it counts in the books over some days. The amounts add up to what the\nreport of the month says.",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "has_more": {
+            "description": "There were more than fit in here.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseInfo"
+            },
+            "type": "array"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "currency",
+          "items",
+          "has_more"
+        ],
+        "type": "object"
       },
       "ExperimentCreated": {
         "properties": {
@@ -9445,7 +10462,7 @@
           "answers": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Answers"
+                "$ref": "#/components/schemas/Answers2"
               },
               {
                 "type": "null"
@@ -10101,6 +11118,43 @@
             "type": "object"
           }
         ]
+      },
+      "FlagRules": {
+        "description": "What the server of a website decides flags by.",
+        "properties": {
+          "asks": {
+            "description": "The flags that only we can decide: ask `evaluate_flags` for these. One that is in neither\ndecides nothing.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "draw_key": {
+            "description": "The key of the draws. With it one can tell what a visitor gets, so it stays on the server.",
+            "type": "string"
+          },
+          "flags": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RulesOfFlag"
+            },
+            "description": "By the key of the flag.",
+            "type": "object"
+          },
+          "segments": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "description": "Those that these flags ask for.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "draw_key",
+          "flags",
+          "asks",
+          "segments"
+        ],
+        "type": "object"
       },
       "FlagSegmentInfo": {
         "properties": {
@@ -12224,6 +13278,122 @@
         ],
         "type": "object"
       },
+      "HistoryKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "joined",
+              "details_changed",
+              "contacts_changed",
+              "family_changed",
+              "tags_changed",
+              "levels_changed",
+              "form_signed",
+              "archived",
+              "restored",
+              "booked",
+              "waitlisted",
+              "place_offered",
+              "cancelled",
+              "cancelled_late",
+              "came",
+              "did_not_come",
+              "course_joined",
+              "course_left",
+              "pass_given",
+              "pass_changed",
+              "pass_ended",
+              "membership_joined",
+              "membership_changed",
+              "membership_ended",
+              "bought",
+              "money_back",
+              "credit_changed",
+              "sent_booking_news",
+              "sent_reminder",
+              "sent_request_news",
+              "sent_receipt",
+              "sent_bill",
+              "sent_card_news",
+              "sent_security_news"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "consent_changed",
+            "description": "What they said about news and offers.",
+            "type": "string"
+          },
+          {
+            "const": "records_joined",
+            "description": "Another record of the same person was joined with this one.",
+            "type": "string"
+          },
+          {
+            "const": "sent_campaign",
+            "description": "News or an offer to a group of clients.",
+            "type": "string"
+          }
+        ]
+      },
+      "HistoryLine": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "description": "Who did it. Missing when Openmind did it by itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by_program": {
+            "description": "A program did it, for that person.",
+            "type": "boolean"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistorySession"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The session it is about."
+          },
+          "what": {
+            "$ref": "#/components/schemas/HistoryKind"
+          }
+        },
+        "required": [
+          "at",
+          "what",
+          "by_program"
+        ],
+        "type": "object"
+      },
+      "HistorySession": {
+        "properties": {
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "starts_at",
+          "time_zone"
+        ],
+        "type": "object"
+      },
       "HoldPay": {
         "additionalProperties": false,
         "properties": {
@@ -12400,14 +13570,50 @@
       },
       "ImportBusy": {
         "description": "What the import does now, in the background.",
-        "enum": [
-          "reading",
-          "checking",
-          "applying",
-          "switching",
-          "undoing"
+        "oneOf": [
+          {
+            "enum": [
+              "reading",
+              "checking",
+              "applying",
+              "switching",
+              "undoing"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "fetching",
+            "description": "Asks the old system.",
+            "type": "string"
+          }
+        ]
+      },
+      "ImportCards": {
+        "description": "Saved cards, which memberships are charged to.",
+        "properties": {
+          "asked_at": {
+            "description": "When they were last asked for one by email.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "missing": {
+            "description": "How many people pay a membership that came over and have no card here.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "taken": {
+            "description": "Whether the merchant takes cards, so that a file with saved cards can be read.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "missing",
+          "taken"
         ],
-        "type": "string"
+        "type": "object"
       },
       "ImportChoice": {
         "description": "One of ours that a name of the old system can stand for.",
@@ -12557,6 +13763,26 @@
       },
       "ImportInfo": {
         "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OldAccount"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one that is connected."
+          },
+          "asked": {
+            "description": "How often it was asked so far, while it is read.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "bills_wait": {
             "description": "Whether the first bills of the memberships wait for a person.",
             "type": "boolean"
@@ -12572,6 +13798,9 @@
             ],
             "description": "`None`: it waits for a person."
           },
+          "cards": {
+            "$ref": "#/components/schemas/ImportCards"
+          },
           "choices": {
             "description": "What they can stand for here.",
             "items": {
@@ -12582,7 +13811,7 @@
           "compared": {
             "description": "What the old system says and what is here. Empty while it is busy.",
             "items": {
-              "$ref": "#/components/schemas/Compared"
+              "$ref": "#/components/schemas/Compared2"
             },
             "type": "array"
           },
@@ -12597,8 +13826,18 @@
             "description": "What the amounts are in, such as `USD`.",
             "type": "string"
           },
+          "direct": {
+            "$ref": "#/components/schemas/DirectWay"
+          },
           "fault": {
             "description": "Why the work stands still. It is tried again by itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetched_at": {
+            "description": "When it was last read to the end.",
             "type": [
               "string",
               "null"
@@ -12659,6 +13898,8 @@
           "compared",
           "currency",
           "bills_wait",
+          "cards",
+          "direct",
           "live",
           "follows"
         ],
@@ -12898,6 +14139,21 @@
             "const": "start_billing",
             "description": "After the move: lets the first bills of the memberships go out.",
             "type": "string"
+          },
+          {
+            "const": "ask_for_cards",
+            "description": "After the move, while the first bills wait: sends an email to every member without a card,\nwith the page where one is saved. At most once a day.",
+            "type": "string"
+          },
+          {
+            "const": "fetch",
+            "description": "Asks the connected old system for what is new, or for everything the first time. Changes\nnothing yet.",
+            "type": "string"
+          },
+          {
+            "const": "fetch_all",
+            "description": "Asks it for everything again.",
+            "type": "string"
           }
         ]
       },
@@ -13029,6 +14285,136 @@
         ],
         "type": "object"
       },
+      "JoinRecords": {
+        "additionalProperties": false,
+        "description": "Moves all that one record has to the other. It cannot be undone.",
+        "properties": {
+          "keep_id": {
+            "description": "The one that stays, with its name.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "other_id": {
+            "description": "The one that goes into it. From then on it only points there.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keep_id",
+          "other_id"
+        ],
+        "type": "object"
+      },
+      "Journal": {
+        "description": "Every entry of the books over some days, for the accountant. It names no client.",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "items": {
+            "description": "The oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/JournalInfo"
+            },
+            "type": "array"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "next": {
+            "description": "Ask again with this as `after`. Nothing: these were the last.",
+            "pattern": "^jrn_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "merchant_id",
+          "currency",
+          "items"
+        ],
+        "type": "object"
+      },
+      "JournalInfo": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "entry_id": {
+            "pattern": "^jrn_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "lines": {
+            "description": "They add up to zero.",
+            "items": {
+              "$ref": "#/components/schemas/JournalLine"
+            },
+            "type": "array"
+          },
+          "payee": {
+            "description": "Who was paid, when it is an expense.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceKind",
+            "description": "What it is about, such as an order, and its number."
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "studio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entry_id",
+          "day",
+          "kind",
+          "source",
+          "source_id",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "JournalLine": {
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "amount": {
+            "description": "Above zero it is a debit, and below zero a credit.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "other_merchant_id": {
+            "description": "Another merchant of the franchise.",
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "amount"
+        ],
+        "type": "object"
+      },
       "Judging": {
         "additionalProperties": false,
         "properties": {
@@ -13055,6 +14441,25 @@
         "required": [
           "method",
           "sure_at_bps"
+        ],
+        "type": "object"
+      },
+      "KeepApart": {
+        "additionalProperties": false,
+        "description": "Says that two records are of different people, so the list leaves them out.",
+        "properties": {
+          "one_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "two_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "one_id",
+          "two_id"
         ],
         "type": "object"
       },
@@ -13383,6 +14788,129 @@
         },
         "required": [
           "order_id"
+        ],
+        "type": "object"
+      },
+      "LetterGives": {
+        "oneOf": [
+          {
+            "properties": {
+              "name": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "What it is called, by language.",
+                "type": "object"
+              },
+              "type": {
+                "const": "free_class",
+                "type": "string"
+              },
+              "until": {
+                "description": "The last day to take it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "until"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "days": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ends_on": {
+                "description": "The last day of the pass now, with those days if they were taken.",
+                "type": "string"
+              },
+              "type": {
+                "const": "more_days",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "days",
+              "ends_on"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "LetterOffer": {
+        "properties": {
+          "gives": {
+            "$ref": "#/components/schemas/LetterGives"
+          },
+          "is_taken": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "gives",
+          "is_taken"
+        ],
+        "type": "object"
+      },
+      "LetterPage": {
+        "properties": {
+          "answers": {
+            "description": "To choose from. Empty when it asks nothing, or not any more.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "answers_in": {
+            "description": "The language of those answers, if they were not written in the reader's.",
+            "type": "string"
+          },
+          "is_answered": {
+            "type": "boolean"
+          },
+          "language": {
+            "description": "In which language the studio writes to them now.",
+            "type": "string"
+          },
+          "languages": {
+            "description": "And in which it could.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "studio_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_name",
+          "occasion",
+          "language",
+          "languages",
+          "answers",
+          "answers_in",
+          "is_answered"
         ],
         "type": "object"
       },
@@ -14799,6 +16327,141 @@
         ],
         "type": "object"
       },
+      "MonthReport": {
+        "description": "What a month brought and cost, next to the month before and the same month a year before.",
+        "properties": {
+          "costs": {
+            "$ref": "#/components/schemas/Compared"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "has_before": {
+            "description": "Whether the books have anything of the month before.",
+            "type": "boolean"
+          },
+          "has_year_before": {
+            "type": "boolean"
+          },
+          "income": {
+            "$ref": "#/components/schemas/Compared"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/MonthReportLine"
+            },
+            "type": "array"
+          },
+          "merchant_id": {
+            "pattern": "^mer_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Compared",
+            "description": "Income less costs."
+          },
+          "state": {
+            "$ref": "#/components/schemas/MonthState"
+          },
+          "studios": {
+            "description": "The studios of this merchant.",
+            "items": {
+              "$ref": "#/components/schemas/BookStudio"
+            },
+            "type": "array"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/Compared",
+            "description": "The tax that clients paid with what they bought. It is no income."
+          },
+          "to_do": {
+            "description": "What to look at before a month that is over is closed. None of it is in the way.",
+            "items": {
+              "$ref": "#/components/schemas/BeforeClosing"
+            },
+            "type": "array"
+          },
+          "today": {
+            "description": "The day it is for this merchant.",
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "currency",
+          "from",
+          "until",
+          "state",
+          "today",
+          "studios",
+          "has_before",
+          "has_year_before",
+          "lines",
+          "income",
+          "costs",
+          "result",
+          "tax",
+          "to_do"
+        ],
+        "type": "object"
+      },
+      "MonthReportLine": {
+        "properties": {
+          "account": {
+            "description": "Such as `revenue_classes` or `other_expense`.",
+            "type": "string"
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/Compared"
+          },
+          "expense": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpenseKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it was for, when a person wrote it down."
+          },
+          "group": {
+            "$ref": "#/components/schemas/Group"
+          }
+        },
+        "required": [
+          "account",
+          "group",
+          "amounts"
+        ],
+        "type": "object"
+      },
+      "MonthState": {
+        "oneOf": [
+          {
+            "enum": [
+              "over"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "not_over",
+            "description": "The numbers are those so far, next to whole months.",
+            "type": "string"
+          },
+          {
+            "const": "closed",
+            "description": "It never changes any more.",
+            "type": "string"
+          }
+        ]
+      },
       "MoveAppointment": {
         "additionalProperties": false,
         "description": "Moves a private session of the caller, or of someone they look after, to another free time.\nWhat was paid stays with it.",
@@ -15427,6 +17090,34 @@
         ],
         "type": "object"
       },
+      "NoteContent": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "$ref": "#/components/schemas/Audience2"
+          },
+          "pinned": {
+            "description": "It shows when the client is checked in.",
+            "type": "boolean"
+          },
+          "sensitive": {
+            "description": "It says something about the client's health. The desk and programs never read it.",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "audience",
+          "sensitive",
+          "pinned"
+        ],
+        "type": "object"
+      },
       "NoteFlagSeen": {
         "additionalProperties": false,
         "description": "A visitor had on their screen what the flag gave them.",
@@ -15508,6 +17199,44 @@
         ],
         "type": "object"
       },
+      "NoteInfo": {
+        "properties": {
+          "author": {
+            "description": "Who wrote it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_change": {
+            "description": "Whether the person who asks may change or remove it.",
+            "type": "boolean"
+          },
+          "content": {
+            "$ref": "#/components/schemas/NoteContent"
+          },
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "written_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id",
+          "content",
+          "written_at",
+          "can_change",
+          "version"
+        ],
+        "type": "object"
+      },
       "NoteMoneyReturned": {
         "additionalProperties": false,
         "description": "Notes that such money went back in another way: at Stripe itself, or by hand.",
@@ -15586,6 +17315,128 @@
           "visitor"
         ],
         "type": "object"
+      },
+      "NoteWritten": {
+        "properties": {
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_id"
+        ],
+        "type": "object"
+      },
+      "Notes": {
+        "properties": {
+          "items": {
+            "description": "The pinned ones first, and of each the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/NoteInfo"
+            },
+            "type": "array"
+          },
+          "some_hidden": {
+            "description": "Some more are there that the person who asks may not read. It is not said to a program.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "some_hidden"
+        ],
+        "type": "object"
+      },
+      "Obstacle": {
+        "description": "Why two records cannot be joined, or not yet.",
+        "oneOf": [
+          {
+            "enum": [
+              "same_course"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "works_here",
+            "description": "The one that would go has a role, or has taught. What staff did stays under their own name.",
+            "type": "string"
+          },
+          {
+            "const": "family",
+            "description": "One looks after the other, so they are two people.",
+            "type": "string"
+          },
+          {
+            "const": "both_sign_in",
+            "description": "Nobody could say which sign-in opens the joined record.",
+            "type": "string"
+          },
+          {
+            "const": "same_membership",
+            "description": "Each has a membership of the same kind that has not ended.",
+            "type": "string"
+          },
+          {
+            "const": "payment_under_way",
+            "description": "A payment or a refund of one of them is not settled, or a card is being saved.",
+            "type": "string"
+          },
+          {
+            "const": "both_have_cards",
+            "description": "Each has a saved card at the same merchant.",
+            "type": "string"
+          },
+          {
+            "const": "same_session",
+            "description": "Each is in the same session.",
+            "type": "string"
+          },
+          {
+            "const": "same_request",
+            "description": "Each waits for an answer to the same request.",
+            "type": "string"
+          }
+        ]
+      },
+      "Occasion": {
+        "oneOf": [
+          {
+            "const": "first_visit",
+            "description": "Some days after someone came for the first time.",
+            "type": "string"
+          },
+          {
+            "const": "stayed_away",
+            "description": "Someone has not come for some days, and has nothing booked.",
+            "type": "string"
+          },
+          {
+            "const": "free_class",
+            "description": "Someone has not come for long, and nothing is booked: come back for free.",
+            "type": "string"
+          },
+          {
+            "const": "pass_ends_soon",
+            "description": "The last pass that someone can use ends in some days.",
+            "type": "string"
+          },
+          {
+            "const": "pass_ends_last",
+            "description": "The same once more, shortly before.",
+            "type": "string"
+          },
+          {
+            "const": "bring_friend",
+            "description": "Someone has come so many times lately: bring a friend.",
+            "type": "string"
+          },
+          {
+            "const": "review",
+            "description": "Someone has come so many times lately: tell others about us.",
+            "type": "string"
+          }
+        ]
       },
       "OddMove": {
         "description": "Something in the account that the books cannot tell the whole of.",
@@ -15865,6 +17716,23 @@
           "waiting",
           "changed",
           "version"
+        ],
+        "type": "object"
+      },
+      "OldAccount": {
+        "description": "The account at the old system.",
+        "properties": {
+          "needs_sign_in": {
+            "description": "It refused our sign-in, so a person has to connect it again.",
+            "type": "boolean"
+          },
+          "site": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "needs_sign_in"
         ],
         "type": "object"
       },
@@ -16791,6 +18659,21 @@
         ],
         "type": "object"
       },
+      "PaidFrom": {
+        "description": "Where the money came from.",
+        "oneOf": [
+          {
+            "const": "bank",
+            "description": "Also by card or check.",
+            "type": "string"
+          },
+          {
+            "const": "drawer",
+            "description": "The cash drawer of a studio.",
+            "type": "string"
+          }
+        ]
+      },
       "PaidHow": {
         "description": "How the money got to someone.",
         "oneOf": [
@@ -17376,6 +19259,19 @@
         "required": [
           "experiment_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "PauseWeMissYou": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "description": "From the link at the end of the email.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
         ],
         "type": "object"
       },
@@ -20330,6 +22226,11 @@
             "type": "string"
           },
           {
+            "const": "cannot_join",
+            "description": "Something stands in the way of joining two records. Comparing them says what.",
+            "type": "string"
+          },
+          {
             "const": "room_taken",
             "description": "Something else is in the room then. `day` says when.",
             "type": "string"
@@ -21163,6 +23064,104 @@
         ],
         "type": "object"
       },
+      "PublicEvent": {
+        "description": "Only what happened to which ids. Whoever hears of it reads the rest with a key of its own.",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "id": {
+            "description": "The same each time this is told.",
+            "type": "string"
+          },
+          "ids": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Such as `booking_id`, `session_id` and `person_id`.",
+            "type": "object"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PublicEventKind"
+          },
+          "seq": {
+            "description": "Later ones have higher numbers. Some numbers are missing.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "site_data": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the website wrote with the order.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,\n`attended` or `no_show`. As it was then: it may have moved on. Of a refund:\n`failed`, or nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "kind",
+          "at",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "PublicEventKind": {
+        "description": "More may come. A receiver passes over a kind that it does not know.",
+        "oneOf": [
+          {
+            "enum": [
+              "order.paid"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "booking.changed",
+            "description": "Someone booked, waits, was given a place, cancelled or came. `state` says which.",
+            "type": "string"
+          },
+          {
+            "const": "class.changed",
+            "description": "A class or course is new, has changed or was cancelled.",
+            "type": "string"
+          },
+          {
+            "const": "order.refunded",
+            "description": "Some or all of the money goes back. With the `state` `failed`, it did not arrive, and the\nstudio has it still.",
+            "type": "string"
+          },
+          {
+            "const": "offer.changed",
+            "description": "What a website shows of the offer: products, prices, services, instructors, studios.",
+            "type": "string"
+          }
+        ]
+      },
+      "PublicEvents": {
+        "properties": {
+          "items": {
+            "description": "By `seq`, 100 at most. If there are 100, ask again after the last one.",
+            "items": {
+              "$ref": "#/components/schemas/PublicEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "PublicSession": {
         "description": "One time as everyone sees it.",
         "properties": {
@@ -21498,6 +23497,103 @@
         "required": [
           "variation",
           "counted"
+        ],
+        "type": "object"
+      },
+      "RecordSide": {
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "born_on": {
+            "description": "`YYYY-MM-DD`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coming": {
+            "description": "Bookings of what is still to come.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactAddress"
+            },
+            "type": "array"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "memberships": {
+            "description": "Memberships that have not ended.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "passes": {
+            "description": "Passes that count.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "signs_in": {
+            "type": "boolean"
+          },
+          "since": {
+            "type": "string"
+          },
+          "visits": {
+            "description": "Visits that took place, here and in the system before this one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "archived",
+          "contacts",
+          "since",
+          "signs_in",
+          "coming",
+          "visits",
+          "passes",
+          "memberships"
+        ],
+        "type": "object"
+      },
+      "RecordsCompared": {
+        "properties": {
+          "keep": {
+            "$ref": "#/components/schemas/RecordSide"
+          },
+          "obstacles": {
+            "description": "With none, they can be joined.",
+            "items": {
+              "$ref": "#/components/schemas/Obstacle"
+            },
+            "type": "array"
+          },
+          "other": {
+            "$ref": "#/components/schemas/RecordSide"
+          }
+        },
+        "required": [
+          "keep",
+          "other",
+          "obstacles"
         ],
         "type": "object"
       },
@@ -21936,6 +24032,20 @@
         ],
         "type": "object"
       },
+      "RemoveExpense": {
+        "additionalProperties": false,
+        "description": "It was wrong. If its month is closed, it is taken back today.",
+        "properties": {
+          "expense_id": {
+            "pattern": "^xpn_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expense_id"
+        ],
+        "type": "object"
+      },
       "RemoveFeed": {
         "additionalProperties": false,
         "properties": {
@@ -22036,6 +24146,24 @@
         },
         "required": [
           "client_place_id"
+        ],
+        "type": "object"
+      },
+      "RemoveNote": {
+        "additionalProperties": false,
+        "properties": {
+          "note_id": {
+            "pattern": "^nte_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "note_id"
         ],
         "type": "object"
       },
@@ -22140,6 +24268,19 @@
         ],
         "type": "object"
       },
+      "RemoveWebhook": {
+        "additionalProperties": false,
+        "properties": {
+          "webhook_target_id": {
+            "pattern": "^whk_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_target_id"
+        ],
+        "type": "object"
+      },
       "RenameClientLevel": {
         "additionalProperties": false,
         "properties": {
@@ -22221,6 +24362,20 @@
           "price",
           "every",
           "next_on"
+        ],
+        "type": "object"
+      },
+      "ReplaceWebhookSecret": {
+        "additionalProperties": false,
+        "description": "Both secrets sign for a week, so the server can be given the new one in peace. Until then there is\nno third one.",
+        "properties": {
+          "webhook_target_id": {
+            "pattern": "^whk_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_target_id"
         ],
         "type": "object"
       },
@@ -22663,6 +24818,20 @@
         ],
         "type": "object"
       },
+      "ResumeWebhook": {
+        "additionalProperties": false,
+        "description": "It goes on where it stopped.",
+        "properties": {
+          "webhook_target_id": {
+            "pattern": "^whk_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_target_id"
+        ],
+        "type": "object"
+      },
       "RetentionBefore": {
         "description": "The days that this is held against, as for the attendance.",
         "properties": {
@@ -23042,6 +25211,13 @@
           "given_name": {
             "type": "string"
           },
+          "notes": {
+            "description": "The pinned notes about them, as far as they are for the person who asks.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "paid_from": {
             "description": "Set while a visit of a standing time is not due yet: from then on it is taken from a pass.",
             "type": [
@@ -23069,7 +25245,8 @@
           "state",
           "payment",
           "first_visit",
-          "form_missing"
+          "form_missing",
+          "notes"
         ],
         "type": "object"
       },
@@ -23203,6 +25380,31 @@
           "quiet_minutes",
           "extra_days",
           "without_pass"
+        ],
+        "type": "object"
+      },
+      "RulesOfFlag": {
+        "properties": {
+          "setting": {
+            "$ref": "#/components/schemas/Setting"
+          },
+          "tests": {
+            "description": "The tests that run.",
+            "items": {
+              "$ref": "#/components/schemas/TestAtRule"
+            },
+            "type": "array"
+          },
+          "values": {
+            "additionalProperties": true,
+            "description": "The value of each variation.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "setting",
+          "values",
+          "tests"
         ],
         "type": "object"
       },
@@ -23938,6 +26140,21 @@
           "recovery_code"
         ],
         "type": "string"
+      },
+      "Segment": {
+        "additionalProperties": false,
+        "description": "A group of visitors, to use in many flags. Its lists of keys are kept apart from it.",
+        "properties": {
+          "rules": {
+            "default": [],
+            "description": "Whoever fits one of them is in it, unless a list says otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/SegmentRule"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
       },
       "SegmentKey": {
         "properties": {
@@ -24839,6 +27056,23 @@
         ],
         "type": "object"
       },
+      "SetLetterLanguage": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "One of those the page shows.",
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "language"
+        ],
+        "type": "object"
+      },
       "SetMyConsents": {
         "additionalProperties": false,
         "properties": {
@@ -25170,6 +27404,27 @@
         ],
         "type": "object"
       },
+      "SetSiteBuild": {
+        "additionalProperties": false,
+        "description": "For a website whose pages are built ahead, such as with Hugo or Astro.",
+        "properties": {
+          "address": {
+            "description": "The address that starts the build, which the host of the website gives: a \"deploy hook\" or\n\"build hook\". Whole, with `https`, without a `?`. Without it, no build is started any more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_id": {
+            "pattern": "^sit_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "type": "object"
+      },
       "SetSubstituteRules": {
         "additionalProperties": false,
         "properties": {
@@ -25348,6 +27603,19 @@
           "lanes",
           "kinds",
           "version"
+        ],
+        "type": "object"
+      },
+      "SetWeMissYou": {
+        "additionalProperties": false,
+        "properties": {
+          "is_wanted": {
+            "description": "Whether the studio may write when they have not come for a while. It takes a yes to news and\noffers too.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_wanted"
         ],
         "type": "object"
       },
@@ -25538,7 +27806,7 @@
         "description": "Fills in a form for the caller, or for someone they look after.",
         "properties": {
           "answers": {
-            "$ref": "#/components/schemas/Answers",
+            "$ref": "#/components/schemas/Answers2",
             "default": {}
           },
           "edition": {
@@ -25759,6 +28027,29 @@
         ],
         "type": "object"
       },
+      "SiteBuildInfo": {
+        "properties": {
+          "at": {
+            "description": "When it was last started, or tried.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "description": "The address itself is not shown again.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BuildState"
+          }
+        },
+        "required": [
+          "host",
+          "state"
+        ],
+        "type": "object"
+      },
       "SiteCreated": {
         "properties": {
           "site_id": {
@@ -25854,6 +28145,17 @@
         "properties": {
           "allows": {
             "$ref": "#/components/schemas/SiteAllows"
+          },
+          "build": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteBuildInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`None`: nobody wants its build started."
           },
           "keys": {
             "description": "Of its own server, also those that ran out within the last month.",
@@ -26113,6 +28415,30 @@
         ],
         "type": "object"
       },
+      "Snapshot": {
+        "properties": {
+          "facts": {
+            "$ref": "#/components/schemas/SiteFacts"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/StudioSchedule"
+            },
+            "type": "array"
+          },
+          "schema_org": {
+            "additionalProperties": true,
+            "description": "Ready data for search engines (schema.org), under the `studio_id`, `session_id` or\n`course_run_id` of what it tells of. A page puts in, as `application/ld+json`, only what it\nshows.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "facts",
+          "schedules",
+          "schema_org"
+        ],
+        "type": "object"
+      },
       "SoldOf": {
         "description": "What was sold of one product.",
         "properties": {
@@ -26156,6 +28482,60 @@
           "refunded"
         ],
         "type": "object"
+      },
+      "SourceKind": {
+        "description": "What an entry is about. Each thing has one entry of a kind, so writing it twice is refused.",
+        "oneOf": [
+          {
+            "enum": [
+              "order",
+              "payment",
+              "refund",
+              "pass_use",
+              "pass",
+              "gift_card",
+              "credit_move",
+              "cash_count",
+              "import_run"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "balance_line",
+            "description": "A line of the balance at the provider: a fee, a dispute, a payout.",
+            "type": "string"
+          },
+          {
+            "const": "hosted_use",
+            "description": "The same use, in the books of the merchant whose studio the visit was in, when another one\nsold the pass.",
+            "type": "string"
+          },
+          {
+            "const": "billing_period",
+            "description": "The days of memberships that one run of the job earned at one studio.",
+            "type": "string"
+          },
+          {
+            "const": "pay_statement",
+            "description": "What someone who works here is owed, when it was released.",
+            "type": "string"
+          },
+          {
+            "const": "paid_statement",
+            "description": "The same one, when it was paid.",
+            "type": "string"
+          },
+          {
+            "const": "expense",
+            "description": "Rent, supplies and whatever else a person wrote down.",
+            "type": "string"
+          },
+          {
+            "const": "journal_entry",
+            "description": "The entry that is taken back.",
+            "type": "string"
+          }
+        ]
       },
       "SourceResult": {
         "properties": {
@@ -27002,6 +29382,41 @@
         ],
         "type": "object"
       },
+      "StudioSchedule": {
+        "description": "Of one studio. Places left change all the time, so a page asks for them again when it is opened.",
+        "properties": {
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/PublicCourse"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSession"
+            },
+            "type": "array"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "from",
+          "to",
+          "sessions",
+          "courses"
+        ],
+        "type": "object"
+      },
       "StudioState": {
         "oneOf": [
           {
@@ -27346,6 +29761,18 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "TakeOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
         ],
         "type": "object"
       },
@@ -27882,6 +30309,25 @@
             "type": "string"
           }
         ]
+      },
+      "TestAtRule": {
+        "properties": {
+          "flag_test_id": {
+            "pattern": "^fts_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The rule whose split or gradual change it compares. `null` for that of everyone else.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "flag_test_id"
+        ],
+        "type": "object"
       },
       "TestKey": {
         "properties": {
@@ -28512,6 +30958,33 @@
         ],
         "type": "object"
       },
+      "TurnAutoEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "is_on": {
+            "type": "boolean"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "is_on",
+          "version"
+        ],
+        "type": "object"
+      },
       "UndoCheckIn": {
         "additionalProperties": false,
         "properties": {
@@ -28844,8 +31317,33 @@
             "type": "string"
           },
           {
+            "const": "MINDBODY_APP_KEY",
+            "description": "Given by Mindbody to whoever runs this instance, to read the studios that allow it.",
+            "type": "string"
+          },
+          {
             "const": "RESEND_NEWS_KEY",
             "description": "Shows that news of emails that came back are from Resend.",
+            "type": "string"
+          },
+          {
+            "const": "SES_KEY_ID",
+            "description": "Together, these three open the account at Amazon that sends news and offers instead.",
+            "type": "string"
+          },
+          {
+            "const": "SES_SECRET_KEY",
+            "description": "The other half of that key.",
+            "type": "string"
+          },
+          {
+            "const": "SES_REGION",
+            "description": "Where that account sends from.",
+            "type": "string"
+          },
+          {
+            "const": "SES_NEWS_KEY",
+            "description": "Stands in the address that Amazon calls when emails came back.",
             "type": "string"
           }
         ]
@@ -29508,6 +32006,85 @@
           }
         ]
       },
+      "WebhookInfo": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "both_sign_until": {
+            "description": "Until then the secret before the last one signs too, and no new one can be made.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failing_since": {
+            "description": "Since when it does not say yes. It is tried again and again, for a day.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/PublicEventKind"
+            },
+            "type": "array"
+          },
+          "last_heard_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paused": {
+            "description": "It failed for a day, so it is told nothing until someone resumes it.",
+            "type": "boolean"
+          },
+          "webhook_target_id": {
+            "pattern": "^whk_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_target_id",
+          "address",
+          "kinds",
+          "paused"
+        ],
+        "type": "object"
+      },
+      "WebhookSecret": {
+        "properties": {
+          "secret": {
+            "description": "It is shown only now. With it the server sees that a message is ours.",
+            "type": "string"
+          },
+          "webhook_target_id": {
+            "pattern": "^whk_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_target_id",
+          "secret"
+        ],
+        "type": "object"
+      },
+      "Webhooks": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebhookInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "WeekInfo": {
         "properties": {
           "decided_by": {
@@ -29753,6 +32330,28 @@
           "id",
           "name",
           "worth"
+        ],
+        "type": "object"
+      },
+      "WriteNote": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/NoteContent"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "person_id",
+          "content"
         ],
         "type": "object"
       },
@@ -36914,6 +39513,49 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/events": {
+      "get": {
+        "description": "What happened after a number, the oldest first: bookings, classes, orders and the offer, by their ids. For a server that missed something it should have been told, or that asks instead of being told.",
+        "operationId": "list_events",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "The `seq` of the last one that you know. 0 for the first one there is.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicEvents"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What happened",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/exports": {
       "get": {
         "description": "The last times that someone took everything along, the newest first.",
@@ -37309,7 +39951,7 @@
     },
     "/api/v1/flags/evaluate": {
       "get": {
-        "description": "The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
+        "description": "The variation and value of each flag for one visitor. Only flags that web pages may ask for, or all to a website's server that sends its key. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
         "operationId": "evaluate_flags",
         "parameters": [
           {
@@ -37824,6 +40466,47 @@
         },
         "summary": "Plan a change to a flag",
         "x-studio-sites": false
+      }
+    },
+    "/api/v1/flags/rules": {
+      "get": {
+        "description": "Everything a website's own server needs to decide the flags itself, without a question for each visitor. It is answered only to a server that sends its key in `Openmind-Site-Key`. A flag that asks who signed in, who is named in a segment, or for a pattern or a time stands in `asks`: ask `evaluate_flags` for it. The rules never belong in a page. The kit for servers does all of this.",
+        "operationId": "get_flag_rules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Environment",
+              "default": "live"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagRules"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rules of the flags, for a website's server",
+        "x-studio-sites": true
       }
     },
     "/api/v1/flags/seen": {
@@ -39563,6 +42246,66 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/imports/connect": {
+      "post": {
+        "description": "Keeps the sign-in of someone on the staff at the system that the studio leaves, after it was tried there. We only read with it. It is sealed and never shown again.",
+        "operationId": "connect_old_system",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "country_code": "1",
+                "import_id": "imp_00000000010000000000000000",
+                "password": "a-long-password",
+                "site": "-99",
+                "user": "reader@example.com"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ConnectOldSystem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Connect the old system",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/imports/cut-over": {
       "post": {
         "description": "From now on the studio runs here, or only some lines of its business while the others go on following the old system: clients can book, and the books begin with what they still have to get. Do it after the last class of a day, with autopay off in the old system. The first bills wait until you let them go out. It cannot be undone.",
@@ -39619,6 +42362,62 @@
           }
         },
         "summary": "Change over",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/disconnect": {
+      "post": {
+        "description": "Forgets the sign-in at the system that the studio leaves, and stops reading it. What was read stays.",
+        "operationId": "disconnect_old_system",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectOldSystem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Disconnect the old system",
         "x-studio-sites": false
       }
     },
@@ -40025,7 +42824,7 @@
     },
     "/api/v1/imports/run": {
       "post": {
-        "description": "Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.",
+        "description": "Reads the new files or the connected old system, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.",
         "operationId": "run_import",
         "parameters": [
           {
@@ -40274,6 +43073,218 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/letters/answer": {
+      "post": {
+        "description": "Gives one of the answers on the page behind an email, with a few words if they want. The studio reads it. Another answer to the same email replaces it.",
+        "operationId": "answer_letter",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "answer": "Time for myself",
+                "note": "",
+                "token": "aem_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AnswerLetter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Answer an email",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/letters/language": {
+      "post": {
+        "description": "Says in which language the reader of an email wants all emails from now on, with the link in that email. It works without signing in.",
+        "operationId": "set_letter_language",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "language": "es",
+                "token": "aem_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetLetterLanguage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Get emails in another language",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/letters/look": {
+      "get": {
+        "description": "What the reader of an email that sent itself can answer, take or change, with the link in that email. It works without signing in and names nobody.",
+        "operationId": "look_at_letter",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "description": "From the link in the email.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterPage"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The page behind an email",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/letters/take": {
+      "post": {
+        "description": "Takes the free class or the longer pass that an email offers, for whoever it was sent to. Each can be taken once: a free class for 30 days, more time while the pass is good. Only the person the email went to gets it.",
+        "operationId": "take_letter_offer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "token": "aem_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TakeOffer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take what an email offers",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/locations/archive": {
       "post": {
         "description": "Removes a location and its rooms.",
@@ -40465,6 +43476,62 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/marketing-emails/pause": {
+      "post": {
+        "description": "Stops only the emails that ask someone to come back after a while, with the link at the end of one. It works without signing in and asks for no reason.",
+        "operationId": "pause_we_miss_you",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "token": "per_00000000010000000000000000.x"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PauseWeMissYou"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "No more emails that ask me to come back",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/marketing-emails/stop": {
       "post": {
         "description": "Takes back the yes to news and offers by email, with the link at the end of one. It works without signing in, and for everyone whose emails go to the same address.",
@@ -40518,6 +43585,215 @@
           }
         },
         "summary": "Stop news by email",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/marketing/auto-emails": {
+      "get": {
+        "description": "The emails that go to one client by themselves, such as after a first visit or before a pass ends: their words, when each is due, whether it is on, and how many went out in the last 30 days.",
+        "operationId": "list_auto_emails",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoEmails"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Emails that send themselves",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/marketing/auto-emails/change": {
+      "post": {
+        "description": "Replaces the words of an email that sends itself, in each language, and when it is due. If it was on, it is off after it, until someone who may approve has seen it and turns it on again.",
+        "operationId": "change_auto_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "letters": {
+                  "en": {
+                    "answers": [
+                      "Time for myself"
+                    ],
+                    "button": "See the next classes",
+                    "subject": "Thank you for coming",
+                    "text": "Hi {name},\n\nIt was good to meet you."
+                  }
+                },
+                "link": null,
+                "number": 2,
+                "occasion": "first_visit",
+                "offer": null,
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAutoEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change an email that sends itself",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/marketing/auto-emails/reach": {
+      "get": {
+        "description": "About how many people one of these emails would have been for in the last 30 days, with its number as saved, and how many of them would have got it.",
+        "operationId": "count_auto_email",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "occasion",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Occasion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoEmailReach"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How many an email that sends itself would have reached",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/marketing/auto-emails/turn": {
+      "post": {
+        "description": "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link. One that gives something away can be turned on only by someone who may give passes.",
+        "operationId": "turn_auto_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "is_on": true,
+                "occasion": "first_visit",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TurnAutoEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Turn an email that sends itself on or off",
         "x-studio-sites": false
       }
     },
@@ -45219,6 +48495,62 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/me/we-miss-you/set": {
+      "post": {
+        "description": "Says whether the person who asks wants emails that ask them to come back after a while. Without them, other news still comes.",
+        "operationId": "set_we_miss_you",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "is_wanted": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetWeMissYou"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose whether I hear from the studio when I stay away",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/memberships/end": {
       "post": {
         "description": "Ends a membership as agreed, after the days that are paid for, or today. Nothing is paid back. If it ends today, what is still owed for it is let go.",
@@ -45772,6 +49104,322 @@
           }
         },
         "summary": "Give a client credit",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/money/expenses": {
+      "get": {
+        "description": "The bills that a person wrote down, such as rent and supplies, by the day they count in the books. Fees of Stripe and pay for people who work here are not in it: money_statement has them.",
+        "operationId": "list_expenses",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose books. Left out, those of the first merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The last day. It counts too.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expenses"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What was spent",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/money/expenses/add": {
+      "post": {
+        "description": "Says that a bill was paid, such as rent, from the bank or the cash drawer. It moves no money. Fees of Stripe and pay that was released are in the books already.",
+        "operationId": "add_expense",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "amount": 180000,
+                "day": "2027-01-04",
+                "from": "bank",
+                "kind": "rent",
+                "merchant_id": null,
+                "note": null,
+                "payee": "Harbour Properties",
+                "studio_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddExpense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseAdded"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write an expense down",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/money/expenses/remove": {
+      "post": {
+        "description": "Takes an expense out of the books that was written down by mistake. If its month is closed, it is taken back today, and that month stays as it was.",
+        "operationId": "remove_expense",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "expense_id": "xpn_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveExpense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take an expense back",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/money/journal": {
+      "get": {
+        "description": "The journal of a merchant over some days, 500 entries at a time, with the debits and credits of each. It has sums and the numbers of orders and passes, and no names of clients.",
+        "operationId": "list_journal",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The entries after this one.",
+              "pattern": "^jrn_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The first day.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose books. Left out, those of the first merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The last day. It counts too.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journal"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Every entry of the books",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/money/month": {
+      "get": {
+        "description": "What a merchant earned and spent in a month, line by line, next to the month before and the same month a year before. For a month that is over and not closed, also what to look at first, such as pay that was not released.",
+        "operationId": "month_report",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "merchant_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Whose books. Left out, those of the first merchant.",
+              "pattern": "^mer_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "Any day of the month, such as `2026-11-01`.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthReport"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "A month next to others",
         "x-studio-sites": false
       }
     },
@@ -47304,6 +50952,47 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/people/answers": {
+      "get": {
+        "description": "The answers of one client to the emails that send themselves, with what they added.",
+        "operationId": "list_answers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a client answered to emails",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/people/archive": {
       "post": {
         "description": "Leaves someone out of the lists and signs them out for good. What they did here stays, and they can be brought back. Whoever holds a role loses that first, and what they have booked is cancelled first.",
@@ -47462,6 +51151,58 @@
           }
         },
         "summary": "Change a person",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/compare": {
+      "get": {
+        "description": "What two records of people hold, and what stands in the way of joining them, before someone says that they are the same person.",
+        "operationId": "compare_records",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "keep_id",
+            "required": true,
+            "schema": {
+              "description": "The one that would stay.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other_id",
+            "required": true,
+            "schema": {
+              "description": "The one that would go into it.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordsCompared"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Two records beside each other",
         "x-studio-sites": false
       }
     },
@@ -47842,6 +51583,93 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/people/doubles": {
+      "get": {
+        "description": "Pairs of records that may be of the same person, because they share an address or a name.",
+        "operationId": "list_doubles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Doubles"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Records that look alike",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/doubles/apart": {
+      "post": {
+        "description": "Leaves a pair out of the list of records that look alike.",
+        "operationId": "keep_apart",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "one_id": "per_00000000010000000000000000",
+                "two_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/KeepApart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say that two records are of different people",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/people/forms": {
       "get": {
         "description": "Which forms a client has signed, and which are missing for what they have booked. Without the answers. Instructors see those of the people in their own sessions.",
@@ -48117,6 +51945,117 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/people/history": {
+      "get": {
+        "description": "One list of what was changed, booked, bought and sent, the newest first. It names no notes and no sign-ins.",
+        "operationId": "get_client_history",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "What the answer before gave as `next`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientHistory"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What happened with a client",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/join": {
+      "post": {
+        "description": "Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.",
+        "operationId": "join_records",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "keep_id": "per_00000000010000000000000000",
+                "other_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/JoinRecords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Join two records of one person",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/people/memberships": {
       "get": {
         "description": "What a person is a member of or pays for, the newest first. What it costs and what is owed is only there for staff who see the sales of its studio.",
@@ -48158,9 +52097,244 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/people/notes": {
+      "get": {
+        "description": "What staff wrote down about a client, as far as it is for the person who asks. Notes about health are never given to programs.",
+        "operationId": "list_notes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "description": "Where the person who asks works. Notes themselves count for the whole company.",
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notes"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Notes about a client",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/notes/change": {
+      "post": {
+        "description": "Replaces what a note says, whom it is for, and whether it is pinned. Only whoever wrote it and managers can.",
+        "operationId": "change_note",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "content": {
+                  "audience": "all_staff",
+                  "pinned": true,
+                  "sensitive": false,
+                  "text": "Likes a place near the door"
+                },
+                "note_id": "nte_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a note",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/notes/remove": {
+      "post": {
+        "description": "Deletes a note for good. Only whoever wrote it and managers can.",
+        "operationId": "remove_note",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "note_id": "nte_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove a note",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/notes/write": {
+      "post": {
+        "description": "Writes something down about a client, for all staff, for instructors or for managers. The client does not see it. Mark it as sensitive if it is about their health.",
+        "operationId": "write_note",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "content": {
+                  "audience": "all_staff",
+                  "pinned": true,
+                  "sensitive": false,
+                  "text": "Likes a place near the door"
+                },
+                "person_id": "per_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/WriteNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteWritten"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Write a note about a client",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/people/one": {
       "get": {
-        "description": "What the company knows about one person: how to reach them, their family here, tags and levels.",
+        "description": "What the company knows about one person: how to reach them, their family here, tags and levels. For a record that was joined with another, it is the other one.",
         "operationId": "get_person",
         "parameters": [
           {
@@ -49536,6 +53710,51 @@
           }
         },
         "summary": "What this page may do",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/public/snapshot": {
+      "get": {
+        "description": "The facts for a website with the classes and courses of the next 60 days of every studio, in one answer, and ready schema.org data for search engines. For whatever builds the pages of a website. Everything in it is public.",
+        "operationId": "get_snapshot",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Of the names and texts in `schema_org`, such as `es`. Without it, the company's own. Where\nsomething was not translated, it is in the company's own too.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Everything for a build",
         "x-studio-sites": true
       }
     },
@@ -51558,6 +55777,63 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/sites/build/set": {
+      "post": {
+        "description": "For a website whose pages are built ahead. From now on we call this address when something changed that the pages show, such as a price or a class, every 10 minutes at most, and once a day, because the days it shows move on. It is also called right away.",
+        "operationId": "set_site_build",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": "https://api.example.com/deploy-hooks/a1b2c3",
+                "site_id": "sit_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetSiteBuild"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Start the build of a website",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/sites/change": {
       "post": {
         "description": "Replaces the name and the addresses of a website, and what a visitor may do there. Whoever is signed in at an address that is taken away is signed out there.",
@@ -51695,7 +55971,7 @@
     },
     "/api/v1/sites/keys/create": {
       "post": {
-        "description": "For a website whose own server asks us for its visitors. The key opens nothing by itself. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
+        "description": "For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
         "operationId": "create_site_key",
         "parameters": [
           {
@@ -55257,6 +59533,264 @@
           }
         },
         "summary": "Take back the key for test deployments",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/webhooks": {
+      "get": {
+        "description": "The servers of the studio's own that are told when something happens, and whether they answer.",
+        "operationId": "list_webhooks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhooks"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Servers that are told",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/webhooks/add": {
+      "post": {
+        "description": "From now on this address gets a signed message each time something of these kinds happens. It has only ids, and the server reads the rest with a key of its own. The answer has the secret that the messages are signed with, which is shown once. Ten addresses at most.",
+        "operationId": "add_webhook",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "address": "https://www.example.com/hooks/openmind",
+                "kinds": [
+                  "order.paid",
+                  "booking.changed"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AddWebhook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSecret"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tell a server what happens",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/webhooks/remove": {
+      "post": {
+        "description": "This address is told nothing more, and its secret is worth nothing from now on.",
+        "operationId": "remove_webhook",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "webhook_target_id": "whk_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveWebhook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "No longer tell a server",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/webhooks/resume": {
+      "post": {
+        "description": "For a server that did not answer for a day and was told nothing since. It hears of all it missed, in order.",
+        "operationId": "resume_webhook",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "webhook_target_id": "whk_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ResumeWebhook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tell a server again",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/webhooks/secret/replace": {
+      "post": {
+        "description": "Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Until then there is no third one. Where someone got hold of a secret, or the new one was lost, remove the address and add it again.",
+        "operationId": "replace_webhook_secret",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "webhook_target_id": "whk_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceWebhookSecret"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSecret"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a new secret for a server",
         "x-studio-sites": false
       }
     }

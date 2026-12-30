@@ -52,6 +52,13 @@ impl Archive for Shelf {
         Ok(self.kept.borrow().get(name).cloned())
     }
 
+    async fn names(&self, start: &str) -> Result<Vec<String>, ServiceFault> {
+        self.called()?;
+        let kept = self.kept.borrow();
+        let names = kept.keys().filter(|name| name.starts_with(start));
+        Ok(names.cloned().collect())
+    }
+
     async fn remove_all(&self, start: &str) -> Result<(), ServiceFault> {
         self.called()?;
         let mut kept = self.kept.borrow_mut();

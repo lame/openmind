@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use openmind_core::id::{Id, StoredFile};
 use openmind_core::import::columns::{Columns, Field, fields_of};
 use openmind_core::import::csv::{Rest, Rows, rows};
-use openmind_core::import::plan::{Head, Layout, Step};
+use openmind_core::import::plan::{Head, Layout, Step, value_left};
 use openmind_core::import::record::Record;
 use openmind_core::import::translate::{Reading, Translated, translate};
 use openmind_core::import::{ImportPart, Trouble, TroubleKind, Verdict};
@@ -145,7 +145,7 @@ fn keep(
     for cells in &piece.rows.rows {
         if let Some(mut row) = translate(cells, reading) {
             if reading.part == ImportPart::People && import.round > 1 {
-                add_said_before(&mut row.record, &piece.layout.columns, &round)?;
+                add_said_before(&mut row, (reading.part, &piece.layout.columns), &round)?;
             }
             keep_row(reading.part, row, &round)?;
             count = count.saturating_add(1);
@@ -175,33 +175,70 @@ fn keep(
     }))
 }
 
-/// What a file about clients has no column for, it does not say. So what an earlier one said about
-/// that still counts, and an empty cell takes it away.
-fn add_said_before(
-    record: &mut Record,
-    columns: &Columns,
+/// What has no column is not said. So what was said about it before still counts, and an empty cell
+/// takes it away. One that we cannot read does not.
+pub(super) fn add_said_before(
+    said: &mut Translated,
+    (part, columns): (ImportPart, &Columns),
     round: &Round<'_>,
 ) -> Result<(), DbFault> {
-    let (part, id) = (ImportPart::People, record.outside_id(ImportPart::People));
+    let id = said.record.outside_id(part);
     let imports = round.repos.imports();
     let before = imports.find(&round.import.id, part, Outside::Id(&id))?;
     let Some(before) = before.into_iter().next() else {
         return Ok(());
     };
     for (field, _) in fields_of(part).iter().copied() {
-        // The whole name makes the two others, or is not there because of them.
-        let is_name = matches!(
-            field,
-            Field::GivenName | Field::FamilyName | Field::FullName
-        );
-        if is_name || columns.contains_key(&field) {
+        let unreadable = Trouble::of(TroubleKind::Unreadable, field);
+        let is_said = columns.contains_key(&field) && !said.troubles.contains(&unreadable);
+        if is_said || !is_kept(part, field) {
             continue;
         }
         if let Some(value) = before.record.text(field) {
-            record.set(field, value.to_owned());
+            said.record.set(field, value.to_owned());
         }
     }
+    if part == ImportPart::Passes && !columns.contains_key(&Field::ValueLeft) {
+        value_now(&mut said.record, &before.record);
+    }
     Ok(())
+}
+
+/// What someone who does not say it leaves as it was. Of the rest, other columns may say the same in
+/// another way.
+fn is_kept(part: ImportPart, field: Field) -> bool {
+    match part {
+        // The whole name makes the two others, or is not there because of them.
+        ImportPart::People => !matches!(
+            field,
+            Field::GivenName | Field::FamilyName | Field::FullName
+        ),
+        ImportPart::Passes => matches!(field, Field::Price | Field::ValueLeft),
+        ImportPart::Sessions => field == Field::Room,
+        ImportPart::Bookings | ImportPart::Appointments => {
+            matches!(field, Field::BookedAt | Field::CancelledAt)
+        }
+        ImportPart::Credit
+        | ImportPart::GiftCards
+        | ImportPart::Memberships
+        | ImportPart::PastVisits
+        | ImportPart::PastSales
+        | ImportPart::SavedCards => false,
+    }
+}
+
+/// What was left of the price goes down with the visits. After some came back, nobody said it.
+fn value_now(record: &mut Record, before: &Record) {
+    let left = |record: &Record| record.count(Field::VisitsLeft);
+    if left(record) == left(before) {
+        return;
+    }
+    let was = record
+        .take(Field::ValueLeft)
+        .and(before.cents(Field::ValueLeft));
+    if let Some(value) = value_left(None, was, left(record), left(before)) {
+        record.set(Field::ValueLeft, value.get().to_string());
+    }
 }
 
 fn after_file(import: &ImportRow, repos: &dyn Repos) -> Result<Step, DbFault> {
@@ -219,10 +256,11 @@ fn can_be_two(part: ImportPart, id: &str) -> bool {
     part == ImportPart::PastSales || (part == ImportPart::Passes && id.starts_with('~'))
 }
 
-fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), DbFault> {
+/// A row as it is kept.
+pub(super) fn read_row(part: ImportPart, row: Translated) -> ReadRow {
     let is_usable = row.is_usable();
     let Translated { record, troubles } = row;
-    let mut new = ReadRow {
+    ReadRow {
         part,
         outside_id: record.outside_id(part),
         other_name: record.other_name(part),
@@ -237,7 +275,11 @@ fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), 
         } else {
             Verdict::Problem
         },
-    };
+    }
+}
+
+fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), DbFault> {
+    let mut new = read_row(part, row);
     let imports = round.repos.imports();
     let import = round.import;
     let first = new.outside_id.clone();
@@ -282,7 +324,10 @@ pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
     let files = imports.files(&import.id)?;
     let part_of = |file: &ImportFileRow| file.layout.as_ref().map(|layout| layout.part);
     let is_new = |file: &&ImportFileRow| file.read_in == Some(import.round);
-    let new: BTreeSet<ImportPart> = files.iter().filter(is_new).filter_map(part_of).collect();
+    let mut new: BTreeSet<ImportPart> = files.iter().filter(is_new).filter_map(part_of).collect();
+    let fetched = import.fetched.iter();
+    let fetched = fetched.filter(|fetched| fetched.round == import.round);
+    new.extend(fetched.flat_map(|fetched| fetched.covers.iter().copied()));
     for part in new.into_iter().filter(|part| !part.is_history()) {
         if part != ImportPart::People {
             is_more |= imports.sweep(&import.id, part, import.round, SWEPT_AT_ONCE)?;
@@ -297,7 +342,8 @@ pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
                 .note_reading(&import.id, part, read)?;
         }
         // Nobody needs the files that these replaced.
-        let is_old = |file: &&ImportFileRow| part_of(file) == Some(part) && !is_new(file);
+        let was_read = |file: &&ImportFileRow| file.read_in.is_some() && !is_new(file);
+        let is_old = |file: &&ImportFileRow| part_of(file) == Some(part) && was_read(file);
         for file in files.iter().filter(is_old) {
             super::files::remove(file, round.repos, round.ask)?;
         }

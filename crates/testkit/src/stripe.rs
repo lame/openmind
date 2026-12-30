@@ -246,6 +246,10 @@ impl Fields {
         self.0.get(name).cloned()
     }
 
+    pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.keys().map(String::as_str)
+    }
+
     /// Stripe refuses a name that it does not know, such as one of an older version.
     fn only(&self, known: &[&str]) -> Result<(), Refusal> {
         let strange = self.0.keys().any(|name| !known.contains(&name.as_str()));

@@ -7,10 +7,13 @@ mod public;
 mod routes;
 mod settings;
 mod trial_restore;
+mod upkeep;
 mod variables;
 
+use openmind_app::action::Query;
 use openmind_app::checkout::{box_page, news};
 use openmind_app::flags::counting::COUNTS;
+use openmind_app::flags::rules::GetFlagRules;
 use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
@@ -150,6 +153,8 @@ async fn over(request: &Request, env: &Env, limit: &str) -> Result<Option<Proble
             // First the visitor, so that one of them can't use up what is for all.
             within(env, limit, visitor).await? && within(env, whole, key).await?
         }
+        // It asks for no visitor, and others behind the same address may not use this up.
+        Server::ForItself { key } => within(env, "SERVER_LIMIT", format!("{key} rules")).await?,
         Server::SaysNoVisitor => return Ok(Some(ProblemCode::UnreadableRequest)),
         Server::IsNot => {
             let network = request.headers().get("CF-Connecting-IP")?;
@@ -166,17 +171,30 @@ enum Server {
         key: String,
         visitor: String,
     },
+    ForItself {
+        key: String,
+    },
     /// Then all of its visitors would count as one, and nobody would know why they are slowed down.
     SaysNoVisitor,
 }
 
 /// Where a key counts. The one object looks at it too, at each of these, so one that was ended is
 /// refused there.
-const FOR_SERVERS: [&str; 3] = ["/api/v1/sites/session/", "/api/v1/checkout/start", FLAGS];
+const FOR_SERVERS: [&str; 4] = [
+    "/api/v1/sites/session/",
+    "/api/v1/checkout/start",
+    FLAGS,
+    RULES,
+];
+const RULES: &str = GetFlagRules::FACTS.path;
 
 fn server_of(request: &Request, env: &Env) -> Result<Server> {
     let path = request.path();
-    if !FOR_SERVERS.iter().any(|start| path.starts_with(start)) {
+    if !FOR_SERVERS
+        .iter()
+        .chain(&COUNTS)
+        .any(|start| path.starts_with(start))
+    {
         return Ok(Server::IsNot);
     }
     let key = caller::site_key(request)?.zip(settings::root(env));
@@ -184,10 +202,14 @@ fn server_of(request: &Request, env: &Env) -> Result<Server> {
     let Some(facts) = known else {
         return Ok(Server::IsNot);
     };
+    let key = facts.id.to_string();
+    if path == RULES {
+        return Ok(Server::ForItself { key });
+    }
     Ok(
         caller::visitor(request)?.map_or(Server::SaysNoVisitor, |visitor| Server::Is {
             visitor: format!("{} {}", facts.id, household(visitor)),
-            key: facts.id.to_string(),
+            key,
         }),
     )
 }
@@ -219,7 +241,10 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
         STAYS,
         LEAVES,
         FLAGS,
+        RULES,
         FOR_TEST,
+        // Each guess of its key reads the bucket.
+        upkeep::FOLDER,
         PASSKEY_START,
         box_page::PAGE,
     ]

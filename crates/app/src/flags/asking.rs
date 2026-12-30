@@ -31,7 +31,7 @@ const MOST_KINDS: usize = 10;
 const LONGEST_VISITOR: usize = 64;
 
 /// The answer to an environment that was left out: what visitors see.
-fn live() -> Environment {
+pub(super) fn live() -> Environment {
     Environment::Live
 }
 
@@ -51,6 +51,15 @@ pub struct EvaluateFlags {
     pub flags: Option<String>,
     #[serde(default = "live")]
     pub environment: Environment,
+}
+
+/// The flags one may ask for. A server decides for itself what it shows of the others.
+pub(super) fn audience(ask: &Ask<'_>) -> Audience {
+    if ask.is_from_server() {
+        Audience::Staff
+    } else {
+        Audience::Sites
+    }
 }
 
 pub(super) fn check_visitor(visitor: &str) -> Result<(), Refusal> {
@@ -155,7 +164,7 @@ impl Query for EvaluateFlags {
         name: "evaluate_flags",
         path: "/api/v1/flags/evaluate",
         title: "What the flags give a visitor",
-        description: "The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
+        description: "The variation and value of each flag for one visitor. Only flags that web pages may ask for, or all to a website's server that sends its key. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.",
         from: CalledFrom::StudioSites,
         scope: Some(ApiScope::ReadPublic),
     };
@@ -188,7 +197,7 @@ impl Query for EvaluateFlags {
         }
         let only = listed(self.flags.as_deref());
         let read = Read::of(self.environment, only.as_deref(), &who, repos, ask)?;
-        let flags = repos.flags().variations(Audience::Sites, only.as_deref())?;
+        let flags = repos.flags().variations(audience(ask), only.as_deref())?;
         let tests = tests(self.environment, repos, ask)?;
         let mut deciding = Deciding::new(&who, &read);
         let mut given = BTreeMap::new();

@@ -26,6 +26,7 @@ use openmind_ports::repos::passes::{NamedPass, UseReason, UseRow};
 use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::{DomainEvent, Saved};
 
+use super::direct;
 use super::round::{Not, Round, not_there, ours};
 use crate::booking::Place;
 use crate::books::{Happened, keeper, sums, write};
@@ -466,6 +467,9 @@ pub(super) fn switch(round: &Round<'_>) -> Result<ImportRow, DbFault> {
     } else {
         Some(owed(round)?)
     };
+    if is_all {
+        direct::forget(&import.merchant, repos, ask)?;
+    }
     take_over(&taken, is_all, round)?;
     for line in &taken {
         let (books, merchant) = (repos.books(), &import.merchant);

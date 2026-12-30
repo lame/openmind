@@ -6,7 +6,11 @@ const MAX_BYTES = 500_000;
 const GENERATED = new Set(['Cargo.lock', 'package-lock.json']);
 
 /** Grow with every action. The generate check proves that nothing else is in them. */
-const MADE_HERE = ['generated/', 'web/src/api/generated.ts'];
+const MADE_HERE = [
+  'generated/',
+  'web/src/api/generated.ts',
+  'web/src/testing/flag-cases/generated.ts',
+];
 
 const EMAIL = /[\w.+-]+@([a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,})\b/gi;
 const PHONE =

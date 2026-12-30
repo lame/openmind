@@ -30,6 +30,8 @@ pub enum JobName {
     ForgetArrivals,
     /// Gives clients their credit for friends who came.
     RewardFriends,
+    /// Plans the emails that send themselves.
+    WriteToClients,
     /// Moves the shares of A/B tests to the better version.
     MoveShares,
     /// Tells managers of classes for which nobody was found.
@@ -52,6 +54,8 @@ pub enum JobName {
     BringOver,
     /// Makes the changes to flags whose time has come.
     ChangeFlags,
+    /// Starts the build of websites when something changed that they show.
+    WatchForSites,
     /// Looks whether a test on a flag did harm, and forgets the visitors of old ones.
     WatchFlagTests,
     /// Asks of each connected app whether it is behind.
@@ -59,7 +63,7 @@ pub enum JobName {
 }
 
 impl JobName {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 26] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -69,6 +73,7 @@ impl JobName {
         Self::EndPasses,
         Self::ForgetArrivals,
         Self::RewardFriends,
+        Self::WriteToClients,
         Self::MoveShares,
         Self::SeekSubstitutes,
         Self::BillMemberships,
@@ -79,6 +84,7 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchForSites,
         Self::WatchFlagTests,
         Self::CompareApps,
         Self::BackUp,
@@ -86,7 +92,7 @@ impl JobName {
         Self::BringOver,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 21] = [
+    pub const INSIDE: [Self; 23] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -96,6 +102,7 @@ impl JobName {
         Self::EndPasses,
         Self::ForgetArrivals,
         Self::RewardFriends,
+        Self::WriteToClients,
         Self::MoveShares,
         Self::SeekSubstitutes,
         Self::BillMemberships,
@@ -106,6 +113,7 @@ impl JobName {
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
+        Self::WatchForSites,
         Self::WatchFlagTests,
         Self::CompareApps,
     ];
@@ -129,6 +137,8 @@ pub trait JobRepo {
     fn begin(&self, job: JobName, next: Timestamp) -> Result<(), DbFault>;
     /// Whether the last try failed. One that runs now has not, unless the one before it did.
     fn is_failing(&self, job: JobName) -> Result<bool, DbFault>;
+    /// How many tries in a row failed. One that runs now does not count yet.
+    fn failed_tries(&self, job: JobName) -> Result<u32, DbFault>;
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault>;
     /// Not later than this.
     fn wake(&self, job: JobName, at: Timestamp) -> Result<(), DbFault>;

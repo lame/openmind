@@ -95,6 +95,7 @@ impl ProblemCode {
             | Self::ReaderAtWork
             | Self::RightsNotGiven
             | Self::AppNotRegistered
+            | Self::CannotJoin
             | Self::TwoCurrencies => Next::GiveUp,
         }
     }

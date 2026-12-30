@@ -9,6 +9,10 @@ use openmind_ports::repos::jobs::{JobName, JobRepo, JobRow};
 use super::SqlRepos;
 use crate::columns::{at, chosen, first, number, time, word};
 
+/// 1 January 2200. After a restore a job of this time stands still, whoever wakes it, until a person
+/// lets it go on.
+pub(crate) const STANDS_STILL: i64 = 7_258_118_400_000;
+
 impl<S: Sql> JobRepo for SqlRepos<'_, S> {
     fn due(&self, among: &[JobName], now: Timestamp) -> Result<Vec<JobRow>, DbFault> {
         let waiting = self.0.rows(
@@ -48,8 +52,9 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
              ON CONFLICT DO UPDATE
              SET next_at = CASE WHEN next_at <> running_until THEN next_at ELSE ?2 END,
                last_ok_at = ?3, last_fault_json = NULL, faults_in_a_row = 0,
-               running_until = NULL",
-            &[word(&job)?, at(next), at(now)],
+               running_until = NULL
+             WHERE next_at < ?4",
+            &[word(&job)?, at(next), at(now), STANDS_STILL.into()],
         )?;
         Ok(())
     }
@@ -57,8 +62,8 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
     fn wake(&self, job: JobName, by: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
-             ON CONFLICT DO UPDATE SET next_at = min(next_at, ?2)",
-            &[word(&job)?, at(by)],
+             ON CONFLICT DO UPDATE SET next_at = min(next_at, ?2) WHERE next_at < ?3",
+            &[word(&job)?, at(by), STANDS_STILL.into()],
         )?;
         Ok(())
     }
@@ -95,8 +100,9 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
             "INSERT INTO jobs (job, next_at, last_fault_json, faults_in_a_row)
              VALUES (?1, ?2, json_quote(?3), 1)
              ON CONFLICT DO UPDATE SET next_at = ?2, last_fault_json = json_quote(?3),
-               faults_in_a_row = faults_in_a_row + (running_until IS NULL), running_until = NULL",
-            &[word(&job)?, at(next), fault.into()],
+               faults_in_a_row = faults_in_a_row + (running_until IS NULL), running_until = NULL
+             WHERE next_at < ?4",
+            &[word(&job)?, at(next), fault.into(), STANDS_STILL.into()],
         )?;
         Ok(())
     }
@@ -116,8 +122,8 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
     fn hurry(&self, job: JobName, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
-             ON CONFLICT DO UPDATE SET next_at = ?2",
-            &[word(&job)?, at(now)],
+             ON CONFLICT DO UPDATE SET next_at = ?2 WHERE next_at < ?3",
+            &[word(&job)?, at(now), STANDS_STILL.into()],
         )?;
         Ok(())
     }
@@ -129,5 +135,14 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
             .0
             .rows(failing, &[word(&job)?], |row| row.text("job"))?;
         Ok(!found.is_empty())
+    }
+
+    fn failed_tries(&self, job: JobName) -> Result<u32, DbFault> {
+        let found = self.0.rows(
+            "SELECT faults_in_a_row - (running_until IS NOT NULL) AS n FROM jobs WHERE job = ?",
+            &[word(&job)?],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(found).unwrap_or_default())
     }
 }

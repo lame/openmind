@@ -26,7 +26,8 @@ export function forSites(description: string): string {
     ),
   );
   const needed = new Set<string>();
-  const left = namesIn(paths);
+  // Its server is told these, without a call.
+  const left = [...namesIn(paths), 'PublicEvent'].filter((name) => name in all);
   for (let name = left.pop(); name !== undefined; name = left.pop()) {
     if (!needed.has(name)) {
       needed.add(name);

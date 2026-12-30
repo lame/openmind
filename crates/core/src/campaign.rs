@@ -114,6 +114,11 @@ pub fn in_language<'a, T>(
     found.map(|(name, said)| (name.as_str(), said))
 }
 
+/// Whether a text in one language is also one for readers of the other, whatever the country.
+pub fn is_same_tongue(name: &str, locale: &Locale) -> bool {
+    base(name) == base(locale.as_str())
+}
+
 fn base(language: &str) -> &str {
     language.split_once('-').map_or(language, |(base, _)| base)
 }

@@ -218,11 +218,14 @@ export function Choices({
   kind,
   chosen,
   choices,
+  lang,
   onPick,
   ...facts
 }: FieldFacts & {
   readonly kind: 'one' | 'any';
   readonly chosen: readonly string[];
+  /** Of the choices, where it may be another than that of the page. */
+  readonly lang?: string;
   readonly choices: readonly Choice[];
   readonly onPick?: (value: string) => void;
 }) {
@@ -250,7 +253,7 @@ export function Choices({
           {hint}
         </span>
       )}
-      <div className={style['choices']}>
+      <div className={style['choices']} lang={lang}>
         {choices.map(([value, label]) => (
           <label key={value} className={style['choice']}>
             <input

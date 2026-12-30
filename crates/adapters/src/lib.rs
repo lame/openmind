@@ -1,12 +1,17 @@
 //! One module for each outside service, all built on [`client::ServiceClient`].
 
+pub mod amazon;
 pub mod client;
 pub mod google;
 pub mod linked;
 pub mod live_variables;
+mod mail_news;
 pub mod mailchimp;
+pub mod mindbody;
+pub mod old_systems;
 pub mod outside_sign_in;
 pub mod programs;
 pub mod resend;
 pub mod stripe;
 pub mod twilio;
+pub mod websites;

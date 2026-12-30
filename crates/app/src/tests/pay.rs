@@ -22,7 +22,7 @@ const MONDAY: Date = Date::constant(2026, 12, 28);
 const TUESDAY: Date = Date::constant(2026, 12, 29);
 const SUNDAY: Date = Date::constant(2027, 1, 3);
 
-fn flat(base: i64) -> PayTerms {
+pub(super) fn flat(base: i64) -> PayTerms {
     PayTerms::PerSession {
         base: cents(base),
         bonus: None,
@@ -40,7 +40,7 @@ fn each(amount: i64, who: WhoCounts) -> PayTerms {
 }
 
 /// With Bo from Monday on.
-fn agreed(terms: PayTerms) -> AgreePay {
+pub(super) fn agreed(terms: PayTerms) -> AgreePay {
     AgreePay {
         person_id: id(BO),
         terms,
@@ -51,7 +51,7 @@ fn agreed(terms: PayTerms) -> AgreePay {
 
 impl Office {
     /// Bo gives classes and Cy keeps the books. The studio pays every week.
-    fn pays() -> Self {
+    pub(super) fn pays() -> Self {
         let office = shop();
         assert!(office.give(ANA, BO, Role::Instructor, Some(HERE)).is_ok());
         assert!(office.give(ANA, CY, Role::Bookkeeper, Some(HERE)).is_ok());
@@ -65,7 +65,7 @@ impl Office {
     }
 
     /// A class of Bo, with one booking in each of these states. Its number is its id.
-    fn gave(&self, number: u8, day: &str, bookings: &[&str]) {
+    pub(super) fn gave(&self, number: u8, day: &str, bookings: &[&str]) {
         self.studio.script(format!(
             "INSERT INTO sessions (session_id, studio_id, service_id, starts_at, ends_at, local_on,
                local_time, capacity, state, place, version)

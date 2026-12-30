@@ -9,7 +9,7 @@ use openmind_contract::forms::{
     ListMyForms, MissingForm, MyForms, NotePaperForm, SignForm, SignedForm,
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::access::Need;
 use openmind_core::form::{Answers, FormBody, FormKind, WrongAnswer, expires_at};
 use openmind_core::id::{ClientForm, FormAnswer, Id, Person, Studio};
 use openmind_core::keys::Purpose;
@@ -24,9 +24,9 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::booking::{sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::{Form, LONGEST_NAME, too_many};
+use crate::notes::reader;
 use crate::people::known;
 use crate::plan::setting;
-use crate::run::require;
 
 /// What a list of signed forms shows.
 const MOST_SIGNED: u32 = 100;
@@ -336,19 +336,12 @@ fn sees(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Sees, Stop> {
-    let may = |permission| {
-        let need = Need::Can(permission, Scope::Studio(studio.clone()));
-        require(ask.actor, &need).is_ok()
-    };
-    let since = ask.now.checked_sub(DAY).unwrap_or(ask.now);
-    let works_with_all = may(Permission::BookingsEdit);
-    if works_with_all && may(Permission::PeopleSensitive)
-        || repos.forms().teaches(ask.person()?, client, since)?
-    {
-        return Ok(Sees::Everything);
-    }
-    let sees = works_with_all.then_some(Sees::NotSensitive);
-    Ok(sees.ok_or(ProblemCode::NotFound)?)
+    let reader = reader(client, studio, repos, ask)?;
+    Ok(if reader.may_read_sensitive() {
+        Sees::Everything
+    } else {
+        Sees::NotSensitive
+    })
 }
 
 impl Query for ListClientForms {

@@ -107,6 +107,33 @@ fn card_news(locale: &Locale, company: &str, news: CardNews) -> Letter {
     }
 }
 
+/// To a member of a studio that moved here. Their card did not come along.
+pub(crate) fn card_wanted(locale: &Locale, company: &str, page: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{company}: Please save a card for your membership"),
+            text: format!(
+                "We have a new system for bookings and payments. Your membership came along as it \
+                 was, but your card could not. Please save one here before your next payment:\n\n\
+                 {page}\n\n\
+                 Sign in with this email address. Your card goes straight to Stripe, and we never \
+                 see its number.\n\n{company}\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{company}: Guarda una tarjeta para tu membresía, por favor"),
+            text: format!(
+                "Tenemos un nuevo sistema de reservas y pagos. Tu membresía sigue tal como estaba, \
+                 pero tu tarjeta no pudo venir con ella. Guarda una aquí antes de tu próximo pago, \
+                 por favor:\n\n\
+                 {page}\n\n\
+                 Entra con esta dirección de correo. Tu tarjeta va directo a Stripe, y nosotros \
+                 nunca vemos su número.\n\n{company}\n"
+            ),
+        },
+    }
+}
+
 fn card_news_in_english(news: CardNews) -> (&'static str, &'static str) {
     match news {
         CardNews::Declined => (
@@ -429,16 +456,97 @@ fn envelope(address: &Address) -> String {
     lines.join("\n")
 }
 
-/// How every email with news or an offer ends: who sends it, from where, why, and how to stop them.
-pub fn end_of_marketing(locale: &Locale, end: &EndOfLetter, stop: &str) -> String {
+/// Why someone gets an email with news, an offer or a reminder, and how they stop them.
+#[derive(Clone, Copy, Debug)]
+pub struct WhyAnEmail<'a> {
+    /// They said yes to news and offers. Otherwise it is because they come here.
+    pub agreed: bool,
+    pub stop: &'a str,
+    /// Where they pause only emails like this one.
+    pub pause: Option<&'a str>,
+}
+
+/// How every such email ends: who sends it, from where, why, and how to stop them.
+pub fn end_of_marketing(locale: &Locale, end: &EndOfLetter, why: &WhyAnEmail<'_>) -> String {
     let company = &end.company;
-    let why = match language(locale) {
-        Language::English => format!(
-            "You get this email because you agreed to news and offers from {company}.\nStop these emails: {stop}"
+    let WhyAnEmail {
+        agreed,
+        stop,
+        pause,
+    } = why;
+    let (reason, pause_text, stop_text) = match (language(locale), agreed) {
+        (Language::English, true) => (
+            format!("You get this email because you agreed to news and offers from {company}."),
+            "No more emails like this one",
+            "Stop these emails",
         ),
-        Language::Spanish => format!(
-            "Recibes este correo porque aceptaste recibir novedades y ofertas de {company}.\nDejar de recibir estos correos: {stop}"
+        (Language::English, false) => (
+            format!("You get this email because you are a client of {company}."),
+            "No more emails like this one",
+            "Stop these emails and all news and offers",
+        ),
+        (Language::Spanish, true) => (
+            format!(
+                "Recibes este correo porque aceptaste recibir novedades y ofertas de {company}."
+            ),
+            "No recibir más correos como este",
+            "Dejar de recibir estos correos",
+        ),
+        (Language::Spanish, false) => (
+            format!("Recibes este correo porque eres cliente de {company}."),
+            "No recibir más correos como este",
+            "Dejar de recibir estos correos, y también novedades y ofertas",
         ),
     };
-    format!("--\n{}\n{}\n\n{why}\n", end.studio, envelope(&end.address))
+    let pause = pause.map_or_else(String::new, |link| format!("{pause_text}: {link}\n"));
+    let envelope = envelope(&end.address);
+    let studio = &end.studio;
+    format!("--\n{studio}\n{envelope}\n\n{reason}\n{pause}{stop_text}: {stop}\n")
+}
+
+/// Above an email: where its reader chooses another language, said in that one.
+pub fn in_another_language(others: &[Locale], page: &str) -> String {
+    let line = |other: &Locale| match other.as_str().split('-').next() {
+        Some("en") => format!("In English: {page}\n"),
+        Some("es") => format!("En español: {page}\n"),
+        _ => String::new(),
+    };
+    let lines: String = others.iter().map(line).collect();
+    if lines.is_empty() {
+        lines
+    } else {
+        format!("{lines}\n")
+    }
+}
+
+/// Before the link to the answers of an email.
+pub fn answer_here(locale: &Locale) -> &'static str {
+    match language(locale) {
+        Language::English => "Tell us with one tap, if you like",
+        Language::Spanish => "Cuéntanoslo con un toque, si quieres",
+    }
+}
+
+/// Before the link to more time on a pass.
+pub fn more_days_here(locale: &Locale, days: u16) -> String {
+    match (language(locale), days) {
+        (Language::English, 1) => "Need more time? Add 1 day to your pass".to_owned(),
+        (Language::English, days) => format!("Need more time? Add {days} days to your pass"),
+        (Language::Spanish, 1) => "¿Necesitas más tiempo? Agrega 1 día a tu pase".to_owned(),
+        (Language::Spanish, days) => {
+            format!("¿Necesitas más tiempo? Agrega {days} días a tu pase")
+        }
+    }
+}
+
+/// What is left on a pass.
+pub fn visits_left(locale: &Locale, left: Option<u32>) -> String {
+    match (language(locale), left) {
+        (Language::English, None) => "visits without a limit".to_owned(),
+        (Language::English, Some(1)) => "1 visit".to_owned(),
+        (Language::English, Some(left)) => format!("{left} visits"),
+        (Language::Spanish, None) => "visitas sin límite".to_owned(),
+        (Language::Spanish, Some(1)) => "1 visita".to_owned(),
+        (Language::Spanish, Some(left)) => format!("{left} visitas"),
+    }
 }

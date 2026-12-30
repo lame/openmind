@@ -15,7 +15,10 @@ export default {
     only('platform', ['api', 'domain']),
     only('ui', []),
     // It is loaded by other sites, so it must stay small.
-    only('elements', ['api']),
+    {
+      ...only('elements', ['api']),
+      from: { path: '^web/src/elements/', pathNot: '\\.test\\.ts$' },
+    },
     // A page of its own in a frame. It has none of the screens of the app.
     only('box', ['api', 'domain', 'i18n', 'parts', 'platform', 'testing', 'ui']),
     only('parts', ['api', 'domain', 'i18n', 'platform', 'ui']),

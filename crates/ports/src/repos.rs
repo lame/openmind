@@ -6,6 +6,7 @@ use jiff::civil::Date;
 use openmind_contract::instance::Brand;
 use openmind_core::access::Actor;
 use openmind_core::appointment::request::RequestState;
+use openmind_core::auto_email::Occasion;
 use openmind_core::board::TaskState;
 use openmind_core::booking::BookingState;
 use openmind_core::business::Business;
@@ -14,12 +15,12 @@ use openmind_core::card_account::AccountState;
 use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
-    ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, Booking, Campaign, ChangeSet,
-    Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun, CustomRole,
-    Discount, Experiment, Export, FlagTest, Id, Idea, Import, MarketingPlan, MediaItem, Membership,
-    Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel, Product, Project, Refund,
-    RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed, SocialPost, StandingTime,
-    Studio, Substitution, Tag, Task,
+    ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, AutoEmail, Booking, Campaign,
+    ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun,
+    CustomRole, Discount, Expense, Experiment, Export, FlagTest, Id, Idea, Import, MarketingPlan,
+    MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel,
+    Product, Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed,
+    SocialPost, StandingTime, Studio, Substitution, Tag, Task,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -42,6 +43,7 @@ use crate::effects::{EffectRepo, Notice};
 pub mod agents;
 pub mod appointments;
 pub mod arrivals;
+pub mod auto_emails;
 pub mod backups;
 pub mod balance;
 pub mod board;
@@ -59,6 +61,7 @@ pub mod courses;
 pub mod credit;
 pub mod directory;
 pub mod discounts;
+pub mod expenses;
 pub mod experiments;
 pub mod exports;
 pub mod factors;
@@ -69,15 +72,18 @@ pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
+pub mod history;
 pub mod homes;
 pub mod imports;
 pub mod jobs;
+pub mod joining;
 pub mod levels;
 pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
 pub mod news;
+pub mod notes;
 pub mod orders;
 pub mod outside;
 pub mod passes;
@@ -104,11 +110,14 @@ pub mod tags;
 pub mod team;
 pub mod texts;
 pub mod time_cards;
+pub mod try_out;
 pub mod variables;
+pub mod webhooks;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
 use arrivals::ArrivalRepo;
+use auto_emails::AutoEmailRepo;
 use backups::BackupRepo;
 use balance::BalanceRepo;
 use board::BoardRepo;
@@ -126,6 +135,7 @@ use courses::CourseRepo;
 use credit::CreditRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
+use expenses::ExpenseRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use exports::ExportRepo;
 use factors::FactorRepo;
@@ -136,15 +146,18 @@ use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
 use forms::FormRepo;
 use gift_cards::GiftCardRepo;
+use history::HistoryRepo;
 use homes::HomeRepo;
 use imports::ImportRepo;
 use jobs::JobRepo;
+use joining::JoiningRepo;
 use levels::LevelRepo;
 use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
 use news::NewsRepo;
+use notes::NoteRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
 use passes::PassRepo;
@@ -171,7 +184,9 @@ use tags::TagRepo;
 use team::TeamRepo;
 use texts::{TextPurpose, TextRepo};
 use time_cards::TimeCardRepo;
+use try_out::TryOutRepo;
 use variables::VariableRepo;
+use webhooks::WebhookRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -217,9 +232,11 @@ pub trait Repos {
     fn bookings(&self) -> &dyn BookingRepo;
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
+    fn expenses(&self) -> &dyn ExpenseRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn credit(&self) -> &dyn CreditRepo;
     fn gift_cards(&self) -> &dyn GiftCardRepo;
+    fn auto_emails(&self) -> &dyn AutoEmailRepo;
     fn campaigns(&self) -> &dyn CampaignRepo;
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
@@ -267,9 +284,14 @@ pub trait Repos {
     fn sites(&self) -> &dyn SiteRepo;
     fn site_sessions(&self) -> &dyn SiteSessionRepo;
     fn tags(&self) -> &dyn TagRepo;
+    fn notes(&self) -> &dyn NoteRepo;
+    fn joining(&self) -> &dyn JoiningRepo;
+    fn history(&self) -> &dyn HistoryRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
+    fn try_out(&self) -> &dyn TryOutRepo;
     fn variables(&self) -> &dyn VariableRepo;
+    fn webhooks(&self) -> &dyn WebhookRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
     fn aside(&self, work: Work<'_, ()>) -> Result<(), DbFault>;
@@ -477,6 +499,15 @@ pub enum DomainEvent {
     PayPeriodSet {
         studio: Id<Studio>,
     },
+    /// Another record of the same person went into this one.
+    RecordsJoined {
+        person: Id<Person>,
+        other: Id<Person>,
+    },
+    /// Something that staff wrote about them.
+    NotesChanged {
+        person: Id<Person>,
+    },
     /// What was agreed with someone, or for how long.
     PayTermsChanged {
         person: Id<Person>,
@@ -638,6 +669,11 @@ pub enum DomainEvent {
         merchant: Id<Merchant>,
         through: Date,
     },
+    /// Something that was spent was written down, or taken back.
+    ExpenseChanged {
+        merchant: Id<Merchant>,
+        expense: Id<Expense>,
+    },
     ChannelChanged {
         channel: Id<Channel>,
     },
@@ -650,6 +686,8 @@ pub enum DomainEvent {
     FeedChanged {
         feed: Id<SocialFeed>,
     },
+    /// Which servers are told what happens.
+    WebhooksChanged,
     /// Which addresses it has, or what is allowed there. Also when it is new.
     SiteChanged {
         site: Id<Site>,
@@ -696,6 +734,15 @@ pub enum DomainEvent {
     CampaignChanged {
         campaign: Id<Campaign>,
         state: CampaignState,
+    },
+    AutoEmailChanged {
+        studio: Id<Studio>,
+        occasion: Occasion,
+        is_on: bool,
+    },
+    /// Someone answered to one that they got.
+    AutoEmailAnswered {
+        email: Id<AutoEmail>,
     },
     /// What they said to marketing email, and how we know.
     ConsentChanged {
@@ -807,14 +854,15 @@ impl DomainEvent {
         subjects!(self, {
             connection connection: LinkMoved;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
-            studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet;
+            studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet
+                | AutoEmailChanged;
             appointment_option option: AppointmentOptionChanged;
             appointment_request request: RequestMoved;
             substitution substitution: SubstituteMoved;
             standing_time standing: StandingStarted | StandingEnded | StandingNotMade;
             product product: ProductChanged;
             discount discount: DiscountChanged;
-            merchant merchant: BooksClosed | TaxRatesChanged | ReferralOfferChanged | WentLive | LineMoved
+            merchant merchant: BooksClosed | ExpenseChanged | TaxRatesChanged | ReferralOfferChanged | WentLive | LineMoved
                 | CardAccountMoved | TextAccountMoved | TextLimitSet;
             import import: ImportMoved;
             export export: ExportStarted;
@@ -845,8 +893,9 @@ impl DomainEvent {
             task task: TaskChanged;
             post post: PostChanged;
             campaign campaign: CampaignChanged;
+            auto_email email: AutoEmailAnswered;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
-                | PersonTagged | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
+                | PersonTagged | NotesChanged | RecordsJoined | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
                 | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
@@ -854,7 +903,7 @@ impl DomainEvent {
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
-            | VariableChanged | TestKeyChanged)
+            | VariableChanged | TestKeyChanged | WebhooksChanged)
     }
 }
 
@@ -867,7 +916,7 @@ pub struct Happened {
     pub subject_id: String,
     /// The sign-in it is about, if it is about one.
     pub session: Option<String>,
-    /// Whose booking or pass it is about.
+    /// Whose booking or pass it is about, or whose record went into another.
     pub owner: Option<String>,
 }
 

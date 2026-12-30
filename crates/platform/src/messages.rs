@@ -75,6 +75,10 @@ impl MessageSender for CloudflareEmail {
         false
     }
 
+    fn knows_marketing_again(&self) -> bool {
+        false
+    }
+
     async fn send_marketing(&self, _message: &MarketingMessage) -> Written<()> {
         Written::Not(fault(FaultKind::SignIn, None))
     }

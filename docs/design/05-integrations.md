@@ -145,15 +145,15 @@ A dispute, a refund that somebody made at Stripe itself, and a kind of line that
 |---|---|---|
 | Cloudflare Email | yes | **no: its terms allow only transactional mail** |
 | Resend | yes | yes **[check]** |
-| Amazon SES (M7) | yes | yes, once Amazon has approved the account **[check]** |
+| Amazon SES | yes | yes, once Amazon has approved the account **[check]** |
 
-Built so far: Cloudflare Email for all that people asked for, and Resend for news and offers alone, so a complaint about an offer never stops a code to sign in with. The two settings are in `crates/api/wrangler.jsonc`.
+Built so far: Cloudflare Email for all that people asked for, and Resend or Amazon SES for news and offers alone, so a complaint about an offer never stops a code to sign in with. What each needs is in [22](22-variables.md).
 
-The studio picks Resend or Amazon SES for news and offers. SES costs least for each email. In return the studio needs an account at Amazon, which must approve it first, and SES takes no idempotency key **[check]**. So a lost answer there means that the email is not sent again, by the rule below.
+The studio picks Resend or Amazon SES for news and offers. SES costs least for each email. In return the studio needs an account at Amazon, which must approve it first, and SES takes no idempotency key. So a lost answer there means that the email is not sent again, by the rule below. It counts as failed, although it may have arrived. Each try then costs someone their email, so the rest waits five minutes, then ten, up to an hour, for a list as well as for the emails that send themselves. The same goes for three in a row that are refused. An email that was clearly not taken, because Amazon has too much to do or the account is paused, goes out later.
 
 A company needs at least one. Marketing stays switched off until a sender that allows it is connected. If an answer is lost, a sender with idempotency keys is asked again with the same key. Without one, service mail is sent once more (two reminders are better than none) and marketing mail is not. Each marketing email has a one-click unsubscribe header and link, the postal address, and goes out only to people with a `granted` consent.
 
-Delivery news: Resend signs what became of an email and sends it to `/hooks/resend` (section 2, *What comes back*). Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/<connection id>`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
+Delivery news: Resend signs what became of an email and sends it to `/hooks/resend` ([02](02-domain.md), *What comes back*). Amazon SES tells a topic of Amazon SNS, and that calls `/hooks/ses/<SES_NEWS_KEY>`. The key in the address is what shows that it is Amazon. Whoever learns it can only have us believe that an address does not work or complained, and a new key ends that. We do not check Amazon's own signature: anyone with an account there can have a topic sign, so it would show less, and it needs a certificate fetched from an address in the message. When the topic asks at first whether it may call, we say yes by ourselves. Cloudflare Email reports through a queue subscription for each sending domain. In self-hosting, the installer can add a tiny consumer Worker that passes them to `/hooks/<connection id>`. In the managed service the relay does it. Without it, mail still works, but bounces are not seen, and the health page says so. The consumer is one more Worker in the release, off by default.
 
 ## Push → `MessageSender` (`PushRelay`)
 
@@ -217,6 +217,6 @@ An option, built in M7: the studio connects its own Twilio account and pays for 
 
 An option, built after M8: the studio pastes its own key and picks a model. It serves the front desk that answers and the help with writing. What may be sent there: [section 24](24-everyday-needs.md).
 
-## Mindbody and Arketa → `SourceReader`
+## Mindbody and Arketa → `OldSystem`
 
-Read only. No write call exists in these adapters, so Openmind cannot change the studio's old system. Section 8.
+Read only. No write call exists in these adapters, so Openmind cannot change the studio's old system. An adapter signs in, answers one question at a time (`Want`), and gives rows by `Field`, so nothing behind it knows whose words they were. Mindbody is built, against a made-up one. Arketa is read from files. Section 8.

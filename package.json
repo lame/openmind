@@ -11,10 +11,14 @@
     "gate": "lefthook run pre-commit --all-files --force",
     "format": "biome format --write . && cargo fmt --all",
     "gen": "node tools/gates/generate.ts",
+    "host": "node deploy/src/main.ts",
     "types": "tsc -b",
     "lint": "eslint --max-warnings 0 .",
-    "build:web": "vite build web",
+    "build:web": "vite build web && vite build web --config web/vite.servers.config.ts",
     "build:cli": "vite build packages/cli",
+    "release:build": "cd crates/api && wrangler deploy --dry-run --outdir ../../target/release-worker",
+    "release:pack": "node tools/release/pack.ts",
+    "release:sign": "node tools/release/sign.ts",
     "test": "vitest run --project unit --project web",
     "test:worker": "vitest run --project worker",
     "load": "node tests/load/run.ts",
@@ -56,6 +60,7 @@
     }
   },
   "dependencies": {
+    "@noble/post-quantum": "0.8.1",
     "@stripe/stripe-js": "10.5.1",
     "@tanstack/react-query": "5.108.10",
     "@tanstack/react-router": "1.172.1",

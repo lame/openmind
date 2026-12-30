@@ -500,6 +500,7 @@ pub fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
         apps: &no_apps(),
         texting: &Phones::default(),
         entropy: &CountedBytes::default(),
+        websites: &SomeWebsites::default(),
     };
     run_due(outside).now_or_never().unwrap().unwrap();
 }

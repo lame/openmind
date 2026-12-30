@@ -3,12 +3,14 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::columns::Columns;
 use super::csv::{self, CsvFault, Rest};
+use super::fetch::Fetch;
 use super::read::Writing;
 use super::{ImportPart, Verdict};
 use crate::business::Business;
@@ -30,6 +32,8 @@ pub enum ImportState {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Step {
+    /// Reads the old system directly, one question after the other.
+    Fetch(Fetch),
     /// Reads the next rows of a file.
     Read {
         file: Id<StoredFile>,
@@ -75,6 +79,17 @@ pub struct Head {
     pub starts: u64,
     pub headers: Vec<String>,
     pub sample: Vec<Vec<String>>,
+}
+
+/// The last time that the old system was read directly.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fetched {
+    pub at: Timestamp,
+    pub round: u32,
+    /// What it said everything of.
+    pub covers: Vec<ImportPart>,
+    /// What it found comes over without a person.
+    pub goes_on: bool,
 }
 
 /// What a person signed before the switch.

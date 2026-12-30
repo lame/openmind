@@ -22,6 +22,7 @@ use openmind_ports::repos::{Repos, Store};
 use super::{note, runs_it, waiting};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::actions::Outcome;
+use crate::card_accounts::takes_cards;
 use crate::form::Form;
 use crate::marketing::clips::change;
 use crate::marketing::media::outcome;
@@ -198,7 +199,7 @@ fn check_layout(layout: &Layout, file: &ImportFileRow) -> Result<(), Refusal> {
     let width = file.head.as_ref().map_or(0, |head| head.headers.len());
     let mut columns = layout.columns.values();
     let fits = columns.all(|column| *column < width);
-    if layout.part == ImportPart::SavedCards || !fits {
+    if !fits {
         return Err(Refusal::wrong("layout"));
     }
     let lacking = lacking(layout.part, &layout.columns);
@@ -245,6 +246,10 @@ impl Command for SetImportFile {
             None => remove(&file, repos, ask)?,
             Some(layout) => {
                 check_layout(layout, &file)?;
+                let is_cards = layout.part == ImportPart::SavedCards;
+                if is_cards && !takes_cards(&import.merchant, repos)? {
+                    return Err(ProblemCode::NoCards.into());
+                }
                 repos.imports().put_file(&ImportFileRow {
                     layout: Some(layout.clone()),
                     ..file

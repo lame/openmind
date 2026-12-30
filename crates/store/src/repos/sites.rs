@@ -5,10 +5,12 @@ use openmind_core::id::{Id, Order, Site, SiteKey};
 use openmind_core::site_key::KeyFacts;
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
-use openmind_ports::repos::sites::{OrderFrom, SiteKeyRow, SiteRepo, SiteRow};
+use openmind_ports::repos::sites::{OrderFrom, SiteBuildRow, SiteKeyRow, SiteRepo, SiteRow};
 
 use super::SqlRepos;
-use crate::columns::{as_json, at, first, json, maybe_parsed, number, parsed, saved, time};
+use crate::columns::{
+    as_json, at, first, json, maybe_at, maybe_parsed, maybe_time, number, parsed, saved, time,
+};
 
 fn site(row: &dyn Row) -> Result<SiteRow, DbFault> {
     Ok(SiteRow {
@@ -23,6 +25,50 @@ fn site(row: &dyn Row) -> Result<SiteRow, DbFault> {
 }
 
 impl<S: Sql> SiteRepo for SqlRepos<'_, S> {
+    fn builds(&self) -> Result<Vec<SiteBuildRow>, DbFault> {
+        self.0.rows(
+            "SELECT b.* FROM site_rebuilds AS b JOIN sites AS s USING (site_id)
+             WHERE s.removed_at IS NULL ORDER BY b.site_id",
+            &[],
+            |row| {
+                let went_well = row.maybe_int("went_well")?;
+                Ok(SiteBuildRow {
+                    site: parsed(row, "site_id")?,
+                    host: row.text("host")?,
+                    address_sealed: row.text("hook_sealed")?,
+                    seen: row.maybe_text("seen")?,
+                    asked_at: maybe_time(row, "asked_at")?,
+                    went_well: went_well.map(|well| well != 0),
+                })
+            },
+        )
+    }
+
+    fn keep_build(&self, build: &SiteBuildRow) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT OR REPLACE INTO site_rebuilds
+               (site_id, hook_sealed, host, seen, asked_at, went_well)
+             VALUES (?, ?, ?, ?, ?, ?)",
+            &[
+                build.site.as_str().into(),
+                build.address_sealed.as_str().into(),
+                build.host.as_str().into(),
+                build.seen.as_deref().into(),
+                maybe_at(build.asked_at),
+                build.went_well.map(i64::from).into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn stop_build(&self, site: &Id<Site>) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM site_rebuilds WHERE site_id = ?",
+            &[site.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn site_keys(&self, since: Timestamp) -> Result<Vec<SiteKeyRow>, DbFault> {
         self.0.rows(
             "SELECT k.* FROM site_keys AS k JOIN sites AS s USING (site_id)

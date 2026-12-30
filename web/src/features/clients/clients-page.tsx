@@ -28,7 +28,7 @@ export function ClientsPage({
   onFilter: (filter: Filter) => void;
   onOpen: (personId: string) => void;
 }) {
-  const texts = useMessages().clientsPage;
+  const { clientsPage: texts, joiningPage } = useMessages();
   const me = useMe();
   const isFiltered = filter.search !== undefined || filter.tag !== undefined;
   return (
@@ -54,6 +54,7 @@ export function ClientsPage({
               {texts.all}
             </Button>
           )}
+          {can(me, 'people.edit') && <Link to="/clients/doubles">{joiningPage.doubles}</Link>}
           {can(me, 'people.edit') && (
             <OpenForm label={texts.add}>
               {(_, cancel) => (

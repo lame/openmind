@@ -1,0 +1,109 @@
+import { createHash } from 'node:crypto';
+import { resolve, sep } from 'node:path';
+import { BrokenRelease } from '../../deploy/src/broken.ts';
+import { isFields, isList, type Fields, type Json } from '../../deploy/src/json.ts';
+import type { Setting } from '../../deploy/src/manifest.ts';
+
+const REMOVED = new Set([
+  '$schema',
+  'name',
+  'main',
+  'workers_dev',
+  'preview_urls',
+  'previews',
+  'build',
+]);
+const KEPT = [
+  'compatibility_date',
+  'observability',
+  'assets',
+  'durable_objects',
+  'migrations',
+  'r2_buckets',
+  'send_email',
+  'ratelimits',
+];
+const KNOWN = new Set([...REMOVED, ...KEPT]);
+
+function without(value: Json, removed: string, what: string): Fields {
+  if (!isFields(value)) {
+    throw new BrokenRelease(`${what} in wrangler.jsonc must be an object.`);
+  }
+  const result: Record<string, Json> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (key !== removed) {
+      result[key] = item;
+    }
+  }
+  return result;
+}
+
+function r2Buckets(value: Json): readonly Json[] {
+  if (!isList(value)) {
+    throw new BrokenRelease('r2_buckets in wrangler.jsonc must be a list.');
+  }
+  return value.map((entry) => without(entry, 'bucket_name', 'Each r2_buckets entry'));
+}
+
+/** The Worker settings that every instance shares, from the parsed wrangler.jsonc. */
+export function workerSettings(raw: Fields): Fields {
+  const settings: Record<string, Json> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!KNOWN.has(key)) {
+      throw new BrokenRelease(
+        `Unknown field ${key} in wrangler.jsonc. Decide whether each instance sets it.`,
+      );
+    }
+    if (REMOVED.has(key)) {
+      continue;
+    }
+    if (key === 'assets') {
+      settings[key] = without(value, 'directory', 'assets');
+    } else if (key === 'r2_buckets') {
+      settings[key] = r2Buckets(value);
+    } else {
+      settings[key] = value;
+    }
+  }
+  return settings;
+}
+
+const INCLUDE = 'include_str!("../migrations/';
+
+/** How many database steps a release has seen. */
+export function schemaVersion(files: readonly string[], migrationsRs: string): number {
+  const sql = files.filter((name) => name.endsWith('.sql')).length;
+  const included = migrationsRs.split(INCLUDE).length - 1;
+  if (included !== sql) {
+    throw new BrokenRelease(
+      `migrations.rs includes ${included} steps, but there are ${sql} .sql files.`,
+    );
+  }
+  return sql;
+}
+
+/** What a person must give an installation, besides what the app sets itself. */
+export const SETTINGS: readonly Setting[] = [
+  {
+    name: 'ROOT_SECRET',
+    is_secret: true,
+    description: 'Seals backups and everything private. Without it no backup opens.',
+  },
+  {
+    name: 'SETUP_CODE',
+    is_secret: true,
+    description: 'Opens the first set-up, once.',
+  },
+];
+
+/** True when a path is the folder or below it. */
+export function isInsideRepository(folder: string, path: string): boolean {
+  const root = resolve(folder);
+  const full = resolve(path);
+  return full === root || full.startsWith(`${root}${sep}`);
+}
+
+/** The lowercase SHA-256 of some bytes. */
+export function sha256Hex(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}

@@ -14,6 +14,7 @@ use openmind_store::repos::SqlStore;
 use openmind_testkit::ambient::{CountedBytes, CountedIds, EXAMPLE_ROOT};
 use openmind_testkit::google::{APP_ID, APP_SECRET};
 use openmind_testkit::sqlite::Sqlite;
+use openmind_testkit::websites::SomeWebsites;
 use schemars::JsonSchema;
 
 use crate::action::{Ask, Command, Query, Secrets};
@@ -41,6 +42,7 @@ mod deposits;
 mod desk;
 mod discounts;
 mod due;
+mod expenses;
 mod experiments;
 mod exports;
 mod feeds;
@@ -49,14 +51,17 @@ mod flag_tests;
 mod flags;
 mod forms;
 mod gift_cards;
+mod history;
 mod homes;
 mod imports;
+mod joining;
 mod levels;
 mod linked;
 mod links;
 mod live;
 mod marketing;
 mod media;
+mod notes;
 mod office;
 mod on_site;
 mod outside;
@@ -70,6 +75,7 @@ mod private;
 mod products;
 mod reports;
 mod requests;
+mod restore;
 mod roles;
 mod sales;
 mod schedule;
@@ -78,6 +84,7 @@ mod series;
 mod services;
 mod sign_in;
 mod sites;
+mod snapshot;
 mod sold;
 mod standing;
 mod substitutes;
@@ -85,7 +92,10 @@ mod tax_rates;
 mod telling;
 mod texts;
 mod time_cards;
+mod try_out;
+mod upkeep;
 mod variables;
+mod webhooks;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -421,6 +431,14 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
     ("stop_marketing", ProblemCode::NotFound),
+    ("pause_we_miss_you", ProblemCode::NotFound),
+    ("look_at_letter", ProblemCode::NotFound),
+    ("answer_letter", ProblemCode::NotFound),
+    ("take_letter_offer", ProblemCode::NotFound),
+    ("set_letter_language", ProblemCode::NotFound),
+    ("count_auto_email", ProblemCode::NotFound),
+    ("change_auto_email", ProblemCode::NotFound),
+    ("turn_auto_email", ProblemCode::NotFound),
     ("count_audience", ProblemCode::NotFound),
     ("create_campaign", ProblemCode::NotFound),
     ("change_campaign", ProblemCode::NotFound),
@@ -464,6 +482,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("forget_deployment", ProblemCode::NotFound),
     // No key for tests was made.
     ("read_test_variables", ProblemCode::NotAllowed),
+    // Only a website's server gets them.
+    ("get_flag_rules", ProblemCode::NotAllowed),
     ("finish_second_step", ProblemCode::CodeOver),
     ("confirm_authenticator", ProblemCode::NotFound),
     ("renew_recovery_codes", ProblemCode::NotFound),
@@ -486,6 +506,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_room", ProblemCode::NotFound),
     ("archive_room", ProblemCode::NotFound),
     ("list_at_desk", ProblemCode::NotFound),
+    ("add_expense", ProblemCode::NotLive),
+    ("remove_expense", ProblemCode::NotFound),
     ("list_pay", ProblemCode::NotFound),
     ("get_pay_statement", ProblemCode::NotFound),
     ("list_pay_terms", ProblemCode::NotFound),
@@ -597,6 +619,10 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("remove_site", ProblemCode::NotFound),
     ("create_site_key", ProblemCode::NotFound),
     ("end_site_key", ProblemCode::NotFound),
+    ("set_site_build", ProblemCode::NotFound),
+    ("replace_webhook_secret", ProblemCode::NotFound),
+    ("resume_webhook", ProblemCode::NotFound),
+    ("remove_webhook", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),
@@ -704,6 +730,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("sign_form", ProblemCode::NotFound),
     ("list_client_forms", ProblemCode::NotFound),
     ("get_client_form", ProblemCode::NotFound),
+    ("list_notes", ProblemCode::NotFound),
+    ("write_note", ProblemCode::NotFound),
+    ("change_note", ProblemCode::NotFound),
+    ("remove_note", ProblemCode::NotFound),
+    ("compare_records", ProblemCode::NotFound),
+    ("join_records", ProblemCode::NotFound),
+    ("keep_apart", ProblemCode::NotFound),
     ("note_paper_form", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
@@ -719,6 +752,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("decide_import_names", ProblemCode::NotFound),
     ("run_import", ProblemCode::NotFound),
     ("cut_over", ProblemCode::NotFound),
+    ("connect_old_system", ProblemCode::ServiceUnavailable),
+    ("disconnect_old_system", ProblemCode::NotFound),
     ("change_flag", ProblemCode::NotFound),
     ("set_flag_state", ProblemCode::NotFound),
     ("set_flag", ProblemCode::NotFound),

@@ -162,7 +162,7 @@ fn a_write_that_must_not_be_repeated_is_sent_once() {
         (answer(500, ""), ("maybe", Some(FaultKind::Down))),
         (answer(200, "{}"), ("maybe", Some(FaultKind::ChangedFormat))),
         (
-            Err(NoAnswer::TooLarge),
+            Err(NoAnswer::TooLarge { status: 200 }),
             ("maybe", Some(FaultKind::ChangedFormat)),
         ),
         (answer(429, ""), ("not", Some(FaultKind::RateLimited))),
@@ -222,4 +222,15 @@ fn every_call_is_reported_with_the_providers_code_kept() {
         (reports[0].tries, reports[0].fault),
         (2, Some(FaultKind::Refused))
     );
+}
+
+#[test]
+fn a_write_that_was_not_taken_can_go_again_but_not_one_whose_answer_got_lost() {
+    let busy = world([answer(429, ""), answer(200, GOOD)]);
+    assert_eq!(kind(busy.write(Resend::OnlyIfBusy)), ("done", None));
+    assert_eq!(busy.sent(), 2);
+    let lost = world([answer(429, ""), answer(503, ""), answer(200, GOOD)]);
+    let wanted = ("maybe", Some(FaultKind::Down));
+    assert_eq!(kind(lost.write(Resend::OnlyIfBusy)), wanted);
+    assert_eq!(lost.sent(), 2);
 }

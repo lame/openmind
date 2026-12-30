@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::{SignedDuration, Timestamp};
 use openmind_contract::imports::{
     CutOver, DecideImportNames, DecidedName, ImportStarted, ImportWork, RunImport, StartImport,
 };
@@ -16,7 +17,9 @@ use openmind_core::import::{
     FutureUses, ImportPart, ImportSource, NameDecision, NameKind, Verdict,
 };
 use openmind_core::merchant::MerchantState;
+use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
+use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::imports::{ImportFileRow, ImportRow, NameRow};
 use openmind_ports::repos::jobs::JobName;
@@ -24,10 +27,13 @@ use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::books::merchant;
+use crate::card_accounts::takes_cards;
 use crate::form::Form;
 
 mod bring;
+mod cards;
 mod check;
+pub mod direct;
 pub mod files;
 pub mod job;
 mod names;
@@ -42,6 +48,9 @@ pub mod view;
 
 const LONGEST_NOTE: usize = 1_000;
 const MOST_NAMES: usize = 500;
+/// More members than any studio has.
+const MOST_ASKED: u32 = 10_000;
+const ASKED_EVERY: SignedDuration = SignedDuration::from_hours(24);
 
 /// Whoever brings a company over sees everyone in it and changes everything.
 fn runs_it() -> Need {
@@ -73,7 +82,9 @@ fn waiting(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
 fn undoable(id: &Id<Import>, repos: &dyn Repos) -> Result<ImportRow, Stop> {
     let import = found(id, repos)?;
     let is_stuck = import.fault.is_some() && import.step != Some(Step::Undo);
-    if is_stuck && matches!(import.state, ImportState::Open | ImportState::Applied) {
+    // Reading the old system directly can take hours, and changes nothing here.
+    let can_stop = is_stuck || matches!(import.step, Some(Step::Fetch(_)));
+    if can_stop && matches!(import.state, ImportState::Open | ImportState::Applied) {
         return Ok(import);
     }
     waiting(id, repos)
@@ -165,6 +176,8 @@ impl Command for StartImport {
             moved_at: None,
             bills_from: None,
             counts: Vec::new(),
+            cards_asked_at: None,
+            fetched: None,
         };
         let mut all = repos.imports().all()?.into_iter();
         if all.any(|one| one.merchant == import.merchant && one.state != ImportState::Undone) {
@@ -227,7 +240,7 @@ fn stop(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Sto
     }
     if matches!(
         import.step,
-        Some(Step::Read { .. } | Step::Sweep | Step::Check)
+        Some(Step::Fetch(_) | Step::Read { .. } | Step::Sweep | Step::Check)
     ) {
         // Not all of this round was looked at, so the change-over waits for the next one.
         reading::forget_round(&import, repos)?;
@@ -263,13 +276,51 @@ fn start_billing(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
     Ok(Done {})
 }
 
+/// The page says since when, and how many still have none.
+fn ask_for_cards(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+    if !bills_wait(import, repos)? {
+        return Err(ProblemCode::NotOpen.into());
+    }
+    let is_early = |asked: Timestamp| after(asked, ASKED_EVERY) > ask.now;
+    if import.cards_asked_at.is_some_and(is_early) {
+        return Err(ProblemCode::WrongMoment.into());
+    }
+    if !takes_cards(&import.merchant, repos)? {
+        return Err(ProblemCode::NoCards.into());
+    }
+    let page = format!("{}/pay/card/{}", ask.origin, import.studio);
+    for person in repos.imports().without_card(&import.id, MOST_ASKED)? {
+        let id = ask.new_id()?;
+        let effect = NewEffect {
+            once_key: format!("card_ask:{id}"),
+            lane: format!("person:{person}"),
+            effect: Effect::RemindOfCard {
+                person,
+                merchant: import.merchant.clone(),
+                page: page.clone(),
+            },
+            merchant: None,
+            run_after: ask.now,
+            give_up_at: after(ask.now, ASKED_EVERY),
+            id,
+        };
+        repos.effects().add(&effect, ask.now)?;
+    }
+    repos.imports().change(&ImportRow {
+        cards_asked_at: Some(ask.now),
+        ..import.clone()
+    })?;
+    note(&import.id, repos, ask)?;
+    Ok(Done {})
+}
+
 impl Command for RunImport {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "run_import",
         path: "/api/v1/imports/run",
         title: "Go on with an import",
-        description: "Reads the new files, brings over what was read, takes all of it back, or lets the first bills go out after the move. It is done in the background.",
+        description: "Reads the new files or the connected old system, brings over what was read, takes all of it back, or, after the move, asks members for a card or lets the first bills go out. It is done in the background.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -291,6 +342,9 @@ impl Command for RunImport {
         if self.work == ImportWork::StartBilling {
             return start_billing(&found(&self.import_id, repos)?, repos, ask);
         }
+        if self.work == ImportWork::AskForCards {
+            return ask_for_cards(&found(&self.import_id, repos)?, repos, ask);
+        }
         if self.work == ImportWork::Stop {
             return stop(found(&self.import_id, repos)?, repos, ask);
         }
@@ -308,9 +362,12 @@ impl Command for RunImport {
         match self.work {
             ImportWork::Read => read(import, repos, ask),
             ImportWork::Apply => apply(import, repos, ask),
-            ImportWork::Undo | ImportWork::Stop | ImportWork::StartBilling => {
-                begin(import, Step::Undo, repos, ask)
-            }
+            ImportWork::Fetch => direct::begin_reading(import, false, repos, ask),
+            ImportWork::FetchAll => direct::begin_reading(import, true, repos, ask),
+            ImportWork::Undo
+            | ImportWork::Stop
+            | ImportWork::StartBilling
+            | ImportWork::AskForCards => begin(import, Step::Undo, repos, ask),
         }
     }
 }

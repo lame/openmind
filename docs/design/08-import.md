@@ -16,6 +16,30 @@ So neither source alone is enough. **Every part can come from the API or from a 
 
 A third reader takes our own CSV templates. It is the way in for every other platform.
 
+## Reading Mindbody without files
+
+An owner opens it at `/settings/import`: the studio's number there, and the sign-in of someone on the staff, best a person made only for this who may see everything and change nothing. It needs `MINDBODY_APP_KEY`, the key that Mindbody gives to a developer, and the owner must once allow that developer in Mindbody. The sign-in is tried before it is kept. It is sealed, never shown again, and forgotten when all of the business has changed over, when the import is taken back, or when someone disconnects.
+
+**What it says goes the way of the files.** Each answer becomes rows of the same parts, so names, checks, report, steps and going back are the same, and files can be added for the rest.
+
+| Read directly | Still from files |
+|---|---|
+| Clients with email, phone, birth date and consent; passes with uses left; classes of the next year with their bookings; private sessions; past visits; ten years of sales | Memberships and contracts, credit, gift cards, saved cards, places in line, the price and the value left of a pass |
+
+- **The first time all is read.** The visits and passes of each client are asked for one client at a time, so 5,000 clients are more than 10,000 questions, which Mindbody may charge for. The page counts them.
+- **After that, once a day by itself,** and when someone presses the button: all clients, classes, bookings and private sessions, the sales and visits of the last week, and the passes of only those clients who have a booking or bought something. A pass that staff change there without either is seen when someone reads everything again, which should be done right before the change over. One that was given back counts as over.
+- **By itself it brings over only what goes on from before.** Until a person brought the first round over, it only reads. While something waits for a person, such as a file that was read and not brought over, it only reads too. New names wait for a person as well. When more than a fifth of what was still to come is gone, and more than 20 rows, nothing is changed until a person looks, because an old system that answers too little must not empty the studio.
+- **An answer that we do not know stops it,** and is never read as an empty list. A system that is down is asked again later, from the same question on.
+- **One question is one step.** The answer and the next question are kept together, so nothing is asked twice after a restart.
+- **What it does not say, a file still says:** the price and the value left of a pass, the room of a class, and when a booking was made. When visits were used since, the value goes down with them. A value that we cannot read takes nothing away.
+- **Who came is put right for a week.** A visit that nobody put down yet is kept as unknown after three days, and a later reading within the week changes it. After that only a reading of everything does.
+- **When a booking was made or cancelled is not read,** because we know no field for it. So practice before the change compares bookings only from files that say so **[check]**.
+- **We only read.** The adapter has no way to change anything there, and a test holds the made-up Mindbody to that.
+
+A row keeps the number it has in Mindbody. A file that has the same rows should name them with the same numbers, or past visits and sales can be there twice **[check]**. Bookings and classes to come are read whole each time, so a booking that only a file had is taken away by the next direct reading.
+
+Not built: hearing of a booking at once, through Mindbody's webhooks. Arketa cannot be read directly yet, because its field names are not known here.
+
 ## The path of a record
 
 ```
@@ -114,11 +138,15 @@ A member on a break comes over on that break, with the days they have paid for a
 
 | Way | When |
 |---|---|
-| The old processor sends the cards to the studio's own Stripe account, under Stripe's import process. Stripe gives a file that maps old ids to new ones, which `SavedCard` reads | Mindbody, and any other processor |
-| The customers already are in a Stripe account the studio controls: connect that account and link by customer id | Possibly Arketa **[check]** |
-| Each client gets a personal link to add a card | Always possible, and the fallback |
+| The old processor sends the cards to the studio's own Stripe account, under Stripe's import process. Stripe gives a file that maps old ids to new ones, which is read like any other file | Mindbody, and any other processor |
+| The customers already are in a Stripe account the studio controls: connect that account and add a list with the customer id of each client | Possibly Arketa **[check]** |
+| After the move, each member without a card gets an email with the page where they save one | Always possible, and the fallback |
 
 Card transfers take the other companies' time (Stripe says up to 10 business days after it gets good data), so the checklist starts them first. Card numbers never pass through Openmind.
+
+The file names a client, by number or email, and their customer id at Stripe (`cus_...`). A client of ours is then known at Stripe as that customer, and Stripe is asked which cards they have. The card that was saved last is the one that memberships are charged to. For that, the studio's Stripe account must be connected first, and the file must be here before the move. Going back forgets these customers and cards here. At Stripe they stay.
+
+The page counts the people who pay a membership and have no card, also when someone was moved whom Stripe has no card of. While the first bills wait, a person can have all of them asked by email, at most once a day. Nobody is asked before the move, because clients hear nothing from Openmind until then.
 
 **Consent.** A clear yes in the old system is copied with the evidence `import`. Missing or unclear becomes `unknown`, which means no marketing. A no stays a no.
 
@@ -168,6 +196,8 @@ Whoever may edit the company takes everything along at `/settings/export`, at an
 - **Pictures and videos**, each as its own file.
 
 It asks for the second step of the sign-in again, stays open for a day and only for the one who asked, and is written in the log. Every owner sees on the page who took everything along and when. An email that tells them is not built yet. Nothing is prepared on the server: the page asks for 500 rows at a time and makes a new file after 50,000.
+
+Two numbers of the old system can be one person. The page of an import leads to the pairs that look alike, and staff join them there ([section 24](24-everyday-needs.md)). The next reading then finds the one that stayed for both numbers. Taking the import back leaves everyone whom staff joined, without what the import brought, because a part of them may never have come from it.
 
 Not in the lists, and so not taken in again: roles of staff, prices, rules and forms, saved cards, series of classes (only their single dates), notes, and what a client owes. Of what is in them, this gets lost or changes:
 
