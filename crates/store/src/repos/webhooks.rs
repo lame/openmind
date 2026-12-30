@@ -11,7 +11,7 @@ use super::SqlRepos;
 use crate::columns::{as_json, json, maybe_at, maybe_json, maybe_time, number, parsed, time};
 
 /// Our own events, and what the outside knows of them. The rest is nobody's business there.
-const TOLD: [(&str, PublicEventKind); 20] = [
+const TOLD: [(&str, PublicEventKind); 21] = [
     ("BookingMoved", PublicEventKind::BookingChanged),
     ("SessionPlanned", PublicEventKind::ClassChanged),
     ("SessionChanged", PublicEventKind::ClassChanged),
@@ -23,6 +23,7 @@ const TOLD: [(&str, PublicEventKind); 20] = [
     ("OrderPaid", PublicEventKind::OrderPaid),
     ("OrderRefunded", PublicEventKind::OrderRefunded),
     ("OrderSentBack", PublicEventKind::OrderRefunded),
+    ("RefundFailed", PublicEventKind::OrderRefunded),
     ("ProductChanged", PublicEventKind::OfferChanged),
     ("ServiceChanged", PublicEventKind::OfferChanged),
     ("AppointmentOptionChanged", PublicEventKind::OfferChanged),
@@ -86,7 +87,6 @@ impl<S: Sql> WebhookRepo for SqlRepos<'_, S> {
                     secret_number: number(row, "secret_number")?,
                     old_secret_until: maybe_time(row, "old_secret_until")?,
                     sent_seq: row.int("sent_seq")?,
-                    resumed: number(row, "resumed")?,
                     last_ok_at: maybe_time(row, "last_ok_at")?,
                     failing_since: maybe_time(row, "failing_since")?,
                     paused_at: maybe_time(row, "paused_at")?,
@@ -98,15 +98,14 @@ impl<S: Sql> WebhookRepo for SqlRepos<'_, S> {
     fn add(&self, row: &WebhookRow, by: &Id<Person>) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO webhook_targets
-               (webhook_target_id, url, kinds_json, secret_number, sent_seq, resumed, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+               (webhook_target_id, url, kinds_json, secret_number, sent_seq, created_by)
+             VALUES (?, ?, ?, ?, ?, ?)",
             &[
                 row.id.as_str().into(),
                 row.url.as_str().into(),
                 as_json(&row.kinds)?,
                 i64::from(row.secret_number).into(),
                 row.sent_seq.into(),
-                i64::from(row.resumed).into(),
                 by.as_str().into(),
             ],
         )?;
@@ -116,14 +115,13 @@ impl<S: Sql> WebhookRepo for SqlRepos<'_, S> {
     fn keep(&self, row: &WebhookRow) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE webhook_targets
-             SET secret_number = ?, old_secret_until = ?, sent_seq = ?, resumed = ?,
+             SET secret_number = ?, old_secret_until = ?, sent_seq = ?,
                last_ok_at = ?, failing_since = ?, paused_at = ?
              WHERE webhook_target_id = ?",
             &[
                 i64::from(row.secret_number).into(),
                 maybe_at(row.old_secret_until),
                 row.sent_seq.into(),
-                i64::from(row.resumed).into(),
                 maybe_at(row.last_ok_at),
                 maybe_at(row.failing_since),
                 maybe_at(row.paused_at),
@@ -156,8 +154,10 @@ impl<S: Sql> WebhookRepo for SqlRepos<'_, S> {
                  WHEN 'order' THEN (SELECT buyer_id FROM orders WHERE order_id = e.subject_id)
                END AS owner,
                CASE e.kind WHEN 'BookingMoved' THEN e.event_json ->> '$.session' END AS session,
-               CASE e.kind WHEN 'BookingMoved' THEN e.event_json ->> '$.to' END AS state,
-               CASE e.kind WHEN 'OrderRefunded' THEN e.event_json ->> '$.refund' END AS refund,
+               CASE e.kind WHEN 'BookingMoved' THEN e.event_json ->> '$.to'
+                 WHEN 'RefundFailed' THEN 'failed' END AS state,
+               CASE WHEN e.kind IN ('OrderRefunded', 'RefundFailed')
+                 THEN e.event_json ->> '$.refund' END AS refund,
                CASE e.subject_kind WHEN 'order' THEN
                  (SELECT site_data_json FROM site_orders WHERE order_id = e.subject_id)
                END AS site_data_json

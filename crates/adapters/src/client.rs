@@ -190,7 +190,20 @@ impl ServiceClient {
             Err(NoAnswer::TimedOut | NoAnswer::ConnectionLost) => {
                 Err(self.fault(step, FaultKind::Down))
             }
-            Err(NoAnswer::TooLarge) => Err(self.fault(step, FaultKind::ChangedFormat)),
+            Err(NoAnswer::TooLarge { status }) if (200..300).contains(&status) => {
+                Err(ServiceFault {
+                    status: Some(status),
+                    ..self.fault(step, FaultKind::ChangedFormat)
+                })
+            }
+            Err(NoAnswer::TooLarge { status }) => {
+                let answer = Answer {
+                    status,
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                };
+                Err(self.refusal(step, &answer))
+            }
         }
     }
 

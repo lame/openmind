@@ -272,12 +272,12 @@ Openmind-Signature: t=1799159591,v1=…
   "ids": { "order_id": "ord_…", "person_id": "per_…" }, "site_data": { "campaign": "spring" } }
 ```
 
-- **Kinds:** `booking.changed` (with the new `state`), `class.changed`, `order.paid`, `order.refunded`, `offer.changed`. More may come, and a receiver passes over what it does not know. An address gets only the kinds that were chosen for it.
-- `v1` is HMAC-SHA-256 over `t`, a dot and the raw body, with a secret for this address. That holds against quantum computers too. The secret is made from the root key and never stored. When it is replaced, both sign for a week, so there are two `v1`. A receiver refuses what is older than five minutes. The SDK has `readWebhook`.
+- **Kinds:** `booking.changed` (with the new `state`), `class.changed`, `order.paid`, `order.refunded` (with the `state` `failed` when the money did not arrive), `offer.changed`. More may come, and a receiver passes over what it does not know. An address gets only the kinds that were chosen for it.
+- `v1` is HMAC-SHA-256 over `t`, a dot and the raw body, with a secret for this address. That holds against quantum computers too. The secret is made from the root key and never stored. When it is replaced, both sign for a week, so there are two `v1`, and until then there is no third one. A receiver refuses what is older than five minutes. The SDK has `readWebhook`.
 - Ids only. The receiver reads the rest with a key that has the scope for it.
-- They come in order, one after the other, and each can come twice. `id` tells repeats apart, `seq` the order, and `GET /events?after=` brings what was missed. That one is for staff and keys that may see clients.
+- They come in order, one after the other, and each can come twice. `id` tells repeats apart, `seq` the order, and `GET /events?after=` brings what was missed. That one is for owners and administrators, and for keys of theirs that may read about clients.
 - What gets no yes (any 2xx) is sent again with growing waits, and holds up what comes after it. After a day the address is paused, which the settings show. Whoever resumes it there has it told all that it missed.
-- The address must be public and `https`, and is never followed to another one. Each runs beside the others and beside the emails, so a slow server delays nobody else.
+- The address must be public and `https`, and is never followed to another one. Each runs beside the others and beside the emails, and each gets ten seconds at a time, so a slow one delays the others by seconds at most, and no email.
 - A static site uses the rebuild call of section 16 in its place.
 
 ## Problems, for visitors and for builders
@@ -329,7 +329,7 @@ A page from an origin that is not listed can't read our answer, because the brow
 
 - **On the agent's own computer:** `npx openmind try-out --like https://book.example.com` starts one with the public facts of the real studio (its services, prices, times and colours, under the same ids) and made-up clients. It needs no account and no permission, costs nothing, and starts anew each time. It is what a site's own tests use too.
 - **In the net,** for a builder such as Wix that can't reach that computer: a person makes it in the office with one button, or on their own Cloudflare account. It ends after 14 days without use.
-- **It can really book and sell.** Its merchant is `live`, because in `setup` nobody could book. What keeps it harmless is fixed when it is made: the instance is of the kind `try_out`, every port to the outside has the made-up adapter, no connection can be added, and it can never become a real one. The kind is written in its settings (`TRY_OUT`) and in its database while that is still empty, and if the two differ it does not start.
+- **It can really book and sell.** Its merchant is `live`, because in `setup` nobody could book. What keeps it harmless is fixed when it is made: the instance is of the kind `try_out`, every port to the outside has the made-up adapter, no connection can be added, and it can never become a real one. The kind is written in its settings (`TRY_OUT` is `yes`; anything but `no` counts as that) and in its database while that is still empty, and if the two differ it does not start.
 - **Sign-in there** lasts for the tab, without the renewal cookie, because Safari may refuse such a cookie on plain `http://localhost` **[check]**. The renewal is tried on the one in the net.
 - **Cards:** Stripe knows nothing of these payments, so the box shows a form of our own in its place, the same size, which takes four numbers and refuses all others. The box and all pages say "Try-out" in large letters. One made-up client has two saved cards, and their codes are in the mail like all others. One card works, one is declined, one asks for the bank's check, one pays but the answer comes late.
 - **Mail:** `GET /api/try-out/mail?to=` shows what was sent, also the sign-in codes, to anyone who knows the address of the instance. So it takes only addresses at `example.com`, and nobody's real one can end up there. A real instance does not have this route at all: a test calls it.

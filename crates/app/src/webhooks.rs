@@ -90,13 +90,14 @@ impl Query for ListWebhooks {
         edits()
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Webhooks, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Webhooks, Stop> {
         let all = repos.webhooks().all()?.into_iter();
         let items = all.map(|row| WebhookInfo {
             webhook_target_id: row.id,
             address: row.url,
             kinds: row.kinds,
             last_heard_at: row.last_ok_at,
+            both_sign_until: row.old_secret_until.filter(|until| *until > ask.now),
             failing_since: row.failing_since,
             paused: row.paused_at.is_some(),
         });
@@ -178,7 +179,6 @@ impl Command for AddWebhook {
             old_secret_until: None,
             // It hears of nothing that was before.
             sent_seq: repos.events().newest()?,
-            resumed: 0,
             last_ok_at: None,
             failing_since: None,
             paused_at: None,
@@ -202,7 +202,7 @@ impl Command for ReplaceWebhookSecret {
         name: "replace_webhook_secret",
         path: "/api/v1/webhooks/secret/replace",
         title: "Make a new secret for a server",
-        description: "Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Whoever got hold of the old one can use it for that long, so where that has happened, remove the address and add it again.",
+        description: "Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Until then there is no third one. Where someone got hold of a secret, or the new one was lost, remove the address and add it again.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -221,6 +221,10 @@ impl Command for ReplaceWebhookSecret {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<WebhookSecret, Stop> {
         let mut row = find(&self.webhook_target_id, repos)?;
+        if row.old_secret_until.is_some_and(|until| until > ask.now) {
+            // The one that the server has may be the older of the two.
+            return Err(ProblemCode::WrongMoment.into());
+        }
         row.secret_number = row.secret_number.saturating_add(1);
         row.old_secret_until = Some(after(ask.now, BOTH_SECRETS));
         repos.webhooks().keep(&row)?;
@@ -257,7 +261,6 @@ impl Command for ResumeWebhook {
             return Err(ProblemCode::WrongMoment.into());
         }
         repos.webhooks().keep(&WebhookRow {
-            resumed: row.resumed.saturating_add(1),
             failing_since: None,
             paused_at: None,
             ..row

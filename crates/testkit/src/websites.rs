@@ -1,6 +1,6 @@
 //! Websites and their hosts, for tests.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use async_trait::async_trait;
 use openmind_core::site::CalledAddress;
@@ -12,11 +12,17 @@ use openmind_ports::websites::{SignedCall, Websites};
 pub struct SomeWebsites {
     pub built: RefCell<Vec<String>>,
     pub told: RefCell<Vec<(String, SignedCall)>>,
+    /// So many calls go well before the faults begin.
+    pub yes_first: Cell<u32>,
     pub faults: RefCell<Vec<FaultKind>>,
 }
 
 impl SomeWebsites {
     fn answer(&self) -> Written<()> {
+        if let Some(left) = self.yes_first.get().checked_sub(1) {
+            self.yes_first.set(left);
+            return Written::Done(());
+        }
         self.faults
             .borrow_mut()
             .pop()

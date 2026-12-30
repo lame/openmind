@@ -41,7 +41,8 @@ fn said(env: &Env, name: &str) -> Option<String> {
 
 /// Whether everything outside is made up. The database has to say so too.
 pub fn is_try_out(env: &Env) -> bool {
-    said(env, "TRY_OUT").as_deref() == Some("yes")
+    // Whoever wrote `true` meant it too. Taken for a real studio, it would write to real people.
+    said(env, "TRY_OUT").is_some_and(|text| text != "no")
 }
 
 /// `None` without a good root key: nothing may be signed or sealed with a weak one.

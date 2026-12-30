@@ -17,7 +17,8 @@ use openmind_ports::effects::{APP_LANE, Effect, NewEffect};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::sites::SiteBuildRow;
 use openmind_ports::repos::{Ending, Repos};
-use openmind_ports::service::Written;
+use openmind_ports::service::{Step, Written};
+use openmind_ports::websites::unusable;
 use sha2::{Digest, Sha256};
 
 use super::{changed, edits, find};
@@ -28,8 +29,9 @@ use crate::jobs::fault;
 /// A build takes some minutes, and changes seldom come alone.
 const BETWEEN: SignedDuration = SignedDuration::from_mins(10);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
-/// Then the next change starts it, or a person.
-const TRIED_FOR: SignedDuration = SignedDuration::from_hours(1);
+/// Then the next change starts it, or a person. A host that is only slow may have begun with each try,
+/// so there are few of them.
+const TRIED_FOR: SignedDuration = SignedDuration::from_mins(5);
 
 impl Command for SetSiteBuild {
     type Done = Done;
@@ -127,11 +129,16 @@ pub fn watch(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
             continue;
         }
         let site = build.site.clone();
+        let lane = format!("{APP_LANE}{site}");
+        if repos.effects().is_busy(&lane)? {
+            // Not seen yet, so the next look finds it again.
+            continue;
+        }
         repos.effects().add(
             &NewEffect {
                 id: ask.new_id()?,
                 once_key: format!("rebuild:{site}:{}", ask.now.as_millisecond()),
-                lane: format!("{APP_LANE}{site}"),
+                lane,
                 effect: Effect::RebuildSite(site),
                 merchant: None,
                 run_after: ask.now,
@@ -149,17 +156,15 @@ pub fn watch(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     Ok(after(ask.now, BETWEEN))
 }
 
-fn open(build: &SiteBuildRow, root: &RootKey) -> Result<CalledAddress, DbFault> {
-    let column = "hook_sealed";
+const OPEN: Step = Step("websites.open");
+
+fn open(build: &SiteBuildRow, root: &RootKey) -> Option<CalledAddress> {
     let opened = root.open(
         Purpose::SiteBuild,
         build.site.as_str(),
         &build.address_sealed,
     );
-    let address = opened
-        .ok()
-        .and_then(|address| address.reveal().parse().ok());
-    address.ok_or(DbFault::Corrupt { column })
+    opened.ok()?.reveal().parse().ok()
 }
 
 fn of(site: &Id<Site>, repos: &dyn Repos) -> Result<Option<SiteBuildRow>, DbFault> {
@@ -177,8 +182,11 @@ pub async fn start(outside: Outside<'_>, site: &Id<Site>) -> Result<Option<Writt
     let Some(build) = build else {
         return Ok(None);
     };
-    let address = open(&build, &outside.secrets.root)?;
-    let went = outside.websites.start_build(&address).await;
+    let went = match open(&build, &outside.secrets.root) {
+        Some(address) => outside.websites.start_build(&address).await,
+        // Such as after a backup was brought back under another root key. A person sets it again.
+        None => Written::Not(unusable(OPEN)),
+    };
     let went_well = Some(went == Written::Done(()));
     outside.store.change(&mut |repos| {
         // Another address may stand there by now.

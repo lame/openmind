@@ -18,11 +18,11 @@ use crate::effects::Outside;
 
 /// Then others get their turn.
 const AT_ONCE: usize = 20;
-/// Well within the time that the runner has for one effect, also when the last one takes long.
-const LONGEST: SignedDuration = SignedDuration::from_secs(40);
+/// Apps and other servers may wait for this one to end.
+const LONGEST: SignedDuration = SignedDuration::from_secs(10);
 /// After so long without a yes it is left alone, and the studio sees that.
 const PATIENCE: SignedDuration = SignedDuration::from_hours(24);
-/// The target is paused before, so the effect never has to give up.
+/// The target is paused before. If it is not, because we were away for long, another one is planned.
 const GIVE_UP: SignedDuration = SignedDuration::from_hours(48);
 
 /// Plans to tell those who have not heard it all.
@@ -64,13 +64,17 @@ fn plan_one(
         let sent_seq = newest;
         return repos.webhooks().keep(&WebhookRow { sent_seq, ..row });
     }
+    let lane = format!("{APP_LANE}{}", row.id);
+    if repos.effects().is_busy(&lane)? {
+        // It reads on by itself. A second one would be due all the time, and wake us for nothing.
+        return Ok(());
+    }
     let column = "effect_id";
     let id = ids.next("eff").parse();
     let effect = NewEffect {
         id: id.map_err(|_| DbFault::Corrupt { column })?,
-        // While one is on its way from here, no second one is needed.
-        once_key: format!("tell:{}:{}:{}", row.id, row.sent_seq, row.resumed),
-        lane: format!("{APP_LANE}{}", row.id),
+        once_key: format!("tell:{}:{}", row.id, now.as_millisecond()),
+        lane,
         effect: Effect::TellServer(row.id),
         merchant: None,
         run_after: now,
@@ -97,7 +101,8 @@ fn next(
     Ok(found)
 }
 
-/// Keeps how it went, and says whether it is told more. The server may have been removed, resumed or given a new secret meanwhile.
+/// Keeps how it went, and says whether it is told more.
+/// The server may have been removed, resumed or given a new secret meanwhile.
 fn settle(
     outside: Outside<'_>,
     (target, seq): (&Id<WebhookTarget>, i64),

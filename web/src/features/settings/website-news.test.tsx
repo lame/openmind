@@ -17,6 +17,7 @@ const server: Schemas['WebhookInfo'] = {
   address: ADDRESS,
   kinds: ['order.paid'],
   last_heard_at: '2027-01-05T14:00:00Z',
+  both_sign_until: null,
   failing_since: null,
   paused: false,
 };
@@ -53,9 +54,10 @@ it('adds a server, and shows its secret once', async () => {
 
 it('says how it goes, replaces the secret and removes the server', async () => {
   const sent = show(server);
-  expect(await screen.findByText(/^It last answered Jan 5, 2027/)).toBeTruthy();
+  expect(await screen.findByText(/^It last said yes Jan 5, 2027/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Go on/ })).toBeNull();
   await press(`Make a new secret for ${ADDRESS}`);
+  await sendForm();
   expect(await screen.findByText('ows_newer')).toBeTruthy();
   expect(sent.at(-1)).toMatchObject({ path: REPLACE, input });
   await press(`Remove ${ADDRESS}`);
@@ -68,9 +70,12 @@ it('says how it goes, replaces the secret and removes the server', async () => {
 it('goes on with one that was left alone', async () => {
   const failing_since = '2027-01-05T14:00:00Z';
   const failing = { ...server, webhook_target_id: 'whk_2', failing_since };
-  const sent = show({ ...server, failing_since, paused: true }, failing);
-  expect(await screen.findByText(/did not answer for a day/)).toBeTruthy();
-  expect(screen.getByText(/^It has not answered since Jan 5, 2027/)).toBeTruthy();
+  const both_sign_until = '2027-01-10T14:00:00Z';
+  const sent = show({ ...server, both_sign_until, failing_since, paused: true }, failing);
+  expect(await screen.findByText(/^Both secrets work until Jan 10, 2027/)).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: /^Make a new secret/ })).toHaveLength(1);
+  expect(await screen.findByText(/did not say yes for a day/)).toBeTruthy();
+  expect(screen.getByText(/^It has not said yes since Jan 5, 2027/)).toBeTruthy();
   await press(`Go on telling ${ADDRESS}`);
   await waitFor(() => {
     expect(sent.at(-1)).toMatchObject({ path: RESUME, input });

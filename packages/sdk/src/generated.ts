@@ -2207,7 +2207,8 @@ export interface components {
             } | null;
             /**
              * @description Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,
-             *     `attended` or `no_show`. As it was then: it may have moved on.
+             *     `attended` or `no_show`. As it was then: it may have moved on. Of a refund:
+             *     `failed`, or nothing.
              */
             readonly state?: string | null;
         };

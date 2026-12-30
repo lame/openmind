@@ -17,8 +17,6 @@ pub struct WebhookRow {
     pub old_secret_until: Option<Timestamp>,
     /// The last event that is settled for it.
     pub sent_seq: i64,
-    /// How often it was resumed.
-    pub resumed: u32,
     pub last_ok_at: Option<Timestamp>,
     pub failing_since: Option<Timestamp>,
     pub paused_at: Option<Timestamp>,

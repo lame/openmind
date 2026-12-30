@@ -93,15 +93,18 @@ export const websites = both(
       once: 'Copy the secret now and put it among the secrets of the server. It is shown only this once.',
       copy: 'Copy the secret',
       notYet: 'It was not told anything yet.',
-      heard: (at: string) => `It last answered ${at}.`,
+      heard: (at: string) => `It last said yes ${at}.`,
       isFailing: (at: string) =>
-        `It has not answered since ${at}. We try again, for a day at most.`,
+        `It has not said yes since ${at}. We try again, for a day at most.`,
       isPaused:
-        'It did not answer for a day, so it is told nothing for now. Once it works again, tell it what it missed.',
+        'It did not say yes for a day, so it is told nothing for now. Once it works again, tell it what it missed.',
       resume: 'Go on',
       resumeOf: (address: string) => `Go on telling ${address}`,
       replace: 'New secret',
       replaceOf: (address: string) => `Make a new secret for ${address}`,
+      replaces:
+        'You see the new secret next, once. The one before works for 7 more days, so there is time to change it on the server. Until then you cannot make another one.',
+      bothUntil: (at: string) => `Both secrets work until ${at}.`,
       remove: 'Remove',
       removeThis: (address: string) => `Remove ${address}`,
       removes: 'This server is told nothing more. Its secret is of no use from then on.',
@@ -201,15 +204,18 @@ export const websites = both(
       once: 'Copia el secreto ahora y guárdalo entre los secretos del servidor. Se muestra solo esta vez.',
       copy: 'Copiar el secreto',
       notYet: 'Todavía no recibió ningún aviso.',
-      heard: (at) => `Respondió por última vez: ${at}.`,
+      heard: (at) => `Aceptó un aviso por última vez: ${at}.`,
       isFailing: (at) =>
-        `No responde desde: ${at}. Lo intentamos de nuevo, durante un día como máximo.`,
+        `No acepta los avisos desde: ${at}. Lo intentamos de nuevo, durante un día como máximo.`,
       isPaused:
-        'No respondió durante un día, así que por ahora no recibe avisos. Cuando funcione otra vez, sigue con lo que se perdió.',
+        'No aceptó los avisos durante un día, así que por ahora no recibe avisos. Cuando funcione otra vez, sigue con lo que se perdió.',
       resume: 'Seguir',
       resumeOf: (address) => `Seguir avisando a ${address}`,
       replace: 'Secreto nuevo',
       replaceOf: (address) => `Crear un secreto nuevo para ${address}`,
+      replaces:
+        'Después ves el secreto nuevo, una sola vez. El anterior sirve 7 días más, así hay tiempo para cambiarlo en el servidor. Hasta entonces no puedes crear otro.',
+      bothUntil: (at) => `Los dos secretos sirven hasta: ${at}.`,
       remove: 'Quitar',
       removeThis: (address) => `Quitar ${address}`,
       removes: 'Este servidor ya no recibe avisos. Su secreto deja de servir.',

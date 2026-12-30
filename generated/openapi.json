@@ -2964,7 +2964,7 @@
           },
           {
             "const": "failed",
-            "description": "The host said no, or nothing. It is tried again for an hour, and then with the next change.",
+            "description": "The host said no, or nothing. If it was only down, it is tried again for some minutes. After that\nthe next change starts it, or setting the address again.",
             "type": "string"
           }
         ]
@@ -21241,7 +21241,7 @@
             ]
           },
           "state": {
-            "description": "Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,\n`attended` or `no_show`. As it was then: it may have moved on.",
+            "description": "Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,\n`attended` or `no_show`. As it was then: it may have moved on. Of a refund:\n`failed`, or nothing.",
             "type": [
               "string",
               "null"
@@ -21278,7 +21278,7 @@
           },
           {
             "const": "order.refunded",
-            "description": "Some or all of the money goes back.",
+            "description": "Some or all of the money goes back. With the `state` `failed`, it did not arrive, and the\nstudio has it still.",
             "type": "string"
           },
           {
@@ -22379,7 +22379,7 @@
       },
       "ReplaceWebhookSecret": {
         "additionalProperties": false,
-        "description": "Both secrets sign for a week, so the server can be given the new one in peace.",
+        "description": "Both secrets sign for a week, so the server can be given the new one in peace. Until then there is\nno third one.",
         "properties": {
           "webhook_target_id": {
             "pattern": "^whk_[0-9a-z]{26}$",
@@ -29807,6 +29807,13 @@
         "properties": {
           "address": {
             "type": "string"
+          },
+          "both_sign_until": {
+            "description": "Until then the secret before the last one signs too, and no new one can be made.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "failing_since": {
             "description": "Since when it does not say yes. It is tried again and again, for a day.",
@@ -55976,7 +55983,7 @@
     },
     "/api/v1/webhooks/secret/replace": {
       "post": {
-        "description": "Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Whoever got hold of the old one can use it for that long, so where that has happened, remove the address and add it again.",
+        "description": "Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Until then there is no third one. Where someone got hold of a secret, or the new one was lost, remove the address and add it again.",
         "operationId": "replace_webhook_secret",
         "parameters": [
           {

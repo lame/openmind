@@ -85,6 +85,8 @@ function OneServer({
 }) {
   const texts = useMessages().websitesPage.news;
   const input = { webhook_target_id };
+  const time = new Intl.DateTimeFormat(useLanguage(), { dateStyle: 'medium', timeStyle: 'short' });
+  const at = (when: string) => time.format(new Date(when));
   return (
     <Item
       actions={
@@ -94,16 +96,24 @@ function OneServer({
               {texts.resume}
             </ActButton>
           )}
-          <ActButton
-            path="/api/v1/webhooks/secret/replace"
-            input={input}
-            said={texts.replaceOf(address)}
-            onDone={({ secret }) => {
-              onSecret(secret);
-            }}
-          >
-            {texts.replace}
-          </ActButton>
+          {typeof went.both_sign_until !== 'string' && (
+            <OpenForm label={texts.replace} said={texts.replaceOf(address)}>
+              {(close, cancel) => (
+                <ActForm
+                  path="/api/v1/webhooks/secret/replace"
+                  read={() => input}
+                  submit={texts.replace}
+                  onDone={({ secret }) => {
+                    onSecret(secret);
+                    close();
+                  }}
+                  more={cancel}
+                >
+                  <p>{texts.replaces}</p>
+                </ActForm>
+              )}
+            </OpenForm>
+          )}
           <OpenForm label={texts.remove} said={texts.removeThis(address)}>
             {(close, cancel) => (
               <ActForm
@@ -122,20 +132,22 @@ function OneServer({
     >
       <strong>{address}</strong>
       <Note>{kinds.map((kind) => texts.kinds[kind]).join(' · ')}</Note>
-      <HowItWent went={went} />
+      <HowItWent went={went} at={at} />
+      {typeof went.both_sign_until === 'string' && (
+        <Note>{texts.bothUntil(at(went.both_sign_until))}</Note>
+      )}
     </Item>
   );
 }
 
 function HowItWent({
   went: { paused, failing_since, last_heard_at },
+  at,
 }: {
   went: Pick<Server, 'paused' | 'failing_since' | 'last_heard_at'>;
+  at: (when: string) => string;
 }) {
   const texts = useMessages().websitesPage.news;
-  const language = useLanguage();
-  const time = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
-  const at = (when: string) => time.format(new Date(when));
   if (paused) {
     return <Note>{texts.isPaused}</Note>;
   }

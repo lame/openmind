@@ -3,13 +3,25 @@
 use async_trait::async_trait;
 use openmind_core::site::CalledAddress;
 
-use crate::service::Written;
+use crate::service::{FaultKind, Service, ServiceFault, Step, Written};
 
 /// JSON, with what shows that it is ours.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SignedCall {
     pub body: String,
     pub signature: String,
+}
+
+/// Nothing was sent, because no address can be read.
+pub fn unusable(step: Step) -> ServiceFault {
+    ServiceFault {
+        service: Service::Webhook,
+        step,
+        kind: FaultKind::Refused,
+        status: None,
+        code: None,
+        retry_after: None,
+    }
 }
 
 #[async_trait(?Send)]

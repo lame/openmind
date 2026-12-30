@@ -43,6 +43,12 @@ impl Told {
 
     /// What is due then goes out.
     fn sends_at(&self, now: &str) -> usize {
+        self.runs_at(now);
+        self.websites.told.borrow().len()
+    }
+
+    /// Answers when it wants to run again.
+    fn runs_at(&self, now: &str) -> Timestamp {
         let studio = &self.desk.classes.office.studio;
         let outside = Outside {
             store: &studio.store,
@@ -57,8 +63,7 @@ impl Told {
             entropy: &CountedBytes::default(),
             websites: &self.websites,
         };
-        run_apps(outside).now_or_never().unwrap().unwrap();
-        self.websites.told.borrow().len()
+        run_apps(outside).now_or_never().unwrap().unwrap()
     }
 
     fn heard(&self) -> Vec<PublicEvent> {
@@ -128,6 +133,25 @@ fn what_failed_is_told_again_in_order_until_a_day_is_over() {
 }
 
 #[test]
+fn a_server_that_breaks_halfway_does_not_keep_us_awake() {
+    let told = Told::of(&[PublicEventKind::ClassChanged]);
+    told.desk.class("2027-01-06", 10);
+    assert_eq!(told.sends_at(FIRST), 1);
+    told.desk.class("2027-01-07", 10);
+    told.desk.class("2027-01-08", 10);
+    let down = [FaultKind::Down; 9];
+    told.websites.faults.borrow_mut().extend(down);
+    told.websites.yes_first.set(1);
+    told.runs_at("2027-01-05T14:01:00Z");
+    // By now it waits for minutes from one try to the next.
+    let mut now: Timestamp = "2027-01-05T14:01:10Z".parse().unwrap();
+    for _ in 0..5 {
+        now = told.runs_at(&now.to_string());
+    }
+    assert!(now > "2027-01-05T14:05:00Z".parse().unwrap(), "{now}");
+}
+
+#[test]
 fn a_server_that_is_gone_is_left_alone_until_someone_resumes_it() {
     let told = Told::of(&[PublicEventKind::ClassChanged]);
     told.desk.class("2027-01-06", 10);
@@ -154,6 +178,8 @@ fn both_secrets_sign_for_a_week() {
     };
     let new: WebhookSecret = read(told.desk.act(ANA, &replace));
     assert_ne!(new.secret, told.made.secret);
+    assert!(told.desk.act(ANA, &replace).is_err());
+    assert!(told.info().both_sign_until.is_some());
     let days = [
         (FIRST, "2027-01-20", true),
         ("2027-01-12T14:00:02Z", "2027-01-21", false),

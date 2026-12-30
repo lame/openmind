@@ -22,7 +22,8 @@ pub enum PublicEventKind {
     ClassChanged,
     #[serde(rename = "order.paid")]
     OrderPaid,
-    /// Some or all of the money goes back.
+    /// Some or all of the money goes back. With the `state` `failed`, it did not arrive, and the
+    /// studio has it still.
     #[serde(rename = "order.refunded")]
     OrderRefunded,
     /// What a website shows of the offer: products, prices, services, instructors, studios.
@@ -53,7 +54,8 @@ pub struct PublicEvent {
     /// Such as `booking_id`, `session_id` and `person_id`.
     pub ids: BTreeMap<String, String>,
     /// Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,
-    /// `attended` or `no_show`. As it was then: it may have moved on.
+    /// `attended` or `no_show`. As it was then: it may have moved on. Of a refund:
+    /// `failed`, or nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
     /// What the website wrote with the order.
@@ -92,7 +94,8 @@ pub struct WebhookSecret {
     pub secret: Token,
 }
 
-/// Both secrets sign for a week, so the server can be given the new one in peace.
+/// Both secrets sign for a week, so the server can be given the new one in peace. Until then there is
+/// no third one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ReplaceWebhookSecret {
@@ -119,6 +122,9 @@ pub struct WebhookInfo {
     pub kinds: Vec<PublicEventKind>,
     #[schemars(with = "Option<String>")]
     pub last_heard_at: Option<Timestamp>,
+    /// Until then the secret before the last one signs too, and no new one can be made.
+    #[schemars(with = "Option<String>")]
+    pub both_sign_until: Option<Timestamp>,
     /// Since when it does not say yes. It is tried again and again, for a day.
     #[schemars(with = "Option<String>")]
     pub failing_since: Option<Timestamp>,

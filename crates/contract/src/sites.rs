@@ -82,7 +82,8 @@ pub enum BuildState {
     Waiting,
     /// The host said yes. Whether the build went well is to be seen there.
     Started,
-    /// The host said no, or nothing. It is tried again for an hour, and then with the next change.
+    /// The host said no, or nothing. If it was only down, it is tried again for some minutes. After that
+    /// the next change starts it, or setting the address again.
     Failed,
 }
 

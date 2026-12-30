@@ -98,17 +98,18 @@ fn translate(request: &Request) -> worker::Result<worker::Request> {
 
 async fn read(mut response: Response, max_bytes: usize) -> Result<Answer, NoAnswer> {
     let mut body = Vec::new();
+    let status = response.status_code();
     // An answer without a body, such as 204, has no stream.
     if let Ok(mut chunks) = response.stream() {
         while let Some(chunk) = chunks.next().await {
             body.extend(chunk.map_err(|_| NoAnswer::ConnectionLost)?);
             if body.len() > max_bytes {
-                return Err(NoAnswer::TooLarge);
+                return Err(NoAnswer::TooLarge { status });
             }
         }
     }
     Ok(Answer {
-        status: response.status_code(),
+        status,
         headers: response.headers().entries().collect(),
         body,
     })

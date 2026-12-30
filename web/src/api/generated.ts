@@ -9431,7 +9431,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Make a new secret for a server
-         * @description Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Whoever got hold of the old one can use it for that long, so where that has happened, remove the address and add it again.
+         * @description Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Until then there is no third one. Where someone got hold of a secret, or the new one was lost, remove the address and add it again.
          */
         readonly post: operations["replace_webhook_secret"];
         readonly delete?: never;
@@ -15611,7 +15611,8 @@ export interface components {
             } | null;
             /**
              * @description Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,
-             *     `attended` or `no_show`. As it was then: it may have moved on.
+             *     `attended` or `no_show`. As it was then: it may have moved on. Of a refund:
+             *     `failed`, or nothing.
              */
             readonly state?: string | null;
         };
@@ -15949,7 +15950,10 @@ export interface components {
             /** @description With tax, as it is today. */
             readonly price: number;
         };
-        /** @description Both secrets sign for a week, so the server can be given the new one in peace. */
+        /**
+         * @description Both secrets sign for a week, so the server can be given the new one in peace. Until then there is
+         *     no third one.
+         */
         readonly ReplaceWebhookSecret: {
             readonly webhook_target_id: string;
         };
@@ -18320,6 +18324,8 @@ export interface components {
         readonly Way: "at_once" | "ask_first" | "staff_only";
         readonly WebhookInfo: {
             readonly address: string;
+            /** @description Until then the secret before the last one signs too, and no new one can be made. */
+            readonly both_sign_until?: string | null;
             /** @description Since when it does not say yes. It is tried again and again, for a day. */
             readonly failing_since?: string | null;
             readonly kinds: readonly components["schemas"]["PublicEventKind"][];

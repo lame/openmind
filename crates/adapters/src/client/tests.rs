@@ -162,7 +162,7 @@ fn a_write_that_must_not_be_repeated_is_sent_once() {
         (answer(500, ""), ("maybe", Some(FaultKind::Down))),
         (answer(200, "{}"), ("maybe", Some(FaultKind::ChangedFormat))),
         (
-            Err(NoAnswer::TooLarge),
+            Err(NoAnswer::TooLarge { status: 200 }),
             ("maybe", Some(FaultKind::ChangedFormat)),
         ),
         (answer(429, ""), ("not", Some(FaultKind::RateLimited))),

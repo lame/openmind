@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use openmind_core::site::CalledAddress;
 use openmind_ports::http::{Body, HeaderText, Method, Request, Url};
 use openmind_ports::service::{FaultKind, Resend, Service, ServiceFault, Step, Written};
-use openmind_ports::websites::{SignedCall, Websites};
+use openmind_ports::websites::{SignedCall, Websites, unusable};
 use serde::de::IgnoredAny;
 
 use crate::client::{Outside, Profile, ServiceClient};
@@ -28,18 +28,6 @@ impl CalledWebsites {
     }
 }
 
-/// Nothing was sent.
-fn no_address(step: Step) -> ServiceFault {
-    ServiceFault {
-        service: Service::Webhook,
-        step,
-        kind: FaultKind::Refused,
-        status: None,
-        code: None,
-        retry_after: None,
-    }
-}
-
 impl CalledWebsites {
     /// Only the status counts, because each of them says yes in its own words.
     async fn post(
@@ -50,7 +38,7 @@ impl CalledWebsites {
         again: Resend,
     ) -> Written<()> {
         let Some(url) = Url::parse(at.as_str()) else {
-            return Written::Not(no_address(step));
+            return Written::Not(unusable(step));
         };
         let mut request = Request::new(Method::Post, url)
             .header("user-agent", HeaderText::Plain("openmind".to_owned()));
@@ -77,7 +65,7 @@ impl CalledWebsites {
 #[async_trait(?Send)]
 impl Websites for CalledWebsites {
     async fn start_build(&self, at: &CalledAddress) -> Written<()> {
-        self.post(BUILD, at, ("{}", None), Resend::SameResult).await
+        self.post(BUILD, at, ("{}", None), Resend::Never).await
     }
 
     async fn tell(&self, at: &CalledAddress, news: &SignedCall) -> Written<()> {
@@ -97,6 +85,7 @@ mod tests {
     use std::rc::Rc;
 
     use futures_executor::block_on;
+    use openmind_ports::http::NoAnswer;
     use openmind_testkit::ambient::SetClock;
     use openmind_testkit::http::{Reports, SameByte, ScriptedHttp, answer, answer_with};
 
@@ -130,6 +119,15 @@ mod tests {
             assert_eq!(went, Written::Done(()), "{body}");
             assert_eq!(address, "https://api.example.com/hooks/a1");
         }
+    }
+
+    #[test]
+    fn a_long_page_is_a_yes_too() {
+        let long = |status| Err(NoAnswer::TooLarge { status });
+        assert_eq!(asks(long(200)).0, Written::Done(()));
+        assert!(
+            matches!(asks(long(500)).0, Written::Maybe(fault) if fault.kind == FaultKind::Down)
+        );
     }
 
     #[test]

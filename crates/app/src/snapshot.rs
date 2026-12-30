@@ -218,7 +218,9 @@ impl Teller<'_> {
     fn course(&self, course: &PublicCourse) -> Option<Value> {
         let (service, copy) = self.words.of(&course.service_id)?;
         let (_, location) = self.location(service.delivery);
-        let (first, last) = course.sessions.first().zip(course.sessions.last())?;
+        let mut held = course.sessions.iter().filter(|one| !one.cancelled);
+        let first = held.next()?;
+        let last = held.next_back().unwrap_or(first);
         Some(json!({
             "@context": "https://schema.org",
             "@type": "Course",

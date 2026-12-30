@@ -315,6 +315,15 @@ fn the_build_of_a_website_starts_when_its_pages_would_change() {
 }
 
 #[test]
+fn an_address_that_another_root_key_sealed_is_not_tried_for_ever() {
+    let mut built = Built::new();
+    let spoil = "UPDATE site_rebuilds SET hook_sealed = 'x'";
+    built.office.studio.script(spoil);
+    let failed = Some(BuildState::Failed);
+    assert_eq!(built.by("2027-01-05T14:00:10Z"), (0, failed));
+}
+
+#[test]
 fn a_build_that_failed_is_seen_and_one_that_was_ended_starts_no_more() {
     let mut built = Built::new();
     built.websites.faults.borrow_mut().push(FaultKind::NotFound);

@@ -8,7 +8,6 @@ CREATE TABLE webhook_targets (
   secret_number INTEGER NOT NULL,           -- the secrets are made from the root key and this
   old_secret_until INTEGER,                 -- until then the one before signs too
   sent_seq INTEGER NOT NULL,                -- of events: all up to this one are settled
-  resumed INTEGER NOT NULL,
   created_by TEXT NOT NULL REFERENCES people,
   last_ok_at INTEGER,
   failing_since INTEGER,
