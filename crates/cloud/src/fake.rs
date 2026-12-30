@@ -1,0 +1,127 @@
+//! A made-up platform and companies, for tests of the managed service.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
+
+use async_trait::async_trait;
+use jiff::Timestamp;
+use openmind_core::secret::Secret;
+
+use crate::operation::Release;
+use crate::run::{Health, Host, HostFault, Hosted, Instance};
+
+/// A made-up platform with one company. Its calls can fail one by one.
+#[derive(Default)]
+pub(crate) struct Platform {
+    pub(crate) buckets: RefCell<BTreeSet<String>>,
+    pub(crate) scripts: RefCell<BTreeMap<String, Release>>,
+    pub(crate) secrets: RefCell<BTreeMap<String, String>>,
+    pub(crate) hostnames: RefCell<BTreeMap<String, String>>,
+    /// Releases that do not come up.
+    pub(crate) ill: RefCell<BTreeSet<String>>,
+    pub(crate) is_set_up: Cell<bool>,
+    pub(crate) backups_fail: Cell<bool>,
+    pub(crate) roots_given: Cell<u32>,
+    pub(crate) calls: Cell<u32>,
+    /// This call fails: before it did anything, or after.
+    pub(crate) fails_at: Cell<Option<(u32, bool, HostFault)>>,
+    /// What each backup asked for as its start.
+    pub(crate) backup_sinces: RefCell<Vec<Timestamp>>,
+}
+
+/// How often it was counted before.
+pub(crate) fn counted(count: &Cell<u32>) -> u32 {
+    count.replace(count.get().saturating_add(1))
+}
+
+impl Platform {
+    fn call<T>(&self, work: impl FnOnce() -> T) -> Hosted<T> {
+        let number = counted(&self.calls);
+        match self.fails_at.get() {
+            Some((at, false, fault)) if at == number => Err(fault),
+            Some((at, true, fault)) if at == number => {
+                work();
+                Err(fault)
+            }
+            _ => Ok(work()),
+        }
+    }
+}
+
+#[async_trait(?Send)]
+impl Host for Platform {
+    async fn ensure_bucket(&self, bucket: &str) -> Hosted<()> {
+        self.call(|| {
+            self.buckets.borrow_mut().insert(bucket.to_owned());
+        })
+    }
+
+    async fn put_script(&self, instance: &Instance, release: &Release) -> Hosted<()> {
+        self.call(|| {
+            assert!(self.buckets.borrow().contains(&instance.bucket));
+            let script = instance.script.clone();
+            self.scripts.borrow_mut().insert(script, release.clone());
+        })
+    }
+
+    async fn put_secret(&self, script: &str, name: &str, value: &Secret) -> Hosted<()> {
+        self.call(|| {
+            assert!(self.scripts.borrow().contains_key(script));
+            if name == "ROOT_SECRET" {
+                assert!(!self.is_set_up.get(), "a second key closes the data");
+                counted(&self.roots_given);
+            }
+            let value = value.reveal().to_owned();
+            self.secrets.borrow_mut().insert(name.to_owned(), value);
+        })
+    }
+
+    async fn ensure_hostname(&self, hostname: &str, script: &str) -> Hosted<()> {
+        self.call(|| {
+            let mut hostnames = self.hostnames.borrow_mut();
+            hostnames.insert(hostname.to_owned(), script.to_owned());
+        })
+    }
+
+    async fn probe(&self, instance: &Instance) -> Hosted<Option<Health>> {
+        self.call(|| {
+            let hostnames = self.hostnames.borrow();
+            let scripts = self.scripts.borrow();
+            let release = scripts.get(hostnames.get(&instance.hostname)?)?;
+            let secrets = self.secrets.borrow();
+            Some(Health {
+                release: Some(release.clone()),
+                is_database_ready: !self.ill.borrow().contains(release.as_str()),
+                is_set_up: Some(self.is_set_up.get()),
+                has_root_key: secrets.contains_key("ROOT_SECRET"),
+                has_set_up_code: secrets.contains_key("SETUP_CODE"),
+            })
+        })
+    }
+
+    async fn back_up(&self, _instance: &Instance, since: Timestamp) -> Hosted<bool> {
+        self.call(|| {
+            self.backup_sinces.borrow_mut().push(since);
+            !self.backups_fail.get()
+        })
+    }
+
+    async fn remove_hostname(&self, hostname: &str) -> Hosted<()> {
+        self.call(|| {
+            self.hostnames.borrow_mut().remove(hostname);
+        })
+    }
+
+    async fn remove_script(&self, script: &str) -> Hosted<()> {
+        self.call(|| {
+            assert!(self.hostnames.borrow().is_empty());
+            self.scripts.borrow_mut().remove(script);
+        })
+    }
+
+    async fn remove_bucket(&self, bucket: &str) -> Hosted<()> {
+        self.call(|| {
+            self.buckets.borrow_mut().remove(bucket);
+        })
+    }
+}

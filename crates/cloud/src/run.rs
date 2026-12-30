@@ -3,11 +3,13 @@
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use jiff::SignedDuration;
+use jiff::{SignedDuration, Timestamp};
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Entropy;
+use serde::Serialize;
 
 use crate::operation::{Kind, Operation, Release, State, Step, next};
+use crate::words::words;
 
 /// Between two looks at an instance that is not ready.
 const BETWEEN: SignedDuration = SignedDuration::from_secs(15);
@@ -18,15 +20,26 @@ const LOOKS_FOR_A_BACKUP: u32 = 80;
 const TRIES: u32 = 10;
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_mins(30);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Door {
     /// The front door lets nobody in but an owner who exports the data.
     Closed,
+    /// Staff can look and export, and clients keep all they have.
+    ReadOnly,
     Open,
 }
 
+words! {
+    Door {
+        Closed = "closed",
+        ReadOnly = "read_only",
+        Open = "open",
+    }; read
+}
+
 /// What the control database knows of an instance.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Instance {
     pub script: String,
     pub bucket: String,
@@ -67,8 +80,8 @@ pub trait Host {
     async fn ensure_hostname(&self, hostname: &str, script: &str) -> Hosted<()>;
     /// `None` if it does not answer.
     async fn probe(&self, instance: &Instance) -> Hosted<Option<Health>>;
-    /// Asks for a backup if none is under way. Whether there is a new one by now.
-    async fn back_up(&self, instance: &Instance) -> Hosted<bool>;
+    /// Asks for a backup if none is under way. Whether there is a new one that began after `since`.
+    async fn back_up(&self, instance: &Instance, since: Timestamp) -> Hosted<bool>;
     async fn remove_hostname(&self, hostname: &str) -> Hosted<()>;
     async fn remove_script(&self, script: &str) -> Hosted<()>;
     async fn remove_bucket(&self, bucket: &str) -> Hosted<()>;
@@ -220,7 +233,7 @@ async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation)
             host.put_script(instance, release).await?;
         }
         Step::GiveKeys => return give_keys(tools, instance).await,
-        Step::BackUp => return back_up(host, instance).await,
+        Step::BackUp => return back_up(host, instance, operation.begun_at).await,
         Step::Look => return look(host, instance, wanted(instance, operation)).await,
         Step::LookAgain => return look(host, instance, instance.release.as_ref()).await,
     }
@@ -228,12 +241,12 @@ async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation)
 }
 
 /// One that nobody has set up has no data, and makes no backup.
-async fn back_up(host: &dyn Host, instance: &Instance) -> Hosted<Went> {
+async fn back_up(host: &dyn Host, instance: &Instance, since: Timestamp) -> Hosted<Went> {
     let health = host.probe(instance).await?;
     if health.is_some_and(|health| health.is_set_up == Some(false)) {
         return Ok(Went::Well);
     }
-    Ok(done(host.back_up(instance).await?))
+    Ok(done(host.back_up(instance, since).await?))
 }
 
 fn done(is_done: bool) -> Went {

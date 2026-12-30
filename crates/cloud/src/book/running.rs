@@ -1,0 +1,287 @@
+//! Carrying operations out and saving each step.
+
+use async_trait::async_trait;
+use jiff::Timestamp;
+use openmind_ports::database::{Database, DbFault, Sql, SqlValue};
+
+use super::audit::note;
+use super::instances::hosted_instance;
+use super::rows::{
+    at, door, first, maybe_at, maybe_release, number, operation, read_operation_row, text, time,
+};
+use super::{Book, BookFault, InstanceState, Job, Kept, OperationRow, Refusal};
+use crate::operation::{Kind, Operation, State, Step};
+use crate::run::{Desk, Instance, NotSaved};
+
+pub(crate) struct Saving<'a> {
+    pub operation_id: &'a str,
+    pub revision: i64,
+    pub instance: &'a Instance,
+    pub operation: &'a Operation,
+    pub now: Timestamp,
+}
+
+impl<D: Database> Book<D> {
+    fn save(&self, saving: &Saving<'_>) -> Result<i64, BookFault> {
+        self.database().transact(|tx| write_keep(tx, saving))
+    }
+
+    pub fn wait_until(
+        &self,
+        operation_id: &str,
+        revision: i64,
+        at: Timestamp,
+    ) -> Result<(), BookFault> {
+        self.database().transact(|tx| {
+            let changed = tx.run(
+                "UPDATE operations SET due_at = ?, revision = revision + 1
+                 WHERE operation_id = ? AND state = 'running' AND revision = ?",
+                &[super::rows::at(at), text(operation_id), revision.into()],
+            )?;
+            if changed == 0 {
+                return Err(BookFault::NotThere);
+            }
+            Ok(())
+        })
+    }
+
+    pub fn due(&self, now: Timestamp, at_most: u32) -> Result<Vec<Job>, BookFault> {
+        self.database().look(|tx| {
+            let found = tx.rows(
+                "SELECT o.operation_id AS operation_id, o.instance_id AS instance_id,
+                        i.number AS number, i.account_id AS account_id, i.name AS name,
+                        i.release AS instance_release, i.door AS door,
+                        o.kind AS kind, o.release AS release, o.step AS step, o.state AS state,
+                        o.looks AS looks, o.faults AS faults, o.begun_at AS begun_at,
+                        o.revision AS revision
+                 FROM operations o JOIN instances i ON i.instance_id = o.instance_id
+                 WHERE o.state = 'running' AND o.due_at IS NOT NULL AND o.due_at <= ?
+                 ORDER BY o.due_at ASC, o.rowid ASC LIMIT ?",
+                &[at(now), i64::from(at_most).into()],
+                |row| {
+                    let name = row.text("name")?;
+                    let instance = hosted_instance(
+                        &name,
+                        self.domain(),
+                        maybe_release(row, "instance_release")?,
+                        door(row, "door")?,
+                    );
+                    Ok(Job {
+                        operation_id: row.text("operation_id")?,
+                        instance_id: row.text("instance_id")?,
+                        number: number(row, "number")?,
+                        account_id: row.text("account_id")?,
+                        instance,
+                        operation: operation(row)?,
+                        revision: row.int("revision")?,
+                    })
+                },
+            )?;
+            Ok(found)
+        })
+    }
+
+    pub fn next_due(&self) -> Result<Option<Timestamp>, BookFault> {
+        self.database().look(|tx| {
+            let found = tx.rows(
+                "SELECT min(due_at) AS due_at FROM operations
+                 WHERE state = 'running' AND due_at IS NOT NULL",
+                &[],
+                |row| row.maybe_int("due_at"),
+            )?;
+            let Some(at) = first(found).flatten() else {
+                return Ok(None);
+            };
+            Timestamp::from_millisecond(at)
+                .map(Some)
+                .map_err(|_| DbFault::Corrupt { column: "due_at" }.into())
+        })
+    }
+
+    pub fn try_again(
+        &self,
+        operation_id: &str,
+        asked_by: &str,
+        now: Timestamp,
+    ) -> Result<(), BookFault> {
+        self.database().transact(|tx| {
+            let Some((step, state, begun_at)) = progress(tx, operation_id)? else {
+                return Err(BookFault::NotThere);
+            };
+            if state != State::NeedsPerson {
+                return Err(Refusal::NotWaiting.into());
+            }
+            let begun_at = if step == Step::BackUp { now } else { begun_at };
+            let changed = tx.run(
+                "UPDATE operations SET state = 'running', looks = 0, faults = 0, due_at = ?,
+                   ended_at = NULL, begun_at = ?, revision = revision + 1
+                 WHERE operation_id = ? AND state = 'needs_person'",
+                &[at(now), super::rows::at(begun_at), text(operation_id)],
+            )?;
+            if changed == 0 {
+                return Err(Refusal::NotWaiting.into());
+            }
+            note(tx, asked_by, "operation.try_again", Some(operation_id), now)?;
+            Ok(())
+        })
+    }
+
+    pub fn let_go(
+        &self,
+        operation_id: &str,
+        asked_by: &str,
+        now: Timestamp,
+    ) -> Result<(), BookFault> {
+        self.database().transact(|tx| {
+            let Some((_, state, _)) = progress(tx, operation_id)? else {
+                return Err(BookFault::NotThere);
+            };
+            if state != State::NeedsPerson {
+                return Err(Refusal::NotWaiting.into());
+            }
+            let changed = tx.run(
+                "UPDATE operations SET state = 'failed', due_at = NULL, ended_at = ?,
+                   revision = revision + 1
+                 WHERE operation_id = ? AND state = 'needs_person'",
+                &[at(now), text(operation_id)],
+            )?;
+            if changed == 0 {
+                return Err(Refusal::NotWaiting.into());
+            }
+            note(tx, asked_by, "operation.let_go", Some(operation_id), now)?;
+            Ok(())
+        })
+    }
+
+    /// The newest first.
+    pub fn operations(&self, instance_id: &str) -> Result<Vec<OperationRow>, BookFault> {
+        self.database().look(|tx| {
+            let found = tx.rows(
+                "SELECT o.operation_id AS operation_id, o.instance_id AS instance_id,
+                        o.kind AS kind, o.release AS release, o.step AS step, o.state AS state,
+                        o.looks AS looks, o.faults AS faults, o.asked_by AS asked_by,
+                        o.begun_at AS begun_at, o.due_at AS due_at, o.ended_at AS ended_at
+                 FROM operations o WHERE o.instance_id = ?
+                 ORDER BY o.begun_at DESC, o.rowid DESC",
+                &[text(instance_id)],
+                read_operation_row,
+            )?;
+            Ok(found)
+        })
+    }
+}
+
+fn write_keep(tx: &impl Sql, saving: &Saving<'_>) -> Result<i64, BookFault> {
+    let found = tx.rows(
+        "SELECT instance_id FROM operations
+         WHERE operation_id = ? AND state = 'running' AND revision = ?",
+        &[text(saving.operation_id), saving.revision.into()],
+        |row| row.text("instance_id"),
+    )?;
+    let Some(instance_id) = first(found) else {
+        return Err(BookFault::NotThere);
+    };
+    let operation = saving.operation;
+    let due_at = (operation.state == State::Running).then_some(saving.now);
+    let ended_at = matches!(operation.state, State::Done | State::Failed).then_some(saving.now);
+    let changed = tx.run(
+        "UPDATE operations SET step = ?, state = ?, looks = ?, faults = ?, begun_at = ?,
+           due_at = ?, ended_at = ?, revision = revision + 1
+         WHERE operation_id = ? AND state = 'running' AND revision = ?",
+        &[
+            text(operation.step.as_str()),
+            text(operation.state.as_str()),
+            i64::from(operation.looks).into(),
+            i64::from(operation.faults).into(),
+            super::rows::at(operation.begun_at),
+            maybe_at(due_at),
+            maybe_at(ended_at),
+            text(saving.operation_id),
+            saving.revision.into(),
+        ],
+    )?;
+    if changed == 0 {
+        return Err(BookFault::NotThere);
+    }
+    write_instance(tx, &instance_id, saving.instance, operation)?;
+    Ok(saving.revision.saturating_add(1))
+}
+
+fn write_instance(
+    tx: &impl Sql,
+    instance_id: &str,
+    instance: &Instance,
+    operation: &Operation,
+) -> Result<(), BookFault> {
+    let is_create_done = matches!(operation.kind, Kind::Create) && operation.state == State::Done;
+    let is_delete_done = matches!(operation.kind, Kind::Delete) && operation.state == State::Done;
+    let new_state = if is_create_done {
+        Some(InstanceState::Running)
+    } else if is_delete_done {
+        Some(InstanceState::Deleted)
+    } else {
+        None
+    };
+    let release: SqlValue = instance
+        .release
+        .as_ref()
+        .map_or(SqlValue::Null, |release| text(release.as_str()));
+    let changed = match new_state {
+        Some(state) => tx.run(
+            "UPDATE instances SET release = ?, door = ?, state = ?
+             WHERE instance_id = ?",
+            &[
+                release,
+                text(instance.door.as_str()),
+                text(state.as_str()),
+                text(instance_id),
+            ],
+        )?,
+        None => tx.run(
+            "UPDATE instances SET release = ?, door = ? WHERE instance_id = ?",
+            &[release, text(instance.door.as_str()), text(instance_id)],
+        )?,
+    };
+    if changed == 0 {
+        return Err(BookFault::NotThere);
+    }
+    Ok(())
+}
+
+fn progress(
+    tx: &impl Sql,
+    operation_id: &str,
+) -> Result<Option<(Step, State, Timestamp)>, DbFault> {
+    let found = tx.rows(
+        "SELECT step, state, begun_at FROM operations WHERE operation_id = ?",
+        &[text(operation_id)],
+        |row| {
+            let step_word = row.text("step")?;
+            let step = Step::read(&step_word).ok_or(DbFault::Corrupt { column: "step" })?;
+            let state_word = row.text("state")?;
+            let state = State::read(&state_word).ok_or(DbFault::Corrupt { column: "state" })?;
+            Ok((step, state, time(row, "begun_at")?))
+        },
+    )?;
+    Ok(first(found))
+}
+
+#[async_trait(?Send)]
+impl<D: Database> Desk for Kept<'_, D> {
+    async fn keep(&self, instance: &Instance, operation: &Operation) -> Result<(), NotSaved> {
+        let saving = Saving {
+            operation_id: self.operation_id,
+            revision: self.revision.get(),
+            instance,
+            operation,
+            now: self.clock.now(),
+        };
+        match self.book.save(&saving) {
+            Ok(revision) => {
+                self.revision.set(revision);
+                Ok(())
+            }
+            Err(_) => Err(NotSaved),
+        }
+    }
+}

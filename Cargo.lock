@@ -901,6 +901,10 @@ dependencies = [
  "jiff",
  "openmind-core",
  "openmind-ports",
+ "openmind-store",
+ "openmind-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
