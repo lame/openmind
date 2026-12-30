@@ -16,6 +16,7 @@ use openmind_core::backup::{
     part_name, too_old,
 };
 use openmind_core::id::{Backup, Id};
+use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::backups::{Archive, Copier, TrialRestore};
@@ -53,7 +54,7 @@ impl fmt::Debug for Tools<'_> {
 
 /// Why no backup was made or tried.
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Stuck {
+pub(crate) enum Stuck {
     Db(DbFault),
     Service(ServiceFault),
     /// What came back is not what was sent.
@@ -98,11 +99,11 @@ impl fmt::Display for Stuck {
 }
 
 /// Where all of one backup is kept.
-fn place(id: &Id<Backup>) -> String {
+pub(crate) fn place(id: &Id<Backup>) -> String {
     format!("backups/{id}/")
 }
 
-fn look<T: Default>(
+pub(crate) fn look<T: Default>(
     store: &dyn Store,
     read: impl Fn(&dyn Repos) -> Result<T, DbFault>,
 ) -> Result<T, DbFault> {
@@ -209,7 +210,7 @@ async fn back_up(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     Ok(night.unwrap_or_else(|| after(ask.now, HOUR)))
 }
 
-fn all(tools: Tools<'_>) -> Result<Vec<BackupRow>, DbFault> {
+pub(crate) fn all(tools: Tools<'_>) -> Result<Vec<BackupRow>, DbFault> {
     look(tools.store, |repos| repos.backups().backups())
 }
 
@@ -379,13 +380,13 @@ fn can_try(row: &BackupRow, knows: u32) -> bool {
 }
 
 /// Whether all of it comes back. A fault only means that nobody could tell.
-async fn restores(
+pub(crate) async fn restores(
     tools: Tools<'_>,
-    ask: &Ask<'_>,
+    root: &RootKey,
     manifest: &Manifest,
 ) -> Result<bool, ServiceFault> {
     let seal = Seal {
-        root: &ask.secrets.root,
+        root,
         backup: &manifest.backup_id,
     };
     if !has_manifest(tools.archive, seal, manifest).await? {
@@ -415,7 +416,7 @@ async fn try_one(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
         return Ok(after(ask.now, HOUR));
     };
     let id = &manifest.backup_id;
-    let trial = match restores(tools, ask, &manifest).await {
+    let trial = match restores(tools, &ask.secrets.root, &manifest).await {
         Ok(true) => TrialState::Equal,
         Ok(false) => TrialState::Different,
         Err(fault) => {

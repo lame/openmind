@@ -111,3 +111,23 @@ fn a_backup_being_copied_is_running() {
     assert_eq!(found.backup.newest_good_at, None);
     assert_eq!(found.backup.newest_good_id, None);
 }
+
+#[test]
+fn a_backup_that_fails_after_it_was_asked_for_is_told_from_those_before() {
+    let studio = Studio::set_up();
+    let now = time("2027-01-05T14:00:00Z");
+    let tries = || facts(&studio.store).unwrap().backup.failed_tries;
+    assert_eq!(tries(), 0);
+    failing(&studio, JobName::TryBackup, now);
+    assert_eq!(tries(), 0);
+    failing(&studio, JobName::BackUp, now);
+    assert_eq!(tries(), 1);
+    let begins = studio.store.change(&mut |repos| {
+        repos.jobs().begin(JobName::BackUp, now)?;
+        Ok(Ending::Keep)
+    });
+    begins.unwrap();
+    assert_eq!(tries(), 1);
+    failing(&studio, JobName::BackUp, now);
+    assert_eq!(tries(), 2);
+}

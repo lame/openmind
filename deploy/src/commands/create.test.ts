@@ -54,14 +54,15 @@ function shape(fake: FakeCloudflare): unknown {
   };
 }
 
-function assertUpkeepHidden(fake: FakeCloudflare): void {
-  const upkeep = secretSets(fake, 'UPKEEP_KEY').map((set) => set.value);
-  expect(upkeep.length).toBeGreaterThan(0);
-  for (const key of upkeep) {
-    expect(fake.lines.some((line) => line.includes(key))).toBe(false);
-    expect(everyArg(fake).some((arg) => arg.includes(key))).toBe(false);
+/** A visit that was cut off can leave the object of its key, which opens nothing after an hour. */
+function assertUpkeepHidden(fake: FakeCloudflare, mayStay: number): void {
+  const keys = new Set(fake.askCalls.flatMap((call) => call.key ?? []));
+  expect(keys.size).toBeGreaterThan(0);
+  const seen = fake.wranglerCalls.flatMap((call) => [...call.args, call.stdin ?? '']);
+  for (const key of keys) {
+    expect([...fake.lines, ...seen].filter((text) => text.includes(key))).toEqual([]);
   }
-  expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+  expect(fake.objects().length).toBeLessThanOrEqual(mayStay);
 }
 
 function assertRootShownBeforeSet(fake: FakeCloudflare): void {
@@ -93,8 +94,8 @@ function assertSetupPrinted(fake: FakeCloudflare): void {
   expect(everyArg(fake).some((arg) => arg.includes(setup))).toBe(false);
 }
 
-function assertHygiene(fake: FakeCloudflare): void {
-  assertUpkeepHidden(fake);
+function assertHygiene(fake: FakeCloudflare, mayStay = 0): void {
+  assertUpkeepHidden(fake, mayStay);
   assertRootShownBeforeSet(fake);
   assertSetupPrinted(fake);
 }
@@ -156,7 +157,7 @@ describe('create', () => {
       fake.cutOffAfter(null);
       expect(await run(createArgs(), fake), `again ${cut}`).toBe(0);
       expect(shape(fake), `shape ${cut}`).toEqual(before);
-      assertHygiene(fake);
+      assertHygiene(fake, 1);
     }
   });
 
@@ -187,9 +188,41 @@ describe('create', () => {
     expect(text).toContain('recovery sheet');
     expect(fake.secretNames('openmind')).not.toContain('ROOT_SECRET');
     expect(fake.secretValue('openmind', 'SETUP_CODE')).toBe('long-enough-code-for-tests');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
     expect(fake.deployCount()).toBe(0);
     expect(fake.lines.some((line) => line.includes('Root secret:'))).toBe(false);
+  });
+
+  it('makes no root secret beside the backups of an earlier instance, and takes the old one from a file', async () => {
+    const release = makeRelease({ version: '1.2.3', schema_version: 4 });
+    const fake = fakeFor(release);
+    const item = { backup_id: 'bak_1', made_at: '2026-12-20T08:00:00Z', can: 'not_open' };
+    const list = { status: 200, body: JSON.stringify({ items: [item] }) };
+    fake.setHttp('https://openmind.made-up.workers.dev/api/upkeep/backups', list);
+    expect(await run(createArgs(), fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('holds backups of an earlier Openmind');
+    expect(fake.secretNames('openmind')).toEqual([]);
+
+    fake.setFile('root.txt', 'too short');
+    expect(await run(createArgs(['--root-secret', 'root.txt']), fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('holds no root secret');
+    const old = 'o'.repeat(43);
+    fake.setFile('root.txt', `${old}\n`);
+    expect(await run(createArgs(['--root-secret', 'root.txt']), fake)).toBe(0);
+    expect(fake.secretValue('openmind', 'ROOT_SECRET')).toBe(old);
+    expect(fake.lines.join('\n')).toContain('npx openmind-host restore');
+    expect(fake.lines.join('\n')).not.toContain(old);
+  });
+
+  it('keeps the root secret of an instance that has data', async () => {
+    const release = makeRelease({ version: '1.2.3', schema_version: 4 });
+    const fake = fakeFor(release);
+    const secrets = { ROOT_SECRET: 'r'.repeat(43), SETUP_CODE: 'long-enough-code-for-tests' };
+    fake.addInstance('openmind', { release: '1.2.3', secrets, is_set_up: true });
+    fake.setFile('root.txt', 'o'.repeat(43));
+    expect(await run(createArgs(['--root-secret', 'root.txt']), fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('the one it has was kept');
+    expect(fake.secretValue('openmind', 'ROOT_SECRET')).toBe('r'.repeat(43));
   });
 
   it('says that an instance with another release is left alone and points to upgrade', async () => {
@@ -209,7 +242,7 @@ describe('create', () => {
     expect(fake.current('openmind')?.release).toBe('1.0.0');
     expect(fake.deployCount()).toBe(0);
     expect(fake.lines.join('\n')).toContain('Run npx openmind-host upgrade');
-    expect(fake.lines.join('\n')).toContain('already running here');
+    expect(fake.lines.join('\n')).toContain('already set up and runs release 1.0.0');
     expect(installed.manifest.version).toBe('1.0.0');
   });
 
@@ -263,6 +296,69 @@ describe('create', () => {
     expect(fake.secretNames('openmind')).toEqual([]);
   });
 
+  it('makes no root secret while the database is refused, because nobody knows what is in it', async () => {
+    const fake = fakeFor(makeRelease({ version: '1.2.3', schema_version: 4 }));
+    fake.registerRelease('1.2.3', { schema_version: 4, fail_migration: 'step 4 failed' });
+    fake.addInstance('openmind', { release: '1.2.3', is_set_up: true });
+    expect(await run(createArgs(), fake)).toBe(1);
+    expect(fake.secretNames('openmind')).toEqual([]);
+    expect(fake.lines.join('\n')).toContain('step 4 failed');
+    expect(fake.lines.join('\n')).toContain('go-back');
+  });
+
+  it('installs the same release again when the instance does not answer', async () => {
+    const fake = fakeFor(makeRelease({ version: '1.2.3', schema_version: 4 }));
+    const secrets = { ROOT_SECRET: 'r'.repeat(43), SETUP_CODE: 'long-enough-code-for-tests' };
+    fake.addInstance('openmind', { release: '1.2.3', secrets, is_set_up: true });
+    fake.loseAddress('openmind');
+    expect(await run(createArgs(), fake)).toBe(0);
+    expect(fake.deployCount()).toBe(1);
+    expect(fake.secretValue('openmind', 'ROOT_SECRET')).toBe(secrets.ROOT_SECRET);
+    expect(fake.lines.join('\n')).toContain('installed again');
+  });
+
+  it('repairs with the release that runs and not with the newest', async () => {
+    const running = makeRelease({ version: '1.2.3', schema_version: 4 });
+    const fake = fakeFor(running);
+    const releases = 'https://api.github.com/repos/lame/openmind/releases';
+    const asset = (version: string) => ({
+      name: `openmind-${version}.tar.gz`,
+      browser_download_url: `https://github.com/made-up/${version}`,
+    });
+    for (const [at, version] of [
+      ['latest', '1.9.0'],
+      ['tags/v1.2.3', '1.2.3'],
+    ] as const) {
+      const body = JSON.stringify({ tag_name: `v${version}`, assets: [asset(version)] });
+      fake.setHttp(`${releases}/${at}`, { status: 200, body });
+    }
+    fake.setDownload('https://github.com/made-up/1.2.3', running.archive);
+    const hosted = { address: '', domain: null, bucket: 'openmind-files', previous: null };
+    fake.addInstance('openmind', { release: '1.2.3', hosted });
+    expect(await run(['create', '--trust', 'trust.txt'], fake)).toBe(0);
+    expect(fake.current('openmind')?.release).toBe('1.2.3');
+    expect(fake.current('openmind')?.hosted.address).toBe('https://openmind.made-up.workers.dev');
+  });
+
+  it('forgets the release before when the address changes, because that one has the old address', async () => {
+    const fake = fakeFor(makeRelease({ version: '1.2.3', schema_version: 4 }));
+    fake.addInstance('openmind', {
+      release: '1.2.3',
+      secrets: { ROOT_SECRET: 'r'.repeat(43) },
+      is_set_up: true,
+      hosted: {
+        address: 'https://openmind.made-up.workers.dev',
+        domain: null,
+        bucket: 'openmind-files',
+        previous: { version_id: 'v0', release: '1.2.0' },
+      },
+    });
+    expect(await run(createArgs(['--domain', 'book.example.com']), fake)).toBe(0);
+    expect(fake.current('openmind')?.hosted.previous).toBeNull();
+    expect(fake.current('openmind')?.hosted.address).toBe('book.example.com');
+    expect(fake.lines.join('\n')).toContain('cannot go back');
+  });
+
   it('keeps already set secrets when finishing what an earlier run left, and renews the setup code', async () => {
     const release = makeRelease({ version: '1.2.3', schema_version: 4 });
     const fake = fakeFor(release);
@@ -277,6 +373,6 @@ describe('create', () => {
     expect(fake.secretValue('openmind', 'SETUP_CODE')).not.toBe('old-setup-code-1234');
     expect(fake.lines.some((line) => line.includes(root))).toBe(false);
     expect(fake.deployCount()).toBe(0);
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 });

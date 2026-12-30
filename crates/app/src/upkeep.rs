@@ -19,11 +19,13 @@ pub fn facts(store: &dyn Store) -> Result<Facts, DbFault> {
     let mut is_set_up = false;
     let mut rows = Vec::new();
     let mut is_failing = false;
+    let mut failed_tries = 0;
     store.look(&mut |repos| {
         is_set_up = repos.company().get()?.is_some();
         rows = repos.backups().backups()?;
         let jobs = repos.jobs();
         is_failing = jobs.is_failing(JobName::BackUp)? || jobs.is_failing(JobName::TryBackup)?;
+        failed_tries = jobs.failed_tries(JobName::BackUp)?;
         Ok(())
     })?;
     let newest = rows.iter().find(|row| row.state == BackupState::Checked);
@@ -35,6 +37,7 @@ pub fn facts(store: &dyn Store) -> Result<Facts, DbFault> {
             newest_good_id: newest.map(|row| row.id.clone()),
             is_failing,
             is_running,
+            failed_tries,
         },
     })
 }

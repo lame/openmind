@@ -1,0 +1,192 @@
+import type { DoorCall } from './door.ts';
+import { isFields, isList, parseJson, type Fields, type Json } from './json.ts';
+import { Stopped } from './stopped.ts';
+
+const FOLDER = '/api/upkeep/';
+/** It is tried in an empty database first, and a large one takes minutes. */
+const RESTORE_MS = 900_000;
+
+export type CanRestore = 'restore' | 'not_open' | 'needs_newer_release' | 'not_finished';
+
+/** A backup in the bucket. */
+export interface KeptBackup {
+  readonly backup_id: string;
+  readonly made_at: string;
+  readonly can: CanRestore;
+}
+
+/** How many rows a table had then, and has now. */
+export interface TableThen {
+  readonly table: string;
+  readonly rows_then: number;
+  readonly rows_now: number | null;
+}
+
+export interface RestorePreview {
+  readonly backup: KeptBackup;
+  readonly tables: readonly TableThen[];
+}
+
+/** Messages and questions of one kind that a restore holds. */
+export interface HeldKind {
+  readonly kind: string;
+  readonly count: number;
+}
+
+export type RestoreAnswer =
+  | {
+      readonly outcome: 'restored';
+      readonly memberships_held: number;
+      readonly knows_today: boolean;
+    }
+  | { readonly outcome: 'refused'; readonly why: string };
+
+export type HeldThen = 'send' | 'drop';
+
+/** What the door does about backups that are there already. */
+export interface RestoreDoor {
+  /** Null when the release that runs is from before restores. */
+  backups(): Promise<readonly KeptBackup[] | null>;
+  preview(id: string): Promise<RestorePreview>;
+  restore(id: string, withoutBackup: boolean): Promise<RestoreAnswer>;
+  letGo(then: HeldThen): Promise<void>;
+}
+
+const CAN: readonly CanRestore[] = ['restore', 'not_open', 'needs_newer_release', 'not_finished'];
+
+/** Every part must be as it should be, or nothing of the list counts. */
+function listOf<T>(value: Json | undefined, read: (fields: Fields) => T | null): T[] | null {
+  if (!isList(value)) {
+    return null;
+  }
+  const found = value.map((one) => (isFields(one) ? read(one) : null));
+  const whole = found.filter((one) => one !== null);
+  return whole.length === found.length ? whole : null;
+}
+
+function keptOf(fields: Fields): KeptBackup | null {
+  const { backup_id: id, made_at: madeAt } = fields;
+  const can = CAN.find((one) => one === fields['can']);
+  if (typeof id !== 'string' || typeof madeAt !== 'string' || can === undefined) {
+    return null;
+  }
+  return { backup_id: id, made_at: madeAt, can };
+}
+
+function tableOf(fields: Fields): TableThen | null {
+  const { table, rows_then: then, rows_now: now } = fields;
+  if (typeof table !== 'string' || typeof then !== 'number') {
+    return null;
+  }
+  return { table, rows_then: then, rows_now: typeof now === 'number' ? now : null };
+}
+
+function kindOf(fields: Fields): HeldKind | null {
+  const { kind, count } = fields;
+  return typeof kind === 'string' && typeof count === 'number' ? { kind, count } : null;
+}
+
+/** Null when nothing is held. */
+export function heldOf(value: Json | undefined): readonly HeldKind[] | null {
+  return isFields(value) ? listOf(value['messages'], kindOf) : null;
+}
+
+function previewOf(body: Json): RestorePreview | null {
+  if (!isFields(body) || !isFields(body['backup'])) {
+    return null;
+  }
+  const backup = keptOf(body['backup']);
+  const tables = listOf(body['tables'], tableOf);
+  return backup === null || tables === null ? null : { backup, tables };
+}
+
+function answerOf(body: Json): RestoreAnswer | null {
+  if (!isFields(body)) {
+    return null;
+  }
+  const { outcome, why, memberships_held: held, knows_today: kept } = body;
+  if (outcome === 'refused' && typeof why === 'string') {
+    return { outcome, why };
+  }
+  if (outcome === 'restored' && typeof held === 'number' && typeof kept === 'boolean') {
+    return { outcome, memberships_held: held, knows_today: kept };
+  }
+  return null;
+}
+
+interface Asked {
+  readonly method: 'GET' | 'POST';
+  readonly path: string;
+  readonly silence: string;
+  readonly patience_ms?: number;
+}
+
+function readable<T>(value: T | null): T {
+  if (value === null) {
+    throw new Stopped(
+      'The instance answered in a way this installer does not know. Use the newest installer: npx openmind-host@latest.',
+    );
+  }
+  return value;
+}
+
+export const TOO_OLD =
+  'The release that runs cannot do this yet. Run npx openmind-host upgrade first.';
+
+/** Null when the release that runs does not know this address. */
+async function ifKnown(call: DoorCall, what: Asked): Promise<Json> {
+  const answer = await call.world.ask(`${call.base}${FOLDER}${what.path}`, {
+    method: what.method,
+    key: call.key,
+    ...(what.patience_ms === undefined ? {} : { patience_ms: what.patience_ms }),
+  });
+  if (answer === null) {
+    throw new Stopped(what.silence);
+  }
+  if (answer.status === 404) {
+    return null;
+  }
+  if (answer.status !== 200) {
+    throw new Stopped(
+      `The instance could not do this (it answered with status ${answer.status}). Nothing was changed. Run npx openmind-host doctor to see what is wrong.`,
+    );
+  }
+  return readable(parseJson(answer.body) ?? null);
+}
+
+async function asked(call: DoorCall, what: Asked): Promise<Json> {
+  const body = await ifKnown(call, what);
+  if (body === null) {
+    throw new Stopped(TOO_OLD);
+  }
+  return body;
+}
+
+const NO_ANSWER = 'The instance did not answer. Run npx openmind-host doctor to see what is wrong.';
+
+export function restoreDoor(call: DoorCall): RestoreDoor {
+  return {
+    backups: async () => {
+      const body = await ifKnown(call, { method: 'GET', path: 'backups', silence: NO_ANSWER });
+      return body === null ? null : readable(isFields(body) ? listOf(body['items'], keptOf) : null);
+    },
+    preview: async (id) => {
+      const path = `restore?backup=${encodeURIComponent(id)}`;
+      return readable(previewOf(await asked(call, { method: 'GET', path, silence: NO_ANSWER })));
+    },
+    restore: async (id, withoutBackup) => {
+      const consent = withoutBackup ? 'yes' : 'no';
+      const body = await asked(call, {
+        method: 'POST',
+        path: `restore?backup=${encodeURIComponent(id)}&without_backup=${consent}`,
+        silence:
+          'The instance did not say how the restore ended. It may have gone through. Wait 15 minutes and run npx openmind-host held: if something is held, the backup is in place. Do not start it again before that.',
+        patience_ms: RESTORE_MS,
+      });
+      return readable(answerOf(body));
+    },
+    letGo: async (then) => {
+      await asked(call, { method: 'POST', path: `held?then=${then}`, silence: NO_ANSWER });
+    },
+  };
+}

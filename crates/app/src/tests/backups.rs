@@ -21,10 +21,10 @@ use super::*;
 use crate::backups::{CompareBackup, ListBackups, Tools, fetch, run_due};
 
 /// Really restores, in a database of its own.
-struct Room<'a> {
-    shelf: &'a Shelf,
+pub(super) struct Room<'a> {
+    pub(super) shelf: &'a Shelf,
     /// Then something is lost on the way.
-    forgets: bool,
+    pub(super) forgets: bool,
 }
 
 #[async_trait(?Send)]

@@ -29,21 +29,21 @@ describe('backup', () => {
     expect(fake.lines.join('\n')).toContain('A backup was made at ');
     expect(fake.lines.join('\n')).toContain('lies in the openmind-files bucket');
     expect(backupPosts(fake)).toBe(1);
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('stops with a plain message when the backup fails', async () => {
     const fake = instance('fail');
     expect(await run(['backup'], fake)).toBe(1);
     expect(fake.lines.join('\n')).toContain('The backup failed.');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('says when the instance is not set up', async () => {
     const fake = instance('ok', false);
     expect(await run(['backup'], fake)).toBe(1);
     expect(fake.lines.join('\n')).toContain('not set up yet');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('asks again when a running backup swallows the wish', async () => {
@@ -51,7 +51,7 @@ describe('backup', () => {
     expect(await run(['backup'], fake)).toBe(0);
     expect(backupPosts(fake)).toBe(2);
     expect(fake.lines.join('\n')).toContain('A backup was made at ');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('stops before asking when the database is refused', async () => {
@@ -63,8 +63,26 @@ describe('backup', () => {
       is_set_up: true,
     });
     expect(await run(['backup'], fake)).toBe(1);
-    expect(fake.lines.join('\n')).toContain('The database is not ready');
+    expect(fake.lines.join('\n')).toContain('The database did not open');
     expect(backupPosts(fake)).toBe(0);
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
+  });
+
+  it('is not put off by a backup or a trial that failed before', async () => {
+    const fake = instance('ok');
+    fake.setBackup('openmind', { is_failing: true, failed_tries: 3 });
+    expect(await run(['backup'], fake)).toBe(0);
+    fake.setBackup('openmind', { mode: 'fail', failed_tries: 3 });
+    expect(await run(['backup'], fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('The backup failed.');
+  });
+
+  it('still says what it did when the key cannot be removed', async () => {
+    const fake = instance('ok');
+    fake.breakCommand('r2 object delete', 'Too many requests.');
+    expect(await run(['backup'], fake)).toBe(0);
+    const text = fake.lines.join('\n');
+    expect(text).toContain('A backup was made at ');
+    expect(text).toContain('stops working by itself');
   });
 });

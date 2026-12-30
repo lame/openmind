@@ -293,7 +293,7 @@ pub const ALL: &[Migration] = &[
 /// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
 /// it only when a step takes away or changes something an older release reads, which comes at least
 /// one release after the last code that read it.
-pub const READABLE_FROM: i64 = 56;
+pub const READABLE_FROM: i64 = 68;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (

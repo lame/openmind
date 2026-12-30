@@ -55,6 +55,7 @@ pub mod prices;
 pub mod products;
 mod proposal;
 pub mod reports;
+pub mod restore;
 pub mod run;
 pub mod sales;
 pub mod saved_cards;

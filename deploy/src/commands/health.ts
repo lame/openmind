@@ -1,62 +1,90 @@
-import type { Door, InstanceState } from '../door.ts';
+import { rollback, type WorkerRef } from '../cloudflare.ts';
+import type { Door, InstanceState, Waited } from '../door.ts';
+import { Stopped } from '../stopped.ts';
 import type { World } from '../world.ts';
 
-const POLL_MS = 2_000;
+const HEALTH_WAIT_MS = 300_000;
 
 /** What a healthy instance should say through the door. */
 export interface Wanted {
   readonly release: string;
   readonly steps_known: number | null;
-  readonly fail_on_refused: boolean;
+  /** Each version has its own secrets, so an old one may lack the root secret. */
+  readonly needs_root_key: boolean;
 }
 
 export type HealthResult =
-  | { readonly kind: 'healthy'; readonly state: InstanceState }
-  | { readonly kind: 'refused'; readonly state: InstanceState }
-  | { readonly kind: 'timeout'; readonly state: InstanceState | null };
+  | { readonly kind: 'healthy' }
+  | { readonly kind: 'refused'; readonly fault: string }
+  | { readonly kind: 'no_root_key' }
+  | { readonly kind: 'timeout'; readonly heard: string | null };
 
-function classify(state: InstanceState | null, wanted: Wanted): HealthResult | null {
-  if (state === null) {
-    return null;
-  }
-  if (state.release !== wanted.release) {
-    return null;
-  }
-  if (state.database === 'refused' && wanted.fail_on_refused) {
-    return { kind: 'refused', state };
-  }
-  const stepsMatch = wanted.steps_known === null || state.steps_known === wanted.steps_known;
-  if (state.database === 'ready' && stepsMatch) {
-    return { kind: 'healthy', state };
-  }
-  return null;
+function isHealthy(state: InstanceState, wanted: Wanted): boolean {
+  return (
+    state.database === 'ready' &&
+    (wanted.steps_known === null || state.steps_known === wanted.steps_known) &&
+    (!wanted.needs_root_key || state.has_root_key)
+  );
 }
 
-/** Polls the door until the wanted release is healthy, refused, or the wait runs out. */
-export async function waitHealthy(
-  world: World,
-  door: Door,
-  wanted: Wanted,
-  waitMs: number,
-): Promise<HealthResult> {
-  const deadline = world.now() + waitMs;
-  const most = Math.floor(waitMs / POLL_MS) + 1;
-  let last: InstanceState | null = null;
-  for (let attempt = 0; attempt < most; attempt += 1) {
-    if (attempt > 0 && world.now() >= deadline) {
-      break;
-    }
-    const state = await door.tryState();
-    if (state !== null) {
-      last = state;
-    }
-    const result = classify(state, wanted);
-    if (result !== null) {
-      return result;
-    }
-    if (attempt + 1 < most) {
-      await world.wait(POLL_MS);
-    }
+function resultOf({ state, is_wanted }: Waited, wanted: Wanted): HealthResult {
+  if (state === null || !is_wanted) {
+    return { kind: 'timeout', heard: state === null ? null : (state.release ?? 'no release') };
   }
-  return { kind: 'timeout', state: last };
+  if (state.database === 'refused') {
+    return { kind: 'refused', fault: state.fault ?? 'it gave no reason.' };
+  }
+  if (!isHealthy(state, wanted)) {
+    return state.has_root_key ? { kind: 'timeout', heard: state.release } : { kind: 'no_root_key' };
+  }
+  return { kind: 'healthy' };
+}
+
+/** Waits until the wanted release answers, and says how it is. */
+export async function waitHealthy(door: Door, wanted: Wanted): Promise<HealthResult> {
+  const heard = await door.wait(HEALTH_WAIT_MS, (state) => state.release === wanted.release);
+  return resultOf(heard, wanted);
+}
+
+/** Why a release does not work, in words. */
+export function reasonOf(health: HealthResult, release: string): string {
+  if (health.kind === 'refused') {
+    return `Release ${release} could not open the database: ${health.fault}`;
+  }
+  if (health.kind === 'no_root_key') {
+    return `Release ${release} was installed before the root secret was set, so it cannot open what is sealed.`;
+  }
+  if (health.kind === 'timeout' && health.heard !== null) {
+    return `Release ${release} did not become ready within 5 minutes.`;
+  }
+  return `Release ${release} did not answer within 5 minutes.`;
+}
+
+/** A version to put back, and what it is called. */
+export interface Place {
+  readonly version_id: string;
+  readonly wanted: Wanted;
+}
+
+/** The Wrangler command a person can run themselves to put a version back. */
+export function rollbackCommand(ref: WorkerRef, versionId: string): string {
+  return `CLOUDFLARE_ACCOUNT_ID=${ref.account} npx wrangler rollback ${versionId} --name ${ref.name} --yes`;
+}
+
+/** Puts a version back and says how it is then, or null when Cloudflare did not do it. */
+export async function putBack(
+  world: World,
+  at: { readonly ref: WorkerRef; readonly door: Door },
+  place: Place,
+): Promise<HealthResult | null> {
+  try {
+    await rollback(world, at.ref, place.version_id, `Back to release ${place.wanted.release}`);
+  } catch (error) {
+    if (!(error instanceof Stopped)) {
+      throw error;
+    }
+    world.say(error.message);
+    return null;
+  }
+  return await waitHealthy(at.door, place.wanted);
 }

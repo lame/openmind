@@ -1,19 +1,8 @@
-import { currentWorker, resolveAccount, rollback, type WorkerRef } from '../cloudflare.ts';
-import { withDoor, type Door } from '../door.ts';
-import { Stopped } from '../stopped.ts';
+import { resolveAccount, type WorkerRef } from '../cloudflare.ts';
+import { withDoor, type Door, type InstanceState } from '../door.ts';
 import type { World } from '../world.ts';
-import {
-  addressFor,
-  backupFirst,
-  missingOpenmind,
-  notOpenmind,
-  requireReady,
-  rollbackCommand,
-  workerRef,
-} from './common.ts';
-import { waitHealthy } from './health.ts';
-
-const HEALTH_WAIT_MS = 300_000;
+import { addressFor, backupFirst, openmindAt, stateNow, workerRef } from './common.ts';
+import { putBack, reasonOf, rollbackCommand, type Place } from './health.ts';
 
 /** Options of go-back. */
 export interface GoBackOptions {
@@ -22,144 +11,94 @@ export interface GoBackOptions {
   readonly without_backup: boolean;
 }
 
-interface Running {
-  readonly version_id: string;
-  readonly release: string;
-}
-
-interface RunningKnown extends Running {
-  readonly steps_known: number;
-}
-
 interface GoBackContext {
   readonly world: World;
   readonly ref: WorkerRef;
   readonly door: Door;
-  readonly previous: Running;
-  readonly running: Running;
-  readonly withoutBackup: boolean;
+  readonly previous: { readonly version_id: string; readonly release: string };
+  readonly running: { readonly version_id: string; readonly release: string | null };
 }
 
-interface DoorContext {
-  readonly world: World;
-  readonly ref: WorkerRef;
-  readonly door: Door;
-}
-
-async function rollForward(
-  ctx: DoorContext,
-  running: RunningKnown,
-  failed: string,
-): Promise<number> {
-  try {
-    await rollback(
-      ctx.world,
-      ctx.ref,
-      running.version_id,
-      `Go forward to release ${running.release}`,
+async function goForward(ctx: GoBackContext, place: Place, reason: string): Promise<void> {
+  const { world, ref } = ctx;
+  const { release } = place.wanted;
+  const health = await putBack(world, ctx, place);
+  if (health === null) {
+    world.say(
+      `${reason} Cloudflare did not put release ${release} back. Run this command yourself: ${rollbackCommand(ref, place.version_id)}`,
     );
-  } catch (error) {
-    if (!(error instanceof Stopped)) {
-      throw error;
-    }
-    ctx.world.say(error.message);
+  } else if (health.kind === 'healthy') {
+    world.say(
+      `${reason} The instance cannot go back past this point. Release ${release} is running again.`,
+    );
+  } else {
+    world.say(
+      `${reason} Release ${release} is back, but it does not work: ${reasonOf(health, release)}`,
+    );
+  }
+}
+
+/** A database that did not open has taken nothing new, so there is nothing to save. */
+async function saveFirst(
+  ctx: GoBackContext,
+  before: InstanceState | null,
+  withoutBackup: boolean,
+): Promise<void> {
+  if (before?.database === 'refused') {
     ctx.world.say(
-      `Run this command yourself to put release ${running.release} back: ${rollbackCommand(ctx.ref, running.version_id)}`,
+      `The database did not open with this release: ${before.fault ?? 'it gave no reason.'} So nothing new is in it, and no backup is needed.`,
+    );
+    return;
+  }
+  await backupFirst(ctx.world, ctx.door, before, withoutBackup);
+}
+
+async function goBackInside(ctx: GoBackContext, withoutBackup: boolean): Promise<number> {
+  const { world, previous, running } = ctx;
+  const before = await stateNow(ctx.door);
+  await saveFirst(ctx, before, withoutBackup);
+  const needs_root_key = before?.has_root_key === true;
+  const health = await putBack(world, ctx, {
+    version_id: previous.version_id,
+    wanted: { release: previous.release, steps_known: null, needs_root_key },
+  });
+  if (health === null) {
+    world.say(
+      `Release ${running.release ?? 'that ran before'} still runs. Nothing was changed. If it does not work, install a newer release with npx openmind-host upgrade.`,
     );
     return 1;
   }
-  const health = await waitHealthy(
-    ctx.world,
-    ctx.door,
-    { release: running.release, steps_known: running.steps_known, fail_on_refused: true },
-    HEALTH_WAIT_MS,
-  );
   if (health.kind === 'healthy') {
-    ctx.world.say(
-      `${failed} The instance cannot go back past this point. Release ${running.release} is running again.`,
-    );
-    return 1;
-  }
-  ctx.world.say(
-    `${failed} Cloudflare could not put release ${running.release} back either. Run this command yourself: ${rollbackCommand(ctx.ref, running.version_id)}`,
-  );
-  return 1;
-}
-
-async function goBackInside(ctx: GoBackContext): Promise<number> {
-  const state = await ctx.door.state();
-  requireReady(state);
-  await backupFirst(ctx.world, ctx.door, state, ctx.withoutBackup);
-  const current: RunningKnown = {
-    version_id: ctx.running.version_id,
-    release: ctx.running.release,
-    steps_known: state.steps_known,
-  };
-  await rollback(
-    ctx.world,
-    ctx.ref,
-    ctx.previous.version_id,
-    `Go back to release ${ctx.previous.release}`,
-  );
-  const health = await waitHealthy(
-    ctx.world,
-    ctx.door,
-    { release: ctx.previous.release, steps_known: null, fail_on_refused: true },
-    HEALTH_WAIT_MS,
-  );
-  if (health.kind === 'healthy') {
-    ctx.world.say(`The instance is now running release ${ctx.previous.release}.`);
+    world.say(`The instance is now running release ${previous.release}.`);
     return 0;
   }
-  if (health.kind === 'refused') {
-    const fault = health.state.fault ?? 'the database refused it.';
-    return await rollForward(
-      ctx,
-      current,
-      `Release ${ctx.previous.release} cannot read this database: ${fault}`,
-    );
-  }
-  return await rollForward(
+  const release = before?.release ?? running.release ?? '';
+  await goForward(
     ctx,
-    current,
-    `Release ${ctx.previous.release} did not start within 5 minutes.`,
+    {
+      version_id: running.version_id,
+      wanted: { release, steps_known: before?.steps_known ?? null, needs_root_key },
+    },
+    reasonOf(health, previous.release),
   );
+  return 1;
 }
 
 /** Puts the release before the running one back, and returns if the database refuses it. */
 export async function goBack(world: World, options: GoBackOptions): Promise<number> {
   const account = await resolveAccount(world, options.account);
   const ref = workerRef(options.name, account);
-  const now = await currentWorker(world, ref);
-  if (now.kind === 'none') {
-    throw missingOpenmind(ref.name);
-  }
-  if (now.kind === 'foreign') {
-    throw notOpenmind(ref.name);
-  }
-  const previous = now.hosted.previous;
+  const now = await openmindAt(world, ref);
+  const { previous, bucket } = now.hosted;
   if (previous === null) {
     world.say('This instance has no earlier release to go back to. There is nothing to do.');
     return 1;
   }
-  if (now.release === null) {
-    throw new Stopped(
-      'The running release did not say its version. Run npx openmind-host doctor, then try again.',
-    );
-  }
-  const address = addressFor(now.hosted, undefined);
-  const running: Running = { version_id: now.version_id, release: now.release };
+  const place = { ...ref, address: addressFor(now.hosted), bucket };
   return await withDoor(
     world,
-    { name: ref.name, account: ref.account, address },
+    place,
     async (door) =>
-      await goBackInside({
-        world,
-        ref,
-        door,
-        previous,
-        running,
-        withoutBackup: options.without_backup,
-      }),
+      await goBackInside({ world, ref, door, previous, running: now }, options.without_backup),
   );
 }

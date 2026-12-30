@@ -24,12 +24,16 @@ use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::returned;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
+use openmind_app::restore::{RestoreFault, restore};
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_app::sites::serves;
 use openmind_app::texts::accounts::ANSWERS;
 use openmind_app::variables;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::upkeep::RestoreAnswer;
+use openmind_core::id::{Backup, Id};
+use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
@@ -42,6 +46,8 @@ use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
+use worker::js_sys::{self, Function, Reflect};
+use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::{
     Delay, DurableObject, Env, Method, Request, Response, Result, State, WebSocket,
     WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
@@ -60,6 +66,8 @@ const TRY_AGAIN: Duration = Duration::from_secs(60);
 const BETWEEN: Duration = Duration::from_secs(1);
 /// Between two steps of an import, for everyone who waits meanwhile.
 const BREATH: Duration = Duration::from_millis(10);
+/// Before an object ends that has an answer on its way.
+const TO_ANSWER_MS: u32 = 200;
 const LONGEST_BREATH: Duration = Duration::from_millis(500);
 /// How long an import goes on without starting anew.
 const IMPORTS_FOR: SignedDuration = SignedDuration::from_secs(60);
@@ -120,7 +128,7 @@ impl DurableObject for CompanyStore {
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
-        if crate::upkeep::is_path(&request.path()) {
+        if request.path().starts_with(crate::upkeep::FOLDER) {
             return crate::upkeep::answer(self, request).await;
         }
         let store = match &self.store {
@@ -462,6 +470,49 @@ impl CompanyStore {
         }
     }
 
+    pub(crate) fn archive(&self) -> &BucketArchive {
+        &self.archive
+    }
+
+    /// Puts a backup in the place of what is here, also of a database that was refused.
+    pub(crate) async fn restore(
+        &self,
+        (root, id): (&RootKey, &Id<Backup>),
+        needs_fresh: bool,
+    ) -> std::result::Result<RestoreAnswer, RestoreFault> {
+        let store = SqlStore(DurableDatabase::of(&self.state));
+        let tools = Tools {
+            store: &store,
+            copier: &store,
+            archive: &self.archive,
+            trial: &self.trial,
+        };
+        let answer = restore((tools, &store), (root, &WorkerClock), id, needs_fresh).await?;
+        if matches!(answer, RestoreAnswer::Restored { .. }) {
+            self.start_anew().await;
+        }
+        Ok(answer)
+    }
+
+    /// Everything here still knows the data from before. So this object ends once its answer is on
+    /// its way, and the next request finds a new one.
+    async fn start_anew(&self) {
+        // Ending it too early could lose what is not yet stored for good.
+        if let Err(fault) = self.state.storage().sync().await {
+            worker::console_error!("after a restore: {fault}");
+        }
+        if let Err(fault) = self.wake_soon().await {
+            worker::console_error!("after a restore: {fault}");
+        }
+        if let Err(fault) = end_after(self.state.as_raw(), TO_ANSWER_MS) {
+            worker::console_error!("after a restore: {fault:?}");
+        }
+    }
+
+    pub(crate) async fn wake_soon(&self) -> Result<()> {
+        self.wake_in(BETWEEN).await.map(drop)
+    }
+
     async fn wake_at(&self, next: std::result::Result<Timestamp, DbFault>) -> Result<Response> {
         let wait = next.map(|next| next.duration_since(WorkerClock.now()));
         // A time that is already here makes a negative wait, so it is now.
@@ -473,6 +524,16 @@ impl CompanyStore {
         self.state.storage().set_alarm(wait).await?;
         Response::empty()
     }
+}
+
+/// The timer calls `abort` itself, with none of our code in between: it stops whatever runs where it
+/// stands, and all that this code still has to do for others would stand with it.
+fn end_after(state: &JsValue, wait_ms: u32) -> std::result::Result<(), JsValue> {
+    let abort: Function = Reflect::get(state, &"abort".into())?.dyn_into()?;
+    let global = js_sys::global();
+    let timer: Function = Reflect::get(&global, &"setTimeout".into())?.dyn_into()?;
+    timer.call2(&global, &abort.bind0(state).into(), &wait_ms.into())?;
+    Ok(())
 }
 
 /// Takes many short steps of an import, and lets others in between them. After a while it starts

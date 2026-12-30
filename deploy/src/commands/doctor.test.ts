@@ -63,7 +63,7 @@ describe('doctor', () => {
     expect(text).toContain('less than 36 hours ago');
     expect(text).toContain('newest release, 1.2.0');
     expect(fake.deployCount()).toBe(0);
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('marks an old backup wrong and gives exit code 1', async () => {
@@ -79,7 +79,7 @@ describe('doctor', () => {
     const fake = healthy(BASE);
     fake.setBackup('openmind', { is_failing: true });
     expect(await run(DOCTOR, fake)).toBe(1);
-    expect(fake.lines.join('\n')).toContain('wrong: The last backup failed.');
+    expect(fake.lines.join('\n')).toContain('wrong: The last backup, or the trial of one, failed.');
   });
 
   it('marks a refused database wrong and shows its fault', async () => {
@@ -101,7 +101,7 @@ describe('doctor', () => {
     expect(await run(DOCTOR, fake)).toBe(1);
     const text = fake.lines.join('\n');
     expect(text).toContain('wrong: The database was refused: step 4 failed: a made-up fault');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('looks at a missing address to send from without failing', async () => {

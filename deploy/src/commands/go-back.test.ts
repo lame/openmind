@@ -53,7 +53,7 @@ describe('go-back', () => {
     expect(fake.current('openmind')?.version_id).toBe(oldId);
     expect(fake.current('openmind')?.hosted.previous).toBeNull();
     expect(fake.lines.join('\n')).toContain('The instance is now running release 1.2.0.');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('rolls forward and says it cannot go back past this point when the database is refused', async () => {
@@ -63,10 +63,10 @@ describe('go-back', () => {
     expect(fake.current('openmind')?.version_id).toBe(newId);
     expect(rollbackEvents(fake)).toHaveLength(2);
     const text = fake.lines.join('\n');
-    expect(text).toContain('cannot read this database');
+    expect(text).toContain('could not open the database');
     expect(text).toContain('cannot go back past this point');
     expect(text).toContain('Release 1.3.0 is running again.');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('says so and does nothing when there is no previous release', async () => {
@@ -94,7 +94,7 @@ describe('go-back', () => {
     expect(fake.current('openmind')?.version_id).toBe(newId);
     expect(rollbackEvents(fake)).toHaveLength(before);
     expect(fake.lines.join('\n')).toContain('The backup failed.');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('goes on without a backup when asked on go-back too', async () => {
@@ -106,5 +106,41 @@ describe('go-back', () => {
     expect(await run(['go-back', '--without-backup'], fake)).toBe(0);
     expect(fake.current('openmind')?.release).toBe('1.2.0');
     expect(fake.lines.join('\n')).toContain('No backup will be made before this change.');
+  });
+
+  it('leaves an instance that can still be looked after, and upgraded again', async () => {
+    const { fake } = await upgraded(1);
+    expect(await run(GO_BACK, fake)).toBe(0);
+    expect(await run(['backup'], fake)).toBe(0);
+    expect(await run(UPGRADE, fake)).toBe(0);
+    expect(fake.current('openmind')?.release).toBe('1.3.0');
+    expect(await run(GO_BACK, fake)).toBe(0);
+    expect(fake.current('openmind')?.release).toBe('1.2.0');
+  });
+
+  it('goes back without a backup when the database does not open', async () => {
+    const { fake } = await upgraded(1);
+    fake.registerRelease('1.3.0', { schema_version: 2, fail_migration: 'step 2 failed' });
+    expect(await run(GO_BACK, fake)).toBe(0);
+    expect(fake.current('openmind')?.release).toBe('1.2.0');
+    expect(fake.lines.join('\n')).toContain('no backup is needed');
+  });
+
+  it('asks before it goes back from a release that does not answer', async () => {
+    const { fake, newId } = await upgraded(1);
+    fake.silenceRelease('1.3.0');
+    expect(await run(GO_BACK, fake)).toBe(1);
+    expect(fake.current('openmind')?.version_id).toBe(newId);
+    expect(fake.lines.join('\n')).toContain('--without-backup');
+    expect(await run([...GO_BACK, '--without-backup'], fake)).toBe(0);
+    expect(fake.current('openmind')?.release).toBe('1.2.0');
+  });
+
+  it('says that nothing changed when Cloudflare does not put the version back', async () => {
+    const { fake, newId } = await upgraded(1);
+    fake.breakCommand('rollback', 'The version was deleted.');
+    expect(await run(GO_BACK, fake)).toBe(1);
+    expect(fake.current('openmind')?.version_id).toBe(newId);
+    expect(fake.lines.join('\n')).toContain('Release 1.3.0 still runs');
   });
 });

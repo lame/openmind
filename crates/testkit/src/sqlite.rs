@@ -5,7 +5,8 @@ use rusqlite::types::{Assign, Null, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Page, Row, Sql, SqlValue, Table, check_values, is_safe,
+    ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table, check_values,
+    is_safe,
 };
 
 /// The platform takes no longer text or row.
@@ -45,6 +46,10 @@ impl Sqlite {
         keep: Keep,
     ) -> Result<T, E> {
         let connection = &self.0.0;
+        // As on the platform, one inside another undoes only its own part.
+        if !connection.is_autocommit() {
+            return self.0.part(work, keep);
+        }
         let open = connection
             .unchecked_transaction()
             .map_err(|error| fault(&error))?;
@@ -54,6 +59,22 @@ impl Sqlite {
             open.commit().map_err(|error| fault(&error))?;
         }
         Ok(answer)
+    }
+}
+
+impl Statements {
+    fn part<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self) -> Result<T, E>,
+        keep: Keep,
+    ) -> Result<T, E> {
+        self.script("SAVEPOINT part")?;
+        let answer = work(self);
+        if answer.is_err() || matches!(keep, Keep::Nothing) {
+            self.script("ROLLBACK TO part")?;
+        }
+        self.script("RELEASE part")?;
+        answer
     }
 }
 
@@ -149,6 +170,11 @@ impl Sql for Statements {
         let count = self.0.query_row(&table.count(), [], |row| row.get("n"));
         let count: i64 = count.map_err(|error| fault(&error))?;
         u64::try_from(count).map_err(|_| DbFault::Corrupt { column: "n" })
+    }
+
+    fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {
+        let dropped = self.0.execute(&what.sql(), []);
+        dropped.map(drop).map_err(|error| fault(&error))
     }
 
     fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E> {

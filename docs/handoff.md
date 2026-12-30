@@ -38,7 +38,7 @@ State of the work on 2026-12-26, for picking it up without earlier context.
 | Monthly money report and accountant's files | Finished and reviewed | Open the pull request |
 | Emails that send themselves | Finished and reviewed | Next batch |
 | Amazon SES as a second email service | Written, review found faults | Fix them, above all that emails due during an outage are lost |
-| Hosting, installer and upgrades | Branch `claude/project-thread-dpbssw`. The installer is a first version and must not be used yet | Fix going back, repairing and backups, then the guide for self-hosters |
+| Hosting, installer and upgrades | The installer goes back, repairs, backs up and restores. There is a guide for self-hosters, and the rules of the managed service. None of it has run on a real account | Workers of the managed service, the button, moving between hosts |
 | Client notes, joining duplicate clients, reading straight from Mindbody | Written, review found 13 faults, none fixed | Fix them, then a later batch |
 | Try-out studio, builds of static websites, news for a website's own server | The first two are done, the last is half done | Finish the news, then the site checker |
 | Flags decided on a website's own server | Built | Join with the server keys from 69, then review |

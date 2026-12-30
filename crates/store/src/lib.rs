@@ -4,4 +4,5 @@
 pub mod backup;
 mod columns;
 pub mod migrations;
+mod replace;
 pub mod repos;

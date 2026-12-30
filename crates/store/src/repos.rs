@@ -110,6 +110,7 @@ mod gift_cards;
 mod homes;
 mod imports;
 mod jobs;
+pub(crate) use jobs::STANDS_STILL;
 mod levels;
 mod linked;
 mod links;

@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request as httpRequest, type IncomingMessage } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -41,28 +43,43 @@ async function send(address: string, init: SendInit): Promise<Response | null> {
   }
 }
 
-async function askRequest(address: string, request: AskRequest): Promise<AskAnswer | null> {
-  if (request.key !== undefined && !allowedFor(address)) {
-    return null;
-  }
-  const headers: Record<string, string> = {};
-  if (request.key !== undefined) {
-    headers['Authorization'] = `Bearer ${request.key}`;
-  }
-  const response = await send(address, {
-    method: request.method,
-    redirect: 'manual',
-    headers,
-    signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+function readAnswer(answer: IncomingMessage, done: (answer: AskAnswer | null) => void): void {
+  const chunks: Buffer[] = [];
+  answer.on('data', (chunk: Buffer) => {
+    chunks.push(chunk);
   });
-  if (response === null) {
+  answer.on('error', () => {
+    done(null);
+  });
+  answer.on('end', () => {
+    done({ status: answer.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') });
+  });
+}
+
+/** Not with fetch, which gives up after five minutes without an answer, whatever it is told. */
+async function askRequest(address: string, request: AskRequest): Promise<AskAnswer | null> {
+  if (!allowedFor(address)) {
     return null;
   }
-  try {
-    return { status: response.status, body: await response.text() };
-  } catch {
-    return null;
-  }
+  const url = new URL(address);
+  const begin = url.protocol === 'https:' ? httpsRequest : httpRequest;
+  return await new Promise((done) => {
+    const asked = begin(
+      url,
+      {
+        method: request.method,
+        headers: request.key === undefined ? {} : { Authorization: `Bearer ${request.key}` },
+        signal: AbortSignal.timeout(request.patience_ms ?? ASK_TIMEOUT_MS),
+      },
+      (answer) => {
+        readAnswer(answer, done);
+      },
+    );
+    asked.on('error', () => {
+      done(null);
+    });
+    asked.end();
+  });
 }
 
 async function downloadFile(address: string): Promise<Uint8Array | null> {

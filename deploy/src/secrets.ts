@@ -15,6 +15,11 @@ export function makeRootSecret(world: World): string {
   return base64url(world.random(32));
 }
 
+/** Whether this can be a root secret at all. */
+export function isRootSecret(text: string): boolean {
+  return /^[\w-]{43}$/u.test(text);
+}
+
 function rawCode(world: World, count: number): string {
   const chars: string[] = [];
   let attempts = 0;

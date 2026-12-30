@@ -39,7 +39,18 @@ Phones update late, and a self-hosted instance may be updated late too. So both 
 
 ## The upkeep door
 
-For the installer, outside the studio's API: `GET /api/upkeep/state` says how the instance is (its release, whether its database is ready, what it was given, and the newest good backup), and `POST /api/upkeep/backup` asks for a backup before an upgrade and answers with when it was asked for. Both need `Authorization: Bearer <UPKEEP_KEY>`, a secret of at least 43 characters set at Cloudflare beside `ROOT_SECRET`; `RELEASE` says which release runs. Without the key, with a short or wrong one, or with none, the answer is the same `not_found` as for any address that is not there, and other methods on those addresses are not found too. They are not actions and not in the API description.
+For the installer, outside the studio's API and not in its description:
+
+| Address | What it does |
+|---|---|
+| `GET /api/upkeep/state` | How the instance is: its release, whether its database is ready, what it was given, the newest good backup, and what a restore holds |
+| `POST /api/upkeep/backup` | Asks for a backup, and answers with when it was asked for |
+| `GET /api/upkeep/backups` | The backups in the bucket, whatever the database says |
+| `GET /api/upkeep/restore?backup=` | What one would bring back, beside what is there now |
+| `POST /api/upkeep/restore?backup=&without_backup=` | Puts it in the place of the data ([section 9](09-hosting.md)) |
+| `POST /api/upkeep/held?then=send\|drop` | Lets go what a restore holds |
+
+All need `Authorization: Bearer <key>`, a key of 32 random bytes in base64url that the installer makes for each visit. It puts an object named `upkeep/door/` and the SHA-256 of the key in the instance's bucket and removes it at the end, so that two visits do not disturb each other. An object older than an hour opens nothing. So only who may write to that bucket at Cloudflare gets in. The key is no secret of the Worker, because Cloudflare keeps secrets with each version of a Worker, and takes no new one after an older version was put back: that is just when the installer needs the door. Without the object, with a wrong key or without one, the answer is the same `not_found` as for any address that is not there. `RELEASE`, a plain variable, says which release runs.
 
 ## Routes
 

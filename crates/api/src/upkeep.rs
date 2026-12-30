@@ -1,17 +1,24 @@
 //! The upkeep door: what the installer asks of an instance, also when its last upgrade failed.
 
+use jiff::{SignedDuration, Timestamp};
+use openmind_app::restore::{self, RestoreFault, kept};
 use openmind_app::sign_in::SHORTEST_SET_UP_CODE;
 use openmind_app::upkeep;
 use openmind_app::variables::live_values;
 use openmind_contract::problem::ProblemCode;
-use openmind_contract::upkeep::{BackupAsked, DatabaseState, InstanceState, Keys};
-use openmind_core::keys::{RootKey, same, token_hash};
+use openmind_contract::upkeep::{
+    BackupAsked, DatabaseState, HeldBack, HeldKind, InstanceState, KeptBackups, Keys,
+};
+use openmind_core::id::{Backup, Id};
+use openmind_core::keys::{RootKey, token_hash};
+use openmind_core::sign_in::after;
 use openmind_core::variable::{Values, Variable};
 use openmind_platform::ambient::WorkerClock;
 use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::Copier;
+use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, Replacer};
 use openmind_ports::database::DbFault;
+use openmind_ports::repos::Store;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use worker::{Env, Method, Request, Response, Result};
@@ -20,45 +27,50 @@ use crate::company_store::CompanyStore;
 use crate::routes;
 use crate::settings;
 
-/// The two addresses of the door, for the installer only.
-pub(crate) const STATE: &str = "/api/upkeep/state";
-pub(crate) const BACKUP: &str = "/api/upkeep/backup";
+/// All addresses of the door, for the installer only.
+pub(crate) const FOLDER: &str = "/api/upkeep/";
+/// Where the installer leaves an object named by the hash of its key, one for each visit: in the bucket, which only the owner of the account
+/// can write to from outside. It is no secret of the Worker, because Cloudflare takes no new secret
+/// after an older version was put back.
+const DOOR: &str = "upkeep/door/";
+/// Counted from when the bucket got it. An upgrade with its backup takes less.
+const OPEN_FOR: SignedDuration = SignedDuration::from_hours(1);
 /// A key of 32 random bytes in base64url.
-const SHORTEST_KEY: usize = 43;
-
-pub(crate) fn is_path(path: &str) -> bool {
-    path == STATE || path == BACKUP
-}
+const KEY_LENGTH: usize = 43;
 
 pub(crate) async fn answer(company: &CompanyStore, request: Request) -> Result<Response> {
-    if !allowed(&company.env, &request)? {
+    if !allowed(&company.env, &request).await? {
         return routes::problem(ProblemCode::NotFound);
     }
     let path = request.path();
-    let method = request.method();
-    if path == STATE && method == Method::Get {
-        return state(company);
+    let what = path.strip_prefix(FOLDER).unwrap_or_default();
+    match (request.method(), what) {
+        (Method::Get, "state") => state(company),
+        (Method::Post, "backup") => backup(company).await,
+        (Method::Get, "backups") => backups(company).await,
+        (Method::Get, "restore") => preview(company, &request).await,
+        (Method::Post, "restore") => restore(company, &request).await,
+        (Method::Post, "held") => held(company, &request).await,
+        _ => routes::problem(ProblemCode::NotFound),
     }
-    if path == BACKUP && method == Method::Post {
-        return backup(company).await;
-    }
-    routes::problem(ProblemCode::NotFound)
 }
 
-fn allowed(env: &Env, request: &Request) -> Result<bool> {
-    let Some(expected) = settings::said(env, "UPKEEP_KEY").filter(|key| key.len() >= SHORTEST_KEY)
-    else {
+async fn allowed(env: &Env, request: &Request) -> Result<bool> {
+    let sent = request.headers().get("Authorization")?;
+    let sent = sent
+        .as_deref()
+        .and_then(|sent| sent.strip_prefix("Bearer "));
+    let Some(sent) = sent.filter(|sent| sent.len() == KEY_LENGTH) else {
         return Ok(false);
     };
-    let Some(sent) = request.headers().get("Authorization")? else {
+    let Some(bucket) = settings::archive(env).bucket else {
         return Ok(false);
     };
-    let Some(sent) = sent.strip_prefix("Bearer ") else {
+    let Some(door) = bucket.head(DOOR.to_owned() + &token_hash(sent)).await? else {
         return Ok(false);
     };
-    let expected = token_hash(&expected);
-    let sent = token_hash(sent);
-    Ok(same(expected.as_bytes(), sent.as_bytes()))
+    let put_at = Timestamp::from_millisecond(door.uploaded().as_millis().cast_signed());
+    Ok(put_at.is_ok_and(|at| WorkerClock.now() < after(at, OPEN_FOR)))
 }
 
 fn trouble(fault: &DbFault) -> Result<Response> {
@@ -69,8 +81,7 @@ fn trouble(fault: &DbFault) -> Result<Response> {
 fn state(company: &CompanyStore) -> Result<Response> {
     let env = &company.env;
     let root = settings::root(env);
-    let known = u32::try_from(migrations::ALL.len()).unwrap_or(u32::MAX);
-    let (database, fault, steps_here, is_set_up, backup) = match &company.store {
+    let (database, fault, steps_here, is_set_up, backup, held) = match &company.store {
         Ok(store) => {
             let steps_here = match store.schema_version() {
                 Ok(version) => version,
@@ -80,19 +91,25 @@ fn state(company: &CompanyStore) -> Result<Response> {
                 Ok(facts) => facts,
                 Err(fault) => return trouble(&fault),
             };
+            let held = match store.held() {
+                Ok(held) => held,
+                Err(fault) => return trouble(&fault),
+            };
             (
                 DatabaseState::Ready,
                 None,
                 Some(steps_here),
-                facts.is_set_up,
+                Some(facts.is_set_up),
                 Some(facts.backup),
+                shown(held),
             )
         }
         Err(fault) => (
             DatabaseState::Refused,
             Some(fault.to_string()),
             None,
-            false,
+            None,
+            None,
             None,
         ),
     };
@@ -103,7 +120,7 @@ fn state(company: &CompanyStore) -> Result<Response> {
         database,
         fault,
         steps_here,
-        steps_known: known,
+        steps_known: steps_known(),
         is_set_up,
         keys: Keys {
             has_root_key: root.is_some(),
@@ -113,6 +130,7 @@ fn state(company: &CompanyStore) -> Result<Response> {
         has_bucket: settings::archive(env).bucket.is_some(),
         sends_email: values.get(Variable::EmailFrom).is_some(),
         backup,
+        held,
     };
     routes::json(200, serde_json::to_string(&state)?)
 }
@@ -155,4 +173,96 @@ async fn backup(company: &CompanyStore) -> Result<Response> {
     drop(company.wake_for_next(store, &with).await?);
     let asked = BackupAsked { asked_at: now };
     routes::json(202, serde_json::to_string(&asked)?)
+}
+
+/// `None` if nothing waits for a person.
+fn shown(held: Held) -> Option<HeldBack> {
+    if held.messages.is_empty() && !held.jobs_stand_still {
+        return None;
+    }
+    let messages = held.messages.into_iter();
+    let messages = messages.map(|(kind, count)| HeldKind { kind, count });
+    Some(HeldBack {
+        messages: messages.collect(),
+    })
+}
+
+fn stuck(fault: &RestoreFault) -> Result<Response> {
+    worker::console_error!("restore: {fault}");
+    routes::problem(ProblemCode::Unavailable)
+}
+
+/// What the address says of this.
+fn said(request: &Request, name: &str) -> Result<Option<String>> {
+    let url = request.url()?;
+    let mut pairs = url.query_pairs();
+    let found = pairs.find(|(key, _)| key == name);
+    Ok(found.map(|(_, value)| value.into_owned()))
+}
+
+fn backup_of(request: &Request) -> Result<Option<Id<Backup>>> {
+    Ok(said(request, "backup")?.and_then(|id| id.parse().ok()))
+}
+
+fn steps_known() -> u32 {
+    u32::try_from(migrations::ALL.len()).unwrap_or(u32::MAX)
+}
+
+async fn backups(company: &CompanyStore) -> Result<Response> {
+    let root = settings::root(&company.env);
+    match kept(company.archive(), root.as_ref(), steps_known()).await {
+        Ok(items) => routes::json(200, serde_json::to_string(&KeptBackups { items })?),
+        Err(fault) => stuck(&fault.into()),
+    }
+}
+
+async fn preview(company: &CompanyStore, request: &Request) -> Result<Response> {
+    let Some(root) = settings::root(&company.env) else {
+        return routes::problem(ProblemCode::NotSetUp);
+    };
+    let Some(id) = backup_of(request)? else {
+        return routes::problem(ProblemCode::NotFound);
+    };
+    let archive: &dyn Archive = company.archive();
+    let store: Option<&dyn Store> = match &company.store {
+        Ok(store) => Some(store),
+        Err(_) => None,
+    };
+    match restore::preview((archive, store), &root, &id, steps_known()).await {
+        Ok(preview) => routes::json(200, serde_json::to_string(&preview)?),
+        Err(fault) => stuck(&fault),
+    }
+}
+
+/// Also when the database was refused, because then an old backup may be the only way on.
+async fn restore(company: &CompanyStore, request: &Request) -> Result<Response> {
+    let Some(root) = settings::root(&company.env) else {
+        return routes::problem(ProblemCode::NotSetUp);
+    };
+    let Some(id) = backup_of(request)? else {
+        return routes::problem(ProblemCode::NotFound);
+    };
+    let needs_fresh = said(request, "without_backup")?.as_deref() != Some("yes");
+    let answer = company.restore((&root, &id), needs_fresh).await;
+    match answer {
+        Ok(answer) => routes::json(200, serde_json::to_string(&answer)?),
+        Err(fault) => stuck(&fault),
+    }
+}
+
+/// A person has seen what was held, and says what becomes of it.
+async fn held(company: &CompanyStore, request: &Request) -> Result<Response> {
+    let Ok(store) = &company.store else {
+        return routes::problem(ProblemCode::Unavailable);
+    };
+    let goes = match said(request, "then")?.as_deref() {
+        Some("send") => HeldGoes::Out,
+        Some("drop") => HeldGoes::Away,
+        _ => return routes::problem(ProblemCode::NotFound),
+    };
+    if let Err(fault) = store.let_go(goes, WorkerClock.now()) {
+        return trouble(&fault);
+    }
+    company.wake_soon().await?;
+    routes::json(200, "{}".to_owned())
 }

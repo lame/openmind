@@ -129,6 +129,8 @@ pub trait JobRepo {
     fn begin(&self, job: JobName, next: Timestamp) -> Result<(), DbFault>;
     /// Whether the last try failed. One that runs now has not, unless the one before it did.
     fn is_failing(&self, job: JobName) -> Result<bool, DbFault>;
+    /// How many tries in a row failed. One that runs now does not count yet.
+    fn failed_tries(&self, job: JobName) -> Result<u32, DbFault>;
     fn went_well(&self, job: JobName, now: Timestamp, next: Timestamp) -> Result<(), DbFault>;
     /// Not later than this.
     fn wake(&self, job: JobName, at: Timestamp) -> Result<(), DbFault>;

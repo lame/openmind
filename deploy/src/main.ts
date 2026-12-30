@@ -4,14 +4,15 @@ import { backup, type BackupOptions } from './commands/backup.ts';
 import { create, type CreateOptions } from './commands/create.ts';
 import { doctor, type DoctorOptions } from './commands/doctor.ts';
 import { goBack, type GoBackOptions } from './commands/go-back.ts';
+import { held, restore, type HeldOptions, type RestoreOptions } from './commands/restore.ts';
 import { upgrade, type UpgradeOptions } from './commands/upgrade.ts';
 import { realWorld } from './real.ts';
 import { Stopped } from './stopped.ts';
 import type { World } from './world.ts';
 
-type CommandName = 'create' | 'doctor' | 'upgrade' | 'go-back' | 'backup';
+const COMMANDS = ['create', 'doctor', 'upgrade', 'go-back', 'backup', 'restore', 'held'] as const;
+type CommandName = (typeof COMMANDS)[number];
 
-const VALUE_FLAGS: readonly string[] = ['--name', '--account', '--domain', '--release', '--trust'];
 const DEFAULT_NAME = 'openmind';
 const LONGEST_NAME = 40;
 const NAME = /^[a-z0-9-]+$/u;
@@ -23,25 +24,25 @@ interface Raw {
   domain: string | undefined;
   release: string | undefined;
   trust: string[];
+  root_secret: string | undefined;
+  backup: string | undefined;
+  then: string | undefined;
   without_backup: boolean;
+  yes: boolean;
   help: boolean;
   positionals: string[];
   error: string | null;
 }
 
-interface AllowedFlags {
-  readonly domain: boolean;
-  readonly release: boolean;
-  readonly trust: boolean;
-  readonly without_backup: boolean;
-}
-
-const ALLOWED: Readonly<Record<CommandName, AllowedFlags>> = {
-  create: { domain: true, release: true, trust: true, without_backup: false },
-  doctor: { domain: false, release: false, trust: true, without_backup: false },
-  upgrade: { domain: false, release: true, trust: true, without_backup: true },
-  'go-back': { domain: false, release: false, trust: false, without_backup: true },
-  backup: { domain: false, release: false, trust: false, without_backup: false },
+/** What each command takes beside --name and --account. */
+const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
+  create: ['--domain', '--release', '--trust', '--root-secret'],
+  doctor: ['--trust'],
+  upgrade: ['--release', '--trust', '--without-backup'],
+  'go-back': ['--without-backup'],
+  backup: [],
+  restore: ['--backup', '--yes', '--without-backup'],
+  held: ['--then'],
 };
 
 type CommandParsed =
@@ -49,7 +50,9 @@ type CommandParsed =
   | { readonly kind: 'doctor'; readonly options: DoctorOptions }
   | { readonly kind: 'upgrade'; readonly options: UpgradeOptions }
   | { readonly kind: 'go-back'; readonly options: GoBackOptions }
-  | { readonly kind: 'backup'; readonly options: BackupOptions };
+  | { readonly kind: 'backup'; readonly options: BackupOptions }
+  | { readonly kind: 'restore'; readonly options: RestoreOptions }
+  | { readonly kind: 'held'; readonly options: HeldOptions };
 
 type Parsed =
   { readonly kind: 'help' } | { readonly kind: 'error'; readonly message: string } | CommandParsed;
@@ -61,26 +64,43 @@ function emptyRaw(): Raw {
     domain: undefined,
     release: undefined,
     trust: [],
+    root_secret: undefined,
+    backup: undefined,
+    then: undefined,
     without_backup: false,
+    yes: false,
     help: false,
     positionals: [],
     error: null,
   };
 }
 
-function setValue(raw: Raw, flag: string, value: string): void {
-  if (flag === '--name') {
+const SETTERS: Readonly<Record<string, (raw: Raw, value: string) => void>> = {
+  '--name': (raw, value) => {
     raw.name = value;
-  } else if (flag === '--account') {
+  },
+  '--account': (raw, value) => {
     raw.account = value;
-  } else if (flag === '--domain') {
+  },
+  '--domain': (raw, value) => {
     raw.domain = value;
-  } else if (flag === '--release') {
+  },
+  '--release': (raw, value) => {
     raw.release = value;
-  } else {
+  },
+  '--trust': (raw, value) => {
     raw.trust.push(value);
-  }
-}
+  },
+  '--root-secret': (raw, value) => {
+    raw.root_secret = value;
+  },
+  '--backup': (raw, value) => {
+    raw.backup = value;
+  },
+  '--then': (raw, value) => {
+    raw.then = value;
+  },
+};
 
 function isHelp(arg: string): boolean {
   return arg === '--help' || arg === '-h';
@@ -91,20 +111,21 @@ function takeFlag(raw: Raw, args: readonly string[], at: number): number | null 
   if (!arg.startsWith('--')) {
     return null;
   }
-  if (arg === '--without-backup') {
-    raw.without_backup = true;
+  if (arg === '--without-backup' || arg === '--yes') {
+    raw[arg === '--yes' ? 'yes' : 'without_backup'] = true;
     return at;
   }
-  if (!VALUE_FLAGS.includes(arg)) {
+  const set = SETTERS[arg];
+  if (set === undefined) {
     raw.error = `Unknown option: ${arg}. Run with --help to see the options.`;
     return args.length;
   }
-  const value = args[at + 1];
-  if (value === undefined || value === '' || value.startsWith('--')) {
+  const value = args[at + 1] ?? '';
+  if (value === '' || value.startsWith('--')) {
     raw.error = `${arg} needs a value after it. Run with --help to see the options.`;
     return args.length;
   }
-  setValue(raw, arg, value);
+  set(raw, value);
   return at + 1;
 }
 
@@ -134,28 +155,33 @@ function parseRaw(args: readonly string[]): Raw {
 }
 
 function isCommand(value: string): value is CommandName {
-  return (
-    value === 'create' ||
-    value === 'doctor' ||
-    value === 'upgrade' ||
-    value === 'go-back' ||
-    value === 'backup'
-  );
+  return COMMANDS.some((command) => command === value);
+}
+
+function given(raw: Raw): readonly string[] {
+  const flags: readonly (readonly [string, boolean])[] = [
+    ['--domain', raw.domain !== undefined],
+    ['--release', raw.release !== undefined],
+    ['--trust', raw.trust.length > 0],
+    ['--root-secret', raw.root_secret !== undefined],
+    ['--backup', raw.backup !== undefined],
+    ['--then', raw.then !== undefined],
+    ['--yes', raw.yes],
+    ['--without-backup', raw.without_backup],
+  ];
+  return flags.filter(([, isThere]) => isThere).map(([flag]) => flag);
 }
 
 function flagProblem(raw: Raw, command: CommandName): string | null {
-  const allowed = ALLOWED[command];
-  if (raw.domain !== undefined && !allowed.domain) {
-    return `${command} does not take --domain. Run with --help to see its options.`;
+  const wrong = given(raw).find((flag) => !ALLOWED[command].includes(flag));
+  if (wrong !== undefined) {
+    return `${command} does not take ${wrong}. Run with --help to see its options.`;
   }
-  if (raw.release !== undefined && !allowed.release) {
-    return `${command} does not take --release. Run with --help to see its options.`;
+  if (raw.then !== undefined && raw.then !== 'send' && raw.then !== 'drop') {
+    return 'After --then comes send or drop. Run with --help to see its options.';
   }
-  if (raw.trust.length > 0 && !allowed.trust) {
-    return `${command} does not take --trust. Run with --help to see its options.`;
-  }
-  if (raw.without_backup && !allowed.without_backup) {
-    return `${command} does not take --without-backup. Run with --help to see its options.`;
+  if (raw.yes && raw.backup === undefined) {
+    return 'Say which backup to restore with --backup <id>. Run npx openmind-host restore to see them.';
   }
   return null;
 }
@@ -172,43 +198,28 @@ function valueProblem(raw: Raw, command: CommandName): string | null {
 }
 
 function commandParsed(raw: Raw, command: CommandName, name: string): CommandParsed {
-  if (command === 'create') {
-    return {
-      kind: 'create',
-      options: {
-        name,
-        account: raw.account,
-        domain: raw.domain,
-        release: raw.release,
-        trust: raw.trust,
-      },
-    };
+  const { account, domain, release, trust, backup: id, yes, without_backup } = raw;
+  const whose = { name, account };
+  switch (command) {
+    case 'create': {
+      const options = { ...whose, domain, release, trust, root_secret: raw.root_secret };
+      return { kind: 'create', options };
+    }
+    case 'doctor':
+      return { kind: 'doctor', options: { ...whose, trust } };
+    case 'upgrade':
+      return { kind: 'upgrade', options: { ...whose, release, trust, without_backup } };
+    case 'go-back':
+      return { kind: 'go-back', options: { ...whose, without_backup } };
+    case 'backup':
+      return { kind: 'backup', options: whose };
+    case 'restore':
+      return { kind: 'restore', options: { ...whose, backup: id, yes, without_backup } };
+    case 'held': {
+      const then = raw.then === 'send' || raw.then === 'drop' ? raw.then : undefined;
+      return { kind: 'held', options: { ...whose, then } };
+    }
   }
-  if (command === 'doctor') {
-    return {
-      kind: 'doctor',
-      options: { name, account: raw.account, trust: raw.trust },
-    };
-  }
-  if (command === 'upgrade') {
-    return {
-      kind: 'upgrade',
-      options: {
-        name,
-        account: raw.account,
-        release: raw.release,
-        trust: raw.trust,
-        without_backup: raw.without_backup,
-      },
-    };
-  }
-  if (command === 'go-back') {
-    return {
-      kind: 'go-back',
-      options: { name, account: raw.account, without_backup: raw.without_backup },
-    };
-  }
-  return { kind: 'backup', options: { name, account: raw.account } };
 }
 
 function parse(args: readonly string[]): Parsed {
@@ -246,11 +257,18 @@ function parse(args: readonly string[]): Parsed {
 function sayHelp(world: World): void {
   world.say('openmind-host installs and looks after an Openmind in your own Cloudflare account.');
   world.say('Usage:');
-  world.say('  openmind-host create [--domain <host>] [--release <file>] [--trust <file>]');
+  world.say(
+    '  openmind-host create [--domain <host>] [--release <file>] [--trust <file>] [--root-secret <file>]',
+  );
+  world.say('    Installs it, or finishes and repairs what is there.');
   world.say('  openmind-host doctor [--trust <file>]');
   world.say('  openmind-host upgrade [--release <file>] [--trust <file>] [--without-backup]');
   world.say('  openmind-host go-back [--without-backup]');
   world.say('  openmind-host backup');
+  world.say('  openmind-host restore [--backup <id>] [--yes] [--without-backup]');
+  world.say('    Lists the backups, shows what one would bring back, or with --yes restores it.');
+  world.say('  openmind-host held [--then send|drop]');
+  world.say('    Shows what a restore holds back, or lets it go.');
   world.say('Options:');
   world.say('  --name <worker>   the Worker name (default: openmind)');
   world.say('  --account <id>    the Cloudflare account, when you have more than one');
@@ -271,19 +289,22 @@ function reportFailure(world: World, error: unknown): number {
 }
 
 async function dispatch(world: World, parsed: CommandParsed): Promise<number> {
-  if (parsed.kind === 'create') {
-    return await create(world, parsed.options);
+  switch (parsed.kind) {
+    case 'create':
+      return await create(world, parsed.options);
+    case 'doctor':
+      return await doctor(world, parsed.options);
+    case 'upgrade':
+      return await upgrade(world, parsed.options);
+    case 'go-back':
+      return await goBack(world, parsed.options);
+    case 'backup':
+      return await backup(world, parsed.options);
+    case 'restore':
+      return await restore(world, parsed.options);
+    case 'held':
+      return await held(world, parsed.options);
   }
-  if (parsed.kind === 'doctor') {
-    return await doctor(world, parsed.options);
-  }
-  if (parsed.kind === 'upgrade') {
-    return await upgrade(world, parsed.options);
-  }
-  if (parsed.kind === 'go-back') {
-    return await goBack(world, parsed.options);
-  }
-  return await backup(world, parsed.options);
 }
 
 /** Runs the command line with a World, and answers the exit code. */

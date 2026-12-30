@@ -27,7 +27,14 @@ export type WorkerNow =
       readonly version_id: string;
       readonly release: string | null;
       readonly hosted: Hosted;
+      /** The last change to its Durable Object classes, where Cloudflare says it. */
+      readonly migration_tag: string | null;
     };
+
+interface Version {
+  readonly bindings: readonly Binding[];
+  readonly migration_tag: string | null;
+}
 
 interface Binding {
   readonly type: string;
@@ -214,6 +221,32 @@ export async function ensureBucket(world: World, ref: WorkerRef, bucket: string)
   return true;
 }
 
+/** Puts a short text into a bucket. The text goes over stdin. */
+export async function putObject(
+  world: World,
+  ref: WorkerRef,
+  path: string,
+  text: string,
+): Promise<void> {
+  const ran = await world.wrangler(['r2', 'object', 'put', path, '--remote', '--pipe', '--force'], {
+    stdin: text,
+    account: ref.account,
+  });
+  if (ran.code !== 0) {
+    throw failed(`Could not write ${path} in R2.`, ran);
+  }
+}
+
+/** Removes an object from a bucket. One that is not there is fine. */
+export async function removeObject(world: World, ref: WorkerRef, path: string): Promise<void> {
+  const ran = await world.wrangler(['r2', 'object', 'delete', path, '--remote', '--force'], {
+    account: ref.account,
+  });
+  if (ran.code !== 0) {
+    throw failed(`Could not remove ${path} from R2.`, ran);
+  }
+}
+
 function secretNames(parsed: Json | undefined): readonly string[] | null {
   if (!isList(parsed)) {
     return null;
@@ -245,17 +278,22 @@ export async function listSecrets(world: World, ref: WorkerRef): Promise<readonl
   return names;
 }
 
-/** Sets and removes secrets. A null value removes one. The values go over stdin only. */
+/** Sets secrets. The values go over stdin only. */
 export async function putSecrets(
   world: World,
   ref: WorkerRef,
-  values: Readonly<Record<string, string | null>>,
+  values: Readonly<Record<string, string>>,
 ): Promise<void> {
   const ran = await world.wrangler(['secret', 'bulk', '--name', ref.name], {
     stdin: JSON.stringify(values),
     account: ref.account,
   });
   if (ran.code !== 0) {
+    if (ran.err.includes("isn't currently deployed")) {
+      throw new Stopped(
+        `The Worker ${ref.name} was put back to an older version, and Cloudflare takes no secret then. Run npx openmind-host upgrade first, then this command again.`,
+      );
+    }
     throw new Stopped(
       `Cloudflare did not accept the secret for the Worker ${ref.name}. Check that you may change this Worker, then run the command again.`,
     );
@@ -331,7 +369,7 @@ function bindingOf(value: Json): Binding | null {
   return { type, name, text: text ?? null };
 }
 
-function bindingsOf(text: string): readonly Binding[] | null {
+function versionOf(text: string): Version | null {
   const parsed = parseJson(text);
   if (!isFields(parsed)) {
     return null;
@@ -348,7 +386,9 @@ function bindingsOf(text: string): readonly Binding[] | null {
     }
     bindings.push(binding);
   }
-  return bindings;
+  const runtime = resources['script_runtime'];
+  const tag = isFields(runtime) ? runtime['migration_tag'] : undefined;
+  return { bindings, migration_tag: typeof tag === 'string' ? tag : null };
 }
 
 function hasBinding(bindings: readonly Binding[], type: string, name: string): boolean {
@@ -383,7 +423,8 @@ function soleLive(versions: readonly LiveVersion[], name: string): LiveVersion |
   return versions[0] ?? null;
 }
 
-function openmindNow(bindings: readonly Binding[], versionId: string): WorkerNow {
+function openmindNow(version: Version, versionId: string): WorkerNow {
+  const { bindings } = version;
   const isOpenmind =
     hasBinding(bindings, 'durable_object_namespace', 'COMPANY_STORE') &&
     hasBinding(bindings, 'plain_text', HOSTED);
@@ -401,27 +442,24 @@ function openmindNow(bindings: readonly Binding[], versionId: string): WorkerNow
     version_id: versionId,
     release: bindingText(bindings, 'RELEASE'),
     hosted: readHosted(hostedText),
+    migration_tag: version.migration_tag,
   };
 }
 
-async function bindingsFor(
-  world: World,
-  ref: WorkerRef,
-  versionId: string,
-): Promise<readonly Binding[]> {
+async function versionFor(world: World, ref: WorkerRef, versionId: string): Promise<Version> {
   const ran = await world.wrangler(['versions', 'view', versionId, '--name', ref.name, '--json'], {
     account: ref.account,
   });
   if (ran.code !== 0) {
     throw failed(`Could not read version ${versionId} of the Worker ${ref.name}.`, ran);
   }
-  const bindings = bindingsOf(ran.out);
-  if (bindings === null) {
+  const version = versionOf(ran.out);
+  if (version === null) {
     throw new Stopped(
       `Cloudflare gave the settings of version ${versionId} in a form this tool does not understand. Update openmind-host, then try again.`,
     );
   }
-  return bindings;
+  return version;
 }
 
 /** Finds the Worker and, when it is one, reads the version and HOSTED that run now. */
@@ -440,8 +478,7 @@ export async function currentWorker(world: World, ref: WorkerRef): Promise<Worke
   if (live === null) {
     return { kind: 'none' };
   }
-  const bindings = await bindingsFor(world, ref, live.version_id);
-  return openmindNow(bindings, live.version_id);
+  return openmindNow(await versionFor(world, ref, live.version_id), live.version_id);
 }
 
 /** Turns a Field of the config into the object that will be written to disk. */

@@ -70,6 +70,7 @@ mod private;
 mod products;
 mod reports;
 mod requests;
+mod restore;
 mod roles;
 mod sales;
 mod schedule;

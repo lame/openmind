@@ -23,10 +23,17 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 npx openmind-host create      signs in through Wrangler, creates what is needed, deploys, prints the address
 npx openmind-host doctor      checks settings, connections, limits, backup age, release age
 npx openmind-host upgrade     checks the signature, takes a backup, deploys, checks health, or goes back
-npx openmind-host backup | restore | export
+npx openmind-host go-back     puts the release before back
+npx openmind-host backup      makes a backup now
+npx openmind-host restore     lists the backups, shows what one would bring back, or restores it
+npx openmind-host held        shows what a restore holds, or lets it go
 ```
 
 The installer is TypeScript in `deploy/`, and strict like the rest. It keeps no secrets on disk and is safe to run again: each step first looks at what exists.
+
+**Going back** uses Cloudflare's own rollback to the version before. That version has the secrets of its own time, so the installer changes no secret for its visits ([section 6](06-api.md)). Cloudflare cannot go back over a change of the Durable Object's class, or to a version whose bucket is gone. The installer says before an upgrade when there is no way back. A backup is the way then.
+
+**What an exit from a broken state looks like:** `create` installs the same release again when the instance does not answer. `upgrade` and `go-back` also run when the database was refused, and then need the word `--without-backup`. `doctor` says which of them to run.
 
 **First visit:** `/set-up` asks for the `SETUP_CODE` (the installer makes and prints one), then for the owner's email, company, studio, time zone and currency. Five wrong codes lock the page until a new code is set. It closes for good after use.
 
@@ -36,7 +43,9 @@ The installer is TypeScript in `deploy/`, and strict like the rest. It keeps no 
 
 ## Managed (Openmind Cloud)
 
-Four Workers in `crates/cloud`, in our account:
+**Not running yet.** `crates/cloud` has the rules so far: the steps of an operation and how it goes on after a crash, rings, late payment, and what use comes to. They are tested against a made-up platform. The Workers below, their database, the real `Host` and exports by command are still to be written.
+
+Four Workers, in our account:
 
 | Worker | Job |
 |---|---|
@@ -51,21 +60,9 @@ What this gives: a company's Worker can reach only what is bound to it. A bug in
 
 Two things we accept: gradual rollout by share of traffic is not offered inside a namespace, so we roll out by rings of companies instead. And `caches.default` is off there. A new instance's object is created with a location hint near the studio.
 
-```rust
-/// What the control plane asks of the hosting platform. Every call can be repeated safely.
-#[async_trait(?Send)]
-pub trait Host {
-    async fn ensure_bucket(&self, name: &BucketName, region: Region) -> Written<()>;
-    async fn put_script(&self, spec: &ScriptSpec) -> Written<ScriptVersion>;
-    async fn put_secret(&self, script: &ScriptName, name: SecretName, value: &Secret) -> Written<()>;
-    async fn ensure_hostname(&self, name: &Hostname, for_script: &ScriptName) -> Written<HostnameState>;
-    async fn probe(&self, origin: &Origin) -> Result<InstanceHealth, ServiceFault>;
-    async fn delete_script(&self, name: &ScriptName) -> Written<()>;
-}
-pub trait Metering { fn add(&self, instance: InstanceId, meter: Meter, amount: u32); }
-```
+What the control plane asks of the hosting platform is the trait `Host` in `crates/cloud/src/run.rs`. Every call can be repeated safely.
 
-An operation (create, upgrade, roll back, suspend, export, delete) is a list of named steps saved in `operations`. After a crash it goes on from its step.
+An operation (create, upgrade, roll back, suspend, export, delete) is a list of named steps saved in `operations`. After a crash it goes on from its step. An upgrade begins with a backup, and a release that does not come up within five minutes is put back by itself. A clear no from the platform, or an instance with data that says it has no root secret, waits for a person: a second root secret would close all that the first one sealed.
 
 **Shared services.** Stream, Email and RealtimeKit belong to our account. An instance does not get account-wide keys: it calls the relay through a service binding, and the relay checks which instance is asking and that the video, room or sending domain is its own. So `VideoHost`, `LiveRooms` and `MessageSender` each have a second small adapter, `ViaRelay`, that passes the same contract tests.
 
@@ -114,4 +111,27 @@ Then the copy is read back from R2: every part must open, and every table must h
 
 An instance without a bucket makes no backups, and the settings page says that the last try failed.
 
-**Restore** is a preview by default, takes a backup of the present first, runs the erasures again, and holds all effects until a person has seen the list. An old backup must not send old emails or charge old bills. *So far:* the preview, which shows how much of each thing a backup holds and how much there is now, and the trial restore. Restoring over the live data comes with upgrades and moving in M5.
+## Restore
+
+`npx openmind-host restore` lists the backups, shows what one would bring back, and with `--yes` puts it in the place of the data. It goes through the upkeep door, not through the app, because it must also work when the database was refused.
+
+1. **A backup of today first,** not older than 15 minutes. A person can say that it goes on without one, which is the only way when the database cannot be read.
+2. **A trial** in the empty database. If any table comes out with another hash, nothing happens.
+3. **The exchange,** in one transaction without a pause: every table goes, the old ones come with their rows, and the migrations since then run. If anything fails, all is as it was. The parts of the backup stand in memory meanwhile, so the limit is the same 64 MB.
+4. **The object ends** a moment after its answer, so that nothing in memory still knows the data from before.
+
+*What stays from today,* if today's data can be read and is of the same company: the list of backups, everyone's no to an email or text, the addresses whose mail came back, which messages went out, which months of a membership were paid, how each person signs in, and who has left the team. A no counts more than an old yes, and a key of a stolen phone stays away. A month that was paid since is written down as paid with an amount of 0, because its money is known only at the card provider. When a person can be erased, `erasures` stays too, and the erasures run again.
+
+*What is held,* so that nothing is sent or charged twice:
+
+| What | How |
+|---|---|
+| Emails, texts and questions to other services that were due by now | `needs_person`, until `openmind-host held --then send` or `--then drop`. What is due later goes out as usual, but for campaigns. `drop` drops only messages and calls campaigns off. What asks a provider about a payment or refund, or tidies up, can be done twice, so it always goes on |
+| Timed work, except backups | Stands still until the same word, whatever else would wake it. New emails, such as a code to sign in, go out |
+| Memberships with a bill due by tomorrow or tried again, and those that changed or ended since. All of them, if today is not known | On hold. A person looks at each and goes on, and periods that are over are not charged. The one that runs now is, unless today says that it was paid |
+| The yes to be charged a fee by itself, for visits that are over | Gone. The fee is only a bill then |
+| Everyone who is signed in, and every connected assistant | Signed out, because their access may have been taken back since |
+
+What nobody can bring back is said afterwards: payments since the backup are known only at the card provider, passes of months that were paid since have to be given again, and files that were deleted since are missing.
+
+**After the Cloudflare account or the object is lost:** `openmind-host create --root-secret <file>` makes a new instance over the old bucket with the root secret from the recovery sheet, and `restore` fills it. `create` makes no new root secret beside backups that it cannot open.

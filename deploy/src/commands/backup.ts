@@ -1,7 +1,8 @@
-import { currentWorker, resolveAccount } from '../cloudflare.ts';
-import { withDoor, type BackupDone } from '../door.ts';
+import { resolveAccount } from '../cloudflare.ts';
+import { withDoor } from '../door.ts';
+import { Stopped } from '../stopped.ts';
 import type { World } from '../world.ts';
-import { addressFor, missingOpenmind, notOpenmind, requireReady, workerRef } from './common.ts';
+import { addressFor, noBackupBecause, openmindAt, stateNow, workerRef } from './common.ts';
 
 /** Options of backup. */
 export interface BackupOptions {
@@ -13,23 +14,18 @@ export interface BackupOptions {
 export async function backup(world: World, options: BackupOptions): Promise<number> {
   const account = await resolveAccount(world, options.account);
   const ref = workerRef(options.name, account);
-  const now = await currentWorker(world, ref);
-  if (now.kind === 'none') {
-    throw missingOpenmind(ref.name);
-  }
-  if (now.kind === 'foreign') {
-    throw notOpenmind(ref.name);
-  }
-  const address = addressFor(now.hosted, undefined);
-  const done: BackupDone = await withDoor(
-    world,
-    { name: ref.name, account: ref.account, address },
-    async (door) => {
-      const state = await door.state();
-      requireReady(state);
-      return await door.backup();
-    },
-  );
-  world.say(`A backup was made at ${done.made_at}. It lies in the ${now.hosted.bucket} bucket.`);
+  const { hosted } = await openmindAt(world, ref);
+  const place = { ...ref, address: addressFor(hosted), bucket: hosted.bucket };
+  const done = await withDoor(world, place, async (door) => {
+    const state = await stateNow(door);
+    const obstacle = noBackupBecause(state);
+    if (obstacle !== null) {
+      throw new Stopped(
+        `${obstacle} Run npx openmind-host doctor to see what is wrong. Upgrade or go-back may repair it.`,
+      );
+    }
+    return await door.backup(state?.backup ?? null);
+  });
+  world.say(`A backup was made at ${done.made_at}. It lies in the ${hosted.bucket} bucket.`);
   return 0;
 }

@@ -13,6 +13,8 @@ export interface MakeReleaseOptions {
   readonly upgrades_from?: string;
   readonly is_security?: boolean;
   readonly seed?: Uint8Array;
+  /** The last change to the classes that hold the data. */
+  readonly migration_tag?: string;
 }
 
 export interface BuiltRelease {
@@ -61,7 +63,7 @@ export function makeRelease(options: MakeReleaseOptions): BuiltRelease {
       compatibility_date: '2026-12-01',
       assets: { binding: 'ASSETS', run_worker_first: ['/api/*'] },
       durable_objects: { bindings: [{ name: 'COMPANY_STORE', class_name: 'CompanyStore' }] },
-      migrations: [{ tag: 'v1', new_sqlite_classes: ['CompanyStore'] }],
+      migrations: [{ tag: options.migration_tag ?? 'v1', new_sqlite_classes: ['CompanyStore'] }],
       r2_buckets: [{ binding: 'FILES' }],
       send_email: [{ name: 'EMAIL' }],
     },

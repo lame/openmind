@@ -20,6 +20,7 @@ serve the iPhone and Android apps too.
 | `crates/store` | The database: migrations and SQL |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
+| `crates/cloud` | The rules of the managed service. Nothing runs them yet |
 | `web` | The app in React, for clients and for staff |
 | `packages/cli` | The command line tool `openmind`, for people and their assistants. [How to use it](packages/cli/README.md) |
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
@@ -27,7 +28,7 @@ serve the iPhone and Android apps too.
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/gen` | Makes the files in `generated` |
-| `deploy` | The installer for people who host Openmind themselves. So far: how a signed release is opened and checked |
+| `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
 | `tools/release` | Builds and signs a release: `docs/ci-and-releases.md` |
 | `tools/open-backup` | Opens a downloaded backup with the root key alone |
 | `tools/gates` | The checks of our own that run before a commit |

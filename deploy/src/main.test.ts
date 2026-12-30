@@ -33,6 +33,11 @@ describe('main', () => {
       ['go-back', '--release', 'release.tar.gz'],
       ['backup', 'extra'],
       ['backup', '--without-backup'],
+      ['backup', '--yes'],
+      ['restore', '--yes'],
+      ['restore', '--then', 'send'],
+      ['held', '--then', 'perhaps'],
+      ['upgrade', '--root-secret', 'root.txt'],
     ];
     for (const args of cases) {
       const fake = createFakeWorld();

@@ -1,15 +1,20 @@
-import { putSecrets } from './cloudflare.ts';
+import { createHash } from 'node:crypto';
+import { putObject, removeObject, type WorkerRef } from './cloudflare.ts';
 import { isFields, parseJson, type Fields, type Json } from './json.ts';
+import { heldOf, restoreDoor, type HeldKind, type RestoreDoor } from './restore-door.ts';
 import { httpBase } from './settings.ts';
 import { Stopped } from './stopped.ts';
 import type { World } from './world.ts';
 
 const STATE_PATH = '/api/upkeep/state';
 const BACKUP_PATH = '/api/upkeep/backup';
+/** Where the instance looks for an object named by the hash of the key. Each visit has its own. */
+const KEY_FOLDER = 'upkeep/door/';
 const POLL_MS = 2_000;
-const DOOR_WAIT_MS = 120_000;
 const BACKUP_WAIT_MS = 900_000;
-const UPKEEP_KEY_BYTES = 32;
+/** A backup that runs when another is asked for can swallow the wish, so it is asked for again. */
+const ASK_AGAIN_MS = 30_000;
+const KEY_BYTES = 32;
 
 /** How the instance's backups stand. */
 export interface BackupFacts {
@@ -17,6 +22,8 @@ export interface BackupFacts {
   readonly newest_good_id: string | null;
   readonly is_failing: boolean;
   readonly is_running: boolean;
+  /** Tries in a row that failed, without one that runs now. */
+  readonly failed_tries: number;
 }
 
 /** What the upkeep door says about the instance. */
@@ -26,12 +33,15 @@ export interface InstanceState {
   readonly fault: string | null;
   readonly steps_here: number | null;
   readonly steps_known: number;
-  readonly is_set_up: boolean;
+  /** Null when the database was refused, because then nobody can tell. */
+  readonly is_set_up: boolean | null;
   readonly has_root_key: boolean;
   readonly has_set_up_code: boolean;
   readonly has_bucket: boolean;
   readonly sends_email: boolean;
   readonly backup: BackupFacts | null;
+  /** What waits for a person since a restore. Releases from before that say nothing of it. */
+  readonly held: readonly HeldKind[] | null;
 }
 
 /** A backup that finished after it was asked for. */
@@ -45,47 +55,40 @@ export interface DoorOptions {
   readonly name: string;
   readonly account: string;
   readonly address: string;
+  readonly bucket: string;
 }
 
-/** What work may do through the door while the short-lived key is set. */
-export interface Door {
-  state(): Promise<InstanceState>;
-  tryState(): Promise<InstanceState | null>;
-  backup(): Promise<BackupDone>;
+/** What was heard while waiting for a state. */
+export interface Waited {
+  readonly state: InstanceState | null;
+  readonly is_wanted: boolean;
 }
 
-interface DoorCall {
+/** What work may do through the door while the short-lived key is there. */
+export interface Door extends RestoreDoor {
+  wait(ms: number, isWanted: (state: InstanceState) => boolean): Promise<Waited>;
+  backup(before: BackupFacts | null): Promise<BackupDone>;
+}
+
+export interface DoorCall {
   readonly world: World;
   readonly base: string;
   readonly key: string;
-}
-
-interface BackupProgress {
-  readonly askedAt: string;
-  readonly sawRunning: boolean;
-}
-
-interface BackupStep {
-  readonly done: BackupDone | null;
-  readonly askedAt: string;
-  readonly sawRunning: boolean;
 }
 
 function backupFactsOf(value: Json): BackupFacts | null {
   if (!isFields(value)) {
     return null;
   }
-  const newestAt = value['newest_good_at'];
-  const newestId = value['newest_good_id'];
+  const newestAt = nullableString(value, 'newest_good_at');
+  const newestId = nullableString(value, 'newest_good_id');
   const failing = value['is_failing'];
   const running = value['is_running'];
-  if (newestAt !== null && typeof newestAt !== 'string') {
+  if (newestAt === undefined || newestId === undefined) {
     return null;
   }
-  if (newestId !== null && typeof newestId !== 'string') {
-    return null;
-  }
-  if (typeof failing !== 'boolean' || typeof running !== 'boolean') {
+  const tries = value['failed_tries'];
+  if (typeof failing !== 'boolean' || typeof running !== 'boolean' || typeof tries !== 'number') {
     return null;
   }
   return {
@@ -93,6 +96,7 @@ function backupFactsOf(value: Json): BackupFacts | null {
     newest_good_id: newestId,
     is_failing: failing,
     is_running: running,
+    failed_tries: tries,
   };
 }
 
@@ -126,7 +130,8 @@ interface StateCore {
 }
 
 interface StateFlags {
-  readonly is_set_up: boolean;
+  /** Null when the database was refused, because then nobody can tell. */
+  readonly is_set_up: boolean | null;
   readonly has_root_key: boolean;
   readonly has_set_up_code: boolean;
   readonly has_bucket: boolean;
@@ -158,7 +163,7 @@ function coreOf(fields: Fields): StateCore | null {
 }
 
 function flagsOf(fields: Fields): StateFlags | null {
-  const isSetUp = booleanField(fields, 'is_set_up');
+  const isSetUp = fields['is_set_up'] === null ? null : booleanField(fields, 'is_set_up');
   const hasRoot = booleanField(fields, 'has_root_key');
   const hasCode = booleanField(fields, 'has_set_up_code');
   const hasBucket = booleanField(fields, 'has_bucket');
@@ -199,7 +204,7 @@ function instanceStateOf(fields: Fields): InstanceState | null {
   if (core === null || flags === null || backup === undefined) {
     return null;
   }
-  return { ...core, ...flags, backup };
+  return { ...core, ...flags, backup, held: heldOf(fields['held']) };
 }
 
 function stateOf(body: string): InstanceState | null {
@@ -207,56 +212,35 @@ function stateOf(body: string): InstanceState | null {
   return isFields(parsed) ? instanceStateOf(parsed) : null;
 }
 
-function requestFor(method: 'GET' | 'POST', key: string): { method: 'GET' | 'POST'; key: string } {
-  return { method, key };
-}
-
 async function askState(call: DoorCall): Promise<InstanceState | null> {
-  const answer = await call.world.ask(`${call.base}${STATE_PATH}`, requestFor('GET', call.key));
+  const answer = await call.world.ask(`${call.base}${STATE_PATH}`, {
+    method: 'GET',
+    key: call.key,
+  });
   if (answer?.status !== 200) {
     return null;
   }
   return stateOf(answer.body);
 }
 
-async function poll<T>(
-  world: World,
-  options: {
-    readonly deadline: number;
-    readonly most: number;
-    readonly check: () => Promise<T | null>;
-  },
-): Promise<T | null> {
-  for (let attempt = 0; attempt < options.most; attempt += 1) {
-    if (attempt > 0 && world.now() >= options.deadline) {
-      return null;
+/** Asks for the state until it is as wanted, or the time is over. Answers the last one heard. */
+async function waitForState(
+  call: DoorCall,
+  waitMs: number,
+  isWanted: (state: InstanceState) => boolean,
+): Promise<Waited> {
+  const deadline = call.world.now() + waitMs;
+  let last: InstanceState | null = null;
+  for (;;) {
+    const state = await askState(call);
+    if (state !== null && isWanted(state)) {
+      return { state, is_wanted: true };
     }
-    const found = await options.check();
-    if (found !== null) {
-      return found;
+    last = state ?? last;
+    if (call.world.now() + POLL_MS > deadline) {
+      return { state: last, is_wanted: false };
     }
-    if (attempt + 1 < options.most) {
-      await world.wait(POLL_MS);
-    }
-  }
-  return null;
-}
-
-function mostAttempts(waitMs: number): number {
-  return Math.floor(waitMs / POLL_MS) + 1;
-}
-
-async function waitForDoor(call: DoorCall): Promise<void> {
-  const deadline = call.world.now() + DOOR_WAIT_MS;
-  const found = await poll(call.world, {
-    deadline,
-    most: mostAttempts(DOOR_WAIT_MS),
-    check: async () => await askState(call),
-  });
-  if (found === null) {
-    throw new Stopped(
-      'The instance did not answer after it was deployed. Wait a minute and run the command again.',
-    );
+    await call.world.wait(POLL_MS);
   }
 }
 
@@ -288,7 +272,10 @@ function refusalMessage(status: number, body: string): string {
 }
 
 async function requestBackup(call: DoorCall): Promise<string> {
-  const answer = await call.world.ask(`${call.base}${BACKUP_PATH}`, requestFor('POST', call.key));
+  const answer = await call.world.ask(`${call.base}${BACKUP_PATH}`, {
+    method: 'POST',
+    key: call.key,
+  });
   if (answer === null) {
     throw new Stopped(
       'The instance did not answer when asked to make a backup. Wait a minute and try again.',
@@ -318,98 +305,77 @@ function newerGood(newest: string | null, askedAt: string): string | null {
   return made >= asked ? newest : null;
 }
 
-async function readBackup(
-  call: DoorCall,
-  state: InstanceState | null,
-  progress: BackupProgress,
-): Promise<BackupStep> {
-  const same: BackupStep = {
-    done: null,
-    askedAt: progress.askedAt,
-    sawRunning: progress.sawRunning,
-  };
-  if (state === null || state.backup === null) {
-    return same;
-  }
-  const facts = state.backup;
-  const good = newerGood(facts.newest_good_at, progress.askedAt);
-  if (good !== null) {
-    return {
-      done: { asked_at: progress.askedAt, made_at: good },
-      askedAt: progress.askedAt,
-      sawRunning: progress.sawRunning,
-    };
-  }
-  if (facts.is_failing) {
-    throw new Stopped(
-      'The backup failed. Open Settings in your Openmind to see what happened, then run the command again.',
-    );
-  }
-  if (facts.is_running) {
-    return { done: null, askedAt: progress.askedAt, sawRunning: true };
-  }
-  if (progress.sawRunning) {
-    const askedAt = await requestBackup(call);
-    return { done: null, askedAt, sawRunning: false };
-  }
-  return same;
-}
-
-async function waitForBackup(call: DoorCall, firstAsked: string): Promise<BackupDone> {
+async function waitForBackup(call: DoorCall, failedBefore: number): Promise<BackupDone> {
   const deadline = call.world.now() + BACKUP_WAIT_MS;
-  let progress: BackupProgress = { askedAt: firstAsked, sawRunning: false };
-  for (let attempt = 0; attempt < mostAttempts(BACKUP_WAIT_MS); attempt += 1) {
-    if (attempt > 0 && call.world.now() >= deadline) {
-      break;
+  // One that began after the first wish holds all that was there then.
+  const askedAt = await requestBackup(call);
+  let askedLast = call.world.now();
+  while (call.world.now() < deadline) {
+    await call.world.wait(POLL_MS);
+    const facts = (await askState(call))?.backup ?? null;
+    if (facts === null) {
+      continue;
     }
-    const state = await askState(call);
-    const step = await readBackup(call, state, progress);
-    if (step.done !== null) {
-      return step.done;
+    const good = newerGood(facts.newest_good_at, askedAt);
+    if (good !== null) {
+      return { asked_at: askedAt, made_at: good };
     }
-    progress = { askedAt: step.askedAt, sawRunning: step.sawRunning };
-    if (attempt + 1 < mostAttempts(BACKUP_WAIT_MS)) {
-      await call.world.wait(POLL_MS);
+    if (facts.failed_tries > failedBefore) {
+      throw new Stopped(
+        'The backup failed. Nothing was changed. Run npx openmind-host doctor to see what is wrong, then run the command again.',
+      );
+    }
+    if (!facts.is_running && call.world.now() - askedLast >= ASK_AGAIN_MS) {
+      await requestBackup(call);
+      askedLast = call.world.now();
     }
   }
   throw new Stopped(
-    'The backup did not finish within 15 minutes. Open Settings in your Openmind to see what happened, then run the command again.',
+    'The backup did not finish within 15 minutes. Run npx openmind-host doctor to see how it stands, then run the command again.',
   );
 }
 
-async function makeBackup(call: DoorCall): Promise<BackupDone> {
-  const askedAt = await requestBackup(call);
-  return await waitForBackup(call, askedAt);
+function hashOf(key: string): string {
+  return createHash('sha256').update(key).digest('base64url');
 }
 
-function doorFor(call: DoorCall): Door {
-  return {
-    state: async () => {
-      const state = await askState(call);
-      if (state === null) {
-        throw new Stopped('The instance did not answer. Wait a minute and run the command again.');
-      }
-      return state;
-    },
-    tryState: async () => await askState(call),
-    backup: async () => await makeBackup(call),
-  };
+/** The key ends by itself after an hour, so a key that stays behind only needs a word. */
+async function shut(world: World, ref: WorkerRef, bucket: string, key: string): Promise<void> {
+  try {
+    await removeObject(world, ref, `${bucket}/${KEY_FOLDER}${hashOf(key)}`);
+  } catch (error) {
+    if (!(error instanceof Stopped)) {
+      throw error;
+    }
+    world.say(
+      `The key of this visit could not be removed from the bucket ${bucket}. It stops working by itself within an hour.`,
+    );
+  }
 }
 
-/** Sets a fresh UPKEEP_KEY, waits until the instance answers, runs work, and removes the key. */
+/**
+ * Puts the hash of a fresh key into the instance's bucket, runs work, and removes it. Only who may
+ * change the Cloudflare account can do that.
+ *
+ * It is no secret of the Worker, because each change of a secret makes a new version of the Worker,
+ * and Cloudflare allows none after an older version was put back.
+ */
 export async function withDoor<T>(
   world: World,
   options: DoorOptions,
   work: (door: Door) => Promise<T>,
 ): Promise<T> {
-  const key = Buffer.from(world.random(UPKEEP_KEY_BYTES)).toString('base64url');
+  const key = Buffer.from(world.random(KEY_BYTES)).toString('base64url');
   const ref = { name: options.name, account: options.account };
   const call: DoorCall = { world, base: httpBase(options.address), key };
-  await putSecrets(world, ref, { UPKEEP_KEY: key });
+  await putObject(world, ref, `${options.bucket}/${KEY_FOLDER}${hashOf(key)}`, 'open');
   try {
-    await waitForDoor(call);
-    return await work(doorFor(call));
+    return await work({
+      wait: async (ms, isWanted) => await waitForState(call, ms, isWanted),
+      ...restoreDoor(call),
+      backup: async (before) => await waitForBackup(call, before?.failed_tries ?? 0),
+    });
   } finally {
-    await putSecrets(world, ref, { UPKEEP_KEY: null });
+    await shut(world, ref, options.bucket, key);
   }
 }

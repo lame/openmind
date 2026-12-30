@@ -64,7 +64,7 @@ describe('upgrade', () => {
     expect(fake.current('openmind')?.hosted.address).toBe('https://openmind.made-up.workers.dev');
     expect(fake.deployCount()).toBe(1);
     expect(fake.secretValue('openmind', 'ROOT_SECRET')).toBe('r'.repeat(43));
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
     expect(backedUp(fake)).toBe(true);
     const backupAt = eventAt(
       fake,
@@ -87,7 +87,7 @@ describe('upgrade', () => {
     expect(fake.deployCount()).toBe(0);
     expect(fake.versionIds('openmind')).toHaveLength(1);
     expect(fake.lines.join('\n')).toContain('The backup failed.');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('goes back when the database refuses the new release', async () => {
@@ -110,7 +110,7 @@ describe('upgrade', () => {
     const text = fake.lines.join('\n');
     expect(text).toContain('step 2 failed: a made-up fault');
     expect(text).toContain('Release 1.2.0 is running again.');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('goes back when the new release never answers', async () => {
@@ -124,7 +124,7 @@ describe('upgrade', () => {
     const text = fake.lines.join('\n');
     expect(text).toContain('Release 1.3.0 did not answer within 5 minutes.');
     expect(text).toContain('Release 1.2.0 is running again.');
-    expect(fake.secretNames('openmind')).not.toContain('UPKEEP_KEY');
+    expect(fake.objects()).toEqual([]);
   });
 
   it('refuses the same release and points to go-back', async () => {
@@ -199,9 +199,55 @@ describe('upgrade', () => {
     fake.setFile('release.tar.gz', NEW.archive);
     fake.setFile('trust.txt', NEW.public_key);
     expect(await run(upgradeArgs(), fake)).toBe(1);
-    expect(fake.lines.join('\n')).toContain('The database is not ready');
+    expect(fake.lines.join('\n')).toContain('The database did not open');
     expect(fake.lines.join('\n')).toContain('step 1 failed');
     expect(backedUp(fake)).toBe(false);
     expect(fake.deployCount()).toBe(0);
+  });
+
+  it('repairs an instance whose database is refused, once the person goes on without a backup', async () => {
+    const fake = setup(OLD, NEW, { schema_version: 2, readable_from: 2 });
+    fake.registerRelease('1.2.0', { schema_version: 1, fail_migration: 'step 1 failed' });
+    expect(await run(upgradeArgs(), fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('--without-backup');
+    expect(await run(upgradeArgs(['--without-backup']), fake)).toBe(0);
+    expect(fake.current('openmind')?.release).toBe('1.3.0');
+  });
+
+  it('takes a deploy that ended half done back', async () => {
+    const fake = setup(OLD, NEW);
+    const oldId = fake.versionIds('openmind')[0];
+    fake.breakAfterDeploy('The route could not be made.');
+    expect(await run(upgradeArgs(), fake)).toBe(1);
+    expect(fake.current('openmind')?.version_id).toBe(oldId);
+    const text = fake.lines.join('\n');
+    expect(text).toContain('The route could not be made.');
+    expect(text).toContain('Release 1.2.0 is running again.');
+  });
+
+  it('says that nothing changed when the deploy never began', async () => {
+    const fake = setup(OLD, NEW);
+    fake.breakCommand('deploy --config', 'Too many requests.');
+    expect(await run(upgradeArgs(), fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('Release 1.2.0 still runs, as before.');
+    expect(fake.wranglerCalls.some((call) => call.args[0] === 'rollback')).toBe(false);
+  });
+
+  it('says beforehand when there is no way back, and does not offer one after', async () => {
+    const far = makeRelease({
+      version: '1.3.0',
+      schema_version: 2,
+      upgrades_from: '1.0.0',
+      migration_tag: 'v2',
+    });
+    const fake = setup(OLD, far);
+    expect(await run(upgradeArgs(), fake)).toBe(0);
+    expect(fake.lines[0]).toContain('you cannot go back to release 1.2.0');
+    expect(fake.current('openmind')?.hosted.previous).toBeNull();
+    const broken = setup(OLD, far);
+    broken.silenceRelease('1.3.0');
+    expect(await run(upgradeArgs(), broken)).toBe(1);
+    expect(broken.wranglerCalls.some((call) => call.args[0] === 'rollback')).toBe(false);
+    expect(broken.lines.join('\n')).toContain('Your data is kept.');
   });
 });

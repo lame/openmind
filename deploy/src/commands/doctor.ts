@@ -13,7 +13,7 @@ import { newestRelease } from '../release-source.ts';
 import { setUpAddress, type Hosted } from '../settings.ts';
 import { Stopped } from '../stopped.ts';
 import type { World } from '../world.ts';
-import { workerRef } from './common.ts';
+import { stateNow, workerRef } from './common.ts';
 
 const BACKUP_LIMIT_MS = 36 * 60 * 60 * 1000;
 const REQUIRED_SECRETS: readonly string[] = ['ROOT_SECRET', 'SETUP_CODE'];
@@ -172,11 +172,7 @@ async function probeDoor(world: World, ref: WorkerRef, now: WorkerNow | null): P
     };
   }
   try {
-    const state = await withDoor(
-      world,
-      { name: ref.name, account: ref.account, address },
-      async (door) => await door.state(),
-    );
+    const state = await withDoor(world, { ...ref, address, bucket: now.hosted.bucket }, stateNow);
     return { state, address, why: null, error: null };
   } catch (error) {
     if (error instanceof Stopped) {
@@ -203,7 +199,9 @@ function answersCheck(probe: Probe): Check {
   if (probe.error !== null) {
     return wrong(probe.error);
   }
-  return wrong('The instance did not answer. Check that the Worker is running, then try again.');
+  return wrong(
+    'The instance did not answer. Run npx openmind-host create to install the same release again. If that does not help, run go-back or upgrade.',
+  );
 }
 
 function databaseCheck(probe: Probe): Check {
@@ -216,7 +214,7 @@ function databaseCheck(probe: Probe): Check {
   }
   const fault = state.fault ?? 'it gave no reason.';
   return wrong(
-    `The database was refused: ${fault} Install a release that knows this database, or fix the database, then try again.`,
+    `The database was refused: ${fault} Run npx openmind-host go-back to return to the release before, or upgrade to install a newer one.`,
   );
 }
 
@@ -224,6 +222,9 @@ function setupCheck(probe: Probe): Check {
   const state = probe.state;
   if (state === null) {
     return unchecked(probe, 'The set-up was not checked');
+  }
+  if (state.is_set_up === null) {
+    return look('The set-up was not checked because the database was refused.');
   }
   if (state.is_set_up) {
     return good('The instance is set up.');
@@ -253,17 +254,15 @@ function backupAgeCheck(world: World, newest: string): Check {
   const made = Date.parse(newest);
   if (Number.isNaN(made) || world.now() - made > BACKUP_LIMIT_MS) {
     return wrong(
-      `The newest good backup is older than 36 hours, so it was made at ${newest}. Open Settings in your Openmind and check backups, then run doctor again.`,
+      `The newest good backup is older than 36 hours: it was made at ${newest}. Run npx openmind-host backup to make one now. If that fails too, look at the logs of the Worker in the Cloudflare dashboard.`,
     );
   }
   return good(`The newest good backup was made at ${newest}, less than 36 hours ago.`);
 }
 
 function noBackupCheck(state: InstanceState): Check {
-  if (state.is_set_up) {
-    return wrong(
-      'There is no good backup yet. Open Settings in your Openmind and make one, then run doctor again.',
-    );
+  if (state.is_set_up === true) {
+    return wrong('There is no good backup yet. Run npx openmind-host backup to make one.');
   }
   return look('There is no good backup yet because the instance is not set up.');
 }
@@ -282,13 +281,25 @@ function backupCheck(world: World, probe: Probe): Check {
   }
   if (facts.is_failing) {
     return wrong(
-      'The last backup failed. Open Settings in your Openmind to see what happened, then run doctor again.',
+      'The last backup, or the trial of one, failed. It is tried again by itself. Run npx openmind-host backup to try now. If that fails too, look at the logs of the Worker in the Cloudflare dashboard.',
     );
   }
   if (facts.newest_good_at === null) {
     return noBackupCheck(state);
   }
   return backupAgeCheck(world, facts.newest_good_at);
+}
+
+/** Only said when something is held, because most instances were never restored. */
+function heldCheck(probe: Probe): readonly Check[] {
+  if ((probe.state?.held ?? null) === null) {
+    return [];
+  }
+  return [
+    wrong(
+      'A backup was restored, and what may have been done since then is still held. Bills, reminders and other timed work stand still. Run npx openmind-host held to see it and to go on.',
+    ),
+  ];
 }
 
 async function releaseCheck(
@@ -358,13 +369,18 @@ export async function doctor(world: World, options: DoctorOptions): Promise<numb
   const worker = await workerCheck(world, ref);
   mark(worker.check);
   mark(await secretsCheck(world, ref, worker.now));
-  mark(await bucketCheck(world, ref, `${options.name}-files`));
+  const bucket =
+    worker.now?.kind === 'openmind' ? worker.now.hosted.bucket : `${options.name}-files`;
+  mark(await bucketCheck(world, ref, bucket));
   const probe = await probeDoor(world, ref, worker.now);
   mark(answersCheck(probe));
   mark(databaseCheck(probe));
   mark(setupCheck(probe));
   mark(emailCheck(probe));
   mark(backupCheck(world, probe));
+  for (const check of heldCheck(probe)) {
+    mark(check);
+  }
   mark(await releaseCheck(world, options.trust, currentRelease(worker.now, probe)));
   return results.includes(true) ? 1 : 0;
 }

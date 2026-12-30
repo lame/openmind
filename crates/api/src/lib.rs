@@ -221,6 +221,8 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
         LEAVES,
         FLAGS,
         FOR_TEST,
+        // Each guess of its key reads the bucket.
+        upkeep::FOLDER,
         PASSKEY_START,
         box_page::PAGE,
     ]

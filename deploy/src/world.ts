@@ -20,6 +20,8 @@ export interface WranglerMore {
 export interface AskRequest {
   readonly method: 'GET' | 'POST';
   readonly key?: string;
+  /** How long the answer may take, when that is longer than usual. */
+  readonly patience_ms?: number;
 }
 
 /** What an address answered, or null when there was no answer. */

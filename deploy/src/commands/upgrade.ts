@@ -1,24 +1,21 @@
-import { currentWorker, resolveAccount, rollback, type WorkerRef } from '../cloudflare.ts';
-import { withDoor, type Door } from '../door.ts';
+import { currentWorker, resolveAccount, type WorkerRef } from '../cloudflare.ts';
+import { withDoor, type Door, type InstanceState } from '../door.ts';
+import { isFields, isList, type Json } from '../json.ts';
 import { compareVersions, type Manifest } from '../manifest.ts';
 import { loadRelease } from '../release-source.ts';
 import type { Release } from '../release.ts';
-import type { Hosted } from '../settings.ts';
 import { Stopped } from '../stopped.ts';
 import type { World } from '../world.ts';
 import {
   addressFor,
   backupFirst,
-  missingOpenmind,
-  notOpenmind,
-  requireReady,
-  rollbackCommand,
+  openmindAt,
+  stateNow,
   workerRef,
+  type OpenmindNow,
 } from './common.ts';
 import { deployRelease } from './deploy-release.ts';
-import { waitHealthy, type HealthResult } from './health.ts';
-
-const HEALTH_WAIT_MS = 300_000;
+import { putBack, reasonOf, rollbackCommand, waitHealthy } from './health.ts';
 
 /** Options of upgrade. */
 export interface UpgradeOptions {
@@ -29,29 +26,15 @@ export interface UpgradeOptions {
   readonly without_backup: boolean;
 }
 
-interface UpgradePlace {
-  readonly version_id: string;
-  readonly release: string;
-}
-
-interface Existing {
-  readonly version_id: string;
-  readonly release: string;
-  readonly hosted: Hosted;
-}
-
 interface UpgradeContext {
   readonly world: World;
   readonly ref: WorkerRef;
   readonly door: Door;
   readonly release: Release;
-  readonly old: Existing;
-}
-
-interface DoorContext {
-  readonly world: World;
-  readonly ref: WorkerRef;
-  readonly door: Door;
+  readonly old: OpenmindNow & { readonly release: string };
+  /** How it was before, or null when it did not answer. */
+  readonly before: InstanceState | null;
+  readonly can_go_back: boolean;
 }
 
 function checkVersion(manifest: Manifest, current: string): void {
@@ -72,99 +55,89 @@ function checkVersion(manifest: Manifest, current: string): void {
   }
 }
 
-function wrongReason(health: HealthResult, version: string): string {
-  if (health.kind === 'refused') {
-    const fault = health.state.fault ?? 'the database refused it.';
-    return `Release ${version} could not start: ${fault}`;
-  }
-  const state = health.kind === 'timeout' ? health.state : null;
-  if (state === null) {
-    return `Release ${version} did not answer within 5 minutes.`;
-  }
-  if (state.fault !== null && state.fault !== '') {
-    return `Release ${version} did not become ready within 5 minutes: ${state.fault}`;
-  }
-  return `Release ${version} did not become ready within 5 minutes.`;
+function lastTag(migrations: Json | undefined): string | null {
+  const last = isList(migrations) ? migrations.at(-1) : undefined;
+  const tag = isFields(last) ? last['tag'] : undefined;
+  return typeof tag === 'string' ? tag : null;
 }
 
-async function putBack(ctx: DoorContext, place: UpgradePlace): Promise<boolean> {
-  try {
-    await rollback(ctx.world, ctx.ref, place.version_id, `Go back to release ${place.release}`);
-  } catch (error) {
-    if (error instanceof Stopped) {
-      ctx.world.say(error.message);
-      return false;
-    }
-    throw error;
-  }
-  const health = await waitHealthy(
-    ctx.world,
-    ctx.door,
-    { release: place.release, steps_known: null, fail_on_refused: true },
-    HEALTH_WAIT_MS,
-  );
-  return health.kind === 'healthy';
+/** Cloudflare puts no version back from before a change to the classes that hold the data. */
+function canGoBack(manifest: Manifest, old: OpenmindNow): boolean {
+  const next = lastTag(manifest.worker['migrations']);
+  return old.migration_tag === null || next === null || next === old.migration_tag;
 }
 
-async function recover(ctx: UpgradeContext, health: HealthResult): Promise<void> {
-  const reason = wrongReason(health, ctx.release.manifest.version);
-  const back = await putBack(ctx, {
-    version_id: ctx.old.version_id,
-    release: ctx.old.release,
-  });
-  if (back) {
-    ctx.world.say(`${reason} Release ${ctx.old.release} is running again.`);
+function worked(before: InstanceState | null): boolean {
+  return before?.database === 'ready';
+}
+
+async function recover(ctx: UpgradeContext, reason: string): Promise<void> {
+  const { world, ref, old } = ctx;
+  if (!ctx.can_go_back) {
+    world.say(
+      `${reason} Cloudflare cannot put release ${old.release} back after this change. Your data is kept. Install a newer release with npx openmind-host upgrade as soon as there is one.`,
+    );
     return;
   }
-  ctx.world.say(
-    `${reason} Cloudflare could not put release ${ctx.old.release} back. Run this command yourself: ${rollbackCommand(ctx.ref, ctx.old.version_id)}`,
-  );
+  const health = await putBack(world, ctx, {
+    version_id: old.version_id,
+    wanted: {
+      release: old.release,
+      steps_known: null,
+      needs_root_key: ctx.before?.has_root_key === true,
+    },
+  });
+  if (health === null) {
+    world.say(
+      `${reason} Cloudflare did not put release ${old.release} back. Run this command yourself: ${rollbackCommand(ref, old.version_id)}`,
+    );
+  } else if (health.kind === 'healthy') {
+    world.say(`${reason} Release ${old.release} is running again.`);
+  } else {
+    const same = worked(ctx.before) ? '' : ' It did not work before the upgrade either.';
+    world.say(
+      `${reason} Release ${old.release} is back, but it does not work: ${reasonOf(health, old.release)}${same}`,
+    );
+  }
+}
+
+/** Deploys. If that fails, says whether the new version runs all the same. */
+async function deployed(ctx: UpgradeContext): Promise<string | null> {
+  const { world, ref, old } = ctx;
+  const previous = ctx.can_go_back ? { version_id: old.version_id, release: old.release } : null;
+  try {
+    await deployRelease(world, ref, ctx.release, { ...old.hosted, previous });
+    return null;
+  } catch (error) {
+    if (!(error instanceof Stopped)) {
+      throw error;
+    }
+    const live = await currentWorker(world, ref);
+    if (live.kind === 'openmind' && live.version_id === old.version_id) {
+      throw new Stopped(`${error.message} Release ${old.release} still runs, as before.`);
+    }
+    return error.message;
+  }
 }
 
 async function deployAndCheck(ctx: UpgradeContext): Promise<number> {
-  const hosted = {
-    ...ctx.old.hosted,
-    previous: { version_id: ctx.old.version_id, release: ctx.old.release },
-  };
-  await deployRelease(ctx.world, ctx.ref, ctx.release, hosted);
-  const health = await waitHealthy(
-    ctx.world,
-    ctx.door,
-    {
-      release: ctx.release.manifest.version,
-      steps_known: ctx.release.manifest.schema_version,
-      fail_on_refused: true,
-    },
-    HEALTH_WAIT_MS,
-  );
+  const { manifest } = ctx.release;
+  const fault = await deployed(ctx);
+  if (fault !== null) {
+    await recover(ctx, fault);
+    return 1;
+  }
+  const health = await waitHealthy(ctx.door, {
+    release: manifest.version,
+    steps_known: manifest.schema_version,
+    needs_root_key: ctx.before?.has_root_key === true,
+  });
   if (health.kind === 'healthy') {
-    ctx.world.say(`The instance is now running release ${ctx.release.manifest.version}.`);
+    ctx.world.say(`The instance is now running release ${manifest.version}.`);
     return 0;
   }
-  await recover(ctx, health);
+  await recover(ctx, reasonOf(health, manifest.version));
   return 1;
-}
-
-async function noteLive(ctx: UpgradeContext): Promise<UpgradeContext> {
-  const live = await currentWorker(ctx.world, ctx.ref);
-  if (live.kind !== 'openmind') {
-    throw missingOpenmind(ctx.ref.name);
-  }
-  return {
-    ...ctx,
-    old: {
-      version_id: live.version_id,
-      release: live.release ?? ctx.old.release,
-      hosted: live.hosted,
-    },
-  };
-}
-
-async function performUpgrade(ctx: UpgradeContext, withoutBackup: boolean): Promise<number> {
-  const state = await ctx.door.state();
-  requireReady(state);
-  await backupFirst(ctx.world, ctx.door, state, withoutBackup);
-  return await deployAndCheck(await noteLive(ctx));
 }
 
 /** Installs a newer release, taking a backup first and going back when it does not work. */
@@ -172,28 +145,24 @@ export async function upgrade(world: World, options: UpgradeOptions): Promise<nu
   const release = await loadRelease(world, { release: options.release, trust: options.trust });
   const account = await resolveAccount(world, options.account);
   const ref = workerRef(options.name, account);
-  const now = await currentWorker(world, ref);
-  if (now.kind === 'none') {
-    throw missingOpenmind(ref.name);
-  }
-  if (now.kind === 'foreign') {
-    throw notOpenmind(ref.name);
-  }
+  const now = await openmindAt(world, ref);
   if (now.release === null) {
     throw new Stopped(
       'The running release did not say its version. Run npx openmind-host doctor, then try again.',
     );
   }
   checkVersion(release.manifest, now.release);
-  const old: Existing = {
-    version_id: now.version_id,
-    release: now.release,
-    hosted: now.hosted,
-  };
-  const address = addressFor(now.hosted, undefined);
-  let code = 0;
-  await withDoor(world, { name: ref.name, account: ref.account, address }, async (door) => {
-    code = await performUpgrade({ world, ref, door, release, old }, options.without_backup);
+  const old = { ...now, release: now.release };
+  const place = { ...ref, address: addressFor(now.hosted), bucket: now.hosted.bucket };
+  return await withDoor(world, place, async (door) => {
+    const before = await stateNow(door);
+    const can_go_back = canGoBack(release.manifest, old);
+    if (!can_go_back) {
+      world.say(
+        `Release ${release.manifest.version} changes how Cloudflare keeps the data, so you cannot go back to release ${old.release} after it.`,
+      );
+    }
+    await backupFirst(world, door, before, options.without_backup);
+    return await deployAndCheck({ world, ref, door, release, old, before, can_go_back });
   });
-  return code;
 }

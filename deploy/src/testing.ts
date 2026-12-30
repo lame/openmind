@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isFields, isList, parseJson, type Fields, type Json } from './json.ts';
@@ -8,7 +9,7 @@ import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts
 const START_CLOCK = Date.UTC(2026, 11, 26, 12, 0, 0);
 const STATE_PATH = '/api/upkeep/state';
 const BACKUP_PATH = '/api/upkeep/backup';
-const SHORTEST_KEY = 43;
+const KEY_LENGTH = 43;
 
 /** Thrown when the fake is told to stop after a number of calls. */
 export class CutOff extends Error {}
@@ -48,6 +49,7 @@ export interface InstanceSetup {
 /** How the fake answers a backup request. */
 export interface BackupSetup {
   readonly mode?: 'ok' | 'fail' | 'swallow';
+  readonly failed_tries?: number;
   readonly newest_good_at?: string | null;
   readonly is_failing?: boolean;
 }
@@ -97,6 +99,9 @@ interface FakeVersion {
   readonly hosted: Hosted;
   readonly openmind: boolean;
   readonly bindings: readonly FakeBinding[];
+  /** As at Cloudflare, each version has the secrets of its own time. */
+  readonly secrets: ReadonlyMap<string, string>;
+  readonly migration_tag: string;
 }
 
 interface BackupState {
@@ -104,6 +109,7 @@ interface BackupState {
   newest_good_id: string | null;
   is_failing: boolean;
   is_running: boolean;
+  failed_tries: number;
   mode: 'ok' | 'fail' | 'swallow';
   asks: number;
   swallow_seen: number;
@@ -114,7 +120,8 @@ interface FakeWorker {
   openmind: boolean;
   readonly versions: Map<string, FakeVersion>;
   current_id: string | null;
-  readonly secrets: Map<string, string>;
+  /** The addresses at Cloudflare that lead to it. */
+  addresses: Set<string>;
   is_set_up: boolean;
   sends_email: boolean;
   backup: BackupState;
@@ -128,6 +135,9 @@ interface FakeState {
   readonly login_succeeds: boolean;
   readonly r2_on: boolean;
   readonly buckets: Set<string>;
+  readonly objects: Map<string, string>;
+  readonly broken: Map<string, string>;
+  half_deploys: string | null;
   readonly workers: Map<string, FakeWorker>;
   readonly releases: Map<string, ReleaseInfo>;
   readonly files: Map<string, Uint8Array>;
@@ -165,8 +175,14 @@ export interface FakeCloudflare extends World {
   setDownload(address: string, bytes: Uint8Array | null): void;
   setBackup(name: string, setup: BackupSetup): void;
   silenceRelease(version: string): void;
+  /** Takes away the way to a Worker, as when its route is deleted. */
+  loseAddress(name: string): void;
+  /** From now on each call that begins so fails with this text. */
+  breakCommand(start: string, says: string | null): void;
+  /** The next deploys upload the version, and then fail with this text. */
+  breakAfterDeploy(says: string): void;
+  objects(): readonly string[];
   setLiveVersions(name: string, versions: readonly LiveVersion[]): void;
-  setSecret(name: string, key: string, value: string | null): void;
   buckets(): readonly string[];
   secretNames(name: string): readonly string[];
   secretValue(name: string, key: string): string | undefined;
@@ -247,9 +263,28 @@ function handleLogin(state: FakeState, more: WranglerMore | undefined): Ran {
   return fail(1, 'The login did not finish.');
 }
 
-function handleR2(state: FakeState, args: readonly string[]): Ran {
+function handleObject(state: FakeState, args: readonly string[], stdin: string): Ran {
+  const path = args[3] ?? '';
+  if (!args.includes('--remote')) {
+    return fail(1, 'Without --remote, Wrangler only writes on this computer.');
+  }
+  if (!state.buckets.has(path.slice(0, path.indexOf('/')))) {
+    return fail(1, 'The bucket does not exist (code 10006).');
+  }
+  if (args[2] === 'put') {
+    state.objects.set(path, stdin);
+  } else {
+    state.objects.delete(path);
+  }
+  return ok('');
+}
+
+function handleR2(state: FakeState, args: readonly string[], stdin: string): Ran {
   if (!state.r2_on) {
     return fail(1, 'R2 is not enabled for this account (code 10042).');
+  }
+  if (args[1] === 'object') {
+    return handleObject(state, args, stdin);
   }
   const action = args[2] ?? '';
   const bucket = args[3] ?? '';
@@ -269,37 +304,65 @@ function handleR2(state: FakeState, args: readonly string[]): Ran {
   return fail(1, `The fake does not know r2 bucket ${action}.`);
 }
 
-function applySecretValues(worker: FakeWorker, stdin: string): string | null {
+function secretsWith(
+  before: ReadonlyMap<string, string>,
+  stdin: string,
+): ReadonlyMap<string, string> | null {
   const parsed = parseJson(stdin);
   if (!isFields(parsed)) {
-    return 'The secrets were not a JSON object.';
+    return null;
   }
+  const secrets = new Map(before);
   for (const [name, value] of Object.entries(parsed)) {
-    if (value === null) {
-      worker.secrets.delete(name);
-    } else if (typeof value === 'string') {
-      worker.secrets.set(name, value);
-    } else {
-      return `The secret ${name} was not text or null.`;
+    if (typeof value !== 'string') {
+      return null;
     }
+    secrets.set(name, value);
   }
-  return null;
+  return secrets;
+}
+
+function versionNow(worker: FakeWorker): FakeVersion | undefined {
+  return worker.current_id === null ? undefined : worker.versions.get(worker.current_id);
+}
+
+/** A change of a secret makes a new version. Cloudflare refuses it unless the newest one runs. */
+function changeSecrets(state: FakeState, worker: FakeWorker, stdin: string): Ran {
+  const now = versionNow(worker);
+  if (now === undefined || [...worker.versions.keys()].at(-1) !== now.id) {
+    return fail(
+      1,
+      "Secret edit failed. You attempted to modify a secret, but the latest version of your Worker isn't currently deployed.",
+    );
+  }
+  const secrets = secretsWith(now.secrets, stdin);
+  if (secrets === null) {
+    return fail(1, 'The secrets were not a JSON object of texts.');
+  }
+  addVersion(state, worker, { ...now, secrets });
+  return ok('');
+}
+
+function addVersion(state: FakeState, worker: FakeWorker, version: FakeVersion): string {
+  const id = `v${state.next_version}`;
+  state.next_version += 1;
+  worker.versions.set(id, { ...version, id });
+  worker.current_id = id;
+  return id;
 }
 
 function handleSecret(state: FakeState, args: readonly string[], stdin: string): Ran {
   const action = args[1] ?? '';
-  const name = flagValue(args, '--name') ?? '';
-  const worker = state.workers.get(name);
+  const worker = state.workers.get(flagValue(args, '--name') ?? '');
   if (worker === undefined) {
     return fail(1, 'The Worker does not exist (code 10007).');
   }
   if (action === 'list') {
-    const list = [...worker.secrets.keys()].map((secret) => ({ name: secret }));
-    return ok(JSON.stringify(list));
+    const names = versionNow(worker)?.secrets.keys() ?? [];
+    return ok(JSON.stringify([...names].map((name) => ({ name }))));
   }
   if (action === 'bulk') {
-    const problem = applySecretValues(worker, stdin);
-    return problem === null ? ok('') : fail(1, problem);
+    return changeSecrets(state, worker, stdin);
   }
   return fail(1, `The fake does not know secret ${action}.`);
 }
@@ -335,7 +398,8 @@ function handleVersionsView(state: FakeState, args: readonly string[]): Ran {
     return fail(1, 'The version does not exist.');
   }
   const bindings = version.bindings.map(bindingJson);
-  return ok(JSON.stringify({ resources: { bindings } }));
+  const script_runtime = { migration_tag: version.migration_tag };
+  return ok(JSON.stringify({ resources: { bindings, script_runtime } }));
 }
 
 interface DeployConfig {
@@ -345,6 +409,13 @@ interface DeployConfig {
   readonly bucket: string;
   readonly release: string;
   readonly hosted: Hosted;
+  readonly migration_tag: string;
+}
+
+function tagOf(parsed: Fields): string {
+  const migrations = parsed['migrations'];
+  const last = fieldsOf(isList(migrations) ? migrations.at(-1) : undefined);
+  return (last === null ? null : stringField(last, 'tag')) ?? 'v1';
 }
 
 function bucketNameOf(worker: Fields): string | null {
@@ -412,7 +483,7 @@ function configFromText(text: string): DeployConfig {
   if (hosted.bucket !== base.bucket) {
     throw new Error('The fake deploy config names two different buckets.');
   }
-  return { ...base, release: vars.release, hosted };
+  return { ...base, release: vars.release, hosted, migration_tag: tagOf(parsed) };
 }
 
 function checkDeployFolder(files: Files, config: DeployConfig): void {
@@ -440,7 +511,7 @@ function newWorker(name: string): FakeWorker {
     openmind: true,
     versions: new Map(),
     current_id: null,
-    secrets: new Map(),
+    addresses: new Set(),
     is_set_up: false,
     sends_email: false,
     backup: {
@@ -448,6 +519,7 @@ function newWorker(name: string): FakeWorker {
       newest_good_id: null,
       is_failing: false,
       is_running: false,
+      failed_tries: 0,
       mode: 'ok',
       asks: 0,
       swallow_seen: 0,
@@ -461,7 +533,7 @@ function deployedTarget(name: string): string {
   return `https://${name}.made-up.workers.dev`;
 }
 
-function handleDeploy(state: FakeState, args: readonly string[]): Ran {
+function deployConfig(state: FakeState, args: readonly string[]): DeployConfig {
   const configPath = flagValue(args, '--config') ?? '';
   const folder = dirname(configPath);
   const configFile = configPath.slice(folder.length + 1);
@@ -478,24 +550,32 @@ function handleDeploy(state: FakeState, args: readonly string[]): Ran {
   if (!state.buckets.has(config.bucket)) {
     throw new Error(`The deploy names the bucket ${config.bucket}, which is not there.`);
   }
+  return config;
+}
+
+function handleDeploy(state: FakeState, args: readonly string[]): Ran {
+  const config = deployConfig(state, args);
   const existing = state.workers.get(config.name);
   if (existing !== undefined && !existing.openmind) {
     throw new Error('The fake refuses to deploy over a Worker that is not an Openmind.');
   }
   const worker = existing ?? newWorker(config.name);
   state.workers.set(config.name, worker);
-  const id = `v${state.next_version}`;
-  state.next_version += 1;
-  const version: FakeVersion = {
-    id,
+  addVersion(state, worker, {
+    id: '',
     release: config.release,
     hosted: config.hosted,
     openmind: true,
     bindings: openmindBindings(config.release, config.hosted),
-  };
-  worker.versions.set(id, version);
-  worker.current_id = id;
-  return { code: 0, out: '', err: '', deployed_to: [deployedTarget(config.name)] };
+    secrets: versionNow(worker)?.secrets ?? new Map(),
+    migration_tag: config.migration_tag,
+  });
+  const target = config.hosted.domain ?? deployedTarget(config.name);
+  worker.addresses = new Set([httpBase(target)]);
+  if (state.half_deploys !== null) {
+    return fail(1, state.half_deploys);
+  }
+  return { code: 0, out: '', err: '', deployed_to: [target] };
 }
 
 function handleRollback(state: FakeState, args: readonly string[]): Ran {
@@ -505,8 +585,12 @@ function handleRollback(state: FakeState, args: readonly string[]): Ran {
   if (worker === undefined) {
     return fail(1, 'The version does not exist.');
   }
-  if (!worker.versions.has(versionId)) {
+  const version = worker.versions.get(versionId);
+  if (version === undefined) {
     return fail(1, 'The version does not exist.');
+  }
+  if (version.migration_tag !== versionNow(worker)?.migration_tag) {
+    return fail(1, 'A Durable Object migration lies between the two versions.');
   }
   worker.current_id = versionId;
   return ok('');
@@ -514,8 +598,13 @@ function handleRollback(state: FakeState, args: readonly string[]): Ran {
 
 function dispatchWrangler(state: FakeState, args: readonly string[], stdin: string): Ran {
   const command = args[0] ?? '';
+  for (const [start, says] of state.broken) {
+    if (args.join(' ').startsWith(start)) {
+      return fail(1, says);
+    }
+  }
   if (command === 'r2') {
-    return handleR2(state, args);
+    return handleR2(state, args, stdin);
   }
   if (command === 'secret') {
     return handleSecret(state, args, stdin);
@@ -597,6 +686,7 @@ function backupJson(backup: BackupState): Json {
     newest_good_id: backup.newest_good_id,
     is_failing: backup.is_failing,
     is_running: backup.is_running,
+    failed_tries: backup.failed_tries,
   };
 }
 
@@ -606,15 +696,15 @@ function stateBody(
   version: FakeVersion,
   db: DbAnswer,
 ): string {
-  const code = worker.secrets.get('SETUP_CODE');
-  const root = worker.secrets.get('ROOT_SECRET');
+  const code = version.secrets.get('SETUP_CODE');
+  const root = version.secrets.get('ROOT_SECRET');
   const body = {
     release: version.release,
     database: db.database,
     fault: db.fault,
     steps_here: db.steps_here,
     steps_known: db.steps_known,
-    is_set_up: worker.is_set_up,
+    is_set_up: db.database === 'ready' ? worker.is_set_up : null,
     has_root_key: root !== undefined && root !== '',
     has_set_up_code: code !== undefined && code.length >= 16,
     has_bucket: state.buckets.has(version.hosted.bucket),
@@ -650,6 +740,7 @@ function finishBackup(state: FakeState, worker: FakeWorker, askedAt: string): vo
   worker.backup.newest_good_id = `bk${state.next_backup}`;
   state.next_backup += 1;
   worker.backup.is_failing = false;
+  worker.backup.failed_tries = 0;
   worker.backup.is_running = false;
 }
 
@@ -658,6 +749,7 @@ function applyBackupAsk(state: FakeState, worker: FakeWorker): string {
   const backup = worker.backup;
   if (backup.mode === 'fail') {
     backup.is_failing = true;
+    backup.failed_tries += 1;
     backup.is_running = false;
   } else if (backup.mode === 'ok') {
     finishBackup(state, worker, askedAt);
@@ -679,23 +771,12 @@ function handleBackupPost(state: FakeState, worker: FakeWorker, version: FakeVer
   if (db.database !== 'ready') {
     return { status: 503, body: problem('unavailable', 503) };
   }
-  const root = worker.secrets.get('ROOT_SECRET');
+  const root = version.secrets.get('ROOT_SECRET');
   if (!worker.is_set_up || root === undefined || root === '') {
     return { status: 503, body: problem('not_set_up', 503) };
   }
   const askedAt = applyBackupAsk(state, worker);
   return { status: 202, body: JSON.stringify({ asked_at: askedAt }) };
-}
-
-function basesOf(version: FakeVersion): readonly string[] {
-  const raw: string[] = [];
-  if (version.hosted.address !== '') {
-    raw.push(version.hosted.address);
-  }
-  if (version.hosted.domain !== null) {
-    raw.push(version.hosted.domain);
-  }
-  return raw.map((address) => httpBase(address));
 }
 
 function workerForAddress(
@@ -710,18 +791,19 @@ function workerForAddress(
     if (version === undefined) {
       continue;
     }
-    if (basesOf(version).some((base) => address.startsWith(`${base}/api/upkeep/`))) {
+    if ([...worker.addresses].some((base) => address.startsWith(`${base}/api/upkeep/`))) {
       return { worker, version };
     }
   }
   return null;
 }
 
-function keyMatches(worker: FakeWorker, key: string | undefined): boolean {
-  if (key === undefined || key.length < SHORTEST_KEY) {
+function keyMatches(state: FakeState, version: FakeVersion, key: string | undefined): boolean {
+  if (key?.length !== KEY_LENGTH) {
     return false;
   }
-  return worker.secrets.get('UPKEEP_KEY') === key;
+  const hash = createHash('sha256').update(key).digest('base64url');
+  return state.objects.has(`${version.hosted.bucket}/upkeep/door/${hash}`);
 }
 
 function handleUpkeepAsk(state: FakeState, address: string, request: AskRequest): AskAnswer | null {
@@ -734,7 +816,7 @@ function handleUpkeepAsk(state: FakeState, address: string, request: AskRequest)
   if (!isState && !isBackup) {
     return { status: 404, body: problem('not_found', 404) };
   }
-  if (!keyMatches(found.worker, request.key)) {
+  if (!keyMatches(state, found.version, request.key)) {
     return { status: 404, body: problem('not_found', 404) };
   }
   if (isState) {
@@ -882,6 +964,8 @@ function addForeignWorker(state: FakeState, name: string): void {
     hosted: { address: '', domain: null, bucket: '', previous: null },
     openmind: false,
     bindings: [{ type: 'kv_namespace', name: 'OTHER', text: null }],
+    secrets: new Map(),
+    migration_tag: 'v1',
   };
   worker.versions.set(id, version);
   worker.current_id = id;
@@ -898,6 +982,7 @@ function applyBackupSetup(backup: BackupState, setup: BackupSetup): void {
   if (setup.is_failing !== undefined) {
     backup.is_failing = setup.is_failing;
   }
+  backup.failed_tries = setup.failed_tries ?? backup.failed_tries;
 }
 
 function addInstance(state: FakeState, name: string, setup: InstanceSetup): string {
@@ -909,23 +994,20 @@ function addInstance(state: FakeState, name: string, setup: InstanceSetup): stri
   if (setup.backup !== undefined) {
     applyBackupSetup(worker.backup, setup.backup);
   }
-  for (const [key, value] of Object.entries(setup.secrets ?? {})) {
-    worker.secrets.set(key, value);
-  }
   state.buckets.add(hosted.bucket);
-  const id = `v${state.next_version}`;
-  state.next_version += 1;
-  const version: FakeVersion = {
-    id,
+  if (hosted.address !== '') {
+    worker.addresses.add(httpBase(hosted.address));
+  }
+  state.workers.set(name, worker);
+  return addVersion(state, worker, {
+    id: '',
     release: setup.release,
     hosted,
     openmind: true,
     bindings: openmindBindings(setup.release, hosted),
-  };
-  worker.versions.set(id, version);
-  worker.current_id = id;
-  state.workers.set(name, worker);
-  return id;
+    secrets: new Map(Object.entries(setup.secrets ?? {})),
+    migration_tag: 'v1',
+  });
 }
 
 function workerNamed(state: FakeState, name: string): FakeWorker | null {
@@ -954,21 +1036,38 @@ function currentOf(
   return { release: version.release, hosted: version.hosted, version_id: version.id };
 }
 
-function setSecret(state: FakeState, name: string, key: string, value: string | null): void {
+function secretsOf(state: FakeState, name: string): ReadonlyMap<string, string> {
   const worker = workerNamed(state, name);
-  if (worker === null) {
-    return;
-  }
-  if (value === null) {
-    worker.secrets.delete(key);
-  } else {
-    worker.secrets.set(key, value);
-  }
+  return (worker === null ? undefined : versionNow(worker)?.secrets) ?? new Map<string, string>();
+}
+
+type FaultMethods = 'loseAddress' | 'breakCommand' | 'breakAfterDeploy' | 'objects';
+
+function faultMethods(state: FakeState): Pick<FakeCloudflare, FaultMethods> {
+  return {
+    loseAddress: (name) => {
+      workerNamed(state, name)?.addresses.clear();
+    },
+    breakCommand: (start, says) => {
+      if (says === null) {
+        state.broken.delete(start);
+      } else {
+        state.broken.set(start, says);
+      }
+    },
+    breakAfterDeploy: (says) => {
+      state.half_deploys = says;
+    },
+    objects: () => [...state.objects.keys()],
+  };
 }
 
 function helperMethods(
   state: FakeState,
-): Omit<FakeCloudflare, keyof World | 'lines' | 'events' | 'wranglerCalls' | 'askCalls'> {
+): Omit<
+  FakeCloudflare,
+  keyof World | FaultMethods | 'lines' | 'events' | 'wranglerCalls' | 'askCalls'
+> {
   return {
     cutOffAfter: (calls) => {
       state.cutoff = calls;
@@ -1007,12 +1106,9 @@ function helperMethods(
         worker.live = versions;
       }
     },
-    setSecret: (name, key, value) => {
-      setSecret(state, name, key, value);
-    },
     buckets: () => [...state.buckets].sort(),
-    secretNames: (name) => [...(workerNamed(state, name)?.secrets.keys() ?? [])].sort(),
-    secretValue: (name, key) => workerNamed(state, name)?.secrets.get(key),
+    secretNames: (name) => [...secretsOf(state, name).keys()].sort(),
+    secretValue: (name, key) => secretsOf(state, name).get(key),
     current: (name) => currentOf(state, name),
     versionIds: (name) => [...(workerNamed(state, name)?.versions.keys() ?? [])],
     isForeign: (name) => {
@@ -1061,6 +1157,9 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     login_succeeds: flags.login_succeeds,
     r2_on: flags.r2_on,
     buckets: new Set(flags.buckets),
+    objects: new Map(),
+    broken: new Map(),
+    half_deploys: null,
     workers: new Map(),
     releases: new Map(),
     files: new Map(),
@@ -1083,6 +1182,7 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
   return {
     ...worldMethods(state),
     ...helperMethods(state),
+    ...faultMethods(state),
     lines: state.lines,
     events: state.events,
     wranglerCalls: state.wranglerCalls,

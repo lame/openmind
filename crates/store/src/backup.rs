@@ -18,7 +18,7 @@ const PAGE: u16 = 500;
 
 /// Each table after those its rows point to. Otherwise a restore looks for the children of every
 /// parent it adds, which takes hours in a large database.
-fn tables(tx: &impl Sql) -> Result<Vec<Table>, DbFault> {
+pub(crate) fn tables(tx: &impl Sql) -> Result<Vec<Table>, DbFault> {
     let mut left = tx.tables()?;
     left.retain(|table| table.name() != STEPS && table.name() != READERS);
     let mut sorted: Vec<Table> = Vec::new();
