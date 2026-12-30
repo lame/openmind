@@ -5,6 +5,8 @@
 #
 # `main` has no run of its own: a pull request must be up to date with it, so what merges is what
 # was tested. The job names are the checks that `main` requires (.github/main-ruleset.json).
+# Our own branches run at Ubicloud, and pull requests from forks at GitHub, where they cost nothing.
+# The repository variable CI_RUNNER, if there is one, names another machine for ours.
 # tools/gates/ci-workflow.test.ts pins all of this.
 name: CI
 on:
@@ -23,7 +25,7 @@ jobs:
   lint:
     name: lint
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == 'lame/openmind' && (vars.CI_RUNNER || 'ubicloud-standard-4-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -48,7 +50,7 @@ jobs:
   js-tests:
     name: js-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == 'lame/openmind' && (vars.CI_RUNNER || 'ubicloud-standard-4-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -64,7 +66,7 @@ jobs:
   rust-tests:
     name: rust-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == 'lame/openmind' && (vars.CI_RUNNER || 'ubicloud-standard-4-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -81,7 +83,7 @@ jobs:
   worker-tests:
     name: worker-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == 'lame/openmind' && (vars.CI_RUNNER || 'ubicloud-standard-4-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -108,7 +110,7 @@ jobs:
   hook-tests:
     name: hook-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == 'lame/openmind' && (vars.CI_RUNNER || 'ubicloud-standard-4-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -135,7 +137,7 @@ jobs:
   worker-bundle:
     name: worker-bundle
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == 'lame/openmind' && (vars.CI_RUNNER || 'ubicloud-standard-4-ubuntu-2404') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
