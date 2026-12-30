@@ -52,9 +52,7 @@ const files = readdirSync(FOLDER)
 const ciText = read(`${FOLDER}/ci.yml`);
 const ci = workflowOf(ciText);
 
-/** Ours cost money, so a pull request from a fork does not get them by itself. */
-const RUNNER =
-  "${{ github.event.pull_request.head.repo.full_name == 'lame/openmind' && (vars.CI_RUNNER || 'ubicloud-standard-4-ubuntu-2404') || 'ubuntu-24.04' }}";
+const RUNNER = "${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}";
 
 describe('the CI workflow', () => {
   it('runs on pull requests, and again when a draft is marked ready', () => {

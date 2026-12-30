@@ -82,15 +82,15 @@ and `tools/gates` first.
 
 ### Where they run
 
-Our own branches run at Ubicloud, on `ubicloud-standard-4-ubuntu-2404`, with as many processors as GitHub's own
-machines. Pull requests from forks run at GitHub. Each job gets a new machine that is deleted after it. To run ours
-elsewhere, set the repository variable `CI_RUNNER` (Settings, Secrets and variables, Actions, Variables), such as
-`ubuntu-24.04` for GitHub. It counts from the next run.
+Every job runs at Ubicloud, on `ubicloud-standard-2-ubuntu-2404`, also for pull requests from forks. Each gets a new
+machine that is deleted after it. The repository variable `CI_RUNNER` (Settings, Secrets and variables, Actions,
+Variables) names another one, such as `ubicloud-standard-4-ubuntu-2404` with twice the processors. It counts from the
+next run.
 
 - Ubicloud's GitHub app needs access to this repository. A job that waits and never starts means that it has none, that
-  a spending limit was reached, or that GitHub itself is down.
-- These machines cost money, and a pull request from a fork can change the workflow to name them. So require approval
-  before workflows of anyone from outside run (Settings, Actions, General), and set a spending limit at Ubicloud.
+  a spending limit was reached, or that Ubicloud or GitHub has too few machines or is down.
+- These machines cost money, and anyone may open a pull request. So require approval before workflows of anyone from
+  outside run (Settings, Actions, General), and set a spending limit at Ubicloud.
 
 ## The rules for `main`
 
