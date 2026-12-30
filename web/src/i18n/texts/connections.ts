@@ -9,7 +9,7 @@ interface Texts {
   title: string;
   why: string;
   /** What each app gives, in one sentence. */
-  gives: Readonly<Record<App, string>>;
+  gives: Readonly<Partial<Record<App, string>>>;
   connect: string;
   connectTo: (app: string) => string;
   again: string;
@@ -49,6 +49,7 @@ interface Texts {
   /** Another account of the same app is connected. */
   other: string;
   back: string;
+  backToWeek: string;
 }
 
 /** The apps of others that the studio connects. */
@@ -135,6 +136,7 @@ export const connections = both<Texts>(
       'Another account of this app is connected. Disconnect it first, then connect the new one.',
     over: 'This visit is over, or was begun in another browser. Start again from the page with the apps.',
     back: 'To the connected apps',
+    backToWeek: 'To your week',
   },
   {
     title: 'Apps conectadas',
@@ -217,5 +219,6 @@ export const connections = both<Texts>(
     other: 'Hay otra cuenta de esta app conectada. Desconéctala primero y luego conecta la nueva.',
     over: 'Esta visita terminó o empezó en otro navegador. Empieza de nuevo desde la página de las apps.',
     back: 'A las apps conectadas',
+    backToWeek: 'A tu semana',
   },
 );

@@ -15,8 +15,9 @@ use openmind_contract::auto_emails::{
     TakeOffer, TurnAutoEmail,
 };
 use openmind_contract::board::{
-    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
-    ListClosedTasks, MoveTask, PostponeTask, SetUpBoard,
+    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard,
+    GetMyBoardEmails, GetTask, GetWeekPlan, ListClosedTasks, MoveTask, PostponeTask,
+    SetMyBoardEmails, SetUpBoard,
 };
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
@@ -88,7 +89,9 @@ use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
 };
-use openmind_contract::linked::{ConnectWithKey, DisconnectApp, FinishConnection, StartConnection};
+use openmind_contract::linked::{
+    ConnectWithKey, DisconnectApp, FinishConnection, GetMyCalendar, SetMyWorkHours, StartConnection,
+};
 use openmind_contract::links::{ChangeShortLink, CreateShortLink};
 use openmind_contract::marketing::{
     ApprovePost, ArchiveChannel, ArchiveIdea, ArchiveMarketingPlan, AskApproval, CancelPost,
@@ -481,6 +484,8 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<StartConnection>();
     visitor.command::<FinishConnection>();
     visitor.command::<ConnectWithKey>();
+    visitor.query::<GetMyCalendar>();
+    visitor.command::<SetMyWorkHours>();
     visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
@@ -657,12 +662,15 @@ fn pay(visitor: &mut impl Visit) {
 
 fn board(visitor: &mut impl Visit) {
     visitor.query::<GetBoard>();
+    visitor.query::<GetWeekPlan>();
+    visitor.query::<GetMyBoardEmails>();
     visitor.query::<GetTask>();
     visitor.query::<ListClosedTasks>();
     visitor.command::<CreateTask>();
     visitor.command::<ChangeTask>();
     visitor.command::<MoveTask>();
     visitor.command::<PostponeTask>();
+    visitor.command::<SetMyBoardEmails>();
     visitor.command::<CommentOnTask>();
     visitor.command::<CreateProject>();
     visitor.command::<ChangeProject>();

@@ -6,7 +6,15 @@ export type TaskPlan = Schemas['TaskPlan'];
 export type State = Schemas['TaskState'];
 export type Project = Schemas['ProjectInfo'];
 
-export const VIEWS = ['board', 'backlog', 'projects', 'timeline', 'closed', 'lists'] as const;
+export const VIEWS = [
+  'board',
+  'week',
+  'backlog',
+  'projects',
+  'timeline',
+  'closed',
+  'lists',
+] as const;
 export type View = (typeof VIEWS)[number];
 
 /** Tasks that someone looks for because of a day, or because they wait for someone. */

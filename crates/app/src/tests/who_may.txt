@@ -99,6 +99,16 @@ agents: with ReadMoney
 
 people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
 sign-in: usual
+agents: never
+  finish_connection
+  get_my_calendar
+  set_my_work_hours
+  disconnect_app *
+  get_my_board_emails
+  set_my_board_emails
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
+sign-in: usual
 agents: with Draft
   change_task *
   move_task *
@@ -123,6 +133,7 @@ people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the stu
 sign-in: usual
 agents: with ReadStudio
   get_board
+  get_week_plan *
   list_closed_tasks
   get_time_card *
 
@@ -553,7 +564,6 @@ agents: never
   disconnect_card_account *
   start_connection
   connect_with_key
-  disconnect_app *
   set_sign_in_provider
   remove_sign_in_provider *
   create_site
@@ -613,7 +623,6 @@ agents: never
   get_card_readers
   place_card_reader
   remove_card_reader *
-  finish_connection
   list_team
   list_roles
   list_card_accounts

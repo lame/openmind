@@ -20,7 +20,7 @@ use super::{
     LONGEST_NOTE, check_card, classes, key, leads, some_card, step, taught, week, works_there,
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
-use crate::board::{changes, works, zone};
+use crate::board::{changes, emails, works, zone};
 use crate::form::Form;
 use crate::places::kept;
 
@@ -214,6 +214,26 @@ fn check_has_card(asked: &SaveTimeLine, repos: &dyn Repos) -> Result<(), Stop> {
     Ok(has.then_some(()).ok_or(ProblemCode::NotFound)?)
 }
 
+/// Who leads hears of a week that gets longer than the longest one should be, while it can still be
+/// changed.
+fn warn_of_length(
+    new: &LineRow,
+    before: Option<&LineRow>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let key = week_of(new);
+    let limits = repos.time_cards().limits(&key.studio, &key.person)?;
+    let (_, is_now) = length(&key, repos)?;
+    let was = is_now
+        .saturating_sub(u32::from(new.plan.minutes))
+        .saturating_add(before.map_or(0, |line| u32::from(line.plan.minutes)));
+    if limits.is_over(is_now) && !limits.is_over(was) {
+        emails::tell_long_week(&key, repos, ask)?;
+    }
+    Ok(())
+}
+
 impl Command for SaveTimeLine {
     type Done = TimeLineSaved;
     const FACTS: Facts = Facts {
@@ -272,6 +292,7 @@ impl Command for SaveTimeLine {
         }
         let replaces = before.as_ref().map(|line| &line.id);
         repos.time_cards().add_line(&new, replaces, ask.now)?;
+        warn_of_length(&new, before.as_ref(), repos, ask)?;
         if let Some(task) = task {
             begin(task, repos, ask)?;
         }

@@ -5,7 +5,7 @@ import { useMessages } from '../../i18n/context.ts';
 import { Failed } from '../../parts/form.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Page } from '../../ui/page.tsx';
-import { KEPT } from './connection-settings.tsx';
+import { type ConnectedFrom, KEPT, KEPT_FROM } from '../../parts/connection.tsx';
 
 type Texts = ReturnType<typeof useMessages>['connectionsPage'];
 
@@ -30,23 +30,27 @@ export function ConnectionReturn({
   code: string;
   /** Takes them out of the address. */
   onRead: () => void;
-  onDone: () => void;
+  /** Goes back to the page where it began. */
+  onDone: (from: ConnectedFrom) => void;
 }) {
   const texts = useMessages().connectionsPage;
   const { kept } = usePlatform();
   const finishing = useAct('/api/v1/connections/finish');
   const [lost, setLost] = useState<string>();
   const isStarted = useRef(false);
+  const [from, setFrom] = useState<ConnectedFrom>('apps');
 
   const finish = async () => {
     const browser_secret = kept.take(KEPT);
+    const began = kept.take(KEPT_FROM) === 'week' ? 'week' : 'apps';
+    setFrom(began);
     if (browser_secret === null || code === '') {
       setLost(browser_secret === null ? texts.over : texts.saidNo);
       return;
     }
     const outcome = await finishing.act({ challenge_id: state, browser_secret, code });
     if (outcome.type === 'ok') {
-      onDone();
+      onDone(began);
     }
   };
   useEffect(() => {
@@ -66,7 +70,13 @@ export function ConnectionReturn({
       {said !== undefined && <Alert>{said}</Alert>}
       {said === undefined && <Failed failure={failure} />}
       {isStopped ? (
-        <Button onPress={onDone}>{texts.back}</Button>
+        <Button
+          onPress={() => {
+            onDone(from);
+          }}
+        >
+          {from === 'week' ? texts.backToWeek : texts.back}
+        </Button>
       ) : (
         <p role="status">{texts.returning}</p>
       )}

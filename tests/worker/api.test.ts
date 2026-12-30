@@ -254,6 +254,7 @@ it("runs every action's example on the platform's database", async () => {
     'list_flag_test_visitors failed: NotFound',
     'remove_flag_trigger failed: NotFound',
     'get_board failed: NotFound',
+    'get_week_plan failed: NotFound',
     'get_task failed: NotFound',
     'list_closed_tasks failed: NotFound',
     'create_task failed: NotFound',

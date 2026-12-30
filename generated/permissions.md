@@ -38,9 +38,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `place_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `remove_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `start_connection` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
-| `finish_connection` | Access | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `finish_connection` | Access | `AnyOf([Can(ConnectionsEdit, Company), CanSomewhere(TasksEdit)])` | only a person | OwnPages |
 | `connect_with_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
-| `disconnect_app` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_my_calendar` | Reads | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
+| `set_my_work_hours` | Draft | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
+| `disconnect_app` | Access | `AnyOf([Strong(Can(ConnectionsEdit, Company)), CanSomewhere(TasksEdit)])` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
@@ -276,12 +278,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `remove_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `get_board` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `get_week_plan` | Reads | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamView, Studio(stu_00000000010000000000000000))])` | ReadStudio | OwnPages |
+| `get_my_board_emails` | Reads | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
 | `get_task` | Reads | `CanSomewhere(TasksEdit)` | ReadStudio | OwnPages |
 | `list_closed_tasks` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `create_task` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
 | `change_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `move_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `postpone_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `set_my_board_emails` | Change | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
 | `comment_on_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `create_project` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
 | `change_project` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |

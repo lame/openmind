@@ -17,6 +17,7 @@ import { hasOwn, whoseOf } from './picked.ts';
 import { Projects } from './projects.tsx';
 import { TaskDialog } from './task-dialog.tsx';
 import { Timeline } from './timeline.tsx';
+import { ThisWeek } from './week.tsx';
 
 /** What there is to do in a studio, and how far it is. */
 export function BoardPage({
@@ -134,6 +135,8 @@ function OneView({ view, ...facts }: InStudio & { view: View }) {
   switch (view) {
     case 'board':
       return <Columns {...facts} />;
+    case 'week':
+      return <ThisWeek {...facts} />;
     case 'backlog':
       return <Backlog {...facts} />;
     case 'projects':

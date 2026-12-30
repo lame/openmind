@@ -1010,7 +1010,13 @@ const connectionReturn = createRoute({
         onRead={() => {
           history.replace('/connections/return');
         }}
-        onDone={() => void navigate({ to: '/settings/connections', replace: true })}
+        onDone={(from) =>
+          void navigate(
+            from === 'week'
+              ? { to: '/board', search: { view: 'week' }, replace: true }
+              : { to: '/settings/connections', replace: true },
+          )
+        }
       />
     );
   },

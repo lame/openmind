@@ -15,6 +15,7 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::board::{BoardLists, TaskMove, TaskRow};
 
 use super::changes::{self, Changed};
+use super::emails;
 use super::tasks::{LONGEST_COMMENT, closed_at, fits_lane, note};
 use super::{reviewer, task, works, zone};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
@@ -273,6 +274,7 @@ impl Command for PostponeTask {
             repos,
             ask,
         )?;
+        emails::tell_put_off(self, &row.studio, repos, ask)?;
         note(self.task_id.clone(), state, repos, ask)
     }
 }

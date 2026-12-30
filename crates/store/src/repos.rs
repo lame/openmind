@@ -9,6 +9,7 @@ use openmind_ports::repos::auto_emails::AutoEmailRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::balance::BalanceRepo;
 use openmind_ports::repos::board::BoardRepo;
+use openmind_ports::repos::board_emails::BoardEmailRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::campaigns::CampaignRepo;
@@ -41,7 +42,7 @@ use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::joining::JoiningRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::linked::{
-    AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo,
+    AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo, OwnCalendarRepo,
 };
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
@@ -87,6 +88,7 @@ mod auto_emails;
 mod backups;
 mod balance;
 mod board;
+mod board_emails;
 mod bookings;
 mod books;
 mod campaigns;
@@ -132,6 +134,7 @@ mod news;
 mod notes;
 mod orders;
 mod outside;
+mod own_calendars;
 mod passes;
 mod passes_left;
 mod pay;
@@ -251,6 +254,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn board_emails(&self) -> &dyn BoardEmailRepo {
+        self
+    }
+
     fn board(&self) -> &dyn BoardRepo {
         self
     }
@@ -333,6 +340,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     }
 
     fn linked(&self) -> &dyn LinkedRepo {
+        self
+    }
+
+    fn own_calendars(&self) -> &dyn OwnCalendarRepo {
         self
     }
     fn effects(&self) -> &dyn EffectRepo {

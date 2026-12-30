@@ -251,6 +251,15 @@ const TEST_KEY: Carry = Carry {
     write: &["INSERT INTO test_key (only_one, key_hash, made_at) VALUES (1, ?1, ?2)"],
 };
 
+/// Who said no to an email since does not get it again.
+const BOARD_EMAILS: Carry = Carry {
+    read: "SELECT person_id, own, team FROM board_emails",
+    columns: &[Text("person_id"), Int("own"), Int("team")],
+    write: &["INSERT INTO board_emails (person_id, own, team)
+         SELECT person_id, ?2, ?3 FROM people WHERE person_id = ?1
+         ON CONFLICT (person_id) DO UPDATE SET own = excluded.own, team = excluded.team"],
+};
+
 const NUMBERS: Carry = Carry {
     read: "SELECT person_id, sent_until FROM report_emails",
     columns: &[Text("person_id"), Text("sent_until")],
@@ -331,7 +340,7 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 21] = [
+const CARRIES: [&Carry; 22] = [
     &BACKUPS,
     &REFUSALS,
     &WISHES,
@@ -346,6 +355,7 @@ const CARRIES: [&Carry; 21] = [
     &SITE_KEYS,
     &TEST_KEY,
     &NUMBERS,
+    &BOARD_EMAILS,
     &AUTO_EMAILS,
     &PROMISES,
     &AUTO_EMAILS_OFF,

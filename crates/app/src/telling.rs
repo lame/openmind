@@ -18,6 +18,7 @@ use crate::action::{Ask, Stop};
 use crate::lines;
 
 pub(crate) mod bills;
+pub(crate) mod board;
 mod calendar;
 pub(crate) mod card_code;
 pub(crate) mod dates;

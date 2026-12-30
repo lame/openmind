@@ -2,7 +2,7 @@
 
 A studio is more than its classes. Someone writes the newsletter, orders mats, plans the spring workshop and answers mail. This section is where that work is planned, and where the hours spent on it are written down, so that they can be paid.
 
-It is brought over from an earlier project. Kept: the columns, the rows, kinds of task with their usual hours, reviews, and a time card for each week that a person sends and a manager approves. Left out on purpose: a solver that works out dates, blocks in outside calendars, a page and emails for stand-ups, emails to managers, and shortcuts. Epics that begin with a set of tasks come with playbooks too. Tasks that start by a rule come with playbooks (M7).
+It is brought over from an earlier project. Kept: the columns, the rows, kinds of task with their usual hours, reviews, and a time card for each week that a person sends and a manager approves. Brought over later: planning the week with suggested days, emails, and times in each person's own calendar. Left out on purpose: moving days without being asked, which was turned off there too, and a page of tips. Epics that begin with a set of tasks come with playbooks too. Tasks that start by a rule come with playbooks (M7).
 
 ## The board
 
@@ -37,6 +37,34 @@ What the screen adds, with no rule of its own on the server:
 - A card has the step that usually comes next as a button, so most moves need neither dragging nor the form.
 - At the beginning of a week the board says what is left from before, and one form decides about all of it.
 - **The timeline** shows open projects and their tasks on twelve weeks. A project is marked where a task in it is late, or due after the project is.
+
+## The week
+
+"This week" is a page of the board for one person: their own, or for who may see the team (`team.view`) that of anyone.
+
+- **How full the next four weeks are** (`get_week_plan`): classes, hours on the time card, and what is left of the tasks due, beside the hours of a normal week. What is late counts for this week. Without a limit nothing is too much, and the page says who sets it.
+- **Suggested days.** Where a week is too full, tasks that nobody has begun could go to a later week with room, the least urgent first. A task never goes past the last day of its project. Where six weeks have no room, it can wait in the backlog. The rules are in `core::week_plan`. Nothing moves by itself: a person ticks what to follow, and each is the same step as by hand.
+- Their tasks of the week in the order in which they want to do them, the first three of their backlog, and for who may approve, what waits for a look.
+
+**Emails** (`app::board::emails`). Each person can turn off either kind (`board_emails`). They need no yes to news, because only who may work on tasks gets them.
+
+| Email | To | When |
+|---|---|---|
+| Your week: what is due, what is late, whether it fits, hours not sent | each person | Monday morning |
+| Due today; on Friday also a word about hours that are still to be sent | each person with something to read | other mornings |
+| The week of the team: how full each is, what waits for a look, what was put off or finished | who may approve tasks and see the team | Monday morning |
+| A task did not fit its week, with the reason | the same | 3 minutes later, unless it was taken back |
+| A week has more hours than the most | the same | 3 minutes after it gets there, if it still has |
+
+Mornings are from 7 to noon on the studio's clock. What an email says is read when it is sent, so one that has nothing to say any more is not sent. Who leads and puts off a task themselves is not told of it.
+
+**Times in their own calendar.** Each person can connect their Google account ([section 23](23-connections.md)). Then times for their tasks stand in a calendar of their own there, to the end of the next week. The rules are in `core::day_blocks`:
+
+- Within the hours they set, or 9 to 17 from Monday to Friday, on the clock of the company. At most seven tenths of what is free in a day, because something always comes up.
+- In pieces of 30 to 90 minutes, or 15 where no more is left, 15 minutes apart from anything else and 30 from a class. The first that is due comes first, then by priority. One without a planned time gets half an hour.
+- What stands stays, so a calendar does not change all day. It moves when something else came in its way, when its task was finished or changed, or when all could be done in better time otherwise.
+- **What the person moves is theirs** and stays. **What they delete does not come back** until the week after.
+- A time that is over counts for its task as if it was worked, until more is written on the time card. What they deleted counts beside that.
 
 Later: tasks about a person, a class or an order; playbooks; pictures and files.
 

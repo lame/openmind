@@ -1120,6 +1120,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/board/week-plan": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Whether the tasks of someone fit their weeks
+         * @description How much of the next four weeks of someone is taken by classes and tasks, and which tasks could go to another day so that it fits what they work. It moves nothing: to follow a suggestion, move the task to that day, or postpone it to the backlog where there is none.
+         */
+        readonly get: operations["get_week_plan"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/bookings/cancel": {
         readonly parameters: {
             readonly query?: never;
@@ -5300,6 +5320,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/board-emails": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Which emails about tasks I get
+         * @description Whether the person who asks gets emails about their own tasks and hours, and about the week of everyone if they lead a studio.
+         */
+        readonly get: operations["get_my_board_emails"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/board-emails/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose the emails about tasks
+         * @description Turns the emails about the person's own tasks and hours on or off, and those about the week of everyone.
+         */
+        readonly post: operations["set_my_board_emails"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/bookings": {
         readonly parameters: {
             readonly query?: never;
@@ -5312,6 +5372,26 @@ export interface paths {
          * @description What the person who asks, or someone they look after, has booked or waits for, and their last visits.
          */
         readonly get: operations["list_my_bookings"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/calendar": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Your calendar for tasks
+         * @description Whether the caller connected their own calendar, so that times for their tasks are put into it, and when they work on tasks.
+         */
+        readonly get: operations["get_my_calendar"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -5934,6 +6014,26 @@ export interface paths {
          * @description Says whether the person who asks wants emails that ask them to come back after a while. Without them, other news still comes.
          */
         readonly post: operations["set_we_miss_you"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/work-hours/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Say when you work on tasks
+         * @description On which days of the week and between which times the caller works on tasks, by the clock of the company. Times for tasks in their calendar stay within that.
+         */
+        readonly post: operations["set_my_work_hours"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -10911,6 +11011,15 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly BoardEmailChoice: {
+            /** @description What of their tasks is due, on Mondays and on the day itself, and their hours. */
+            readonly own: boolean;
+            /**
+             * @description How the week of everyone looks, and at once when something does not fit. Missing for who leads
+             *     no studio.
+             */
+            readonly team?: boolean | null;
+        };
         /** @description More for each person above a number. */
         readonly Bonus: {
             /** Format: uint16 */
@@ -14591,10 +14700,11 @@ export interface components {
         /** @description What a line is about, once it was compared with what we know. */
         readonly LineKind: "payout" | "payment" | "refund" | "unused" | "paid_back_there" | "dispute" | "provider_fee" | "elsewhere" | "unknown";
         /**
-         * @description A new one is a line here, and what it is in [`LinkedApp::facts`].
+         * @description A new one is a line here, and what it is in [`LinkedApp::facts`]. `OwnCalendar` is of one person,
+         *     for the times in which they work on their tasks.
          * @enum {string}
          */
-        readonly LinkedApp: "google_calendar" | "mailchimp" | "google_drive";
+        readonly LinkedApp: "google_calendar" | "mailchimp" | "google_drive" | "own_calendar";
         /** @description What happens to an address in the text. */
         readonly LinkRule: "clickable" | "only_in_profile";
         readonly LinkState: ("working" | "removed") | "needs_sign_in" | "paused";
@@ -15031,6 +15141,13 @@ export interface components {
             readonly task_lane_id: string | null;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly MyCalendar: {
+            /** @description Missing if it is not connected. */
+            readonly connection?: components["schemas"]["ConnectionInfo"] | null;
+            readonly hours: components["schemas"]["WorkHours"];
+            /** @description Whether an app is registered with the provider for this instance. Nobody can connect before. */
+            readonly registered: boolean;
         };
         readonly MyForms: {
             /** @description The newest first. */
@@ -16234,6 +16351,31 @@ export interface components {
         };
         /** @enum {string} */
         readonly PlanMeasure: "visits" | "sign_ups" | "bookings" | "sales" | "new_clients";
+        readonly PlannedWeek: {
+            /** Format: uint32 */
+            readonly class_minutes: number;
+            /**
+             * Format: uint32
+             * @description What the person works in a week, with classes. Missing where nobody said it.
+             */
+            readonly limit_minutes?: number | null;
+            readonly monday: string;
+            /**
+             * Format: uint32
+             * @description What is left of the tasks that are due. In this week, also of those that are late.
+             */
+            readonly task_minutes: number;
+            /**
+             * Format: uint32
+             * @description How many of those tasks say nothing of the time they take.
+             */
+            readonly without_time: number;
+            /**
+             * Format: uint32
+             * @description What is on the time card already.
+             */
+            readonly written_minutes: number;
+        };
         /** @description It says what happened after people saw the plan, not because of it. */
         readonly PlanResult: {
             readonly all: components["schemas"]["ResultCounts"];
@@ -18028,6 +18170,11 @@ export interface components {
             readonly language: string;
             readonly token: string;
         };
+        readonly SetMyBoardEmails: {
+            readonly own: boolean;
+            /** @description It does nothing for who leads no studio. */
+            readonly team: boolean;
+        };
         readonly SetMyConsents: {
             /** @description Whether the studio may send news and offers by email. */
             readonly marketing_email: boolean;
@@ -18065,6 +18212,10 @@ export interface components {
             readonly phone: string | null;
             /** @description Whether the studio may send texts about what the person booked or gives. */
             readonly wanted: boolean;
+        };
+        /** @description Says when the caller works on tasks. */
+        readonly SetMyWorkHours: {
+            readonly hours: components["schemas"]["WorkHours"];
         };
         /** @description Another last day. A pass that has not started yet then starts today. */
         readonly SetPassEnd: {
@@ -18887,6 +19038,13 @@ export interface components {
         readonly Substitutions: {
             readonly items: readonly components["schemas"]["SubstitutionInfo"][];
         };
+        readonly SuggestedDay: {
+            readonly due_on: string;
+            readonly task_id: string;
+            readonly title: string;
+            /** @description Missing where no week has room, so that it can wait in the backlog. */
+            readonly to?: string | null;
+        };
         readonly TableThenAndNow: {
             /** Format: uint64 */
             readonly rows_now: number;
@@ -19596,6 +19754,16 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly WeekPlan: {
+            readonly person_id: string;
+            /**
+             * @description What could go to another day, so that each week fits. Nothing where nobody said how much the
+             *     person works. Nothing moves until someone moves it.
+             */
+            readonly suggestions: readonly components["schemas"]["SuggestedDay"][];
+            /** @description This one and those after it. */
+            readonly weeks: readonly components["schemas"]["PlannedWeek"][];
+        };
         readonly WeekState: "open" | "sent" | "approved";
         readonly When: {
             readonly day: string;
@@ -19625,6 +19793,13 @@ export interface components {
         };
         /** @description When a client has no pass for what they want to book. */
         readonly WithoutPass: "refuse" | "at_desk" | "pay_online";
+        /** @description When someone works on tasks, on the clock of the studio. */
+        readonly WorkHours: {
+            /** @description 1 for Monday to 7 for Sunday. */
+            readonly days: readonly number[];
+            readonly from: string;
+            readonly until: string;
+        };
         readonly WorthOf: {
             /** @description Of the service or the person. */
             readonly id: string;
@@ -21954,6 +22129,38 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_week_plan: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["WeekPlan"];
                 };
             };
             /** @description A problem */
@@ -30480,6 +30687,77 @@ export interface operations {
             };
         };
     };
+    readonly get_my_board_emails: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BoardEmailChoice"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_my_board_emails: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "own": true,
+                 *       "team": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetMyBoardEmails"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_bookings: {
         readonly parameters: {
             readonly query?: {
@@ -30498,6 +30776,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Bookings"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_my_calendar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyCalendar"];
                 };
             };
             /** @description A problem */
@@ -31595,6 +31902,57 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SetWeMissYou"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_my_work_hours: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "hours": {
+                 *         "days": [
+                 *           1,
+                 *           2,
+                 *           3,
+                 *           4,
+                 *           5
+                 *         ],
+                 *         "from": "09:00:00",
+                 *         "until": "17:00:00"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetMyWorkHours"];
             };
         };
         readonly responses: {

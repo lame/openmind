@@ -6,7 +6,7 @@ use jiff::civil::Date;
 use openmind_core::id::{
     AppointmentRequest, AutoEmail, Booking, Campaign, Challenge, Connection, EffectRow, Experiment,
     FlagTest, Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost,
-    StoredFile, Substitution, WebhookTarget,
+    StoredFile, Studio, Substitution, Task, WebhookTarget,
 };
 use openmind_core::linked::AppProvider;
 use openmind_core::texting::TextKind;
@@ -86,6 +86,32 @@ pub enum Effect {
         person: Id<Person>,
         substitution: Id<Substitution>,
         news: SubstituteNews,
+    },
+    /// Tells someone what of their tasks is due, on the morning of this day.
+    SendTaskDay {
+        studio: Id<Studio>,
+        person: Id<Person>,
+        day: Date,
+    },
+    /// Tells someone who leads how the week of everyone looks, on its Monday.
+    SendTeamWeek {
+        studio: Id<Studio>,
+        person: Id<Person>,
+        monday: Date,
+    },
+    /// Tells someone who leads that a task did not fit its week.
+    TellOfPutOff {
+        task: Id<Task>,
+        person: Id<Person>,
+        at: Timestamp,
+    },
+    /// Tells someone who leads that a week is longer than the longest one should be.
+    TellOfLongWeek {
+        studio: Id<Studio>,
+        /// Whose week it is.
+        worker: Id<Person>,
+        monday: Date,
+        person: Id<Person>,
     },
     /// Sends a text beside an email, if they still want them and it is still so.
     SendText {
@@ -251,6 +277,10 @@ impl Effect {
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
             Self::TellOfSubstitute { .. } => "TellOfSubstitute",
+            Self::SendTaskDay { .. } => "SendTaskDay",
+            Self::SendTeamWeek { .. } => "SendTeamWeek",
+            Self::TellOfPutOff { .. } => "TellOfPutOff",
+            Self::TellOfLongWeek { .. } => "TellOfLongWeek",
             Self::SendText { .. } => "SendText",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",

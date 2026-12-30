@@ -90,3 +90,16 @@ export function nextWeekDay(due: string | null, today: string): string {
   const into = due === null ? 0 : weekOf(due).indexOf(due);
   return later(monday, 7 + into);
 }
+
+/** Whose week is shown: the one person that was asked for, or else the reader. */
+export function personOf({ who }: BoardPlace, { people }: BoardInfo, me: string): string {
+  const isThere = (id: string | undefined): id is string =>
+    people.some(({ person_id }) => person_id === id);
+  return isThere(who) ? who : isThere(me) ? me : (people[0]?.person_id ?? me);
+}
+
+/** What someone has to do now, in the order of the board: first what is under way. */
+export const ownWeek = (tasks: readonly Task[], today: string): readonly Task[] =>
+  (['in_progress', 'todo'] as const).flatMap((state) =>
+    tasks.filter((task) => task.state === state && isForNow(task, today)),
+  );

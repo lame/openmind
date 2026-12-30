@@ -345,3 +345,71 @@ pub struct KindPlan {
     #[schemars(range(min = 1, max = 12000))]
     pub minutes: u16,
 }
+
+/// Whether the tasks of someone fit their next weeks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetWeekPlan {
+    pub studio_id: Id<Studio>,
+    /// Missing for the caller's own.
+    #[serde(default)]
+    pub person_id: Option<Id<Person>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WeekPlan {
+    pub person_id: Id<Person>,
+    /// This one and those after it.
+    pub weeks: Vec<PlannedWeek>,
+    /// What could go to another day, so that each week fits. Nothing where nobody said how much the
+    /// person works. Nothing moves until someone moves it.
+    pub suggestions: Vec<SuggestedDay>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PlannedWeek {
+    #[schemars(with = "String")]
+    pub monday: Date,
+    /// What the person works in a week, with classes. Missing where nobody said it.
+    pub limit_minutes: Option<u32>,
+    pub class_minutes: u32,
+    /// What is on the time card already.
+    pub written_minutes: u32,
+    /// What is left of the tasks that are due. In this week, also of those that are late.
+    pub task_minutes: u32,
+    /// How many of those tasks say nothing of the time they take.
+    pub without_time: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SuggestedDay {
+    pub task_id: Id<Task>,
+    pub title: String,
+    #[schemars(with = "String")]
+    pub due_on: Date,
+    /// Missing where no week has room, so that it can wait in the backlog.
+    #[schemars(with = "Option<String>")]
+    pub to: Option<Date>,
+}
+
+/// Which emails about the board the caller gets.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetMyBoardEmails {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BoardEmailChoice {
+    /// What of their tasks is due, on Mondays and on the day itself, and their hours.
+    pub own: bool,
+    /// How the week of everyone looks, and at once when something does not fit. Missing for who leads
+    /// no studio.
+    pub team: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetMyBoardEmails {
+    pub own: bool,
+    /// It does nothing for who leads no studio.
+    pub team: bool,
+}

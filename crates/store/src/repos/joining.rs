@@ -370,7 +370,7 @@ mod tests {
         appointment_requests.offered_instructor_id appointment_staff.person_id
         auth_sessions.person_id auto_emails.approved_by book_closings.closed_by booking_rules.person_id
         campaigns.approved_by campaigns.author_id cash_counts.counted_by change_sets.decided_by
-        change_sets.person_id connections.person_id credit_moves.by_person_id
+        board_emails.person_id change_sets.person_id connections.person_id credit_moves.by_person_id
         entitlement_uses.actor_id expenses.added_by expenses.removed_by exports.by_person_id flag_plans.decided_by flag_plans.made_by
         flag_settings.changed_by flag_triggers.made_by flags.keeper_id form_answers.noted_by
         hour_limits.person_id ideas.author_id import_names.decided_by imports.started_by
@@ -385,7 +385,8 @@ mod tests {
         substitution_noes.person_id substitution_requests.asked_by
         substitution_requests.instructor_id substitution_requests.taken_by task_log.person_id
         tasks.assigned_to time_lines.person_id time_lines.removed_by time_lines.written_by
-        time_weeks.decided_by time_weeks.person_id variables.changed_by webhook_targets.created_by";
+        time_weeks.decided_by time_weeks.person_id variables.changed_by webhook_targets.created_by
+        work_hours.person_id";
 
     /// Whether a step names the table and the column.
     fn moves(table: &str, column: &str) -> bool {

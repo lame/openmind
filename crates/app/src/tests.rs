@@ -28,6 +28,7 @@ mod arrivals;
 mod backups;
 mod bills;
 mod board;
+mod board_week;
 mod book_checks;
 mod booking;
 mod books;
@@ -525,6 +526,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_discount", ProblemCode::NotFound),
     ("end_tax_rate", ProblemCode::NotFound),
     ("get_board", ProblemCode::NotFound),
+    ("get_week_plan", ProblemCode::NotFound),
     ("get_time_card", ProblemCode::NotFound),
     ("list_time_cards", ProblemCode::NotFound),
     ("get_pay_hours", ProblemCode::NotFound),

@@ -2656,6 +2656,25 @@
         ],
         "type": "object"
       },
+      "BoardEmailChoice": {
+        "properties": {
+          "own": {
+            "description": "What of their tasks is due, on Mondays and on the day itself, and their hours.",
+            "type": "boolean"
+          },
+          "team": {
+            "description": "How the week of everyone looks, and at once when something does not fit. Missing for who leads\nno studio.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "own"
+        ],
+        "type": "object"
+      },
       "Bonus": {
         "additionalProperties": false,
         "description": "More for each person above a number.",
@@ -15089,11 +15108,12 @@
         ]
       },
       "LinkedApp": {
-        "description": "A new one is a line here, and what it is in [`LinkedApp::facts`].",
+        "description": "A new one is a line here, and what it is in [`LinkedApp::facts`]. `OwnCalendar` is of one person,\nfor the times in which they work on their tasks.",
         "enum": [
           "google_calendar",
           "mailchimp",
-          "google_drive"
+          "google_drive",
+          "own_calendar"
         ],
         "type": "string"
       },
@@ -16635,6 +16655,33 @@
           "task_id",
           "state",
           "version"
+        ],
+        "type": "object"
+      },
+      "MyCalendar": {
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing if it is not connected."
+          },
+          "hours": {
+            "$ref": "#/components/schemas/WorkHours"
+          },
+          "registered": {
+            "description": "Whether an app is registered with the provider for this instance. Nobody can connect before.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "registered",
+          "hours"
         ],
         "type": "object"
       },
@@ -21118,6 +21165,53 @@
           "all",
           "income",
           "by_source"
+        ],
+        "type": "object"
+      },
+      "PlannedWeek": {
+        "properties": {
+          "class_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit_minutes": {
+            "description": "What the person works in a week, with classes. Missing where nobody said it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "monday": {
+            "type": "string"
+          },
+          "task_minutes": {
+            "description": "What is left of the tasks that are due. In this week, also of those that are late.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "without_time": {
+            "description": "How many of those tasks say nothing of the time they take.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "written_minutes": {
+            "description": "What is on the time card already.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "monday",
+          "class_minutes",
+          "written_minutes",
+          "task_minutes",
+          "without_time"
         ],
         "type": "object"
       },
@@ -27176,6 +27270,23 @@
         ],
         "type": "object"
       },
+      "SetMyBoardEmails": {
+        "additionalProperties": false,
+        "properties": {
+          "own": {
+            "type": "boolean"
+          },
+          "team": {
+            "description": "It does nothing for who leads no studio.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "own",
+          "team"
+        ],
+        "type": "object"
+      },
       "SetMyConsents": {
         "additionalProperties": false,
         "properties": {
@@ -27260,6 +27371,19 @@
         },
         "required": [
           "wanted"
+        ],
+        "type": "object"
+      },
+      "SetMyWorkHours": {
+        "additionalProperties": false,
+        "description": "Says when the caller works on tasks.",
+        "properties": {
+          "hours": {
+            "$ref": "#/components/schemas/WorkHours"
+          }
+        },
+        "required": [
+          "hours"
         ],
         "type": "object"
       },
@@ -29778,6 +29902,33 @@
         ],
         "type": "object"
       },
+      "SuggestedDay": {
+        "properties": {
+          "due_on": {
+            "type": "string"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "to": {
+            "description": "Missing where no week has room, so that it can wait in the backlog.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "due_on"
+        ],
+        "type": "object"
+      },
       "TableThenAndNow": {
         "properties": {
           "rows_now": {
@@ -32269,6 +32420,34 @@
         ],
         "type": "object"
       },
+      "WeekPlan": {
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "What could go to another day, so that each week fits. Nothing where nobody said how much the\nperson works. Nothing moves until someone moves it.",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedDay"
+            },
+            "type": "array"
+          },
+          "weeks": {
+            "description": "This one and those after it.",
+            "items": {
+              "$ref": "#/components/schemas/PlannedWeek"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "person_id",
+          "weeks",
+          "suggestions"
+        ],
+        "type": "object"
+      },
       "WeekState": {
         "oneOf": [
           {
@@ -32454,6 +32633,36 @@
             "type": "string"
           }
         ]
+      },
+      "WorkHours": {
+        "additionalProperties": false,
+        "description": "When someone works on tasks, on the clock of the studio.",
+        "properties": {
+          "days": {
+            "description": "1 for Monday to 7 for Sunday.",
+            "items": {
+              "format": "int8",
+              "maximum": 7,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "from",
+          "until"
+        ],
+        "type": "object"
       },
       "WorthOf": {
         "properties": {
@@ -35723,6 +35932,61 @@
           }
         },
         "summary": "Choose the lanes and kinds of task",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/board/week-plan": {
+      "get": {
+        "description": "How much of the next four weeks of someone is taken by classes and tasks, and which tasks could go to another day so that it fits what they work. It moves nothing: to follow a suggestion, move the task to that day, or postpone it to the backlog where there is none.",
+        "operationId": "get_week_plan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Missing for the caller's own.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlan"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Whether the tasks of someone fit their weeks",
         "x-studio-sites": false
       }
     },
@@ -47172,6 +47436,93 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/me/board-emails": {
+      "get": {
+        "description": "Whether the person who asks gets emails about their own tasks and hours, and about the week of everyone if they lead a studio.",
+        "operationId": "get_my_board_emails",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardEmailChoice"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which emails about tasks I get",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/board-emails/set": {
+      "post": {
+        "description": "Turns the emails about the person's own tasks and hours on or off, and those about the week of everyone.",
+        "operationId": "set_my_board_emails",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "own": true,
+                "team": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyBoardEmails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose the emails about tasks",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/me/bookings": {
       "get": {
         "description": "What the person who asks, or someone they look after, has booked or waits for, and their last visits.",
@@ -47215,6 +47566,36 @@
         },
         "summary": "My bookings",
         "x-studio-sites": true
+      }
+    },
+    "/api/v1/me/calendar": {
+      "get": {
+        "description": "Whether the caller connected their own calendar, so that times for their tasks are put into it, and when they work on tasks.",
+        "operationId": "get_my_calendar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCalendar"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Your calendar for tasks",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/consents": {
@@ -48693,6 +49074,72 @@
           }
         },
         "summary": "Choose whether I hear from the studio when I stay away",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/work-hours/set": {
+      "post": {
+        "description": "On which days of the week and between which times the caller works on tasks, by the clock of the company. Times for tasks in their calendar stay within that.",
+        "operationId": "set_my_work_hours",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "hours": {
+                  "days": [
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ],
+                  "from": "09:00:00",
+                  "until": "17:00:00"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyWorkHours"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say when you work on tasks",
         "x-studio-sites": false
       }
     },

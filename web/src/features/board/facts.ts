@@ -165,6 +165,21 @@ export function afterOf({ tasks }: BoardInfo, { task_id, state }: Task): string 
   return at === -1 ? null : (column[at + 1]?.task_id ?? null);
 }
 
+/** One place up or down among the tasks of a list, each in its own column. `null` at its end. */
+export function stepsIn(
+  board: BoardInfo,
+  tasks: readonly Task[],
+  task: Task,
+): Readonly<Record<'up' | 'down', Pick<Schemas['MoveTask'], 'before'> | null>> {
+  const own = tasks.filter(({ state }) => state === task.state);
+  const at = own.indexOf(task);
+  const [before, after] = [own[at - 1], own[at + 1]];
+  return {
+    up: before === undefined ? null : { before: before.task_id },
+    down: after === undefined ? null : { before: afterOf(board, after) },
+  };
+}
+
 /** Where a task usually goes next. `null` for one that is closed. */
 export function nextOf(
   { state, plan }: Task,

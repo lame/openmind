@@ -1608,6 +1608,13 @@ CREATE TABLE messages (
 CREATE INDEX messages_person ON messages (person_id, created_at);
 CREATE INDEX messages_provider ON messages (provider_ref) WHERE provider_ref IS NOT NULL;
 
+-- Which emails about the board someone wants. Without a row, all of them.
+CREATE TABLE board_emails (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  own INTEGER NOT NULL CHECK (own IN (0,1)),    -- about their own tasks and hours
+  team INTEGER NOT NULL CHECK (team IN (0,1))   -- about those of everyone, for who leads
+) STRICT;
+
 -- Staff who want the numbers of the reports by email.
 CREATE TABLE report_emails (
   person_id TEXT PRIMARY KEY REFERENCES people,
@@ -1720,6 +1727,10 @@ CREATE UNIQUE INDEX one_old_system ON connections (merchant_id)
 CREATE UNIQUE INDEX one_link ON connections (service)
   WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
 
+-- Each person connects one calendar of their own.
+CREATE UNIQUE INDEX one_own_calendar ON connections (person_id)
+  WHERE service = 'google_calendar' AND person_id IS NOT NULL AND state <> 'removed';
+
 CREATE UNIQUE INDEX one_twilio ON connections (merchant_id) WHERE service = 'twilio' AND state <> 'removed';
 
 -- The studio's own account at Twilio, beside its keys.
@@ -1729,6 +1740,30 @@ CREATE TABLE text_accounts (
   hears INTEGER NOT NULL CHECK (hears IN (0,1)),
   checked_at INTEGER NOT NULL,
   monthly_parts INTEGER NOT NULL CHECK (monthly_parts >= 0)
+) STRICT, WITHOUT ROWID;
+
+-- When someone works on tasks, by the clock of the company. Without a row, as most offices do.
+CREATE TABLE work_hours (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  hours_json TEXT NOT NULL                  -- WorkHours
+) STRICT;
+
+CREATE TABLE own_calendars (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  looked_at INTEGER NOT NULL,               -- when it was last compared with what the person has there
+  seen_hash TEXT NOT NULL                   -- of the tasks, classes and hours that it was compared with
+) STRICT;
+
+-- Times for tasks, in the calendar of a person.
+CREATE TABLE task_blocks (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  outside_event TEXT NOT NULL,
+  task_id TEXT NOT NULL,                    -- no reference: what is there of a task that is gone has to go too
+  title TEXT NOT NULL,                      -- as it was sent
+  starts_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('ours','theirs','gone','leaving')),
+  PRIMARY KEY (connection_id, outside_event)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE calendar_links (

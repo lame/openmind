@@ -115,7 +115,7 @@ fn left_until(day: Date, tasks: &[TaskInfo], person: &Id<Person>) -> u32 {
 }
 
 /// The hours of others are about pay, so an agent needs to be allowed to read that.
-fn check_reads_others(person: &Id<Person>, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(crate) fn check_reads_others(person: &Id<Person>, ask: &Ask<'_>) -> Result<(), Stop> {
     let may = match ask.actor {
         Actor::Agent {
             person: own,

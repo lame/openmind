@@ -273,6 +273,10 @@ fn write(
         Effect::SendNumbers { person, until } => {
             telling::numbers::letter(repos, person, *until, now)
         }
+        Effect::SendTaskDay { .. }
+        | Effect::SendTeamWeek { .. }
+        | Effect::TellOfPutOff { .. }
+        | Effect::TellOfLongWeek { .. } => telling::board::letter(repos, &claimed.effect, now),
         Effect::RemindOfCard {
             person,
             merchant,
@@ -326,6 +330,10 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendTaskDay { .. }
+        | Effect::SendTeamWeek { .. }
+        | Effect::TellOfPutOff { .. }
+        | Effect::TellOfLongWeek { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. } => true,
@@ -405,6 +413,10 @@ async fn act_outside(
         | Effect::RemindOfCard { .. }
         | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
+        | Effect::SendTaskDay { .. }
+        | Effect::SendTeamWeek { .. }
+        | Effect::TellOfPutOff { .. }
+        | Effect::TellOfLongWeek { .. }
         | Effect::RemindToPost { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
