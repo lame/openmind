@@ -1,7 +1,7 @@
 //! Writing time down.
 
 use jiff::civil::Date;
-use openmind_contract::board::TaskLogKind;
+use openmind_contract::board::{TaskDays, TaskLogKind};
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::time_card::{
@@ -133,6 +133,12 @@ fn begin(task: TaskRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
             task: &info.task_id,
             state: TaskState::InProgress,
             lane: info.plan.task_lane_id.as_ref(),
+            priority: info.plan.priority,
+            days: TaskDays {
+                starts_on: info.plan.starts_on,
+                due_on: info.plan.due_on,
+            },
+            carried_from: info.carried_from,
             closed_at: None,
             version: info.version,
         };

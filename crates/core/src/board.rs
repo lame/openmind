@@ -4,6 +4,8 @@ use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::time_card::{Week, after};
+
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
@@ -86,6 +88,57 @@ pub fn check_review(before: Review, after: Review, by: Reviewer) -> Result<(), R
         .ok_or(ReviewNeeded)
 }
 
+/// Whether it has to be said why a task moves there. Who did the work should know what is still missing.
+pub fn needs_reason(from: TaskState, to: TaskState) -> bool {
+    let is_earlier = matches!(
+        to,
+        TaskState::Backlog | TaskState::Todo | TaskState::InProgress
+    );
+    from == TaskState::InReview && is_earlier
+}
+
+/// Whether a task there can have a first and a last day. What has a day is planned, so it does not wait
+/// in the backlog.
+pub fn may_have_days(state: TaskState) -> bool {
+    state != TaskState::Backlog
+}
+
+/// Where a task goes that did not fit its week.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PostponeTo {
+    /// For one that was left from a week before.
+    ThisWeek,
+    NextWeek,
+    /// Without a day, before all others there.
+    Backlog,
+}
+
+/// Only what someone still has to do. What waits for a look is no longer in their hands.
+pub fn may_be_postponed(state: TaskState) -> bool {
+    matches!(state, TaskState::Todo | TaskState::InProgress)
+}
+
+/// Whether a task is planned for a week after this one. Then it needs no other week, and going to the
+/// next one could bring it nearer.
+pub fn is_for_later(starts: Option<Date>, due: Option<Date>, today: Date) -> bool {
+    let sunday = Week::of(today).sunday();
+    [starts, due].into_iter().flatten().any(|day| day > sunday)
+}
+
+/// The day a task gets when it is postponed: the same day of the week, but none that has passed.
+/// Without a day before, it is the Monday. In the backlog it has none.
+pub fn postponed(due: Option<Date>, today: Date, to: PostponeTo) -> Option<Date> {
+    let weeks = match to {
+        PostponeTo::ThisWeek => 0,
+        PostponeTo::NextWeek => 7,
+        PostponeTo::Backlog => return None,
+    };
+    let into = due.map_or(0, |due| i32::from(due.weekday().to_monday_zero_offset()));
+    let day = after(Week::of(today).monday(), into.saturating_add(weeks));
+    Some(day.max(today))
+}
+
 /// The minutes a task is planned to take: its own, or else what its kind usually takes.
 pub fn planned_minutes(own: Option<u16>, usual: Option<u16>) -> Option<u16> {
     own.or(usual)
@@ -131,6 +184,39 @@ mod tests {
         ] {
             assert_eq!(check_review(before, after, by), Ok(()));
         }
+    }
+
+    #[test]
+    fn what_goes_back_from_a_look_needs_a_reason() {
+        for to in TaskState::ALL {
+            let is_earlier = to < TaskState::InReview;
+            assert_eq!(needs_reason(TaskState::InReview, to), is_earlier);
+            assert!(!needs_reason(TaskState::Done, to));
+        }
+    }
+
+    #[test]
+    fn a_postponed_task_keeps_its_day_of_the_week() {
+        let day = |text: &str| text.parse::<Date>().unwrap();
+        let wednesday = day("2027-01-06");
+        for (due, to, then) in [
+            ("2027-01-08", PostponeTo::NextWeek, Some("2027-01-15")),
+            ("2026-12-28", PostponeTo::NextWeek, Some("2027-01-11")),
+            ("2027-01-01", PostponeTo::ThisWeek, Some("2027-01-08")),
+            // Monday has passed.
+            ("2026-12-28", PostponeTo::ThisWeek, Some("2027-01-06")),
+            ("2027-01-08", PostponeTo::Backlog, None),
+        ] {
+            assert_eq!(postponed(Some(day(due)), wednesday, to), then.map(day));
+        }
+        let sunday = Some(day("2027-01-10"));
+        let monday = Some(day("2027-01-11"));
+        assert!(!is_for_later(sunday, sunday, wednesday));
+        assert!(!is_for_later(None, None, wednesday));
+        assert!(is_for_later(sunday, monday, wednesday));
+        assert!(is_for_later(monday, None, wednesday));
+        let without = postponed(None, wednesday, PostponeTo::NextWeek);
+        assert_eq!(without, Some(day("2027-01-11")));
     }
 
     #[test]

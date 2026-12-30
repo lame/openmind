@@ -2,7 +2,7 @@ import type { Schemas } from '../api/client.ts';
 import { toBytes, toText } from '../domain/bytes.ts';
 import { cardForm } from './card-form.ts';
 import { listen } from './listen.ts';
-import type { Kept, NewPasskey, Platform } from './platform.ts';
+import type { Kept, NewPasskey, Platform, Remembered } from './platform.ts';
 import { saveCode } from './save-code.ts';
 import { saveText } from './save-file.ts';
 import { shrink } from './shrink.ts';
@@ -110,9 +110,15 @@ async function make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | nu
           name: started.account,
           displayName: started.person_name,
         },
-        pubKeyCredParams: started.algorithms.map((alg) => ({ type: 'public-key', alg })),
+        pubKeyCredParams: started.algorithms.map((alg) => ({
+          type: 'public-key',
+          alg,
+        })),
         excludeCredentials: known(started.credential_ids),
-        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        authenticatorSelection: {
+          residentKey: 'required',
+          userVerification: 'required',
+        },
         attestation: 'none',
       },
     }),
@@ -162,11 +168,36 @@ const kept: Kept = {
   },
 };
 
+const remembered: Remembered = {
+  get: (name) => {
+    try {
+      return window.localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  set: (name, text) => {
+    try {
+      window.localStorage.setItem(name, text);
+    } catch {
+      // It is not remembered.
+    }
+  },
+};
+
 export const browser: Platform = {
   copy,
   cardForm,
-  passkeys: { works: 'PublicKeyCredential' in window, use, make, canOffer, offer, tellKept },
+  passkeys: {
+    works: 'PublicKeyCredential' in window,
+    use,
+    make,
+    canOffer,
+    offer,
+    tellKept,
+  },
   kept,
+  remembered,
   origin: window.location.origin,
   leave: (address) => {
     window.location.assign(address);

@@ -6,6 +6,8 @@ export interface Platform {
   readonly passkeys: Passkeys;
   /** For one thing that must outlast a visit to another site, in this tab alone. */
   readonly kept: Kept;
+  /** For how someone likes to see a page on this device. Nothing that belongs to a studio. */
+  readonly remembered: Remembered;
   /** Where this instance lives, such as `https://studio.example`. */
   readonly origin: string;
   /** Goes to a page of another site, or loads one of ours anew. */
@@ -26,6 +28,12 @@ export interface Platform {
   /** Puts a form of Stripe in the page. `null` if it cannot be shown. */
   readonly cardForm: (asked: CardFormAsk) => Promise<CardForm | null>;
   readonly now: () => Date;
+}
+
+export interface Remembered {
+  /** `null` where nothing was, or where it cannot be read. */
+  readonly get: (name: string) => string | null;
+  readonly set: (name: string, text: string) => void;
 }
 
 export interface CardFormAsk {

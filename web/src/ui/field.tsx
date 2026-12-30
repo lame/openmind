@@ -102,7 +102,10 @@ export function Input({
             className={style['input']}
             name={facts.name}
             type={isShown ? 'text' : type}
-            {...(type === 'password' && { spellCheck: false, autoCapitalize: 'none' })}
+            {...(type === 'password' && {
+              spellCheck: false,
+              autoCapitalize: 'none',
+            })}
             defaultValue={value}
             autoComplete={autoComplete}
             inputMode={inputMode}
@@ -183,11 +186,14 @@ export function Select({
   value,
   choices,
   onPick,
+  holds = false,
   ...facts
 }: FieldFacts & {
   readonly value?: string | undefined;
   readonly choices: readonly Choice[];
   readonly onPick?: (value: string) => void;
+  /** Shows what the page says at any time, for what is not in a form. */
+  readonly holds?: boolean;
 }) {
   // Some screens give back what was picked.
   const [first] = useState(value);
@@ -198,7 +204,7 @@ export function Select({
           {...ids}
           className={style['input']}
           name={facts.name}
-          defaultValue={value}
+          {...(holds ? { value } : { defaultValue: value })}
           data-first={first}
           onChange={(event) => onPick?.(event.target.value)}
         >
@@ -220,6 +226,7 @@ export function Choices({
   choices,
   lang,
   onPick,
+  holds = false,
   ...facts
 }: FieldFacts & {
   readonly kind: 'one' | 'any';
@@ -228,6 +235,8 @@ export function Choices({
   readonly lang?: string;
   readonly choices: readonly Choice[];
   readonly onPick?: (value: string) => void;
+  /** Shows what the page says at any time, for what is not in a form. */
+  readonly holds?: boolean;
 }) {
   const id = useId();
   const { hint, wrong, required = false } = facts;
@@ -261,7 +270,9 @@ export function Choices({
               name={facts.name}
               value={value}
               required={required && kind === 'one'}
-              defaultChecked={chosen.includes(value)}
+              {...(holds
+                ? { checked: chosen.includes(value) }
+                : { defaultChecked: chosen.includes(value) })}
               onChange={() => onPick?.(value)}
             />
             {label}

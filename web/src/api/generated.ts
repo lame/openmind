@@ -9211,7 +9211,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Add a task
-         * @description Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet. Without a person, nobody has it yet.
+         * @description Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet, without any day. Without a person, nobody has it yet.
          */
         readonly post: operations["create_task"];
         readonly delete?: never;
@@ -9231,7 +9231,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Move a task
-         * @description Brings a task to another column, lane or place. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. A task that needs a review is finished only by someone who may look over the work of others.
+         * @description Brings a task to another column, lane or place, and can give it days or a priority with that. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. In the backlog it loses its days. A task that needs a review is finished only by someone who may look over the work of others, and goes back from it only with a comment.
          */
         readonly post: operations["move_task"];
         readonly delete?: never;
@@ -9254,6 +9254,26 @@ export interface paths {
         readonly get: operations["get_task"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/tasks/postpone": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Postpone a task
+         * @description For a task that does not fit its week. One that was left goes to the same day of this week, and one of this week or before to the same day of the next, or without a day to the top of the backlog. It stays marked as carried over until someone plans it anew. To take it back, move it with the days it had.
+         */
+        readonly post: operations["postpone_task"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -13012,6 +13032,15 @@ export interface components {
         readonly DropSale: {
             readonly order_id: string;
         };
+        readonly EarlierWeek: {
+            /**
+             * Format: uint32
+             * @description All that was written down.
+             */
+            readonly minutes: number;
+            readonly monday: string;
+            readonly state: components["schemas"]["WeekState"];
+        };
         readonly EndClientLevel: {
             readonly person_level_id: string;
         };
@@ -14978,6 +15007,21 @@ export interface components {
              * @default null
              */
             readonly before: string | null;
+            /**
+             * @description Said about the task with the move. Needed when one that waits for a look goes back.
+             * @default
+             */
+            readonly comment: string;
+            /**
+             * @description Missing keeps the days it has. In the backlog it loses them.
+             * @default null
+             */
+            readonly days: components["schemas"]["TaskDays"] | null;
+            /**
+             * @description Missing keeps the one it has. The backlog is sorted by it.
+             * @default null
+             */
+            readonly priority: components["schemas"]["Priority"] | null;
             readonly state: components["schemas"]["TaskState"];
             readonly task_id: string;
             /**
@@ -16248,6 +16292,20 @@ export interface components {
             readonly weekday: components["schemas"]["PostingDay"];
         };
         readonly PostKind: ("text" | "video") | "image" | "carousel" | "reel" | "story";
+        /** @description For a task that does not fit its week. */
+        readonly PostponeTask: {
+            /**
+             * @description Why. It is kept as a comment.
+             * @default
+             */
+            readonly reason: string;
+            readonly task_id: string;
+            readonly to: components["schemas"]["PostponeTo"];
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        /** @description Where a task goes that did not fit its week. */
+        readonly PostponeTo: "next_week" | "this_week" | "backlog";
         /** @description What keeps a post from going out. `place` counts the media from 1. */
         readonly PostProblem: {
             /** @constant */
@@ -18862,6 +18920,12 @@ export interface components {
         readonly TaskCreated: {
             readonly task_id: string;
         };
+        readonly TaskDays: {
+            /** @default null */
+            readonly due_on: string | null;
+            /** @default null */
+            readonly starts_on: string | null;
+        };
         readonly TaskDetail: {
             /** @description The oldest first. */
             readonly log: readonly components["schemas"]["TaskLogLine"][];
@@ -18869,6 +18933,8 @@ export interface components {
             readonly task: components["schemas"]["TaskInfo"];
         };
         readonly TaskInfo: {
+            /** @description The Monday of the week that it did not fit into, until someone plans it anew. */
+            readonly carried_from?: string | null;
             /** @description When it was finished or given up. */
             readonly closed_at?: string | null;
             /** Format: uint32 */
@@ -18881,6 +18947,8 @@ export interface components {
              * @description What it is planned to take: its own minutes, or what its kind usually takes.
              */
             readonly planned_minutes?: number | null;
+            /** @description Since when it waits for a look, while it does. */
+            readonly review_since?: string | null;
             /**
              * Format: uint32
              * @description What it took so far, as people wrote it on their time cards.
@@ -18932,7 +19000,10 @@ export interface components {
             readonly project_id: string | null;
             /** @description Where it is needed, only someone who may look over the work of others can finish the task. */
             readonly review: components["schemas"]["Review"];
-            /** @default null */
+            /**
+             * @description A task in the backlog has no days.
+             * @default null
+             */
             readonly starts_on: string | null;
             /** @default null */
             readonly task_kind_id: string | null;
@@ -19040,6 +19111,8 @@ export interface components {
         readonly TimeCard: {
             /** @description The classes this person gives that week. They count for the limit, and are paid by themselves. */
             readonly classes: readonly components["schemas"]["ClassGiven"][];
+            /** @description The person's weeks before the current one, whichever week was asked for, the newest first. */
+            readonly earlier: readonly components["schemas"]["EarlierWeek"][];
             /**
              * Format: uint32
              * @description What is left of the person's open tasks that are due by the end of that week.
@@ -19092,10 +19165,7 @@ export interface components {
         readonly TimeLinePlan: {
             /** @description Not one that is still to come. */
             readonly day: string;
-            /**
-             * Format: uint16
-             * @description In steps of 15.
-             */
+            /** Format: uint16 */
             readonly minutes: number;
             /** @default  */
             readonly note: string;
@@ -19142,7 +19212,7 @@ export interface components {
             readonly day: string;
             /**
              * Format: uint16
-             * @description What was planned, in whole steps.
+             * @description What was planned, and at most a day.
              */
             readonly minutes?: number | null;
             readonly task_id: string;
@@ -38156,6 +38226,9 @@ export interface operations {
                 /**
                  * @example {
                  *       "before": null,
+                 *       "comment": "",
+                 *       "days": null,
+                 *       "priority": null,
                  *       "state": "in_progress",
                  *       "task_id": "tsk_00000000010000000000000000",
                  *       "task_lane_id": null,
@@ -38204,6 +38277,50 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["TaskDetail"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly postpone_task: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Two photo days this week.",
+                 *       "task_id": "tsk_00000000010000000000000000",
+                 *       "to": "next_week",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PostponeTask"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

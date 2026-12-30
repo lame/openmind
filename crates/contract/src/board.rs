@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::board::{Priority, ProjectState, Review, TaskState};
+use openmind_core::board::{PostponeTo, Priority, ProjectState, Review, TaskState};
 use openmind_core::id::{Id, Person, Project, Studio, Task, TaskKind, TaskLane};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -101,6 +101,12 @@ pub struct TaskInfo {
     /// When it was finished or given up.
     #[schemars(with = "Option<String>")]
     pub closed_at: Option<Timestamp>,
+    /// Since when it waits for a look, while it does.
+    #[schemars(with = "Option<String>")]
+    pub review_since: Option<Timestamp>,
+    /// The Monday of the week that it did not fit into, until someone plans it anew.
+    #[schemars(with = "Option<String>")]
+    pub carried_from: Option<Date>,
     /// To send with the next change.
     pub version: u32,
 }
@@ -126,6 +132,7 @@ pub struct TaskPlan {
     pub priority: Priority,
     /// Where it is needed, only someone who may look over the work of others can finish the task.
     pub review: Review,
+    /// A task in the backlog has no days.
     #[serde(default)]
     #[schemars(with = "Option<String>")]
     pub starts_on: Option<Date>,
@@ -240,6 +247,40 @@ pub struct MoveTask {
     /// The task that comes right after it. Nothing means the end of the column.
     #[serde(default)]
     pub before: Option<Id<Task>>,
+    /// Missing keeps the days it has. In the backlog it loses them.
+    #[serde(default)]
+    pub days: Option<TaskDays>,
+    /// Missing keeps the one it has. The backlog is sorted by it.
+    #[serde(default)]
+    pub priority: Option<Priority>,
+    /// Said about the task with the move. Needed when one that waits for a look goes back.
+    #[serde(default)]
+    #[schemars(length(max = 2000))]
+    pub comment: String,
+    pub version: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TaskDays {
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub starts_on: Option<Date>,
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub due_on: Option<Date>,
+}
+
+/// For a task that does not fit its week.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PostponeTask {
+    pub task_id: Id<Task>,
+    pub to: PostponeTo,
+    /// Why. It is kept as a comment.
+    #[serde(default)]
+    #[schemars(length(max = 2000))]
+    pub reason: String,
     pub version: u32,
 }
 

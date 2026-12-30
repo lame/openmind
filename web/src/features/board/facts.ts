@@ -1,6 +1,6 @@
 import type { Schemas } from '../../api/client.ts';
-import { dateText } from '../../domain/days.ts';
-import { hoursText } from '../../domain/hours.ts';
+import { dateText, dayIn } from '../../domain/days.ts';
+import { lengthText } from '../../domain/hours.ts';
 import { putBefore } from '../../domain/order.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
@@ -35,7 +35,7 @@ export const projectsOf = ({ projects }: BoardInfo, chosen?: string | null): Cho
     .map(({ project_id, plan }) => [project_id, plan.name]);
 
 /** The day a task was due, where that has passed. */
-const isLate = (task: Task, today: string): boolean =>
+export const isLate = (task: Task, today: string): boolean =>
   isOpen(task) && task.plan.due_on !== null && task.plan.due_on < today;
 
 const said = (facts: readonly (string | false | undefined)[]): string[] =>
@@ -51,18 +51,17 @@ function timeOf(
     spent_minutes: spent,
   }: Pick<Task, 'planned_minutes' | 'spent_minutes'>,
   texts: Messages['boardPage'],
-  language: string,
 ): string {
-  const should = planned == null ? null : hoursText(planned, language);
+  const should = planned == null ? null : lengthText(planned);
   if (spent === 0) {
-    return should === null ? '' : texts.hours(should);
+    return should ?? '';
   }
-  const did = hoursText(spent, language);
+  const did = lengthText(spent);
   return should === null ? texts.spent(did) : texts.spentOf(did, should);
 }
 
 /** When a task is due. A day that has passed is said elsewhere, because it is urgent. */
-function useDue(today: string): (task: Task) => { readonly due?: string; readonly late?: string } {
+function useDue(today: string): (task: Task) => { readonly due?: string; readonly soon?: string } {
   const texts = useMessages().boardPage;
   const language = useLanguage();
   return (task) => {
@@ -71,28 +70,38 @@ function useDue(today: string): (task: Task) => { readonly due?: string; readonl
       return {};
     }
     const day = dateText(due_on, language);
-    return isLate(task, today) ? { late: texts.late(day) } : { due: texts.due(day) };
+    if (isLate(task, today)) {
+      return { soon: texts.late(day) };
+    }
+    return isOpen(task) && due_on === today ? { soon: texts.dueToday } : { due: texts.due(day) };
   };
 }
 
 /** What a card says under its title. */
 export function useTaskFacts(
   board: BoardInfo,
+  zone: string,
 ): (task: Task) => Pick<BoardCard, 'lines' | 'urgent'> {
   const texts = useMessages().boardPage;
   const language = useLanguage();
   const dueOf = useDue(board.today);
-  const small = ({ comments, ...task }: Task, isStill: boolean): string =>
+  /** That someone has to look at it, or since when it waits for that. */
+  const lookOf = ({ state, plan, review_since: since }: Task): string | false =>
+    state === 'in_review' && since != null
+      ? texts.waitsSince(dateText(dayIn(zone, new Date(since)), language))
+      : plan.review === 'needed' && texts.needsLook;
+  const small = (task: Task, isStill: boolean): string =>
     said([
-      timeOf(task, texts, language),
-      comments > 0 && texts.comments(comments),
-      isStill && task.plan.review === 'needed' && texts.needsLook,
+      timeOf(task, texts),
+      task.comments > 0 && texts.comments(task.comments),
+      isStill && lookOf(task),
+      isStill && task.carried_from != null && texts.carriedOver,
     ]).join(' · ');
   return (task) => {
     const { person_id, project_id, priority } = task.plan;
-    const { due, late } = dueOf(task);
+    const { due, soon } = dueOf(task);
     const isStill = isOpen(task);
-    const urgent = said([late, isStill && priority === 'high' && texts.highNow]);
+    const urgent = said([soon, isStill && priority === 'high' && texts.highNow]);
     return {
       lines: said([
         person_id === null ? texts.nobody : (task.person ?? texts.gone),
@@ -125,6 +134,35 @@ export function moved(
     there,
     ({ task_id }) => task_id === before,
   );
+}
+
+/** A task as it is, to be moved. It keeps all that is not said to change, but goes to the end. */
+export const moveOf = (
+  { task_id, version, state, plan }: Task,
+  more: Partial<Schemas['MoveTask']>,
+): Schemas['MoveTask'] => ({
+  task_id,
+  version,
+  state,
+  task_lane_id: plan.task_lane_id,
+  before: null,
+  days: null,
+  priority: null,
+  comment: '',
+  ...more,
+});
+
+const EARLIER: readonly Schemas['TaskState'][] = ['backlog', 'todo', 'in_progress'];
+
+/** Whoever asked for a look has to know why the task comes back. */
+export const needsReason = (from: Schemas['TaskState'], to: Schemas['TaskState']): boolean =>
+  from === 'in_review' && EARLIER.includes(to);
+
+/** What comes after the task in its column, for a change that leaves it where it stands. */
+export function afterOf({ tasks }: BoardInfo, { task_id, state }: Task): string | null {
+  const column = tasks.filter((one) => one.state === state);
+  const at = column.findIndex((one) => one.task_id === task_id);
+  return at === -1 ? null : (column[at + 1]?.task_id ?? null);
 }
 
 /** Where a task usually goes next. `null` for one that is closed. */

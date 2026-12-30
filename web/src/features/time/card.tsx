@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { dayText, timeText, weekOf } from '../../domain/days.ts';
+import { dateText, dayText, timeText, weekOf } from '../../domain/days.ts';
+import { lengthText } from '../../domain/hours.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField } from '../../parts/form.tsx';
@@ -9,15 +10,19 @@ import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { TimeForm, type TimeLine } from '../../parts/time-form.tsx';
 import type { Choice } from '../../ui/field.tsx';
-import { Facts, Item, List, Note, Prose, Row, Section, Stack } from '../../ui/page.tsx';
+import { Button, Facts, Item, List, Note, Prose, Row, Section, Stack } from '../../ui/page.tsx';
 import { Answer } from './answer.tsx';
-import { isOver, sumOf, useHours, useLimits } from './facts.ts';
+import { isOver, sumOf, useLimits } from './facts.ts';
 import type { Around, Card } from './place.ts';
 import { WeekSteps } from './week-steps.tsx';
 
 /** The week of one person: the reader, or someone whose card they look after. */
 export function TimeCard({ person, ...around }: Around & { person: string | null }) {
-  const asked = { studio_id: around.studioId, person_id: person, day: around.day };
+  const asked = {
+    studio_id: around.studioId,
+    person_id: person,
+    day: around.day,
+  };
   return (
     <Shown reading={useRead('/api/v1/time-cards/one', asked)}>
       {(card) => <Inside {...around} card={card} />}
@@ -47,7 +52,44 @@ function Inside({ card, ...around }: Around & { card: Card }) {
       {mayWrite && card.week.state === 'open' && card.lines.length > 0 && (
         <Send studioId={around.studioId} card={card} />
       )}
+      <Earlier weeks={card.earlier} go={around.go} />
     </>
+  );
+}
+
+/** The weeks before, so that nobody has to look for one that was never sent. */
+function Earlier({ weeks, go }: { weeks: Card['earlier']; go: Around['go'] }) {
+  const texts = useMessages().timePage;
+  const language = useLanguage();
+  return weeks.length === 0 ? null : (
+    <Section title={texts.earlierWeeks}>
+      <List>
+        {weeks.map(({ monday, minutes, state }) => {
+          const name = texts.week(dateText(monday, language));
+          return (
+            <Item
+              key={monday}
+              actions={
+                <Button
+                  quiet
+                  said={`${texts.open}: ${name}`}
+                  onPress={() => {
+                    go({ day: monday });
+                  }}
+                >
+                  {texts.open}
+                </Button>
+              }
+            >
+              {name}
+              <Note>
+                {lengthText(minutes)} · {texts.states[state]}
+              </Note>
+            </Item>
+          );
+        })}
+      </List>
+    </Section>
   );
 }
 
@@ -155,13 +197,14 @@ function Day({
 }) {
   const texts = useMessages().timePage;
   const language = useLanguage();
-  const hours = useHours();
   return (
-    <Section title={`${dayText(day, language)} · ${hours(sumOf(lines.map((one) => one.plan)))}`}>
+    <Section
+      title={`${dayText(day, language)} · ${lengthText(sumOf(lines.map((one) => one.plan)))}`}
+    >
       <List>
         {lines.map((line) => (
           <Item key={line.time_line_id} actions={children(line)}>
-            {line.task ?? line.plan.note} · {hours(line.plan.minutes)}
+            {line.task ?? line.plan.note} · {lengthText(line.plan.minutes)}
             {line.task != null && line.plan.note !== '' && <Prose>{line.plan.note}</Prose>}
             {line.written_by != null && <Note>{texts.writtenBy(line.written_by)}</Note>}
           </Item>
@@ -227,14 +270,13 @@ function Suggestions(writing: Writing) {
 function Classes({ classes }: { classes: readonly Schemas['ClassGiven'][] }) {
   const texts = useMessages().timePage;
   const language = useLanguage();
-  const hours = useHours();
   return classes.length === 0 ? null : (
     <Section title={texts.classes}>
       <Note>{texts.classesWhy}</Note>
       <List>
         {classes.map(({ name, day, time, minutes }) => (
           <Item key={`${day} ${time} ${name}`}>
-            {name} · {hours(minutes)}
+            {name} · {lengthText(minutes)}
             <Note>
               {dayText(day, language)}, {timeText(time, language)}
             </Note>
@@ -250,13 +292,14 @@ const lengthOf = ({ lines, classes }: Card): number =>
 
 function Sums({ card }: { card: Card }) {
   const texts = useMessages().timePage;
-  const hours = useHours();
   const limits = useLimits()(card.limits);
   const facts: (readonly [string, string])[] = [
-    [texts.total, hours(sumOf(card.lines.map(({ plan }) => plan)))],
-    ...(card.classes.length === 0 ? [] : [[texts.withClasses, hours(lengthOf(card))] as const]),
+    [texts.total, lengthText(sumOf(card.lines.map(({ plan }) => plan)))],
+    ...(card.classes.length === 0
+      ? []
+      : [[texts.withClasses, lengthText(lengthOf(card))] as const]),
     ...(limits === '' ? [] : [[texts.shouldBe, limits] as const]),
-    ...(card.left_minutes === 0 ? [] : [[texts.left, hours(card.left_minutes)] as const]),
+    ...(card.left_minutes === 0 ? [] : [[texts.left, lengthText(card.left_minutes)] as const]),
   ];
   return (
     <Section title={texts.thisWeek}>

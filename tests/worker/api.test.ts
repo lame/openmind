@@ -259,6 +259,7 @@ it("runs every action's example on the platform's database", async () => {
     'create_task failed: NotFound',
     'change_task failed: NotFound',
     'move_task failed: NotFound',
+    'postpone_task failed: NotFound',
     'comment_on_task failed: NotFound',
     'create_project failed: NotFound',
     'change_project failed: NotFound',

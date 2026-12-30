@@ -2672,6 +2672,7 @@ CREATE TABLE tasks (
   created_at INTEGER NOT NULL,
   closed_at INTEGER,                        -- when it was done or cancelled
   version INTEGER NOT NULL,
+  carried_from TEXT,                        -- the Monday of the week it did not fit into, until it is planned anew
   CHECK ((closed_at IS NOT NULL) = (state IN ('done','cancelled')))
 ) STRICT;
 CREATE INDEX tasks_column ON tasks (studio_id, state, place);
@@ -2716,7 +2717,7 @@ CREATE TABLE time_lines (
   person_id TEXT NOT NULL REFERENCES people,
   day TEXT NOT NULL,
   task_id TEXT REFERENCES tasks,            -- NULL: something else, which the note says
-  minutes INTEGER NOT NULL CHECK (minutes BETWEEN 15 AND 1440 AND minutes % 15 = 0),
+  minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
   note TEXT NOT NULL,
   replaces TEXT REFERENCES time_lines,
   written_by TEXT NOT NULL REFERENCES people,

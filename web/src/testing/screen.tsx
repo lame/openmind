@@ -62,6 +62,7 @@ export const noPasskeys: Platform['passkeys'] = {
 const device: Platform = {
   passkeys: noPasskeys,
   kept: keeper(),
+  remembered: remembers(),
   origin: 'https://studio.example',
   leave: () => undefined,
   listen: () => () => undefined,
@@ -74,6 +75,16 @@ const device: Platform = {
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };
+
+export function remembers(all: Readonly<Record<string, string>> = {}): Platform['remembered'] {
+  const known = new Map(Object.entries(all));
+  return {
+    get: (name) => known.get(name) ?? null,
+    set: (name, text) => {
+      known.set(name, text);
+    },
+  };
+}
 
 export function keeper(): Platform['kept'] {
   const kept = new Map<string, string>();
@@ -126,7 +137,12 @@ export function open(
       comes_back_since: null,
       no_we_miss_you: null,
     },
-    '/api/v1/me/texts': { offered: false, phone: null, wanted: false, stopped: false },
+    '/api/v1/me/texts': {
+      offered: false,
+      phone: null,
+      wanted: false,
+      stopped: false,
+    },
     '/api/v1/people/consents': {
       marketing_email: 'unknown',
       evidence: null,
@@ -142,7 +158,11 @@ export function open(
     '/api/v1/people/credit': { items: [] },
     '/api/v1/payment-methods': { items: [] },
     '/api/v1/auth/sessions': { items: [], sites: [] },
-    '/api/v1/agents/grants': { items: [], scopes: [], address: 'https://studio.example/mcp' },
+    '/api/v1/agents/grants': {
+      items: [],
+      scopes: [],
+      address: 'https://studio.example/mcp',
+    },
     ...answers,
   };
   const sent: Sent[] = [];
@@ -150,7 +170,11 @@ export function open(
     const at = typeof path === 'string' ? path : '';
     if (request?.method === 'POST') {
       const input: unknown = JSON.parse(typeof request.body === 'string' ? request.body : 'null');
-      sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
+      sent.push({
+        path: at,
+        input,
+        key: new Headers(request.headers).get('Idempotency-Key'),
+      });
     }
     const answer = next(all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found'));
     return reply(answer);
@@ -163,7 +187,9 @@ export function open(
 }
 
 export async function type(label: string, text: string): Promise<void> {
-  fireEvent.change(await screen.findByLabelText(label), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText(label), {
+    target: { value: text },
+  });
 }
 
 export async function press(name: string): Promise<void> {

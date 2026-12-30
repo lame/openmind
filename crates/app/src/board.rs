@@ -12,6 +12,7 @@ use crate::action::{Ask, Stop};
 
 pub mod changes;
 pub mod lists;
+pub mod moves;
 pub mod projects;
 pub mod show;
 pub mod tasks;

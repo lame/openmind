@@ -540,6 +540,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_task", ProblemCode::NotFound),
     ("change_task", ProblemCode::NotFound),
     ("move_task", ProblemCode::NotFound),
+    ("postpone_task", ProblemCode::NotFound),
     ("comment_on_task", ProblemCode::NotFound),
     ("create_project", ProblemCode::NotFound),
     ("change_project", ProblemCode::NotFound),

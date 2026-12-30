@@ -16,7 +16,7 @@ use openmind_contract::auto_emails::{
 };
 use openmind_contract::board::{
     ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
-    ListClosedTasks, MoveTask, SetUpBoard,
+    ListClosedTasks, MoveTask, PostponeTask, SetUpBoard,
 };
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
@@ -662,6 +662,7 @@ fn board(visitor: &mut impl Visit) {
     visitor.command::<CreateTask>();
     visitor.command::<ChangeTask>();
     visitor.command::<MoveTask>();
+    visitor.command::<PostponeTask>();
     visitor.command::<CommentOnTask>();
     visitor.command::<CreateProject>();
     visitor.command::<ChangeProject>();

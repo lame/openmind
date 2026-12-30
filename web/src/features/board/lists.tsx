@@ -18,8 +18,21 @@ interface Line {
 }
 
 const linesOf = ({ lanes, kinds }: BoardInfo) => ({
-  lanes: lanes.map(({ task_lane_id: id, name }): Line => ({ key: id, id, name })),
-  kinds: kinds.map(({ task_kind_id: id, name, minutes }): Line => ({ key: id, id, name, minutes })),
+  lanes: lanes.map(
+    ({ task_lane_id: id, name }): Line => ({
+      key: id,
+      id,
+      name,
+    }),
+  ),
+  kinds: kinds.map(
+    ({ task_kind_id: id, name, minutes }): Line => ({
+      key: id,
+      id,
+      name,
+      minutes,
+    }),
+  ),
 });
 
 const nameOf = ({ key }: Line): string => `name ${key}`;
@@ -71,7 +84,10 @@ function Form({ board, onDone }: { board: BoardInfo; onDone: () => void }) {
       }}
       read={(typed, version) => ({
         version,
-        lanes: lanes.map((lane) => ({ task_lane_id: lane.id, name: typed.text(nameOf(lane)) })),
+        lanes: lanes.map((lane) => ({
+          task_lane_id: lane.id,
+          name: typed.text(nameOf(lane)),
+        })),
         kinds: kinds.map((kind) => ({
           task_kind_id: kind.id,
           name: typed.text(nameOf(kind)),

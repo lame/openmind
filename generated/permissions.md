@@ -281,6 +281,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_task` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
 | `change_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `move_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `postpone_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `comment_on_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `create_project` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
 | `change_project` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |

@@ -1,0 +1,93 @@
+.lines {
+  margin: var(--gap) 0;
+}
+
+.lines ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  gap: 0.25rem var(--gap);
+  padding: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+
+.line p {
+  margin: 0;
+}
+
+.line[data-look="whole"],
+.line[data-look="late"] {
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.marks {
+  position: relative;
+  height: 1.5rem;
+  color: var(--quiet);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.marks > span {
+  position: absolute;
+}
+
+/* There is no room for the name of each week on a phone. */
+@media (max-width: 55.99rem) {
+  .marks > span:nth-child(3n + 2),
+  .marks > span:nth-child(3n) {
+    display: none;
+  }
+}
+
+.track {
+  position: relative;
+  align-self: center;
+  height: 1.25rem;
+  border-radius: 0.25rem;
+  background: color-mix(in oklab, var(--line) 45%, transparent);
+  overflow: clip;
+}
+
+.bar {
+  position: absolute;
+  inset-block: 0.2rem;
+  /* One day can still be seen. */
+  min-width: 0.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.25rem;
+  background: var(--accent);
+}
+
+[data-look="part"] .bar {
+  background: color-mix(in oklab, var(--accent) 45%, var(--paper));
+}
+
+[data-look="done"] .bar {
+  border-color: var(--quiet);
+  background: var(--paper);
+}
+
+[data-look="late"] .bar {
+  border-color: var(--warn);
+  background: var(--warn);
+}
+
+.now {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: 2px;
+  background: var(--ink);
+}
+
+@media (min-width: 56rem) {
+  .line {
+    grid-template-columns: 20rem minmax(0, 1fr);
+  }
+}

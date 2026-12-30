@@ -102,6 +102,7 @@ sign-in: usual
 agents: with Draft
   change_task *
   move_task *
+  postpone_task *
   comment_on_task *
   change_project *
   remove_time_line *

@@ -9173,6 +9173,28 @@
         ],
         "type": "object"
       },
+      "EarlierWeek": {
+        "properties": {
+          "minutes": {
+            "description": "All that was written down.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "monday": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WeekState"
+          }
+        },
+        "required": [
+          "monday",
+          "state",
+          "minutes"
+        ],
+        "type": "object"
+      },
       "EndClientLevel": {
         "additionalProperties": false,
         "properties": {
@@ -13456,7 +13478,7 @@
             "description": "More than this needs a reason.",
             "format": "uint16",
             "maximum": 10080,
-            "minimum": 15,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -13467,7 +13489,7 @@
             "description": "A normal week.",
             "format": "uint16",
             "maximum": 10080,
-            "minimum": 15,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -16556,6 +16578,36 @@
               "string",
               "null"
             ]
+          },
+          "comment": {
+            "default": "",
+            "description": "Said about the task with the move. Needed when one that waits for a look goes back.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskDays"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Missing keeps the days it has. In the backlog it loses them."
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Priority"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Missing keeps the one it has. The backlog is sorted by it."
           },
           "state": {
             "$ref": "#/components/schemas/TaskState"
@@ -21661,6 +21713,57 @@
           "time"
         ],
         "type": "object"
+      },
+      "PostponeTask": {
+        "additionalProperties": false,
+        "description": "For a task that does not fit its week.",
+        "properties": {
+          "reason": {
+            "default": "",
+            "description": "Why. It is kept as a comment.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/PostponeTo"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "to",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PostponeTo": {
+        "description": "Where a task goes that did not fit its week.",
+        "oneOf": [
+          {
+            "enum": [
+              "next_week"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "this_week",
+            "description": "For one that was left from a week before.",
+            "type": "string"
+          },
+          {
+            "const": "backlog",
+            "description": "Without a day, before all others there.",
+            "type": "string"
+          }
+        ]
       },
       "Posts": {
         "properties": {
@@ -29801,6 +29904,26 @@
         ],
         "type": "object"
       },
+      "TaskDays": {
+        "additionalProperties": false,
+        "properties": {
+          "due_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TaskDetail": {
         "properties": {
           "log": {
@@ -29827,6 +29950,13 @@
       },
       "TaskInfo": {
         "properties": {
+          "carried_from": {
+            "description": "The Monday of the week that it did not fit into, until someone plans it anew.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "closed_at": {
             "description": "When it was finished or given up.",
             "type": [
@@ -29856,6 +29986,13 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "review_since": {
+            "description": "Since when it waits for a look, while it does.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -30023,6 +30160,7 @@
           },
           "starts_on": {
             "default": null,
+            "description": "A task in the backlog has no days.",
             "type": [
               "string",
               "null"
@@ -30459,6 +30597,13 @@
             },
             "type": "array"
           },
+          "earlier": {
+            "description": "The person's weeks before the current one, whichever week was asked for, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/EarlierWeek"
+            },
+            "type": "array"
+          },
           "left_minutes": {
             "description": "What is left of the person's open tasks that are due by the end of that week.",
             "format": "uint32",
@@ -30518,7 +30663,8 @@
           "tasks",
           "suggestions",
           "left_minutes",
-          "limits"
+          "limits",
+          "earlier"
         ],
         "type": "object"
       },
@@ -30637,10 +30783,9 @@
             "type": "string"
           },
           "minutes": {
-            "description": "In steps of 15.",
             "format": "uint16",
             "maximum": 1440,
-            "minimum": 15,
+            "minimum": 1,
             "type": "integer"
           },
           "note": {
@@ -30738,7 +30883,7 @@
             "type": "string"
           },
           "minutes": {
-            "description": "What was planned, in whole steps.",
+            "description": "What was planned, and at most a day.",
             "format": "uint16",
             "maximum": 65535,
             "minimum": 0,
@@ -57672,7 +57817,7 @@
     },
     "/api/v1/tasks/create": {
       "post": {
-        "description": "Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet. Without a person, nobody has it yet.",
+        "description": "Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet, without any day. Without a person, nobody has it yet.",
         "operationId": "create_task",
         "parameters": [
           {
@@ -57742,7 +57887,7 @@
     },
     "/api/v1/tasks/move": {
       "post": {
-        "description": "Brings a task to another column, lane or place. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. A task that needs a review is finished only by someone who may look over the work of others.",
+        "description": "Brings a task to another column, lane or place, and can give it days or a priority with that. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. In the backlog it loses its days. A task that needs a review is finished only by someone who may look over the work of others, and goes back from it only with a comment.",
         "operationId": "move_task",
         "parameters": [
           {
@@ -57762,6 +57907,9 @@
             "application/json": {
               "example": {
                 "before": null,
+                "comment": "",
+                "days": null,
+                "priority": null,
                 "state": "in_progress",
                 "task_id": "tsk_00000000010000000000000000",
                 "task_lane_id": null,
@@ -57838,6 +57986,65 @@
           }
         },
         "summary": "One task",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/tasks/postpone": {
+      "post": {
+        "description": "For a task that does not fit its week. One that was left goes to the same day of this week, and one of this week or before to the same day of the next, or without a day to the top of the backlog. It stays marked as carried over until someone plans it anew. To take it back, move it with the days it had.",
+        "operationId": "postpone_task",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "reason": "Two photo days this week.",
+                "task_id": "tsk_00000000010000000000000000",
+                "to": "next_week",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PostponeTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Postpone a task",
         "x-studio-sites": false
       }
     },
