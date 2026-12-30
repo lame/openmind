@@ -105,6 +105,19 @@ impl<D: Database> Book<D> {
         })
     }
 
+    pub fn release_row(&self, release: &Release) -> Result<Option<ReleaseRow>, BookFault> {
+        self.database().look(|tx| {
+            let found = tx.rows(
+                "SELECT release, schema_version, upgrades_from, is_security, notes,
+                        archive_sha256, channel, added_at
+                 FROM releases WHERE release = ?",
+                &[text(release.as_str())],
+                read_release,
+            )?;
+            Ok(first(found))
+        })
+    }
+
     /// The newest first, by their numbers.
     pub fn releases(&self) -> Result<Vec<ReleaseRow>, BookFault> {
         self.database().look(|tx| {

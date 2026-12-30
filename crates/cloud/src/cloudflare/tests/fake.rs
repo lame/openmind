@@ -14,7 +14,7 @@ use openmind_ports::http::{Answer, Limits, Method, NoAnswer, Request};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::cloudflare::{Account, Directory, Entry, Inside, Packages};
+use crate::cloudflare::{Account, Directory, Entry, Found, Inside, Packages};
 use crate::operation::Release;
 use crate::package::Package;
 use crate::run::{HostFault, Hosted};
@@ -262,6 +262,20 @@ impl Directory for Fake {
     async fn remove(&self, hostname: &str) -> Hosted<()> {
         self.world.borrow_mut().directory.remove(hostname);
         Ok(())
+    }
+
+    async fn get(&self, hostname: &str) -> Hosted<Found> {
+        Ok(self
+            .world
+            .borrow()
+            .directory
+            .get(hostname)
+            .cloned()
+            .map_or(Found::Missing, Found::Entry))
+    }
+
+    async fn list(&self) -> Hosted<Vec<String>> {
+        Ok(self.world.borrow().directory.keys().cloned().collect())
     }
 }
 

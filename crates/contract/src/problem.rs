@@ -184,6 +184,10 @@ pub enum ProblemCode {
     RightsNotGiven,
     /// No app is registered with that provider for this instance.
     AppNotRegistered,
+    /// The studio's pages can only be read for now.
+    StudioReadOnly,
+    /// This studio is closed for now.
+    StudioClosed,
 }
 
 impl ProblemCode {
@@ -255,7 +259,11 @@ impl ProblemCode {
             | Self::UnknownDiscount
             | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
-            Self::NotSetUp | Self::Unavailable | Self::ServiceUnavailable => 503,
+            Self::NotSetUp
+            | Self::Unavailable
+            | Self::ServiceUnavailable
+            | Self::StudioReadOnly
+            | Self::StudioClosed => 503,
         }
     }
 }

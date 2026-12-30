@@ -61,7 +61,9 @@ crates/
   import/     Mindbody, Arketa and CSV readers, and the import engine.
   sites/      Turns page blocks into HTML. Pure.
   api/        The instance Worker: routes, MCP, the Durable Object, the one composition root.
-  cloud/      The managed service's Workers: front door, control plane, relay, payment relay.
+  cloud/      The managed service's rules and its Cloudflare API client.
+  front/      The front door Worker: looks up the host, applies its door, passes the request on.
+  control/    The control plane Worker: operators' calls, releases, operations and their alarm.
   testkit/    Fakes for every port, builders with made-up data, the contract test suites.
 web/          TypeScript app, shared by browser and phones (section 7).
 packages/     Published to npm: sdk (typed client without a look), edge (for sites with a server).
@@ -73,12 +75,13 @@ Allowed dependencies, checked by a script in the commit hooks that reads `cargo 
 
 ```
 core ← contract ← ports ← store, adapters, import, app ← api, cloud
+cloud ← front, control
 core ← sites ← api
-ports ← platform ← api, cloud
+ports ← platform ← api, cloud, front, control
 testkit may be used only as a dev-dependency; the tests of app also run on store
 ```
 
-`app` never names `store` or an adapter. `store` never names an adapter. Only `platform`, `api` and `cloud` name the `worker` crate, so every rule, query and connection is tested as ordinary Rust.
+`app` never names `store` or an adapter. `store` never names an adapter. Only `platform`, `api`, `cloud`, `front` and `control` name the `worker` crate, so every rule, query and connection is tested as ordinary Rust.
 
 ## A write, start to finish
 

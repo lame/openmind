@@ -21,6 +21,7 @@ mod remove;
 mod script;
 #[cfg(test)]
 mod tests;
+pub mod tidy;
 
 pub use script::Uploads;
 
@@ -47,6 +48,16 @@ pub trait Packages {
 pub trait Directory {
     async fn put(&self, hostname: &str, entry: &Entry) -> Hosted<()>;
     async fn remove(&self, hostname: &str) -> Hosted<()>;
+    async fn get(&self, hostname: &str) -> Hosted<Found>;
+    async fn list(&self) -> Hosted<Vec<String>>;
+}
+
+/// What the directory holds for one host name. An unreadable entry differs from everything.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    Missing,
+    Entry(Entry),
+    Unreadable,
 }
 
 /// Sends a request to one instance by the name of its Worker.

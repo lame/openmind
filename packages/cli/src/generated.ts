@@ -59,4 +59,6 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   service_unavailable: "Another service that this needs did not answer as it should.",
   rights_not_given: "The person said yes, but took out the rights that the app needs.",
   app_not_registered: "No app is registered with that provider for this instance.",
+  studio_read_only: "The studio's pages can only be read for now.",
+  studio_closed: "This studio is closed for now.",
 };

@@ -40,4 +40,6 @@ export const NEXT: Readonly<Record<string, Next>> = {
   unknown_gift_card: 'correct',
   gift_card_over: 'correct',
   service_unavailable: 'wait',
+  studio_read_only: 'wait',
+  studio_closed: 'wait',
 };

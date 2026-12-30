@@ -1,0 +1,55 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "openmind-control",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Without a line for each request, because the operators' calls are private.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // One object named `control` holds the control database, as a SQLite Durable Object.
+  "durable_objects": {
+    "bindings": [{ "name": "CONTROL_ROOM", "class_name": "ControlRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ControlRoom"] }],
+  // Make it once: npx wrangler r2 bucket create openmind-releases
+  "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "openmind-releases" }],
+  // The same namespace as the front door: npx wrangler kv namespace create OPENMIND_DIRECTORY
+  // Give both Workers that id, because the control plane writes what the front door reads.
+  "kv_namespaces": [{ "binding": "DIRECTORY", "id": "00000000000000000000000000000000" }],
+  // The Workers for Platforms namespace that holds one Worker for each company.
+  // Make it once: npx wrangler dispatch-namespace create openmind-instances
+  "dispatch_namespaces": [{ "binding": "DISPATCH", "namespace": "openmind-instances" }],
+  // Operators may try a key 60 times a minute from one network.
+  "ratelimits": [
+    { "name": "OPERATOR_LIMIT", "namespace_id": "3001", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // Every ten minutes, repair the directory and restore an alarm that was lost.
+  "triggers": { "crons": ["*/10 * * * *"] },
+  // Set these to the account and namespace that hold the company Workers. example.com is a
+  // placeholder domain for the companies: change it to the one that serves their addresses.
+  // RELEASE_KEYS: the public keys of whoever signs releases, as a JSON list of {name, public_key}.
+  // CLOUDFLARE_API: leave as it is, or point it at a test server.
+  // CLOUDFLARE_TOKEN and OPERATORS are secrets:
+  //   npx wrangler secret put CLOUDFLARE_TOKEN
+  //   npx wrangler secret put OPERATORS   # lines of: name token_hash, one key of 43 base64url chars
+  "vars": {
+    "ACCOUNT_ID": "00000000000000000000000000000000",
+    "NAMESPACE": "openmind-instances",
+    "DOMAIN": "studios.example.com",
+    "RELEASE_KEYS": "[]",
+    "CLOUDFLARE_API": "https://api.cloudflare.com/client/v4"
+  },
+  "build": {
+    "command": "cargo install -q worker-build@0.10.0 --locked && worker-build --release",
+    "watch_dir": [
+      "src",
+      "../cloud/src",
+      "../contract/src",
+      "../core/src",
+      "../platform/src",
+      "../ports/src",
+      "../store"
+    ]
+  }
+}

@@ -88,6 +88,8 @@ export const problems = both<Texts>(
     rights_not_given:
       'Nothing was connected, because the box for this app was not ticked there. Start again and leave all boxes ticked.',
     app_not_registered: 'Nobody has registered an app with that provider for this studio yet.',
+    studio_read_only: "The studio's pages can only be read for now.",
+    studio_closed: 'This studio is closed for now.',
   },
   {
     unreadable_request: roto,
@@ -169,6 +171,8 @@ export const problems = both<Texts>(
     rights_not_given:
       'No se conectó nada, porque allí no se marcó la casilla de esta app. Empieza de nuevo y deja todas las casillas marcadas.',
     app_not_registered: 'Todavía nadie registró una app con ese proveedor para este estudio.',
+    studio_read_only: 'Las páginas del estudio solo se pueden leer por ahora.',
+    studio_closed: 'Este estudio está cerrado por ahora.',
   },
 );
 

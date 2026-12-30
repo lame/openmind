@@ -46,7 +46,11 @@ impl ProblemCode {
             | Self::AlreadyJoined
             | Self::AlreadyThere => Next::AskAgain,
             Self::NoUsablePass | Self::AskFirst | Self::CourseOnly => Next::OtherWay,
-            Self::TooManyRequests | Self::Unavailable | Self::ServiceUnavailable => Next::Wait,
+            Self::TooManyRequests
+            | Self::Unavailable
+            | Self::ServiceUnavailable
+            | Self::StudioReadOnly
+            | Self::StudioClosed => Next::Wait,
             Self::WrongFields
             | Self::WrongCode
             | Self::DoesNotFit

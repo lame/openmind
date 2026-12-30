@@ -26,6 +26,7 @@ mod rows;
 mod runner;
 mod running;
 
+pub use instances::Address;
 pub use operations::{Candidate, Standing, may_begin};
 pub use runner::run_due;
 

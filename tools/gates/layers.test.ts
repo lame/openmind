@@ -25,6 +25,15 @@ describe('check-layers', () => {
     expect(uses('store', 'rusqlite', 'dev')).toEqual(['store may not use rusqlite']);
   });
 
+  it('lets the front door and control plane use cloud and the Workers runtime', () => {
+    expect(uses('front', 'openmind-cloud')).toEqual([]);
+    expect(uses('front', 'openmind-store')).toEqual(['front may not use store']);
+    expect(uses('front', 'worker')).toEqual([]);
+    expect(uses('control', 'openmind-cloud')).toEqual([]);
+    expect(uses('control', 'openmind-store')).toEqual([]);
+    expect(uses('control', 'worker')).toEqual([]);
+  });
+
   it('asks for a row for a new crate', () => {
     expect(uses('extra', 'serde')).toHaveLength(1);
   });

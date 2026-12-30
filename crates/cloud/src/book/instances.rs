@@ -15,6 +15,19 @@ use crate::cloudflare::Entry;
 use crate::operation::{Kind, Operation, Release};
 use crate::run::{Door, Instance};
 
+/// What the book says about one host name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Address {
+    /// Running now: the entry the directory should hold.
+    Running(Entry),
+    /// Not running, with an operation going on: leave the address alone.
+    Holding,
+    /// Known and not running, with no operation going on: the address must go.
+    Gone,
+    /// No instance has this host name.
+    Unknown,
+}
+
 pub(crate) fn hosted_instance(
     name: &str,
     domain: &str,
@@ -192,6 +205,48 @@ impl<D: Database> Book<D> {
                 },
             )?;
             Ok(found)
+        })
+    }
+
+    /// What the book says now about one host name.
+    pub fn entry(&self, hostname: &str) -> Result<Address, BookFault> {
+        let Some(name) = hostname
+            .strip_suffix(self.domain())
+            .and_then(|rest| rest.strip_suffix('.'))
+            .filter(|name| !name.is_empty())
+        else {
+            return Ok(Address::Unknown);
+        };
+        self.database().look(|tx| {
+            let found = tx.rows(
+                "SELECT instance_id, name, door, state FROM instances WHERE name = ?",
+                &[text(name)],
+                |row| {
+                    Ok((
+                        row.text("instance_id")?,
+                        row.text("name")?,
+                        door(row, "door")?,
+                        instance_state(row, "state")?,
+                    ))
+                },
+            )?;
+            let Some((instance_id, script, door, state)) = first(found) else {
+                return Ok(Address::Unknown);
+            };
+            if state == InstanceState::Running {
+                return Ok(Address::Running(Entry { script, door }));
+            }
+            let busy = tx.rows(
+                "SELECT 1 AS n FROM operations
+                 WHERE instance_id = ? AND state = 'running' LIMIT 1",
+                &[text(&instance_id)],
+                |row| row.int("n"),
+            )?;
+            if busy.is_empty() {
+                Ok(Address::Gone)
+            } else {
+                Ok(Address::Holding)
+            }
         })
     }
 }

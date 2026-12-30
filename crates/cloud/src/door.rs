@@ -1,0 +1,309 @@
+//! Which requests a door lets through to a company's Worker.
+
+use crate::run::Door;
+
+const UPKEEP: &str = "/api/upkeep/";
+const HOOKS: &str = "/hooks/";
+const AUTH: &str = "/api/v1/auth/";
+const OAUTH: &str = "/oauth/";
+const PUBLIC: &str = "/api/v1/public/";
+const SITES: &str = "/api/v1/sites/session/";
+const EXPORTS_FOLDER: &str = "/api/v1/exports/";
+const EXPORTS: &str = "/api/v1/exports";
+const ME: &str = "/api/v1/me";
+const COMPANY: &str = "/api/v1/company";
+const EVALUATE: &str = "/api/v1/flags/evaluate";
+pub(crate) const STOP_AT_ONCE: &str = "/u/";
+
+pub(crate) const COUNTS: [&str; 3] = [
+    "/api/v1/flags/seen",
+    "/api/v1/flags/track",
+    "/api/v1/flags/shown",
+];
+
+pub(crate) const CLIENT_PATHS: [&str; 9] = [
+    "/api/v1/bookings/create",
+    "/api/v1/bookings/cancel",
+    "/api/v1/courses/leave",
+    "/api/v1/appointments/book",
+    "/api/v1/appointments/move",
+    "/api/v1/appointments/requests/create",
+    "/api/v1/appointments/requests/withdraw",
+    "/api/v1/appointments/requests/answer",
+    "/api/v1/appointments/standing/end",
+];
+
+/// Whether a request with this method and path may reach the instance.
+pub fn passes(door: Door, method: &str, path: &str) -> bool {
+    if door == Door::Open {
+        return true;
+    }
+    if is_unsafe(path) {
+        return false;
+    }
+    if path.starts_with(UPKEEP) || path.starts_with(HOOKS) {
+        return true;
+    }
+    match door {
+        Door::Open => true,
+        Door::ReadOnly => read_only(method, path),
+        Door::Closed => closed(method, path),
+    }
+}
+
+/// A path with these can point at another path than it seems to.
+fn is_unsafe(path: &str) -> bool {
+    path.contains('%')
+        || path.contains("//")
+        || path.split('/').any(|part| part == "." || part == "..")
+}
+
+fn read_only(method: &str, path: &str) -> bool {
+    is_read(method) || is_always_read_only(path) || is_client_action(path)
+}
+
+fn is_read(method: &str) -> bool {
+    matches!(method, "GET" | "HEAD" | "OPTIONS")
+}
+
+fn is_always_read_only(path: &str) -> bool {
+    [AUTH, OAUTH, PUBLIC, SITES, EXPORTS_FOLDER]
+        .iter()
+        .any(|prefix| path.starts_with(prefix))
+        || path == ME
+        || path.starts_with("/api/v1/me/")
+        || path == EVALUATE
+        || COUNTS.contains(&path)
+}
+
+fn is_client_action(path: &str) -> bool {
+    CLIENT_PATHS.contains(&path) || path.starts_with(STOP_AT_ONCE)
+}
+
+fn closed(method: &str, path: &str) -> bool {
+    is_web_file(method, path)
+        || path.starts_with(AUTH)
+        || is_get(method, path, ME)
+        || is_get(method, path, COMPANY)
+        || path == EXPORTS
+        || path.starts_with(EXPORTS_FOLDER)
+        || path.starts_with(STOP_AT_ONCE)
+}
+
+fn is_web_file(method: &str, path: &str) -> bool {
+    let is_outside = !path.starts_with("/api/")
+        && !path.starts_with("/oauth/")
+        && path != "/mcp"
+        && !path.starts_with("/mcp/");
+    matches!(method, "GET" | "HEAD") && is_outside
+}
+
+fn is_get(method: &str, path: &str, wanted: &str) -> bool {
+    method == "GET" && path == wanted
+}
+
+#[cfg(test)]
+mod tests {
+    use openmind_app::action::{Command, Query};
+    use openmind_app::checkout::news;
+    use openmind_app::company::GetCompany;
+    use openmind_app::flags::asking::EvaluateFlags;
+    use openmind_app::flags::counting::COUNTS as APP_COUNTS;
+    use openmind_app::marketing::sending::STOP_AT_ONCE as APP_STOP;
+    use openmind_app::me::GetMe;
+    use openmind_contract::appointments::{BookAppointment, MoveAppointment};
+    use openmind_contract::bookings::{BookSession, CancelBooking};
+    use openmind_contract::company::ChangeCompany;
+    use openmind_contract::courses::LeaveCourse;
+    use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
+    use openmind_contract::me::{SignOut, UpdateMe};
+    use openmind_contract::requests::{AnswerRequest, RequestAppointment, WithdrawRequest};
+    use openmind_contract::sign_in::StartEmailSignIn;
+    use openmind_contract::site_sessions::StartSiteSignIn;
+    use openmind_contract::snapshot::GetSnapshot;
+    use openmind_contract::standing::EndStandingTime;
+
+    use super::*;
+
+    fn command<T: Command>() -> &'static str {
+        T::FACTS.path
+    }
+
+    fn query<T: Query>() -> &'static str {
+        T::FACTS.path
+    }
+
+    fn check(cases: &[(Door, &str, &str, bool)]) {
+        for &(door, method, path, wanted) in cases {
+            assert_eq!(
+                passes(door, method, path),
+                wanted,
+                "{door:?} {method} {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_door_lets_upkeep_and_hooks_through() {
+        let combos = [
+            ("GET", "/api/upkeep/state"),
+            ("POST", "/api/upkeep/state"),
+            ("DELETE", "/api/upkeep/state"),
+            ("GET", "/api/upkeep/backup"),
+            ("POST", "/api/upkeep/backup"),
+            ("DELETE", "/api/upkeep/backup"),
+            ("GET", "/hooks/news"),
+            ("POST", "/hooks/news"),
+            ("DELETE", "/hooks/news"),
+        ];
+        let mut cases = Vec::new();
+        for door in [Door::Closed, Door::ReadOnly, Door::Open] {
+            for (method, path) in combos {
+                cases.push((door, method, path, true));
+            }
+        }
+        check(&cases);
+    }
+
+    #[test]
+    fn an_open_door_lets_everything_through() {
+        let mut cases = Vec::new();
+        for method in ["GET", "POST", "PATCH", "DELETE", "OPTIONS", "HEAD"] {
+            for path in [
+                "/api/v1/people",
+                "/api/v1/me/x",
+                "/../etc",
+                "/a//b",
+                "/a%2Fb",
+            ] {
+                cases.push((Door::Open, method, path, true));
+            }
+        }
+        check(&cases);
+    }
+
+    #[test]
+    fn a_read_only_door_lets_reads_and_clients_keep_their_own() {
+        check(&[
+            (Door::ReadOnly, "GET", "/api/v1/people", true),
+            (Door::ReadOnly, "HEAD", "/api/v1/people", true),
+            (Door::ReadOnly, "OPTIONS", "/api/v1/people", true),
+            (Door::ReadOnly, "POST", "/api/v1/auth/passkey/start", true),
+            (Door::ReadOnly, "POST", "/api/v1/auth/sign-out", true),
+            (Door::ReadOnly, "POST", "/oauth/token", true),
+            (Door::ReadOnly, "POST", "/api/v1/me", true),
+            (Door::ReadOnly, "POST", "/api/v1/me/update", true),
+            (Door::ReadOnly, "POST", "/api/v1/public/studio", true),
+            (Door::ReadOnly, "POST", "/api/v1/sites/session/start", true),
+            (Door::ReadOnly, "POST", "/api/v1/exports/start", true),
+            (Door::ReadOnly, "POST", "/api/v1/flags/evaluate", true),
+            (Door::ReadOnly, "POST", COUNTS[0], true),
+            (Door::ReadOnly, "POST", COUNTS[1], true),
+            (Door::ReadOnly, "POST", COUNTS[2], true),
+            (Door::ReadOnly, "POST", "/u/token", true),
+            (Door::ReadOnly, "POST", "/api/v1/people", false),
+            (Door::ReadOnly, "POST", "/api/v1/tags/create", false),
+            (Door::ReadOnly, "POST", "/api/v1/mexico", false),
+            (Door::ReadOnly, "POST", "/api/v1/me/../company", false),
+            (Door::ReadOnly, "POST", "/mcp", false),
+        ]);
+    }
+
+    #[test]
+    fn a_read_only_door_lets_clients_change_their_own_bookings() {
+        let cases: Vec<_> = CLIENT_PATHS
+            .iter()
+            .map(|path| (Door::ReadOnly, "POST", *path, true))
+            .collect();
+        check(&cases);
+    }
+
+    #[test]
+    fn a_closed_door_lets_only_the_owner_exports_and_sign_in() {
+        check(&[
+            (Door::Closed, "GET", "/", true),
+            (Door::Closed, "HEAD", "/index.html", true),
+            (Door::Closed, "GET", "/assets/app.js", true),
+            (Door::Closed, "GET", "/set-up", true),
+            (Door::Closed, "POST", "/", false),
+            (Door::Closed, "GET", "/mcp", false),
+            (Door::Closed, "GET", "/mcp/token", false),
+            (Door::Closed, "GET", "/api/v1/people", false),
+            (Door::Closed, "GET", "/oauth/token", false),
+            (Door::Closed, "POST", "/oauth/token", false),
+            (Door::Closed, "GET", "/api/v1/auth/email/start", true),
+            (Door::Closed, "POST", "/api/v1/auth/email/start", true),
+            (Door::Closed, "DELETE", "/api/v1/auth/email/start", true),
+            (Door::Closed, "GET", "/api/v1/exports", true),
+            (Door::Closed, "POST", "/api/v1/exports", true),
+            (Door::Closed, "GET", "/api/v1/exports/start", true),
+            (Door::Closed, "POST", "/api/v1/exports/rows", true),
+            (Door::Closed, "GET", "/u/token", true),
+            (Door::Closed, "GET", "/api/v1/me", true),
+            (Door::Closed, "GET", "/api/v1/company", true),
+            (Door::Closed, "POST", "/api/v1/me", false),
+            (Door::Closed, "GET", "/api/v1/me/bookings", false),
+            (Door::Closed, "POST", "/api/v1/company/change", false),
+            (Door::Closed, "GET", "/api/v1/company/go-live", false),
+        ]);
+    }
+
+    #[test]
+    fn an_odd_path_passes_only_through_an_open_door() {
+        let mut cases = Vec::new();
+        for path in [
+            "/api/v1/me%2Fupdate",
+            "/api/v1//me",
+            "/api/v1/./me",
+            "/api/v1/me/../company",
+            "/api/upkeep/%2e%2e/x",
+            "/hooks/../api",
+        ] {
+            cases.push((Door::Closed, "GET", path, false));
+            cases.push((Door::ReadOnly, "GET", path, false));
+            cases.push((Door::Open, "GET", path, true));
+        }
+        check(&cases);
+    }
+
+    #[test]
+    fn the_apps_paths_are_the_ones_the_door_knows() {
+        let cases = [
+            ("/api/v1/auth/email/start", command::<StartEmailSignIn>()),
+            ("/api/v1/auth/sign-out", command::<SignOut>()),
+            (ME, query::<GetMe>()),
+            ("/api/v1/me/update", command::<UpdateMe>()),
+            (COMPANY, query::<GetCompany>()),
+            ("/api/v1/company/change", command::<ChangeCompany>()),
+            (EXPORTS, query::<ListExports>()),
+            ("/api/v1/exports/start", command::<StartExport>()),
+            ("/api/v1/exports/rows", query::<ReadExport>()),
+            ("/api/v1/exports/tables", query::<ReadAllTables>()),
+            ("/api/v1/sites/session/start", command::<StartSiteSignIn>()),
+            (EVALUATE, query::<EvaluateFlags>()),
+            ("/api/v1/public/snapshot", query::<GetSnapshot>()),
+        ];
+        for (wanted, path) in cases {
+            assert_eq!(wanted, path);
+        }
+        assert_eq!(STOP_AT_ONCE, APP_STOP);
+        assert_eq!(HOOKS, news::FOLDER);
+        assert_eq!(COUNTS, APP_COUNTS);
+    }
+
+    #[test]
+    fn the_clients_paths_are_the_ones_of_the_app() {
+        let expected = [
+            command::<BookSession>(),
+            command::<CancelBooking>(),
+            command::<LeaveCourse>(),
+            command::<BookAppointment>(),
+            command::<MoveAppointment>(),
+            command::<RequestAppointment>(),
+            command::<WithdrawRequest>(),
+            command::<AnswerRequest>(),
+            command::<EndStandingTime>(),
+        ];
+        assert_eq!(CLIENT_PATHS, expected);
+    }
+}

@@ -26,6 +26,20 @@ pub(crate) fn note(
 }
 
 impl<D: Database> Book<D> {
+    /// Writes down what an operator did, for the control plane's own record.
+    pub fn record(
+        &self,
+        operator: &str,
+        action: &str,
+        subject: Option<&str>,
+        at: Timestamp,
+    ) -> Result<(), BookFault> {
+        self.database().transact(|tx| {
+            note(tx, operator, action, subject, at)?;
+            Ok(())
+        })
+    }
+
     pub fn audit(&self, at_most: u32) -> Result<Vec<AuditRow>, BookFault> {
         self.database().look(|tx| {
             let found = tx.rows(

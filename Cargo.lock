@@ -901,6 +901,8 @@ dependencies = [
  "futures-util",
  "jiff",
  "ml-dsa",
+ "openmind-app",
+ "openmind-contract",
  "openmind-core",
  "openmind-ports",
  "openmind-store",
@@ -930,6 +932,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "openmind-control"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "jiff",
+ "openmind-cloud",
+ "openmind-core",
+ "openmind-platform",
+ "openmind-ports",
+ "serde",
+ "serde_json",
+ "worker",
+]
+
+[[package]]
 name = "openmind-core"
 version = "0.1.0"
 dependencies = [
@@ -951,6 +969,18 @@ dependencies = [
  "sha1",
  "sha2",
  "zeroize",
+]
+
+[[package]]
+name = "openmind-front"
+version = "0.1.0"
+dependencies = [
+ "openmind-cloud",
+ "openmind-contract",
+ "openmind-platform",
+ "openmind-ports",
+ "serde_json",
+ "worker",
 ]
 
 [[package]]

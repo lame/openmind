@@ -413,6 +413,18 @@
       "means": "No app is registered with that provider for this instance.",
       "next": "give_up",
       "status": 409
+    },
+    {
+      "code": "studio_read_only",
+      "means": "The studio's pages can only be read for now.",
+      "next": "wait",
+      "status": 503
+    },
+    {
+      "code": "studio_closed",
+      "means": "This studio is closed for now.",
+      "next": "wait",
+      "status": 503
     }
   ],
   "next": [

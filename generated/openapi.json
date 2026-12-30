@@ -22414,6 +22414,16 @@
             "const": "app_not_registered",
             "description": "No app is registered with that provider for this instance.",
             "type": "string"
+          },
+          {
+            "const": "studio_read_only",
+            "description": "The studio's pages can only be read for now.",
+            "type": "string"
+          },
+          {
+            "const": "studio_closed",
+            "description": "This studio is closed for now.",
+            "type": "string"
           }
         ]
       },

@@ -4,6 +4,7 @@
 
 pub mod book;
 pub mod cloudflare;
+pub mod door;
 pub mod invoice;
 pub mod operation;
 pub mod overdue;
