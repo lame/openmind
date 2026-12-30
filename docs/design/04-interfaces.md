@@ -295,7 +295,7 @@ pub enum Effect {
     TellOfRequest { person: Id<Person>, request: Id<AppointmentRequest>, version: Option<u32> },
     SendLastNotice { person: Id<Person>, address: Sealed, language: Option<Locale>, notice: Notice }, // to the address from before
     PublishPost(Id<SocialPost>), ReplyToComment(Id<SocialReply>), RefreshFeed(Id<SocialFeed>),
-    CallWebhook { target: Id<WebhookTarget>, seq: u64 }, RebuildSite(Id<Site>),
+    TellServer(Id<WebhookTarget>), RebuildSite(Id<Site>),
     ForgetOutside { connection: Id<Connection>, person: Id<Person> },
 }
 

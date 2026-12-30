@@ -78,6 +78,8 @@ pub enum Purpose {
     SiteBuild,
     /// Shows that an address where answers to texts arrive is ours.
     IncomingTexts,
+    /// Signs what we tell a server of the studio's.
+    Webhook,
 }
 
 impl Purpose {
@@ -115,6 +117,7 @@ impl Purpose {
             Self::CardCode => "card code",
             Self::SiteBuild => "site build",
             Self::IncomingTexts => "incoming texts",
+            Self::Webhook => "webhook",
         }
     }
 }

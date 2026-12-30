@@ -53,7 +53,10 @@ They are booked with single calls. Each option of `read('/api/v1/appointments/op
 | To | Call |
 |---|---|
 | Show a visitor their bookings, passes and orders | `read('/api/v1/me/bookings')`, `read('/api/v1/me/passes')`, `read('/api/v1/me/orders')` |
+| Show what they owe, such as a private session they had or a fee for a late cancel | `read('/api/v1/me/bills')`. They pay it at `https://book.example.com/account` |
 | Cancel a booking | `act('/api/v1/bookings/cancel', …)` |
+
+**A server can be told what happens,** so it need not ask: bookings, classes, orders, refunds and the offer. The owner adds its address at `/settings/websites` and gets a secret for it. Check each message with `readWebhook({ body, signature, secret, now })` of the SDK, answer with a 200 at once, and work after that. A message has ids and no names, and can come twice with the same `id`. Never needed to finish a purchase.
 
 Give the same `key` to `act` when you send the same thing again after `offline`. Then nothing happens twice.
 

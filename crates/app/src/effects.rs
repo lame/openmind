@@ -34,6 +34,7 @@ use crate::sites::builds;
 use crate::telling::{self, sending};
 use crate::texts::planning::Beside;
 use crate::texts::sending::{self as sending_texts, Wanted};
+use crate::webhooks::sending as sending_news;
 use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
@@ -87,6 +88,7 @@ pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
 /// The same for connected apps, in a run beside the other one. No app waits for another here: what is
 /// taken at once is always for different ones.
 pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    sending_news::plan(outside)?;
     let mut broken = None;
     for _ in 0..MOST_ROUNDS {
         let claimed = claim(outside, Lanes::Apps)?;
@@ -120,6 +122,8 @@ async fn run_one(outside: Outside<'_>, effect: &ClaimedEffect) -> Result<(), DbF
 
 /// When something is due next, an hour from now at the latest.
 pub fn due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
+    // What happened just now may be news for someone.
+    sending_news::plan(outside)?;
     let mut due = None;
     outside.store.look(&mut |repos| {
         due = repos.effects().next_due()?;
@@ -276,6 +280,7 @@ fn write(
         | Effect::ReadCards { .. }
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
+        | Effect::TellServer(_)
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. } => Ok(None),
     }
@@ -328,6 +333,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::RebuildSite(_)
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. }
+        | Effect::TellServer(_)
         | Effect::SendCampaign { .. }
         | Effect::SendText { .. }
         | Effect::RemindToPost { .. } => false,
@@ -367,9 +373,10 @@ async fn act_outside(
         }
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
-        Effect::RebuildSite(_) | Effect::CatchUpApp(_) | Effect::GiveBackAccess { .. } => {
-            call_theirs(outside, &claimed.effect).await?
-        }
+        Effect::RebuildSite(_)
+        | Effect::TellServer(_)
+        | Effect::CatchUpApp(_)
+        | Effect::GiveBackAccess { .. } => call_theirs(outside, &claimed.effect).await?,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendCardCode(_)
@@ -397,6 +404,9 @@ async fn call_theirs(
 ) -> Result<Option<Written<()>>, DbFault> {
     if let Effect::RebuildSite(site) = effect {
         return builds::start(outside, site).await;
+    }
+    if let Effect::TellServer(target) = effect {
+        return sending_news::tell(outside, target).await;
     }
     linked::carry_out(outside, effect).await
 }

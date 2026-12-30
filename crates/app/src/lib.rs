@@ -75,6 +75,7 @@ pub mod time_cards;
 pub mod try_out;
 pub mod variables;
 mod version;
+pub mod webhooks;
 mod words;
 
 #[cfg(test)]

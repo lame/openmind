@@ -71,6 +71,7 @@ use openmind_ports::repos::texts::TextRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::try_out::TryOutRepo;
 use openmind_ports::repos::variables::VariableRepo;
+use openmind_ports::repos::webhooks::WebhookRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
 mod agents;
@@ -148,6 +149,7 @@ mod texts;
 mod time_cards;
 mod try_out;
 mod variables;
+mod webhooks;
 mod words;
 
 /// [`Store`] over any database.
@@ -405,6 +407,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn try_out(&self) -> &dyn TryOutRepo {
+        self
+    }
+
+    fn webhooks(&self) -> &dyn WebhookRepo {
         self
     }
 

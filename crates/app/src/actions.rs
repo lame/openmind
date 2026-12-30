@@ -229,8 +229,12 @@ use crate::team::{ListRoles, ListTeam};
 use crate::texts::accounts::ListTextAccounts;
 use crate::texts::mine::GetMyTexts;
 use crate::variables::ListVariables;
+use crate::webhooks::ListWebhooks;
 use openmind_contract::flags::NoteFlagsShown;
 use openmind_contract::snapshot::GetSnapshot;
+use openmind_contract::webhooks::{
+    AddWebhook, ListEvents, RemoveWebhook, ReplaceWebhookSecret, ResumeWebhook,
+};
 
 /// Sees each action with its types.
 pub trait Visit {
@@ -241,6 +245,7 @@ pub trait Visit {
 /// A new action is added to its part of the list, and nowhere else.
 pub fn visit(visitor: &mut impl Visit) {
     sign_in(visitor);
+    websites(visitor);
     roles(visitor);
     offer(visitor);
     people(visitor);
@@ -464,6 +469,9 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
+}
+
+fn websites(visitor: &mut impl Visit) {
     visitor.query::<ListSites>();
     visitor.command::<StartSiteSignIn>();
     visitor.command::<FinishSiteSignIn>();
@@ -482,6 +490,12 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<CreateSiteKey>();
     visitor.command::<EndSiteKey>();
     visitor.command::<SetSiteBuild>();
+    visitor.query::<ListWebhooks>();
+    visitor.query::<ListEvents>();
+    visitor.command::<AddWebhook>();
+    visitor.command::<ReplaceWebhookSecret>();
+    visitor.command::<ResumeWebhook>();
+    visitor.command::<RemoveWebhook>();
 }
 
 fn roles(visitor: &mut impl Visit) {

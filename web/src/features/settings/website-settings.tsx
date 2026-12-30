@@ -11,6 +11,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
 import { Button, Code, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { Build, BuildNote } from './website-build.tsx';
+import { WebsiteNews } from './website-news.tsx';
 
 type Site = Schemas['SiteInfo'];
 
@@ -33,28 +34,31 @@ export function WebsiteSettings({
 }) {
   const texts = useMessages().websitesPage;
   return (
-    <Section title={texts.title}>
-      <Note>{texts.why}</Note>
-      <Shown reading={useRead('/api/v1/sites')}>
-        {({ items }) => (
-          <>
-            {asked !== undefined && <Asked asked={asked} sites={items} onAnswered={onAnswered} />}
-            {items.length === 0 ? (
-              <Note>{texts.none}</Note>
-            ) : (
-              <List>
-                {items.map((site) => (
-                  <OneSite key={site.site_id} site={site} />
-                ))}
-              </List>
-            )}
-          </>
-        )}
-      </Shown>
-      <OpenForm label={texts.add}>
-        {(close, cancel) => <NewSite onDone={close} more={cancel} />}
-      </OpenForm>
-    </Section>
+    <>
+      <Section title={texts.title}>
+        <Note>{texts.why}</Note>
+        <Shown reading={useRead('/api/v1/sites')}>
+          {({ items }) => (
+            <>
+              {asked !== undefined && <Asked asked={asked} sites={items} onAnswered={onAnswered} />}
+              {items.length === 0 ? (
+                <Note>{texts.none}</Note>
+              ) : (
+                <List>
+                  {items.map((site) => (
+                    <OneSite key={site.site_id} site={site} />
+                  ))}
+                </List>
+              )}
+            </>
+          )}
+        </Shown>
+        <OpenForm label={texts.add}>
+          {(close, cancel) => <NewSite onDone={close} more={cancel} />}
+        </OpenForm>
+      </Section>
+      <WebsiteNews />
+    </>
   );
 }
 

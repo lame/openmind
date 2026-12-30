@@ -16,6 +16,7 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `packages/cli/src/real.ts` | `no-restricted-globals` | The one place where the command line tool reaches the network |
 | `packages/cli/src/real.ts` | `no-restricted-syntax` | The one place where the time comes into the command line tool |
 | `packages/sdk/src/calls.ts` | `@typescript-eslint/consistent-type-assertions` | The same in the kit for websites |
+| `packages/sdk/src/webhook.ts` | `@typescript-eslint/consistent-type-assertions` | A signed message is known to be ours, and its form comes from the same list of types |
 | `web/src/api/client.ts` | `@typescript-eslint/consistent-type-assertions` | The one place where an answer of the server gets its type |
 | `web/src/box/main.tsx` | `no-restricted-syntax` | The payment box is a small page of its own, without `browser.ts`. The time comes in here |
 | `web/src/i18n/messages.ts` | `@typescript-eslint/only-throw-error` | This is how React is told to wait for texts that are not there yet |

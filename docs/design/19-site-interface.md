@@ -267,15 +267,17 @@ A site with a server can be told what happened. A purchase never waits for that.
 
 ```http
 POST https://www.example.com/hooks/openmind
-Openmind-Signature: t=1799159591,k=1,v1=…
-{ "id": "evt_…", "seq": 4182, "kind": "order.paid", "at": "2027-01-05T14:33:10Z",
+Openmind-Signature: t=1799159591,v1=…
+{ "id": "evt_4182", "seq": 4182, "kind": "order.paid", "at": "2027-01-05T14:33:10Z",
   "ids": { "order_id": "ord_…", "person_id": "per_…" }, "site_data": { "campaign": "spring" } }
 ```
 
-- `v1` is HMAC-SHA-256 over `t`, a dot and the raw body, with a secret for this target. That holds against quantum computers too. `k` names the secret. While one is replaced, there are two such headers, one for each. A receiver refuses what is older than five minutes. The SDK has `readWebhook`.
+- **Kinds:** `booking.changed` (with the new `state`), `class.changed`, `order.paid`, `order.refunded`, `offer.changed`. More may come, and a receiver passes over what it does not know. An address gets only the kinds that were chosen for it.
+- `v1` is HMAC-SHA-256 over `t`, a dot and the raw body, with a secret for this address. That holds against quantum computers too. The secret is made from the root key and never stored. When it is replaced, both sign for a week, so there are two `v1`. A receiver refuses what is older than five minutes. The SDK has `readWebhook`.
 - Ids only. The receiver reads the rest with a key that has the scope for it.
-- They can come twice and out of order. `id` tells repeats apart, `seq` the order, and `GET /events?after=` brings what was missed. An address that fails for a day is paused, and the studio gets a task.
-- The address must be public and `https`, and is never followed to another one.
+- They come in order, one after the other, and each can come twice. `id` tells repeats apart, `seq` the order, and `GET /events?after=` brings what was missed. That one is for staff and keys that may see clients.
+- What gets no yes (any 2xx) is sent again with growing waits, and holds up what comes after it. After a day the address is paused, which the settings show. Whoever resumes it there has it told all that it missed.
+- The address must be public and `https`, and is never followed to another one. Each runs beside the others and beside the emails, so a slow server delays nobody else.
 - A static site uses the rebuild call of section 16 in its place.
 
 ## Problems, for visitors and for builders
@@ -365,7 +367,7 @@ Each is one pull request with its tests, in this order. Nothing is reachable fro
 6. **The try-out studio:** the kind `try_out`, made-up cards and mail, the local command. *Begun:* the kind, the mail, pages on one's own computer, and `POST /api/try-out/fill`, which copies the snapshot of a real studio (section 16) into an empty one (not its courses, rooms and taxes, and a full class has one place there). Every service but mail is reached through one place (`outside` in `crates/api/src/settings.rs`), and there a try-out has no internet. The local one needs the signed release of M5.
 7. **SDK, with the steps of booking.** *Built, but our own app does not use it yet.* `packages/sdk`, and as one file from each instance, `/sdk/v1.js`. A test takes someone new from the class to the booking with it, at a real server. Still to come: our own app moves onto it, so it is used every day; private sessions in the steps; npm.
 8. **The guide,** `studio.json`, `problems.json`, `Next`, and the examples as tests. *Built, with one example.* The files are in `docs/guide`, and the build of the web app puts them beside it (`web/developers.ts`). Still to come: which origins are listed and the logo in `studio.json`, more examples, and what each builder allows, tried there.
-9. **The snapshot** and **the rebuild call** (*done*), webhooks out, and **`check-site`**.
+9. **The snapshot**, **the rebuild call** and **webhooks out** (*done*), and **`check-site`**.
 10. **The trial.** The feed element is taken out.
 
 **Unproven until there is a real Stripe account, a domain and a Wix site** (section 13): Stripe's form inside our frame; Apple Pay and Google Pay there; the bank's check in a small frame and in in-app browsers; renewal between `www.` and `book.` in Safari. Steps 1 to 4 do not depend on any of these. If the box fails with Apple Pay or Google Pay, Stripe's form goes directly into the site: `box` in the answer of `start` then gets a second variant, and the rest of this contract stays.

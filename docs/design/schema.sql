@@ -2420,16 +2420,19 @@ CREATE TABLE change_sets (
 ) STRICT;
 CREATE INDEX change_sets_time ON change_sets (created_at);
 
+-- Servers of the studio's own that are told what happens.
 CREATE TABLE webhook_targets (
   webhook_target_id TEXT PRIMARY KEY,
   url TEXT NOT NULL,
-  secret_sealed TEXT NOT NULL,
-  secret_number INTEGER NOT NULL,           -- `k` in the signature
-  secret_before_sealed TEXT,                -- also signs until the receiver has the new one
   kinds_json TEXT NOT NULL,                 -- list of public event kinds
+  secret_number INTEGER NOT NULL,           -- the secrets are made from the root key and this
+  old_secret_until INTEGER,                 -- until then the one before signs too
+  sent_seq INTEGER NOT NULL,                -- of events: all up to this one are settled
+  resumed INTEGER NOT NULL,
   created_by TEXT NOT NULL REFERENCES people,
-  paused_at INTEGER,
-  faults_in_a_row INTEGER NOT NULL DEFAULT 0
+  last_ok_at INTEGER,
+  failing_since INTEGER,
+  paused_at INTEGER                         -- after a day of failing
 ) STRICT;
 
 ---------------------------------------------------------------- staff administration

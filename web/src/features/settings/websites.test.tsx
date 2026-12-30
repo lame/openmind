@@ -28,6 +28,7 @@ const office = {
   '/api/v1/me': { ...ana, permissions: [{ permission: 'company.edit', studio_id: null }] },
   '/api/v1/studios': { items: studios },
   '/api/v1/sites': { items: [] },
+  '/api/v1/webhooks': { items: [] },
   [CREATE]: { site_id: 'sit_1' },
 };
 const LINK = '/settings/websites?name=New%20site&origin=https%3A%2F%2Fwww.example.com&sign_in=1';

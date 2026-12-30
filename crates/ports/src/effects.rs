@@ -6,7 +6,7 @@ use jiff::civil::Date;
 use openmind_core::id::{
     AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, FlagTest,
     Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost, StoredFile,
-    Substitution,
+    Substitution, WebhookTarget,
 };
 use openmind_core::linked::AppProvider;
 use openmind_core::texting::TextKind;
@@ -137,6 +137,8 @@ pub enum Effect {
     RemoveCard(Id<PaymentMethod>),
     /// Starts the build of a website, because something changed that it shows.
     RebuildSite(Id<Site>),
+    /// Tells a server of the studio's what it has not heard yet.
+    TellServer(Id<WebhookTarget>),
     /// Asks the provider to pay money back, and then what became of it, in the same way.
     FollowRefund {
         refund: Id<Refund>,
@@ -252,6 +254,7 @@ impl Effect {
             Self::RebuildSite(_) => "RebuildSite",
             Self::CatchUpApp(_) => "CatchUpApp",
             Self::GiveBackAccess { .. } => "GiveBackAccess",
+            Self::TellServer(_) => "TellServer",
         }
     }
 }

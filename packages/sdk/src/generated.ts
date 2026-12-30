@@ -2186,6 +2186,33 @@ export interface components {
             readonly session_id: string;
             readonly when: components["schemas"]["When"];
         };
+        /** @description Only what happened to which ids. Whoever hears of it reads the rest with a key of its own. */
+        readonly PublicEvent: {
+            readonly at: string;
+            /** @description The same each time this is told. */
+            readonly id: string;
+            /** @description Such as `booking_id`, `session_id` and `person_id`. */
+            readonly ids: {
+                readonly [key: string]: string;
+            };
+            readonly kind: components["schemas"]["PublicEventKind"];
+            /**
+             * Format: int64
+             * @description Later ones have higher numbers. Some numbers are missing.
+             */
+            readonly seq: number;
+            /** @description What the website wrote with the order. */
+            readonly site_data?: {
+                readonly [key: string]: string;
+            } | null;
+            /**
+             * @description Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,
+             *     `attended` or `no_show`. As it was then: it may have moved on.
+             */
+            readonly state?: string | null;
+        };
+        /** @description More may come. A receiver passes over a kind that it does not know. */
+        readonly PublicEventKind: "order.paid" | "booking.changed" | "class.changed" | "order.refunded" | "offer.changed";
         /** @description One time as everyone sees it. */
         readonly PublicSession: {
             /** @description Shown, so nobody comes for nothing. */

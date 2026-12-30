@@ -530,6 +530,10 @@ agents: never
   create_site_key *
   end_site_key *
   set_site_build *
+  add_webhook
+  replace_webhook_secret *
+  resume_webhook *
+  remove_webhook *
   create_role
   change_role *
   archive_role *
@@ -607,9 +611,15 @@ agents: with EditPeople
 
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
+agents: with ReadPeople
+  list_events
+
+people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: usual
 agents: with ReadStudio
   get_company
   list_sites
+  list_webhooks
 
 people: Owner; of the studio: nobody; of another: nobody
 sign-in: again, with all factors

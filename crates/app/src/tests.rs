@@ -89,6 +89,7 @@ mod texts;
 mod time_cards;
 mod try_out;
 mod variables;
+mod webhooks;
 
 const KEY: &str = "a-key-of-one-press";
 const NOTHING: Sent<'static> = Sent {
@@ -601,6 +602,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_site_key", ProblemCode::NotFound),
     ("end_site_key", ProblemCode::NotFound),
     ("set_site_build", ProblemCode::NotFound),
+    ("replace_webhook_secret", ProblemCode::NotFound),
+    ("resume_webhook", ProblemCode::NotFound),
+    ("remove_webhook", ProblemCode::NotFound),
     ("remove_feed", ProblemCode::NotFound),
     ("show_feed", ProblemCode::NotFound),
     ("change_experiment", ProblemCode::NotFound),

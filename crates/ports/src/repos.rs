@@ -106,6 +106,7 @@ pub mod texts;
 pub mod time_cards;
 pub mod try_out;
 pub mod variables;
+pub mod webhooks;
 
 use agents::AgentRepo;
 use appointments::AppointmentRepo;
@@ -174,6 +175,7 @@ use texts::{TextPurpose, TextRepo};
 use time_cards::TimeCardRepo;
 use try_out::TryOutRepo;
 use variables::VariableRepo;
+use webhooks::WebhookRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -273,6 +275,7 @@ pub trait Repos {
     fn uploads(&self) -> &dyn UploadRepo;
     fn try_out(&self) -> &dyn TryOutRepo;
     fn variables(&self) -> &dyn VariableRepo;
+    fn webhooks(&self) -> &dyn WebhookRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
     fn aside(&self, work: Work<'_, ()>) -> Result<(), DbFault>;
@@ -653,6 +656,8 @@ pub enum DomainEvent {
     FeedChanged {
         feed: Id<SocialFeed>,
     },
+    /// Which servers are told what happens.
+    WebhooksChanged,
     /// Which addresses it has, or what is allowed there. Also when it is new.
     SiteChanged {
         site: Id<Site>,
@@ -857,7 +862,7 @@ impl DomainEvent {
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
-            | VariableChanged | TestKeyChanged)
+            | VariableChanged | TestKeyChanged | WebhooksChanged)
     }
 }
 

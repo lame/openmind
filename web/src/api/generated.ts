@@ -2580,6 +2580,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/events": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What happened
+         * @description What happened after a number, the oldest first: bookings, classes, orders and the offer, by their ids. For a server that missed something it should have been told, or that asks instead of being told.
+         */
+        readonly get: operations["list_events"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/exports": {
         readonly parameters: {
             readonly query?: never;
@@ -9320,6 +9340,106 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/webhooks": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Servers that are told
+         * @description The servers of the studio's own that are told when something happens, and whether they answer.
+         */
+        readonly get: operations["list_webhooks"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/webhooks/add": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Tell a server what happens
+         * @description From now on this address gets a signed message each time something of these kinds happens. It has only ids, and the server reads the rest with a key of its own. The answer has the secret that the messages are signed with, which is shown once. Ten addresses at most.
+         */
+        readonly post: operations["add_webhook"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/webhooks/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * No longer tell a server
+         * @description This address is told nothing more, and its secret is worth nothing from now on.
+         */
+        readonly post: operations["remove_webhook"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/webhooks/resume": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Tell a server again
+         * @description For a server that did not answer for a day and was told nothing since. It hears of all it missed, in order.
+         */
+        readonly post: operations["resume_webhook"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/webhooks/secret/replace": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a new secret for a server
+         * @description Messages to this server are signed with the new secret at once, and for 7 days with the one before as well. Whoever got hold of the old one can use it for that long, so where that has happened, remove the address and add it again.
+         */
+        readonly post: operations["replace_webhook_secret"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9437,6 +9557,11 @@ export interface components {
             readonly name: string;
             /** Format: uint32 */
             readonly rate_millionths: number;
+        };
+        readonly AddWebhook: {
+            /** @description Whole, with `https`, on the open net, without a `?`. */
+            readonly address: string;
+            readonly kinds: readonly components["schemas"]["PublicEventKind"][];
         };
         /** @description What happens to the pass, the place or the gift card that the line gave. */
         readonly AfterRefund: "keeps" | "ends";
@@ -15465,6 +15590,37 @@ export interface components {
             readonly session_id: string;
             readonly when: components["schemas"]["When"];
         };
+        /** @description Only what happened to which ids. Whoever hears of it reads the rest with a key of its own. */
+        readonly PublicEvent: {
+            readonly at: string;
+            /** @description The same each time this is told. */
+            readonly id: string;
+            /** @description Such as `booking_id`, `session_id` and `person_id`. */
+            readonly ids: {
+                readonly [key: string]: string;
+            };
+            readonly kind: components["schemas"]["PublicEventKind"];
+            /**
+             * Format: int64
+             * @description Later ones have higher numbers. Some numbers are missing.
+             */
+            readonly seq: number;
+            /** @description What the website wrote with the order. */
+            readonly site_data?: {
+                readonly [key: string]: string;
+            } | null;
+            /**
+             * @description Of a booking: `held`, `waitlisted`, `offered`, `booked`, `cancelled`, `late_cancelled`,
+             *     `attended` or `no_show`. As it was then: it may have moved on.
+             */
+            readonly state?: string | null;
+        };
+        /** @description More may come. A receiver passes over a kind that it does not know. */
+        readonly PublicEventKind: "order.paid" | "booking.changed" | "class.changed" | "order.refunded" | "offer.changed";
+        readonly PublicEvents: {
+            /** @description By `seq`, 100 at most. If there are 100, ask again after the last one. */
+            readonly items: readonly components["schemas"]["PublicEvent"][];
+        };
         /** @description One time as everyone sees it. */
         readonly PublicSession: {
             /** @description Shown, so nobody comes for nothing. */
@@ -15759,6 +15915,9 @@ export interface components {
             readonly name: components["schemas"]["Variable"];
             readonly place: components["schemas"]["VariablePlace"];
         };
+        readonly RemoveWebhook: {
+            readonly webhook_target_id: string;
+        };
         readonly RenameClientLevel: {
             readonly client_level_id: string;
             readonly name: string;
@@ -15789,6 +15948,10 @@ export interface components {
             readonly next_on: string;
             /** @description With tax, as it is today. */
             readonly price: number;
+        };
+        /** @description Both secrets sign for a week, so the server can be given the new one in peace. */
+        readonly ReplaceWebhookSecret: {
+            readonly webhook_target_id: string;
         };
         /** @description How often the person who asks gets the numbers by email. */
         readonly ReportEmail: {
@@ -15937,6 +16100,10 @@ export interface components {
         /** @description Goes on billing after it stood still. The periods that are over are not charged. */
         readonly ResumeBilling: {
             readonly membership_id: string;
+        };
+        /** @description It goes on where it stopped. */
+        readonly ResumeWebhook: {
+            readonly webhook_target_id: string;
         };
         /** @description The days that this is held against, as for the attendance. */
         readonly RetentionBefore: {
@@ -18151,6 +18318,24 @@ export interface components {
         readonly Wanted: ("needed" | "optional") | "one_of";
         /** @description How a client gets a time. */
         readonly Way: "at_once" | "ask_first" | "staff_only";
+        readonly WebhookInfo: {
+            readonly address: string;
+            /** @description Since when it does not say yes. It is tried again and again, for a day. */
+            readonly failing_since?: string | null;
+            readonly kinds: readonly components["schemas"]["PublicEventKind"][];
+            readonly last_heard_at?: string | null;
+            /** @description It failed for a day, so it is told nothing until someone resumes it. */
+            readonly paused: boolean;
+            readonly webhook_target_id: string;
+        };
+        readonly Webhooks: {
+            readonly items: readonly components["schemas"]["WebhookInfo"][];
+        };
+        readonly WebhookSecret: {
+            /** @description It is shown only now. With it the server sees that a message is ours. */
+            readonly secret: string;
+            readonly webhook_target_id: string;
+        };
         readonly WeekInfo: {
             /** @description Who approved it, or gave it back. */
             readonly decided_by?: string | null;
@@ -23437,6 +23622,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DiscountCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_events: {
+        readonly parameters: {
+            readonly query?: {
+                readonly after?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["PublicEvents"];
                 };
             };
             /** @description A problem */
@@ -36977,6 +37193,203 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_webhooks: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Webhooks"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly add_webhook: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "address": "https://www.example.com/hooks/openmind",
+                 *       "kinds": [
+                 *         "order.paid",
+                 *         "booking.changed"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AddWebhook"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_webhook: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "webhook_target_id": "whk_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveWebhook"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly resume_webhook: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "webhook_target_id": "whk_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ResumeWebhook"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly replace_webhook_secret: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "webhook_target_id": "whk_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReplaceWebhookSecret"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["WebhookSecret"];
                 };
             };
             /** @description A problem */
