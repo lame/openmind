@@ -25,7 +25,7 @@ against stand-ins for every outside service.
 
 ## The finish line for v0.1
 
-**Ryan agreed to it on 2026-12-30.** Moving it needs Ryan's yes.
+**Ryan agreed to it on 2026-12-30,** and to line 11 on 2026-12-31. Moving it needs Ryan's yes.
 
 v0.1 is the first release that **one real studio can install in its own Cloudflare account and run its daily work on.**
 It is reached when every line below is answered with yes. "It is built" is not a yes: each line is about something that
@@ -43,6 +43,7 @@ was seen to work for real.
 | 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Whoever has added one is asked at each sign-in, but nobody has to add one. **To build** | [#116](https://github.com/lame/openmind/issues/116) |
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
 | 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
+| 11 | Did an installation run a whole day with its records in a PostgreSQL hosted elsewhere, and was it backed up and restored there, with nothing lost and no class oversold? | No. Designed. **To build** | [#193](https://github.com/lame/openmind/issues/193) |
 
 The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
 They find mistakes early, and they answer none of these lines.
@@ -50,8 +51,7 @@ They find mistakes early, and they answer none of these lines.
 The [progress board](../tools/board) counts the first words of "Today", so keep them exact: "Yes" is proven, "No. Built" is built
 and not proven, and anything else is not built. Being built and being proven each give half of a line.
 
-So two things are still to build (8 and 9), and one to make (a signed release). Beside these lines, support for a PostgreSQL hosted
-elsewhere is to be built before v0.1, as Ryan chose on 2026-12-31. The rest is to try for real and to mend what that
+So three things are still to build (8, 9 and 11), and one to make (a signed release). The rest is to try for real and to mend what that
 shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**

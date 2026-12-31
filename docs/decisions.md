@@ -37,7 +37,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | A rehearsal with a real studio's data is fine once the data stores are secured | [real-data-checklist.md](real-data-checklist.md), [#181](https://github.com/lame/openmind/issues/181) |
 | 2026-12-31 | The key that signs releases is kept in 1Password, and only its owner makes it | [ci-and-releases.md](ci-and-releases.md#the-key) |
 | 2026-12-31 | The design allows for a choice of data store, with a PostgreSQL hosted elsewhere as one | Doubt that SQLite is fast enough in the long run. [29](design/29-data-store.md), [#193](https://github.com/lame/openmind/issues/193) |
-| 2026-12-31 | PostgreSQL support is built before v0.1, though v0.1 comes later by it | Asked with the measurements at hand. The advice was to build it after v0.1. [plan.md](plan.md#the-order) |
+| 2026-12-31 | PostgreSQL support is built before v0.1, though v0.1 comes later by it. A whole day on it is line 11 of the finish line | Asked with the measurements at hand. The advice was to build it after v0.1. [plan.md](plan.md#the-finish-line-for-v01) |
 
 ## Chosen while building, open to change
 
