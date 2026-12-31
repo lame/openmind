@@ -17,7 +17,7 @@ use super::booking::{Desk, EVE, FLO, GUS};
 use super::office::{ANA, BO, Office, on_website};
 use super::rules::{asks_what_it_is_about, custom, groups_of, named, places};
 use super::*;
-use crate::action::{CalledFrom, Facts, Risk, RuledBy, Stop};
+use crate::action::{Facts, Risk, RuledBy, Stop};
 
 mod access;
 mod classes;
@@ -68,10 +68,13 @@ fn command<C: Command>(input: &C) -> Case {
         about: |store, ask, input| {
             let command: C = serde_json::from_str(input).unwrap();
             let about = seen(store, &|repos| command.about_each(repos, ask));
+            let is_serious = command.risk() >= Risk::ReachesPeople;
             if matches!(C::RULED_BY, RuledBy::TakesThere | RuledBy::TakesAnywhere) {
-                let is_serious = command.risk() >= Risk::ReachesPeople;
                 let mut there = about.iter().filter(|about| about.takes.is_some());
                 assert!(there.all(|about| about.is_serious == is_serious), "{input}");
+            } else {
+                let is_known = groups_of(C::FACTS.name).contains("risk.serious");
+                assert!(is_known || !is_serious, "{input}");
             }
             about
         },
@@ -115,26 +118,38 @@ fn staff_query<Q: Query>(input: &Q) -> Case {
     }
 }
 
-/// Whether the rules answer as the whole action does. A yes must be the same yes. The reason for a no
-/// may differ where today's answer comes before anything is read, or after the door.
-fn is_as_good(case: &Case, actor: &Actor, new: Verdict, old: Verdict) -> bool {
+/// Whether the rules answer as the whole action does. A yes must be the same yes.
+fn is_as_good(asked: &Asked, new: Verdict) -> bool {
+    if new == asked.today || asked.today == Verdict::Yes {
+        return new == asked.today;
+    }
+    if asked.case.is_missing {
+        return new != Verdict::Yes || asked.today == Verdict::NotFound;
+    }
+    comes_later(asked, new)
+}
+
+/// The reason for a no may differ where today's answer comes before anything is read, or after the
+/// door.
+fn comes_later(asked: &Asked, new: Verdict) -> bool {
     let is_no = new != Verdict::Yes;
-    let is_own_later_answer = case.facts.from == CalledFrom::StudioSites;
-    new == old
-        || match old {
-            Verdict::Yes => false,
-            _ if case.is_missing => true,
-            Verdict::NotAllowed => {
-                case.is_for_staff && matches!(new, Verdict::NotFound | Verdict::PersonOnly)
-            }
-            Verdict::PersonOnly => case.is_for_staff && is_no,
-            Verdict::OnOurPages => is_own_later_answer,
-            Verdict::SignIn => is_no && matches!(actor, Actor::Job(_)),
-            Verdict::NotFound
-            | Verdict::PersonAgrees
-            | Verdict::FreshSignIn
-            | Verdict::StrongSignIn => false,
+    let is_for_staff = asked.case.is_for_staff;
+    match asked.today {
+        Verdict::NotAllowed => {
+            is_for_staff && matches!(new, Verdict::NotFound | Verdict::PersonOnly)
         }
+        Verdict::PersonOnly => is_for_staff && is_no,
+        // The action itself keeps every website out, and the rules do not know it.
+        Verdict::OnOurPages => asked.case.facts.name == "pay_my_bill",
+        Verdict::SignIn => is_no && matches!(asked.actor, Actor::Job(_)),
+        // Today asks for a better sign-in before it looks at the rest. Whoever could do it with one
+        // must hear that a better sign-in is missing.
+        Verdict::FreshSignIn | Verdict::StrongSignIn => {
+            let is_told = matches!(new, Verdict::FreshSignIn | Verdict::StrongSignIn);
+            is_told || is_no && asked.is_refused_anyway
+        }
+        Verdict::Yes | Verdict::NotFound | Verdict::PersonAgrees => false,
+    }
 }
 
 fn missing(case: Case) -> Case {
@@ -148,8 +163,6 @@ fn missing(case: Case) -> Case {
 struct Scene {
     office: Office,
     cases: Vec<Case>,
-    /// How those who ask have signed in.
-    strength: Strength,
     /// Who asks. Where nothing is about one person, one of them is enough.
     who: &'static [u8],
 }
@@ -158,7 +171,6 @@ const EVERYONE: &[u8] = &[BO, EVE, FLO, GUS];
 
 const SCENES: [fn() -> Scene; 13] = [
     access::scene,
-    access::usual_scene,
     classes::scene,
     clients::scene,
     flags::scene,
@@ -168,6 +180,7 @@ const SCENES: [fn() -> Scene; 13] = [
     proposals::scene,
     reports::scene,
     teaching::scene,
+    teaching::visit_scene,
     team::scene,
     team::pay_scene,
 ];
@@ -186,12 +199,13 @@ fn look_after(desk: &Desk) {
 }
 
 /// Permissions that the named roles hold only together with others.
-const SOME: [&[Permission]; 19] = [
+const SOME: [&[Permission]; 20] = [
     &[Permission::ScheduleView],
     &[Permission::ScheduleEdit],
     &[Permission::ScheduleView, Permission::ScheduleEdit],
     &[Permission::BookingsEdit],
     &[Permission::BookingsEdit, Permission::PeopleSensitive],
+    &[Permission::ScheduleView, Permission::PeopleSensitive],
     &[Permission::TasksEdit],
     &[Permission::TeamView],
     &[Permission::TeamEdit],
@@ -230,8 +244,9 @@ fn every_role() -> Vec<Vec<RoleAt>> {
     roles
 }
 
-/// Clients, the one who teaches, and others, each with every role in each place, and their agents.
-fn callers(roles: &[Vec<RoleAt>], who: &[u8], strength: Strength) -> Vec<Actor> {
+/// Clients, the one who teaches, and others, each with every role in each place, however they signed
+/// in, and their agents.
+fn callers(roles: &[Vec<RoleAt>], who: &[u8]) -> Vec<Actor> {
     let mut callers = vec![Actor::Visitor, Actor::Job(OwnWork::TimedJobs)];
     let no_money = ApiScope::ALL.into_iter();
     let no_money: Vec<_> = no_money
@@ -240,11 +255,14 @@ fn callers(roles: &[Vec<RoleAt>], who: &[u8], strength: Strength) -> Vec<Actor> 
     for number in who.iter().copied() {
         callers.push(on_website(number).0);
         for roles in roles {
-            callers.push(Actor::Person {
-                id: id(number),
-                roles: roles.clone(),
-                strength,
-            });
+            // The strongest last, just before their agents.
+            for strength in [Strength::Usual, Strength::Fresh, Strength::Strong] {
+                callers.push(Actor::Person {
+                    id: id(number),
+                    roles: roles.clone(),
+                    strength,
+                });
+            }
             for scopes in [vec![], no_money.clone(), ApiScope::ALL.to_vec()] {
                 callers.push(Actor::Agent {
                     person: id(number),
@@ -277,6 +295,12 @@ fn of_whole(case: &Case, outcome: Outcome) -> Verdict {
         (ProblemCode::OnOurPagesOnly, Verdict::OnOurPages),
     ];
     let code = failed.problem.code;
+    // These are about who asks too, so they must not pass for a yes. No case here meets them.
+    let is_of_two = matches!(
+        code,
+        ProblemCode::NeedsReview | ProblemCode::NeedsSecondPerson
+    );
+    assert!(!is_of_two, "{} says {code:?}", case.facts.name);
     let found = at_the_door.iter().find(|(one, _)| *one == code);
     found.map_or(Verdict::Yes, |(_, verdict)| *verdict)
 }
@@ -290,6 +314,8 @@ struct Asked {
     today: Verdict,
     /// An agent with every scope, of someone who may. Only a person's own yes is missing.
     lacks_a_person: bool,
+    /// Someone who may not do it with the strongest sign-in either.
+    is_refused_anyway: bool,
 }
 
 /// Worked out once for all tests, because each whole action takes a while.
@@ -300,6 +326,17 @@ static ASKED: LazyLock<Vec<Asked>> = LazyLock::new(|| {
         asked.flatten().collect()
     })
 });
+
+/// The same one with the same roles, however they signed in.
+fn is_same_person(one: &Actor, other: &Actor) -> bool {
+    let who = |actor: &Actor| {
+        if let Actor::Person { id, roles, .. } = actor {
+            return Some((id.clone(), roles.clone()));
+        }
+        None
+    };
+    who(one).is_some() && who(one) == who(other)
+}
 
 fn ask_all(scene: &Scene) -> Vec<Asked> {
     let office = &scene.office;
@@ -314,7 +351,7 @@ fn ask_all(scene: &Scene) -> Vec<Asked> {
         let is_own = groups_of(case.facts.name).contains("of.owner");
         let mut may_the_person = false;
         let roles: &[_] = if is_own { &few } else { &every };
-        for actor in callers(roles, scene.who, scene.strength) {
+        for actor in callers(roles, scene.who) {
             let ask = Ask {
                 now: office.now,
                 ..office.studio.ask(&actor)
@@ -323,6 +360,11 @@ fn ask_all(scene: &Scene) -> Vec<Asked> {
             if matches!(actor, Actor::Person { .. }) {
                 // Their agents come right after them.
                 may_the_person = today == Verdict::Yes;
+                // The strongest sign-in comes last, and settles it for the weaker ones before it.
+                let same = all.iter_mut().rev();
+                let same =
+                    same.take_while(|asked: &&mut Asked| is_same_person(&asked.actor, &actor));
+                same.for_each(|asked| asked.is_refused_anyway = !may_the_person);
             }
             let has_every_scope = matches!(
                 &actor,
@@ -331,6 +373,7 @@ fn ask_all(scene: &Scene) -> Vec<Asked> {
             all.push(Asked {
                 about: (case.about)(store, &ask, &case.input),
                 today,
+                is_refused_anyway: false,
                 lacks_a_person: may_the_person && has_every_scope && today == Verdict::PersonOnly,
                 from_elsewhere: ask.is_from_elsewhere(),
                 case: case.clone(),
@@ -366,7 +409,7 @@ impl Asked {
         let (case, actor, today) = (&self.case, &self.actor, self.today);
         let (name, input) = (case.facts.name, &case.input);
         let is_told = matches!(new, Verdict::PersonOnly | Verdict::PersonAgrees);
-        let is_good = is_as_good(case, actor, new, today) && (is_told || !self.lacks_a_person);
+        let is_good = is_as_good(self, new) && (is_told || !self.lacks_a_person);
         (!is_good).then(|| format!("{name} {input}: {new:?}, today {today:?}, {actor:?}"))
     }
 }
@@ -379,7 +422,7 @@ fn the_rules_agree_with_the_whole_action() {
         for asked in part {
             let new = asked.answer(&rules);
             different.extend(asked.differs(new));
-            if new == Verdict::Yes {
+            if new == Verdict::Yes && asked.today == Verdict::Yes {
                 allowed.insert(asked.case.facts.name);
             }
         }
@@ -395,7 +438,7 @@ fn the_rules_agree_with_the_whole_action() {
     });
     let different: Vec<_> = different.into_iter().flatten().collect();
     let allowed: BTreeSet<_> = allowed.into_iter().flatten().collect();
-    let first: Vec<_> = different.iter().take(20).collect();
+    let first: Vec<_> = different.iter().step_by(different.len() / 40 + 1).collect();
     assert!(first.is_empty(), "{} differ: {first:#?}", different.len());
     let lines = ACTIONS.lines().filter(|line| line.contains("by.about"));
     let known: BTreeSet<_> = lines.filter_map(|line| line.split(':').next()).collect();

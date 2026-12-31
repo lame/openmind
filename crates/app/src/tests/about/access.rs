@@ -90,22 +90,7 @@ pub fn scene() -> Scene {
     Scene {
         office,
         cases,
-        strength: Strength::Strong,
         who: &[BO, EVE],
-    }
-}
-
-/// Whoever has signed in as usual cannot change how a colleague is reached, but may for a client.
-pub fn usual_scene() -> Scene {
-    let office = Office::open();
-    office.studio.script(PEOPLE_AND_THINGS);
-    let mut cases = contacts();
-    cases.extend(connections());
-    Scene {
-        office,
-        cases,
-        strength: Strength::Usual,
-        who: &[EVE],
     }
 }
 

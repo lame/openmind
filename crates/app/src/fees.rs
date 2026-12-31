@@ -2,6 +2,7 @@
 //! can let it pass. Then it is a bill, and is charged to the card of who agreed to that.
 
 use std::collections::BTreeMap;
+use std::iter;
 
 use openmind_contract::bookings::{AgreedFees, FeeTerms, GetFeeTerms, WaitingFee};
 use openmind_contract::problem::ProblemCode;
@@ -438,8 +439,12 @@ impl Query for GetFeeTerms {
         Need::SignedIn
     }
 
-    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
-        about::of_person(self.person_id.as_ref(), repos, ask)
+    /// The person, and the booking of theirs that would end.
+    fn about_each(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        let person = about::of_person(self.person_id.as_ref(), repos, ask)?;
+        let booking = self.booking_id.as_ref();
+        let booking = booking.map(|booking| about::of_booking(booking, repos));
+        Ok(iter::once(person).chain(booking.transpose()?).collect())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FeeTerms, Stop> {

@@ -37,6 +37,11 @@ A rule asks whether a permission is held at one of the places of an action. So a
 - A short link can bring a discount code with it. A code of another seller is wrong input, as if it did not exist.
 - Who may watch a video, or enter a meeting by a link. That follows from what someone bought or was sent, not from a role.
 - `finish_connection` looks up what the visit to the provider was begun for. The rules decided about that when it began, and only the same sign-in can end it.
+- The second person. A task that waits for a review is only finished by someone who may approve tasks (`move_task`, `change_task`, `create_task`). A live flag that two people change is changed by a plan that another one approves (`approve_flag_plan`, and every action that calls `check_alone`).
+- The state of a thing. The desk cannot drop an unpaid bill that was not made at the desk (`drop_sale`). A membership with an unpaid period is not ended by its owner (`end_my_membership`), and one whose terms allow no break is not frozen (`freeze_my_membership`). A private session that a client may not move themself is moved by staff (`move_appointment`). Some of these say "not allowed" today, though it is about the thing and not about who asks.
+- `allow_openid` asks for a fresh sign-in when the website asks for one. That is in the request, not in what it is about.
+- `get_flag_rules` and `read_test_variables` are opened by a key, not by a person.
+- Some things are only for our own pages, though the action may be called by a studio's website: a visit at the client's home (also in `accept_offer`), a gift card paid with credit, a late cancel by the client, and `pay_my_bill` as a whole. **The rules let these through, so the checks in the actions have to stay.**
 
 ## Identity: who exists
 

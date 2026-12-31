@@ -13,8 +13,9 @@ use openmind_contract::substitutes::{
 use openmind_core::id::{Person, Session};
 
 use super::super::booking::{EVE, FLO};
+use super::super::homes::at_home;
 use super::super::office::{ANA, BO, CY};
-use super::super::private::Private;
+use super::super::private::{NINE, Private};
 use super::super::second_factor::read;
 use super::super::*;
 use super::{Case, EVERYONE, Scene, missing, staff_command, staff_query};
@@ -35,7 +36,28 @@ pub fn scene() -> Scene {
     Scene {
         office: private.desk.classes.office,
         cases,
-        strength: Strength::Usual,
+        who: EVERYONE,
+    }
+}
+
+/// Bo goes to Eve. Flo teaches too, and has nothing to do there.
+pub fn visit_scene() -> Scene {
+    let private = at_home();
+    let office = &private.desk.classes.office;
+    office.give(ANA, FLO, Role::Instructor, Some(1)).unwrap();
+    let home = private.home_of(EVE);
+    assert!(private.visits(EVE, NINE, &home).is_ok());
+    let session_id = private.desk.bookings(EVE).coming[0].session_id.clone();
+    let address = |studio| {
+        staff_query(&GetVisitAddress {
+            studio_id: id(studio),
+            session_id: session_id.clone(),
+        })
+    };
+    let cases = vec![address(1), missing(address(11))];
+    Scene {
+        office: private.desk.classes.office,
+        cases,
         who: EVERYONE,
     }
 }
@@ -144,6 +166,10 @@ fn substitutes(private: &Private) -> Vec<Case> {
             studio_id: id(1),
             substitution_id: substitution_id.clone(),
         }),
+        missing(staff_command(&StopSubstitute {
+            studio_id: id(11),
+            substitution_id: substitution_id.clone(),
+        })),
     ];
     for yes in [true, false] {
         cases.push(staff_command(&AnswerSubstitute {

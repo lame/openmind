@@ -7,7 +7,7 @@ use openmind_contract::substitutes::{
     SubstituteAsked,
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::{Id, Person, Studio};
+use openmind_core::id::{Id, Person, Studio, Substitution};
 use openmind_core::substitute::SubstituteState;
 use openmind_ports::decide::About;
 use openmind_ports::effects::SubstituteNews;
@@ -30,6 +30,20 @@ const LONGEST_NOTE: usize = 500;
 
 fn works_there(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::ScheduleView, Scope::Studio(studio.clone()))
+}
+
+/// What is looked for in this studio, with its session. One in another studio is not there.
+fn sought(
+    substitution: &Id<Substitution>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+) -> Result<Option<(SubstitutionRow, SessionRow)>, Stop> {
+    let Some(row) = repos.substitutes().substitution(substitution)? else {
+        return Ok(None);
+    };
+    let session = repos.schedule().session(&row.session)?;
+    let session = session.filter(|session| session.studio == *studio);
+    Ok(session.map(|session| (row, session)))
 }
 
 /// It is their own class, or they run the place.
@@ -214,20 +228,15 @@ impl Command for AnswerSubstitute {
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
         let there = About::at(Scope::Studio(self.studio_id.clone()));
-        let row = repos.substitutes().substitution(&self.substitution_id)?;
-        let session = row
-            .map(|row| repos.schedule().session(&row.session))
-            .transpose()?;
-        let session = session
-            .flatten()
-            .filter(|session| session.studio == self.studio_id);
-        Ok(match session {
-            Some(session) => About {
-                leads: can_give(&session, repos)?,
-                ..there
+        Ok(
+            match sought(&self.substitution_id, &self.studio_id, repos)? {
+                Some((_, session)) => About {
+                    leads: can_give(&session, repos)?,
+                    ..there
+                },
+                None => there,
             },
-            None => there,
-        })
+        )
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SubstituteAnswered, Stop> {
@@ -320,9 +329,10 @@ impl Command for StopSubstitute {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        let row = repos.substitutes().substitution(&self.substitution_id)?;
+        let sought = sought(&self.substitution_id, &self.studio_id, repos)?;
+        let instructor = sought.and_then(|(row, _)| row.instructor);
         Ok(About {
-            leads: row.and_then(|row| row.instructor).into_iter().collect(),
+            leads: instructor.into_iter().collect(),
             ..About::at(Scope::Studio(self.studio_id.clone()))
         })
     }

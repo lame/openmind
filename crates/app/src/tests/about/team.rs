@@ -12,7 +12,6 @@ use openmind_contract::pay::{
 use openmind_contract::time_card::{
     GetTimeCard, RemoveTimeLine, SaveTimeLine, SendWeek, TimeLineSaved,
 };
-use openmind_core::access::Strength;
 use openmind_core::board::TaskState;
 use openmind_core::id::Person;
 use openmind_core::money::Cents;
@@ -21,7 +20,7 @@ use super::super::office::{ANA, BO, CY, Office};
 use super::super::pay::{agreed, flat};
 use super::super::second_factor::read;
 use super::super::*;
-use super::{Case, EVERYONE, Scene, staff_command, staff_query};
+use super::{Case, EVERYONE, Scene, missing, staff_command, staff_query};
 
 /// A Monday in the pay period that is over.
 const BEFORE: Date = Date::constant(2026, 12, 28);
@@ -48,7 +47,6 @@ pub fn scene() -> Scene {
     Scene {
         office,
         cases,
-        strength: Strength::Usual,
         who: EVERYONE,
     }
 }
@@ -86,7 +84,6 @@ pub fn pay_scene() -> Scene {
     Scene {
         office,
         cases,
-        strength: Strength::Strong,
         who: EVERYONE,
     }
 }
@@ -115,6 +112,16 @@ fn time_cards(office: &Office) -> Vec<Case> {
             person_id: Some(person_id.clone()),
         }));
         cases.push(staff_command(&save));
+        // Their line on the card of each, where only one of the two is right.
+        for card in [BO, CY] {
+            let replace = staff_command(&SaveTimeLine {
+                person_id: id(card),
+                time_line_id: Some(saved.time_line_id.clone()),
+                ..SaveTimeLine::example()
+            });
+            let is_theirs = card == person;
+            cases.push(if is_theirs { replace } else { missing(replace) });
+        }
         cases.push(staff_command(&RemoveTimeLine {
             time_line_id: saved.time_line_id,
         }));

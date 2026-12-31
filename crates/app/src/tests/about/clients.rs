@@ -110,7 +110,6 @@ pub fn scene() -> Scene {
     Scene {
         office: private.desk.classes.office,
         cases,
-        strength: Strength::Usual,
         who: EVERYONE,
     }
 }
@@ -162,6 +161,17 @@ fn sessions(private: &Private) -> Vec<Case> {
         person_id: None,
         ..ListFreeTimes::example()
     };
+    let of_eve = of(EVE, "2027-01-15T14:00:00Z");
+    for person_id in everyone() {
+        let is_of_gus = person_id == Some(id(GUS));
+        let terms = query(&GetFeeTerms {
+            studio_id: id(1),
+            person_id,
+            booking_id: Some(of_eve.clone()),
+        });
+        // Not this child's, though Eve may see both.
+        cases.push(if is_of_gus { missing(terms) } else { terms });
+    }
     for person_id in everyone() {
         cases.push(query(&ListFreeTimes {
             person_id: person_id.clone(),

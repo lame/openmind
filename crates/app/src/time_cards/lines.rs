@@ -1,5 +1,7 @@
 //! Writing time down.
 
+use std::iter;
+
 use jiff::civil::Date;
 use openmind_contract::board::{TaskDays, TaskLogKind};
 use openmind_contract::me::Done;
@@ -9,7 +11,7 @@ use openmind_contract::time_card::{
 };
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::board::{TaskState, shown_since};
-use openmind_core::id::{Id, Person, Studio, Task};
+use openmind_core::id::{Id, Person, Studio, Task, TimeLine};
 use openmind_core::time_card::{DAY, Week, WeekStep, after, is_length};
 use openmind_core::zone::Zone;
 use openmind_ports::decide::About;
@@ -46,6 +48,15 @@ fn line(row: Option<LineRow>, ask: &Ask<'_>) -> Result<LineRow, Stop> {
         return Err(ProblemCode::ChangedMeanwhile.into());
     }
     Ok(row)
+}
+
+/// A line, for the one whose card it is on and those who look after the team there.
+fn about_line(line: &Id<TimeLine>, repos: &dyn Repos) -> Result<About, Stop> {
+    let row = repos.time_cards().line(line)?;
+    Ok(row.map_or_else(About::default, |row| About {
+        owner: Some(row.person),
+        ..About::at(Scope::Studio(row.studio))
+    }))
 }
 
 /// Whether time can be written for this task: one that is open or was finished not long ago, or the
@@ -268,11 +279,15 @@ impl Command for SaveTimeLine {
         some_card(&self.studio_id, more)
     }
 
-    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        Ok(About {
+    /// The card, and the line on it that is replaced.
+    fn about_each(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        let card = About {
             owner: Some(self.person_id.clone()),
             ..About::at(Scope::Studio(self.studio_id.clone()))
-        })
+        };
+        let line = self.time_line_id.as_ref();
+        let line = line.map(|line| about_line(line, repos)).transpose()?;
+        Ok(iter::once(card).chain(line).collect())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TimeLineSaved, Stop> {
@@ -338,11 +353,7 @@ impl Command for RemoveTimeLine {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        let row = repos.time_cards().line(&self.time_line_id)?;
-        Ok(row.map_or_else(About::default, |row| About {
-            owner: Some(row.person),
-            ..About::at(Scope::Studio(row.studio))
-        }))
+        about_line(&self.time_line_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

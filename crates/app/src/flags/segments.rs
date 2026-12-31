@@ -181,11 +181,13 @@ impl Command for SaveFlagSegment {
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
         let others = known::others(Environment::Live, repos)?;
-        let is_there = others.segments.contains_key(&self.key);
+        // Read as `run` reads it, so that both speak of the same segment.
+        let key = self.key.trim();
+        let is_there = others.segments.contains_key(key);
         match (is_there, self.version) {
             (false, 0) => Ok(about::takes(vec![Permission::MarketingEdit], self.risk())),
             (false, _) => Ok(About::default()),
-            (true, _) => about_segment(&self.key, repos, self.risk()),
+            (true, _) => about_segment(key, repos, self.risk()),
         }
     }
 

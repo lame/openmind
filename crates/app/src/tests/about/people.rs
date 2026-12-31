@@ -29,7 +29,6 @@ pub fn scene() -> Scene {
     Scene {
         office: desk.classes.office,
         cases,
-        strength: Strength::Usual,
         who: EVERYONE,
     }
 }

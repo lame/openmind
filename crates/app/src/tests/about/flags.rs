@@ -68,7 +68,6 @@ pub fn scene() -> Scene {
     Scene {
         office,
         cases,
-        strength: Strength::Usual,
         who: &[BO, EVE],
     }
 }
@@ -265,6 +264,7 @@ fn segments() -> Vec<Case> {
     };
     vec![
         save("from-the-us", 1),
+        save(" from-the-us ", 1),
         save("unused", 1),
         save("brand-new", 0),
         missing(save("not-there", 1)),

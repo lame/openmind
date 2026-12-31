@@ -31,7 +31,6 @@ pub fn scene() -> Scene {
     Scene {
         office,
         cases,
-        strength: Strength::Usual,
         who: &[EVE],
     }
 }
