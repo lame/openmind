@@ -18,6 +18,7 @@ use openmind_core::texting::TextKeys;
 use openmind_core::variable::Values;
 use openmind_ports::ambient::{Entropy, IdSource};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::linked::Granted;
 use openmind_ports::payments::{MethodSeen, PaymentSeen, ReaderSeen};
 use openmind_ports::repos::Repos;
@@ -294,6 +295,17 @@ pub enum SessionChange {
     EndOnSite(Id<Site>),
 }
 
+/// How the rules in `policy` learn who may do an action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuledBy {
+    /// From what it needs. Nothing more shows once it reads.
+    Needs,
+    /// From what it is about, by rules that name it.
+    About,
+    /// The same. Whoever may not do it hears that the thing is not there.
+    AboutHidden,
+}
+
 /// Changes something. The type is what the caller sends.
 pub trait Command: Serialize + DeserializeOwned {
     type Done: Serialize;
@@ -301,6 +313,7 @@ pub trait Command: Serialize + DeserializeOwned {
     const RISK: Risk;
     /// The answer holds a secret, so no copy is kept to answer the same request a second time.
     const SHOWN_ONCE: bool = false;
+    const RULED_BY: RuledBy = RuledBy::Needs;
 
     /// Shown in the API description, and run by a test.
     fn example() -> Self;
@@ -309,6 +322,11 @@ pub trait Command: Serialize + DeserializeOwned {
     /// For a command whose risk depends on what it is given. `RISK` is then the highest.
     fn risk(&self) -> Risk {
         Self::RISK
+    }
+    /// For an action whose rules ask what it is about. Read in the same transaction, before anything
+    /// is changed. What is not there belongs to nobody. Only tests ask it so far.
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About::default())
     }
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop>;
     fn session(_done: &Self::Done) -> SessionChange {
@@ -320,8 +338,14 @@ pub trait Command: Serialize + DeserializeOwned {
 pub trait Query: Serialize + DeserializeOwned {
     type Answer: Serialize;
     const FACTS: Facts;
+    const RULED_BY: RuledBy = RuledBy::Needs;
 
     fn example() -> Self;
     fn needs(&self) -> Need;
+    /// For an action whose rules ask what it is about. Read in the same transaction, before anything
+    /// is changed. What is not there belongs to nobody. Only tests ask it so far.
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About::default())
+    }
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Answer, Stop>;
 }

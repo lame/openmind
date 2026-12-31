@@ -1,6 +1,7 @@
 //! What people, agents and other software can do. Each action is one type with its facts, its
 //! permission and its work. [`actions`] lists them all, and [`run`] is the one path that runs them.
 
+pub mod about;
 pub mod accounts;
 pub mod action;
 pub mod actions;

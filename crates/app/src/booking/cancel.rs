@@ -11,12 +11,14 @@ use openmind_core::pass::PassSource;
 use openmind_core::schedule::SessionState;
 use openmind_core::sign_in::after;
 use openmind_core::telling::BookingNews;
+use openmind_ports::decide::About;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::schedule::{SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::{Over, Place, is_over, later, step, waitlist, works_the_desk};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::bills::bill;
 use crate::deposits::or_kept;
 use crate::family::on_behalf_of;
@@ -113,6 +115,8 @@ impl Command for CancelBooking {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::AboutHidden;
+
     fn example() -> Self {
         Self {
             booking_id: Id::example(1),
@@ -121,6 +125,10 @@ impl Command for CancelBooking {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_booking(&self.booking_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {

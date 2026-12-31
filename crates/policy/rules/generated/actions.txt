@@ -356,21 +356,21 @@ list_series: at.schedule.view pages.ours scope.read_studio
 create_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 change_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 end_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
-get_booking_options: open.signed_in scope.my_schedule
+get_booking_options: by.about hidden scope.my_schedule
 get_fee_terms: open.signed_in scope.my_schedule
-book_session: open.signed_in scope.book_for_me
-cancel_booking: open.signed_in scope.book_for_me
+book_session: by.about hidden scope.book_for_me
+cancel_booking: by.about hidden scope.book_for_me
 get_my_family: open.signed_in scope.my_schedule
 get_my_reminders: open.signed_in scope.my_schedule
 set_my_reminders: open.signed_in people.only
-list_my_bookings: open.signed_in scope.my_schedule
+list_my_bookings: by.about hidden scope.my_schedule
 list_my_passes: open.signed_in scope.my_schedule
-get_roster: at.bookings.edit at.schedule.view pages.ours scope.read_people
+get_roster: by.about pages.ours scope.read_people
 book_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 cancel_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
-check_in: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
-undo_check_in: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
-mark_no_show: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
+check_in: by.about pages.ours scope.book_for_people
+undo_check_in: by.about pages.ours scope.book_for_people
+mark_no_show: by.about pages.ours scope.book_for_people
 forgive_booking: at.bookings.edit pages.ours scope.book_for_people risk.serious
 use_pass: at.bookings.edit pages.ours scope.book_for_people risk.serious
 list_client_bookings: any.people.view pages.ours scope.read_people

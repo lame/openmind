@@ -25,6 +25,10 @@ pub struct About {
     pub places: Vec<Scope>,
     /// Whose it is.
     pub owner: Option<Id<Person>>,
+    /// Who may book for the owner, such as a parent.
+    pub guardians: Vec<Id<Person>>,
+    /// Who teaches it.
+    pub leads: Vec<Id<Person>>,
 }
 
 /// Nobody is asked for a better sign-in, or to wait for someone, and then refused: those answers
@@ -37,6 +41,8 @@ pub enum Verdict {
     /// Nobody has signed in.
     SignIn,
     NotAllowed,
+    /// They may not even know that it is there.
+    NotFound,
     /// The person could do it, but not through an agent.
     PersonOnly,
     /// An agent may propose it.

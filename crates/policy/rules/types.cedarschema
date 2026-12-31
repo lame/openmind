@@ -11,7 +11,14 @@ entity Visitor;
 entity Job;
 
 // What an action is about.
-entity Thing = { places: Set<Place>, owner?: Person };
+entity Thing = {
+  places: Set<Place>,
+  owner?: Person,
+  // Who may book for the owner.
+  guardians: Set<Person>,
+  // Who teaches it.
+  leads: Set<Person>,
+};
 
 type Now = {
   // 0 for the usual sign-in, 1 for a fresh one, 2 for a strong one.

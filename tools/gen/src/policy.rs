@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
-use openmind_app::action::{CalledFrom, Command, Facts, Query, Risk};
+use openmind_app::action::{CalledFrom, Command, Facts, Query, Risk, RuledBy};
 use openmind_app::actions::Visit;
 use openmind_core::access::{ApiScope, Need, Permission};
 use schemars::JsonSchema;
@@ -86,7 +86,7 @@ fn groups(need: &Need, into: &mut Vec<String>) {
 }
 
 impl Groups {
-    pub fn add(&mut self, facts: &Facts, is_serious: bool, need: &Need) {
+    pub fn add(&mut self, facts: &Facts, is_serious: bool, need: &Need, ruled_by: RuledBy) {
         if !has_one_place(need) {
             self.wrong.push(facts.name);
         }
@@ -96,6 +96,14 @@ impl Groups {
         }
         let mut found = Vec::new();
         groups(need, &mut found);
+        if ruled_by != RuledBy::Needs {
+            // Its own rules say who may. What they need to have shown stays.
+            found.retain(|group| group.starts_with("step."));
+            found.push("by.about".to_owned());
+        }
+        if ruled_by == RuledBy::AboutHidden {
+            found.push("hidden".to_owned());
+        }
         if facts.from == CalledFrom::OwnPages {
             found.push("pages.ours".to_owned());
         }
@@ -177,7 +185,7 @@ impl Groups {
 
 impl Visit for Groups {
     fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self) {
-        self.add(&Q::FACTS, false, &Q::example().needs());
+        self.add(&Q::FACTS, false, &Q::example().needs(), Q::RULED_BY);
     }
 
     fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self) {
@@ -186,6 +194,7 @@ impl Visit for Groups {
             &C::FACTS,
             example.risk() >= Risk::ReachesPeople,
             &example.needs(),
+            C::RULED_BY,
         );
     }
 }

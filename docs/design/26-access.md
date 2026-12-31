@@ -12,7 +12,8 @@ It adds about 600 kB to the compressed Worker, and 0.2 to 0.3 ms to a decision i
 
 | File in `crates/policy/rules` | Holds |
 |---|---|
-| `base.cedar` | The rules that people write |
+| `base.cedar` | The rules that people write for groups of actions |
+| `bookings.cedar`, and one more for each area | The rules that people write for single actions, when the answer depends on what an action is about |
 | `types.cedarschema` | What the rules can ask about |
 | `generated/actions.txt` | Each action, and the groups it is in: which permission opens it, which scope, which sign-in |
 | `generated/permissions.cedar`, `generated/holds.cedarschema` | One rule for each permission and each scope, and their types |
@@ -23,7 +24,7 @@ Three things that a rule cannot see for itself:
 - **An unknown action is a no.** `npm run gen` writes the groups, and a hook refuses a change that forgets it.
 - **What to do about a no** comes from the rule that stops the act: it carries `@answer`. The engine is asked once, and for an agent once more about its owner. After a no it is asked again with the best sign-in the caller could show and as if a person had agreed. Only when that gives a yes is the caller told what is missing.
 
-**How it is tested.** `crates/app/src/tests/rules.rs` asks the rules and today's check about every action, for every role in each place with each sign-in, roles of the company's own, several roles at once, agents with each scope, and websites. Both must give the same answer and the same reason. Each rule is also taken away once, and the comparison has to notice. It covers what an action asks for before it reads anything, with the action's example. What an action finds out from the data comes in step 2. So do six actions that ask for more, or are more serious, for one input than for another. They stand as `later` in the list of groups, and until then the rules let nobody do them.
+**How it is tested.** `crates/app/src/tests/rules.rs` asks the rules and today's check about every action, for every role in each place with each sign-in, roles of the company's own, several roles at once, agents with each scope, and websites. Both must give the same answer and the same reason. Each rule is also taken away once, and the comparison has to notice. It covers what an action asks for before it reads anything, with the action's example. Actions that look at data before they answer come in step 2. Such an action has `about`, which reads whose it is and where, and its own rules in `policy`. `crates/app/src/tests/about.rs` then runs the whole action, with real bookings, and compares. Six actions wait for step 2 as well: those that ask for more, or are more serious, for one input than for another. They stand as `later` in the list of groups, and until then the rules let nobody do them.
 
 A rule asks whether a permission is held at one of the places of an action. So an action whose needs name different places cannot be said this way, and `npm run gen` refuses it. It becomes two questions in step 2.
 
@@ -495,7 +496,7 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 |---|---|---|
 | 0 | Website sign-in with OpenID Connect, and accounts of staff | In its own pull request |
 | 1 | `policy` with the engine, behind `Decider`. Only tests use it, beside today's check | **Built** |
-| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | |
+| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | Begun: the bookings of clients, who comes, check-in |
 | 3 | Relationships, each defined once. Lists use the caller's reach | |
 | 4 | The engine decides. Today's check goes, and each further check that step 2 compared | |
 | 5 | Two factors for staff, invitations, who may help whom | |

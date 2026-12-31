@@ -23,6 +23,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod about;
 mod accounts;
 mod agents;
 mod arrivals;

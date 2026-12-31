@@ -41,6 +41,8 @@ fn about() -> About {
     About {
         places: vec![Scope::Company, Scope::Studio(Id::example(1))],
         owner: Some(Id::example(1)),
+        guardians: vec![Id::example(2)],
+        leads: vec![Id::example(3)],
     }
 }
 

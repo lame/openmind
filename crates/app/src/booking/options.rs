@@ -12,11 +12,13 @@ use openmind_core::booking::{
 };
 use openmind_core::id::{Id, Pass, Person};
 use openmind_core::pass::{UsesLeft, Wish};
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 
 use super::paying::offers;
 use super::{Place, current, facts, refused, waitlist, wish_of};
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::family::on_behalf_of;
 use crate::passes::told;
 use crate::passes::worth::earliest_today;
@@ -95,6 +97,8 @@ impl Query for GetBookingOptions {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::AboutHidden;
+
     fn example() -> Self {
         Self {
             session_id: Id::example(1),
@@ -105,6 +109,10 @@ impl Query for GetBookingOptions {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingOptions, Stop> {

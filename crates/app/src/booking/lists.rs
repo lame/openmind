@@ -13,13 +13,15 @@ use openmind_core::booking::{BookingState, can_check_in};
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::schedule::SessionState;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, PaidWith, RosterRow, VisitRow};
 use openmind_ports::repos::places::{StudioRow, StudioRules};
 use openmind_ports::repos::schedule::SessionRow;
 
 use super::{Place, is_over, leads_it, sees_who_comes};
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::family::on_behalf_of;
 use crate::fees::waiting;
 use crate::instructors::shown_instructors;
@@ -140,6 +142,8 @@ impl Query for GetRoster {
         scope: Some(ApiScope::ReadPeople),
     };
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -149,6 +153,10 @@ impl Query for GetRoster {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::in_session(&self.session_id, &self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Roster, Stop> {
@@ -280,12 +288,18 @@ impl Query for ListMyBookings {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::AboutHidden;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Bookings, Stop> {

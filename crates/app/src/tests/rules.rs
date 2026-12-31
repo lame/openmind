@@ -91,6 +91,9 @@ fn every_action() -> Vec<Known> {
     all.0.retain(|known| !is_later(known));
     // The list may only get shorter.
     assert_eq!(count.saturating_sub(all.0.len()), 6);
+    // Those that say what they are about are compared as a whole, in `about`.
+    let by_need = |known: &Known| !groups_of(known.facts.name).contains("by.about");
+    all.0.retain(by_need);
     all.0
 }
 
@@ -188,7 +191,7 @@ fn all_agree(callers: &[Asking]) {
     assert!(allowed > 0 && allowed < asked, "{allowed} of {asked}");
 }
 
-fn places() -> [Scope; 3] {
+pub fn places() -> [Scope; 3] {
     [
         Scope::Company,
         Scope::Studio(id(HERE)),
@@ -196,7 +199,7 @@ fn places() -> [Scope; 3] {
     ]
 }
 
-fn named(role: Role, at: &Scope) -> RoleAt {
+pub fn named(role: Role, at: &Scope) -> RoleAt {
     RoleAt {
         role: HeldRole::Named(role),
         at: at.clone(),
@@ -204,7 +207,7 @@ fn named(role: Role, at: &Scope) -> RoleAt {
 }
 
 /// A role that the company put together. In here also with what it may never hold.
-fn custom(permissions: &[Permission], at: &Scope) -> RoleAt {
+pub fn custom(permissions: &[Permission], at: &Scope) -> RoleAt {
     RoleAt {
         role: HeldRole::Custom {
             id: id(1),
@@ -344,6 +347,10 @@ fn the_rules_agree_for_websites() {
     all_agree(&on_websites());
 }
 
+pub fn names_actions(rule: &str) -> bool {
+    rule.contains("action in [") || rule.contains("action == ")
+}
+
 /// The actions of the group that a rule speaks of.
 fn in_group<'a>(rule: &str, actions: &'a [Known]) -> Vec<&'a Known> {
     let group = rule
@@ -370,7 +377,8 @@ fn each_rule_is_missed_when_it_is_taken_away() {
         .collect();
     let studio = Studio::set_up();
     assert_eq!(rules.len(), RULES.matches("@id(").count());
-    for rule in &rules {
+    // Those that name their actions one by one are taken away in `about`.
+    for rule in rules.iter().filter(|rule| !names_actions(rule)) {
         let others = rules.iter().filter(|other| *other != rule).copied();
         let others = others.collect::<Vec<_>>().join("\n\n");
         let others = Rules::from_text(&others).unwrap();

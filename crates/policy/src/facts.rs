@@ -84,11 +84,20 @@ fn places_of(places: &[Scope], names: &Names) -> Value {
 
 pub fn thing(about: &About, names: &Names) -> Result<Entity, Broken> {
     let places = ("places".to_owned(), places_of(&about.places, names));
+    let people = |all: &[Id<Person>]| {
+        let all = all.iter().map(|one| names.person(one.as_str()));
+        Value::new_set(all.map(Value::new_entity_uid))
+    };
+    let guardians = ("guardians".to_owned(), people(&about.guardians));
+    let leads = ("leads".to_owned(), people(&about.leads));
     let owner = about.owner.as_ref().map(|owner| {
         let owner = names.person(owner.as_str());
         ("owner".to_owned(), Value::new_entity_uid(owner))
     });
-    let facts = [places].into_iter().chain(owner).collect();
+    let facts = [places, guardians, leads]
+        .into_iter()
+        .chain(owner)
+        .collect();
     Entity::new(names.thing.clone(), facts, HashSet::new()).map_err(broken)
 }
 
