@@ -151,6 +151,8 @@ pub struct PassChoice {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PassInfo {
+    /// The bank of whoever bought it took the money back. It pays for nothing until that is settled.
+    pub stopped: bool,
     pub pass_id: Id<Pass>,
     /// By language.
     pub name: BTreeMap<String, String>,

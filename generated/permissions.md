@@ -375,6 +375,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `stop_substitute` | ReachesPeople | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditSchedule | OwnPages |
 | `get_substitute_rules` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `set_substitute_rules` | Change | `Can(OfferEdit, Studio(stu_00000000010000000000000000))` | EditOffer | OwnPages |
+| `get_desk_rules` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(PassesAdjust, Studio(stu_00000000010000000000000000))])` | ReadStudio | OwnPages |
+| `set_desk_rules` | Money | `Can(PassesAdjust, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `list_teachers` | Reads | `CanSomewhere(ScheduleView)` | ReadStudio | OwnPages |
 | `set_service_teachers` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
 | `list_courses` | Reads | `Public` | ReadPublic | StudioSites |
@@ -450,6 +452,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `check_reader` | Change | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `stop_reader` | Change | `CanSomewhere(SalesCreate)` | only a person | OwnPages |
 | `refund_order` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
+| `settle_dispute` | Money | `Strong(CanSomewhere(MoneyRefund))` | only a person | OwnPages |
 | `change_credit` | Money | `Strong(Can(MoneyRefund, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
 | `get_gift_card_code` | Reads | `SignedIn` | only a person | OwnPages |
 | `use_gift_card` | Money | `SignedIn` | only a person | OwnPages |

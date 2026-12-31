@@ -34,6 +34,7 @@ A rule asks whether a permission is held at one of the places of an action. So a
 - Lists, reports and accounts of colleagues leave out what the caller may not see. Step 3 gives them the caller's reach.
 - `propose_changes` and `preview_changes` look at each change on its own. Each change is an action, and is asked as that action.
 - A sale that gives something away for nothing takes `passes.adjust`. Whether it does is only known once the prices are worked out. That is what step 6 does for all amounts.
+- A discount by hand above what the studio lets the desk take off takes `passes.adjust` too, for the same reason (`DeskPolicy`).
 - A short link can bring a discount code with it. A code of another seller is wrong input, as if it did not exist.
 - Who may watch a video, or enter a meeting by a link. That follows from what someone bought or was sent, not from a role.
 - `finish_connection` looks up what the visit to the provider was begun for. The rules decided about that when it began, and only the same sign-in can end it.
@@ -207,7 +208,7 @@ Everything else behind the same permissions stays as the role says. For someone 
 The rules for allowances:
 
 - **Giving.** Nobody gives a higher allowance than their own. Someone with a cap cannot give a role that has the same permission without one. "No cap" counts as the highest.
-- **For oneself.** Money, credit, passes and forgiven fees for one's own record, or for one's own child or guardian, always need another person to agree. Only an owner is free of this, and it is marked in the record.
+- **For oneself.** Money, credit, passes and forgiven fees for one's own record, or for one's own child or guardian, always need another person to agree. Only an owner is free of this, and it is marked in the record. Until allowances are built, refunds, credit and settled disputes are refused for oneself to everyone but an owner or an admin (`money.others`).
 - **Several roles.** At one studio the highest allowance counts among the roles that allow the act there. A role without a cap means no cap there.
 - **Counting.** Use is counted for each person and kind (refund, credit, pass) over the whole company, and compared with the allowance at the studio of the act. So $200 at two studios is not $400.
 

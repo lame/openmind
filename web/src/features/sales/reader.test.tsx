@@ -27,6 +27,7 @@ const order = {
   paid_at: null,
   lines: [],
   payments: [],
+  still_booked: 0,
   refunds: [],
 };
 const waiting = { ...order, state: 'awaiting_payment' };

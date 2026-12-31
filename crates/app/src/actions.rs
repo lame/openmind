@@ -150,8 +150,8 @@ use openmind_contract::requests::{
     WithdrawRequest,
 };
 use openmind_contract::sales::{
-    DropSale, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders, ListSales, PaySale,
-    RefundOrder, StartSale,
+    DropSale, GetDeskRules, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders,
+    ListSales, PaySale, RefundOrder, SetDeskRules, SettleDispute, StartSale,
 };
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
@@ -432,6 +432,7 @@ fn sales(visitor: &mut impl Visit) {
     visitor.command::<CheckReader>();
     visitor.command::<StopReader>();
     visitor.command::<RefundOrder>();
+    visitor.command::<SettleDispute>();
     visitor.command::<ChangeCredit>();
     visitor.query::<GetGiftCardCode>();
     visitor.command::<UseGiftCard>();
@@ -925,6 +926,8 @@ fn schedule(visitor: &mut impl Visit) {
     visitor.command::<StopSubstitute>();
     visitor.query::<GetSubstituteRules>();
     visitor.command::<SetSubstituteRules>();
+    visitor.query::<GetDeskRules>();
+    visitor.command::<SetDeskRules>();
     visitor.query::<ListTeachers>();
     visitor.command::<SetServiceTeachers>();
     visitor.query::<ListCourses>();

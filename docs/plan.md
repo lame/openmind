@@ -383,6 +383,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0180 to 0184 | Deleting a client's data | |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
 | 0190 to 0194 | Securing what holds a client's data | None needed, free again |
+| 0210 to 0214 | Disputed payments | 0210 |
 | **From 0195** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

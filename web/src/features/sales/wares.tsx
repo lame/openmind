@@ -8,6 +8,7 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { useOwnLanguage } from '../../parts/company.ts';
+import { can, useMe } from '../../parts/me.ts';
 import { SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { ChooseAmount } from '../../parts/gift-cards.tsx';
 import { Shown } from '../../parts/shown.tsx';
@@ -216,19 +217,42 @@ const misfitsIn = (typed: Typed, currency: string): string[] => {
   ];
 };
 
+/** How much the desk takes off by itself. Whoever may take off more is told nothing. */
+function useMostOff(studioId: string): string | undefined {
+  const texts = useMessages().salesPage;
+  const me = useMe();
+  const { outcome } = useRead('/api/v1/studios/desk-rules', { studio_id: studioId });
+  return outcome?.type !== 'ok' || can(me, 'passes.adjust', studioId)
+    ? undefined
+    : texts.mostOff(outcome.value.rules.discount_most / 100);
+}
+
+function DiscountField({ studioId, currency, extra, onExtra }: Picked & { currency: string }) {
+  const texts = useMessages().salesPage;
+  const hints = [texts.discountHint(amountText(500, currency)), useMostOff(studioId)];
+  return (
+    <TextField
+      name="discount"
+      value={extra.discount}
+      onType={(discount) => {
+        onExtra((now) => ({ ...now, discount }));
+      }}
+      label={texts.discount(currency)}
+      hint={hints.filter((one) => one !== undefined).join(' ')}
+    />
+  );
+}
+
 function WorkOut({
-  studioId,
-  client,
-  extra,
-  onExtra,
-  onStarted,
   currency,
   lines,
+  ...picked
 }: Picked & {
   currency: string;
   lines: readonly { product_id: string; quantity: number; amount: number | null }[];
 }) {
   const texts = useMessages().salesPage;
+  const { studioId, client, extra, onExtra, onStarted } = picked;
   return (
     <ActForm
       path="/api/v1/desk/sale/start"
@@ -254,15 +278,7 @@ function WorkOut({
           ]}
         />
       )}
-      <TextField
-        name="discount"
-        value={extra.discount}
-        onType={(discount) => {
-          onExtra((now) => ({ ...now, discount }));
-        }}
-        label={texts.discount(currency)}
-        hint={texts.discountHint(amountText(500, currency))}
-      />
+      <DiscountField {...picked} currency={currency} />
       <TextField
         name="tip"
         value={extra.tip}

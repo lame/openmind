@@ -1,6 +1,7 @@
 //! Gift cards: making one when it is paid, showing its code, and turning it into credit.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::gift_cards::{
     GetGiftCardCode, GiftCardCode, GiftCardInfo, GiftCardUsed, UseGiftCard, UseGiftCardForClient,
 };
@@ -61,10 +62,19 @@ pub fn make(
     Ok(repos.gift_cards().add(&row, ask.now)?)
 }
 
+/// One whose money a bank took back is worth nothing, for as long as that lasts.
+fn state_in(card: &GiftCardRow, today: Date, repos: &dyn Repos) -> Result<GiftCardState, Stop> {
+    let state = state_on(card.state, card.last_day, today);
+    if state == GiftCardState::Active && repos.gift_cards().is_stopped(&card.id)? {
+        return Ok(GiftCardState::Void);
+    }
+    Ok(state)
+}
+
 /// How a card stands now, by the clock of its merchant.
 fn state_now(card: &GiftCardRow, repos: &dyn Repos, now: Timestamp) -> Result<GiftCardState, Stop> {
     let (merchant, _) = seller(&card.merchant, repos)?;
-    Ok(state_on(card.state, card.last_day, merchant.zone.day(now)))
+    state_in(card, merchant.zone.day(now), repos)
 }
 
 pub fn info(
@@ -75,8 +85,11 @@ pub fn info(
     let Some(card) = repos.gift_cards().of_line(line)? else {
         return Ok(None);
     };
+    let state = state_now(&card, repos, now)?;
     Ok(Some(GiftCardInfo {
-        state: state_now(&card, repos, now)?,
+        // One that was paid back is void by itself.
+        stopped: state == GiftCardState::Void && card.state == GiftCardState::Active,
+        state,
         gift_card_id: card.id,
         last_day: card.last_day,
     }))
@@ -217,7 +230,7 @@ fn turn_into_credit(
         return Err(unknown());
     }
     let today = merchant.zone.day(ask.now);
-    if state_on(card.state, card.last_day, today) != GiftCardState::Active {
+    if state_in(&card, today, repos)? != GiftCardState::Active {
         return Err(ProblemCode::GiftCardOver.into());
     }
     let used = GiftCardState::Used;

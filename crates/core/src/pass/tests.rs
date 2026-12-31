@@ -37,6 +37,7 @@ fn pack(number: u8) -> PassFacts {
         course: None,
         covers: vec![Coverage::default()],
         away: None,
+        stopped: false,
         created_at: Timestamp::UNIX_EPOCH,
     }
 }

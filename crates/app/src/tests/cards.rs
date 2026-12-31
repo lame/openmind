@@ -40,6 +40,7 @@ pub mod buying;
 mod codes;
 mod courses;
 mod credit;
+mod disputes;
 mod failing;
 mod fees;
 mod gifts;

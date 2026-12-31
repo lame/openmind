@@ -18,9 +18,9 @@ use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, AutoEmail, Booking, Campaign,
     ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun,
     CustomRole, Discount, Expense, Experiment, Export, FlagTest, Id, Idea, Import, LiveEvent,
-    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Person,
-    PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
-    SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task, Video,
+    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Payment,
+    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
+    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task, Video,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -644,6 +644,11 @@ pub enum DomainEvent {
         order: Id<Order>,
         refund: Id<Refund>,
     },
+    /// Staff say that a client made good what their bank took back.
+    DisputeSettled {
+        order: Id<Order>,
+        payment: Id<Payment>,
+    },
     AppointmentOptionChanged {
         option: Id<AppointmentOption>,
     },
@@ -919,7 +924,8 @@ impl DomainEvent {
             export export: ExportStarted;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
-            order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;
+            order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed
+                | DisputeSettled;
             membership membership: MembershipChanged;
             pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
                 | PassChanged;

@@ -62,6 +62,9 @@ to change **before** the first studio.
 - A period that was wholly missed is never charged by itself.
 - Unused value of a pass is income two days after its last day. An accountant may want this as a setting.
 - Only restricted Stripe keys are taken. One Stripe account for each merchant.
+- The desk takes at most 20% off a sale by hand, until the studio sets another limit. More takes a manager.
+- Credit never becomes money again. For a check or money paid elsewhere, only an owner or an admin hands out cash. Nobody but an owner or an admin pays back or gives credit to themselves or to those they book for.
+- What a disputed payment paid for stands still until the bank gives the money back or staff settle it. Bookings that were made, and the membership itself, stay for a person to decide.
 - A gift card becomes credit once and whole. It can't be bought with a saved card, credit or another gift card on a website.
 - A bill for a private session comes a day after it. A saved card is not charged for it by itself.
 - A deposit goes back by itself; the kind of session says whether a late cancel or a no-show keeps it.

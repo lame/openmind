@@ -89,12 +89,12 @@ export function ChooseAmount({
 export function BoughtCard({ card, showsCode }: { card: Card; showsCode: boolean }) {
   const texts = useMessages().creditPage;
   const language = useLanguage();
-  const { state, last_day, gift_card_id } = card;
+  const { state, stopped, last_day, gift_card_id } = card;
   const isGood = state === 'active';
   const until = last_day == null ? '' : texts.until(dateText(last_day, language));
   return (
     <>
-      <Note>{isGood ? until : texts.states[state]}</Note>
+      <Note>{isGood ? until : stopped ? texts.cardStopped : texts.states[state]}</Note>
       {isGood && showsCode && (
         <OpenForm label={texts.showCode} isShow>
           {(_, close) => (

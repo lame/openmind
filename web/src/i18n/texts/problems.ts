@@ -77,7 +77,8 @@ export const problems = both<Texts>(
     discount_not_for_this:
       'With this code there is nothing to pay, so it works for one thing at a time and for no membership. Ask the studio.',
     unknown_gift_card: 'There is no gift card with this code here. Check how it is written.',
-    gift_card_over: 'This gift card was used or paid back, or has run out.',
+    gift_card_over:
+      'This gift card was used or paid back, has run out, or is on hold because of its payment.',
     no_cards: 'This studio does not take cards here at the moment.',
     reader_at_work: 'This reader still asks for another card.',
     does_not_fit: 'What you chose does not pay for this place, or the place is not yours.',
@@ -172,7 +173,8 @@ export const problems = both<Texts>(
       'Con este código no hay nada que pagar, así que sirve para una sola cosa a la vez y para ninguna membresía. Pregunta en el estudio.',
     unknown_gift_card:
       'Aquí no hay ninguna tarjeta de regalo con este código. Revisa cómo está escrito.',
-    gift_card_over: 'Esta tarjeta de regalo ya se usó, se devolvió o venció.',
+    gift_card_over:
+      'Esta tarjeta de regalo ya se usó, se devolvió, venció o está en pausa por su pago.',
     no_cards: 'Este estudio no acepta tarjetas aquí por ahora.',
     reader_at_work: 'Este lector todavía pide otra tarjeta.',
     does_not_fit: 'Lo que elegiste no paga este lugar, o el lugar no es tuyo.',
