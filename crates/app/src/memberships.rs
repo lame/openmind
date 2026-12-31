@@ -25,13 +25,15 @@ use openmind_core::membership::{Days, MembershipState};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::memberships::{MembershipRow, PeriodRow, PeriodState};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::family::on_behalf_of;
-use crate::passes::office::check_seller;
+use crate::passes::office::{at_seller, check_seller};
 use crate::sales::seller_in;
 use freeze::By;
 
@@ -62,6 +64,20 @@ fn check_member(row: &MembershipRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
         on_behalf_of(Some(&row.person), repos, ask)?;
     }
     Ok(())
+}
+
+fn about_staff(id: &Id<Membership>, repos: &dyn Repos) -> Result<About, Stop> {
+    let row = repos.memberships().get(id)?;
+    at_seller(row.map(|row| row.merchant).as_ref(), repos)
+}
+
+fn of_membership(id: &Id<Membership>, repos: &dyn Repos) -> Result<About, Stop> {
+    let row = repos.memberships().get(id)?;
+    let (person, payer) = row.map(|row| (row.person, row.payer)).unzip();
+    Ok(About {
+        payers: payer.into_iter().collect(),
+        ..about::of_owner(person, repos)?
+    })
 }
 
 /// Does something to a membership of someone who may, while its seller is live.
@@ -192,6 +208,10 @@ macro_rules! commands {
                 scope: None,
             };
             const RISK: Risk = $risk;
+            const RULED_BY: RuledBy = match $by {
+                By::Staff => RuledBy::There,
+                By::Member => RuledBy::Family,
+            };
 
             fn example() -> Self {
                 Self { membership_id: Id::example(1), $($field: $example),* }
@@ -199,6 +219,13 @@ macro_rules! commands {
 
             fn needs(&self) -> Need {
                 $needs
+            }
+
+            fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+                match $by {
+                    By::Staff => about_staff(&self.membership_id, repos),
+                    By::Member => of_membership(&self.membership_id, repos),
+                }
             }
 
             fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -270,6 +297,8 @@ impl Command for WaivePeriod {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -278,6 +307,14 @@ impl Command for WaivePeriod {
 
     fn needs(&self) -> Need {
         staff()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        match owed(self, repos) {
+            Ok(period) => about_staff(&period.membership, repos),
+            Err(Stop::Db(fault)) => Err(fault.into()),
+            Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(About::default()),
+        }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

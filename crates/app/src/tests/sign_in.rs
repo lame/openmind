@@ -95,6 +95,7 @@ impl Desk {
             rooms: &LiveHouse::default(),
             entropy: &CountedBytes::default(),
             websites: &SomeWebsites::default(),
+            old_sides: &openmind_ports::moving::NoOldInstances,
         };
         run_due(outside).now_or_never().unwrap().unwrap()
     }

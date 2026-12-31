@@ -6,13 +6,16 @@ use openmind_contract::checkout::{ListUnusedMoney, NoteMoneyReturned, UnusedMone
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
-use openmind_core::id::Id;
+use openmind_core::id::{Id, Payment};
 use openmind_core::payment::{PaymentFailure, RefundState};
 use openmind_core::sign_in::after;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
+use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::card_refunds::CardRefundRow;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::run::require;
 use crate::sales::lists::{info, sees_sales};
@@ -59,6 +62,12 @@ impl Query for ListUnusedMoney {
     }
 }
 
+/// A payment that came too late.
+fn sent_back(payment: &Id<Payment>, repos: &dyn Repos) -> Result<Option<CardPaymentRow>, Stop> {
+    let row = repos.card_payments().get(payment)?;
+    Ok(row.filter(|row| row.failure == Some(PaymentFailure::SentBack)))
+}
+
 impl Command for NoteMoneyReturned {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -70,6 +79,8 @@ impl Command for NoteMoneyReturned {
         scope: None,
     };
     const RISK: Risk = Risk::Money;
+
+    const RULED_BY: RuledBy = RuledBy::There;
 
     fn example() -> Self {
         Self {
@@ -83,9 +94,15 @@ impl Command for NoteMoneyReturned {
         Need::Strong(Box::new(refunds))
     }
 
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        match sent_back(&self.payment_id, repos)? {
+            Some(payment) => about::of_order(&payment.order, repos),
+            None => Ok(About::default()),
+        }
+    }
+
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let payment = repos.card_payments().get(&self.payment_id)?;
-        let payment = payment.filter(|row| row.failure == Some(PaymentFailure::SentBack));
+        let payment = sent_back(&self.payment_id, repos)?;
         let payment = payment.ok_or(ProblemCode::NotFound)?;
         let order = repos.orders().get(&payment.order)?;
         let order = order.ok_or(ProblemCode::NotFound)?;

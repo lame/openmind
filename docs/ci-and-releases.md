@@ -158,13 +158,13 @@ anything printed. While a tool runs, it is in the memory of that program.
    ```
 
    With more than one 1Password account, first run `export OP_ACCOUNT=<sign-in address>`, here and before signing.
-   1Password asks for permission and names the account: check that it is the right one. The tool makes the item, reads it back to be sure, writes the public half to the
-   file and shows the reference to sign with, `op://<vault id>/<item id>/seed`. The reference is not secret, but it
-   stays out of this repository.
+   1Password asks for permission and names the account: check that it is the right one. The tool makes the item,
+   reads it back to be sure, writes the public half to the file and shows the reference to sign with,
+   `op://<vault id>/<item id>/seed`. The reference is not secret, but it stays out of this repository.
 4. Lock 1Password. That ends the permission. Otherwise everything started from that terminal window may read what
    your account can, until 10 minutes pass without use, or 12 hours in all.
 5. The public half goes into `deploy/src/trusted-keys.ts`, with a pull request, and for the managed
-   service into [`RELEASE_KEY`](managed-service.md). Then delete `openmind-public-half.txt`.
+   service into [`RELEASE_KEY`](managed-service.md). The repository for the button, below, takes the same file with `--trust`.
 6. Keep 1Password's Emergency Kit in a safe place outside 1Password. Whoever loses the account loses the key, and
    installers then refuse new releases until people name a new key by hand.
 
@@ -173,3 +173,23 @@ you have just started one of these commands yourself: the request names the prog
 
 If `make-key` ends with an error after the item was made, delete that item and start again. Both tools also take the
 path of a file outside the repository in place of the reference. That is for trials with throwaway keys.
+
+### The repository for the button
+
+The small public repository that the "Deploy to Cloudflare" button copies is made from a signed package:
+
+```bash
+npm run release:button -- target/releases/openmind-1.2.0.tar.gz /path/to/new/folder \
+  --trust /path/to/public-key.txt \
+  --repository https://github.com/…/openmind-button \
+  --keys-page https://…/keys.html
+```
+
+The folder must be new and empty. The command checks the signature, writes the release, its settings, the
+workflow that proposes each new release, the README and `keys.html` for the keys page. Publish that folder as a
+public repository, and publish `keys.html` beside it as a web page. The repository address goes in the button link
+and in the README, and the keys page address goes in the two secret descriptions. Both must be plain `https://`
+addresses. `openmind-host propose` later writes new releases into a copy of that repository, and its workflow opens
+a pull request, or an issue where GitHub lets it open none. It never touches the workflow or the key: GitHub lets no
+workflow change workflows, and a release must not exchange the key that it is checked with. On GitLab a person runs the
+same command by hand.

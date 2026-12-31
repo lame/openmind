@@ -14,6 +14,7 @@ import { history } from './texts/history.ts';
 import { imports } from './texts/import.ts';
 import { joining } from './texts/joining.ts';
 import { marketing } from './texts/marketing.ts';
+import { moving } from './texts/moving.ts';
 import { notes } from './texts/notes.ts';
 import { options } from './texts/options.ts';
 import { products } from './texts/products.ts';
@@ -41,6 +42,7 @@ export const staff = (language: AppLanguage) => ({
   setUpPage: setUp[language],
   importPage: imports[language],
   backupsPage: backups[language],
+  movingPage: moving[language],
   proposalsPage: proposals[language],
   boardPage: board[language],
   timePage: time[language],

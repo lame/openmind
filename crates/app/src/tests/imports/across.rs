@@ -82,6 +82,44 @@ fn a_visit_across_two_lines_counts_once_in_whatever_order_they_move() {
 }
 
 #[test]
+fn a_split_carries_whether_its_pass_was_unlimited() {
+    let count = |moving: &Moving, pattern: &'static str| match pattern {
+        "pack-unlimited" => moving.counts(
+            "SELECT count(*) AS n FROM entitlements AS e JOIN products AS p USING (product_id)
+                 WHERE e.source = 'import' AND p.kind = 'pack'
+                   AND e.source_id LIKE 'split/unlimited/%'",
+        ),
+        "membership-unlimited" => moving.counts(
+            "SELECT count(*) AS n FROM entitlements AS e JOIN products AS p USING (product_id)
+                 WHERE e.source = 'import' AND p.kind = 'membership'
+                   AND e.source_id LIKE 'split/unlimited/%'",
+        ),
+        _ => moving.counts(
+            "SELECT count(*) AS n FROM entitlements AS e JOIN products AS p USING (product_id)
+                 WHERE e.source = 'import' AND p.kind = 'pack'
+                   AND e.source_id LIKE 'split/%'
+                   AND e.source_id NOT LIKE 'split/unlimited/%'",
+        ),
+    };
+    // A pass that came as unlimited from a passes file, whose product is a pack.
+    let unlimited_pass = "102,Unlimited,Unlimited,,12/1/2026,3/1/2027,$200.00\n";
+    let passes = Moving::read_with(unlimited_pass, EVE_TOO);
+    passes.brings_over(true);
+    passes.starts(&[Business::Workshops], None);
+    assert_eq!(count(&passes, "pack-unlimited"), 1);
+    // An unlimited membership.
+    let booked = format!("{EVE_TOO}101,Sound bath,1/9/2027,6:00 PM,Booked\n");
+    let member = Moving::read_with("", &booked);
+    member.brings_over(true);
+    member.starts(&[Business::Workshops], None);
+    assert_eq!(count(&member, "membership-unlimited"), 1);
+    // A ten-visit pack is not unlimited.
+    let pack = Moving::with_eve(true);
+    pack.starts(&[Business::Workshops], None);
+    assert_eq!(count(&pack, "ten-pack"), 1);
+}
+
+#[test]
 fn a_workshop_is_earned_while_the_pass_that_paid_for_it_follows() {
     let mut moving = Moving::with_eve(true);
     moving.starts(&[Business::Workshops], None);

@@ -8,12 +8,14 @@ use openmind_contract::sales::Orders;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Person};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::memberships::{Bill, MembershipRow, PeriodState};
 
 use super::charge::payer_of;
 use super::freeze::open_one;
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::family::on_behalf_of;
 use crate::run::require;
 use crate::sales::lists::{all, sees_sales};
@@ -146,12 +148,18 @@ impl Query for ListMyMemberships {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Memberships, Stop> {

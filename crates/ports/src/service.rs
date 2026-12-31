@@ -43,6 +43,8 @@ pub enum Service {
     /// The live deployment, asked by one for tests.
     LiveDeployment,
     Webhook,
+    /// The other side of a move, asked whether it is there.
+    MoveOther,
 }
 
 /// What was asked, such as `stripe.create_payment`. Each adapter has a closed list.

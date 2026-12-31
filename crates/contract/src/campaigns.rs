@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use openmind_core::campaign::CampaignState;
-use openmind_core::id::{Campaign, Id, MarketingPlan, Person, Service, Studio, Tag};
+use openmind_core::id::{Campaign, Id, MarketingPlan, MediaItem, Person, Service, Studio, Tag};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -114,6 +114,8 @@ pub struct CampaignInfo {
     pub audience: Audience,
     /// By language, such as `en` or `es-US`.
     pub letters: BTreeMap<String, CampaignLetter>,
+    /// The first stands above the words, the others below, in every language.
+    pub pictures: Vec<Id<MediaItem>>,
     pub state: CampaignState,
     #[schemars(with = "Option<String>")]
     pub send_at: Option<Timestamp>,
@@ -148,6 +150,10 @@ pub struct CreateCampaign {
     pub audience: Audience,
     /// By language. That of the company is needed.
     pub letters: BTreeMap<String, CampaignLetter>,
+    /// The first stands above the words, the others below, in every language.
+    #[serde(default)]
+    #[schemars(length(max = 5))]
+    pub pictures: Vec<Id<MediaItem>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -167,6 +173,11 @@ pub struct ChangeCampaign {
     #[serde(default)]
     pub audience: Audience,
     pub letters: BTreeMap<String, CampaignLetter>,
+    /// The first stands above the words, the others below, in every language. Send those it has as
+    /// well: leaving them out takes them away.
+    #[serde(default)]
+    #[schemars(length(max = 5))]
+    pub pictures: Vec<Id<MediaItem>>,
     pub version: u32,
 }
 
@@ -193,6 +204,23 @@ pub struct CancelCampaign {
 #[serde(deny_unknown_fields)]
 pub struct CountAudience {
     pub campaign_id: Id<Campaign>,
+}
+
+/// Sends a copy of an email to clients, as it was saved, to the address of whoever asks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TestCampaign {
+    pub campaign_id: Id<Campaign>,
+    /// One of those the email is written in, such as `en` or `es-US`.
+    pub language: String,
+}
+
+/// Where a test went, and whether emails there came back before.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TestOnItsWay {
+    pub address: String,
+    /// Whether emails to that address came back before, so the test may not arrive.
+    pub comes_back: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

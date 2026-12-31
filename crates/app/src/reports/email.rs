@@ -10,12 +10,13 @@ use openmind_core::report::Every;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::report_emails::ReportEmailRow;
 
-use super::{sees_reports, studios};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use super::{about_report, sees_reports, studios};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 
 /// Whoever booked and was not marked counts a day after the end. So the last day has all its visits
 /// two mornings later.
@@ -114,6 +115,8 @@ impl Command for SetMyReportEmail {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::TakesThere;
+
     fn example() -> Self {
         Self {
             every: Some(Every::Week),
@@ -123,6 +126,16 @@ impl Command for SetMyReportEmail {
 
     fn needs(&self) -> Need {
         sees_reports()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let needed = [Permission::ReportsView];
+        let studio = if self.every.is_some() {
+            self.studio_id.as_ref()
+        } else {
+            None
+        };
+        about_report(studio, &needed, self.risk(), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

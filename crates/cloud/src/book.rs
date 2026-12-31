@@ -11,7 +11,7 @@ use openmind_store::migrations::{Migration, migrate_from};
 use serde::Serialize;
 
 use crate::operation::{Kind, Operation, Release};
-use crate::run::{Door, Instance};
+use crate::run::{Door, Instance, MovingSureness};
 use crate::words::words;
 
 pub use openmind_store::migrations::MigrateFault;
@@ -22,6 +22,7 @@ mod health;
 mod instances;
 mod invoices;
 mod life;
+mod moves;
 mod names;
 mod operations;
 mod overdue;
@@ -37,6 +38,7 @@ mod usage;
 pub use health::{HealthLook, HealthRow, Look};
 pub use instances::Address;
 pub use invoices::{DraftFault, DraftReport, InvoiceRow, InvoiceState};
+pub use moves::{MoveOperation, WaitingOperation};
 pub use operations::{Candidate, Standing, may_begin};
 pub use overdue::OverdueReport;
 pub use rates::{MonthlyRow, RateKind, RateRow, RateWrite};
@@ -58,9 +60,13 @@ pub const STEPS: &[Migration] = &[
         name: "rollout_and_bills",
         sql: include_str!("../migrations/0002_rollout_and_bills.sql"),
     },
+    Migration {
+        name: "moves",
+        sql: include_str!("../migrations/0003_moves.sql"),
+    },
 ];
 
-/// The oldest step a release may still read is the first one. There are two steps today.
+/// The oldest step a release may still read is the first one. There are three steps today.
 pub const READABLE_FROM: i64 = 1;
 
 #[derive(Debug)]
@@ -148,6 +154,37 @@ pub enum Refusal {
     TooMany,
     MonthNotOver,
     UseNotRead,
+    Moving,
+    DoesNotAnswer,
+    TicketNotGood,
+    TicketUnknown,
+    NotEmpty,
+    Taken,
+    Over,
+    Moved,
+    WrongRootKey,
+    WrongEmail,
+    WrongCode,
+    CodeOver,
+    GaveOver,
+    AlreadyMoving,
+    WrongAddress,
+    CalledOff,
+    NeedsNewerRelease,
+    NotTaken,
+    ManifestNotReadable,
+    MoveTooLarge,
+    TablesDiffer,
+    FilesDiffer,
+    OutOfTime,
+    StopEnded,
+    TooLate,
+    NotStopped,
+    NotThere,
+    BackupTooOld,
+    BackupNotChecked,
+    WrongPlace,
+    Refused,
 }
 
 words! {
@@ -174,6 +211,90 @@ words! {
         TooMany = "too_many",
         MonthNotOver = "month_not_over",
         UseNotRead = "use_not_read",
+        Moving = "moving",
+        DoesNotAnswer = "does_not_answer",
+        TicketNotGood = "ticket_not_good",
+        TicketUnknown = "ticket_unknown",
+        NotEmpty = "not_empty",
+        Taken = "taken",
+        Over = "over",
+        Moved = "moved",
+        WrongRootKey = "wrong_root_key",
+        WrongEmail = "wrong_email",
+        WrongCode = "wrong_code",
+        CodeOver = "code_over",
+        GaveOver = "gave_over",
+        AlreadyMoving = "already_moving",
+        WrongAddress = "wrong_address",
+        CalledOff = "called_off",
+        NeedsNewerRelease = "needs_newer_release",
+        NotTaken = "not_taken",
+        ManifestNotReadable = "manifest_not_readable",
+        MoveTooLarge = "too_large",
+        TablesDiffer = "tables_differ",
+        FilesDiffer = "files_differ",
+        OutOfTime = "out_of_time",
+        StopEnded = "stop_ended",
+        TooLate = "too_late",
+        NotStopped = "not_stopped",
+        NotThere = "not_there",
+        BackupTooOld = "backup_too_old",
+        BackupNotChecked = "backup_not_checked",
+        WrongPlace = "wrong_place",
+        Refused = "refused",
+    }
+}
+
+impl Refusal {
+    /// A word an instance said, kept only when it is one that is known.
+    pub fn from_instance_word(word: &str) -> Self {
+        match word {
+            "moving" => Self::Moving,
+            "does_not_answer" => Self::DoesNotAnswer,
+            "ticket_not_good" => Self::TicketNotGood,
+            "ticket_unknown" => Self::TicketUnknown,
+            "not_empty" => Self::NotEmpty,
+            "taken" => Self::Taken,
+            "over" => Self::Over,
+            "moved" => Self::Moved,
+            "wrong_root_key" => Self::WrongRootKey,
+            "wrong_email" => Self::WrongEmail,
+            "wrong_code" => Self::WrongCode,
+            "code_over" => Self::CodeOver,
+            "gave_over" => Self::GaveOver,
+            "already_moving" => Self::AlreadyMoving,
+            "wrong_address" => Self::WrongAddress,
+            "called_off" => Self::CalledOff,
+            "needs_newer_release" => Self::NeedsNewerRelease,
+            "not_taken" => Self::NotTaken,
+            "manifest_not_readable" => Self::ManifestNotReadable,
+            "too_large" => Self::MoveTooLarge,
+            "tables_differ" => Self::TablesDiffer,
+            "files_differ" => Self::FilesDiffer,
+            "out_of_time" => Self::OutOfTime,
+            "stop_ended" => Self::StopEnded,
+            "too_late" => Self::TooLate,
+            "not_stopped" => Self::NotStopped,
+            "not_there" => Self::NotThere,
+            "backup_too_old" => Self::BackupTooOld,
+            "backup_not_checked" => Self::BackupNotChecked,
+            "wrong_place" => Self::WrongPlace,
+            _ => Self::Refused,
+        }
+    }
+
+    /// A refusal of the new side: a problem code or a reason word, both known or not.
+    pub fn from_instance_answer(code: &str, reason: &str) -> Self {
+        if code == "wrong_code" {
+            return Self::WrongCode;
+        }
+        if code == "code_over" {
+            return Self::CodeOver;
+        }
+        if !reason.is_empty() {
+            return Self::from_instance_word(reason);
+        }
+        Self::from_instance_word(code)
     }
 }
 
@@ -261,6 +382,7 @@ pub struct ReleaseRow {
 pub struct NewOperation {
     pub instance_id: String,
     pub kind: Kind,
+    pub sureness: MovingSureness,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -293,6 +415,8 @@ pub struct InstanceRow {
     pub door: Door,
     pub state: InstanceState,
     pub created_at: Timestamp,
+    pub moved_at: Option<Timestamp>,
+    pub moved_to: Option<String>,
     pub operation: Option<OperationRow>,
 }
 

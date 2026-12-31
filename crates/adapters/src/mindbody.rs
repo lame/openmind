@@ -11,13 +11,14 @@ use openmind_core::import::columns::Field;
 use openmind_core::import::fetch::{BookedClass, Days, Want};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{HeaderText, Method, Request, Url};
-use openmind_ports::old_system::{OldAccount, OldDoor, OldSystem, Page};
+use openmind_ports::old_system::{NotGenuine, OldAccount, OldDoor, OldNews, OldSystem, Page};
 use openmind_ports::service::{FaultKind, Resend, Service, ServiceFault, Step, Written};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::client::{Outside, Profile, ServiceClient};
 
+mod news;
 mod said;
 #[cfg(test)]
 mod tests;
@@ -162,13 +163,25 @@ impl Mindbody {
     async fn classes(
         &self,
         door: OldDoor<'_>,
-        (days, from): (Days, u32),
+        (days, from, ids): (Days, u32, Option<&[String]>),
         today: Date,
     ) -> Result<Page, ServiceFault> {
         let names = ("request.startDateTime", "request.endDateTime");
-        let url = moments(url(["class", "classes"]), names, days);
+        let base = url(["class", "classes"]);
+        let base = match ids {
+            Some(ids) => ids
+                .iter()
+                .fold(base, |url, id| url.query("request.classIds", id)),
+            None => base,
+        };
+        let url = moments(base, names, days);
         let read = self.list::<ClassList>(door, (CLASSES, url), (from, CLASSES_AT_ONCE));
         let (list, next) = read.await?;
+        if let Some(ids) = ids
+            && !list.is_of(ids)
+        {
+            return Err(fault(CLASSES, FaultKind::ChangedFormat));
+        }
         let booked = list.booked(today);
         let rows = list.rows();
         let is_read =
@@ -328,7 +341,11 @@ impl OldSystem for Mindbody {
     async fn ask(&self, door: OldDoor<'_>, want: &Want, today: Date) -> Result<Page, ServiceFault> {
         match want {
             Want::People { from } => self.clients(door, *from).await,
-            Want::Sessions { days, from } => self.classes(door, (*days, *from), today).await,
+            Want::Sessions { days, from } => self.classes(door, (*days, *from, None), today).await,
+            Want::Classes { ids, days, from } => {
+                self.classes(door, (*days, *from, Some(ids.as_slice())), today)
+                    .await
+            }
             Want::Bookings(class) => self.bookings(door, class, today).await,
             Want::Appointments { days, from } => {
                 self.appointments(door, (*days, *from), today).await
@@ -337,5 +354,13 @@ impl OldSystem for Mindbody {
             Want::Passes { person, from } => self.passes(door, (person, *from), today).await,
             Want::Visits { person, days, from } => self.visits(door, (person, *days, *from)).await,
         }
+    }
+
+    fn signature_header(&self) -> &'static str {
+        news::SIGNATURE_HEADER
+    }
+
+    fn read_news(&self, key: &Secret, signature: &str, body: &[u8]) -> Result<OldNews, NotGenuine> {
+        news::read_news(key, signature, body)
     }
 }

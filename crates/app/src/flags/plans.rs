@@ -6,11 +6,12 @@ use openmind_contract::flags::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{Actor, ApiScope, Need};
+use openmind_core::access::{Actor, ApiScope, Need, Permission};
 use openmind_core::flag::{Environment, FlagStep, Gradual, Serve, Setting, Variation};
 use openmind_core::id::{Id, Person};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flag_plans::PlanRow;
 use openmind_ports::repos::flags::{FlagRow, SettingRow};
@@ -21,7 +22,8 @@ use serde::{Deserialize, Serialize};
 use super::setting::{MOST_STEPS, change, stepped};
 use super::watching::serve_at;
 use super::{approves, makes, setting_of, tell};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_SUMMARY};
 
 /// Of all flags together.
@@ -262,6 +264,8 @@ impl Command for CancelFlagPlan {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             flag_plan_id: Id::example(1),
@@ -270,6 +274,23 @@ impl Command for CancelFlagPlan {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        let Some(plan) = repos.flag_plans().plan(&self.flag_plan_id)? else {
+            return Ok(About::default());
+        };
+        let is_test = plan.environment == Environment::Test;
+        let waits_for_the_maker =
+            plan.state == FlagPlanState::Asked && ask.person().ok() == Some(&plan.made_by);
+        let lets_go = is_test || waits_for_the_maker;
+        let mut permissions = vec![Permission::MarketingEdit];
+        if !lets_go {
+            permissions.push(Permission::MarketingApprove);
+        }
+        let mut about = about::takes(permissions, self.risk());
+        about.needs_person = !lets_go;
+        Ok(about)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

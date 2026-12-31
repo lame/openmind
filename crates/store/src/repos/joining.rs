@@ -388,7 +388,7 @@ mod tests {
         entitlement_uses.actor_id expenses.added_by expenses.removed_by exports.by_person_id flag_plans.decided_by flag_plans.made_by
         flag_settings.changed_by flag_triggers.made_by flags.keeper_id form_answers.noted_by
         hour_limits.person_id live_events.host_id live_events.made_by ideas.author_id import_names.decided_by imports.started_by
-        notes.author_id orders.sold_by pay_agreements.agreed_by pay_agreements.person_id
+        notes.author_id old_answer_keys.made_by orders.sold_by pay_agreements.agreed_by pay_agreements.person_id
         pay_extras.added_by pay_extras.person_id pay_extras.removed_by pay_holds.held_by
         pay_holds.person_id pay_statements.paid_by pay_statements.person_id
         pay_statements.released_by people_apart.said_by person_levels.given_by

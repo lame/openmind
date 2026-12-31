@@ -7,11 +7,12 @@ use openmind_contract::reports::{
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::report::FirstVisitCounts;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::{Asked, FirstVisitRow};
 
-use super::{Reader, Sums, Wanted, add, named, sees_reports};
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use super::{Reader, Sums, Wanted, about_report, add, named, sees_reports};
+use crate::action::{Ask, CalledFrom, Facts, Query, Risk, RuledBy, Stop};
 
 fn first_visits(counts: FirstVisitCounts) -> FirstVisits {
     FirstVisits {
@@ -101,6 +102,8 @@ impl Query for GetRetention {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::TakesThere;
+
     fn example() -> Self {
         Self {
             studio_id: None,
@@ -111,6 +114,11 @@ impl Query for GetRetention {
 
     fn needs(&self) -> Need {
         sees_reports()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let needed = [Permission::ReportsView];
+        about_report(self.studio_id.as_ref(), &needed, Risk::Draft, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RetentionReport, Stop> {

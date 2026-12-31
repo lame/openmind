@@ -7,6 +7,7 @@ use openmind_cloud::month::Month;
 use openmind_cloud::operation::Release;
 use openmind_cloud::run::Door;
 use openmind_core::money::Cents;
+use openmind_core::secret::Secret;
 use serde::{Deserialize, Serialize};
 
 const BODY_LIMIT: usize = 16 * 1024;
@@ -28,20 +29,67 @@ pub enum Asked {
     Instances,
     Instance(String),
     AddInstance(AddInstance),
-    Upgrade { id: String, release: Release },
-    RollBack { id: String, release: Release },
-    Suspend { id: String },
-    Resume { id: String },
-    Delete { id: String, name: String },
-    Door { id: String, door: Door },
-    SetUpCode { id: String },
-    TryAgain { id: String },
-    LetGo { id: String },
+    Upgrade {
+        id: String,
+        release: Release,
+    },
+    RollBack {
+        id: String,
+        release: Release,
+    },
+    Suspend {
+        id: String,
+    },
+    Resume {
+        id: String,
+    },
+    Delete {
+        id: String,
+        name: String,
+        is_sure: bool,
+    },
+    Door {
+        id: String,
+        door: Door,
+    },
+    SetUpCode {
+        id: String,
+    },
+    Ticket {
+        id: String,
+        ticket: Secret,
+    },
+    Rehearse {
+        id: String,
+        email_from: Option<String>,
+    },
+    Go {
+        id: String,
+        email_code: Option<String>,
+    },
+    CallOff {
+        id: String,
+    },
+    Move {
+        id: String,
+    },
+    TryAgain {
+        id: String,
+    },
+    LetGo {
+        id: String,
+    },
     Releases,
     PutRelease,
-    Offer { release: Release },
-    Withdraw { release: Release },
-    Audit { at_most: u32 },
+    Offer {
+        release: Release,
+    },
+    Withdraw {
+        release: Release,
+    },
+    Audit {
+        at_most: u32,
+    },
     More(More),
 }
 
@@ -107,6 +155,8 @@ pub struct AddInstance {
     pub name: String,
     pub ring: u8,
     pub release: Release,
+    #[serde(default)]
+    pub moves_in: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,6 +183,8 @@ pub struct WithDoor {
 #[serde(deny_unknown_fields)]
 pub struct WithName {
     pub name: String,
+    #[serde(default)]
+    pub is_sure: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +203,24 @@ pub struct WithDueOn {
 #[serde(deny_unknown_fields)]
 pub struct WithInvoice {
     pub invoice_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithTicket {
+    pub ticket: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithEmailFrom {
+    pub email_from: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WithEmailCode {
+    pub email_code: Option<String>,
 }
 
 pub fn body_limit(method: &str, path: &str) -> usize {
@@ -219,12 +289,27 @@ fn instance_action(method: &str, id: &str, what: &str, body: &[u8]) -> Result<As
         ("POST", "delete") => parse::<WithName>(body).map(|with| Asked::Delete {
             id,
             name: with.name,
+            is_sure: with.is_sure,
         }),
         ("POST", "door") => parse::<WithDoor>(body).map(|with| Asked::Door {
             id,
             door: with.door,
         }),
         ("POST", "set-up-code") => no_body(body).map(|()| Asked::SetUpCode { id }),
+        ("POST", "ticket") => parse::<WithTicket>(body).map(|with| Asked::Ticket {
+            id,
+            ticket: Secret::new(with.ticket),
+        }),
+        ("POST", "rehearse") => parse::<WithEmailFrom>(body).map(|with| Asked::Rehearse {
+            id,
+            email_from: with.email_from,
+        }),
+        ("POST", "go") => parse::<WithEmailCode>(body).map(|with| Asked::Go {
+            id,
+            email_code: with.email_code,
+        }),
+        ("POST", "call-off") => no_body(body).map(|()| Asked::CallOff { id }),
+        ("GET", "move") => Ok(Asked::Move { id }),
         _ => Err(Mistake::NotFound),
     }
 }
@@ -385,6 +470,7 @@ mod tests {
             name: "harbour-yoga".to_owned(),
             ring: 1,
             release: release(),
+            moves_in: false,
         };
         assert_eq!(
             asked("POST", "/v1/instances", None, &instance),
@@ -430,7 +516,17 @@ mod tests {
             asked("POST", "/v1/instances/ins_1/delete", None, &delete),
             Ok(Asked::Delete {
                 id: "ins_1".to_owned(),
-                name: "harbour-yoga".to_owned()
+                name: "harbour-yoga".to_owned(),
+                is_sure: false,
+            })
+        );
+        let sure = body(r#"{"name":"harbour-yoga","is_sure":true}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/delete", None, &sure),
+            Ok(Asked::Delete {
+                id: "ins_1".to_owned(),
+                name: "harbour-yoga".to_owned(),
+                is_sure: true,
             })
         );
         let door = body(r#"{"door":"read_only"}"#);
@@ -561,6 +657,116 @@ mod tests {
         assert_eq!(
             asked("POST", "/v1/instances/ins_1/door", None, &bad_door),
             Err(Mistake::BadBody)
+        );
+    }
+
+    #[test]
+    fn reads_an_instance_that_moves_in() {
+        let instance = body(
+            r#"{"account_id":"acc_1","name":"harbour-yoga","ring":1,"release":"1.2.3","moves_in":true}"#,
+        );
+        let wanted = AddInstance {
+            account_id: "acc_1".to_owned(),
+            name: "harbour-yoga".to_owned(),
+            ring: 1,
+            release: release(),
+            moves_in: true,
+        };
+        assert_eq!(
+            asked("POST", "/v1/instances", None, &instance),
+            Ok(Asked::AddInstance(wanted))
+        );
+    }
+
+    #[test]
+    fn reads_the_move_requests_of_an_instance() {
+        let ticket = body(r#"{"ticket":"openmind-move-1.made-up.https://old.example.com"}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/ticket", None, &ticket),
+            Ok(Asked::Ticket {
+                id: "ins_1".to_owned(),
+                ticket: Secret::new("openmind-move-1.made-up.https://old.example.com".to_owned()),
+            })
+        );
+        let email = body(r#"{"email_from":"owner@example.com"}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/rehearse", None, &email),
+            Ok(Asked::Rehearse {
+                id: "ins_1".to_owned(),
+                email_from: Some("owner@example.com".to_owned()),
+            })
+        );
+        let none = body(r#"{"email_from":null}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/rehearse", None, &none),
+            Ok(Asked::Rehearse {
+                id: "ins_1".to_owned(),
+                email_from: None,
+            })
+        );
+        let code = body(r#"{"email_code":"123456"}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/go", None, &code),
+            Ok(Asked::Go {
+                id: "ins_1".to_owned(),
+                email_code: Some("123456".to_owned()),
+            })
+        );
+        let no_code = body(r#"{"email_code":null}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/go", None, &no_code),
+            Ok(Asked::Go {
+                id: "ins_1".to_owned(),
+                email_code: None,
+            })
+        );
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/call-off", None, b"{}"),
+            Ok(Asked::CallOff {
+                id: "ins_1".to_owned(),
+            })
+        );
+        assert_eq!(
+            asked("GET", "/v1/instances/ins_1/move", None, b""),
+            Ok(Asked::Move {
+                id: "ins_1".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn refuses_wrong_move_requests() {
+        let missing = body(r"{}");
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/ticket", None, &missing),
+            Err(Mistake::BadBody)
+        );
+        let extra = body(r#"{"ticket":"x","more":1}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/ticket", None, &extra),
+            Err(Mistake::BadBody)
+        );
+        let wrong_email = body(r#"{"email_from":12}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/rehearse", None, &wrong_email),
+            Err(Mistake::BadBody)
+        );
+        let wrong_code = body(r#"{"email_code":5}"#);
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/go", None, &wrong_code),
+            Err(Mistake::BadBody)
+        );
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/call-off", None, b"more"),
+            Err(Mistake::BadBody)
+        );
+        assert_eq!(
+            asked("GET", "/v1/instances/ins_1/ticket", None, b""),
+            Err(Mistake::NotFound)
+        );
+        assert_eq!(
+            asked("POST", "/v1/instances/ins_1/move", None, b""),
+            Err(Mistake::NotFound)
         );
     }
 

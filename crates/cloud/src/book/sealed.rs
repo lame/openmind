@@ -31,7 +31,7 @@ fn running_instance(
 ) -> Result<Option<String>, DbFault> {
     let found = tx.rows(
         "SELECT instance_id FROM operations
-         WHERE operation_id = ? AND state = 'running' AND revision = ?",
+         WHERE operation_id = ? AND state IN ('running','waiting') AND revision = ?",
         &[text(operation_id), revision.into()],
         |row| row.text("instance_id"),
     )?;

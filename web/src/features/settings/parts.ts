@@ -22,10 +22,20 @@ const PARTS = [
   { to: '/settings/programs', name: 'programs', needs: 'company.edit' },
   { to: '/settings/import', name: 'imports', needs: 'company.edit' },
   { to: '/settings/export', name: 'exports', needs: 'company.edit' },
+  { to: '/settings/moving', name: 'moving', needs: 'company.edit', isOwnerOnly: true },
   { to: '/settings/variables', name: 'variables', needs: 'connections.edit' },
   { to: '/settings/backups', name: 'backups', needs: 'upkeep.act' },
 ] as const;
 
+const isOwner = (me: Me | null | undefined): boolean =>
+  me?.roles.some(
+    ({ role, studio_id }) => studio_id == null && role.type === 'named' && role.role === 'owner',
+  ) ?? false;
+
 /** The parts of the settings that this person may change. */
 export const settingsFor = (me: Me | null | undefined) =>
-  PARTS.filter((part) => can(me, part.needs) || ('or' in part && can(me, part.or)));
+  PARTS.filter((part) => {
+    const mayEdit = can(me, part.needs) || ('or' in part && can(me, part.or));
+    const isOwnerPart = 'isOwnerOnly' in part && part.isOwnerOnly;
+    return mayEdit && (!isOwnerPart || isOwner(me));
+  });

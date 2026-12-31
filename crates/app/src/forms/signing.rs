@@ -15,12 +15,14 @@ use openmind_core::id::{ClientForm, FormAnswer, Id, Person, Studio};
 use openmind_core::keys::Purpose;
 use openmind_core::secret::Secret;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::forms::{AnswerRow, EditionRow, SignedHow, SignedRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::form;
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::booking::{sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::{Form, LONGEST_NAME, too_many};
@@ -78,12 +80,18 @@ impl Query for ListMyForms {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MyForms, Stop> {
@@ -213,6 +221,8 @@ impl Command for SignForm {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             person_id: None,
@@ -225,6 +235,10 @@ impl Command for SignForm {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FormSigned, Stop> {
@@ -296,6 +310,8 @@ impl Query for GetMyForm {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             form_answer_id: Id::example(1),
@@ -304,6 +320,11 @@ impl Query for GetMyForm {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.forms().signed(&self.form_answer_id)?;
+        about::of_owner(row.map(|row| row.answer.person), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FilledForm, Stop> {
@@ -355,6 +376,8 @@ impl Query for ListClientForms {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -364,6 +387,10 @@ impl Query for ListClientForms {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_visitor(Some(&self.person_id), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ClientForms, Stop> {
@@ -396,6 +423,8 @@ impl Query for GetClientForm {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -405,6 +434,12 @@ impl Query for GetClientForm {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.forms().signed(&self.form_answer_id)?;
+        let client = row.map(|row| row.answer.person);
+        about::of_visitor(client.as_ref(), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FilledForm, Stop> {

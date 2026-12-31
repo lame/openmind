@@ -44,6 +44,12 @@ impl Locale {
     }
 }
 
+impl Default for Locale {
+    fn default() -> Self {
+        Self("en".to_owned())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

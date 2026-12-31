@@ -67,7 +67,7 @@ export interface Api {
 }
 
 /** Calls the instance this page came from. */
-export function connect(send: typeof fetch): Api {
+export function connect(send: typeof fetch, onMoved?: (address: string) => void): Api {
   async function call<T>(path: string, request: RequestInit): Promise<Outcome<T>> {
     let response: Response;
     let body: unknown;
@@ -82,7 +82,14 @@ export function connect(send: typeof fetch): Api {
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the server's answers are made from the same list of types
       return { type: 'ok', value: body as T };
     }
-    return isProblem(body) ? { type: 'problem', problem: body } : { type: 'offline' };
+    if (!isProblem(body)) {
+      return { type: 'offline' };
+    }
+    const address = body.code === 'moved' ? body.params?.['address'] : undefined;
+    if (typeof address === 'string') {
+      onMoved?.(address);
+    }
+    return { type: 'problem', problem: body };
   }
   return {
     read: (path, ...[input]) =>
@@ -121,8 +128,14 @@ function isProblem(body: unknown): body is Problem {
   return typeof body === 'object' && body !== null && 'code' in body && 'reference' in body;
 }
 
-/** Whether the same may work in a moment. */
+/** Whether the studio stands still, so a thing that tries again fast should wait for a person. */
+export const isMoving = (outcome: Outcome<unknown>): boolean =>
+  outcome.type === 'problem' && outcome.problem.code === 'moving';
+
+/** Whether the same may work in a moment, so what is on the screen may stay. */
 export const isPassing = (outcome: Outcome<unknown>): boolean =>
   outcome.type === 'offline' ||
   (outcome.type === 'problem' &&
-    ['service_unavailable', 'unavailable', 'too_many_requests'].includes(outcome.problem.code));
+    ['service_unavailable', 'unavailable', 'too_many_requests', 'moving'].includes(
+      outcome.problem.code,
+    ));

@@ -23,6 +23,7 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod about;
 mod accounts;
 mod agents;
 mod arrivals;
@@ -63,6 +64,8 @@ mod links;
 mod live;
 mod marketing;
 mod media;
+mod moving;
+mod moving_across;
 mod notes;
 mod office;
 mod on_site;
@@ -463,11 +466,13 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("count_auto_email", ProblemCode::NotFound),
     ("change_auto_email", ProblemCode::NotFound),
     ("turn_auto_email", ProblemCode::NotFound),
+    ("test_auto_email", ProblemCode::NotFound),
     ("count_audience", ProblemCode::NotFound),
     ("create_campaign", ProblemCode::NotFound),
     ("change_campaign", ProblemCode::NotFound),
     ("schedule_campaign", ProblemCode::NotFound),
     ("cancel_campaign", ProblemCode::NotFound),
+    ("test_campaign", ProblemCode::NotFound),
     ("change_metric", ProblemCode::NotFound),
     ("get_flag_test_results", ProblemCode::NotFound),
     ("create_flag_test", ProblemCode::WrongFields),
@@ -790,6 +795,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cut_over", ProblemCode::NotFound),
     ("connect_old_system", ProblemCode::ServiceUnavailable),
     ("disconnect_old_system", ProblemCode::NotFound),
+    ("hear_old_system", ProblemCode::NotFound),
+    ("make_answer_key", ProblemCode::NotFound),
+    ("end_answer_key", ProblemCode::NotFound),
     ("change_flag", ProblemCode::NotFound),
     ("set_flag_state", ProblemCode::NotFound),
     ("set_flag", ProblemCode::NotFound),
@@ -801,6 +809,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_flag_trigger", ProblemCode::NotFound),
     ("remove_flag_trigger", ProblemCode::NotFound),
     ("connect_with_key", ProblemCode::ServiceUnavailable),
+    ("make_move_ticket", ProblemCode::NeedsStrongSignIn),
+    ("get_move", ProblemCode::NotFound),
+    ("end_move", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);

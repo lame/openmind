@@ -10,14 +10,16 @@ import { canFor, type Me, useMe } from '../../parts/me.ts';
 import { OpenStudio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Words } from '../../ui/media.tsx';
+import { Thumb, Words } from '../../ui/media.tsx';
 import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
 import { AutoEmails } from './auto-emails.tsx';
 import { type Email, EmailFields, missingIn, readEmail } from './email-fields.tsx';
+import { PictureLacks, usePictureLacks, useShownPictures } from './email-pictures.tsx';
 import { useMoment } from './facts.ts';
 import { GroupSaid, oddCounts } from './group-fields.tsx';
 import { readWhen, WhenFields } from './post-fields.tsx';
 import { type RowForm, Rows } from './rows.tsx';
+import { TestEmail } from './test-email.tsx';
 
 type Studio = Schemas['StudioInfo'];
 
@@ -108,17 +110,18 @@ function reached(people: Email['people'], texts: Messages['emailsPage']): string
   return said.filter(([count]) => count > 0).map(([count, say]) => say(count));
 }
 
-type Step = 'look' | 'send' | 'move' | 'change' | 'stop';
+type Step = 'look' | 'test' | 'send' | 'move' | 'change' | 'stop';
 
 /** The server has the same list, and the last word. */
 const STEPS: Readonly<Record<Email['state'], readonly Step[]>> = {
-  draft: ['look', 'send', 'change', 'stop'],
-  scheduled: ['look', 'move', 'change', 'stop'],
+  draft: ['look', 'test', 'send', 'change', 'stop'],
+  scheduled: ['look', 'test', 'move', 'change', 'stop'],
   sending: ['look', 'stop'],
   sent: ['look'],
   cancelled: ['look'],
 };
 const SENDS: readonly Step[] = ['send', 'move'];
+const NEEDS_MAIL: readonly Step[] = [...SENDS, 'test'];
 
 /** An email to every client takes someone who works for the whole company. */
 function mayDo(me: Me | null | undefined, step: Step, { audience, studio_id }: Email): boolean {
@@ -136,7 +139,7 @@ function useForms(): (
   const labels = { ...messages.emailsPage, change: messages.marketingPage.change };
   return (email, studio, canSend) =>
     STEPS[email.state]
-      .filter((step) => mayDo(me, step, email) && (canSend || !SENDS.includes(step)))
+      .filter((step) => mayDo(me, step, email) && (canSend || !NEEDS_MAIL.includes(step)))
       .map((step) => {
         const Form = FORMS[step];
         return {
@@ -158,11 +161,25 @@ interface Doing {
 
 const FORMS: Readonly<Record<Step, (doing: Doing) => ReactNode>> = {
   look: LookAtIt,
+  test: TestIt,
   send: SendIt,
   move: SendIt,
   change: ChangeIt,
   stop: StopIt,
 };
+
+function TestIt({ email, close, cancel }: Doing) {
+  return (
+    <TestEmail
+      path="/api/v1/marketing/campaigns/test"
+      input={(language) => ({ campaign_id: email.campaign_id, language })}
+      languages={Object.keys(email.letters)}
+      pictures={email.pictures}
+      close={close}
+      cancel={cancel}
+    />
+  );
+}
 
 /** Each client reads their own, so every language of the company is asked for. */
 const useLanguages = (letters: Email['letters']): readonly string[] => [
@@ -189,6 +206,7 @@ function LookAtIt({ email, close }: Doing) {
 
 function LettersOf({ email }: { email: Email }) {
   const texts = useMessages().emailsPage;
+  const [first, ...rest] = useShownPictures(email.pictures);
   return (
     <>
       {Object.entries(email.letters).map(([language, { subject, text }]) => (
@@ -196,7 +214,11 @@ function LettersOf({ email }: { email: Email }) {
           <p>
             <strong>{subject}</strong>
           </p>
+          {first !== undefined && <Thumb medium={first} />}
           <Words>{text}</Words>
+          {rest.map((medium) => (
+            <Thumb key={medium.media_id} medium={medium} />
+          ))}
         </div>
       ))}
       <Note>{texts.ends}</Note>
@@ -230,6 +252,15 @@ function SendIt({ email, zone, close, cancel }: Doing) {
   const [usual] = useState(() =>
     onClock(zone, email.send_at ?? new Date(now().getTime() + 24 * 60 * 60 * 1000)),
   );
+  const pictureLacks = usePictureLacks(email.pictures);
+  if (pictureLacks.length > 0) {
+    return (
+      <>
+        <PictureLacks lacks={pictureLacks} />
+        <Row>{cancel}</Row>
+      </>
+    );
+  }
   return (
     <ActForm
       path="/api/v1/marketing/campaigns/schedule"

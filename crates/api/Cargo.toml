@@ -22,6 +22,7 @@ openmind-made-up.workspace = true
 openmind-platform.workspace = true
 openmind-ports.workspace = true
 openmind-store.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 worker.workspace = true
 

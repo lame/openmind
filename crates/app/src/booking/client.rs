@@ -6,12 +6,14 @@ use openmind_core::access::{ApiScope, Need};
 use openmind_core::booking::{AskedBy, BookingAsk, IfFull, PayWish};
 use openmind_core::id::{Id, Pass};
 use openmind_core::pass::Wish;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 
 use super::paying::check_not_too_many;
 use super::{Guest, Place, book, current};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::family::on_behalf_of;
 use crate::fees::agree;
 
@@ -39,6 +41,8 @@ impl Command for BookSession {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             session_id: Id::example(1),
@@ -52,6 +56,10 @@ impl Command for BookSession {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {

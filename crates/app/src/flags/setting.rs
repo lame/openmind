@@ -3,16 +3,18 @@
 use openmind_contract::flags::{FlagHistory, GetFlagHistory, SetFlag};
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::flag::{Environment, FlagStep, Setting, apply, check_setting};
 use openmind_core::id::{Id, Person};
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flags::{FlagRow, NewSetting, SettingRow};
 
 use super::plans::check_alone;
 use super::watching::end_changed;
-use super::{FIRST, approves, known, makes, setting_of, tell, wrong};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use super::{FIRST, known, makes, setting_of, tell, wrong};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
 
 pub const MOST_STEPS: usize = 50;
@@ -21,6 +23,15 @@ const PAGE: u32 = 50;
 /// Turning something off must be quick, so it takes no more than making it.
 fn only_turns_off(steps: &[FlagStep]) -> bool {
     steps.iter().all(|step| *step == FlagStep::TurnOff)
+}
+
+/// What setting it takes.
+fn permission(environment: Environment, steps: &[FlagStep]) -> Permission {
+    if environment == Environment::Live && !only_turns_off(steps) {
+        Permission::MarketingApprove
+    } else {
+        Permission::MarketingEdit
+    }
 }
 
 /// The setting after these steps, checked against the flag and what it points to.
@@ -85,6 +96,8 @@ impl Command for SetFlag {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             key: "new-heading".to_owned(),
@@ -97,11 +110,7 @@ impl Command for SetFlag {
     }
 
     fn needs(&self) -> Need {
-        if self.environment == Environment::Live && !only_turns_off(&self.steps) {
-            approves()
-        } else {
-            makes()
-        }
+        Need::CanSomewhere(permission(self.environment, &self.steps))
     }
 
     fn risk(&self) -> Risk {
@@ -109,6 +118,14 @@ impl Command for SetFlag {
             Environment::Live => Self::RISK,
             Environment::Test => Risk::Change,
         }
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        if repos.flags().flag(&self.key)?.is_none() {
+            return Ok(About::default());
+        }
+        let permission = permission(self.environment, &self.steps);
+        Ok(about::takes(vec![permission], self.risk()))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

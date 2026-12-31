@@ -99,6 +99,8 @@ pub struct Company {
     pub origin: Origin,
     pub failed_to_release: bool,
     pub holding: Holding,
+    /// The old side of a move is stopping or stopped, so it is not upgraded now.
+    pub is_stopping: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -255,7 +257,7 @@ fn may_upgrade(company: &Company, rollout: &Rollout) -> bool {
     if release >= &rollout.release || release < &rollout.upgrades_from {
         return false;
     }
-    if company.failed_to_release || company.holding != Holding::None {
+    if company.failed_to_release || company.holding != Holding::None || company.is_stopping {
         return false;
     }
     let standing = Standing {
@@ -263,6 +265,8 @@ fn may_upgrade(company: &Company, rollout: &Rollout) -> bool {
         door: company.door,
         release: company.release.clone(),
         is_busy: company.is_busy,
+        moved_at: None,
+        moving: None,
     };
     let candidate = Candidate {
         channel: Channel::Offered,
@@ -271,7 +275,13 @@ fn may_upgrade(company: &Company, rollout: &Rollout) -> bool {
     let kind = Kind::Upgrade {
         to: rollout.release.clone(),
     };
-    may_begin(&kind, &standing, Some(&candidate)).is_ok()
+    may_begin(
+        &kind,
+        &standing,
+        Some(&candidate),
+        crate::run::MovingSureness::Normal,
+    )
+    .is_ok()
 }
 
 fn choose_upgrades(rollout: &Rollout, companies: &[Company], ring: u8) -> Vec<String> {
@@ -403,6 +413,7 @@ mod tests {
             origin: Origin::Upgraded,
             failed_to_release: false,
             holding: Holding::None,
+            is_stopping: false,
         }
     }
 

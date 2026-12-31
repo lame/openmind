@@ -2,6 +2,8 @@ use std::rc::Rc;
 
 use futures_executor::block_on;
 use openmind_core::import::fetch::Told;
+use openmind_core::import::notice::{Notice, NoticeKind};
+use openmind_core::signed::sign_text_in_base64;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
 
@@ -198,6 +200,54 @@ fn only_classes_with_someone_in_them_are_asked_about() {
 }
 
 #[test]
+fn a_quick_question_names_the_classes_that_were_asked_for() {
+    let body = r#"{"PaginationResponse":{"TotalResults":2},"Classes":[
+        {"Id":7,"StartDateTime":"2027-01-06T18:00:00","ClassDescription":{"Name":"Flow"}},
+        {"Id":"8","StartDateTime":"2027-01-13T18:00:00","ClassDescription":{"Name":"Flow"}}]}"#;
+    let (http, mindbody) = scene([answer(200, body)]);
+    let (key, access) = (Secret::new("k".to_owned()), Secret::new("t".to_owned()));
+    let door = OldDoor {
+        app_key: &key,
+        site: "-99",
+        access: &access,
+    };
+    let want = Want::Classes {
+        ids: vec!["7".to_owned(), "8".to_owned()],
+        days: DAYS,
+        from: 0,
+    };
+    let page = block_on(mindbody.ask(door, &want, TODAY)).unwrap();
+    assert_eq!(
+        page.booked
+            .iter()
+            .map(|class| class.id.as_str())
+            .collect::<Vec<_>>(),
+        ["7", "8"]
+    );
+    assert_eq!(page.rows.len(), 2);
+    let (request, _) = http.sent().remove(0);
+    let address = "https://api.mindbodyonline.com/public/v6/class/classes\
+        ?request.classIds=7&request.classIds=8\
+        &request.startDateTime=2026-12-29T00%3A00%3A00\
+        &request.endDateTime=2027-01-12T23%3A59%3A59\
+        &request.limit=50&request.offset=0";
+    assert_eq!(request.url.as_str(), address);
+}
+
+#[test]
+fn a_class_in_the_answer_that_was_not_asked_for_is_not_understood() {
+    let body = r#"{"PaginationResponse":{"TotalResults":1},"Classes":[
+        {"Id":9,"StartDateTime":"2027-01-06T18:00:00","ClassDescription":{"Name":"Flow"}}]}"#;
+    let want = Want::Classes {
+        ids: vec!["7".to_owned()],
+        days: DAYS,
+        from: 0,
+    };
+    let fault = hear(&want, body).unwrap_err();
+    assert_eq!(fault.kind, FaultKind::ChangedFormat);
+}
+
+#[test]
 fn a_private_session_gets_its_names() {
     let appointments = r#"{"PaginationResponse":{"TotalResults":3},"Appointments":[
         {"Id":9,"ClientId":"100","Status":"Booked","StartDateTime":"2027-01-06T10:00:00",
@@ -290,4 +340,196 @@ fn a_wrong_password_is_sent_once() {
         let fault = block_on(mindbody.sign_in(&account)).unwrap_err();
         assert_eq!((fault.kind, http.sent().len()), (kind, 1));
     }
+}
+
+const NEWS_KEY: &str = "the body signing key";
+
+fn signed_news(body: &str) -> (Secret, String) {
+    let key = Secret::new(NEWS_KEY.to_owned());
+    let given = sign_text_in_base64(&key, body.as_bytes()).unwrap();
+    (key, format!("sha256={given}"))
+}
+
+fn hear_news(body: &str) -> Result<OldNews, NotGenuine> {
+    let (key, signature) = signed_news(body);
+    super::news::read_news(&key, &signature, body.as_bytes())
+}
+
+fn notice_of(body: &str) -> Notice {
+    match hear_news(body).unwrap() {
+        OldNews::Notice(told) => told.notice,
+        other @ (OldNews::Other | OldNews::Unknown { .. }) => panic!("{other:?}"),
+    }
+}
+
+const CREATED: &str = r#"{"messageId":"m1","eventId":"classRosterBooking.created",
+        "eventSchemaVersion":1,"eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+        "eventData":{"siteId":-99,"classId":7,"classRosterBookingId":55,"clientId":"100",
+        "clientUniqueId":9001,"clientFirstName":"Eve","clientEmail":"eve@example.com",
+        "maxCapacity":12,"totalBooked":5}}"#;
+
+#[test]
+fn a_created_notice_is_a_booking() {
+    let news = hear_news(CREATED).unwrap();
+    let OldNews::Notice(told) = news else {
+        panic!("{news:?}");
+    };
+    assert_eq!((&*told.message, &*told.site), ("m1", "-99"));
+    let notice = told.notice;
+    assert_eq!(notice.kind, NoticeKind::Booked);
+    assert_eq!(
+        (
+            notice.class.as_deref(),
+            notice.person.as_deref(),
+            notice.booking.as_deref()
+        ),
+        (Some("7"), Some("100"), Some("55"))
+    );
+    assert_eq!(notice.at.to_string(), "2018-04-18T10:02:55Z");
+    assert_eq!(
+        (notice.late, notice.places, notice.taken),
+        (None, Some(12), Some(5))
+    );
+}
+
+#[test]
+fn a_cancelled_notice_and_the_two_statuses_are_cancels() {
+    let cancelled = r#"{"messageId":"m2","eventId":"classRosterBooking.cancelled",
+            "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+            "eventData":{"siteId":-99,"classId":7,"classRosterBookingId":55,"clientId":"100","clientUniqueId":9001}}"#;
+    let notice = notice_of(cancelled);
+    assert_eq!(
+        (notice.kind, notice.late, notice.booking.as_deref()),
+        (NoticeKind::Cancelled, None, Some("55"))
+    );
+    for (status, late) in [("LateCancelled", true), ("EarlyCancelled", false)] {
+        let body = format!(
+            r#"{{"messageId":"m3","eventId":"classRosterBookingStatus.updated",
+                "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+                "eventData":{{"signedInStatus":"{status}","siteId":-99,"classId":7,
+                "classRosterBookingId":55,"clientId":"100","clientUniqueId":9001}}}}"#
+        );
+        let notice = notice_of(&body);
+        assert_eq!(
+            (notice.kind, notice.late),
+            (NoticeKind::Cancelled, Some(late)),
+            "{status}"
+        );
+    }
+}
+
+#[test]
+fn other_statuses_and_other_events_say_nothing_we_want() {
+    for body in [
+        r#"{"messageId":"m1","eventId":"classRosterBookingStatus.updated",
+                "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+                "eventData":{"signedInStatus":"SignedIn","siteId":-99,"classId":7,"clientId":"100"}}"#,
+        r#"{"messageId":"m1","eventId":"classRosterBooking.updated",
+                "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+                "eventData":{"siteId":-99,"classId":7,"clientId":"100"}}"#,
+        "not json",
+        r#"{"messageId":"m1"}"#,
+    ] {
+        assert_eq!(hear_news(body).unwrap(), OldNews::Other, "{body}");
+    }
+}
+
+#[test]
+fn a_wrong_signature_or_a_changed_body_is_not_genuine() {
+    let (key, signature) = signed_news(CREATED);
+    assert_eq!(
+        super::news::read_news(&key, "sha256=AAAA", CREATED.as_bytes()),
+        Err(NotGenuine)
+    );
+    assert_eq!(
+        super::news::read_news(&key, &signature, b"a changed body"),
+        Err(NotGenuine)
+    );
+    let without = signature.trim_start_matches("sha256=");
+    assert_eq!(
+        super::news::read_news(&key, without, CREATED.as_bytes()),
+        Err(NotGenuine)
+    );
+    let empty = Secret::new(String::new());
+    assert_eq!(
+        super::news::read_news(&empty, &signature, CREATED.as_bytes()),
+        Err(NotGenuine)
+    );
+}
+
+#[test]
+fn what_is_needed_must_be_there_in_a_known_kind() {
+    let missing_site = r#"{"messageId":"m1","eventId":"classRosterBooking.created",
+            "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z","eventData":{"classId":7,"clientId":"100"}}"#;
+    let empty_message = r#"{"messageId":"","eventId":"classRosterBooking.created",
+            "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+            "eventData":{"siteId":-99,"classId":7,"clientId":"100"}}"#;
+    let long_message = format!(
+        r#"{{"messageId":"{}","eventId":"classRosterBooking.created",
+            "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+            "eventData":{{"siteId":-99,"classId":7,"clientId":"100"}}}}"#,
+        "x".repeat(101)
+    );
+    for body in [missing_site, empty_message, &long_message] {
+        assert_eq!(hear_news(body).unwrap(), OldNews::Other, "{body}");
+    }
+    let no_zone = r#"{"messageId":"m1","eventId":"classRosterBooking.created",
+            "eventInstanceOriginationDateTime":"2018-04-18T10:02:55",
+            "eventData":{"siteId":-99,"classId":7,"clientId":"100"}}"#;
+    let no_client = r#"{"messageId":"m1","eventId":"classRosterBooking.created",
+            "eventInstanceOriginationDateTime":"2018-04-18T10:02:55Z",
+            "eventData":{"siteId":-99,"classId":7}}"#;
+    for body in [no_zone, no_client] {
+        assert!(
+            matches!(hear_news(body).unwrap(), OldNews::Unknown { .. }),
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn an_unknown_shape_keeps_field_names_and_no_values() {
+    let body = r#"{"messageId":"m1","eventId":"classRosterBooking.created","eventSchemaVersion":1,
+            "eventInstanceOriginationDateTime":"2018-04-18T10:02:55",
+            "eventData":{"siteId":-99,"classId":7,"clientFirstName":"Eve",
+            "clientEmail":"eve@example.com","clientId":"100","bad-key":"nope"}}"#;
+    let news = hear_news(body).unwrap();
+    let OldNews::Unknown {
+        message,
+        site,
+        fields,
+    } = &news
+    else {
+        panic!("{news:?}");
+    };
+    assert_eq!((&**message, &**site), ("m1", "-99"));
+    assert_eq!(
+        fields,
+        &[
+            "eventData",
+            "eventData.classId",
+            "eventData.clientEmail",
+            "eventData.clientFirstName",
+            "eventData.clientId",
+            "eventData.siteId",
+            "eventId",
+            "eventInstanceOriginationDateTime",
+            "eventSchemaVersion",
+            "messageId",
+        ]
+    );
+    let shown = format!("{news:?}");
+    assert!(!shown.contains("Eve") && !shown.contains("eve@example.com"));
+    assert!(!shown.contains("100") && !shown.contains("bad-key"));
+}
+
+#[test]
+fn debug_of_a_notice_prints_no_client_id() {
+    let news = hear_news(CREATED).unwrap();
+    let shown = format!("{news:?}");
+    assert!(shown.contains("Booked"));
+    assert!(!shown.contains("100") && !shown.contains("Eve"));
+    assert!(!shown.contains("eve@example.com"));
+    let (_, mindbody) = scene(Vec::<Reply>::new());
+    assert_eq!(mindbody.signature_header(), "X-Mindbody-Signature");
 }

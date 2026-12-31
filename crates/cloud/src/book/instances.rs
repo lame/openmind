@@ -45,6 +45,14 @@ pub(crate) fn hosted_instance(
     }
 }
 
+struct InstanceWriting<'a> {
+    ids: &'a dyn IdSource,
+    new: &'a NewInstance,
+    kind: Kind,
+    asked_by: &'a str,
+    now: Timestamp,
+}
+
 fn has_row(tx: &impl Sql, sql: &'static str, value: &str) -> Result<bool, DbFault> {
     let found = tx.rows(sql, &[text(value)], |row| row.int("n"))?;
     Ok(first(found).is_some())
@@ -99,12 +107,45 @@ impl<D: Database> Book<D> {
         asked_by: &str,
         now: Timestamp,
     ) -> Result<String, BookFault> {
+        self.make_instance_of(InstanceWriting {
+            ids,
+            new,
+            kind: Kind::Create,
+            asked_by,
+            now,
+        })
+    }
+
+    pub fn make_move_in(
+        &self,
+        ids: &dyn IdSource,
+        new: &NewInstance,
+        asked_by: &str,
+        now: Timestamp,
+    ) -> Result<String, BookFault> {
+        self.make_instance_of(InstanceWriting {
+            ids,
+            new,
+            kind: Kind::MoveIn,
+            asked_by,
+            now,
+        })
+    }
+
+    fn make_instance_of(&self, write: InstanceWriting<'_>) -> Result<String, BookFault> {
+        let InstanceWriting {
+            ids,
+            new,
+            kind,
+            asked_by,
+            now,
+        } = write;
         self.database().transact(|tx| {
             check_new(tx, new)?;
             let number = next_number(tx)?;
             let instance_id = ids.next("ins");
             let operation_id = ids.next("opr");
-            let operation = Operation::begin(Kind::Create, now);
+            let operation = Operation::begin(kind, now);
             tx.run(
                 "INSERT INTO instances
                  (instance_id, account_id, number, name, release, ring, door, state, created_at)
@@ -162,7 +203,7 @@ impl<D: Database> Book<D> {
         self.database().look(|tx| {
             let mut found = tx.rows(
                 "SELECT instance_id, account_id, number, name, release, ring, door, state,
-                        created_at
+                        created_at, moved_at, moved_to
                  FROM instances ORDER BY number",
                 &[],
                 read_instance,
@@ -179,7 +220,7 @@ impl<D: Database> Book<D> {
         self.database().look(|tx| {
             let found = tx.rows(
                 "SELECT instance_id, account_id, number, name, release, ring, door, state,
-                        created_at
+                        created_at, moved_at, moved_to
                  FROM instances WHERE instance_id = ?",
                 &[text(id)],
                 read_instance,
@@ -248,7 +289,7 @@ impl<D: Database> Book<D> {
 fn address_when_not_running(tx: &impl Sql, instance_id: &str) -> Result<Address, BookFault> {
     let busy = tx.rows(
         "SELECT 1 AS n FROM operations
-         WHERE instance_id = ? AND state = 'running' LIMIT 1",
+         WHERE instance_id = ? AND state IN ('running','waiting') LIMIT 1",
         &[text(instance_id)],
         |row| row.int("n"),
     )?;
@@ -263,7 +304,7 @@ fn has_unfinished_delete(tx: &impl Sql, instance_id: &str) -> Result<bool, DbFau
     let found = tx.rows(
         "SELECT 1 AS n FROM operations
          WHERE instance_id = ? AND kind = 'delete'
-           AND state IN ('running','needs_person') LIMIT 1",
+           AND state IN ('running','needs_person','waiting') LIMIT 1",
         &[text(instance_id)],
         |row| row.int("n"),
     )?;
@@ -275,6 +316,9 @@ fn may_set_door(standing: &super::operations::Standing, door: Door) -> Result<()
         InstanceState::Deleted => Err(Refusal::Deleted),
         InstanceState::Making => Err(Refusal::StillMaking),
         InstanceState::Running => {
+            if standing.has_moved_away() {
+                return Err(Refusal::Moving);
+            }
             if standing.release.is_none() {
                 return Err(Refusal::NothingThere);
             }
@@ -303,6 +347,8 @@ fn read_instance(row: &dyn Row) -> Result<InstanceRow, DbFault> {
         door: door(row, "door")?,
         state: instance_state(row, "state")?,
         created_at: time(row, "created_at")?,
+        moved_at: crate::book::rows::maybe_time(row, "moved_at")?,
+        moved_to: row.maybe_text("moved_to")?,
         operation: None,
     })
 }

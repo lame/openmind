@@ -11,13 +11,14 @@ use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Channel, Id};
 use openmind_core::posting::PostState;
 use openmind_core::social::Network;
+use openmind_ports::decide::About;
 use openmind_ports::repos::marketing::{ChannelRow, Kept};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{channel, kept, makes, may, scope, zone};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use super::{about_channel, channel, kept, makes, may, scope, zone};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_NAME};
 
 /// Of one channel in a week: eight a day.
@@ -188,6 +189,8 @@ impl Command for ChangeChannel {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             channel_id: Id::example(1),
@@ -199,6 +202,10 @@ impl Command for ChangeChannel {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_channel(&self.channel_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -236,6 +243,8 @@ impl Command for SetPostingTimes {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         let time = |weekday, time: &str| PostingTime {
             weekday,
@@ -253,6 +262,10 @@ impl Command for SetPostingTimes {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_channel(&self.channel_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -284,6 +297,8 @@ impl Command for ArchiveChannel {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             channel_id: Id::example(1),
@@ -292,6 +307,10 @@ impl Command for ArchiveChannel {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_channel(&self.channel_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

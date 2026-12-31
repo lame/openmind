@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use jiff::civil::Date;
 use openmind_core::import::columns::Field;
 use openmind_core::import::fetch::{BookedClass, Told, Want};
+use openmind_core::import::notice::Notice;
 use openmind_core::import::{ImportPart, ImportSource};
 use openmind_core::secret::Secret;
 
@@ -52,6 +53,34 @@ pub struct Page {
     pub booked: Vec<BookedClass>,
 }
 
+/// What the old system told by itself, once its signature was right.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OldNews {
+    /// Nothing that we want to know.
+    Other,
+    Notice(ToldNotice),
+    /// Of a kind that we want to know, in a shape that we do not. Only the names of its fields,
+    /// never a value.
+    Unknown {
+        message: String,
+        site: String,
+        fields: Vec<String>,
+    },
+}
+
+/// One notice that we want to know, with the numbers of where it came from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToldNotice {
+    /// Its own number, so one that comes twice counts once.
+    pub message: String,
+    pub site: String,
+    pub notice: Notice,
+}
+
+/// The signature was not right, so nothing in the body was read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotGenuine;
+
 #[async_trait(?Send)]
 pub trait OldSystem {
     /// What it can say of each thing. What is not here, it does not say, so what a file said counts.
@@ -59,6 +88,10 @@ pub trait OldSystem {
     /// Opens the door for some time.
     async fn sign_in(&self, account: &OldAccount) -> Result<Secret, ServiceFault>;
     async fn ask(&self, door: OldDoor<'_>, want: &Want, today: Date) -> Result<Page, ServiceFault>;
+    /// The header that it signs with.
+    fn signature_header(&self) -> &'static str;
+    /// Checks the signature over the body as it came before anything in it is read.
+    fn read_news(&self, key: &Secret, signature: &str, body: &[u8]) -> Result<OldNews, NotGenuine>;
 }
 
 pub trait OldSystems {

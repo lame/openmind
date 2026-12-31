@@ -95,6 +95,7 @@ describe('restore', () => {
     ['different', 'not everything came back'],
     ['no_fresh_backup', 'in no backup yet'],
     ['something_new', 'The instance refused: something_new'],
+    ['other_side_answers', 'The other side of the move answered'],
   ])('says why it was refused: %s', async (why, text) => {
     const fake = instance();
     fake.setHttp(`${RESTORE}&without_backup=no`, json({ outcome: 'refused', why }));
@@ -114,6 +115,42 @@ describe('restore', () => {
     expect(await run(['restore', '--backup', OLD, '--yes'], fake)).toBe(1);
     expect(said(fake)).toContain(text);
     expect(posts(fake)).toEqual([]);
+  });
+
+  it('asks for the words before restoring a side whose other side is gone', async () => {
+    const fake = instance();
+    const gone = `${RESTORE}&without_backup=no&other_side=gone`;
+    fake.setHttp(gone, json(DONE));
+    fake.type('the other side is gone');
+    expect(await run(['restore', '--backup', OLD, '--yes', '--other-side-is-gone'], fake)).toBe(0);
+    expect(said(fake)).toContain('type these words: the other side is gone');
+    expect(posts(fake)).toEqual([`${DOOR}/backup`, gone]);
+    expect(said(fake)).toContain('The backup is in place.');
+  });
+
+  it('changes nothing when the words do not match', async () => {
+    const fake = instance();
+    fake.type('yes');
+    expect(await run(['restore', '--backup', OLD, '--yes', '--other-side-is-gone'], fake)).toBe(1);
+    expect(said(fake)).toContain('The words did not match. Nothing was changed.');
+    expect(posts(fake)).toEqual([]);
+    const silent = instance();
+    expect(await run(['restore', '--backup', OLD, '--yes', '--other-side-is-gone'], silent)).toBe(
+      1,
+    );
+    expect(said(silent)).toContain('The words did not match');
+    expect(posts(silent)).toEqual([]);
+  });
+
+  it('says when the other side answers, after the words were typed', async () => {
+    const fake = instance();
+    const gone = `${RESTORE}&without_backup=no&other_side=gone`;
+    fake.setHttp(gone, json({ outcome: 'refused', why: 'other_side_answers' }));
+    fake.type('the other side is gone');
+    expect(await run(['restore', '--backup', OLD, '--yes', '--other-side-is-gone'], fake)).toBe(1);
+    expect(said(fake)).toContain('The other side of the move answered');
+    expect(said(fake)).toContain('Nothing was changed.');
+    expect(posts(fake)).toEqual([`${DOOR}/backup`, gone]);
   });
 
   it('never says that nothing changed when it does not know', async () => {

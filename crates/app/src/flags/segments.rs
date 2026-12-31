@@ -6,19 +6,21 @@ use openmind_contract::flags::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::flag::{
     By, Clause, Environment, PERSON, Segment, SegmentRule, Test, VISITOR, check_segment,
 };
 use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::flags::{SegmentRow, SettingRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{approves, kept, known, makes, wrong};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
 use crate::run::require;
 
@@ -45,15 +47,29 @@ fn family(segment: &str, all: &[SegmentRow]) -> Vec<String> {
     family
 }
 
-/// Whoever changes a group that visitors are already treated by changes what they see.
-fn may_change(segment: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+/// Whether a live flag asks for the segment, directly or over others.
+fn is_live(segment: &str, repos: &dyn Repos) -> Result<bool, Stop> {
     let family = family(segment, &repos.flags().segments()?);
     let live = repos.flags().settings(Some(Environment::Live))?;
     let asks = |row: &SettingRow| row.setting.asks().iter().any(|one| family.contains(one));
-    if live.iter().any(asks) {
+    Ok(live.iter().any(asks))
+}
+
+/// Whoever changes a group that visitors are already treated by changes what they see.
+fn may_change(segment: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    if is_live(segment, repos)? {
         return require(ask.actor, &approves());
     }
     Ok(())
+}
+
+/// What changing the segment takes.
+fn about_segment(segment: &str, repos: &dyn Repos, risk: Risk) -> Result<About, Stop> {
+    let mut permissions = vec![Permission::MarketingEdit];
+    if is_live(segment, repos)? {
+        permissions.push(Permission::MarketingApprove);
+    }
+    Ok(about::takes(permissions, risk))
 }
 
 fn note(segment: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -136,6 +152,8 @@ impl Command for SaveFlagSegment {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         let clause = Clause {
             kind: VISITOR.to_owned(),
@@ -159,6 +177,18 @@ impl Command for SaveFlagSegment {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let others = known::others(Environment::Live, repos)?;
+        // Read as `run` reads it, so that both speak of the same segment.
+        let key = self.key.trim();
+        let is_there = others.segments.contains_key(key);
+        match (is_there, self.version) {
+            (false, 0) => Ok(about::takes(vec![Permission::MarketingEdit], self.risk())),
+            (false, _) => Ok(About::default()),
+            (true, _) => about_segment(key, repos, self.risk()),
+        }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -250,6 +280,8 @@ impl Command for ListInSegment {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             segment: "from-the-us".to_owned(),
@@ -262,6 +294,14 @@ impl Command for ListInSegment {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let rows = repos.flags().segments()?;
+        if !rows.iter().any(|row| row.key == self.segment) {
+            return Ok(About::default());
+        }
+        about_segment(&self.segment, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

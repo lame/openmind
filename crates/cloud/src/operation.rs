@@ -23,6 +23,8 @@ pub enum Kind {
     Resume,
     /// Only after a person said so.
     Delete,
+    /// Taking a studio in from another instance, with an operator's ticket.
+    MoveIn,
 }
 
 kind_words! {
@@ -33,6 +35,7 @@ kind_words! {
         Suspend = "suspend",
         Resume = "resume",
         Delete = "delete",
+        MoveIn = "move_in",
     }
 }
 
@@ -111,6 +114,8 @@ pub enum Step {
     GiveAddress,
     /// A root key and a set-up code, if it has none.
     GiveKeys,
+    /// Waits for an operator to bring the ticket of the studio that comes in.
+    WaitForTicket,
     BackUp,
     /// Whether it answers, with the right release and a database that is ready.
     Look,
@@ -122,6 +127,15 @@ pub enum Step {
     TakeAddress,
     RemoveScript,
     RemoveBucket,
+    /// Looks at the new side's rehearsal.
+    Rehearse,
+    /// Puts a newer release there before the rehearsal or the move can go on.
+    PutNewer,
+    LookNewer,
+    /// Waits for an operator to give the word to rehearse or to move over.
+    WaitForWord,
+    /// Follows the move until the new side works.
+    MoveOver,
 }
 
 words! {
@@ -139,6 +153,12 @@ words! {
         TakeAddress = "take_address",
         RemoveScript = "remove_script",
         RemoveBucket = "remove_bucket",
+        WaitForTicket = "wait_for_ticket",
+        Rehearse = "rehearse",
+        PutNewer = "put_newer",
+        LookNewer = "look_newer",
+        WaitForWord = "wait_for_word",
+        MoveOver = "move_over",
     }; read
 }
 
@@ -150,6 +170,8 @@ pub enum State {
     /// It ended, and the instance is as it was before.
     Failed,
     NeedsPerson,
+    /// It waits for an operator's request, without any limit.
+    Waiting,
 }
 
 words! {
@@ -158,6 +180,7 @@ words! {
         Done = "done",
         Failed = "failed",
         NeedsPerson = "needs_person",
+        Waiting = "waiting",
     }; read
 }
 
@@ -176,6 +199,16 @@ pub fn steps(kind: &Kind) -> &'static [Step] {
         Kind::RollBack { .. } => &[Step::PutScript, Step::Look],
         Kind::Suspend => &[Step::CloseDoor],
         Kind::Resume => &[Step::OpenDoor],
+        Kind::MoveIn => &[
+            Step::MakeBucket,
+            Step::PutScript,
+            Step::GiveAddress,
+            Step::WaitForTicket,
+            Step::Look,
+            Step::OpenDoor,
+            Step::WaitForWord,
+            Step::MoveOver,
+        ],
         // It has no address any more before anything is lost.
         Kind::Delete => &[
             Step::CloseDoor,
@@ -188,8 +221,25 @@ pub fn steps(kind: &Kind) -> &'static [Step] {
 
 /// `None` after the last one.
 pub fn next(kind: &Kind, step: Step) -> Option<Step> {
-    if step == Step::PutBack {
-        return Some(Step::LookAgain);
+    match step {
+        Step::PutBack => return Some(Step::LookAgain),
+        Step::PutNewer => return Some(Step::LookNewer),
+        Step::Rehearse | Step::LookNewer => return Some(Step::WaitForWord),
+        Step::MakeBucket
+        | Step::PutScript
+        | Step::GiveAddress
+        | Step::GiveKeys
+        | Step::WaitForTicket
+        | Step::BackUp
+        | Step::Look
+        | Step::LookAgain
+        | Step::CloseDoor
+        | Step::OpenDoor
+        | Step::TakeAddress
+        | Step::RemoveScript
+        | Step::RemoveBucket
+        | Step::WaitForWord
+        | Step::MoveOver => {}
     }
     let mut left = steps(kind).iter().skip_while(|other| **other != step);
     left.next();
@@ -210,6 +260,10 @@ pub struct Operation {
     pub last_fault: Option<String>,
 }
 
+fn is_wait(step: Step) -> bool {
+    matches!(step, Step::WaitForTicket | Step::WaitForWord)
+}
+
 impl Operation {
     pub fn begin(kind: Kind, now: Timestamp) -> Self {
         let first = steps(&kind).first().copied();
@@ -228,7 +282,14 @@ impl Operation {
         self.looks = 0;
         self.faults = 0;
         match step {
-            Some(step) => self.step = step,
+            Some(step) => {
+                self.step = step;
+                self.state = if is_wait(step) {
+                    State::Waiting
+                } else {
+                    State::Running
+                };
+            }
             None => self.state = State::Done,
         }
     }
@@ -256,6 +317,7 @@ mod tests {
             Kind::Suspend,
             Kind::Resume,
             Kind::Delete,
+            Kind::MoveIn,
         ];
         for kind in kinds {
             let mut operation = Operation::begin(kind, NOW);
@@ -284,10 +346,11 @@ mod tests {
             State::Done,
             State::Failed,
             State::NeedsPerson,
+            State::Waiting,
         ] {
             assert_eq!(State::read(state.as_str()), Some(state));
         }
-        assert_eq!(State::read("waiting"), None);
+        assert_eq!(State::read("wait"), None);
     }
 
     #[test]
@@ -306,6 +369,12 @@ mod tests {
             Step::TakeAddress,
             Step::RemoveScript,
             Step::RemoveBucket,
+            Step::WaitForTicket,
+            Step::Rehearse,
+            Step::PutNewer,
+            Step::LookNewer,
+            Step::WaitForWord,
+            Step::MoveOver,
         ] {
             assert_eq!(Step::read(step.as_str()), Some(step));
         }
@@ -326,6 +395,7 @@ mod tests {
             Kind::Suspend,
             Kind::Resume,
             Kind::Delete,
+            Kind::MoveIn,
         ] {
             let stored = matches!(kind, Kind::Upgrade { .. } | Kind::RollBack { .. });
             let read = Kind::read(kind.as_str(), stored.then(|| release.clone()));

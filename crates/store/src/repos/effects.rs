@@ -47,6 +47,16 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         at_most: u8,
         lanes: Lanes,
     ) -> Result<Vec<ClaimedEffect>, DbFault> {
+        let shut = self.0.rows(
+            "SELECT EXISTS (SELECT 1 FROM moves
+               WHERE (side = 'old' AND state IN ('stopping','stopped','moved')) OR side = 'new')
+             AS shut",
+            &[],
+            |row| Ok(row.int("shut")? == 1),
+        )?;
+        if first(shut).unwrap_or_default() {
+            return Ok(Vec::new());
+        }
         // Ids sort by time, so the smallest id of a lane is its oldest effect. In a lane one goes
         // before the other and never both: what runs, then what was tried, then what is due, and the
         // oldest first.
@@ -158,5 +168,14 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
             |row| maybe_time(row, "due"),
         )?;
         Ok(first(found).flatten())
+    }
+
+    fn how_many_run(&self, now: Timestamp) -> Result<u64, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(*) AS n FROM effects WHERE state = 'running' AND lease_until > ?",
+            &[at(now)],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(found).unwrap_or_default())
     }
 }

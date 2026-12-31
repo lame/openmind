@@ -28,12 +28,14 @@ use openmind_core::order::{
 use openmind_core::pass::{PassSource, first_days};
 use openmind_core::split::Bps;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::books::{MerchantRow, Source};
 use openmind_ports::repos::orders::{OrderLineRow, OrderRow, PaymentRow, SoldLine, SoldThrough};
 use openmind_ports::repos::passes::NewPass;
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, RuledBy, Stop};
 use crate::booking::paying;
 use crate::books::{Happened, sums, write};
 use crate::courses::joining::join;
@@ -570,6 +572,8 @@ impl Command for PaySale {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -582,6 +586,10 @@ impl Command for PaySale {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::SalesCreate)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderInfo, Stop> {
@@ -613,6 +621,8 @@ impl Command for DropSale {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -621,6 +631,10 @@ impl Command for DropSale {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::SalesCreate)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

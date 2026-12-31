@@ -281,6 +281,37 @@ const BOARD_EMAILS: Carry = Carry {
          ON CONFLICT (person_id) DO UPDATE SET own = excluded.own, team = excluded.team"],
 };
 
+/// Beside the keys of the copy that are taken away: one that was ended or replaced since stays so.
+const ANSWER_KEYS: Carry = Carry {
+    read: "SELECT * FROM old_answer_keys",
+    columns: &[
+        Text("import_id"),
+        Text("key_hash"),
+        Int("made_at"),
+        Text("made_by"),
+        Int("last_at"),
+        Int("skipped"),
+        Int("unknown"),
+    ],
+    write: &[
+        "INSERT INTO old_answer_keys (import_id, key_hash, made_at, made_by, last_at, skipped,
+           unknown)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+         WHERE EXISTS (SELECT 1 FROM imports WHERE import_id = ?1)
+           AND EXISTS (SELECT 1 FROM people WHERE person_id = ?4)",
+    ],
+};
+
+/// Who said no while this instance was shut was told that it is done. The next alarm does it.
+const KEPT_NOES: Carry = Carry {
+    read: "SELECT * FROM kept_noes",
+    columns: &[Text("kind"), Text("about"), Text("request_json"), Int("at")],
+    write: &[
+        "INSERT INTO kept_noes (kind, about, request_json, at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT DO NOTHING",
+    ],
+};
+
 const NUMBERS: Carry = Carry {
     read: "SELECT person_id, sent_until FROM report_emails",
     columns: &[Text("person_id"), Text("sent_until")],
@@ -474,7 +505,7 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 31] = [
+const CARRIES: [&Carry; 33] = [
     &BACKUPS,
     &REFUSALS,
     &WISHES,
@@ -489,6 +520,8 @@ const CARRIES: [&Carry; 31] = [
     &ROLES,
     &SITE_KEYS,
     &TEST_KEY,
+    &ANSWER_KEYS,
+    &KEPT_NOES,
     &NUMBERS,
     &BOARD_EMAILS,
     &AUTO_EMAILS,
@@ -557,6 +590,7 @@ impl Today {
             return Ok(false);
         }
         tx.run("DELETE FROM backups", &[])?;
+        tx.run("DELETE FROM old_answer_keys", &[])?;
         for (carry, rows) in CARRIES.iter().zip(&self.rows) {
             carry.put(tx, rows)?;
         }

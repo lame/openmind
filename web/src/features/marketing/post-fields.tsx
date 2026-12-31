@@ -3,13 +3,11 @@ import type { Schemas } from '../../api/client.ts';
 import { momentOn, type OnClock } from '../../domain/days.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { LongTextField, SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
-import { PickThumb, Thumbs } from '../../ui/media.tsx';
-import { Alert, Note } from '../../ui/page.tsx';
+import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { CodeToTell } from './code-to-tell.tsx';
 import { Counts } from './counts.tsx';
 import { type Channel, useMedia } from './facts.ts';
-import { FindMedia } from './find-media.tsx';
+import { MediaPicker } from './media-picker.tsx';
 import { PlanField } from './plan-field.tsx';
 import { LookOfForm } from './post-look.tsx';
 import type { Body, Kind } from './said.ts';
@@ -35,6 +33,7 @@ export function PostFields({
   isNew?: boolean;
 }) {
   const texts = useMessages().marketingPage;
+  const media = useMedia();
   const [picked, setPicked] = useState<readonly string[]>(body.media ?? []);
   return (
     <>
@@ -47,7 +46,14 @@ export function PostFields({
       <LongTextField name="body.text" label={texts.text} value={body.text ?? ''} />
       <Counts channels={channels} isNew={isNew} />
       <CodeToTell />
-      <MediaPicker picked={picked} onPick={setPicked} />
+      <MediaPicker
+        name="body.media"
+        label={texts.pictures}
+        empty={texts.noPictures}
+        media={media}
+        picked={picked}
+        onPick={setPicked}
+      />
       <TextField
         name="body.title"
         label={texts.postTitle}
@@ -63,51 +69,6 @@ export function PostFields({
       <PlanField chosen={plan} isNew={isNew} />
       <LookOfForm channels={channels} isNew={isNew} media={picked} />
     </>
-  );
-}
-
-function MediaPicker({
-  picked,
-  onPick,
-}: {
-  /** Their ids, in the order they were picked. */
-  picked: readonly string[];
-  onPick: (picked: readonly string[]) => void;
-}) {
-  const texts = useMessages().marketingPage;
-  const media = useMedia();
-  const wrong = useWrongIn('body.media');
-  // One that is picked and then not stays too, or the button would vanish under the finger.
-  const [touched, setTouched] = useState(picked);
-  return (
-    <div role="group" aria-label={texts.pictures}>
-      <Note>{media?.length === 0 ? texts.noPictures : texts.pictures}</Note>
-      {wrong !== undefined && <Alert>{wrong}</Alert>}
-      <FindMedia media={media ?? []} isKept={({ media_id }) => touched.includes(media_id)}>
-        {(found) => (
-          <Thumbs>
-            {found.map((medium) => {
-              const id = medium.media_id;
-              const place = picked.indexOf(id) + 1;
-              return (
-                <PickThumb
-                  key={id}
-                  medium={medium}
-                  place={place === 0 ? undefined : place}
-                  onPress={() => {
-                    setTouched([...touched, id]);
-                    onPick(place === 0 ? [...picked, id] : picked.filter((one) => one !== id));
-                  }}
-                />
-              );
-            })}
-          </Thumbs>
-        )}
-      </FindMedia>
-      {picked.map((id) => (
-        <input key={id} type="hidden" name="body.media" value={id} />
-      ))}
-    </div>
   );
 }
 

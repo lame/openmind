@@ -242,7 +242,7 @@ fn reply(outcome: Outcome) -> Answer {
 
 /// The names and values of a form, or of the question in an address.
 #[derive(Debug, Default)]
-pub struct Fields(BTreeMap<String, String>);
+pub struct Fields(BTreeMap<String, Vec<String>>);
 
 impl Fields {
     pub fn read(text: &str) -> Option<Self> {
@@ -251,11 +251,20 @@ impl Fields {
             let (name, value) = pair.split_once('=')?;
             Some((decode(name)?, decode(value)?))
         };
-        pairs.map(read).collect::<Option<_>>().map(Self)
+        let mut fields: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for (name, value) in pairs.map(read).collect::<Option<Vec<_>>>()? {
+            fields.entry(name).or_default().push(value);
+        }
+        Some(Self(fields))
     }
 
     pub fn get(&self, name: &str) -> Option<String> {
-        self.0.get(name).cloned()
+        self.0.get(name).and_then(|values| values.last()).cloned()
+    }
+
+    /// All values of a name that was repeated, such as a list.
+    pub fn all(&self, name: &str) -> Vec<String> {
+        self.0.get(name).cloned().unwrap_or_default()
     }
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
@@ -272,7 +281,7 @@ impl Fields {
     }
 
     fn need<T: FromStr>(&self, name: &str) -> Result<T, Refusal> {
-        let value = self.0.get(name).and_then(|value| value.parse().ok());
+        let value = self.get(name).and_then(|value| value.parse().ok());
         value.ok_or_else(|| refusal(400, "parameter_invalid"))
     }
 }

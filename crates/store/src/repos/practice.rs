@@ -275,6 +275,35 @@ impl<S: Sql> PracticeRepo for SqlRepos<'_, S> {
         Ok(first(found).flatten())
     }
 
+    fn last_read(
+        &self,
+        import: &Id<Import>,
+        part: ImportPart,
+    ) -> Result<Option<Timestamp>, DbFault> {
+        let found = self.0.rows(
+            "SELECT last_at FROM practice_readings WHERE import_id = ? AND part = ?",
+            &[import.as_str().into(), word(&part)?],
+            |row| maybe_time(row, "last_at"),
+        )?;
+        Ok(first(found).flatten())
+    }
+
+    fn of_bookings(&self, import: &Id<Import>) -> Result<(u32, u32), DbFault> {
+        let found = self.0.rows(
+            "SELECT count(*) AS compared, coalesce(sum(differs), 0) AS differed
+             FROM practice
+             WHERE import_id = ? AND question IN ('booking', 'cancel') AND ours_json IS NOT NULL",
+            &[import.as_str().into()],
+            |row| {
+                Ok((
+                    number::<u32>(row, "compared")?,
+                    number::<u32>(row, "differed")?,
+                ))
+            },
+        )?;
+        Ok(first(found).unwrap_or((0, 0)))
+    }
+
     fn forget(&self, import: &Id<Import>, most: u32) -> Result<bool, DbFault> {
         let rows = self.0.run(
             "DELETE FROM practice WHERE (import_id, question, part, outside_id) IN (

@@ -4,6 +4,9 @@ export const general = both(
   {
     loading: 'One moment…',
     outOfDate: 'There is no connection. What you see may be out of date.',
+    movedTitle: 'This studio has moved',
+    movingTitle: 'This studio is moving to a new home',
+    movingWhy: 'It is back within the hour, mostly in a few minutes. This page looks by itself.',
     offline: 'There is no connection. Your studio is still there.',
     tryAgain: 'Try again',
     save: 'Save',
@@ -37,6 +40,10 @@ export const general = both(
   {
     loading: 'Un momento…',
     outOfDate: 'No hay conexión. Lo que ves puede no estar al día.',
+    movedTitle: 'Este estudio se ha mudado',
+    movingTitle: 'Este estudio se está mudando a un nuevo hogar',
+    movingWhy:
+      'Vuelve dentro de una hora como mucho, casi siempre en unos minutos. Esta página lo revisa por su cuenta.',
     offline: 'No hay conexión. Tu estudio sigue ahí.',
     tryAgain: 'Intentar de nuevo',
     save: 'Guardar',

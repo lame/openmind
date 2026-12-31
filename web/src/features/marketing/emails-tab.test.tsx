@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
-import { hub } from '../../testing/harbour-posts.ts';
+import { film, hub, mats } from '../../testing/harbour-posts.ts';
 import { bay } from '../../testing/harbour-week.ts';
-import { ana, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
+import { ana, LOST, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -33,6 +33,7 @@ const draft: Schemas['CampaignInfo'] = {
   name: 'Spring',
   audience: { ...everyone, visited_within_days: 90 },
   letters: { en: { subject: 'Spring is here', text: 'Hi {name}' } },
+  pictures: [],
   state: 'draft',
   send_at: null,
   author_id: 'per_1',
@@ -41,6 +42,31 @@ const draft: Schemas['CampaignInfo'] = {
   version: 4,
 };
 const reach = { people: 40, agreed: 12, emails: 11 };
+
+const shelf: Schemas['MediaInfo'] = {
+  ...mats,
+  media_id: 'med_2',
+  title: 'Shelf',
+  alt_text: 'A shelf of blocks',
+  people: 'agreed',
+};
+const huge: Schemas['MediaInfo'] = { ...mats, media_id: 'med_3', title: 'Huge', fits_email: false };
+const blank: Schemas['MediaInfo'] = { ...mats, media_id: 'med_4', title: 'Blank', alt_text: '' };
+const unasked: Schemas['MediaInfo'] = {
+  ...mats,
+  media_id: 'med_5',
+  title: 'Unasked',
+  alt_text: 'Someone',
+  people: 'not_asked_yet',
+};
+const six: Schemas['MediaInfo'][] = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'].map(
+  (title, at) => ({
+    ...mats,
+    media_id: `med_${at + 1}`,
+    title,
+    alt_text: `${title} picture`,
+  }),
+);
 
 const show = (
   emails: readonly Schemas['CampaignInfo'][],
@@ -105,6 +131,7 @@ it('writes an email in both languages for a group', async () => {
         en: { subject: 'Spring is here', text: 'Hi {name}' },
         es: { subject: 'Llegó la primavera', text: 'Hola {name}' },
       },
+      pictures: [],
     });
   });
 });
@@ -238,6 +265,165 @@ it('says when no email service is there, and then offers no sending', async () =
   show([draft], {}, { can_send: false });
   expect(await screen.findByText(/cannot|not sent yet/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Approve and send: Spring' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send me a test: Spring' })).toBeNull();
+});
+
+it('offers a test only to whoever may change the email', async () => {
+  const all = { ...draft, audience: { ...draft.audience, of: 'company' as const } };
+  show([all], makes('marketing.edit', bay.studio.studio_id));
+  expect(await screen.findByRole('button', { name: 'Look at it: Spring' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send me a test: Spring' })).toBeNull();
+});
+
+it('picks pictures in the order they were picked, and leaves out clips and large ones', async () => {
+  const sent = show([draft], {
+    [at('change')]: {},
+    '/api/v1/marketing/media': { items: [mats, shelf, film, huge] },
+  });
+  await press('Change: Spring');
+  expect(await screen.findByText(/Some pictures are not here/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Stretching' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Huge' })).toBeNull();
+  await press('Shelf');
+  await press('Mats');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ pictures: ['med_2', 'med_1'] });
+  });
+});
+
+it('takes no more than five pictures, and says so', async () => {
+  const sent = show([draft], {
+    [at('change')]: {},
+    '/api/v1/marketing/media': { items: six },
+  });
+  await press('Change: Spring');
+  for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
+    await press(title);
+  }
+  expect(await screen.findByText('An email can show up to 5.')).toBeTruthy();
+  await press('Six');
+  expect(screen.getByRole('button', { name: 'Six' })).toBeTruthy();
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({
+      pictures: ['med_1', 'med_2', 'med_3', 'med_4', 'med_5'],
+    });
+  });
+});
+
+it('keeps the pictures an email has when a change is saved before the media are known', async () => {
+  const sent = show([{ ...draft, pictures: ['med_2', 'med_1'] }], {
+    [at('change')]: {},
+    '/api/v1/marketing/media': LOST,
+  });
+  await press('Change: Spring');
+  await type('Name', 'Spring again');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({
+      name: 'Spring again',
+      pictures: ['med_2', 'med_1'],
+    });
+  });
+});
+
+it('does not send while a picture has no description or its people were not asked', async () => {
+  const sent = show([{ ...draft, pictures: ['med_4', 'med_5'] }], {
+    [at('schedule')]: {},
+    '/api/v1/marketing/media': { items: [blank, unasked] },
+  });
+  await press('Approve and send: Spring');
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(
+    await dialog.findByText('“Blank” has no description yet. Write one under Pictures and videos.'),
+  ).toBeTruthy();
+  expect(
+    dialog.getByText(
+      'Nobody said yet whether the people in “Unasked” agreed to be shown. Say so under Pictures and videos.',
+    ),
+  ).toBeTruthy();
+  expect(dialog.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  expect(sent).toEqual([]);
+});
+
+it('notes what a picture lacks while writing, and still saves', async () => {
+  const sent = show([{ ...draft, pictures: ['med_4'] }], {
+    [at('change')]: {},
+    '/api/v1/marketing/media': { items: [blank] },
+  });
+  await press('Change: Spring');
+  expect(
+    await screen.findByText('“Blank” has no description yet. Write one under Pictures and videos.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ pictures: ['med_4'] });
+  });
+});
+
+it('shows the first picture above the text and the second below, leaving out a removed one', async () => {
+  show([{ ...draft, pictures: ['med_1', 'med_gone', 'med_2'] }], {
+    '/api/v1/marketing/media': { items: [mats, shelf] },
+  });
+  await press('Look at it: Spring');
+  const dialog = within(await screen.findByRole('dialog'));
+  const text = dialog.getByText('Hi {name}');
+  const first = await dialog.findByRole('img', { name: 'Twelve mats' });
+  const second = await dialog.findByRole('img', { name: 'A shelf of blocks' });
+  expect(first.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  expect(text.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  expect(dialog.getAllByRole('img')).toHaveLength(2);
+});
+
+it('sends a test in the language picked, with the address and a warning', async () => {
+  const both = {
+    ...draft,
+    letters: {
+      ...draft.letters,
+      es: { subject: 'Llegó la primavera', text: 'Hola {name}' },
+    },
+  };
+  const sent = show([both], {
+    [at('test')]: { address: 'ana@example.com', comes_back: true },
+  });
+  await press('Send me a test: Spring');
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(
+    await dialog.findByText(
+      'You get it at your own email address, and nobody else does. It is sent as it was last saved.',
+    ),
+  ).toBeTruthy();
+  await type('Language', 'es');
+  await press('Send me a test');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toEqual({ campaign_id: 'cmp_1', language: 'es' });
+  });
+  expect(
+    await screen.findByText('On its way to ana@example.com. It can take a minute.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Emails to this address came back before, so it may not arrive.',
+  );
+  expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Send another' })).toBeTruthy();
+  await press('Send another');
+  expect(await screen.findByText(/You get it at your own email address/)).toBeTruthy();
+});
+
+it('sends the only language of an email without asking which', async () => {
+  const sent = show([draft], {
+    [at('test')]: { address: 'ana@example.com', comes_back: false },
+  });
+  await press('Send me a test: Spring');
+  expect(screen.queryByLabelText('Language')).toBeNull();
+  await press('Send me a test');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toEqual({ campaign_id: 'cmp_1', language: 'en' });
+  });
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('lets someone of one studio only look at an email to every client', async () => {
@@ -248,6 +434,7 @@ it('lets someone of one studio only look at an email to every client', async () 
   expect(dialog.getByText('Hi {name}')).toBeTruthy();
   expect(dialog.queryByText(/go out now/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Change: Spring' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send me a test: Spring' })).toBeNull();
   await press('Close');
   await press('Write an email');
   const ofs = within(await screen.findByLabelText('Who is it for?')).getAllByRole('option');

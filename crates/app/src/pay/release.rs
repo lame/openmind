@@ -6,19 +6,20 @@ use jiff::civil::Date;
 use openmind_contract::me::Done;
 use openmind_contract::pay::{MarkPayPaid, PayPaid, PayToRelease, ReleasePay};
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::Need;
+use openmind_core::access::{Need, Scope};
 use openmind_core::books::{EntryKind, SourceKind, pay_paid, pay_released};
-use openmind_core::id::Id;
+use openmind_core::id::{Id, Person, Studio};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::pay::{OwedLine, PaidHow};
+use openmind_ports::decide::About;
 use openmind_ports::repos::books::Source;
 use openmind_ports::repos::pay::{Done as DoneBy, StatementRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::work::{Days, Work, to_pay};
 use super::{books_of, check_may_change, decides_pay, period};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::board::zone;
 use crate::books::{Happened, settle, sums, write_on};
 use crate::form::Form;
@@ -117,6 +118,20 @@ fn release(
     Ok(repos.events().add(&event, ask.actor, ask.now)?)
 }
 
+/// Pay of several people at once, each asked by themselves.
+fn pay_of<'a>(people: impl Iterator<Item = &'a Id<Person>>, studio: &Id<Studio>) -> Vec<About> {
+    let there = About::at(Scope::Studio(studio.clone()));
+    let each = people.map(|person| About {
+        owner: Some(person.clone()),
+        ..there.clone()
+    });
+    let mut all: Vec<_> = each.collect();
+    if all.is_empty() {
+        all.push(there);
+    }
+    all
+}
+
 impl Command for ReleasePay {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -129,6 +144,8 @@ impl Command for ReleasePay {
         scope: None,
     };
     const RISK: Risk = Risk::Money;
+
+    const RULED_BY: RuledBy = RuledBy::About;
 
     fn example() -> Self {
         Self {
@@ -144,6 +161,11 @@ impl Command for ReleasePay {
 
     fn needs(&self) -> Need {
         decides_pay(&self.studio_id)
+    }
+
+    fn about_each(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        let people = self.people.iter().map(|one| &one.person_id);
+        Ok(pay_of(people, &self.studio_id))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -205,6 +227,8 @@ impl Command for MarkPayPaid {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -218,6 +242,16 @@ impl Command for MarkPayPaid {
 
     fn needs(&self) -> Need {
         decides_pay(&self.studio_id)
+    }
+
+    fn about_each(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        let rows = self
+            .statement_ids
+            .iter()
+            .map(|id| repos.pay().statement(id));
+        let rows: Vec<_> = rows.collect::<Result<_, _>>()?;
+        let people = rows.iter().flatten().map(|row| &row.person);
+        Ok(pay_of(people, &self.studio_id))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

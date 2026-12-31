@@ -42,8 +42,23 @@ fn inside_state(world: &World, script: &str, instance: &FakeInstance) -> Value {
         "has_bucket": true,
         "sends_email": false,
         "backup": backup,
-        "held": null
+        "held": null,
+        "moving": instance.moving
     })
+}
+
+fn move_answer(set: Option<&(u16, Value)>, method: Method, path: &str) -> Answer {
+    let is_known = matches!(
+        (method, path),
+        (Method::Post, "begin" | "rehearse" | "go" | "call-off") | (Method::Get, "standing")
+    );
+    if !is_known {
+        return refusal(404, "not a move address");
+    }
+    match set {
+        Some((status, body)) => inside_answer(*status, body),
+        None => refusal(404, "no move"),
+    }
 }
 
 pub(super) fn answer_inside(world: &mut World, script: &str, request: &Request) -> Answer {
@@ -67,6 +82,9 @@ pub(super) fn answer_inside(world: &mut World, script: &str, request: &Request) 
     if request.method == Method::Get && url.ends_with("/api/upkeep/state") {
         let state = inside_state(world, script, instance);
         return inside_answer(200, &state);
+    }
+    if let Some(rest) = url.split_once("/api/upkeep/move/").map(|(_, rest)| rest) {
+        return move_answer(instance.move_answer.as_ref(), request.method, rest);
     }
     if request.method == Method::Post && url.ends_with("/api/upkeep/backup") {
         let far = Timestamp::from_millisecond(FAR_FUTURE_MS).unwrap();

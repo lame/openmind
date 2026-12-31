@@ -308,6 +308,7 @@ impl Rig {
             apps: &self.apps,
             entropy: &studio.bytes,
             websites: &SomeWebsites::default(),
+            old_sides: &openmind_ports::moving::NoOldInstances,
         };
         effects::run_apps(outside).now_or_never().unwrap().unwrap();
     }

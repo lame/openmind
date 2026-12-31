@@ -9,6 +9,7 @@ use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
 use openmind_adapters::client::Outside;
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::live_variables::LiveVariables;
+use openmind_adapters::move_side::MoveSide;
 use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
@@ -123,7 +124,7 @@ impl Http for Nowhere {
 }
 
 /// The only way to the internet, for every service but email.
-fn outside(env: &Env) -> Outside {
+pub(crate) fn outside(env: &Env) -> Outside {
     Outside {
         http: if is_try_out(env) {
             Rc::new(Nowhere)
@@ -174,6 +175,10 @@ pub fn rooms(env: &Env) -> RealtimeHosts {
 
 pub fn programs(env: &Env) -> DescribedPrograms {
     DescribedPrograms::new(outside(env))
+}
+
+pub fn move_side(env: &Env) -> MoveSide {
+    MoveSide::new(outside(env))
 }
 
 /// Pictures need the bucket. Everything else works without it.

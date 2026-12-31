@@ -10,13 +10,14 @@ use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::money::Cents;
 use openmind_core::report::{Days, SalesBehind};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::report_sales::{
     OpenFor, OrderBehindRow, OrdersBehind, SoldRow, WorthRow,
 };
 
-use super::{Reader, Sums, Wanted, named};
-use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
+use super::{Reader, Sums, Wanted, about_report, named};
+use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Risk, RuledBy, Stop};
 
 const PAGE: u32 = 100;
 pub(crate) const NEEDED: [Permission; 2] = [Permission::ReportsView, Permission::MoneyView];
@@ -168,6 +169,8 @@ impl Query for GetSalesReport {
         scope: Some(ApiScope::ReadMoney),
     };
 
+    const RULED_BY: RuledBy = RuledBy::TakesThere;
+
     fn example() -> Self {
         Self {
             studio_id: None,
@@ -178,6 +181,10 @@ impl Query for GetSalesReport {
 
     fn needs(&self) -> Need {
         sees_sales()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_report(self.studio_id.as_ref(), &NEEDED, Risk::Draft, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SalesReport, Stop> {
@@ -211,6 +218,8 @@ impl Query for ListReportSales {
         scope: Some(ApiScope::ReadMoney),
     };
 
+    const RULED_BY: RuledBy = RuledBy::TakesThere;
+
     fn example() -> Self {
         Self {
             number: SalesBehind::Refunded,
@@ -224,6 +233,10 @@ impl Query for ListReportSales {
 
     fn needs(&self) -> Need {
         sees_sales()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_report(self.studio_id.as_ref(), &NEEDED, Risk::Draft, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ReportSales, Stop> {

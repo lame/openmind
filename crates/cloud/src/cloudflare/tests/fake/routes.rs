@@ -313,6 +313,8 @@ fn store_script(world: &mut World, script: &str, parts: &[FormPart]) -> Result<(
             is_database_ready: true,
             backup_newest_good_at: None,
             is_running: false,
+            moving: None,
+            move_answer: None,
         });
     instance.release = release;
     instance.bucket = bucket;

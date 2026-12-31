@@ -9,6 +9,7 @@ pub mod health;
 pub mod invoice;
 pub mod life;
 pub mod month;
+pub mod move_in;
 pub mod operation;
 pub mod overdue;
 pub mod package;

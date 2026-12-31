@@ -10,7 +10,7 @@ use super::rows::{
     at, door, first, maybe_at, maybe_release, number, operation, read_operation_row, text, time,
 };
 use super::{Book, BookFault, Channel, InstanceState, Job, Kept, OperationRow, Refusal};
-use crate::operation::{Kind, Operation, State, Step};
+use crate::operation::{Kind, Operation, Release, State, Step};
 use crate::run::{Desk, Instance, NotSaved, SealedKey, SealedState};
 
 pub(crate) struct Saving<'a> {
@@ -143,13 +143,19 @@ impl<D: Database> Book<D> {
             let Some(found) = progress(tx, operation_id)? else {
                 return Err(BookFault::NotThere);
             };
-            if found.state != State::NeedsPerson {
+            if matches!(
+                (&found.kind, found.step, found.state),
+                (Kind::MoveIn, Step::MoveOver, _)
+            ) {
+                return Err(Refusal::Moving.into());
+            }
+            if !matches!(found.state, State::NeedsPerson | State::Waiting) {
                 return Err(Refusal::NotWaiting.into());
             }
             let changed = tx.run(
                 "UPDATE operations SET state = 'failed', due_at = NULL, ended_at = ?,
                    revision = revision + 1
-                 WHERE operation_id = ? AND state = 'needs_person'",
+                 WHERE operation_id = ? AND state IN ('needs_person','waiting')",
                 &[at(now), text(operation_id)],
             )?;
             if changed == 0 {
@@ -223,7 +229,8 @@ fn write_instance(
     instance: &Instance,
     operation: &Operation,
 ) -> Result<(), BookFault> {
-    let is_create_done = matches!(operation.kind, Kind::Create) && operation.state == State::Done;
+    let is_create_done =
+        matches!(operation.kind, Kind::Create | Kind::MoveIn) && operation.state == State::Done;
     let is_delete_done = matches!(operation.kind, Kind::Delete) && operation.state == State::Done;
     let new_state = if is_create_done {
         Some(InstanceState::Running)
@@ -265,6 +272,7 @@ fn write_instance(
 }
 
 struct Progress {
+    kind: Kind,
     step: Step,
     state: State,
     begun_at: Timestamp,
@@ -299,17 +307,22 @@ fn check_not_withdrawn(tx: &impl Sql, target: Option<&str>) -> Result<(), BookFa
 
 fn progress(tx: &impl Sql, operation_id: &str) -> Result<Option<Progress>, DbFault> {
     let found = tx.rows(
-        "SELECT o.step AS step, o.state AS state, o.begun_at AS begun_at, o.release AS release,
-                i.release AS instance_release
+        "SELECT o.kind AS kind, o.step AS step, o.state AS state, o.begun_at AS begun_at,
+                o.release AS release, i.release AS instance_release
          FROM operations o JOIN instances i ON i.instance_id = o.instance_id
          WHERE o.operation_id = ?",
         &[text(operation_id)],
         |row| {
+            let kind_word = row.text("kind")?;
+            let release = maybe_release(row, "release")?;
+            let kind =
+                Kind::read(&kind_word, release).ok_or(DbFault::Corrupt { column: "kind" })?;
             let step_word = row.text("step")?;
             let step = Step::read(&step_word).ok_or(DbFault::Corrupt { column: "step" })?;
             let state_word = row.text("state")?;
             let state = State::read(&state_word).ok_or(DbFault::Corrupt { column: "state" })?;
             Ok(Progress {
+                kind,
                 step,
                 state,
                 begun_at: time(row, "begun_at")?,
@@ -360,5 +373,9 @@ impl<D: Database> Desk for Kept<'_, D> {
         self.book
             .has_sealed_for(self.operation_id, self.revision.get(), root_key, now)
             .map_err(|_| NotSaved)
+    }
+
+    async fn newer_release(&self, current: &Release) -> Result<Option<Release>, NotSaved> {
+        self.book.newer_release(current).map_err(|_| NotSaved)
     }
 }

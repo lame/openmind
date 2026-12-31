@@ -32,6 +32,8 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-30 | Agents have sign-ins of their own, belong to a person, and can be limited and ended | [27](design/27-access.md) |
 | 2026-12-30 | We keep a sealed copy of the root key of each company that we host, for an offline key | [#88](https://github.com/lame/openmind/pull/88) |
 | 2026-12-30 | Plans and the state of the work live in the repository and its issues | So that anyone can go on with it |
+| 2026-12-30 | The finish line of v0.1. Most permission steps, shifts, playbooks, guest passes, help pages, "we have moved" and the trial on websites come after it | [plan.md](plan.md#the-finish-line-for-v01) |
+| 2026-12-30 | At the first studio, requests reach both its old system and Openmind | To compare the answers before anything is switched over. [#170](https://github.com/lame/openmind/issues/170) |
 | 2026-12-31 | The key that signs releases is kept in 1Password, and only its owner makes it | [ci-and-releases.md](ci-and-releases.md#the-key) |
 
 ## Chosen while building, open to change
@@ -71,6 +73,11 @@ to change **before** the first studio.
 - Two records are joined by people, never by themselves, and it can't be undone.
 - An import links a client to one that we know only when the email is the same and the name matches.
 - Imported memberships come on hold, and a person lets the first bills go out. What clients owe does not come over.
+- The old system's notices are hints: only a reading changes anything here. Nobody guesses when a booking was made or whether a
+  cancel was late: what nobody said is not compared.
+- A studio's website passes on what the old system answered, after it answered its visitor. We compare it, tell it nothing, and
+  never hold up the change over for it.
+- Openmind writes nothing at the old system, so an owner makes the subscription for the notices there and pastes its key here.
 - If more than a fifth of something is gone at the next reading of an old system, a person has to look first. We only read there.
 - A new client has 30 days to come back, in the reports. Visits with a membership are worth 0 in what an instructor brought in.
 - A bookkeeper sees numbers, not the names of clients behind visits.
@@ -115,6 +122,7 @@ to change **before** the first studio.
 - A new video is for nobody until staff choose, also after a restore.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - The managed service: read-only after 21 days without payment, closed after 60, and exports always open.
+- A studio moves with its root key, on a ticket that only an owner makes. The new instance works only after the old one gave over, and the old one works again after that only if a person says that the new one is lost for good.
 
 ### Tools
 

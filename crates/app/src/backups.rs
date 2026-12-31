@@ -34,7 +34,7 @@ use crate::jobs::wait;
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
 /// The parts stand in memory, of which the platform gives 128 MB. More than this fails where a
 /// person can see it.
-const MOST_SEALED: usize = 64 << 20;
+pub(crate) const MOST_SEALED: usize = 64 << 20;
 const WEEK: SignedDuration = SignedDuration::from_hours(7 * 24);
 
 /// What the job works with.
@@ -209,6 +209,7 @@ async fn back_up(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
         })?;
         return Err(stuck);
     }
+    clear_moved_with(tools).await?;
     let night = zone.next_night(ask.now);
     Ok(night.unwrap_or_else(|| after(ask.now, HOUR)))
 }
@@ -355,10 +356,44 @@ pub async fn fetch(
 
 /// Removes what is older than we keep.
 async fn let_go(tools: Tools<'_>, ask: &Ask<'_>, zone: &Zone) -> Result<(), Stuck> {
-    let rows = all(tools)?.into_iter();
-    let good = rows.filter(|row| row.state == BackupState::Checked);
-    let good: Vec<_> = good.map(|row| (row.id, zone.day(row.started_at))).collect();
+    let rows = all(tools)?;
+    let good: Vec<_> = rows
+        .iter()
+        .filter(|row| row.state == BackupState::Checked)
+        .map(|row| (row.id.clone(), zone.day(row.started_at)))
+        .collect();
     for id in too_old(&good, zone.day(ask.now)) {
+        remove(tools, &id).await?;
+    }
+    clear_moved_with(tools).await
+}
+
+/// The backup an instance was moved with goes after the first own one that was checked.
+async fn clear_moved_with(tools: Tools<'_>) -> Result<(), Stuck> {
+    let rows = all(tools)?;
+    let moved_at = look(tools.store, |repos| {
+        Ok(repos
+            .moves()
+            .came_from()?
+            .into_iter()
+            .map(|one| one.at)
+            .max())
+    })?;
+    let Some(moved_at) = moved_at else {
+        return Ok(());
+    };
+    let has_own = rows
+        .iter()
+        .any(|row| row.state == BackupState::Checked && row.started_at >= moved_at);
+    if !has_own {
+        return Ok(());
+    }
+    let old: Vec<_> = rows
+        .iter()
+        .filter(|row| row.state == BackupState::Checked && row.started_at < moved_at)
+        .map(|row| row.id.clone())
+        .collect();
+    for id in old {
         remove(tools, &id).await?;
     }
     Ok(())

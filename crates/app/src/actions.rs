@@ -17,7 +17,7 @@ use openmind_contract::appointments::{
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
 use openmind_contract::auto_emails::{
     AnswerLetter, ChangeAutoEmail, CountAutoEmail, ListAnswers, LookAtLetter, SetLetterLanguage,
-    TakeOffer, TurnAutoEmail,
+    TakeOffer, TestAutoEmail, TurnAutoEmail,
 };
 use openmind_contract::board::{
     ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard,
@@ -32,7 +32,7 @@ use openmind_contract::bookings::{
 };
 use openmind_contract::books::{CloseMonth, CountCash};
 use openmind_contract::campaigns::{
-    CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign,
+    CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign, TestCampaign,
 };
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::card_readers::{
@@ -84,9 +84,9 @@ use openmind_contract::homes::{
     RemoveMyPlace, SetTravelTime,
 };
 use openmind_contract::imports::{
-    ConnectOldSystem, CutOver, DecideImportNames, DisconnectOldSystem, ExplainDifference,
-    GetImport, GetPractice, ListImportRows, ListPastVisits, RunImport, SetImportFile, StartImport,
-    StartImportFile,
+    ConnectOldSystem, CutOver, DecideImportNames, DisconnectOldSystem, EndAnswerKey,
+    ExplainDifference, GetImport, GetPractice, HearOldSystem, ListImportRows, ListPastVisits,
+    MakeAnswerKey, RunImport, SetImportFile, StartImport, StartImportFile,
 };
 use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::joining::{CompareRecords, JoinRecords, KeepApart, ListDoubles};
@@ -110,6 +110,7 @@ use openmind_contract::memberships::{
     KeepMyMembership, ListClientMemberships, ListMyMemberships, ListOwed, ResumeBilling,
     UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
 };
+use openmind_contract::moving::{EndMove, GetMove, MakeMoveTicket};
 use openmind_contract::notes::{ChangeNote, ListNotes, RemoveNote, WriteNote};
 use openmind_contract::online::{
     ChangeLive, ClaimLiveGift, EnterLive, InviteToMeeting, LeaveWebinar, PlanLive,
@@ -304,6 +305,13 @@ pub fn visit(visitor: &mut impl Visit) {
     agents(visitor);
     upkeep(visitor);
     imports(visitor);
+    moving(visitor);
+}
+
+fn moving(visitor: &mut impl Visit) {
+    visitor.command::<MakeMoveTicket>();
+    visitor.query::<GetMove>();
+    visitor.command::<EndMove>();
 }
 
 fn upkeep(visitor: &mut impl Visit) {
@@ -680,8 +688,10 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.command::<ChangeCampaign>();
     visitor.command::<ScheduleCampaign>();
     visitor.command::<CancelCampaign>();
+    visitor.command::<TestCampaign>();
     visitor.command::<ChangeAutoEmail>();
     visitor.command::<TurnAutoEmail>();
+    visitor.command::<TestAutoEmail>();
 }
 
 fn time_cards(visitor: &mut impl Visit) {
@@ -850,6 +860,9 @@ fn imports(visitor: &mut impl Visit) {
     visitor.command::<StartImport>();
     visitor.command::<ConnectOldSystem>();
     visitor.command::<DisconnectOldSystem>();
+    visitor.command::<HearOldSystem>();
+    visitor.command::<MakeAnswerKey>();
+    visitor.command::<EndAnswerKey>();
     visitor.command::<StartImportFile>();
     visitor.command::<SetImportFile>();
     visitor.command::<DecideImportNames>();

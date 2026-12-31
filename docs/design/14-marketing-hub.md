@@ -80,6 +80,7 @@ They are in `web/src/features/marketing`, at `/marketing`, for whoever may write
 - **A/B tests** makes a test of two to four versions, starts, pauses and ends it, and says in one sentence what the counts mean so far. Starting it, going on after a pause and picking the winner are there only for whoever may approve. Before the start, "How long will it take?" works that out from the visitors a week and how many of them do it today. An earlier test of the same part fills both in.
 - **Discount codes** lists what each code brought in, and puts it in a plan. Under the text of a post or an email, one that works now can be picked and copied.
 - **Friends** says what a client gets for bringing one, and what came of it.
+- **Emails** writes those to groups and those that send themselves, picks their pictures, says which of them still lacks its description or a yes, and sends a test to whoever asks ([section 2](02-domain.md)).
 - **Website feed** makes a feed, says which posts are on the website, hides single ones, and gives the code to paste.
 - **Channels** holds the pages and profiles, and their usual posting times.
 
@@ -92,7 +93,7 @@ A QR code can be downloaded as a PNG of about 2,000 pixels. The browser makes it
 - `Picture::read` in `core::picture` takes in a JPEG, PNG or WebP of up to 10 MB. The kind comes from the bytes, never from the name. It keeps only what draws the picture, so where and when a photo was taken, the camera and any comment are gone before we store it. How it is turned stays.
 - The bytes go to the bucket first, then the database hears of it, so a picture in the list can always be shown. The same picture sent twice is one picture.
 - A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed. An assistant can't say that.
-- Only staff of marketing can load it, from our own address, until a feed shows it on a website. It comes with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
+- Only staff of marketing can load it, from our own address, until a feed shows it on a website or it goes out in an email. It comes with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
 - An instance without a bucket works as before, and answers `service_unavailable` when someone adds a picture.
 - Each can have 20 tags of up to 40 letters. They are kept in small letters, without commas, and are replaced together.
 
