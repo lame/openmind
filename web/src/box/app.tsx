@@ -6,8 +6,7 @@ import { LanguageProvider, useMessages } from '../i18n/context.ts';
 import { type AppLanguage, loadTexts, pickLanguage } from '../i18n/messages.ts';
 import { Guard, NotLoaded } from '../ui/not-loaded.tsx';
 import { WordsProvider } from '../ui/words.ts';
-import type { BoxStripe } from '../platform/box-form.ts';
-import { PayBox } from './box.tsx';
+import { type OpenStripe, PayBox } from './box.tsx';
 import style from './box.module.css';
 import { type Drawn, draw } from './look.ts';
 import { type Ear, listen, type PageAround } from './page-around.ts';
@@ -19,7 +18,7 @@ export interface Surroundings {
   /** What the website was given for this one order. */
   readonly ticket: string;
   readonly language: AppLanguage;
-  readonly stripe: (publicKey: string) => Promise<BoxStripe | null>;
+  readonly stripe: OpenStripe;
   readonly now: () => Date;
 }
 

@@ -306,6 +306,24 @@ pub trait Database {
     ) -> Result<T, E>;
 }
 
+impl<D: Database + ?Sized> Database for &D {
+    type Tx = D::Tx;
+
+    fn transact<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E> {
+        D::transact(self, work)
+    }
+
+    fn look<T, E: From<DbFault>>(
+        &self,
+        work: impl FnOnce(&Self::Tx) -> Result<T, E>,
+    ) -> Result<T, E> {
+        D::look(self, work)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

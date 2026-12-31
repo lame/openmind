@@ -1,5 +1,6 @@
 //! One request to the outside, and the port that sends it. Only `ServiceClient` may call it.
 
+use std::borrow::Cow;
 use std::fmt::{self, Write};
 
 use async_trait::async_trait;
@@ -103,7 +104,7 @@ impl HeaderText {
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Body {
-    pub content_type: &'static str,
+    pub content_type: Cow<'static, str>,
     pub bytes: Vec<u8>,
 }
 
@@ -141,7 +142,7 @@ impl Request {
     /// keys are not text.
     pub fn json(mut self, value: &impl Serialize) -> Result<Self, serde_json::Error> {
         self.body = Some(Body {
-            content_type: "application/json",
+            content_type: Cow::Borrowed("application/json"),
             bytes: serde_json::to_vec(value)?,
         });
         Ok(self)
@@ -160,7 +161,7 @@ impl Request {
             encode(value, &mut text);
         }
         self.body = Some(Body {
-            content_type: "application/x-www-form-urlencoded",
+            content_type: Cow::Borrowed("application/x-www-form-urlencoded"),
             bytes: text.into_bytes(),
         });
         self

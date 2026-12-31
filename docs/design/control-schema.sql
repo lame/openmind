@@ -1,13 +1,15 @@
--- Openmind Cloud control database (D1). Only the managed service has it. It never holds a studio's
--- clients, bookings or money: only who our customers are and what runs where.
+-- What the managed service will need beyond its real tables, which are the migrations in
+-- crates/cloud/migrations. This file loads after them, in the same SQLite database. Nothing uses it yet.
+-- Like them, it never holds a studio's clients, bookings or money.
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE accounts (
-  account_id TEXT PRIMARY KEY,
-  company_name TEXT NOT NULL,
-  owner_email TEXT NOT NULL COLLATE NOCASE UNIQUE,
-  billing_customer TEXT UNIQUE,
-  created_at INTEGER NOT NULL
+-- Beside each instance.
+CREATE TABLE instance_identities (
+  instance_id TEXT PRIMARY KEY REFERENCES instances,
+  studio_code TEXT NOT NULL UNIQUE COLLATE NOCASE, -- what a client types in the app
+  region TEXT CHECK (region IN ('any','eu')),
+  identity_public_key TEXT NOT NULL UNIQUE, -- ML-DSA-87: checks what the instance signs
+  sealing_public_key TEXT NOT NULL UNIQUE   -- ML-KEM-1024: seals what only the instance may read
 ) STRICT;
 
 CREATE TABLE plans (
@@ -39,34 +41,6 @@ CREATE TABLE fee_rates (
   CHECK (from_at >= told_at)                -- never changes the rate of a payment already made
 ) STRICT, WITHOUT ROWID;
 
-CREATE TABLE releases (
-  release TEXT PRIMARY KEY,
-  schema_version INTEGER NOT NULL,
-  manifest_sha256 TEXT NOT NULL,
-  signature TEXT NOT NULL,
-  channel TEXT NOT NULL CHECK (channel IN ('canary','stable','withdrawn')),
-  published_at INTEGER NOT NULL
-) STRICT;
-
-CREATE TABLE instances (
-  instance_id TEXT PRIMARY KEY,
-  account_id TEXT REFERENCES accounts,      -- NULL: a self-hosted instance that only uses the relay
-  hosting TEXT NOT NULL CHECK (hosting IN ('managed','self_hosted')),
-  studio_code TEXT NOT NULL UNIQUE COLLATE NOCASE, -- what a client types in the app
-  display_name TEXT NOT NULL,
-  origin TEXT NOT NULL UNIQUE,
-  script_name TEXT UNIQUE,
-  bucket_name TEXT UNIQUE,
-  region TEXT CHECK (region IN ('any','eu')),
-  release TEXT REFERENCES releases,
-  ring INTEGER NOT NULL CHECK (ring BETWEEN 0 AND 3),
-  state TEXT NOT NULL CHECK (state IN ('creating','running','read_only','suspended','leaving','deleted')),
-  identity_public_key TEXT NOT NULL UNIQUE, -- ML-DSA-87: checks what the instance signs
-  sealing_public_key TEXT NOT NULL UNIQUE,  -- ML-KEM-1024: seals what only the instance may read
-  created_at INTEGER NOT NULL,
-  CHECK (hosting = 'self_hosted' OR (account_id IS NOT NULL AND script_name IS NOT NULL AND bucket_name IS NOT NULL))
-) STRICT;
-
 -- The studio's own Stripe account, connected to our platform. The payment relay uses no other.
 CREATE TABLE connected_accounts (
   connected_account_id TEXT PRIMARY KEY,
@@ -97,28 +71,6 @@ CREATE TABLE domains (
   state TEXT NOT NULL CHECK (state IN ('waiting_for_dns','active','failed','removed'))
 ) STRICT;
 
-CREATE TABLE operations (
-  operation_id TEXT PRIMARY KEY,
-  instance_id TEXT NOT NULL REFERENCES instances,
-  kind TEXT NOT NULL CHECK (kind IN ('create','upgrade','roll_back','suspend','resume','export','restore','delete')),
-  step TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('waiting','running','done','failed','needs_person')),
-  attempt INTEGER NOT NULL,
-  fault_json TEXT,
-  started_at INTEGER NOT NULL,
-  finished_at INTEGER
-) STRICT;
-CREATE UNIQUE INDEX one_operation ON operations (instance_id) WHERE state IN ('waiting','running');
-
--- What one unit costs us, from a day on. Millionths of a dollar for each 1,000 units.
-CREATE TABLE unit_costs (
-  meter TEXT NOT NULL,
-  from_on TEXT NOT NULL,
-  micros_per_thousand INTEGER NOT NULL CHECK (micros_per_thousand >= 0),
-  source TEXT NOT NULL,                     -- the provider's price page
-  PRIMARY KEY (meter, from_on)
-) STRICT, WITHOUT ROWID;
-
 -- The providers' real bills, to compare with the meters each month.
 CREATE TABLE provider_bills (
   provider TEXT NOT NULL,
@@ -127,27 +79,6 @@ CREATE TABLE provider_bills (
   meter TEXT,                               -- NULL: a fixed cost
   amount_cents INTEGER NOT NULL,
   PRIMARY KEY (provider, month, line)
-) STRICT, WITHOUT ROWID;
-
-CREATE TABLE invoices (
-  invoice_id TEXT PRIMARY KEY,
-  account_id TEXT NOT NULL REFERENCES accounts,
-  month TEXT NOT NULL,
-  part INTEGER NOT NULL CHECK (part > 0),   -- 2 and up: large use paid before the month ended
-  cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
-  amount_cents INTEGER NOT NULL CHECK (amount_cents >= cost_cents),
-  lines_json TEXT NOT NULL,                 -- list of InvoiceLine: meter, amount, price
-  provider_ref TEXT UNIQUE,
-  state TEXT NOT NULL CHECK (state IN ('draft','held','sent','paid','failed','void')),
-  UNIQUE (account_id, month, part)
-) STRICT;
-
-CREATE TABLE usage_days (
-  instance_id TEXT NOT NULL REFERENCES instances,
-  on_day TEXT NOT NULL,
-  meter TEXT NOT NULL CHECK (meter IN ('requests','emails','video_minutes_stored','video_minutes_watched','live_minutes','push','file_mb','database_mb','rows_read','rows_written','object_seconds','cpu_ms','hostnames','sms')),
-  amount INTEGER NOT NULL,
-  PRIMARY KEY (instance_id, on_day, meter)
 ) STRICT, WITHOUT ROWID;
 
 -- The relay's own data.
@@ -177,11 +108,3 @@ CREATE TABLE broker_sign_ins (
   service TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
-
-CREATE TABLE operator_audit (
-  audit_id INTEGER PRIMARY KEY AUTOINCREMENT,
-  operator TEXT NOT NULL,
-  action TEXT NOT NULL,
-  instance_id TEXT,
-  at INTEGER NOT NULL
-) STRICT;

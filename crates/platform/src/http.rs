@@ -44,9 +44,9 @@ impl Http for WorkerHttp {
 #[derive(Clone, Debug)]
 pub struct BoundHttp(pub Fetcher);
 
-#[async_trait(?Send)]
-impl Http for BoundHttp {
-    async fn send(&self, request: &Request, limits: Limits) -> Result<Answer, NoAnswer> {
+impl BoundHttp {
+    /// Sends one request through the bound Worker, for a port that wraps this adapter.
+    pub async fn ask(&self, request: &Request, limits: Limits) -> Result<Answer, NoAnswer> {
         let deadline = Duration::try_from(limits.deadline).map_err(|_| NoAnswer::TimedOut)?;
         let exchange = async {
             let request = translate(request).map_err(|_| NoAnswer::ConnectionLost)?;
@@ -61,6 +61,13 @@ impl Http for BoundHttp {
             Either::Left((answer, _)) => answer,
             Either::Right(((), _)) => Err(NoAnswer::TimedOut),
         }
+    }
+}
+
+#[async_trait(?Send)]
+impl Http for BoundHttp {
+    async fn send(&self, request: &Request, limits: Limits) -> Result<Answer, NoAnswer> {
+        self.ask(request, limits).await
     }
 }
 
@@ -81,7 +88,7 @@ fn translate(request: &Request) -> worker::Result<worker::Request> {
     }
     let mut init = RequestInit::new();
     if let Some(body) = &request.body {
-        headers.set("content-type", body.content_type)?;
+        headers.set("content-type", body.content_type.as_ref())?;
         init.with_body(Some(Uint8Array::from(body.bytes.as_slice()).into()));
     }
     init.with_headers(headers)

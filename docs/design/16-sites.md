@@ -169,7 +169,7 @@ What an agent does for each, by search results of 2026-12-26. **[check]** each o
 - **`/llms.txt`** on each instance leads to a guide for this version, `/developers/sites.md`: the steps of each purchase, what may be on the site, each problem code and what to tell the visitor, and what the builders allow. The description of the API is in `/openapi.json`.
 - **Examples to copy, not to load.** The guide has whole small examples for plain HTML, React, Hugo, Astro and Wix. The site owns its copy and changes it at will. We run them all as tests.
 - **A try-out studio** with made-up clients, cards and mail, on the agent's own computer or in the net. An agent goes through sign-in, buying and cancelling there by itself.
-- **`npx openmind check-site <address>`** opens a page in a browser and says what is wrong: origin not listed, blocked by the page's policy, a price or time that differs from the API, times without the studio's zone, a button that no keyboard reaches, a card field that is not ours. An agent runs it until nothing is left.
+- **`npx openmind check-site <address>`** opens a page in a browser and says what is wrong: origin not listed, blocked by the page's policy, a price or time that differs from the API, a class by another clock than the studio's, a key in the page, a button that no keyboard reaches, a card field that is not ours. An agent runs it until nothing is left.
 - By MCP: "Connect my website" as a prompt, and reading the site's settings. Listing an origin needs a person.
 
 ## Data for a build

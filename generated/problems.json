@@ -115,6 +115,12 @@
       "status": 403
     },
     {
+      "code": "not_in_try_out",
+      "means": "A try-out studio has its own made-up service for this, and no other.",
+      "next": "tell_builder",
+      "status": 403
+    },
+    {
       "code": "wrong_code",
       "means": "The code is not the right one. It can be tried again.",
       "next": "correct",
@@ -443,6 +449,18 @@
       "means": "The video is longer than what still fits. `minutes` says how many do.",
       "next": "give_up",
       "status": 409
+    },
+    {
+      "code": "studio_read_only",
+      "means": "The studio's pages can only be read for now.",
+      "next": "wait",
+      "status": 503
+    },
+    {
+      "code": "studio_closed",
+      "means": "This studio is closed for now.",
+      "next": "wait",
+      "status": 503
     }
   ],
   "next": [

@@ -93,13 +93,11 @@ The first studio is chosen.
 | 12 | [Phone apps](#12-phone-apps) | iPhone and Android. | Not started | Later | [#105](https://github.com/lame/openmind/issues/105) |
 | 13 | [After that](#13-after-that) | The front desk that answers, hosted sites, the general release, and what single studios ask for. | Not started | Later | [#106](https://github.com/lame/openmind/issues/106) |
 
-"Built" for epics 3, 7, 10 and 11 counts what is in the third and fourth batch: [#92](https://github.com/lame/openmind/pull/92) (with [#86](https://github.com/lame/openmind/pull/86), [#87](https://github.com/lame/openmind/pull/87), [#89](https://github.com/lame/openmind/pull/89), [#90](https://github.com/lame/openmind/pull/90)), then [#88](https://github.com/lame/openmind/pull/88) and [#91](https://github.com/lame/openmind/pull/91).
-
 ## The order
 
 Points 1, 3 and 6 were decided. The rest of the order is a proposal.
 
-1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22), and merge the third and the fourth batch.
+1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)),
    and what brings the practice its bookings and cancels ([#170](https://github.com/lame/openmind/issues/170), with [#128](https://github.com/lame/openmind/issues/128)).
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages ([#134](https://github.com/lame/openmind/issues/134)), then
@@ -254,13 +252,12 @@ files for the accountant ([#79](https://github.com/lame/openmind/pull/79)), plan
 ### 8. Reaching clients
 
 **Done:** Posts with plan, approval and reminder ([#13](https://github.com/lame/openmind/pull/13), [#16](https://github.com/lame/openmind/pull/16), [#18](https://github.com/lame/openmind/pull/18), [#19](https://github.com/lame/openmind/pull/19), [#24](https://github.com/lame/openmind/pull/24), [#28](https://github.com/lame/openmind/pull/28), [#37](https://github.com/lame/openmind/pull/37)), results and links ([#32](https://github.com/lame/openmind/pull/32)), the
-feed ([#41](https://github.com/lame/openmind/pull/41)), emails to groups ([#48](https://github.com/lame/openmind/pull/48), [#65](https://github.com/lame/openmind/pull/65)), tags for media ([#51](https://github.com/lame/openmind/pull/51)), codes ([#55](https://github.com/lame/openmind/pull/55)), referrals ([#61](https://github.com/lame/openmind/pull/61)), emails that send
+feed ([#41](https://github.com/lame/openmind/pull/41)), emails to groups ([#48](https://github.com/lame/openmind/pull/48), [#65](https://github.com/lame/openmind/pull/65)), with pictures and a test to oneself first ([#172](https://github.com/lame/openmind/pull/172)), tags for media ([#51](https://github.com/lame/openmind/pull/51)), codes ([#55](https://github.com/lame/openmind/pull/55)), referrals ([#61](https://github.com/lame/openmind/pull/61)), emails that send
 themselves and Amazon SES ([#81](https://github.com/lame/openmind/pull/81)), texts through the studio's Twilio ([#75](https://github.com/lame/openmind/pull/75)), A/B tests and flags ([#40](https://github.com/lame/openmind/pull/40), [#44](https://github.com/lame/openmind/pull/44), [#57](https://github.com/lame/openmind/pull/57), [#64](https://github.com/lame/openmind/pull/64),
 [#73](https://github.com/lame/openmind/pull/73), [#82](https://github.com/lame/openmind/pull/82)).
 
 **Open:**
 
-- [#145](https://github.com/lame/openmind/issues/145) Pictures in marketing emails, and a test email to oneself
 - [#146](https://github.com/lame/openmind/issues/146) Try news, automatic emails and texts with real accounts
 - [#147](https://github.com/lame/openmind/issues/147) The "we have moved" message
 - [#148](https://github.com/lame/openmind/issues/148) Guest passes for workshops
@@ -364,14 +361,14 @@ Each piece of work takes a range, so that two never use the same number.
 
 | Range | For | Used |
 |---|---|---|
-| 0001 to 0133 | What is merged, or in the third and fourth batch | Leave the gaps |
+| 0001 to 0133 | What is merged | Leave the gaps |
 | 0134, 0175 to 0179 | Payment box and try-out studio | |
 | 0135 to 0139 | Hosting | |
 | 0140 to 0149 | Video and live | 0140, 0141 |
 | 0150 to 0154 | Websites that sign in with Openmind | 0150, 0151 |
 | 0155 to 0159 | Board | 0155 to 0158 |
 | 0160 to 0169 | Permissions | |
-| 0170 to 0174 | Marketing emails | |
+| 0170 to 0174 | Marketing emails | 0170 |
 | 0180 to 0184 | Comparing with the old system | |
 | 0185 to 0189 | Deleting a client's data | |
 | **From 0190** | **The next work. Write your range here** | |
