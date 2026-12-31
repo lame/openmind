@@ -103,6 +103,9 @@ pub struct Soon {
     /// Whether a person's step took over from it, so it no longer runs.
     #[serde(default)]
     pub is_over: bool,
+    /// Whether it stopped before it ended, so its rows were not looked at.
+    #[serde(default)]
+    pub stopped: bool,
 }
 
 /// The last time that the old system was read directly.

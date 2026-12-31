@@ -78,6 +78,13 @@ pub trait OldAnswerRepo {
     ) -> Result<(), DbFault>;
     /// Keeps a compared answer, if it is newer than the one kept. `false`: an older one came.
     fn keep(&self, import: &Id<Import>, row: &AnswerRow) -> Result<bool, DbFault>;
+    /// The answer kept for this class or client, if any.
+    fn answer(
+        &self,
+        import: &Id<Import>,
+        about: SaidKind,
+        outside_id: &str,
+    ) -> Result<Option<AnswerRow>, DbFault>;
     /// The differences, the longest standing first. A class that has begun by `now` is not one.
     fn differences(
         &self,

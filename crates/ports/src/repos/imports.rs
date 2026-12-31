@@ -194,10 +194,13 @@ pub trait ImportRepo {
     ) -> Result<Vec<StagedRow>, DbFault>;
     /// Whether a row of this part is about this client.
     fn has_of(&self, import: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault>;
-    /// Whether a booking row of this class could not come over, so its places here are short.
-    fn has_lost_booking(&self, import: &Id<Import>, class_id: &str) -> Result<bool, DbFault>;
+    /// The classes of booking rows that could not come over, so their places here are short.
+    fn lost_booking_classes(&self, import: &Id<Import>) -> Result<Vec<String>, DbFault>;
     /// Whether any row of the import waits to be brought over.
     fn has_waiting(&self, import: &Id<Import>) -> Result<bool, DbFault>;
+    /// Whether any row waits, apart from the unchecked rows of a quick reading that stopped in this
+    /// round.
+    fn has_waiting_apart(&self, import: &Id<Import>, round: u32) -> Result<bool, DbFault>;
     /// Rows of a part that are about this client, by their outside id.
     fn of_client(
         &self,

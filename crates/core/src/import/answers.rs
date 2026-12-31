@@ -346,6 +346,43 @@ pub fn compare_client(
     }
 }
 
+/// When only classes were compared, keeps a difference in passes that the kept answer had, so it
+/// does not vanish. If the kept answer had no difference in passes, nothing is added.
+pub fn keep_pass_difference(
+    (theirs, ours, differs): (SaidSide, SaidSide, bool),
+    kept: Option<(&SaidSide, &SaidSide)>,
+) -> (SaidSide, SaidSide, bool) {
+    let Some((kept_theirs, kept_ours)) = kept else {
+        return (theirs, ours, differs);
+    };
+    let kept_theirs = passes_of(kept_theirs);
+    let kept_ours = passes_of(kept_ours);
+    if kept_theirs == kept_ours {
+        return (theirs, ours, differs);
+    }
+    (
+        with_passes(theirs, kept_theirs),
+        with_passes(ours, kept_ours),
+        true,
+    )
+}
+
+fn passes_of(side: &SaidSide) -> PassLefts {
+    match side {
+        SaidSide::Client { passes, .. } => {
+            pass_map(passes.iter().map(|one| (one.pass_id.clone(), one.left)))
+        }
+        SaidSide::Places { .. } => BTreeMap::new(),
+    }
+}
+
+fn with_passes(side: SaidSide, passes: PassLefts) -> SaidSide {
+    match side {
+        SaidSide::Client { classes, .. } => client_side(classes.into_iter().collect(), passes),
+        other @ SaidSide::Places { .. } => other,
+    }
+}
+
 /// The passes of both sides that can be compared. A pass that the old system names and that we do
 /// not have here is left out of both sides. A pass of ours with visits left that they do not name
 /// is only ours.
@@ -676,6 +713,50 @@ mod tests {
         assert!(!is_in_pass_window(None, None, since));
     }
 
+    fn side(classes: &[&str], named: bool, left: Option<u32>) -> SaidSide {
+        let passes = if named {
+            vec![SaidPass {
+                pass_id: "55".to_owned(),
+                left,
+            }]
+        } else {
+            Vec::new()
+        };
+        SaidSide::Client {
+            classes: classes.iter().map(|id| (*id).to_owned()).collect(),
+            passes,
+        }
+    }
+
+    #[test]
+    fn a_pass_difference_stays_when_only_classes_are_compared() {
+        let kept_theirs = side(&["7"], true, Some(6));
+        let kept_ours = side(&["7"], true, Some(7));
+        let theirs = side(&["7", "8"], false, None);
+        let ours = theirs.clone();
+        let (found_theirs, found_ours, differs) = keep_pass_difference(
+            (theirs.clone(), ours.clone(), false),
+            Some((&kept_theirs, &kept_ours)),
+        );
+        assert!(differs);
+        assert_eq!(found_theirs, side(&["7", "8"], true, Some(6)));
+        assert_eq!(found_ours, side(&["7", "8"], true, Some(7)));
+        let same_theirs = side(&["7"], true, Some(7));
+        let same_ours = same_theirs.clone();
+        let (found_theirs, found_ours, differs) = keep_pass_difference(
+            (theirs.clone(), ours.clone(), false),
+            Some((&same_theirs, &same_ours)),
+        );
+        assert!(!differs);
+        assert_eq!(found_theirs, theirs);
+        assert_eq!(found_ours, ours);
+        let (found_theirs, found_ours, differs) =
+            keep_pass_difference((theirs.clone(), ours.clone(), true), None);
+        assert!(differs);
+        assert_eq!(found_theirs, theirs);
+        assert_eq!(found_ours, ours);
+    }
+
     fn fetched(daily: &str, soon: Option<(&str, &str, Vec<&str>)>) -> Fetched {
         let soon = soon.map(|(ended, began, classes)| Soon {
             at: at(ended),
@@ -687,6 +768,7 @@ mod tests {
             day: "2027-01-05".parse().unwrap(),
             asked: 0,
             is_over: false,
+            stopped: false,
         });
         Fetched {
             at: at(daily),

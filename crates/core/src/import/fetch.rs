@@ -589,6 +589,7 @@ mod tests {
             day,
             asked,
             is_over: false,
+            stopped: false,
         }
     }
 

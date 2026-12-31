@@ -41,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use super::job::{Went, change, in_step};
 use super::reading::{add_said_before, read_row};
 use super::round::{Not, Round};
-use super::{begin, found, is_waiting, note, runs_it, waiting};
+use super::{begin, found, note, runs_it, waiting};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Said, Stop};
 use crate::form::Form;
 use crate::run::require;
@@ -524,8 +524,7 @@ fn daily_begun(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<B
         return Ok(none());
     };
     // What waits for a person already must not come over with it.
-    let counts = repos.imports().counts(&import.id)?;
-    fetch.by_itself = !counts.iter().any(|count| is_waiting(count.verdict));
+    fetch.by_itself = !waits_for_person(import, repos)?;
     repos.imports().change(&ImportRow {
         round: import.round.saturating_add(1),
         step: Some(Step::Fetch(fetch)),
@@ -551,8 +550,7 @@ fn begin_soon(
     if import.state != ImportState::Applied || kept.notices.is_none() {
         return Ok(none());
     }
-    let counts = repos.imports().counts(&import.id)?;
-    if counts.iter().any(|count| is_waiting(count.verdict)) {
+    if waits_for_person(import, repos)? {
         return Ok(none());
     }
     let Some(fetched) = import.fetched.as_ref() else {
@@ -659,6 +657,7 @@ fn start_soon(
         day: today,
         asked,
         is_over: false,
+        stopped: false,
     };
     let mut fetch = Fetch::classes(ids, around_today(today));
     fetch.by_itself = true;
@@ -871,7 +870,7 @@ pub(super) async fn fetch(
     })
 }
 
-/// A quick reading that stopped leaves the classes that it did not read to the next one.
+/// A quick reading that stopped leaves all its classes to the next one.
 pub(super) fn stopped_soon(import: &ImportRow, fetch: &Fetch) -> Option<Fetched> {
     if fetch.kind != FetchKind::Classes {
         return None;
@@ -879,20 +878,30 @@ pub(super) fn stopped_soon(import: &ImportRow, fetch: &Fetch) -> Option<Fetched>
     let mut fetched = import.fetched.clone()?;
     let soon = fetched.soon.as_mut()?;
     let began_at = soon.began_at;
-    let mut classes = Vec::new();
     let mut left = soon.left.clone();
     for id in &soon.classes {
-        if fetch.read.contains(id) {
-            classes.push(id.clone());
-        } else {
-            left.push((id.clone(), began_at));
-        }
+        left.push((id.clone(), began_at));
     }
-    soon.classes = classes;
+    soon.classes.clear();
     soon.left = left;
     soon.asked = soon.asked.saturating_add(fetch.asked);
     soon.is_over = true;
+    soon.stopped = true;
     Some(fetched)
+}
+
+/// The round of a quick reading that stopped, if there was one.
+fn stopped_round(import: &ImportRow) -> Option<u32> {
+    let soon = import.fetched.as_ref()?.soon.as_ref()?;
+    soon.stopped.then_some(soon.round)
+}
+
+/// Whether a row waits for a person. The rows of a stopped quick reading do not.
+fn waits_for_person(import: &ImportRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    match stopped_round(import) {
+        Some(round) => repos.imports().has_waiting_apart(&import.id, round),
+        None => repos.imports().has_waiting(&import.id),
+    }
 }
 
 /// What a step that stopped leaves of a quick reading.

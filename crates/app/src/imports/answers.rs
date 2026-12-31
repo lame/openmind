@@ -18,7 +18,7 @@ use openmind_core::id::{Id, Import, Person, Service, Session};
 use openmind_core::import::answers::{
     ClassHere, ClientCheck, OldAnswer, OldPassLeft, OldPlaceLeft, OldSaid, PlaceCheck, SaidAbout,
     SaidKind, SaidSide, compare_client, compare_places, is_in_class_window, is_in_pass_window,
-    is_in_time, is_skipped, is_still_to_come, left_as_said,
+    is_in_time, is_skipped, is_still_to_come, keep_pass_difference, left_as_said,
 };
 use openmind_core::import::columns::Field;
 use openmind_core::import::plan::ImportState;
@@ -252,6 +252,7 @@ fn places(
     classes: &[OldPlaceLeft],
     at: Timestamp,
 ) -> Result<(Vec<AnswerRow>, u32, u32), DbFault> {
+    let lost = lost_booking_classes(repos, import)?;
     let mut skipped = BTreeSet::new();
     let mut ours = BTreeMap::new();
     let mut about = BTreeMap::new();
@@ -260,7 +261,7 @@ fn places(
         if class_moved(repos, import, &one.class_id)? {
             continue;
         }
-        if skipped_places(repos, import, &one.class_id)? {
+        if lost.contains(&one.class_id) || skipped_class(repos, import, &one.class_id)? {
             skipped.insert(one.class_id.clone());
         }
         if let Some((left, class)) = our_places(repos, import, &one.class_id, at)? {
@@ -316,6 +317,13 @@ fn client(
     let compares_passes = heard.is_empty();
     let class_here = class_heres(repos, import, said.classes, at)?;
     let our_classes = our_client_classes(repos, import, (said.client_id, said.classes_until), at)?;
+    let kept = if compares_passes {
+        None
+    } else {
+        repos
+            .old_answers()
+            .answer(&import.id, SaidKind::Client, said.client_id)?
+    };
     let (said_passes, our_passes, unknown, moved_passes) = if compares_passes {
         let (kept, moved, unknown) = kept_passes(repos, import, said.passes)?;
         let our_passes = our_client_passes(repos, import, &said, at)?;
@@ -339,6 +347,8 @@ fn client(
             ours,
             differs,
         } => {
+            let kept = kept.as_ref().map(|row| (&row.theirs, &row.ours));
+            let (theirs, ours, differs) = keep_pass_difference((theirs, ours, differs), kept);
             let row = AnswerRow {
                 about: SaidKind::Client,
                 outside_id: said.client_id.to_owned(),
@@ -394,11 +404,12 @@ fn skipped_class(repos: &dyn Repos, import: &ImportRow, class_id: &str) -> Resul
     Ok(is_skipped(import.fetched.as_ref(), &heard))
 }
 
-fn skipped_places(repos: &dyn Repos, import: &ImportRow, class_id: &str) -> Result<bool, DbFault> {
-    if skipped_class(repos, import, class_id)? {
-        return Ok(true);
-    }
-    repos.imports().has_lost_booking(&import.id, class_id)
+fn lost_booking_classes(
+    repos: &dyn Repos,
+    import: &ImportRow,
+) -> Result<BTreeSet<String>, DbFault> {
+    let classes = repos.imports().lost_booking_classes(&import.id)?;
+    Ok(classes.into_iter().collect())
 }
 
 fn heard_of_client(

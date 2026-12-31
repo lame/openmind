@@ -60,7 +60,7 @@ Mindbody can send a signed notice for each booking and cancel, wherever it was m
 - `classRosterBooking.cancelled` never says whether it was late. The notice of the new status does. If neither came, nothing is asked **[check]**, and the place that was given up is not counted for others who booked before it.
 - The page says when the last one came, how many bookings and cancels were compared, and how many went differently here. New bookings of which no notice came so far are counted, and so are notices that we could not read. When none came for two days while a reading found new bookings, it warns.
 - **Five minutes after a notice, that class is read again,** together with others of which notices came meanwhile. So what clients do there is here and compared soon, and not only the next day. At most 25 classes are read together, and at most 300 questions a day are asked for this, because Mindbody may charge for them. What does not fit waits for its turn or for the daily reading, which goes on as before.
-- What a reading that stopped did not read is read by the next one.
+- The classes of a reading that stopped are all read again by the next one, and nobody has to do anything for it.
 - No such reading begins while something waits for a person, and it changes nothing of other classes, passes or clients.
 - They are deleted with the files of the import, and when it is taken back.
 
@@ -84,7 +84,7 @@ While both systems run, the studio's own website still asks the old one. Its ser
 **What we say back is only whether it was taken,** never what we would have answered: 200 with nothing in it, 400 for another shape, 403 for a wrong key. The website sends it after it answered its visitor, waits for nothing and does not try again. If Openmind is down, nobody there notices.
 
 - **It changes nothing here.** It gives no place, sends nothing and moves no money.
-- **It compares only what a reading could know.** A class or client of which a notice came after the last reading counts as not compared. So does everything while a reading or an import runs or stopped, and while rows wait to be brought over, and a class of which a booking could not come over. A quick reading brings no passes, so those of a client with a notice are compared again after the daily one.
+- **It compares only what a reading could know.** A class or client of which a notice came after the last reading counts as not compared. So does everything while a reading or an import runs or stopped, and while rows wait to be brought over, and a class of which a booking could not come over. A quick reading brings no passes, so those of a client with a notice are compared again after the daily one. A difference in them stays listed until then. The notices don't cover private sessions, so one booked since the daily reading shows as a difference in its pass.
 - Classes, clients and passes that we don't have are counted, and are no difference.
 - A notice that comes later than the answer takes the answer back, because it may explain it. Without notices, a booking made since the last daily reading shows as a difference, and the page says so.
 - Visits that Mindbody counts without naming a client are in its number of places and not in ours **[check]**.

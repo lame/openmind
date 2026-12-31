@@ -91,16 +91,7 @@ impl<S: Sql> OldAnswerRepo for SqlRepos<'_, S> {
     }
 
     fn keep(&self, import: &Id<Import>, row: &AnswerRow) -> Result<bool, DbFault> {
-        let found = self.0.rows(
-            "SELECT * FROM old_answers WHERE import_id = ? AND about = ? AND outside_id = ?",
-            &[
-                import.as_str().into(),
-                word(&row.about)?,
-                row.outside_id.as_str().into(),
-            ],
-            answer,
-        )?;
-        let was = first(found);
+        let was = self.answer(import, row.about, &row.outside_id)?;
         if !is_newer(row.at, was.as_ref().map(|one| one.at)) {
             return Ok(false);
         }
@@ -134,6 +125,20 @@ impl<S: Sql> OldAnswerRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(true)
+    }
+
+    fn answer(
+        &self,
+        import: &Id<Import>,
+        about: SaidKind,
+        outside_id: &str,
+    ) -> Result<Option<AnswerRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM old_answers WHERE import_id = ? AND about = ? AND outside_id = ?",
+            &[import.as_str().into(), word(&about)?, outside_id.into()],
+            answer,
+        )?;
+        Ok(first(found))
     }
 
     fn differences(

@@ -334,6 +334,7 @@ fn used_quick_day(moving: &Moving, asked: u32) {
             day,
             asked,
             is_over: false,
+            stopped: false,
         });
         row.fetched = Some(fetched);
         repos.imports().change(&row)?;
@@ -611,6 +612,7 @@ fn names_decided_after_a_quick_reading_check_the_rows_again() {
     let pass_row = "SELECT count(*) AS n FROM import_rows
         WHERE part = 'passes' AND outside_id = '57' AND verdict = 'problem'";
     assert_eq!(moving.counts(pass_row), 1);
+    moving.old.asked();
     add_class_eight_visit(&moving);
     advance(&mut moving, 1);
     let at = moving.office.now.to_string();
@@ -618,6 +620,9 @@ fn names_decided_after_a_quick_reading_check_the_rows_again() {
     assert_eq!(deliver(&moving, &name, &message), News::Taken);
     advance(&mut moving, 5);
     moving.works();
+    let asked = moving.old.asked();
+    assert!(asked.iter().any(|path| path == "class/classes"));
+    assert!(asked.iter().any(|path| path == "class/classvisits"));
     let decide = DecideImportNames {
         import_id: moving.import.clone(),
         names: vec![DecidedName {
@@ -670,4 +675,91 @@ fn a_quick_reading_that_stopped_leaves_its_unread_classes_for_the_next_one() {
     let after = import_row(&moving).fetched.unwrap().soon.unwrap();
     assert_eq!(after.classes, ["8"]);
     assert_eq!(after.asked, 3);
+}
+
+fn waiting_rows(moving: &Moving) -> i64 {
+    moving.counts(
+        "SELECT count(*) AS n FROM import_rows
+         WHERE verdict IN ('unchecked','create','link','update','gone')",
+    )
+}
+
+fn assert_midway_stop_is_applied(moving: &Moving) {
+    let arrived = "SELECT count(*) AS n FROM import_rows AS r
+        JOIN bookings AS b ON b.booking_id = r.our_id
+        WHERE r.part = 'bookings' AND r.outside_id = '10'";
+    assert_eq!(moving.counts(arrived), 1);
+    let cancelled = "SELECT count(*) AS n FROM import_rows
+        WHERE part = 'bookings' AND outside_id = '3'";
+    assert_eq!(moving.counts(cancelled), 0);
+    assert_eq!(waiting_rows(moving), 0);
+    let view = moving.view();
+    assert_eq!((view.busy, view.fault), (None, None));
+}
+
+fn stopped_midway_with_two_classes() -> Moving {
+    let (mut moving, name) = ready();
+    add_class_eight_visit(&moving);
+    moving.lets(|studio| {
+        studio.visits[2]["Cancelled"] = json!(true);
+        studio
+            .visits
+            .push(visit(10, (Some(7), "2027-01-06"), "102", false));
+    });
+    let at = moving.office.now.to_string();
+    let seven = created("m-seven", &at, 7, 10, "102");
+    let eight = created("m-eight", &at, 8, 9, "100");
+    assert_eq!(deliver(&moving, &name, &seven), News::Taken);
+    assert_eq!(deliver(&moving, &name, &eight), News::Taken);
+    advance(&mut moving, 5);
+    // Begin, ask the classes, and read the bookings of class 7.
+    step(&moving);
+    step(&moving);
+    step(&moving);
+    moving.old.changes_password();
+    step(&moving);
+    let row = import_row(&moving);
+    assert_eq!(row.fault.as_deref(), Some("signed_out_there"));
+    let soon = row.fetched.unwrap().soon.unwrap();
+    assert_eq!(soon.classes.len(), 0);
+    assert_eq!(
+        soon.left,
+        [
+            ("7".to_owned(), soon.began_at),
+            ("8".to_owned(), soon.began_at)
+        ]
+    );
+    assert_eq!(soon.asked, 2);
+    moving
+}
+
+#[test]
+fn a_stopped_quick_reading_goes_on_by_itself_after_signing_in() {
+    let mut moving = stopped_midway_with_two_classes();
+    moving.connects("another").unwrap();
+    advance(&mut moving, 5);
+    moving.old.asked();
+    moving.works();
+    let asked = moving.old.asked();
+    assert!(asked.iter().any(|path| path == "class/classes"));
+    assert_eq!(
+        asked
+            .iter()
+            .filter(|path| *path == "class/classvisits")
+            .count(),
+        2
+    );
+    assert_midway_stop_is_applied(&moving);
+}
+
+#[test]
+fn a_stopped_quick_reading_lets_the_daily_one_go_on_by_itself() {
+    let mut moving = stopped_midway_with_two_classes();
+    moving.connects("another").unwrap();
+    advance(&mut moving, 24 * 60);
+    moving.old.asked();
+    moving.works();
+    let asked = moving.old.asked();
+    assert!(asked.iter().any(|path| path == "client/clients"));
+    assert_midway_stop_is_applied(&moving);
 }

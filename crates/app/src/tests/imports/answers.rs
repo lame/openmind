@@ -575,6 +575,7 @@ fn make_busy(moving: &Moving, fault: Option<&str>) {
                     day,
                     asked: 1,
                     is_over: false,
+                    stopped: false,
                 });
             }
             import.fault = None;
@@ -904,4 +905,71 @@ fn a_class_that_has_begun_is_no_difference_but_still_compared() {
         }
     );
     assert_eq!(found.answers.differences.len(), 0);
+}
+
+#[test]
+fn a_pass_difference_stays_when_only_classes_are_compared() {
+    let (mut moving, notice_name) = soon::ready();
+    let key = make_key(&moving).key.0.reveal().to_owned();
+    let name = name(&moving);
+    let now = moving.office.now;
+    let older = now
+        .checked_sub(jiff::SignedDuration::from_mins(5))
+        .unwrap()
+        .to_string();
+    let left = pass_left(&moving, "55");
+    let fewer = left.map(|left| left.saturating_sub(1));
+    let older_said = client(&older, "100", &["7"], &[("55", fewer)]);
+    let found = answer_client(&moving, &name, &key, &older_said);
+    assert_eq!(found.answers.clients.differ, 1);
+    let before = only_difference(&found);
+    let since = before.since;
+    assert_eq!(
+        before.theirs,
+        SaidSide::Client {
+            classes: vec!["7".to_owned()],
+            passes: vec![openmind_core::import::answers::SaidPass {
+                pass_id: "55".to_owned(),
+                left: fewer,
+            }],
+        }
+    );
+    soon::add_class_eight_visit(&moving);
+    let at = moving.office.now.to_string();
+    let notice = soon::created("m-pass-diff", &at, 8, 9, "100");
+    assert_eq!(
+        soon::deliver(&moving, &notice_name, &notice),
+        crate::checkout::news::News::Taken
+    );
+    soon::advance(&mut moving, 5);
+    moving.works();
+    let at = moving.office.now.to_string();
+    let class_only = client(&at, "100", &["7", "8"], &[]);
+    let found = answer_client(&moving, &name, &key, &class_only);
+    put_pass_difference_check(&found, &since);
+}
+
+fn put_pass_difference_check(found: &Practice, since: &jiff::Timestamp) {
+    let difference = only_difference(found);
+    assert_eq!(difference.since, *since);
+    assert_eq!(
+        difference.theirs,
+        SaidSide::Client {
+            classes: vec!["7".to_owned(), "8".to_owned()],
+            passes: vec![openmind_core::import::answers::SaidPass {
+                pass_id: "55".to_owned(),
+                left: Some(6)
+            }],
+        }
+    );
+    assert_eq!(
+        difference.ours,
+        SaidSide::Client {
+            classes: vec!["7".to_owned(), "8".to_owned()],
+            passes: vec![openmind_core::import::answers::SaidPass {
+                pass_id: "55".to_owned(),
+                left: Some(7)
+            }],
+        }
+    );
 }
