@@ -23,11 +23,13 @@ use crate::company::GetInstance;
 use crate::run::{answer, execute, preview};
 use crate::sign_in::EXAMPLE_SET_UP_CODE;
 
+mod accounts;
 mod agents;
 mod arrivals;
 mod backups;
 mod bills;
 mod board;
+mod board_week;
 mod book_checks;
 mod booking;
 mod books;
@@ -64,6 +66,8 @@ mod media;
 mod notes;
 mod office;
 mod on_site;
+mod online;
+mod openid;
 mod outside;
 mod passes;
 mod passkeys;
@@ -77,6 +81,7 @@ mod reports;
 mod requests;
 mod restore;
 mod roles;
+mod rules;
 mod sales;
 mod schedule;
 mod second_factor;
@@ -95,6 +100,7 @@ mod time_cards;
 mod try_out;
 mod upkeep;
 mod variables;
+mod videos;
 mod webhooks;
 
 const KEY: &str = "a-key-of-one-press";
@@ -430,6 +436,24 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
+    // Only an email has a link that opens something.
+    ("sign_up_for_webinar", ProblemCode::NotFound),
+    ("say_host_is_here", ProblemCode::NotFound),
+    ("leave_webinar", ProblemCode::NotFound),
+    ("claim_live_gift", ProblemCode::NotFound),
+    ("invite_to_meeting", ProblemCode::NotFound),
+    ("report_live_trouble", ProblemCode::NotFound),
+    ("plan_live", ProblemCode::NotFound),
+    ("change_live", ProblemCode::NotFound),
+    ("stop_live", ProblemCode::NotFound),
+    ("get_live_guests", ProblemCode::NotFound),
+    // What the service with the videos says comes from outside.
+    ("watch_video", ProblemCode::ServiceUnavailable),
+    ("start_video", ProblemCode::ServiceUnavailable),
+    ("check_videos", ProblemCode::ServiceUnavailable),
+    ("bring_in_videos", ProblemCode::ServiceUnavailable),
+    ("change_video", ProblemCode::NotFound),
+    ("remove_video", ProblemCode::NotFound),
     ("stop_marketing", ProblemCode::NotFound),
     ("pause_we_miss_you", ProblemCode::NotFound),
     ("look_at_letter", ProblemCode::NotFound),
@@ -454,6 +478,16 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_flag_use", ProblemCode::NotFound),
     ("set_up", ProblemCode::AlreadySetUp),
     ("finish_email_sign_in", ProblemCode::CodeOver),
+    ("finish_my_email", ProblemCode::CodeOver),
+    ("make_my_main_email", ProblemCode::NotFound),
+    ("remove_my_email", ProblemCode::NotFound),
+    ("remove_my_service", ProblemCode::NotFound),
+    ("sign_out_person", ProblemCode::NotFound),
+    ("block_sign_in", ProblemCode::NotFound),
+    ("allow_sign_in", ProblemCode::NotFound),
+    ("reset_second_factor", ProblemCode::NotFound),
+    ("get_openid_asked", ProblemCode::OriginNotListed),
+    ("allow_openid", ProblemCode::OriginNotListed),
     // The clock here stands at 1970, and those days are still to come.
     ("attendance_report", ProblemCode::WrongFields),
     ("retention_report", ProblemCode::WrongFields),
@@ -525,6 +559,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("change_discount", ProblemCode::NotFound),
     ("end_tax_rate", ProblemCode::NotFound),
     ("get_board", ProblemCode::NotFound),
+    ("get_week_plan", ProblemCode::NotFound),
     ("get_time_card", ProblemCode::NotFound),
     ("list_time_cards", ProblemCode::NotFound),
     ("get_pay_hours", ProblemCode::NotFound),
@@ -540,6 +575,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_task", ProblemCode::NotFound),
     ("change_task", ProblemCode::NotFound),
     ("move_task", ProblemCode::NotFound),
+    ("postpone_task", ProblemCode::NotFound),
     ("comment_on_task", ProblemCode::NotFound),
     ("create_project", ProblemCode::NotFound),
     ("change_project", ProblemCode::NotFound),

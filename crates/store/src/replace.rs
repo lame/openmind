@@ -251,6 +251,8 @@ impl<D: Database> Replacer for SqlStore<D> {
             migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
             // Opens nothing any more, unless it is the one of today.
             tx.run("DELETE FROM test_key", &[])?;
+            // What the calendars have now is not what the copy knows of them.
+            tx.run("DELETE FROM own_calendars", &[])?;
             let knows_today = match &today {
                 Some(today) => today.put_into(tx)?,
                 None => false,

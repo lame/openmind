@@ -23,6 +23,8 @@ describe('check-layers', () => {
     expect(uses('app', 'worker')).toEqual(['app may not use worker']);
     expect(uses('api', 'worker')).toEqual([]);
     expect(uses('store', 'rusqlite', 'dev')).toEqual(['store may not use rusqlite']);
+    expect(uses('core', 'cedar-policy')).toEqual(['core may not use cedar-policy']);
+    expect(uses('policy', 'cedar-policy')).toEqual([]);
   });
 
   it('asks for a row for a new crate', () => {

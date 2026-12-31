@@ -16,6 +16,7 @@ use openmind_app::imports::files;
 use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
+use openmind_app::sign_in::openid::server;
 use openmind_app::texts::mine::hear_answer;
 use openmind_app::try_out;
 use openmind_app::try_out::fill::{NotFilled, fill};
@@ -24,6 +25,7 @@ use openmind_core::access::Actor;
 use openmind_core::variable::Variable;
 use openmind_platform::ambient::{IDS, WorkerClock};
 use openmind_ports::ambient::{Clock as _, IdSource};
+use openmind_ports::database::DbFault;
 use openmind_ports::messages::{MailNews, SignedNews};
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::Store;
@@ -104,13 +106,13 @@ pub fn about_us(path: &str, origin: &str) -> Option<Result<Response>> {
             oauth::about_resource(origin)
         }
         "/.well-known/oauth-authorization-server" => oauth::about_server(origin),
-        _ => return None,
+        _ => server::about(path, origin)?,
     };
     Some(json(200, about.to_string()))
 }
 
 /// The two addresses of OAuth that a program calls by itself.
-pub async fn oauth(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
+async fn oauth(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
     if request.method() != Method::Post {
         return problem(ProblemCode::NotFound);
     }
@@ -130,6 +132,95 @@ pub async fn oauth(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Re
             problem(ProblemCode::Unavailable)
         }
     }
+}
+
+/// Who asks in the form of a standard, and not in that of our API.
+#[derive(Clone, Copy)]
+pub enum ByForm {
+    Program,
+    Website,
+}
+
+pub fn by_form(path: &str) -> Option<ByForm> {
+    if path.starts_with("/oauth/") {
+        Some(ByForm::Program)
+    } else {
+        path.starts_with("/oidc/").then_some(ByForm::Website)
+    }
+}
+
+pub async fn with_form(
+    by: ByForm,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    request: Request,
+) -> Result<Response> {
+    match by {
+        ByForm::Program => oauth(store, ask, request).await,
+        ByForm::Website => openid(store, ask, request).await,
+    }
+}
+
+/// What the server of a website asks when someone signs in there (`OpenID` Connect).
+async fn openid(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
+    let path = request.path();
+    let authorization = request.headers().get("Authorization")?;
+    if path == server::USER_INFO {
+        let bearer = authorization
+            .as_deref()
+            .and_then(|sent| sent.strip_prefix("Bearer "));
+        return match server::user_info(store, ask, bearer.unwrap_or_default()) {
+            Ok(Ok(claims)) => json(200, claims.to_string()),
+            Ok(Err(why)) => no_info(Some(why)),
+            Err(fault) => openid_fault(&fault),
+        };
+    }
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let form = request.text().await?;
+    if form.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let sent = server::Sent {
+        authorization: authorization.as_deref(),
+        form: &form,
+    };
+    let reply = match path.as_str() {
+        server::TOKEN => server::give_token(store, ask, sent),
+        server::REVOKE => server::take_back(store, ask, sent),
+        _ => return problem(ProblemCode::NotFound),
+    };
+    match reply {
+        Ok(reply) => {
+            let response = json(reply.status, reply.body.to_string())?;
+            if reply.status == 401 {
+                let how = "Basic realm=\"openmind\"";
+                response.headers().set("WWW-Authenticate", how)?;
+            }
+            Ok(response)
+        }
+        Err(fault) => openid_fault(&fault),
+    }
+}
+
+fn openid_fault(fault: &DbFault) -> Result<Response> {
+    worker::console_error!("openid: {fault}");
+    problem(ProblemCode::Unavailable)
+}
+
+/// `None`: no token came along.
+pub fn no_info(why: Option<server::NoInfo>) -> Result<Response> {
+    let (status, word) = match why {
+        None => (401, None),
+        Some(server::NoInfo::InvalidToken) => (401, Some("invalid_token")),
+        Some(server::NoInfo::InsufficientScope) => (403, Some("insufficient_scope")),
+    };
+    let response = json(status, serde_json::json!({ "error": word }).to_string())?;
+    let error = word.map(|word| format!(" error=\"{word}\""));
+    let how = format!("Bearer{}", error.unwrap_or_default());
+    response.headers().set("WWW-Authenticate", &how)?;
+    Ok(response)
 }
 
 /// Tells a program without a good token where to get one (RFC 9728, 5.1).

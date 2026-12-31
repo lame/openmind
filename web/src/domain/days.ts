@@ -16,6 +16,11 @@ export const dayText = (day: string, language: string): string =>
 export const dateText = (day: string, language: string): string =>
   dayAs(day, language, { dateStyle: 'long' });
 
+/** The name of a day of the week, from 1 for Monday to 7 for Sunday. */
+export const weekdayText = (day: number, language: string): string =>
+  // A Monday was the first of January 2024.
+  dayAs(`2024-01-0${String(day)}`, language, { weekday: 'long' });
+
 const DAY = 24 * 60 * 60 * 1000;
 const inUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
 const written = (at: Date): string => at.toISOString().slice(0, 10);

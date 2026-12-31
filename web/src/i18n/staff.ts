@@ -3,6 +3,7 @@ import { backups } from './texts/backups.ts';
 import { board } from './texts/board.ts';
 import { books } from './texts/books.ts';
 import { month } from './texts/month.ts';
+import { accounts } from './texts/accounts.ts';
 import { clients } from './texts/clients.ts';
 import { connections } from './texts/connections.ts';
 import { desk } from './texts/desk.ts';
@@ -31,6 +32,8 @@ import { practice } from './texts/practice.ts';
 import { readers } from './texts/readers.ts';
 import { reports } from './texts/reports.ts';
 import { staffPay } from './texts/staff-pay.ts';
+import { online } from './texts/online.ts';
+import { videosOffice } from './texts/videos-office.ts';
 import type { AppLanguage } from './language.ts';
 
 /** What only the staff read. It is loaded once one of their screens, or their menu, asks for it. */
@@ -53,6 +56,7 @@ export const staff = (language: AppLanguage) => ({
   variablesPage: variables[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
+  accountsPage: accounts[language],
   notesPage: notes[language],
   historyPage: history[language],
   joiningPage: joining[language],
@@ -68,4 +72,6 @@ export const staff = (language: AppLanguage) => ({
   readerPage: readers[language],
   reportsPage: reports[language],
   staffPayPage: staffPay[language],
+  videosOfficePage: videosOffice[language],
+  onlinePage: online[language],
 });

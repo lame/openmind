@@ -20,6 +20,7 @@ use crate::http::{Reply, answer};
 use crate::stripe::{Fields, Mishap};
 
 const CALENDARS: &str = "https://www.googleapis.com/calendar/v3/calendars";
+const BUSY: &str = "https://www.googleapis.com/calendar/v3/freeBusy";
 const FILES: &str = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD: &str = "https://www.googleapis.com/upload/drive/v3/files";
 /// How long an access key lasts, in seconds.
@@ -73,6 +74,8 @@ pub struct FakeGoogle {
     lasting: RefCell<BTreeMap<String, (String, String)>>,
     access: RefCell<BTreeMap<String, Access>>,
     calendars: RefCell<BTreeMap<String, Calendar>>,
+    /// What people have in their main calendar.
+    busy: RefCell<Vec<Value>>,
     files: RefCell<BTreeMap<String, DriveFile>>,
     refuses: RefCell<BTreeMap<String, (u16, &'static str)>>,
     is_down: Cell<bool>,
@@ -103,6 +106,10 @@ fn word<'a>(value: &'a Value, name: &str) -> &'a str {
 impl Calendar {
     fn change(&mut self, (method, rest): (Method, &[&str]), sent: Value) -> Outcome {
         match (method, rest) {
+            (Method::Get, []) => {
+                let all: Vec<&Value> = self.events.values().collect();
+                Ok(json!({ "items": all }))
+            }
             (Method::Post, []) => self.add(sent),
             (Method::Put, [event]) => {
                 self.deleted.remove(*event);
@@ -143,6 +150,7 @@ impl FakeGoogle {
             lasting: RefCell::default(),
             access: RefCell::default(),
             calendars: RefCell::default(),
+            busy: RefCell::default(),
             files: RefCell::default(),
             refuses: RefCell::default(),
             is_down: Cell::default(),
@@ -211,6 +219,33 @@ impl FakeGoogle {
 
     pub fn deletes_calendars(&self) {
         self.calendars.borrow_mut().clear();
+    }
+
+    /// The person has something to do in their main calendar.
+    pub fn is_busy(&self, from: &str, until: &str) {
+        let taken = json!({ "start": from, "end": until });
+        self.busy.borrow_mut().push(taken);
+    }
+
+    /// The person adds or moves something in a calendar of ours.
+    pub fn moves(&self, event: &str, from: &str, until: &str) {
+        for calendar in self.calendars.borrow_mut().values_mut() {
+            let sent = json!({
+                "id": event,
+                "summary": "Moved",
+                "start": { "dateTime": from },
+                "end": { "dateTime": until },
+            });
+            calendar.events.insert(event.to_owned(), sent);
+        }
+    }
+
+    /// The person removes something from a calendar of ours.
+    pub fn removes(&self, event: &str) {
+        for calendar in self.calendars.borrow_mut().values_mut() {
+            calendar.events.remove(event);
+            calendar.deleted.insert(event.to_owned());
+        }
     }
 
     /// Every file and folder, by its id, also those in the bin.
@@ -387,6 +422,12 @@ impl FakeGoogle {
         calendar.change((request.method, rest), sent)
     }
 
+    fn busy(&self, request: &Request) -> Outcome {
+        self.account(request, "calendar.freebusy")?;
+        let busy = self.busy.borrow().clone();
+        Ok(json!({ "calendars": { "primary": { "busy": busy } } }))
+    }
+
     fn drive(&self, request: &Request, path: &str) -> Outcome {
         if self.is_turned_off.get() {
             return Err(refusal(403, "accessNotConfigured"));
@@ -456,8 +497,10 @@ impl FakeGoogle {
         let outcome = match address {
             "https://oauth2.googleapis.com/token" => self.token(&form),
             "https://oauth2.googleapis.com/revoke" => self.revoke(&form),
+            BUSY => self.busy(request),
             _ => match address.strip_prefix(CALENDARS) {
                 Some(path) => {
+                    let path = path.split_once('?').map_or(path, |(path, _)| path);
                     let steps = path.split('/').filter(|step| !step.is_empty());
                     self.calendar(request, &steps.collect::<Vec<_>>())
                 }

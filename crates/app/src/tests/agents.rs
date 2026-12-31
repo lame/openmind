@@ -26,7 +26,9 @@ use crate::agents::oauth::{Reply, about_server, give_token, take_back};
 use crate::agents::{ListGrants, ListPrograms};
 use crate::before::{Services, before};
 use crate::sign_in::caller;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 
 const HERE: &str = "https://studio.example";
 const BACK: &str = "https://assistant.example/back";
@@ -601,6 +603,8 @@ fn meet(office: &Office, actor: &Actor, site: &Site) -> Result<Option<Said>, Fai
         apps: &no_apps(),
         old_systems: &no_old_systems(),
         texting: &Phones::default(),
+        videos: &VideoShelf::default(),
+        rooms: &LiveHouse::default(),
     };
     let path = GetAccessAsked::FACTS.path;
     let said = before(services, &office.studio.store, &ask, (path, &input));

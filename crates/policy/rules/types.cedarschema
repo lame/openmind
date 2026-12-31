@@ -1,0 +1,23 @@
+// What the rules can ask about. The actions stand in generated/actions.txt, and `Holds` in
+// generated/holds.cedarschema.
+
+// A studio, or the company itself.
+entity Place;
+
+entity Person = { holds: Holds };
+entity Agent = { scopes: Set<String> };
+entity Visitor;
+// Openmind itself, when a time has come.
+entity Job;
+
+// What an action is about.
+entity Thing = { places: Set<Place>, owner?: Person };
+
+type Now = {
+  // 0 for the usual sign-in, 1 for a fresh one, 2 for a strong one.
+  strength: Long,
+  // Someone who may do it themselves has said yes.
+  agreed: Bool,
+  // The request came from a page with another address than ours.
+  elsewhere: Bool,
+};

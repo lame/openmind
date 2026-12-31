@@ -17,6 +17,7 @@ use openmind_ports::service::{FaultKind, SafeCode, ServiceFault};
 use super::apps::{self, ConnectedApp, Reached, Standing, Turn};
 use super::keys::{self, Key};
 use crate::action::Ask;
+use crate::board::works_with_tasks;
 use crate::effects::Outside;
 
 /// How long a change here can take until it is there.
@@ -78,10 +79,27 @@ fn left(standing: Standing) -> Option<LinkTrouble> {
     }
 }
 
+/// Whether it is of a person who works with tasks in no studio any more, or whom staff keep out.
+fn has_left(link: &LinkRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let Some(person) = &link.person else {
+        return Ok(false);
+    };
+    for studio in repos.places().studios()? {
+        if works_with_tasks(&studio.id, person, repos)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Looks at each app that works, and plans a turn for those that are behind.
 pub fn compare(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let mut next = NOTHING_CONNECTED;
     for link in repos.linked().links()? {
+        if has_left(&link, repos)? {
+            super::end(link, repos, ask)?;
+            continue;
+        }
         let app = apps::of(link.app, link.version);
         let Some(app) = app.filter(|_| link.state == LinkState::Working) else {
             continue;

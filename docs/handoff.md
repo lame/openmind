@@ -19,20 +19,19 @@ State of the work on 2026-12-30, for picking it up without earlier context.
 
 | Pull request | What it adds |
 |---|---|
-| 79 | A month beside others, bills written down, files for the accountant |
-| 80 | Reading Mindbody directly, notes on clients, joining two records of one person |
-| 81 | Emails that send themselves, Amazon SES as a second email service |
-| 82 | Flags decided on a website's own server |
-| 83 | Installer, backups, restore over live data, the first rules of the managed service |
-| 84 | News for a website's own server, new builds of static websites, the beginning of the try-out studio |
+| 86 | A board that is easier to use, planning the week, time to the minute, board emails, a person's own Google Calendar |
+| 87 | Websites sign people in with Openmind, and staff manage accounts |
+| 89 | Videos, webinars and online meetings |
+| 90 | The rules of who may do what in Cedar, beside today's check, in tests only |
 
-The batch before it was 78, with 65 to 77.
+The batch before it was 85, with 79 to 84. The first was 78, with 65 to 77.
 
 ## Started, not in the batch
 
 | Work | State | Next step |
 |---|---|---|
 | Managed service | Its rules are written, and nothing runs them | The Workers for it, the button, moving between hosts |
+| Rules of who may do what | They are compared with today's check in tests, and decide nothing yet | Step 2 in section 27 of the design |
 | Try-out studio | It exists, without cards | Made-up cards, then the site checker |
 
 ## Not proven yet

@@ -28,4 +28,6 @@ pub trait OutsideRepo {
         subject: &str,
         at: Timestamp,
     ) -> Result<(), DbFault>;
+    /// Answers how many: none if they never came from there.
+    fn remove_identities(&self, person: &Id<Person>, provider: Provider) -> Result<u64, DbFault>;
 }

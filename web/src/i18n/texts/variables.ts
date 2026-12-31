@@ -33,6 +33,11 @@ export const variables = both(
       SES_SECRET_KEY: 'The other half, which is secret.',
       SES_REGION: 'Where at Amazon your emails are sent from.',
       SES_NEWS_KEY: 'Shows that news about your emails really comes from Amazon.',
+      CLOUDFLARE_ACCOUNT_ID:
+        'The account at Cloudflare that keeps your videos and gives you live rooms.',
+      STREAM_TOKEN: 'A key that may use Stream there, which keeps the videos.',
+      REALTIME_TOKEN:
+        'A key that may use Realtime there, which gives webinars and meetings their rooms.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
@@ -50,6 +55,9 @@ export const variables = both(
       SES_REGION: 'Without it, Amazon SES is not used.',
       SES_NEWS_KEY:
         'Without it, nobody here hears from Amazon that an address does not work or that someone marked an email as spam.',
+      CLOUDFLARE_ACCOUNT_ID: 'Without it, there are no videos and no live rooms.',
+      STREAM_TOKEN: 'Without it, no video can be added or watched.',
+      REALTIME_TOKEN: 'Without it, a webinar can only lead to a room at another address.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
@@ -70,6 +78,12 @@ export const variables = both(
       SES_REGION: 'Such as us-east-1. It is where your domain is verified in Amazon SES.',
       SES_NEWS_KEY:
         'Make up 32 letters and digits or more, and note them, because they are not shown again. Then make a standard topic in Amazon SNS, in the same region. In Amazon SES, open your domain, and choose this topic under Notifications for bounces and complaints. Last, subscribe this address to it by HTTPS: that of this app with /hooks/ses/ and these letters at the end.',
+      CLOUDFLARE_ACCOUNT_ID:
+        '32 letters and digits. Cloudflare shows it on the overview of the account.',
+      STREAM_TOKEN:
+        'Make it at Cloudflare under API tokens, with the right to edit Stream and nothing else.',
+      REALTIME_TOKEN:
+        'Make it at Cloudflare under API tokens, with the right to edit Realtime and nothing else.',
     },
     value: 'Value',
     set: 'Set',
@@ -163,6 +177,10 @@ export const variables = both(
       SES_SECRET_KEY: 'La otra mitad, que es secreta.',
       SES_REGION: 'Desde qué lugar de Amazon salen tus correos.',
       SES_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Amazon.',
+      CLOUDFLARE_ACCOUNT_ID: 'La cuenta de Cloudflare que guarda tus videos y te da salas en vivo.',
+      STREAM_TOKEN: 'Una clave que puede usar allí Stream, que guarda los videos.',
+      REALTIME_TOKEN:
+        'Una clave que puede usar allí Realtime, que da las salas de los seminarios y reuniones.',
     },
     without: {
       EMAIL_FROM:
@@ -181,6 +199,9 @@ export const variables = both(
       SES_REGION: 'Sin ella no se usa Amazon SES.',
       SES_NEWS_KEY:
         'Sin ella nadie se entera aquí, por Amazon, de que una dirección no funciona o de que alguien marcó un correo como spam.',
+      CLOUDFLARE_ACCOUNT_ID: 'Sin ella no hay videos ni salas en vivo.',
+      STREAM_TOKEN: 'Sin ella no se puede agregar ni ver ningún video.',
+      REALTIME_TOKEN: 'Sin ella un seminario solo puede llevar a una sala en otra dirección.',
     },
     hints: {
       EMAIL_FROM:
@@ -203,6 +224,12 @@ export const variables = both(
       SES_REGION: 'Por ejemplo, us-east-1. Es donde tu dominio está verificado en Amazon SES.',
       SES_NEWS_KEY:
         'Inventa 32 letras y números o más, y anótalos, porque no se muestran otra vez. Luego crea un tema estándar en Amazon SNS, en la misma región. En Amazon SES, abre tu dominio y elige ese tema en las notificaciones de rebotes y quejas. Por último, suscribe a él por HTTPS esta dirección: la de esta app con /hooks/ses/ y esas letras al final.',
+      CLOUDFLARE_ACCOUNT_ID:
+        '32 letras y números. Cloudflare lo muestra en el resumen de la cuenta.',
+      STREAM_TOKEN:
+        'Créala en Cloudflare, en los tokens de API, con el permiso de editar Stream y nada más.',
+      REALTIME_TOKEN:
+        'Créala en Cloudflare, en los tokens de API, con el permiso de editar Realtime y nada más.',
     },
     value: 'Valor',
     set: 'Poner',

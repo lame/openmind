@@ -32,6 +32,11 @@ pub fn number<T: TryFrom<i64>>(row: &dyn Row, column: &'static str) -> Read<T> {
         .map_err(|_| DbFault::Corrupt { column })
 }
 
+pub fn maybe_number<T: TryFrom<i64>>(row: &dyn Row, column: &'static str) -> Read<Option<T>> {
+    let number = row.maybe_int(column)?.map(T::try_from);
+    number.transpose().map_err(|_| DbFault::Corrupt { column })
+}
+
 pub fn cents(row: &dyn Row, column: &'static str) -> Read<Cents> {
     Cents::new(row.int(column)?).map_err(|_| DbFault::Corrupt { column })
 }

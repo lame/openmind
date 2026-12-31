@@ -139,10 +139,37 @@ impl ServiceClient {
         request: Request,
         resend: Resend,
     ) -> Written<T> {
+        let read = |answer: Answer| self.parse(step, &answer);
+        self.write_and_read(step, (request, resend), read).await
+    }
+
+    /// The same, where what matters stands in the headers of the answer. `None` from `read`: it is not
+    /// what we know.
+    pub async fn write_for<T>(
+        &self,
+        step: Step,
+        change: (Request, Resend),
+        read: impl Fn(&Answer) -> Option<T>,
+    ) -> Written<T> {
+        let read = |answer: Answer| {
+            read(&answer).ok_or_else(|| ServiceFault {
+                status: Some(answer.status),
+                ..self.fault(step, FaultKind::ChangedFormat)
+            })
+        };
+        self.write_and_read(step, change, read).await
+    }
+
+    async fn write_and_read<T>(
+        &self,
+        step: Step,
+        (request, resend): (Request, Resend),
+        read: impl Fn(Answer) -> Result<T, ServiceFault>,
+    ) -> Written<T> {
         let start = self.outside.clock.now();
         let (request, again) = self.for_resend(request, resend);
         let outcome = self.try_up_to(again, step, &request).await;
-        let result = outcome.last.and_then(|answer| self.parse(step, &answer));
+        let result = outcome.last.and_then(read);
         self.tell(step, start, outcome.tries, result.as_ref().err());
         match result {
             Ok(value) => Written::Done(value),

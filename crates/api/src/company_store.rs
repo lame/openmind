@@ -11,6 +11,8 @@ use openmind_adapters::linked::AllApps;
 use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::realtime::RealtimeHosts;
+use openmind_adapters::stream::StreamHosts;
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
@@ -96,6 +98,8 @@ pub struct CompanyStore {
     apps: AllApps,
     old_systems: AllOldSystems,
     texting: TwilioAccounts,
+    videos: StreamHosts,
+    rooms: RealtimeHosts,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -136,6 +140,8 @@ impl DurableObject for CompanyStore {
             apps: settings::apps(&env),
             old_systems: settings::old_systems(&env),
             texting: settings::text_accounts(&env),
+            videos: settings::videos(&env),
+            rooms: settings::rooms(&env),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
             env,
@@ -444,10 +450,10 @@ impl CompanyStore {
     ) -> Result<Response> {
         let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
-        if request.path().starts_with("/oauth/") {
-            // The program shows what it holds in the form. Nobody is signed in.
+        if let Some(by) = routes::by_form(&request.path()) {
+            // The program, or the server of a website, shows what it holds. Nobody is signed in.
             let ask = with.ask(&Caller::VISITOR, now, &origin);
-            return routes::oauth(store, &ask, request).await;
+            return routes::with_form(by, store, &ask, request).await;
         }
         let who = match who_asks(store, &request, (now, &origin), &with.secrets)? {
             Ok(who) => who,
@@ -476,6 +482,8 @@ impl CompanyStore {
                 apps: &self.apps,
                 old_systems: &self.old_systems,
                 texting: &self.texting,
+                videos: &self.videos,
+                rooms: &self.rooms,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -505,6 +513,8 @@ impl CompanyStore {
             accounts: &self.accounts,
             apps: &self.apps,
             texting: &self.texting,
+            videos: &self.videos,
+            rooms: &self.rooms,
             entropy: &WorkerEntropy,
             websites: &self.websites,
         }

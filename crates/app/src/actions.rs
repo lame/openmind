@@ -1,6 +1,11 @@
 //! The one list of everything Openmind can do. The routes, the API description, the web types and
 //! the agent tools all come from it.
 
+use openmind_contract::accounts::{
+    AllowSignIn, BlockSignIn, FinishMyEmail, GetAccount, ListAccounts, MakeMyMainEmail,
+    RemoveMyEmail, RemoveMyService, ResetSecondFactor, SignOutElsewhere, SignOutPerson,
+    StartMyEmail,
+};
 use openmind_contract::agents::{
     AddProgram, AllowAgent, CreateApiKey, EndGrant, GetAccessAsked, RemoveProgram, StopAgents,
 };
@@ -15,8 +20,9 @@ use openmind_contract::auto_emails::{
     TakeOffer, TurnAutoEmail,
 };
 use openmind_contract::board::{
-    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
-    ListClosedTasks, MoveTask, SetUpBoard,
+    ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard,
+    GetMyBoardEmails, GetTask, GetWeekPlan, ListClosedTasks, MoveTask, PostponeTask,
+    SetMyBoardEmails, SetUpBoard,
 };
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
@@ -88,7 +94,9 @@ use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
 };
-use openmind_contract::linked::{ConnectWithKey, DisconnectApp, FinishConnection, StartConnection};
+use openmind_contract::linked::{
+    ConnectWithKey, DisconnectApp, FinishConnection, GetMyCalendar, SetMyWorkHours, StartConnection,
+};
 use openmind_contract::links::{ChangeShortLink, CreateShortLink};
 use openmind_contract::marketing::{
     ApprovePost, ArchiveChannel, ArchiveIdea, ArchiveMarketingPlan, AskApproval, CancelPost,
@@ -103,6 +111,11 @@ use openmind_contract::memberships::{
     UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
 };
 use openmind_contract::notes::{ChangeNote, ListNotes, RemoveNote, WriteNote};
+use openmind_contract::online::{
+    ChangeLive, ClaimLiveGift, EnterLive, InviteToMeeting, LeaveWebinar, PlanLive,
+    ReportLiveTrouble, SayHostIsHere, SignUpForWebinar, StopLive,
+};
+use openmind_contract::openid::{AllowOpenId, GetOpenIdAsked, GetOpenIdSignOut};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -180,6 +193,10 @@ use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_contract::variables::{
     ForgetDeployment, MakeTestKey, ReadTestVariables, RemoveTestKey, RemoveVariable, SaveVariable,
 };
+use openmind_contract::videos::{
+    BringInVideos, ChangeVideo, CheckVideos, RemoveVideo, SetUsualAccess, StartVideo,
+};
+use openmind_core::access::Need;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
@@ -208,6 +225,7 @@ use crate::flags::triggers::ListFlagTriggers;
 use crate::flags::using::GetFlagUse;
 use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
+use crate::imports::files;
 use crate::instructors::ListInstructors;
 use crate::journal::ListJournal;
 use crate::levels::ListClientLevels;
@@ -222,11 +240,14 @@ use crate::marketing::experiments::ListExperiments;
 use crate::marketing::feeds::{ListFeedPosts, ListFeeds, ShowFeed};
 use crate::marketing::ideas::ListIdeas;
 use crate::marketing::links::ListShortLinks;
-use crate::marketing::media::ListMedia;
+use crate::marketing::media::{self, ListMedia};
 use crate::marketing::plans::ListMarketingPlans;
 use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
+use crate::marketing::{clips, small};
 use crate::me::{GetMe, ListSessions};
 use crate::month::GetMonthReport;
+use crate::online::guests::ListWebinars;
+use crate::online::office::{GetLiveGuests, ListOfficeLive};
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
@@ -234,6 +255,7 @@ use crate::products::{ListAtDesk, ListForSale, ListProducts};
 use crate::run::{self, Stepped};
 use crate::saved_cards::ListMyCards;
 use crate::services::ListServices;
+use crate::sign_in::addresses::ListMyEmails;
 use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::site_facts::GetSiteFacts;
@@ -244,6 +266,7 @@ use crate::team::{ListRoles, ListTeam};
 use crate::texts::accounts::ListTextAccounts;
 use crate::texts::mine::GetMyTexts;
 use crate::variables::ListVariables;
+use crate::videos::{ListOfficeVideos, ListVideos, WatchVideo};
 use crate::webhooks::ListWebhooks;
 use openmind_contract::flags::NoteFlagsShown;
 use openmind_contract::snapshot::GetSnapshot;
@@ -263,7 +286,10 @@ pub fn visit(visitor: &mut impl Visit) {
     websites(visitor);
     roles(visitor);
     offer(visitor);
+    videos(visitor);
+    online(visitor);
     people(visitor);
+    accounts(visitor);
     visit_marketing(visitor);
     board(visitor);
     time_cards(visitor);
@@ -292,6 +318,34 @@ fn upkeep(visitor: &mut impl Visit) {
     visitor.command::<MakeTestKey>();
     visitor.command::<RemoveTestKey>();
     visitor.command::<ReadTestVariables>();
+}
+
+fn videos(visitor: &mut impl Visit) {
+    visitor.query::<ListVideos>();
+    visitor.query::<WatchVideo>();
+    visitor.query::<ListOfficeVideos>();
+    visitor.command::<StartVideo>();
+    visitor.command::<CheckVideos>();
+    visitor.command::<ChangeVideo>();
+    visitor.command::<SetUsualAccess>();
+    visitor.command::<BringInVideos>();
+    visitor.command::<RemoveVideo>();
+}
+
+fn online(visitor: &mut impl Visit) {
+    visitor.query::<ListWebinars>();
+    visitor.command::<SignUpForWebinar>();
+    visitor.command::<EnterLive>();
+    visitor.command::<SayHostIsHere>();
+    visitor.command::<LeaveWebinar>();
+    visitor.command::<ClaimLiveGift>();
+    visitor.command::<InviteToMeeting>();
+    visitor.command::<ReportLiveTrouble>();
+    visitor.query::<ListOfficeLive>();
+    visitor.query::<GetLiveGuests>();
+    visitor.command::<PlanLive>();
+    visitor.command::<ChangeLive>();
+    visitor.command::<StopLive>();
 }
 
 fn agents(visitor: &mut impl Visit) {
@@ -469,6 +523,13 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<UpdateMe>();
     visitor.query::<ListSessions>();
     visitor.command::<EndSession>();
+    visitor.command::<SignOutElsewhere>();
+    visitor.query::<ListMyEmails>();
+    visitor.command::<StartMyEmail>();
+    visitor.command::<FinishMyEmail>();
+    visitor.command::<MakeMyMainEmail>();
+    visitor.command::<RemoveMyEmail>();
+    visitor.command::<RemoveMyService>();
     visitor.command::<SignOut>();
     visitor.query::<GetCompany>();
     visitor.command::<ChangeCompany>();
@@ -481,6 +542,8 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<StartConnection>();
     visitor.command::<FinishConnection>();
     visitor.command::<ConnectWithKey>();
+    visitor.query::<GetMyCalendar>();
+    visitor.command::<SetMyWorkHours>();
     visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
@@ -497,6 +560,9 @@ fn websites(visitor: &mut impl Visit) {
     visitor.query::<GetSiteFacts>();
     visitor.query::<GetSnapshot>();
     visitor.query::<GetSiteSignInAsked>();
+    visitor.query::<GetOpenIdAsked>();
+    visitor.command::<AllowOpenId>();
+    visitor.query::<GetOpenIdSignOut>();
     visitor.command::<AllowSiteSignIn>();
     visitor.command::<EndMySiteSession>();
     visitor.command::<CreateSite>();
@@ -657,11 +723,15 @@ fn pay(visitor: &mut impl Visit) {
 
 fn board(visitor: &mut impl Visit) {
     visitor.query::<GetBoard>();
+    visitor.query::<GetWeekPlan>();
+    visitor.query::<GetMyBoardEmails>();
     visitor.query::<GetTask>();
     visitor.query::<ListClosedTasks>();
     visitor.command::<CreateTask>();
     visitor.command::<ChangeTask>();
     visitor.command::<MoveTask>();
+    visitor.command::<PostponeTask>();
+    visitor.command::<SetMyBoardEmails>();
     visitor.command::<CommentOnTask>();
     visitor.command::<CreateProject>();
     visitor.command::<ChangeProject>();
@@ -816,6 +886,15 @@ fn people(visitor: &mut impl Visit) {
     visitor.command::<UntagPerson>();
 }
 
+fn accounts(visitor: &mut impl Visit) {
+    visitor.query::<ListAccounts>();
+    visitor.query::<GetAccount>();
+    visitor.command::<SignOutPerson>();
+    visitor.command::<BlockSignIn>();
+    visitor.command::<AllowSignIn>();
+    visitor.command::<ResetSecondFactor>();
+}
+
 fn schedule(visitor: &mut impl Visit) {
     visitor.query::<ListInstructors>();
     visitor.query::<ListStaff>();
@@ -942,4 +1021,16 @@ pub fn all() -> Vec<Action> {
     let mut table = Table(Vec::new());
     visit(&mut table);
     table.0
+}
+
+/// What takes in or gives out a file, so it is no command and no query, with what it asks for.
+pub fn with_files() -> [(Facts, Need); 6] {
+    [
+        (files::PART_FACTS, crate::imports::runs_it()),
+        (media::UPLOAD, crate::marketing::makes()),
+        (media::SHOW, crate::marketing::makes()),
+        (small::UPLOAD, crate::marketing::makes()),
+        (clips::PART_FACTS, crate::marketing::makes()),
+        (clips::FINISH_FACTS, crate::marketing::makes()),
+    ]
 }

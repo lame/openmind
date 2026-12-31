@@ -55,9 +55,38 @@ fn event(visit: &Visit, now: Timestamp) -> Vec<String> {
 /// `None` if there is nothing to put in it.
 pub(super) fn file<'a>(visits: impl Iterator<Item = &'a Visit>, now: Timestamp) -> Option<String> {
     let events: Vec<_> = visits.flat_map(|visit| event(visit, now)).collect();
-    if events.is_empty() {
-        return None;
-    }
+    (!events.is_empty()).then(|| whole(events))
+}
+
+/// A webinar in the calendar of someone who signed up.
+pub(crate) struct Entry<'a> {
+    pub id: &'a str,
+    /// It goes up with each change.
+    pub edition: u32,
+    pub times: (Timestamp, Timestamp),
+    pub what: &'a str,
+    /// Theirs alone, so it stands where they look for it.
+    pub link: &'a str,
+    pub now: Timestamp,
+}
+
+pub(crate) fn of(entry: &Entry<'_>) -> String {
+    let (starts_at, ends_at) = entry.times;
+    whole(vec![
+        "BEGIN:VEVENT".to_owned(),
+        format!("UID:{}@openmind", entry.id),
+        format!("SEQUENCE:{}", entry.edition),
+        format!("DTSTAMP:{}", stamp(entry.now)),
+        format!("DTSTART:{}", stamp(starts_at)),
+        format!("DTEND:{}", stamp(ends_at)),
+        format!("SUMMARY:{}", text(entry.what)),
+        format!("LOCATION:{}", text(entry.link)),
+        format!("URL:{}", entry.link),
+        "END:VEVENT".to_owned(),
+    ])
+}
+
+fn whole(events: Vec<String>) -> String {
     let head = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -65,7 +94,7 @@ pub(super) fn file<'a>(visits: impl Iterator<Item = &'a Visit>, now: Timestamp) 
     ];
     let head = head.into_iter().map(str::to_owned);
     let lines = head.chain(events).chain(["END:VCALENDAR".to_owned()]);
-    Some(lines.map(|line| fold(&line)).collect())
+    lines.map(|line| fold(&line)).collect()
 }
 
 #[cfg(test)]

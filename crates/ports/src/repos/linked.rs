@@ -2,7 +2,8 @@
 
 use jiff::Timestamp;
 use openmind_core::consent::Consent;
-use openmind_core::id::{Connection, Id, Person, Session};
+use openmind_core::day_blocks::{Span, WorkHours};
+use openmind_core::id::{Connection, Id, Person, Session, Task};
 use openmind_core::linked::{LinkState, LinkTrouble, LinkVia, LinkedApp, MemberState};
 use openmind_core::locale::Locale;
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,8 @@ use crate::linked::OutsideAccount;
 pub struct LinkRow {
     pub id: Id<Connection>,
     pub app: LinkedApp,
+    /// Whose it is. `None` for one of the company.
+    pub person: Option<Id<Person>>,
     /// How we work with it. It stays as it was until a person connects again.
     pub version: u16,
     pub account: OutsideAccount,
@@ -41,12 +44,18 @@ pub struct CalendarLink {
 }
 
 pub trait LinkedRepo {
-    /// Without those that were removed.
+    /// Without those that were removed. Also those of single people.
     fn links(&self) -> Result<Vec<LinkRow>, DbFault>;
     /// Also one that was removed.
     fn link(&self, id: &Id<Connection>) -> Result<Option<LinkRow>, DbFault>;
-    /// The last one of an app to this account, also if it was removed.
-    fn link_to(&self, app: LinkedApp, account: &str) -> Result<Option<LinkRow>, DbFault>;
+    /// The last one of an app to this account, also if it was removed. For an app of single people,
+    /// that of this person.
+    fn link_to(
+        &self,
+        app: LinkedApp,
+        account: &str,
+        person: Option<&Id<Person>>,
+    ) -> Result<Option<LinkRow>, DbFault>;
     /// Those that were removed and whose right was not given back yet.
     fn ending_links(&self) -> Result<Vec<LinkRow>, DbFault>;
     /// Adds it, or keeps all of it that can change.
@@ -65,6 +74,55 @@ pub trait CalendarLinkRepo {
     fn out_of_calendar(&self, id: &Id<Connection>, session: &Id<Session>) -> Result<(), DbFault>;
     /// What is over stays there, and need not be known here.
     fn forget_calendar(&self, id: &Id<Connection>, over_by: Timestamp) -> Result<(), DbFault>;
+}
+
+/// Whose a block of time is, in the calendar of a person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlockState {
+    /// We put it there, and may move it.
+    Ours,
+    /// The person moved it, so it stays there.
+    Theirs,
+    /// The person removed it, or it was not taken. It does not come back.
+    Gone,
+    /// We are taking it out.
+    Leaving,
+}
+
+/// A time in which a person works on a task.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TaskBlock {
+    pub event: String,
+    pub task: Id<Task>,
+    /// As it was sent.
+    pub title: String,
+    pub span: Span,
+    pub state: BlockState,
+}
+
+/// When a calendar of a person was last compared, and with what of ours.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnLook {
+    pub at: Timestamp,
+    pub seen_hash: String,
+}
+
+/// What the calendar of a person holds, and when they work.
+pub trait OwnCalendarRepo {
+    /// `None` for who said nothing yet.
+    fn work_hours(&self, person: &Id<Person>) -> Result<Option<WorkHours>, DbFault>;
+    fn set_work_hours(&self, person: &Id<Person>, hours: &WorkHours) -> Result<(), DbFault>;
+    fn own_look(&self, id: &Id<Connection>) -> Result<Option<OwnLook>, DbFault>;
+    fn keep_own_look(&self, id: &Id<Connection>, look: &OwnLook) -> Result<(), DbFault>;
+    /// By time.
+    fn task_blocks(&self, id: &Id<Connection>) -> Result<Vec<TaskBlock>, DbFault>;
+    fn put_task_block(&self, id: &Id<Connection>, block: &TaskBlock) -> Result<(), DbFault>;
+    fn drop_task_block(&self, id: &Id<Connection>, event: &str) -> Result<(), DbFault>;
+    /// Those that were over by then.
+    fn forget_task_blocks(&self, id: &Id<Connection>, over_by: Timestamp) -> Result<(), DbFault>;
+    /// Also when it was last compared.
+    fn forget_own_calendar(&self, id: &Id<Connection>) -> Result<(), DbFault>;
 }
 
 /// Someone who once said yes or no to news, at the address that their emails go to.

@@ -13,7 +13,7 @@ use openmind_ports::effects::Notice;
 use openmind_ports::repos::Repos;
 
 use super::authenticator::confirmed;
-use super::{end_others, ways_changed};
+use super::{end_all, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 
 const RECOVERY_CODES: usize = 10;
@@ -43,8 +43,19 @@ pub fn added(
         return Ok(RecoveryCodes { codes: Vec::new() });
     }
     // The first one. Sign-ins from before it needed only one factor.
-    end_others(person, repos, ask)?;
+    end_all(person, repos, ask)?;
     Ok(new_recovery_codes(person, repos, ask)?)
+}
+
+/// Takes every second factor away, with the codes.
+pub fn take_all(person: &Id<Person>, repos: &dyn Repos) -> Result<(), DbFault> {
+    for passkey in repos.factors().passkeys_of(person)? {
+        repos
+            .factors()
+            .remove_passkey(person, &passkey.key.credential_id)?;
+    }
+    repos.factors().remove_authenticator(person)?;
+    repos.factors().set_recovery_codes(person, &[])
 }
 
 /// After a second factor was removed. With the last one go the codes.

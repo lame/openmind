@@ -9,7 +9,7 @@ use openmind_contract::consents::SetMyConsents;
 use openmind_contract::instructors::SetInstructor;
 use openmind_contract::linked::{
     AppInfo, Connected, ConnectionInfo, ConnectionStarted, Connections, DisconnectApp,
-    FinishConnection, StartConnection,
+    FinishConnection, GetMyCalendar, StartConnection,
 };
 use openmind_contract::sign_in::Token;
 use openmind_core::access::OwnWork;
@@ -26,8 +26,10 @@ use openmind_testkit::google::FakeGoogle;
 use openmind_testkit::http::Reply;
 use openmind_testkit::mailchimp::FakeMailchimp;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::stripe::Mishap;
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 
 use super::cards::{Nobody, apps_through, no_cards, no_old_systems};
 use super::office::{ANA, BO};
@@ -44,10 +46,12 @@ const OTHER: &str = "someone@example.com";
 const CALENDAR: LinkedApp = LinkedApp::GoogleCalendar;
 const MAILCHIMP: LinkedApp = LinkedApp::Mailchimp;
 const DRIVE: LinkedApp = LinkedApp::GoogleDrive;
+const OWN: LinkedApp = LinkedApp::OwnCalendar;
 
 mod google_calendar;
 mod google_drive;
 mod mailchimp;
+mod own_calendar;
 
 /// What the trial needs to know of a stand-in.
 trait Provider {
@@ -162,7 +166,9 @@ impl Rig {
 
     fn at(&self, app: LinkedApp) -> &dyn Provider {
         match app {
-            LinkedApp::GoogleCalendar | LinkedApp::GoogleDrive => &*self.google,
+            LinkedApp::GoogleCalendar | LinkedApp::GoogleDrive | LinkedApp::OwnCalendar => {
+                &*self.google
+            }
             LinkedApp::Mailchimp => &*self.mailchimp,
         }
     }
@@ -175,6 +181,9 @@ impl Rig {
                 self.classes.planned(&day, "18:00");
             }
             LinkedApp::GoogleDrive => self.closes_a_month(number),
+            LinkedApp::OwnCalendar => {
+                self.has_to_do(ANA, &format!("Task {number}"), "2027-01-20", 60);
+            }
             LinkedApp::Mailchimp => {
                 let person = number.saturating_add(30);
                 self.comes(person, &format!("client{number}@example.com"));
@@ -218,6 +227,8 @@ impl Rig {
         };
         let services = Services {
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &no_cards(),
@@ -264,6 +275,9 @@ impl Rig {
     }
 
     fn state(&self, app: LinkedApp) -> Option<ConnectionInfo> {
+        if app.facts().is_personal {
+            return self.own(ANA).connection;
+        }
         let mut list = self.list().into_iter();
         list.find(|info| info.app == app).unwrap().connection
     }
@@ -282,6 +296,8 @@ impl Rig {
         let studio = &self.classes.office.studio;
         let outside = Outside {
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
             store: &studio.store,
             clock: &*self.clock,
             secrets: &studio.secrets,
@@ -434,6 +450,7 @@ fn a_version_never_changes() {
             "Google Calendar 1: https://www.googleapis.com/auth/calendar.app.created",
             "Mailchimp 1: ",
             "Google Drive 1: https://www.googleapis.com/auth/drive.file",
+            "Own calendar 1: https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.freebusy",
         ]
     );
 }

@@ -59,9 +59,12 @@ export const noPasskeys: Platform['passkeys'] = {
   tellKept: () => Promise.resolve(),
 };
 
-const device: Platform = {
+export const device: Platform = {
   passkeys: noPasskeys,
   kept: keeper(),
+  lasting: remembers(),
+  lengthOf: () => Promise.resolve(null),
+  holdPage: () => () => undefined,
   origin: 'https://studio.example',
   leave: () => undefined,
   listen: () => () => undefined,
@@ -74,6 +77,19 @@ const device: Platform = {
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),
 };
+
+export function remembers(all: Readonly<Record<string, string>> = {}): Platform['lasting'] {
+  const known = new Map(Object.entries(all));
+  return {
+    read: (name) => known.get(name) ?? null,
+    put: (name, text) => {
+      known.set(name, text);
+    },
+    drop: (name) => {
+      known.delete(name);
+    },
+  };
+}
 
 export function keeper(): Platform['kept'] {
   const kept = new Map<string, string>();
@@ -106,6 +122,21 @@ function reply(answer: unknown): Promise<Response> {
   return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
 }
 
+/** A made-up server, and what it is sent. */
+export function server(all: Answers): { readonly send: typeof fetch; readonly sent: Sent[] } {
+  const sent: Sent[] = [];
+  const send = (path: RequestInfo | URL, request?: RequestInit): Promise<Response> => {
+    const at = typeof path === 'string' ? path : '';
+    if (request?.method === 'POST') {
+      const input: unknown = JSON.parse(typeof request.body === 'string' ? request.body : 'null');
+      sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
+    }
+    const answer = next(all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found'));
+    return reply(answer);
+  };
+  return { send, sent };
+}
+
 /** Shows the screen at an address, before a server that says what the test wants. */
 export function open(
   address: string,
@@ -116,6 +147,18 @@ export function open(
     '/api/instance': harbour,
     '/api/v1/me': refused('needs_sign_in'),
     '/api/v1/auth/passkeys': { items: [] },
+    '/api/v1/auth/emails': { items: [], services: [] },
+    '/api/v1/accounts/one': {
+      person_id: 'per_1',
+      emails: [],
+      has_password: false,
+      second_ways: [],
+      services: [],
+      sessions: { items: [], sites: [] },
+      last_seen_at: null,
+      blocked: null,
+      may_change: true,
+    },
     '/api/v1/change-sets': { items: [] },
     '/api/v1/me/bills': { items: [] },
     '/api/v1/me/memberships': { items: [] },
@@ -126,7 +169,12 @@ export function open(
       comes_back_since: null,
       no_we_miss_you: null,
     },
-    '/api/v1/me/texts': { offered: false, phone: null, wanted: false, stopped: false },
+    '/api/v1/me/texts': {
+      offered: false,
+      phone: null,
+      wanted: false,
+      stopped: false,
+    },
     '/api/v1/people/consents': {
       marketing_email: 'unknown',
       evidence: null,
@@ -142,19 +190,14 @@ export function open(
     '/api/v1/people/credit': { items: [] },
     '/api/v1/payment-methods': { items: [] },
     '/api/v1/auth/sessions': { items: [], sites: [] },
-    '/api/v1/agents/grants': { items: [], scopes: [], address: 'https://studio.example/mcp' },
+    '/api/v1/agents/grants': {
+      items: [],
+      scopes: [],
+      address: 'https://studio.example/mcp',
+    },
     ...answers,
   };
-  const sent: Sent[] = [];
-  const send = (path: RequestInfo | URL, request?: RequestInit): Promise<Response> => {
-    const at = typeof path === 'string' ? path : '';
-    if (request?.method === 'POST') {
-      const input: unknown = JSON.parse(typeof request.body === 'string' ? request.body : 'null');
-      sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
-    }
-    const answer = next(all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found'));
-    return reply(answer);
-  };
+  const { send, sent } = server(all);
   const history = createMemoryHistory({ initialEntries: [address] });
   render(
     <App send={send} language={language} platform={{ ...device, ...platform }} history={history} />,
@@ -163,7 +206,9 @@ export function open(
 }
 
 export async function type(label: string, text: string): Promise<void> {
-  fireEvent.change(await screen.findByLabelText(label), { target: { value: text } });
+  fireEvent.change(await screen.findByLabelText(label), {
+    target: { value: text },
+  });
 }
 
 export async function press(name: string): Promise<void> {

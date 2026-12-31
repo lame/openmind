@@ -31,6 +31,20 @@
         ],
         "type": "object"
       },
+      "Access": {
+        "oneOf": [
+          {
+            "const": "everyone",
+            "description": "Also someone who has not signed in.",
+            "type": "string"
+          },
+          {
+            "const": "chosen",
+            "description": "Only whoever was chosen. With nobody chosen, nobody.",
+            "type": "string"
+          }
+        ]
+      },
       "AccessAsked": {
         "oneOf": [
           {
@@ -113,6 +127,138 @@
         ],
         "type": "object"
       },
+      "Account": {
+        "description": "How one person signs in.",
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "emails": {
+            "description": "The addresses that are proven to be theirs. A code goes to any of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "may_change": {
+            "description": "Whether the person who asks may change something here. For someone who works here, that is\nonly for who gives them their role, and nobody else is told the rest: it is all empty then.",
+            "type": "boolean"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "second_ways": {
+            "description": "What they would have to show as well.",
+            "items": {
+              "$ref": "#/components/schemas/SecondWay"
+            },
+            "type": "array"
+          },
+          "services": {
+            "description": "Other services that open this account.",
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          },
+          "sessions": {
+            "$ref": "#/components/schemas/Sessions"
+          }
+        },
+        "required": [
+          "person_id",
+          "emails",
+          "has_password",
+          "second_ways",
+          "services",
+          "sessions",
+          "may_change"
+        ],
+        "type": "object"
+      },
+      "AccountBlock": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "description": "The colleague who decided it.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "AccountLine": {
+        "properties": {
+          "blocked": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "description": "`None`: never yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "signed_in": {
+            "description": "Signed in now, here or on a website of the studio.",
+            "type": "boolean"
+          },
+          "works_here": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name",
+          "works_here",
+          "signed_in",
+          "blocked"
+        ],
+        "type": "object"
+      },
       "AccountState": {
         "oneOf": [
           {
@@ -131,6 +277,53 @@
           {
             "const": "needs_sign_in",
             "description": "Stripe refuses the key. Until there is a new one, nobody pays by card.",
+            "type": "string"
+          }
+        ]
+      },
+      "Accounts": {
+        "properties": {
+          "accounts": {
+            "description": "People with an address that is proven to be theirs.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "blocked": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccountLine"
+            },
+            "type": "array"
+          },
+          "signed_in": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "accounts",
+          "signed_in",
+          "blocked"
+        ],
+        "type": "object"
+      },
+      "AccountsShown": {
+        "oneOf": [
+          {
+            "const": "recent",
+            "description": "Whoever came last stands first.",
+            "type": "string"
+          },
+          {
+            "const": "blocked",
+            "description": "Whom staff keep out.",
             "type": "string"
           }
         ]
@@ -628,6 +821,32 @@
           "asked",
           "scopes",
           "days"
+        ],
+        "type": "object"
+      },
+      "AllowOpenId": {
+        "additionalProperties": false,
+        "description": "The person's yes.",
+        "properties": {
+          "asked": {
+            "$ref": "#/components/schemas/GetOpenIdAsked"
+          }
+        },
+        "required": [
+          "asked"
+        ],
+        "type": "object"
+      },
+      "AllowSignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
         ],
         "type": "object"
       },
@@ -2597,6 +2816,27 @@
         ],
         "type": "object"
       },
+      "BlockSignIn": {
+        "additionalProperties": false,
+        "description": "Keeps someone out until a colleague lets them in again.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "description": "For colleagues. The person is not told it.",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "reason"
+        ],
+        "type": "object"
+      },
       "Board": {
         "properties": {
           "kinds": {
@@ -2653,6 +2893,25 @@
           "people",
           "tasks",
           "version"
+        ],
+        "type": "object"
+      },
+      "BoardEmailChoice": {
+        "properties": {
+          "own": {
+            "description": "What of their tasks is due, on Mondays and on the day itself, and their hours.",
+            "type": "boolean"
+          },
+          "team": {
+            "description": "How the week of everyone looks, and at once when something does not fit. Missing for who leads\nno studio.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "own"
         ],
         "type": "object"
       },
@@ -3448,6 +3707,11 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "BringInVideos": {
+        "additionalProperties": false,
+        "description": "Takes over the videos that the account at Cloudflare had before.",
         "type": "object"
       },
       "BroughtBy": {
@@ -4786,6 +5050,35 @@
         ],
         "type": "object"
       },
+      "ChangeLive": {
+        "additionalProperties": false,
+        "description": "Guests hear by email when it has another time.",
+        "properties": {
+          "live_event_id": {
+            "pattern": "^liv_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LivePlan"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "live_event_id",
+          "plan",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeLocation": {
         "additionalProperties": false,
         "properties": {
@@ -5663,6 +5956,36 @@
         ],
         "type": "object"
       },
+      "ChangeVideo": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/VideoAccess"
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VideoCopy"
+            },
+            "type": "object"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "video_id": {
+            "pattern": "^vid_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "copy",
+          "access",
+          "version"
+        ],
+        "type": "object"
+      },
       "ChangeVisits": {
         "additionalProperties": false,
         "description": "Adds visits to a pass, or takes some away.",
@@ -5886,6 +6209,11 @@
         ],
         "type": "object"
       },
+      "CheckVideos": {
+        "additionalProperties": false,
+        "description": "Asks how the videos that are on their way are doing.",
+        "type": "object"
+      },
       "CheckedPart": {
         "description": "What of the books is counted a second time each night.",
         "oneOf": [
@@ -6023,6 +6351,49 @@
           "is_counted"
         ],
         "type": "object"
+      },
+      "ClaimLiveGift": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "type": "string"
+          },
+          "news_words": {
+            "default": null,
+            "description": "The very words they agreed to, if they ticked the box to get news by email.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "link"
+        ],
+        "type": "object"
+      },
+      "ClaimState": {
+        "description": "How a guest's wish for what was promised stands.",
+        "oneOf": [
+          {
+            "enum": [
+              "given",
+              "not_new",
+              "had_one"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "asked",
+            "description": "It waits until it is known how long they were there.",
+            "type": "string"
+          },
+          {
+            "const": "too_short",
+            "description": "The guest hears only that there is none, and never why.",
+            "type": "string"
+          }
+        ]
       },
       "ClassGiven": {
         "properties": {
@@ -6480,6 +6851,27 @@
           "person_id",
           "given_name",
           "family_name"
+        ],
+        "type": "object"
+      },
+      "ComesWith": {
+        "description": "A membership or a pass.",
+        "properties": {
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "name"
         ],
         "type": "object"
       },
@@ -9173,6 +9565,28 @@
         ],
         "type": "object"
       },
+      "EarlierWeek": {
+        "properties": {
+          "minutes": {
+            "description": "All that was written down.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "monday": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WeekState"
+          }
+        },
+        "required": [
+          "monday",
+          "state",
+          "minutes"
+        ],
+        "type": "object"
+      },
       "EndClientLevel": {
         "additionalProperties": false,
         "properties": {
@@ -9403,6 +9817,28 @@
         "required": [
           "tax_rate_id",
           "until"
+        ],
+        "type": "object"
+      },
+      "EnterLive": {
+        "additionalProperties": false,
+        "description": "Opens a link of the live page.",
+        "properties": {
+          "link": {
+            "description": "What the address of the page has after its `#`.",
+            "type": "string"
+          },
+          "name": {
+            "default": null,
+            "description": "Only for the one link of a meeting: how they want to be called.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "link"
         ],
         "type": "object"
       },
@@ -10551,6 +10987,23 @@
           "challenge_id",
           "code",
           "client"
+        ],
+        "type": "object"
+      },
+      "FinishMyEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "pattern": "^cha_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "code"
         ],
         "type": "object"
       },
@@ -12717,6 +13170,85 @@
         ],
         "type": "object"
       },
+      "GetOpenIdAsked": {
+        "additionalProperties": false,
+        "description": "What the website put into the address of our page, by the names of the standard.",
+        "properties": {
+          "client_id": {
+            "description": "The id of the website.",
+            "type": "string"
+          },
+          "code_challenge": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code_challenge_method": {
+            "description": "`S256`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_age": {
+            "description": "In seconds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nonce": {
+            "description": "Given back in the ID token.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "redirect_uri": {
+            "description": "Exactly one of the addresses to go back to that the studio wrote down.",
+            "type": "string"
+          },
+          "response_mode": {
+            "description": "`query`, or nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_type": {
+            "description": "`code`",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "Given back as it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "client_id",
+          "redirect_uri"
+        ],
+        "type": "object"
+      },
       "GetSiteSignInAsked": {
         "additionalProperties": false,
         "description": "What the website put into the address of our page.",
@@ -12837,6 +13369,26 @@
           "currency"
         ],
         "type": "object"
+      },
+      "GiftClaim": {
+        "oneOf": [
+          {
+            "enum": [
+              "not_asked"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "asked",
+            "description": "It is known once the room is closed.",
+            "type": "string"
+          },
+          {
+            "const": "told",
+            "description": "The email about it is on its way. It alone says how it ended.",
+            "type": "string"
+          }
+        ]
       },
       "GiveBackWeek": {
         "additionalProperties": false,
@@ -13456,7 +14008,7 @@
             "description": "More than this needs a reason.",
             "format": "uint16",
             "maximum": 10080,
-            "minimum": 15,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -13467,7 +14019,7 @@
             "description": "A normal week.",
             "format": "uint16",
             "maximum": 10080,
-            "minimum": 15,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
@@ -14285,6 +14837,24 @@
         ],
         "type": "object"
       },
+      "InviteToMeeting": {
+        "additionalProperties": false,
+        "description": "The host of a meeting sends its link to someone, from inside the room.",
+        "properties": {
+          "email": {
+            "description": "It goes into this one email, and nowhere else.",
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "email"
+        ],
+        "type": "object"
+      },
       "JoinRecords": {
         "additionalProperties": false,
         "description": "Moves all that one record has to the other. It cannot be undone.",
@@ -14756,6 +15326,24 @@
         ],
         "type": "object"
       },
+      "LeaveWebinar": {
+        "additionalProperties": false,
+        "description": "\"I can't come\": no more emails, and the seat is free.",
+        "properties": {
+          "cannot_come": {
+            "description": "`false` takes it back.",
+            "type": "boolean"
+          },
+          "link": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "cannot_come"
+        ],
+        "type": "object"
+      },
       "LeaveWhen": {
         "description": "When a membership is over.",
         "oneOf": [
@@ -15067,11 +15655,12 @@
         ]
       },
       "LinkedApp": {
-        "description": "A new one is a line here, and what it is in [`LinkedApp::facts`].",
+        "description": "A new one is a line here, and what it is in [`LinkedApp::facts`]. `OwnCalendar` is of one person,\nfor the times in which they work on their tasks.",
         "enum": [
           "google_calendar",
           "mailchimp",
-          "google_drive"
+          "google_drive",
+          "own_calendar"
         ],
         "type": "string"
       },
@@ -15111,6 +15700,643 @@
           "place"
         ],
         "type": "object"
+      },
+      "LiveCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "description": "Several lines, or empty.",
+            "type": "string"
+          },
+          "handout": {
+            "default": null,
+            "description": "An `https` address of something to read, which the guests of a webinar get afterwards.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "LiveEntry": {
+        "properties": {
+          "came": {
+            "description": "They were in the room before.",
+            "type": "boolean"
+          },
+          "cannot_come": {
+            "description": "They said that they can't come.",
+            "type": "boolean"
+          },
+          "elsewhere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveEventInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveGiftState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "invite_link": {
+            "description": "For the host of a meeting: the one link for everyone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "How they are called in the room.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_refused": {
+            "description": "The name they typed can't be used.",
+            "type": "boolean"
+          },
+          "pass": {
+            "description": "Lets this one person into the room. Only when it is open.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveRole"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/LiveEntryState"
+          }
+        },
+        "required": [
+          "state",
+          "name_refused",
+          "cannot_come",
+          "came"
+        ],
+        "type": "object"
+      },
+      "LiveEntryState": {
+        "oneOf": [
+          {
+            "enum": [
+              "gone",
+              "called_off",
+              "open",
+              "over"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "Not a link of ours.",
+            "type": "string"
+          },
+          {
+            "const": "early",
+            "description": "They wait. The page asks again.",
+            "type": "string"
+          },
+          {
+            "const": "needs_name",
+            "description": "They say how they are called first.",
+            "type": "string"
+          },
+          {
+            "const": "try_again",
+            "description": "The room is not ready, or the service does not answer.",
+            "type": "string"
+          },
+          {
+            "const": "elsewhere",
+            "description": "It takes place at another address.",
+            "type": "string"
+          }
+        ]
+      },
+      "LiveEventInfo": {
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LiveCopy"
+            },
+            "type": "object"
+          },
+          "ends_at": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LiveKind"
+          },
+          "language": {
+            "type": "string"
+          },
+          "now": {
+            "description": "By our clock, for a phone whose own is wrong.",
+            "type": "string"
+          },
+          "opens_at": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "copy",
+          "language",
+          "company",
+          "starts_at",
+          "ends_at",
+          "opens_at",
+          "now",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "LiveGift": {
+        "additionalProperties": false,
+        "description": "What a guest of a webinar can get who stays long enough: a pass, once in a lifetime.",
+        "properties": {
+          "needs_news": {
+            "description": "Only for whoever agrees to news by email.",
+            "type": "boolean"
+          },
+          "only_new": {
+            "description": "Only for whoever never booked or bought anything here.",
+            "type": "boolean"
+          },
+          "product_id": {
+            "pattern": "^prd_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "stays_for": {
+            "description": "Minutes, counted from the planned start.",
+            "format": "uint32",
+            "maximum": 240,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id",
+          "stays_for",
+          "needs_news",
+          "only_new"
+        ],
+        "type": "object"
+      },
+      "LiveGiftClaimed": {
+        "description": "The same for everyone who may ask, so it never says who is a client.",
+        "properties": {
+          "needs_news": {
+            "description": "They have to agree to news by email first.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needs_news"
+        ],
+        "type": "object"
+      },
+      "LiveGiftState": {
+        "properties": {
+          "claim": {
+            "$ref": "#/components/schemas/GiftClaim"
+          },
+          "from": {
+            "description": "From when on they can ask for it.",
+            "type": "string"
+          },
+          "name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The name of the pass, by language.",
+            "type": "object"
+          },
+          "needs_news": {
+            "description": "They have to agree to news by email, and have not yet.",
+            "type": "boolean"
+          },
+          "only_new": {
+            "type": "boolean"
+          },
+          "stays_for": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "stays_for",
+          "only_new",
+          "from",
+          "needs_news",
+          "claim"
+        ],
+        "type": "object"
+      },
+      "LiveGuestInfo": {
+        "properties": {
+          "cannot_come": {
+            "type": "boolean"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "live_guest_id": {
+            "pattern": "^lvg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "opened": {
+            "type": "boolean"
+          },
+          "person_id": {
+            "description": "Their record here, if they have one.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "said_yes_to_news": {
+            "type": "boolean"
+          },
+          "signed_up_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "live_guest_id",
+          "name",
+          "email",
+          "language",
+          "signed_up_at",
+          "cannot_come",
+          "said_yes_to_news",
+          "opened"
+        ],
+        "type": "object"
+      },
+      "LiveGuests": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LiveGuestInfo"
+            },
+            "type": "array"
+          },
+          "kept_until": {
+            "description": "On this day they are deleted. The numbers stay.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "kept_until"
+        ],
+        "type": "object"
+      },
+      "LiveKind": {
+        "oneOf": [
+          {
+            "const": "webinar",
+            "description": "Each guest signs up, and has a link of their own.",
+            "type": "string"
+          },
+          {
+            "const": "meeting",
+            "description": "One link for everyone, who then say their name.",
+            "type": "string"
+          }
+        ]
+      },
+      "LiveLinks": {
+        "description": "Each lets whoever has it into the room.",
+        "properties": {
+          "helper": {
+            "description": "Of whoever asks, to look after the chat and the guests of a webinar.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "description": "Of whoever asks, on camera.",
+            "type": "string"
+          },
+          "invite": {
+            "description": "Of a meeting, for everyone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "host"
+        ],
+        "type": "object"
+      },
+      "LivePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LiveCopy"
+            },
+            "description": "By language. The company's own language must be there.",
+            "type": "object"
+          },
+          "elsewhere": {
+            "default": null,
+            "description": "If our own room can't be used: the `https` address of another. Every link then leads there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveGift"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Only for a webinar."
+          },
+          "host_id": {
+            "default": null,
+            "description": "Who is on camera, someone from the team. A meeting without one has the person who made it.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "description": "The one that is spoken. The live captions are in it.",
+            "type": "string"
+          },
+          "seats": {
+            "default": null,
+            "description": "For a webinar, and only for one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "when": {
+            "$ref": "#/components/schemas/LiveWhen"
+          }
+        },
+        "required": [
+          "copy",
+          "language",
+          "when"
+        ],
+        "type": "object"
+      },
+      "LivePlanned": {
+        "properties": {
+          "live_event_id": {
+            "pattern": "^liv_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "live_event_id"
+        ],
+        "type": "object"
+      },
+      "LiveRole": {
+        "oneOf": [
+          {
+            "enum": [
+              "guest"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "host",
+            "description": "On camera, and lets others speak.",
+            "type": "string"
+          },
+          {
+            "const": "helper",
+            "description": "Looks after the chat and the guests, without a camera.",
+            "type": "string"
+          }
+        ]
+      },
+      "LiveStanding": {
+        "oneOf": [
+          {
+            "enum": [
+              "planned",
+              "over",
+              "called_off"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "Guests can be in it.",
+            "type": "string"
+          }
+        ]
+      },
+      "LiveTotals": {
+        "properties": {
+          "came": {
+            "description": "Empty until it is known.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cannot_come": {
+            "description": "Those who said later that they can't.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "claims": {
+            "additionalProperties": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "half_stayed": {
+            "description": "Half of those who came stayed so many minutes or more.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "said_yes_to_news": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "signed_up": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "signed_up",
+          "cannot_come",
+          "said_yes_to_news",
+          "claims"
+        ],
+        "type": "object"
+      },
+      "LiveTrouble": {
+        "oneOf": [
+          {
+            "const": "join",
+            "description": "Someone did not get in.",
+            "type": "string"
+          },
+          {
+            "const": "drop",
+            "description": "Someone lost the room.",
+            "type": "string"
+          },
+          {
+            "const": "service",
+            "description": "The service with the rooms did not answer us.",
+            "type": "string"
+          }
+        ]
+      },
+      "LiveWhen": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A meeting that is open at once.",
+            "properties": {
+              "type": {
+                "const": "now",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "By the clock of the studio.",
+            "properties": {
+              "day": {
+                "description": "Such as `2027-01-28`.",
+                "type": "string"
+              },
+              "minutes": {
+                "format": "uint32",
+                "maximum": 240,
+                "minimum": 5,
+                "type": "integer"
+              },
+              "time": {
+                "description": "Such as `19:30`.",
+                "type": "string"
+              },
+              "type": {
+                "const": "at",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "day",
+              "time",
+              "minutes"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "LocationCreated": {
         "properties": {
@@ -15193,6 +16419,20 @@
         },
         "required": [
           "person_id",
+          "contact_point_id"
+        ],
+        "type": "object"
+      },
+      "MakeMyMainEmail": {
+        "additionalProperties": false,
+        "description": "What the studio sends goes there from now on.",
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
           "contact_point_id"
         ],
         "type": "object"
@@ -16557,6 +17797,36 @@
               "null"
             ]
           },
+          "comment": {
+            "default": "",
+            "description": "Said about the task with the move. Needed when one that waits for a look goes back.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskDays"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Missing keeps the days it has. In the backlog it loses them."
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Priority"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Missing keeps the one it has. The backlog is sorted by it."
+          },
           "state": {
             "$ref": "#/components/schemas/TaskState"
           },
@@ -16583,6 +17853,56 @@
           "task_id",
           "state",
           "version"
+        ],
+        "type": "object"
+      },
+      "MyCalendar": {
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectionInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Missing if it is not connected."
+          },
+          "hours": {
+            "$ref": "#/components/schemas/WorkHours"
+          },
+          "registered": {
+            "description": "Whether an app is registered with the provider for this instance. Nobody can connect before.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "registered",
+          "hours"
+        ],
+        "type": "object"
+      },
+      "MyEmails": {
+        "description": "The email addresses of the person who asks.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array"
+          },
+          "services": {
+            "description": "Other services that sign them in too, whatever address stands there.",
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "services"
         ],
         "type": "object"
       },
@@ -16897,6 +18217,22 @@
             "type": "string"
           }
         ]
+      },
+      "NamedPerson": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "name"
+        ],
+        "type": "object"
       },
       "NamedRole": {
         "properties": {
@@ -17396,6 +18732,11 @@
             "const": "same_request",
             "description": "Each waits for an answer to the same request.",
             "type": "string"
+          },
+          {
+            "const": "kept_out",
+            "description": "Staff keep one of them out, and the one that stays works here. Joined, a colleague would be\nkept out by it, or an owner, and by someone who may not do that.",
+            "type": "string"
           }
         ]
       },
@@ -17574,6 +18915,145 @@
         ],
         "type": "object"
       },
+      "OfficeLive": {
+        "properties": {
+          "is_set_up": {
+            "description": "Whether an account with live rooms is set up here.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/OfficeLiveEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_set_up",
+          "items"
+        ],
+        "type": "object"
+      },
+      "OfficeLiveEvent": {
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LiveCopy"
+            },
+            "type": "object"
+          },
+          "elsewhere": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ends_at": {
+            "type": "string"
+          },
+          "gift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveGift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_room": {
+            "type": "boolean"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NamedPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_at_once": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LiveKind"
+          },
+          "language": {
+            "type": "string"
+          },
+          "links": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveLinks"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While it is not over: the links that whoever asks can use or pass on."
+          },
+          "live_event_id": {
+            "pattern": "^liv_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "seats": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "standing": {
+            "$ref": "#/components/schemas/LiveStanding"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveTotals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The numbers of a webinar."
+          },
+          "troubles": {
+            "additionalProperties": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "How often something went wrong, by its kind.",
+            "type": "object"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "live_event_id",
+          "kind",
+          "standing",
+          "copy",
+          "language",
+          "starts_at",
+          "ends_at",
+          "is_at_once",
+          "has_room",
+          "troubles",
+          "version"
+        ],
+        "type": "object"
+      },
       "OfficeOption": {
         "properties": {
           "appointment_option_id": {
@@ -17719,6 +19199,30 @@
         ],
         "type": "object"
       },
+      "OfficeVideos": {
+        "properties": {
+          "is_set_up": {
+            "description": "Whether an account that keeps videos is set up here.",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VideoInfo"
+            },
+            "type": "array"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/VideoAccess",
+            "description": "What a new video begins with."
+          }
+        },
+        "required": [
+          "is_set_up",
+          "items",
+          "usual"
+        ],
+        "type": "object"
+      },
       "OldAccount": {
         "description": "The account at the old system.",
         "properties": {
@@ -17821,6 +19325,129 @@
           "until",
           "open"
         ],
+        "type": "object"
+      },
+      "OpenIdAllowed": {
+        "properties": {
+          "address": {
+            "description": "Where the browser goes now.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
+      "OpenIdAsked": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenIdQuestion"
+              },
+              {
+                "properties": {
+                  "type": {
+                    "const": "ask",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "description": "There is nothing to ask the person. The browser goes back at once, and the address says why.",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "type": {
+                "const": "go_back",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "address"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "OpenIdQuestion": {
+        "properties": {
+          "host": {
+            "description": "Such as `www.example.com`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the studio calls the website.",
+            "type": "string"
+          },
+          "refuse": {
+            "description": "Where the browser goes if the person says no.",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/OpenIdScope"
+            },
+            "type": "array"
+          },
+          "sign_in_again": {
+            "description": "The website wants to be sure who is there now, and the last sign-in is too long ago.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "host",
+          "scopes",
+          "sign_in_again",
+          "refuse"
+        ],
+        "type": "object"
+      },
+      "OpenIdScope": {
+        "description": "What a website may be told, and whether it may go on without the person.",
+        "oneOf": [
+          {
+            "enum": [
+              "openid",
+              "email",
+              "profile"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "offline_access",
+            "description": "A new token without asking, for as long as it is used.",
+            "type": "string"
+          }
+        ]
+      },
+      "OpenIdSignOut": {
+        "properties": {
+          "address": {
+            "description": "Where the browser goes afterwards. `None` if the website named no address, or one that the\nstudio did not write down.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "What the studio calls the website. `None` if we do not know which one it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "OpenRequest": {
@@ -21031,6 +22658,27 @@
         ],
         "type": "object"
       },
+      "PlanLive": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/LiveKind"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LivePlan"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "kind",
+          "plan"
+        ],
+        "type": "object"
+      },
       "PlanMeasure": {
         "enum": [
           "visits",
@@ -21066,6 +22714,53 @@
           "all",
           "income",
           "by_source"
+        ],
+        "type": "object"
+      },
+      "PlannedWeek": {
+        "properties": {
+          "class_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit_minutes": {
+            "description": "What the person works in a week, with classes. Missing where nobody said it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "monday": {
+            "type": "string"
+          },
+          "task_minutes": {
+            "description": "What is left of the tasks that are due. In this week, also of those that are late.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "without_time": {
+            "description": "How many of those tasks say nothing of the time they take.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "written_minutes": {
+            "description": "What is on the time card already.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "monday",
+          "class_minutes",
+          "written_minutes",
+          "task_minutes",
+          "without_time"
         ],
         "type": "object"
       },
@@ -21662,6 +23357,57 @@
         ],
         "type": "object"
       },
+      "PostponeTask": {
+        "additionalProperties": false,
+        "description": "For a task that does not fit its week.",
+        "properties": {
+          "reason": {
+            "default": "",
+            "description": "Why. It is kept as a comment.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/PostponeTo"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "to",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PostponeTo": {
+        "description": "Where a task goes that did not fit its week.",
+        "oneOf": [
+          {
+            "enum": [
+              "next_week"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "this_week",
+            "description": "For one that was left from a week before.",
+            "type": "string"
+          },
+          {
+            "const": "backlog",
+            "description": "Without a day, before all others there.",
+            "type": "string"
+          }
+        ]
+      },
       "Posts": {
         "properties": {
           "items": {
@@ -22136,6 +23882,11 @@
             "type": "string"
           },
           {
+            "const": "sign_in_blocked",
+            "description": "The studio keeps this person out. Only the studio can let them in again.",
+            "type": "string"
+          },
+          {
             "const": "needs_person",
             "description": "An agent asked for something only a person may do.",
             "type": "string"
@@ -22188,6 +23939,16 @@
           {
             "const": "already_there",
             "description": "It has to be removed first.",
+            "type": "string"
+          },
+          {
+            "const": "too_many_addresses",
+            "description": "Nobody needs more email addresses than they have now. One can go first.",
+            "type": "string"
+          },
+          {
+            "const": "address_taken",
+            "description": "It signs in someone else here. That may be a second record of the same person, and the studio\ncan join the two.",
             "type": "string"
           },
           {
@@ -22413,6 +24174,16 @@
           {
             "const": "app_not_registered",
             "description": "No app is registered with that provider for this instance.",
+            "type": "string"
+          },
+          {
+            "const": "not_set_up_here",
+            "description": "The account at Cloudflare that this needs is not set up here.",
+            "type": "string"
+          },
+          {
+            "const": "no_room_for_video",
+            "description": "The video is longer than what still fits. `minutes` says how many do.",
             "type": "string"
           }
         ]
@@ -24135,6 +25906,20 @@
         ],
         "type": "object"
       },
+      "RemoveMyEmail": {
+        "additionalProperties": false,
+        "description": "It no longer signs the person in. The last one that does stays.",
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_point_id"
+        ],
+        "type": "object"
+      },
       "RemoveMyPlace": {
         "additionalProperties": false,
         "description": "Forgets the address for good.",
@@ -24146,6 +25931,19 @@
         },
         "required": [
           "client_place_id"
+        ],
+        "type": "object"
+      },
+      "RemoveMyService": {
+        "additionalProperties": false,
+        "description": "That service no longer signs the person in.",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          }
+        },
+        "required": [
+          "provider"
         ],
         "type": "object"
       },
@@ -24265,6 +26063,19 @@
         "required": [
           "name",
           "place"
+        ],
+        "type": "object"
+      },
+      "RemoveVideo": {
+        "additionalProperties": false,
+        "properties": {
+          "video_id": {
+            "pattern": "^vid_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id"
         ],
         "type": "object"
       },
@@ -24402,6 +26213,22 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ReportLiveTrouble": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/LiveTrouble"
+          }
+        },
+        "required": [
+          "link",
+          "what"
+        ],
         "type": "object"
       },
       "ReportPeople": {
@@ -24746,6 +26573,20 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "ResetSecondFactor": {
+        "additionalProperties": false,
+        "description": "For someone who lost their phone and their recovery codes. Be sure that it is them.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
         ],
         "type": "object"
       },
@@ -25882,6 +27723,19 @@
         "required": [
           "secret",
           "cards"
+        ],
+        "type": "object"
+      },
+      "SayHostIsHere": {
+        "additionalProperties": false,
+        "description": "The page of the host says so while they are in the room, so guests can come in.",
+        "properties": {
+          "link": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
         ],
         "type": "object"
       },
@@ -27073,6 +28927,23 @@
         ],
         "type": "object"
       },
+      "SetMyBoardEmails": {
+        "additionalProperties": false,
+        "properties": {
+          "own": {
+            "type": "boolean"
+          },
+          "team": {
+            "description": "It does nothing for who leads no studio.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "own",
+          "team"
+        ],
+        "type": "object"
+      },
       "SetMyConsents": {
         "additionalProperties": false,
         "properties": {
@@ -27157,6 +29028,19 @@
         },
         "required": [
           "wanted"
+        ],
+        "type": "object"
+      },
+      "SetMyWorkHours": {
+        "additionalProperties": false,
+        "description": "Says when the caller works on tasks.",
+        "properties": {
+          "hours": {
+            "$ref": "#/components/schemas/WorkHours"
+          }
+        },
+        "required": [
+          "hours"
         ],
         "type": "object"
       },
@@ -27606,6 +29490,27 @@
         ],
         "type": "object"
       },
+      "SetUsualAccess": {
+        "additionalProperties": false,
+        "description": "What a new video begins with. People by name stay with their own video.",
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "product_ids": {
+            "items": {
+              "pattern": "^prd_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "access",
+          "product_ids"
+        ],
+        "type": "object"
+      },
       "SetWeMissYou": {
         "additionalProperties": false,
         "properties": {
@@ -27903,6 +29808,72 @@
         "additionalProperties": false,
         "type": "object"
       },
+      "SignOutElsewhere": {
+        "additionalProperties": false,
+        "description": "Signs the person who asks out everywhere but here.",
+        "type": "object"
+      },
+      "SignOutPerson": {
+        "additionalProperties": false,
+        "description": "Ends every sign-in of someone, here and on the studio's websites. They can sign in again.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
+        ],
+        "type": "object"
+      },
+      "SignUpForWebinar": {
+        "additionalProperties": false,
+        "description": "Signs a guest up. The link comes by email, and never in the answer: anyone can type an address.",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "family_name": {
+            "default": "",
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "language": {
+            "description": "For the emails.",
+            "type": "string"
+          },
+          "live_event_id": {
+            "pattern": "^liv_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "news_words": {
+            "default": null,
+            "description": "The very words they agreed to, if they ticked a box to get news by email. The box starts empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "live_event_id",
+          "given_name",
+          "email",
+          "language"
+        ],
+        "type": "object"
+      },
+      "SignUpState": {
+        "enum": [
+          "in",
+          "full",
+          "over"
+        ],
+        "type": "string"
+      },
       "SignedForm": {
         "properties": {
           "counts": {
@@ -28005,6 +29976,18 @@
           "ends_at",
           "renews",
           "new_here"
+        ],
+        "type": "object"
+      },
+      "SignedUpForWebinar": {
+        "description": "It never says whether the address was there before.",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SignUpState"
+          }
+        },
+        "required": [
+          "state"
         ],
         "type": "object"
       },
@@ -28958,6 +30941,26 @@
         ],
         "type": "object"
       },
+      "StartMyEmail": {
+        "additionalProperties": false,
+        "description": "Sends a code to an address that the person wants to add.",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "description": "Of the email with the code. Without one, that of the company.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "StartOutsideSignIn": {
         "additionalProperties": false,
         "properties": {
@@ -29123,6 +31126,39 @@
         ],
         "type": "object"
       },
+      "StartVideo": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "description": "The size of the file.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VideoCopy"
+            },
+            "description": "By language. The company's own language must be there.",
+            "type": "object"
+          },
+          "seconds": {
+            "default": null,
+            "description": "How long it is, if the browser could tell. It must fit in what is left of the storage.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "copy",
+          "bytes"
+        ],
+        "type": "object"
+      },
       "StartsOn": {
         "oneOf": [
           {
@@ -29229,6 +31265,25 @@
         "required": [
           "flag_test_id",
           "version"
+        ],
+        "type": "object"
+      },
+      "StopLive": {
+        "additionalProperties": false,
+        "description": "Calls it off, or ends it for everyone who is in the room.",
+        "properties": {
+          "live_event_id": {
+            "pattern": "^liv_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "live_event_id"
         ],
         "type": "object"
       },
@@ -29675,6 +31730,33 @@
         ],
         "type": "object"
       },
+      "SuggestedDay": {
+        "properties": {
+          "due_on": {
+            "type": "string"
+          },
+          "task_id": {
+            "pattern": "^tsk_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "to": {
+            "description": "Missing where no week has room, so that it can wait in the backlog.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "due_on"
+        ],
+        "type": "object"
+      },
       "TableThenAndNow": {
         "properties": {
           "rows_now": {
@@ -29801,6 +31883,26 @@
         ],
         "type": "object"
       },
+      "TaskDays": {
+        "additionalProperties": false,
+        "properties": {
+          "due_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_on": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TaskDetail": {
         "properties": {
           "log": {
@@ -29827,6 +31929,13 @@
       },
       "TaskInfo": {
         "properties": {
+          "carried_from": {
+            "description": "The Monday of the week that it did not fit into, until someone plans it anew.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "closed_at": {
             "description": "When it was finished or given up.",
             "type": [
@@ -29856,6 +31965,13 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "review_since": {
+            "description": "Since when it waits for a look, while it does.",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -30023,6 +32139,7 @@
           },
           "starts_on": {
             "default": null,
+            "description": "A task in the backlog has no days.",
             "type": [
               "string",
               "null"
@@ -30459,6 +32576,13 @@
             },
             "type": "array"
           },
+          "earlier": {
+            "description": "The person's weeks before the current one, whichever week was asked for, the newest first.",
+            "items": {
+              "$ref": "#/components/schemas/EarlierWeek"
+            },
+            "type": "array"
+          },
           "left_minutes": {
             "description": "What is left of the person's open tasks that are due by the end of that week.",
             "format": "uint32",
@@ -30518,7 +32642,8 @@
           "tasks",
           "suggestions",
           "left_minutes",
-          "limits"
+          "limits",
+          "earlier"
         ],
         "type": "object"
       },
@@ -30637,10 +32762,9 @@
             "type": "string"
           },
           "minutes": {
-            "description": "In steps of 15.",
             "format": "uint16",
             "maximum": 1440,
-            "minimum": 15,
+            "minimum": 1,
             "type": "integer"
           },
           "note": {
@@ -30738,7 +32862,7 @@
             "type": "string"
           },
           "minutes": {
-            "description": "What was planned, in whole steps.",
+            "description": "What was planned, and at most a day.",
             "format": "uint16",
             "maximum": 65535,
             "minimum": 0,
@@ -31345,6 +33469,21 @@
             "const": "SES_NEWS_KEY",
             "description": "Stands in the address that Amazon calls when emails came back.",
             "type": "string"
+          },
+          {
+            "const": "CLOUDFLARE_ACCOUNT_ID",
+            "description": "The account at Cloudflare that keeps videos and holds live rooms.",
+            "type": "string"
+          },
+          {
+            "const": "STREAM_TOKEN",
+            "description": "Lets us keep videos there, with Cloudflare Stream.",
+            "type": "string"
+          },
+          {
+            "const": "REALTIME_TOKEN",
+            "description": "Lets us open live rooms there, with Cloudflare `RealtimeKit`.",
+            "type": "string"
           }
         ]
       },
@@ -31767,6 +33906,259 @@
         ],
         "type": "object"
       },
+      "VideoAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "person_ids": {
+            "description": "And these people.",
+            "items": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "product_ids": {
+            "description": "Whoever has one of these now: a membership that is paid, or a pass with a visit left.",
+            "items": {
+              "pattern": "^prd_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "access",
+          "product_ids",
+          "person_ids"
+        ],
+        "type": "object"
+      },
+      "VideoAddress": {
+        "description": "Where a video plays, for whoever asked, for a while.",
+        "properties": {
+          "until": {
+            "description": "The moment it stops working.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The page of a player, to show in a frame. Whoever has this address can watch, so it is not to\nbe kept or passed on.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "until"
+        ],
+        "type": "object"
+      },
+      "VideoCopy": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "description": "Several lines, or empty.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "VideoInfo": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/VideoAccess"
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VideoCopy"
+            },
+            "type": "object"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "people": {
+            "description": "The names of the people in `access`.",
+            "items": {
+              "$ref": "#/components/schemas/NamedPerson"
+            },
+            "type": "array"
+          },
+          "percent": {
+            "description": "How much of it is made ready, of 100.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/VideoState"
+          },
+          "version": {
+            "description": "To send with the next change.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "video_id": {
+            "pattern": "^vid_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "copy",
+          "state",
+          "percent",
+          "access",
+          "people",
+          "created_at",
+          "version"
+        ],
+        "type": "object"
+      },
+      "VideoShown": {
+        "properties": {
+          "access": {
+            "$ref": "#/components/schemas/Access"
+          },
+          "comes_with": {
+            "description": "What opens it, of what is for sale. Only said where the caller cannot watch.",
+            "items": {
+              "$ref": "#/components/schemas/ComesWith"
+            },
+            "type": "array"
+          },
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/VideoCopy"
+            },
+            "description": "By language.",
+            "type": "object"
+          },
+          "may_watch": {
+            "description": "Whether the caller can watch it now.",
+            "type": "boolean"
+          },
+          "seconds": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "video_id": {
+            "pattern": "^vid_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "copy",
+          "access",
+          "may_watch",
+          "comes_with"
+        ],
+        "type": "object"
+      },
+      "VideoStarted": {
+        "properties": {
+          "until": {
+            "description": "Until when it can go on.",
+            "type": "string"
+          },
+          "upload_url": {
+            "description": "Where the file goes, in pieces, by the tus protocol. It takes this one file and nothing else.",
+            "type": "string"
+          },
+          "video_id": {
+            "pattern": "^vid_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "video_id",
+          "upload_url",
+          "until"
+        ],
+        "type": "object"
+      },
+      "VideoState": {
+        "oneOf": [
+          {
+            "enum": [
+              "ready"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "uploading",
+            "description": "The file is on its way.",
+            "type": "string"
+          },
+          {
+            "const": "processing",
+            "description": "The file is there, and is being made ready.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "The file could not be read, or never came.",
+            "type": "string"
+          },
+          {
+            "const": "archived",
+            "description": "Taken away by staff.",
+            "type": "string"
+          }
+        ]
+      },
+      "Videos": {
+        "description": "What someone can watch, and what they could.",
+        "properties": {
+          "items": {
+            "description": "The newest first.",
+            "items": {
+              "$ref": "#/components/schemas/VideoShown"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "VideosBroughtIn": {
+        "properties": {
+          "count": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
       "Visit": {
         "properties": {
           "appointment_option_id": {
@@ -32085,6 +34477,85 @@
         ],
         "type": "object"
       },
+      "WebinarShown": {
+        "properties": {
+          "copy": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LiveCopy"
+            },
+            "description": "By language. Without the handout, which only guests get.",
+            "type": "object"
+          },
+          "ends_at": {
+            "type": "string"
+          },
+          "gift": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveGift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gift_name": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The name of the pass, by language.",
+            "type": "object"
+          },
+          "is_full": {
+            "type": "boolean"
+          },
+          "language": {
+            "description": "The one that is spoken.",
+            "type": "string"
+          },
+          "live_event_id": {
+            "pattern": "^liv_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "live_event_id",
+          "studio_id",
+          "copy",
+          "language",
+          "starts_at",
+          "ends_at",
+          "time_zone",
+          "is_full",
+          "gift_name"
+        ],
+        "type": "object"
+      },
+      "Webinars": {
+        "description": "Webinars that someone can still sign up for, the next one first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebinarShown"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "WeekInfo": {
         "properties": {
           "decided_by": {
@@ -32121,6 +34592,34 @@
         "required": [
           "state",
           "version"
+        ],
+        "type": "object"
+      },
+      "WeekPlan": {
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "What could go to another day, so that each week fits. Nothing where nobody said how much the\nperson works. Nothing moves until someone moves it.",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedDay"
+            },
+            "type": "array"
+          },
+          "weeks": {
+            "description": "This one and those after it.",
+            "items": {
+              "$ref": "#/components/schemas/PlannedWeek"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "person_id",
+          "weeks",
+          "suggestions"
         ],
         "type": "object"
       },
@@ -32310,6 +34809,36 @@
           }
         ]
       },
+      "WorkHours": {
+        "additionalProperties": false,
+        "description": "When someone works on tasks, on the clock of the studio.",
+        "properties": {
+          "days": {
+            "description": "1 for Monday to 7 for Sunday.",
+            "items": {
+              "format": "int8",
+              "maximum": 7,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "from",
+          "until"
+        ],
+        "type": "object"
+      },
       "WorthOf": {
         "properties": {
           "id": {
@@ -32416,6 +34945,328 @@
         },
         "summary": "About this instance",
         "x-studio-sites": true
+      }
+    },
+    "/api/v1/accounts": {
+      "get": {
+        "description": "The people who sign in, here or on the studio's websites: whoever came last first, or those whom staff keep out. Colleagues are only shown to who may change how they sign in. Also how many there are, with everyone.",
+        "operationId": "list_accounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "description": "50 if it is not said.",
+              "format": "uint32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AccountsShown",
+              "default": "recent"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accounts"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who signs in",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/allow": {
+      "post": {
+        "description": "Someone whom staff kept out can sign in again, in the same ways as before.",
+        "operationId": "allow_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AllowSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let someone in again",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/block": {
+      "post": {
+        "description": "Signs someone out everywhere, stops the programs that act for them, and refuses every later sign-in, here and on the studio's websites, until a colleague lets them in again. What they have booked stays. For someone who works here, only who gives roles can do it.",
+        "operationId": "block_sign_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000",
+                "reason": "Someone else reads their email."
+              },
+              "schema": {
+                "$ref": "#/components/schemas/BlockSignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep someone out",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/one": {
+      "get": {
+        "description": "The addresses, second factors and other services with which one person signs in, where they are signed in now, and whether staff keep them out. Of a colleague, that is only said to who may change it.",
+        "operationId": "get_account",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How someone signs in",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/reset-second-factor": {
+      "post": {
+        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
+        "operationId": "reset_second_factor",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ResetSecondFactor"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take away someone's second factors",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/accounts/sign-out": {
+      "post": {
+        "description": "Ends every sign-in of someone, here and on the studio's websites. They can sign in again. For someone who works here, only who gives roles can do it.",
+        "operationId": "sign_out_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SignOutPerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign someone out everywhere",
+        "x-studio-sites": false
       }
     },
     "/api/v1/agents/allow": {
@@ -34560,6 +37411,262 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/auth/emails": {
+      "get": {
+        "description": "The addresses of the person who asks: which sign them in, and to which one the studio writes. Also the other services that sign them in.",
+        "operationId": "list_my_emails",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyEmails"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My email addresses",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/finish": {
+      "post": {
+        "description": "Adds the address that the code was sent to. From then on it signs the person in. One that signs someone else in here is refused.",
+        "operationId": "finish_my_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "challenge_id": "cha_00000000010000000000000000",
+                "code": "0123 4567"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/FinishMyEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Prove an email address of mine",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/make-main": {
+      "post": {
+        "description": "Messages to the person who asks go to this address of theirs from now on. It has to be proven.",
+        "operationId": "make_my_main_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MakeMyMainEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose where the studio writes to me",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/remove": {
+      "post": {
+        "description": "The address no longer signs the person in, and nothing is sent there. The last one that signs them in stays.",
+        "operationId": "remove_my_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMyEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove an email address of mine",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/emails/start": {
+      "post": {
+        "description": "Sends a code to an address that the person who asks wants to sign in with.",
+        "operationId": "start_my_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "email": "ana.diaz@example.com",
+                "language": "en"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartMyEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSent"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add an email address of mine",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/auth/outside/finish": {
       "post": {
         "description": "Signs in the person the other service names. Someone new becomes a client. Someone with a second factor has to show it next.",
@@ -35275,6 +38382,62 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/auth/services/remove": {
+      "post": {
+        "description": "An account at that service no longer signs the person in. A code to their email address always does.",
+        "operationId": "remove_my_service",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "provider": "google"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMyService"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Stop signing in with another service",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/auth/sessions": {
       "get": {
         "description": "The browsers and phones where the person who asks is signed in.",
@@ -35414,6 +38577,60 @@
           }
         },
         "summary": "Sign out on another website",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/sessions/end-others": {
+      "post": {
+        "description": "Ends every sign-in of the person who asks but this one, also on the studio's websites. Programs that act for them stay.",
+        "operationId": "sign_out_elsewhere",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/SignOutElsewhere"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign out everywhere else",
         "x-studio-sites": false
       }
     },
@@ -35578,6 +38795,61 @@
           }
         },
         "summary": "Choose the lanes and kinds of task",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/board/week-plan": {
+      "get": {
+        "description": "How much of the next four weeks of someone is taken by classes and tasks, and which tasks could go to another day so that it fits what they work. It moves nothing: to follow a suggestion, move the task to that day, or postpone it to the backlog where there is none.",
+        "operationId": "get_week_plan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Missing for the caller's own.",
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekPlan"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Whether the tasks of someone fit their weeks",
         "x-studio-sites": false
       }
     },
@@ -43285,6 +46557,650 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/live/cannot-come": {
+      "post": {
+        "description": "Frees the seat of the guest whose link this is, and stops all emails about the webinar. It can be taken back while there is a seat.",
+        "operationId": "leave_webinar",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "cannot_come": true,
+                "link": "a-link-from-an-email"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LeaveWebinar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say that I can't come to a webinar",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/change": {
+      "post": {
+        "description": "Changes what was planned, before it is over. Links stay the same. If it has another time, every guest hears so by email.",
+        "operationId": "change_live",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "live_event_id": "liv_00000000010000000000000000",
+                "plan": {
+                  "copy": {
+                    "en": {
+                      "description": "An hour with time for questions.",
+                      "handout": null,
+                      "title": "Sleep, and how to get more of it"
+                    }
+                  },
+                  "elsewhere": null,
+                  "gift": null,
+                  "host_id": null,
+                  "language": "en",
+                  "seats": 100,
+                  "when": {
+                    "day": "2027-01-28",
+                    "minutes": 60,
+                    "time": "19:30",
+                    "type": "at"
+                  }
+                },
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a webinar or a meeting",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/enter": {
+      "post": {
+        "description": "Says how a webinar or a meeting stands for whoever has this link, and lets them into the room when its doors are open.",
+        "operationId": "enter_live",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "link": "a-link-from-an-email",
+                "name": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EnterLive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveEntry"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Open a link of the live page",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/gift": {
+      "post": {
+        "description": "For a guest who stayed long enough. How it went comes by email only. The answer is the same for everyone who may ask.",
+        "operationId": "claim_live_gift",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "link": "a-link-from-an-email",
+                "news_words": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ClaimLiveGift"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveGiftClaimed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Ask for what guests of a webinar are promised",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/guests": {
+      "get": {
+        "description": "The guests with their addresses, and once it is over, how long each was there. The list is deleted 90 days after the webinar.",
+        "operationId": "get_live_guests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "live_event_id",
+            "required": true,
+            "schema": {
+              "pattern": "^liv_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveGuests"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who signed up for a webinar",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/host-is-here": {
+      "post": {
+        "description": "The live page of the host says so twice a minute, and guests can come in before the start.",
+        "operationId": "say_host_is_here",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "link": "a-link-from-an-email"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SayHostIsHere"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say that the host is in the room",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/invite": {
+      "post": {
+        "description": "Its host does so from inside the room. The address goes into this one email and is not kept.",
+        "operationId": "invite_to_meeting",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "email": "gus@example.com",
+                "link": "a-link-from-an-email"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/InviteToMeeting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Send the link of a meeting to someone",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/office": {
+      "get": {
+        "description": "What is planned and what is over, the latest first, with the numbers of each webinar and the links for whoever asks.",
+        "operationId": "list_office_live",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeLive"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Webinars and meetings of a studio",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/plan": {
+      "post": {
+        "description": "Makes a live room. For a webinar, guests sign up, get a link of their own by email and are reminded of it. For a meeting there is one link for everyone, and it can be open at once.",
+        "operationId": "plan_live",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "kind": "webinar",
+                "plan": {
+                  "copy": {
+                    "en": {
+                      "description": "An hour with time for questions.",
+                      "handout": null,
+                      "title": "Sleep, and how to get more of it"
+                    }
+                  },
+                  "elsewhere": null,
+                  "gift": null,
+                  "host_id": null,
+                  "language": "en",
+                  "seats": 100,
+                  "when": {
+                    "day": "2027-01-28",
+                    "minutes": 60,
+                    "time": "19:30",
+                    "type": "at"
+                  }
+                },
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PlanLive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivePlanned"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Plan a webinar or a meeting",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/stop": {
+      "post": {
+        "description": "Before it began, it is called off and every guest hears so by email. While it goes on, it ends for everyone in the room. Neither can be taken back.",
+        "operationId": "stop_live",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "live_event_id": "liv_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StopLive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Call off or end a webinar or a meeting",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/live/trouble": {
+      "post": {
+        "description": "The live page counts how often someone did not get in or lost the room. Staff see only the number.",
+        "operationId": "report_live_trouble",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "link": "a-link-from-an-email",
+                "what": "join"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ReportLiveTrouble"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say that the live room did not work",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/locations/archive": {
       "post": {
         "description": "Removes a location and its rooms.",
@@ -47027,6 +50943,93 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/me/board-emails": {
+      "get": {
+        "description": "Whether the person who asks gets emails about their own tasks and hours, and about the week of everyone if they lead a studio.",
+        "operationId": "get_my_board_emails",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardEmailChoice"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which emails about tasks I get",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/board-emails/set": {
+      "post": {
+        "description": "Turns the emails about the person's own tasks and hours on or off, and those about the week of everyone.",
+        "operationId": "set_my_board_emails",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "own": true,
+                "team": false
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyBoardEmails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose the emails about tasks",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/me/bookings": {
       "get": {
         "description": "What the person who asks, or someone they look after, has booked or waits for, and their last visits.",
@@ -47070,6 +51073,36 @@
         },
         "summary": "My bookings",
         "x-studio-sites": true
+      }
+    },
+    "/api/v1/me/calendar": {
+      "get": {
+        "description": "Whether the caller connected their own calendar, so that times for their tasks are put into it, and when they work on tasks.",
+        "operationId": "get_my_calendar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCalendar"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Your calendar for tasks",
+        "x-studio-sites": false
       }
     },
     "/api/v1/me/consents": {
@@ -48548,6 +52581,72 @@
           }
         },
         "summary": "Choose whether I hear from the studio when I stay away",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/work-hours/set": {
+      "post": {
+        "description": "On which days of the week and between which times the caller works on tasks, by the clock of the company. Times for tasks in their calendar stay within that.",
+        "operationId": "set_my_work_hours",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "hours": {
+                  "days": [
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ],
+                  "from": "09:00:00",
+                  "until": "17:00:00"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyWorkHours"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Say when you work on tasks",
         "x-studio-sites": false
       }
     },
@@ -51306,7 +55405,7 @@
     },
     "/api/v1/people/contacts/add": {
       "post": {
-        "description": "Adds a way to reach someone. An email signs them in only once they have proven it is theirs.",
+        "description": "Adds a way to reach someone. An email can become a way into the account, so an agent can only propose one.",
         "operationId": "add_contact",
         "parameters": [
           {
@@ -55971,7 +60070,7 @@
     },
     "/api/v1/sites/keys/create": {
       "post": {
-        "description": "For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
+        "description": "For a website whose own server asks us for its visitors. The key opens the rules of the flags (`get_flag_rules`) and the flags that no page may ask for, and it is the client secret with which the server signs visitors in by OpenID Connect (the issuer is `/oidc` at our address, the client id is the id of the website). It opens nothing else. With it, our limits count each visitor and not the server as one. The server sends it in `Openmind-Site-Key` when it signs visitors in, starts a checkout or asks for flags, with the address of the website in `Origin` and the visitor's one network address, without a port, in `Openmind-Visitor`. It is shown once, and must never stand in a page. A website has five at most.",
         "operationId": "create_site_key",
         "parameters": [
           {
@@ -56080,6 +60179,306 @@
           }
         },
         "summary": "End a key of a website's server",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/sites/openid/allow": {
+      "post": {
+        "description": "The person who is signed in here also signs in on the website that sent them, by OpenID Connect. The answer is the address to go back to, with a code in it that only that website's server can use, once and for two minutes.",
+        "operationId": "allow_openid",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "asked": {
+                  "client_id": "sit_00000000010000000000000000",
+                  "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                  "code_challenge_method": "S256",
+                  "max_age": null,
+                  "nonce": "made-up-as-well",
+                  "prompt": null,
+                  "redirect_uri": "https://www.example.com/thank-you",
+                  "response_mode": null,
+                  "response_type": "code",
+                  "scope": "openid email profile",
+                  "state": "made-up-by-the-website"
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/AllowOpenId"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdAllowed"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Tell a website who I am",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/sites/openid/asked": {
+      "get": {
+        "description": "Names the website that sent the person to our page to sign in there by OpenID Connect, and what it wants to know.",
+        "operationId": "get_openid_asked",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "description": "The id of the website.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_challenge",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": false,
+            "schema": {
+              "description": "`S256`",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_age",
+            "required": false,
+            "schema": {
+              "description": "In seconds.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "nonce",
+            "required": false,
+            "schema": {
+              "description": "Given back in the ID token.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "prompt",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "description": "Exactly one of the addresses to go back to that the studio wrote down.",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_mode",
+            "required": false,
+            "schema": {
+              "description": "`query`, or nothing.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_type",
+            "required": false,
+            "schema": {
+              "description": "`code`",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "description": "Given back as it is.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdAsked"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which website asks who someone is",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/sites/openid/sign-out": {
+      "get": {
+        "description": "Names the website that sent the person to our page after it signed them out, and where they go back to.",
+        "operationId": "get_openid_sign_out",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "client_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "id_token_hint",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "post_logout_redirect_uri",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "description": "Given back as it is.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIdSignOut"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Which website signed someone out",
         "x-studio-sites": false
       }
     },
@@ -57672,7 +62071,7 @@
     },
     "/api/v1/tasks/create": {
       "post": {
-        "description": "Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet. Without a person, nobody has it yet.",
+        "description": "Adds a task to the board of a studio, at the end of a column. Use the backlog for what is worth doing but not planned yet, without any day. Without a person, nobody has it yet.",
         "operationId": "create_task",
         "parameters": [
           {
@@ -57742,7 +62141,7 @@
     },
     "/api/v1/tasks/move": {
       "post": {
-        "description": "Brings a task to another column, lane or place. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. A task that needs a review is finished only by someone who may look over the work of others.",
+        "description": "Brings a task to another column, lane or place, and can give it days or a priority with that. Give it the lane it has now to keep it. `done` finishes it, `cancelled` gives it up, and both can be taken back. In the backlog it loses its days. A task that needs a review is finished only by someone who may look over the work of others, and goes back from it only with a comment.",
         "operationId": "move_task",
         "parameters": [
           {
@@ -57762,6 +62161,9 @@
             "application/json": {
               "example": {
                 "before": null,
+                "comment": "",
+                "days": null,
+                "priority": null,
                 "state": "in_progress",
                 "task_id": "tsk_00000000010000000000000000",
                 "task_lane_id": null,
@@ -57838,6 +62240,65 @@
           }
         },
         "summary": "One task",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/tasks/postpone": {
+      "post": {
+        "description": "For a task that does not fit its week. One that was left goes to the same day of this week, and one of this week or before to the same day of the next, or without a day to the top of the backlog. It stays marked as carried over until someone plans it anew. To take it back, move it with the days it had.",
+        "operationId": "postpone_task",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "reason": "Two photo days this week.",
+                "task_id": "tsk_00000000010000000000000000",
+                "to": "next_week",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PostponeTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Postpone a task",
         "x-studio-sites": false
       }
     },
@@ -59536,6 +63997,459 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/videos": {
+      "get": {
+        "description": "The studio's videos that the caller can watch, and those that a membership or a pass would open. Someone who has not signed in sees only those for everyone.",
+        "operationId": "list_videos",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Videos"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Videos to watch",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/videos/bring-in": {
+      "post": {
+        "description": "Adds the videos that the account had before Openmind, each for nobody until someone says who may watch. From then on they play only through Openmind, so a page that showed one with a plain address shows it no longer.",
+        "operationId": "bring_in_videos",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/BringInVideos"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideosBroughtIn"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Take over the videos at Cloudflare",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/videos/change": {
+      "post": {
+        "description": "Replaces its title and description in each language, and who may watch it. Someone who is watching now can finish.",
+        "operationId": "change_video",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "access": {
+                  "access": "chosen",
+                  "person_ids": [],
+                  "product_ids": []
+                },
+                "copy": {
+                  "en": {
+                    "description": "Twenty minutes on the floor. Bring a blanket.",
+                    "title": "A slow morning"
+                  }
+                },
+                "version": 1,
+                "video_id": "vid_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeVideo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a video",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/videos/check": {
+      "post": {
+        "description": "Asks the service that keeps the videos how far those have got that are not ready yet. Without it, they are looked at every few minutes.",
+        "operationId": "check_videos",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/CheckVideos"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "See how new videos are doing",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/videos/office": {
+      "get": {
+        "description": "Every video with who may watch it and how far it has got, also those that are not ready, and what a new one begins with.",
+        "operationId": "list_office_videos",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeVideos"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "All videos of the studio",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/videos/remove": {
+      "post": {
+        "description": "Takes a video away for everyone, and deletes the file at Cloudflare for good.",
+        "operationId": "remove_video",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "video_id": "vid_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveVideo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Delete a video",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/videos/start": {
+      "post": {
+        "description": "Makes a place for one file, and answers where to send it in pieces, by the tus protocol. It can be watched once it is ready, by those who may watch any new video.",
+        "operationId": "start_video",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "bytes": 400000000,
+                "copy": {
+                  "en": {
+                    "description": "Twenty minutes on the floor. Bring a blanket.",
+                    "title": "A slow morning"
+                  }
+                },
+                "seconds": 1200
+              },
+              "schema": {
+                "$ref": "#/components/schemas/StartVideo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoStarted"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Add a video",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/videos/usual": {
+      "post": {
+        "description": "What each new video begins with. Videos that are there stay as they are.",
+        "operationId": "set_usual_video_access",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "access": "chosen",
+                "product_ids": []
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetUsualAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose who may watch new videos",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/videos/watch": {
+      "get": {
+        "description": "The address of a player that shows this one video to the caller for a while. Ask when they press play, and show it in a frame.",
+        "operationId": "watch_video",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "video_id",
+            "required": true,
+            "schema": {
+              "pattern": "^vid_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoAddress"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Watch a video",
+        "x-studio-sites": true
+      }
+    },
     "/api/v1/webhooks": {
       "get": {
         "description": "The servers of the studio's own that are told when something happens, and whether they answer.",
@@ -59792,6 +64706,97 @@
         },
         "summary": "Make a new secret for a server",
         "x-studio-sites": false
+      }
+    },
+    "/api/v1/webinars": {
+      "get": {
+        "description": "The studio's webinars that someone can sign up for, the next one first, each in all languages it is described in.",
+        "operationId": "list_webinars",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webinars"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Webinars to come",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/webinars/sign-up": {
+      "post": {
+        "description": "Takes a seat for someone, who gets their own link to the live room by email, and reminders before it starts. The answer never says whether the address had signed up before.",
+        "operationId": "sign_up_for_webinar",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "email": "eve@example.com",
+                "family_name": "Hill",
+                "given_name": "Eve",
+                "language": "en",
+                "live_event_id": "liv_00000000010000000000000000",
+                "news_words": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SignUpForWebinar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedUpForWebinar"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sign up for a webinar",
+        "x-studio-sites": true
       }
     }
   }

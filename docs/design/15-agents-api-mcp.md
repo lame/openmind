@@ -67,7 +67,7 @@ pub struct GrantLimits { pub people_reached_a_day: u32, pub money_moved_a_day: C
 | ReachesPeople, Money | Becomes a proposal. A person approves on their phone or in the office. An owner may allow small ones without asking, within limits |
 | Access | Never by an agent. The answer has a link to the right screen |
 
-The risk is the real one, worked out from the preview (section 4.3). Three things are never done without a person, whatever the owner allowed: a public reply to a stranger, anything that would send personal data out, and a file or page fetched from an address the agent gives. Such an address is fetched by the edge, not by the object, only over HTTPS from a public host, and shown to the person first.
+The risk is the real one, worked out from the preview (section 4.3). Four things are never done without a person, whatever the owner allowed: a new email for someone, because it can become a way into their account, a public reply to a stranger, anything that would send personal data out, and a file or page fetched from an address the agent gives. Such an address is fetched by the edge, not by the object, only over HTTPS from a public host, and shown to the person first.
 
 **`Need::Strong` cannot be met by an agent.** It always goes to a person.
 

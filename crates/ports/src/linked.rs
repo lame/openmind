@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use jiff::Timestamp;
 use openmind_core::consent::Agreed;
+use openmind_core::day_blocks::Span;
 use openmind_core::linked::{AppProvider, MemberState, Registration};
 use openmind_core::secret::Secret;
 
@@ -106,6 +107,26 @@ pub trait Calendar {
     async fn put(&self, calendar: OurCalendar<'_>, event: &CalendarEvent) -> Written<Put>;
     /// It is fine if it is gone already.
     async fn remove(&self, calendar: OurCalendar<'_>, event: &str) -> Written<()>;
+}
+
+/// Something in a calendar of ours, whoever put it there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EventThere {
+    pub id: String,
+    pub span: Span,
+}
+
+/// Reads what a person has to do, so that work goes around it.
+#[async_trait(?Send)]
+pub trait OwnTimes {
+    /// When the main calendar of the account is busy. It never says with what.
+    async fn busy(&self, access: &Secret, during: Span) -> Result<Vec<Span>, ServiceFault>;
+    /// What is in our calendar, without what takes a whole day. `None` if it is gone.
+    async fn events(
+        &self,
+        calendar: OurCalendar<'_>,
+        during: Span,
+    ) -> Result<Option<Vec<EventThere>>, ServiceFault>;
 }
 
 /// A list of people who get news, in someone's account.
@@ -222,6 +243,9 @@ pub trait OutsideApps {
     /// `None` for a provider that has no such keys.
     fn keys(&self, provider: AppProvider) -> Option<&dyn AppKeys>;
     fn google_calendar(&self) -> &dyn Calendar;
+    /// To write in the calendar of a person.
+    fn own_calendar(&self) -> &dyn Calendar;
+    fn own_times(&self) -> &dyn OwnTimes;
     fn mailchimp(&self) -> &dyn Audience;
     fn google_drive(&self) -> &dyn Folder;
 }

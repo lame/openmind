@@ -34,7 +34,7 @@ struct Tab<'a> {
     cookies: Vec<(String, String)>,
 }
 
-fn open() -> Desk {
+pub fn open() -> Desk {
     let desk = Desk::open();
     desk.studio.script(
         r#"INSERT INTO sites VALUES

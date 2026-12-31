@@ -38,6 +38,9 @@ The list is closed: `Variable` in `core::variable`. A value that nothing reads w
 | `MAILCHIMP_APP_SECRET` | yes | The same |
 | `MINDBODY_APP_KEY` | yes | Given by Mindbody to a developer, to read a studio that moves here ([section 8](08-import.md)) |
 | `RESEND_NEWS_KEY` | yes | Shows that news of what became of an email is from Resend |
+| `CLOUDFLARE_ACCOUNT_ID` | no | The account at Cloudflare with the videos and the live rooms ([section 26](26-video-live.md)) |
+| `STREAM_TOKEN` | yes | Keeps and plays the videos |
+| `REALTIME_TOKEN` | yes | Makes the rooms of webinars and meetings, and lets people in |
 | `SES_KEY_ID`, `SES_SECRET_KEY` | yes | Open the account at Amazon that sends news and offers |
 | `SES_REGION` | no | Where that account sends from, such as `us-east-1` |
 | `SES_NEWS_KEY` | yes | Shows that news of what became of an email is from Amazon. The studio makes it up: 32 letters or more |

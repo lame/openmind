@@ -20,7 +20,9 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 
 use super::booking::{Desk, EVE, FLO, GUS};
 use super::cards::{no_apps, no_cards};
@@ -77,6 +79,8 @@ pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox,
         accounts: &no_cards(),
         apps: &no_apps(),
         texting: phones,
+        videos: &VideoShelf::default(),
+        rooms: &LiveHouse::default(),
         entropy: &CountedBytes::default(),
         websites: &SomeWebsites::default(),
     };

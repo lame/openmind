@@ -17,6 +17,7 @@ serve the iPhone and Android apps too.
 | `crates/ports` | What is needed from the outside, as traits |
 | `crates/platform` | The ports Cloudflare itself fulfils: database, clock, HTTP |
 | `crates/adapters` | One client for every outside call; later one module for each provider |
+| `crates/policy` | The rules of who may do what, and the engine that reads them. Only tests ask it so far |
 | `crates/store` | The database: migrations and SQL |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
