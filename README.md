@@ -34,6 +34,7 @@ serve the iPhone and Android apps too.
 | `tools/open-backup` | Opens a downloaded backup with the root key alone |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
+| `docs/plan.md` | **What is done, what is open, and what comes next.** Start here to go on with the work. Decisions are in `docs/decisions.md` |
 | `docs/ci-and-releases.md` | How a change is checked, reviewed, merged and released |
 | `docs/design` | The design and build plan. Start with its README |
 
