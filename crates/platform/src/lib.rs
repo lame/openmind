@@ -3,6 +3,7 @@
 pub mod ambient;
 pub mod archive;
 pub mod database;
+pub mod dispatch;
 pub mod files;
 pub mod http;
 pub mod messages;

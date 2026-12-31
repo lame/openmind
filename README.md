@@ -19,9 +19,12 @@ serve the iPhone and Android apps too.
 | `crates/adapters` | One client for every outside call; later one module for each provider |
 | `crates/policy` | The rules of who may do what, and the engine that reads them. Only tests ask it so far |
 | `crates/store` | The database: migrations and SQL |
+| `crates/made-up` | A made-up Stripe, for the tests and for a try-out studio |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
-| `crates/cloud` | The rules of the managed service. Nothing runs them yet |
+| `crates/cloud` | The managed service: its rules, its database and its use of Cloudflare. Not yet run against a real account |
+| `crates/control` | The Worker for operators: companies, releases, health, use and invoices. [How to run it](docs/managed-service.md) |
+| `crates/front` | The Worker that passes each address to its company |
 | `web` | The app in React, for clients and for staff |
 | `packages/cli` | The command line tool `openmind`, for people and their assistants. [How to use it](packages/cli/README.md) |
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
@@ -31,9 +34,11 @@ serve the iPhone and Android apps too.
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
 | `tools/release` | Builds and signs a release: `docs/ci-and-releases.md` |
+| `tools/offline-key` | Makes the offline key that opens the managed companies' root keys, and opens them: [the steps](docs/offline-key.md) |
 | `tools/open-backup` | Opens a downloaded backup with the root key alone |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
+| `docs/plan.md` | **What is done, what is open, and what comes next.** Start here to go on with the work. Decisions are in `docs/decisions.md` |
 | `docs/ci-and-releases.md` | How a change is checked, reviewed, merged and released |
 | `docs/design` | The design and build plan. Start with its README |
 

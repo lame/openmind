@@ -14,7 +14,8 @@ pub mod mailchimp;
 pub mod messages;
 pub mod mindbody;
 pub mod rooms;
-pub mod stripe;
 pub mod texts;
 pub mod videos;
 pub mod websites;
+
+pub use openmind_made_up::stripe;

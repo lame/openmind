@@ -148,7 +148,7 @@ impl Folder for GoogleDrive {
         let url = Url::fixed(UPLOAD).step(file).query("uploadType", "media");
         let mut request = request(Method::Patch, shared(url.query("fields", "id")), access);
         request.body = Some(Body {
-            content_type: TABLE,
+            content_type: TABLE.into(),
             bytes: table.as_bytes().to_vec(),
         });
         put(self.0.write(FILL, request, Resend::SameResult).await)

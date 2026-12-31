@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, hkdfSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isFields, isList, parseJson, type Fields, type Json } from './json.ts';
@@ -690,6 +690,15 @@ function backupJson(backup: BackupState): Json {
   };
 }
 
+function rootKeyName(root: string | undefined): string | null {
+  if (root === undefined || root === '') {
+    return null;
+  }
+  const bytes = Buffer.from(root, 'base64url');
+  const name = hkdfSync('sha256', bytes, 'openmind', 'name of the root key', 16);
+  return Buffer.from(name).toString('base64url');
+}
+
 function stateBody(
   state: FakeState,
   worker: FakeWorker,
@@ -698,6 +707,7 @@ function stateBody(
 ): string {
   const code = version.secrets.get('SETUP_CODE');
   const root = version.secrets.get('ROOT_SECRET');
+  const rootKey = rootKeyName(root);
   const body = {
     release: version.release,
     database: db.database,
@@ -705,7 +715,8 @@ function stateBody(
     steps_here: db.steps_here,
     steps_known: db.steps_known,
     is_set_up: db.database === 'ready' ? worker.is_set_up : null,
-    has_root_key: root !== undefined && root !== '',
+    has_root_key: rootKey !== null,
+    root_key: rootKey,
     has_set_up_code: code !== undefined && code.length >= 16,
     has_bucket: state.buckets.has(version.hosted.bucket),
     sends_email: worker.sends_email,

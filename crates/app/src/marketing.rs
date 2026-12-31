@@ -11,6 +11,7 @@ use crate::action::{Ask, Stop};
 
 pub mod auto_emails;
 pub(crate) mod auto_sending;
+pub use auto_sending::PAUSE_PAGE;
 pub mod calendar;
 pub mod campaigns;
 pub mod channels;

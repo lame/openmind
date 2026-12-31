@@ -98,6 +98,8 @@ pub struct BackupFacts {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Keys {
     pub has_root_key: bool,
+    /// The name of its root key, when it has one.
+    pub root_key: Option<String>,
     pub has_set_up_code: bool,
 }
 

@@ -5,9 +5,13 @@ use std::collections::BTreeMap;
 
 use jiff::civil::Date;
 use openmind_core::money::{AmountError, Cents};
+use serde::{Deserialize, Serialize};
+
+use crate::words::words;
 
 /// What is counted. The words are those of `usage_days`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Meter {
     Requests,
     Emails,
@@ -23,6 +27,25 @@ pub enum Meter {
     CpuMs,
     Hostnames,
     Sms,
+}
+
+words! {
+    Meter {
+        Requests = "requests",
+        Emails = "emails",
+        VideoMinutesStored = "video_minutes_stored",
+        VideoMinutesWatched = "video_minutes_watched",
+        LiveMinutes = "live_minutes",
+        Push = "push",
+        FileMb = "file_mb",
+        DatabaseMb = "database_mb",
+        RowsRead = "rows_read",
+        RowsWritten = "rows_written",
+        ObjectSeconds = "object_seconds",
+        CpuMs = "cpu_ms",
+        Hostnames = "hostnames",
+        Sms = "sms",
+    }; read
 }
 
 /// For 1,000 units, in millionths of a dollar, from a day on.
@@ -48,7 +71,7 @@ pub struct Terms {
     pub prices: Vec<Rate>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub meter: Meter,
     pub amount: u64,
@@ -69,6 +92,15 @@ pub enum InvoiceFault {
     /// Nobody said what this is on that day.
     NoRate(Meter, Date),
     TooLarge,
+}
+
+impl InvoiceFault {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::NoRate(_, _) => "no_rate",
+            Self::TooLarge => "too_large",
+        }
+    }
 }
 
 impl From<AmountError> for InvoiceFault {

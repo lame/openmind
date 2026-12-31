@@ -1,17 +1,20 @@
 //! What makes a try-out studio one, and keeps every other from being one.
 
+use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::instructors::SetInstructor;
 use openmind_contract::site_facts::SiteFacts;
 use openmind_contract::snapshot::{GetSnapshot, Snapshot};
 use openmind_core::access::Actor;
+use openmind_core::card_account::AccountKeys;
 use openmind_core::site::Origin;
-use openmind_ports::repos::Store;
 use openmind_ports::repos::try_out::TryOutMail;
+use openmind_ports::repos::{Ending, Repos, Store};
 
 use super::office::{ANA, BO, Office};
 use super::private::Private;
 use super::second_factor::read;
 use super::*;
+use crate::action::{Said, Stop};
 use crate::try_out::fill::{NotFilled, fill};
 use crate::try_out::{CannotStart, keep_mail, let_in, mails, settle};
 
@@ -100,14 +103,21 @@ fn it_shows_the_same_as_the_real_studio_under_the_same_ids() {
     let copy = Studio::empty();
     let now = office.now;
     assert_eq!(settle(&copy.store, true, now), Ok(()));
-    assert_eq!(fill(&copy.store, &from, &copy.ids, now), Ok(()));
-
     let ask = Ask {
         now,
         ..copy.ask(&Actor::Visitor)
     };
+    assert_eq!(fill(&copy.store, &from, &ask), Ok(()));
+
     let shown: Snapshot = read(answer::<GetSnapshot>(&copy.store, &ask, NOTHING));
+    // The real one has no account for cards. A try-out has a made-up one.
+    let mut private_sessions = from.facts.private_sessions.clone();
+    for option in &mut private_sessions.items {
+        assert!(!option.takes_cards);
+        option.takes_cards = true;
+    }
     let same = SiteFacts {
+        private_sessions,
         company: shown.facts.company.clone(),
         products: shown.facts.products.clone(),
         ..from.facts
@@ -126,10 +136,73 @@ fn only_an_empty_try_out_can_be_filled() {
     let from = told(&private);
     let now = private.desk.classes.office.now;
     let real = Studio::empty();
-    let fills = |studio: &Studio| fill(&studio.store, &from, &studio.ids, now);
+    let fills = |studio: &Studio| {
+        let ask = Ask {
+            now,
+            ..studio.ask(&Actor::Visitor)
+        };
+        fill(&studio.store, &from, &ask)
+    };
     assert_eq!(fills(&real), Err(NotFilled::NotEmpty));
     let copy = Studio::empty();
     assert_eq!(settle(&copy.store, true, now), Ok(()));
     assert_eq!(fills(&copy), Ok(()));
     assert_eq!(fills(&copy), Err(NotFilled::NotEmpty));
+}
+
+/// The made-up provider would take a real key too, and the box would then ask for real cards.
+#[test]
+fn no_other_account_takes_cards_in_a_try_out() {
+    let private = Private::open();
+    let from = told(&private);
+    let copy = Studio::empty();
+    let ask = Ask {
+        now: private.desk.classes.office.now,
+        ..copy.ask(&Actor::Visitor)
+    };
+    assert_eq!(settle(&copy.store, true, ask.now), Ok(()));
+    assert_eq!(fill(&copy.store, &from, &ask), Ok(()));
+    let connects = ConnectCardAccount::example();
+    let keys = AccountKeys::read(&connects.secret_key.0, &connects.public_key).unwrap();
+    let said = Said::CardAccount(keys);
+    let ask = Ask {
+        outside: Some(&said),
+        ..ask
+    };
+    let tries = |work: &dyn Fn(&dyn Repos) -> Option<Stop>| {
+        let mut stopped = None;
+        let looked = copy.store.look(&mut |repos| {
+            stopped = work(repos);
+            Ok(())
+        });
+        assert_eq!(looked, Ok(()));
+        stopped
+    };
+    let no = Some(Stop::from(ProblemCode::NotInTryOut));
+    assert_eq!(tries(&|repos| connects.run(repos, &ask).err()), no);
+    let disconnects = DisconnectCardAccount::example();
+    assert_eq!(tries(&|repos| disconnects.run(repos, &ask).err()), no);
+}
+
+#[test]
+fn what_the_made_up_cards_know_is_kept() {
+    let copy = Studio::empty();
+    let reads = || {
+        let mut found = None;
+        let looked = copy.store.look(&mut |repos| {
+            found = repos.try_out().cards()?;
+            Ok(())
+        });
+        assert_eq!(looked, Ok(()));
+        found
+    };
+    assert_eq!(reads(), None);
+    for known in ["first", "second"] {
+        let kept = copy.store.change(&mut |repos| {
+            repos.try_out().keep_cards(known)?;
+            Ok(Ending::Keep)
+        });
+        assert_eq!(kept, Ok(()));
+        assert_eq!(reads().as_deref(), Some(known));
+    }
 }
