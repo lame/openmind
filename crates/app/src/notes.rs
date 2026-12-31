@@ -10,10 +10,12 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Note, Person, Studio};
 use openmind_core::note::{Audience, Reader, Work};
+use openmind_ports::decide::{About, Writing};
 use openmind_ports::repos::notes::{Author, NoteRow};
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::booking::sees_who_comes;
 use crate::form::Form;
 use crate::people::known;
@@ -104,6 +106,8 @@ impl Query for ListNotes {
         scope: Some(ApiScope::ReadPeople),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -113,6 +117,10 @@ impl Query for ListNotes {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_visitor(Some(&self.person_id), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Notes, Stop> {
@@ -167,6 +175,8 @@ impl Command for WriteNote {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -177,6 +187,10 @@ impl Command for WriteNote {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_visitor(Some(&self.person_id), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<NoteWritten, Stop> {
@@ -223,6 +237,25 @@ fn changeable(
     Ok(row)
 }
 
+/// A note, for the rules of who may do what.
+fn of_note(
+    note: &Id<Note>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<About, Stop> {
+    let row = repos.notes().get(note)?;
+    let about = about::of_visitor(row.as_ref().map(|row| &row.person), studio, repos, ask)?;
+    Ok(About {
+        writing: row.map(|row| Writing {
+            author: row.author.map(|author| author.person),
+            audience: row.audience,
+            is_sensitive: row.sensitive,
+        }),
+        ..about
+    })
+}
+
 impl Command for ChangeNote {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -235,6 +268,8 @@ impl Command for ChangeNote {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -246,6 +281,10 @@ impl Command for ChangeNote {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        of_note(&self.note_id, &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -277,6 +316,8 @@ impl Command for RemoveNote {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -286,6 +327,10 @@ impl Command for RemoveNote {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        of_note(&self.note_id, &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

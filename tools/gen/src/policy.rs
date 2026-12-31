@@ -96,13 +96,17 @@ impl Groups {
         }
         let mut found = Vec::new();
         groups(need, &mut found);
-        if ruled_by != RuledBy::Needs {
+        if ruled_by == RuledBy::There {
+            // What is needed somewhere is needed where the thing is.
+            let there = |group: String| group.replacen("any.", "at.", 1);
+            found = found.into_iter().map(there).collect();
+        } else if ruled_by != RuledBy::Needs {
             // Its own rules say who may. What they need to have shown stays.
             found.retain(|group| group.starts_with("step."));
         }
         let more: &[&str] = match ruled_by {
             RuledBy::Needs => &[],
-            RuledBy::About => &["by.about"],
+            RuledBy::There | RuledBy::About => &["by.about"],
             RuledBy::Hidden => &["by.about", "hidden"],
             RuledBy::Own => &["by.about", "of.owner", "hidden"],
             RuledBy::Family => &["by.about", "of.owner", "of.family", "hidden"],

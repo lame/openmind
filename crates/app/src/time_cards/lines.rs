@@ -7,11 +7,12 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::time_card::{
     RemoveTimeLine, SaveTimeLine, SendWeek, TimeLinePlan, TimeLineSaved,
 };
-use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::board::{TaskState, shown_since};
 use openmind_core::id::{Id, Person, Studio, Task};
 use openmind_core::time_card::{DAY, Week, WeekStep, after, is_length};
 use openmind_core::zone::Zone;
+use openmind_ports::decide::About;
 use openmind_ports::repos::board::{TaskMove, TaskRow};
 use openmind_ports::repos::time_cards::{LineRow, WeekKey, WeekRow};
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -19,7 +20,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use super::{
     LONGEST_NOTE, check_card, classes, key, leads, some_card, step, taught, week, works_there,
 };
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::board::{changes, works, zone};
 use crate::form::Form;
 use crate::places::kept;
@@ -220,6 +221,8 @@ impl Command for SaveTimeLine {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -237,6 +240,13 @@ impl Command for SaveTimeLine {
     fn needs(&self) -> Need {
         let more = leads(&self.studio_id);
         some_card(&self.studio_id, more)
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About {
+            owner: Some(self.person_id.clone()),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TimeLineSaved, Stop> {
@@ -287,6 +297,8 @@ impl Command for RemoveTimeLine {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             time_line_id: Id::example(1),
@@ -296,6 +308,14 @@ impl Command for RemoveTimeLine {
     fn needs(&self) -> Need {
         let leads = Need::CanSomewhere(Permission::TeamEdit);
         Need::AnyOf(vec![works(), leads])
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.time_cards().line(&self.time_line_id)?;
+        Ok(row.map_or_else(About::default, |row| About {
+            owner: Some(row.person),
+            ..About::at(Scope::Studio(row.studio))
+        }))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -328,6 +348,8 @@ impl Command for SendWeek {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -340,6 +362,13 @@ impl Command for SendWeek {
 
     fn needs(&self) -> Need {
         some_card(&self.studio_id, leads(&self.studio_id))
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About {
+            owner: Some(self.person_id.clone()),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

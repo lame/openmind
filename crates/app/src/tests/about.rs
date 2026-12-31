@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
+use std::thread;
 
 use openmind_contract::people::SetGuardian;
 use openmind_core::access::{OwnWork, Scope};
@@ -13,17 +14,20 @@ use openmind_ports::decide::{About, Decider, Question, Verdict};
 use openmind_ports::repos::{Repos, Store};
 
 use super::booking::{Desk, EVE, FLO, GUS};
-use super::office::{ANA, BO, on_website};
+use super::office::{ANA, BO, Office, on_website};
 use super::rules::{asks_what_it_is_about, custom, groups_of, named, places};
 use super::*;
 use crate::action::{CalledFrom, Facts, Stop};
 
 mod classes;
 mod clients;
+mod money;
+mod people;
 mod teaching;
+mod team;
 
 /// What an action says it is about, for an input.
-type AboutOf = fn(&dyn Store, &Ask<'_>, &str) -> About;
+type AboutOf = fn(&dyn Store, &Ask<'_>, &str) -> Vec<About>;
 /// The whole action. Nothing of it is kept.
 type WholeOf = fn(&dyn Store, &Ask<'_>, &str) -> Outcome;
 
@@ -39,9 +43,9 @@ struct Case {
     is_for_staff: bool,
 }
 
-type Reading<'a> = dyn Fn(&dyn Repos) -> Result<About, Stop> + 'a;
+type Reading<'a> = dyn Fn(&dyn Repos) -> Result<Vec<About>, Stop> + 'a;
 
-fn seen(store: &dyn Store, about: &Reading<'_>) -> About {
+fn seen(store: &dyn Store, about: &Reading<'_>) -> Vec<About> {
     let mut found = None;
     store
         .look(&mut |repos| {
@@ -58,7 +62,7 @@ fn command<C: Command>(input: &C) -> Case {
         input: serde_json::to_string(input).unwrap(),
         about: |store, ask, input| {
             let command: C = serde_json::from_str(input).unwrap();
-            seen(store, &|repos| command.about(repos, ask))
+            seen(store, &|repos| command.about_each(repos, ask))
         },
         whole: preview::<C>,
         is_missing: false,
@@ -72,7 +76,7 @@ fn query<Q: Query>(input: &Q) -> Case {
         input: serde_json::to_string(input).unwrap(),
         about: |store, ask, input| {
             let query: Q = serde_json::from_str(input).unwrap();
-            seen(store, &|repos| query.about(repos, ask))
+            seen(store, &|repos| query.about_each(repos, ask))
         },
         whole: |store, ask, input| {
             let sent = Sent {
@@ -131,15 +135,21 @@ fn missing(case: Case) -> Case {
 
 /// Real things that people ask about, and what is asked.
 struct Scene {
-    desk: Desk,
+    office: Office,
     cases: Vec<Case>,
+    /// How those who ask have signed in.
+    strength: Strength,
 }
 
-impl Scene {
-    fn all() -> [Self; 3] {
-        [classes::scene(), clients::scene(), teaching::scene()]
-    }
-}
+const SCENES: [fn() -> Scene; 7] = [
+    classes::scene,
+    clients::scene,
+    money::scene,
+    teaching::scene,
+    people::scene,
+    team::scene,
+    team::pay_scene,
+];
 
 /// Eve may book for Gus. Flo looks after Gus too, and may not.
 fn look_after(desk: &Desk) {
@@ -155,11 +165,17 @@ fn look_after(desk: &Desk) {
 }
 
 /// Permissions that the named roles hold only together with others.
-const SOME: [&[Permission]; 4] = [
+const SOME: [&[Permission]; 10] = [
     &[Permission::ScheduleView],
     &[Permission::ScheduleEdit],
     &[Permission::ScheduleView, Permission::ScheduleEdit],
     &[Permission::BookingsEdit],
+    &[Permission::BookingsEdit, Permission::PeopleSensitive],
+    &[Permission::TasksEdit],
+    &[Permission::TeamView],
+    &[Permission::TeamEdit],
+    &[Permission::PayEdit],
+    &[Permission::PayEdit, Permission::RolesEdit],
 ];
 
 /// Every role in each place, and none.
@@ -175,7 +191,7 @@ fn every_role() -> Vec<Vec<RoleAt>> {
 }
 
 /// Clients, the one who teaches, and others, each with every role in each place, and their agents.
-fn callers(roles: &[Vec<RoleAt>]) -> Vec<Actor> {
+fn callers(roles: &[Vec<RoleAt>], strength: Strength) -> Vec<Actor> {
     let mut callers = vec![Actor::Visitor, Actor::Job(OwnWork::TimedJobs)];
     for number in [BO, EVE, FLO, GUS] {
         callers.push(on_website(number).0);
@@ -183,9 +199,13 @@ fn callers(roles: &[Vec<RoleAt>]) -> Vec<Actor> {
             callers.push(Actor::Person {
                 id: id(number),
                 roles: roles.clone(),
-                strength: Strength::Usual,
+                strength,
             });
-            for scopes in [vec![], vec![ApiScope::BookForMe], ApiScope::ALL.to_vec()] {
+            for scopes in [
+                vec![],
+                vec![ApiScope::BookForMe, ApiScope::ReadStudio],
+                ApiScope::ALL.to_vec(),
+            ] {
                 callers.push(Actor::Agent {
                     person: id(number),
                     roles: roles.clone(),
@@ -219,19 +239,22 @@ fn of_whole(outcome: Outcome) -> Verdict {
 struct Asked {
     case: Case,
     actor: Actor,
-    about: About,
+    about: Vec<About>,
     from_elsewhere: bool,
     today: Verdict,
 }
 
 /// Worked out once for all tests, because each whole action takes a while.
 static ASKED: LazyLock<Vec<Asked>> = LazyLock::new(|| {
-    let scenes = Scene::all().into_iter();
-    scenes.flat_map(|scene| ask_all(&scene)).collect()
+    thread::scope(|scope| {
+        let scenes = SCENES.map(|scene| scope.spawn(move || ask_all(&scene())));
+        let asked = scenes.into_iter().map(|one| one.join().unwrap());
+        asked.flatten().collect()
+    })
 });
 
 fn ask_all(scene: &Scene) -> Vec<Asked> {
-    let office = &scene.desk.classes.office;
+    let office = &scene.office;
     let store = &office.studio.store;
     let (every, few) = (
         every_role(),
@@ -241,7 +264,7 @@ fn ask_all(scene: &Scene) -> Vec<Asked> {
     for case in &scene.cases {
         // No role gives anything of a client's own, so none and all of it are enough there.
         let is_own = groups_of(case.facts.name).contains("of.owner");
-        for actor in callers(if is_own { &few } else { &every }) {
+        for actor in callers(if is_own { &few } else { &every }, scene.strength) {
             let ask = Ask {
                 now: office.now,
                 ..office.studio.ask(&actor)
@@ -259,14 +282,23 @@ fn ask_all(scene: &Scene) -> Vec<Asked> {
 }
 
 impl Asked {
+    /// The first no, or yes.
     fn answer(&self, rules: &Rules) -> Verdict {
-        let answer = rules.decide(&Question {
-            actor: &self.actor,
-            action: self.case.facts.name,
-            about: &self.about,
-            from_elsewhere: self.from_elsewhere,
+        let mut answers = self.about.iter().map(|about| {
+            let question = Question {
+                actor: &self.actor,
+                action: self.case.facts.name,
+                about,
+                from_elsewhere: self.from_elsewhere,
+            };
+            rules.decide(&question).unwrap()
         });
-        answer.unwrap()
+        assert!(
+            answers.len() > 0,
+            "what is about nothing is about `About::default`"
+        );
+        let no = answers.find(|answer| *answer != Verdict::Yes);
+        no.unwrap_or(Verdict::Yes)
     }
 
     /// What is wrong with this answer, if anything is.
@@ -280,15 +312,28 @@ impl Asked {
 
 #[test]
 fn the_rules_agree_with_the_whole_action() {
-    let rules = Rules::read().unwrap();
-    let (mut different, mut allowed) = (Vec::new(), BTreeSet::new());
-    for asked in ASKED.iter() {
-        let new = asked.answer(&rules);
-        different.extend(asked.differs(new));
-        if new == Verdict::Yes {
-            allowed.insert(asked.case.facts.name);
+    let answers = |part: &[Asked]| {
+        let rules = Rules::read().unwrap();
+        let (mut different, mut allowed) = (Vec::new(), BTreeSet::new());
+        for asked in part {
+            let new = asked.answer(&rules);
+            different.extend(asked.differs(new));
+            if new == Verdict::Yes {
+                allowed.insert(asked.case.facts.name);
+            }
         }
-    }
+        (different, allowed)
+    };
+    let part = ASKED.len().div_ceil(8);
+    let (different, allowed): (Vec<_>, Vec<_>) = thread::scope(|scope| {
+        let parts: Vec<_> = ASKED
+            .chunks(part)
+            .map(|part| scope.spawn(move || answers(part)))
+            .collect();
+        parts.into_iter().map(|one| one.join().unwrap()).unzip()
+    });
+    let different: Vec<_> = different.into_iter().flatten().collect();
+    let allowed: BTreeSet<_> = allowed.into_iter().flatten().collect();
     let first: Vec<_> = different.iter().take(20).collect();
     assert!(first.is_empty(), "{} differ: {first:#?}", different.len());
     let lines = ACTIONS.lines().filter(|line| line.contains("by.about"));
@@ -296,25 +341,33 @@ fn the_rules_agree_with_the_whole_action() {
     assert_eq!(allowed, known, "each is allowed to someone here");
 }
 
+/// Whether a comparison notices that this rule is gone.
+fn is_missed(rule: &str, parts: &[&str]) -> bool {
+    let others = parts.iter().filter(|part| **part != rule).copied();
+    let others = others.collect::<Vec<_>>().join("\n\n");
+    let others = Rules::from_text(&others).unwrap();
+    let speaks_of = |name| {
+        let mut groups = groups_of(name).split(' ').chain([name]);
+        groups.any(|one| rule.contains(&format!("Action::\"{one}\"")))
+    };
+    let mut answers = ASKED
+        .iter()
+        .filter(|asked| speaks_of(asked.case.facts.name));
+    answers.any(|asked| asked.differs(asked.answer(&others)).is_some())
+}
+
 #[test]
 fn each_rule_about_a_thing_is_missed_when_it_is_taken_away() {
     let parts: Vec<_> = RULES.split("\n\n").collect();
     let about = parts.iter().filter(|part| asks_what_it_is_about(part));
-    let mut count = 0_u32;
-    for rule in about {
-        let others = parts.iter().filter(|part| *part != rule).copied();
-        let others = others.collect::<Vec<_>>().join("\n\n");
-        let others = Rules::from_text(&others).unwrap();
-        let speaks_of = |name| {
-            let mut groups = groups_of(name).split(' ').chain([name]);
-            groups.any(|one| rule.contains(&format!("Action::\"{one}\"")))
-        };
-        let mut answers = ASKED
-            .iter()
-            .filter(|asked| speaks_of(asked.case.facts.name));
-        let is_missed = answers.any(|asked| asked.differs(asked.answer(&others)).is_some());
-        assert!(is_missed, "nothing misses {rule}");
-        count = count.saturating_add(1);
-    }
-    assert_eq!(count, 9);
+    let about: Vec<_> = about.copied().collect();
+    thread::scope(|scope| {
+        for some in about.chunks(about.len().div_ceil(8)) {
+            let parts = &parts;
+            let missed =
+                move |rule: &&str| assert!(is_missed(rule, parts), "nothing misses {rule}");
+            scope.spawn(move || some.iter().for_each(missed));
+        }
+    });
+    assert_eq!(about.len(), 20);
 }

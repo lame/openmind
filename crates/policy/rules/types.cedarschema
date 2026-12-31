@@ -5,7 +5,7 @@
 entity Place;
 
 entity Person = { holds: Holds };
-entity Agent = { scopes: Set<String> };
+entity Agent = { scopes: Set<String>, person: Person };
 entity Visitor;
 // Openmind itself, when a time has come.
 entity Job;
@@ -20,6 +20,8 @@ entity Thing = {
   payers: Set<Person>,
   // Who teaches it.
   leads: Set<Person>,
+  // What someone wrote down about a client, and for whom: all_staff, instructors or managers.
+  writing?: { author?: Person, audience: String, sensitive: Bool },
   // Whose time it takes from now on.
   calendar?: Person,
 };

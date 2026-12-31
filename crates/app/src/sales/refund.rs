@@ -14,13 +14,15 @@ use openmind_core::order::{
 use openmind_core::pass::PassState;
 use openmind_core::payment::RefundState;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::card_refunds::CardRefundRow;
 use openmind_ports::repos::orders::{OrderRow, PaymentRow, RefundRow, SoldLine};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::lists::{info, paid_with};
 use super::{goods, moves, source};
-use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, RuledBy, Stop};
 use crate::books::{Happened, call_off, keeper, sums, write};
 use crate::card_accounts::account_of;
 use crate::checkout::give_back::follow;
@@ -395,6 +397,8 @@ impl Command for RefundOrder {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -410,6 +414,10 @@ impl Command for RefundOrder {
     fn needs(&self) -> Need {
         let refunds = Need::CanSomewhere(Permission::MoneyRefund);
         Need::Strong(Box::new(refunds))
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Refunded, Stop> {

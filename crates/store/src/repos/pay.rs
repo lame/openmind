@@ -300,18 +300,23 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn remove_extra(
-        &self,
-        studio: &Id<Studio>,
-        id: &Id<PayExtra>,
-        done: Done<'_>,
-    ) -> Result<Option<Of<Extra>>, DbFault> {
+    fn extra(&self, studio: &Id<Studio>, id: &Id<PayExtra>) -> Result<Option<Of<Extra>>, DbFault> {
         let found = self.0.rows(
             "SELECT * FROM pay_extras
              WHERE pay_extra_id = ? AND studio_id = ? AND removed_at IS NULL",
             &[id.as_str().into(), studio.as_str().into()],
             of(extra),
         )?;
+        Ok(first(found))
+    }
+
+    fn remove_extra(
+        &self,
+        studio: &Id<Studio>,
+        id: &Id<PayExtra>,
+        done: Done<'_>,
+    ) -> Result<Option<Of<Extra>>, DbFault> {
+        let found = self.extra(studio, id)?;
         self.0.run(
             "UPDATE pay_extras SET removed_by = ?, removed_at = ?
              WHERE pay_extra_id = ? AND studio_id = ? AND removed_at IS NULL",
@@ -322,7 +327,7 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
                 studio.as_str().into(),
             ],
         )?;
-        Ok(first(found))
+        Ok(found)
     }
 
     fn holds(&self, studio: &Id<Studio>, from: Date) -> Result<Vec<Of<String>>, DbFault> {

@@ -44,9 +44,9 @@ when { !principal.holds["people.edit"].isEmpty() };
 permit (principal is Person, action in Action::"at.bookings.edit", resource)
 when { principal.holds["bookings.edit"].containsAny(resource.places) };
 
-@id("any.passes.adjust")
-permit (principal is Person, action in Action::"any.passes.adjust", resource)
-when { !principal.holds["passes.adjust"].isEmpty() };
+@id("at.passes.adjust")
+permit (principal is Person, action in Action::"at.passes.adjust", resource)
+when { principal.holds["passes.adjust"].containsAny(resource.places) };
 
 @id("at.sales.create")
 permit (principal is Person, action in Action::"at.sales.create", resource)
@@ -96,10 +96,6 @@ when { !principal.holds["marketing.approve"].isEmpty() };
 permit (principal is Person, action in Action::"at.tasks.edit", resource)
 when { principal.holds["tasks.edit"].containsAny(resource.places) };
 
-@id("any.tasks.edit")
-permit (principal is Person, action in Action::"any.tasks.edit", resource)
-when { !principal.holds["tasks.edit"].isEmpty() };
-
 @id("at.tasks.approve")
 permit (principal is Person, action in Action::"at.tasks.approve", resource)
 when { principal.holds["tasks.approve"].containsAny(resource.places) };
@@ -112,17 +108,9 @@ when { principal.holds["team.view"].containsAny(resource.places) };
 permit (principal is Person, action in Action::"at.team.edit", resource)
 when { principal.holds["team.edit"].containsAny(resource.places) };
 
-@id("any.team.edit")
-permit (principal is Person, action in Action::"any.team.edit", resource)
-when { !principal.holds["team.edit"].isEmpty() };
-
 @id("at.pay.view")
 permit (principal is Person, action in Action::"at.pay.view", resource)
 when { principal.holds["pay.view"].containsAny(resource.places) };
-
-@id("at.pay.edit")
-permit (principal is Person, action in Action::"at.pay.edit", resource)
-when { principal.holds["pay.edit"].containsAny(resource.places) };
 
 @id("scope.read_public")
 permit (principal is Agent, action in Action::"scope.read_public", resource)

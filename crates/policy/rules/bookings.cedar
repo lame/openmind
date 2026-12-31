@@ -8,14 +8,18 @@ permit (
     Action::"ask_for_substitute",
     Action::"check_in",
     Action::"end_standing_time",
+    Action::"get_client_form",
     Action::"get_roster",
     Action::"get_visit_address",
+    Action::"list_client_forms",
     Action::"list_client_places",
+    Action::"list_notes",
     Action::"mark_no_show",
     Action::"move_appointment_for_client",
     Action::"set_travel_time",
     Action::"stop_substitute",
-    Action::"undo_check_in"
+    Action::"undo_check_in",
+    Action::"write_note"
   ],
   resource
 )
@@ -31,13 +35,17 @@ permit (
     Action::"ask_for_substitute",
     Action::"check_in",
     Action::"end_standing_time",
+    Action::"get_client_form",
     Action::"get_roster",
     Action::"get_visit_address",
+    Action::"list_client_forms",
     Action::"list_client_places",
+    Action::"list_notes",
     Action::"mark_no_show",
     Action::"set_travel_time",
     Action::"stop_substitute",
-    Action::"undo_check_in"
+    Action::"undo_check_in",
+    Action::"write_note"
   ],
   resource
 )

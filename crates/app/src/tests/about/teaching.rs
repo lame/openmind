@@ -33,8 +33,9 @@ pub fn scene() -> Scene {
     cases.extend(homes(&private));
     cases.extend(substitutes(&private));
     Scene {
-        desk: private.desk,
+        office: private.desk.classes.office,
         cases,
+        strength: Strength::Usual,
     }
 }
 

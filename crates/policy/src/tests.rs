@@ -3,7 +3,8 @@ use std::fmt::Write;
 use cedar_policy::{Entities, PolicySet, Request, Schema, ValidationMode, Validator};
 use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Strength};
 use openmind_core::id::Id;
-use openmind_ports::decide::{About, Broken, Decider, Question, Verdict};
+use openmind_core::note::Audience;
+use openmind_ports::decide::{About, Broken, Decider, Question, Verdict, Writing};
 
 use crate::facts::{Caller, Now, context, thing};
 use crate::names::Names;
@@ -43,6 +44,11 @@ fn about() -> About {
         owner: Some(Id::example(1)),
         guardians: vec![Id::example(2)],
         calendar: Some(Id::example(5)),
+        writing: Some(Writing {
+            author: Some(Id::example(6)),
+            audience: Audience::Managers,
+            is_sensitive: true,
+        }),
         payers: vec![Id::example(4)],
         leads: vec![Id::example(3)],
     }
@@ -109,7 +115,7 @@ fn what_the_rules_get_to_know_fits_the_types() {
     let callers = [
         Caller::person(&Id::example(7), &owner_role(), &about(), &names).unwrap(),
         Caller::person(&Id::example(7), &[], &About::default(), &names).unwrap(),
-        Caller::agent("a", &ApiScope::ALL, &names).unwrap(),
+        Caller::agent("a", &Id::example(7), &ApiScope::ALL, &names).unwrap(),
         Caller::without_facts(&names.visitor),
         Caller::without_facts(&names.job),
     ];
@@ -188,6 +194,7 @@ fn every_word_of_a_rule_is_understood() {
         "strong_sign_in",
         "person_only",
         "person_agrees",
+        "not_found",
     ];
     assert_eq!(words, known);
 }

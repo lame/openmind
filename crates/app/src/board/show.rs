@@ -9,12 +9,14 @@ use openmind_core::access::{ApiScope, Need};
 use openmind_core::board::shown_since;
 use openmind_core::id::Id;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::board::LogRow;
 use openmind_ports::repos::schedule::StaffName;
 
 use super::{task, works, works_in, zone};
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 
 /// How many finished tasks come at once.
 const PAGE: u16 = 50;
@@ -106,6 +108,8 @@ impl Query for GetTask {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             task_id: Id::example(1),
@@ -114,6 +118,11 @@ impl Query for GetTask {
 
     fn needs(&self) -> Need {
         works()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.board().task(&self.task_id)?;
+        Ok(about::in_studio(row.map(|row| row.studio)))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TaskDetail, Stop> {

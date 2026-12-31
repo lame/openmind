@@ -4,6 +4,7 @@ use std::fmt;
 
 use openmind_core::access::{Actor, Scope};
 use openmind_core::id::{Id, Person};
+use openmind_core::note::Audience;
 
 /// May this caller do this, to this?
 #[derive(Clone, Copy, Debug)]
@@ -15,6 +16,14 @@ pub struct Question<'a> {
     /// It came from a page with another address than ours. Someone who signed in on a website
     /// always counts as if it did.
     pub from_elsewhere: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Writing {
+    pub author: Option<Id<Person>>,
+    pub audience: Audience,
+    /// It may be about someone's health.
+    pub is_sensitive: bool,
 }
 
 /// What an action is about, as far as the rules ask for it.
@@ -31,6 +40,8 @@ pub struct About {
     pub payers: Vec<Id<Person>>,
     /// Who teaches it.
     pub leads: Vec<Id<Person>>,
+    /// For what someone wrote down about a client.
+    pub writing: Option<Writing>,
     /// Whose time it takes from now on.
     pub calendar: Option<Id<Person>>,
 }
@@ -45,8 +56,16 @@ impl About {
 
     /// Someone who has to do with it, so they know that it is there.
     pub fn names(&self, person: &Id<Person>) -> bool {
-        let named = [&self.guardians, &self.payers, &self.leads];
-        self.owner.as_ref() == Some(person) || named.iter().any(|all| all.contains(person))
+        let named = [&self.guardians, &self.payers];
+        self.owner.as_ref() == Some(person)
+            || named.iter().any(|all| all.contains(person))
+            || self.leads.contains(person) && !self.is_for_managers()
+    }
+
+    /// Whoever teaches the client does not learn that it was written.
+    fn is_for_managers(&self) -> bool {
+        let writing = self.writing.as_ref();
+        writing.is_some_and(|writing| writing.audience == Audience::Managers)
     }
 }
 

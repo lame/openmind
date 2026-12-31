@@ -376,6 +376,8 @@ impl Query for ListClientForms {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -385,6 +387,10 @@ impl Query for ListClientForms {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_visitor(Some(&self.person_id), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ClientForms, Stop> {
@@ -417,6 +423,8 @@ impl Query for GetClientForm {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -426,6 +434,12 @@ impl Query for GetClientForm {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.forms().signed(&self.form_answer_id)?;
+        let client = row.map(|row| row.answer.person);
+        about::of_visitor(client.as_ref(), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FilledForm, Stop> {

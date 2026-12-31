@@ -300,6 +300,8 @@ pub enum SessionChange {
 pub enum RuledBy {
     /// From what it needs. Nothing more shows once it reads.
     Needs,
+    /// From what it needs, asked at the place where the thing is.
+    There,
     /// From what it is about, by rules that name it.
     About,
     /// The same. Whoever has nothing to do with it hears that it is not there.
@@ -332,6 +334,10 @@ pub trait Command: Serialize + DeserializeOwned {
     fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
         Ok(About::default())
     }
+    /// For one that is about several things. Each is a question of its own, and one no is a no.
+    fn about_each(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        Ok(vec![self.about(repos, ask)?])
+    }
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Done, Stop>;
     fn session(_done: &Self::Done) -> SessionChange {
         SessionChange::None
@@ -350,6 +356,10 @@ pub trait Query: Serialize + DeserializeOwned {
     /// is changed. What is not there belongs to nobody. Only tests ask it so far.
     fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
         Ok(About::default())
+    }
+    /// For one that is about several things. Each is a question of its own, and one no is a no.
+    fn about_each(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        Ok(vec![self.about(repos, ask)?])
     }
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self::Answer, Stop>;
 }

@@ -3,11 +3,12 @@
 use std::collections::BTreeSet;
 
 use openmind_core::access::Scope;
-use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::id::{Booking, Id, Order, Person, Session, Studio};
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 
 use crate::action::{Ask, Stop};
+use crate::notes::DAY;
 
 /// Something of one person: whoever asks, unless the request names someone else.
 pub fn of_person(
@@ -48,6 +49,38 @@ pub fn of_all<'a>(
     for one in all {
         let others = of_owner(Some(one.clone()), repos)?.guardians;
         about.guardians.retain(|guardian| others.contains(guardian));
+    }
+    Ok(about)
+}
+
+/// Something in this studio, for those who may do it there. What is not there is nowhere.
+pub fn in_studio(studio: Option<Id<Studio>>) -> About {
+    let studio = studio.map(Scope::Studio);
+    About {
+        places: studio.into_iter().collect(),
+        ..About::default()
+    }
+}
+
+/// An order, for those who may do it in the studio that sold it.
+pub fn of_order(order: &Id<Order>, repos: &dyn Repos) -> Result<About, Stop> {
+    let order = repos.orders().get(order)?;
+    Ok(in_studio(order.map(|order| order.studio)))
+}
+
+/// Something about a client, for the desk and for whoever teaches them now or did a moment ago.
+pub fn of_visitor(
+    client: Option<&Id<Person>>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<About, Stop> {
+    let mut about = About::at(Scope::Studio(studio.clone()));
+    let since = ask.now.checked_sub(DAY).unwrap_or(ask.now);
+    if let (Some(client), Ok(caller)) = (client, ask.person())
+        && repos.forms().teaches(caller, client, since)?
+    {
+        about.leads.push(caller.clone());
     }
     Ok(about)
 }

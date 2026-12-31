@@ -25,7 +25,7 @@ use openmind_core::membership::Agreement;
 use openmind_core::money::Cents;
 use openmind_core::product::{BillingInterval, FreezePolicy, MembershipTerms, UsesPerPeriod};
 
-use super::super::booking::{EVE, FLO, GUS};
+use super::super::booking::{Desk, EVE, FLO, GUS};
 use super::super::office::{ANA, CY};
 use super::super::private::Private;
 use super::super::second_factor::read;
@@ -84,18 +84,22 @@ fn agreement() -> Agreement {
     }
 }
 
-pub fn scene() -> Scene {
-    let private = Private::open();
-    look_after(&private.desk);
+pub fn buys(desk: &Desk) {
     let terms = serde_json::to_string(&agreement()).unwrap();
-    let studio = &private.desk.classes.office.studio;
+    let studio = &desk.classes.office.studio;
     studio.script(BOUGHT);
     let agreed = studio.store.0.transact(|tx| {
         let set = "UPDATE memberships SET terms_json = ?";
         tx.run(set, &[terms.as_str().into()])
     });
     assert_eq!(agreed, Ok(2));
-    let form = form(&private);
+}
+
+pub fn scene() -> Scene {
+    let private = Private::open();
+    look_after(&private.desk);
+    buys(&private.desk);
+    let form = form(&private.desk);
     let mut cases = lists();
     cases.extend(sessions(&private));
     cases.extend(requests(&private));
@@ -104,8 +108,9 @@ pub fn scene() -> Scene {
     cases.extend(memberships());
     cases.extend(money());
     Scene {
-        desk: private.desk,
+        office: private.desk.classes.office,
         cases,
+        strength: Strength::Usual,
     }
 }
 
@@ -226,15 +231,15 @@ fn places(private: &Private) -> Vec<Case> {
     cases
 }
 
-fn form(private: &Private) -> Id<ClientForm> {
-    let made: FormCreated = read(private.desk.act(ANA, &CreateForm::example()));
+pub fn form(desk: &Desk) -> Id<ClientForm> {
+    let made: FormCreated = read(desk.act(ANA, &CreateForm::example()));
     let publish = PublishForm {
         form_id: made.form_id.clone(),
         content: CreateForm::example().content,
         version: 1,
         ..PublishForm::example()
     };
-    let published = private.desk.act(ANA, &publish);
+    let published = desk.act(ANA, &publish);
     assert!(published.is_ok(), "{published:?}");
     made.form_id
 }

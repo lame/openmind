@@ -11,11 +11,13 @@ use openmind_core::board::{
     Priority, Review, TaskState, check_move, check_review, planned_minutes,
 };
 use openmind_core::id::{Id, Studio, Task, TaskLane};
+use openmind_ports::decide::About;
 use openmind_ports::repos::board::{BoardLists, TaskMove, TaskRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::{changes, fits_person, fits_project, reviewer, task, works, works_in, zone};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_DESCRIPTION};
 use crate::places::kept;
 
@@ -164,6 +166,8 @@ impl Command for ChangeTask {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             task_id: Id::example(1),
@@ -174,6 +178,11 @@ impl Command for ChangeTask {
 
     fn needs(&self) -> Need {
         works()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.board().task(&self.task_id)?;
+        Ok(about::in_studio(row.map(|row| row.studio)))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -212,6 +221,8 @@ impl Command for MoveTask {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             task_id: Id::example(1),
@@ -224,6 +235,11 @@ impl Command for MoveTask {
 
     fn needs(&self) -> Need {
         works()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.board().task(&self.task_id)?;
+        Ok(about::in_studio(row.map(|row| row.studio)))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -288,6 +304,8 @@ impl Command for CommentOnTask {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             task_id: Id::example(1),
@@ -297,6 +315,11 @@ impl Command for CommentOnTask {
 
     fn needs(&self) -> Need {
         works()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.board().task(&self.task_id)?;
+        Ok(about::in_studio(row.map(|row| row.studio)))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

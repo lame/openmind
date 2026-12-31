@@ -198,6 +198,8 @@ impl Query for GetOrder {
         scope: Some(ApiScope::ReadMoney),
     };
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -206,6 +208,10 @@ impl Query for GetOrder {
 
     fn needs(&self) -> Need {
         sees_some_sales()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderInfo, Stop> {

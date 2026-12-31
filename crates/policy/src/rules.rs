@@ -18,6 +18,7 @@ pub const RULES: &str = concat!(
     include_str!("../rules/base.cedar"),
     include_str!("../rules/bookings.cedar"),
     include_str!("../rules/clients.cedar"),
+    include_str!("../rules/people.cedar"),
     include_str!("../rules/generated/permissions.cedar")
 );
 pub const ACTIONS: &str = include_str!("../rules/generated/actions.txt");
@@ -135,7 +136,12 @@ impl Rules {
             Actor::Person { id, roles, .. } => Caller::person(id, roles, about, names),
             // A client there, whatever roles they have.
             Actor::OnSite { person, .. } => Caller::person(person, &[], about, names),
-            Actor::Agent { grant, scopes, .. } => Caller::agent(grant.as_str(), scopes, names),
+            Actor::Agent {
+                grant,
+                person,
+                scopes,
+                ..
+            } => Caller::agent(grant.as_str(), person, scopes, names),
         }
     }
 
@@ -186,7 +192,7 @@ impl Rules {
 
     /// What the caller can do about it, by what the rules said now and at best.
     fn missing(&self, it: &Question<'_>, now: &Said, best: &Said) -> Verdict {
-        if best.has("person_only") {
+        if best.has("person_only") && !best.has("not_found") {
             Verdict::PersonOnly
         } else if best.is_yes {
             missing(now)
@@ -196,7 +202,9 @@ impl Rules {
     }
 
     fn refused(&self, it: &Question<'_>, best: &Said) -> Verdict {
-        if best.has("person_only") && self.hidden.contains(it.action) {
+        if best.has("not_found") {
+            Verdict::NotFound
+        } else if best.has("person_only") && self.hidden.contains(it.action) {
             // An agent never does it, whatever is there.
             Verdict::PersonOnly
         } else if self.is_hidden_from(it, best.is_yes) {

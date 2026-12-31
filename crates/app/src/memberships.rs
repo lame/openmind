@@ -33,7 +33,7 @@ use openmind_ports::repos::memberships::{MembershipRow, PeriodRow, PeriodState};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::family::on_behalf_of;
-use crate::passes::office::check_seller;
+use crate::passes::office::{at_seller, check_seller};
 use crate::sales::seller_in;
 use freeze::By;
 
@@ -64,6 +64,11 @@ fn check_member(row: &MembershipRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
         on_behalf_of(Some(&row.person), repos, ask)?;
     }
     Ok(())
+}
+
+fn about_staff(id: &Id<Membership>, repos: &dyn Repos) -> Result<About, Stop> {
+    let row = repos.memberships().get(id)?;
+    at_seller(row.map(|row| row.merchant).as_ref(), repos)
 }
 
 fn of_membership(id: &Id<Membership>, repos: &dyn Repos) -> Result<About, Stop> {
@@ -204,7 +209,7 @@ macro_rules! commands {
             };
             const RISK: Risk = $risk;
             const RULED_BY: RuledBy = match $by {
-                By::Staff => RuledBy::Needs,
+                By::Staff => RuledBy::There,
                 By::Member => RuledBy::Family,
             };
 
@@ -217,7 +222,10 @@ macro_rules! commands {
             }
 
             fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-                of_membership(&self.membership_id, repos)
+                match $by {
+                    By::Staff => about_staff(&self.membership_id, repos),
+                    By::Member => of_membership(&self.membership_id, repos),
+                }
             }
 
             fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -289,6 +297,8 @@ impl Command for WaivePeriod {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -297,6 +307,14 @@ impl Command for WaivePeriod {
 
     fn needs(&self) -> Need {
         staff()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        match owed(self, repos) {
+            Ok(period) => about_staff(&period.membership, repos),
+            Err(Stop::Db(fault)) => Err(fault.into()),
+            Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(About::default()),
+        }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

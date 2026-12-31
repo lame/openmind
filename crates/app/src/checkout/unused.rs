@@ -9,10 +9,12 @@ use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::Id;
 use openmind_core::payment::{PaymentFailure, RefundState};
 use openmind_core::sign_in::after;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::card_refunds::CardRefundRow;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::run::require;
 use crate::sales::lists::{info, sees_sales};
@@ -71,6 +73,8 @@ impl Command for NoteMoneyReturned {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             payment_id: Id::example(1),
@@ -81,6 +85,14 @@ impl Command for NoteMoneyReturned {
     fn needs(&self) -> Need {
         let refunds = Need::CanSomewhere(Permission::MoneyRefund);
         Need::Strong(Box::new(refunds))
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let payment = repos.card_payments().get(&self.payment_id)?;
+        match payment {
+            Some(payment) => about::of_order(&payment.order, repos),
+            None => Ok(About::default()),
+        }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

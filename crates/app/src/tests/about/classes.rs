@@ -30,7 +30,11 @@ pub fn scene() -> Scene {
     let of_eve = of_eve.booking_id;
     let of_gus = of_gus.booking_id;
     let cases = cases(&class, &of_eve, &of_gus);
-    Scene { desk, cases }
+    Scene {
+        office: desk.classes.office,
+        cases,
+        strength: Strength::Usual,
+    }
 }
 
 fn cases(class: &Id<Session>, of_eve: &Id<Booking>, of_gus: &Id<Booking>) -> Vec<Case> {
