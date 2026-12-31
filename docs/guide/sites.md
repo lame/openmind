@@ -11,7 +11,7 @@ The visitor chooses, signs in, pays and is booked on the studio's website. You d
    `https://book.example.com/settings/websites?name=Our%20website&origin=https%3A%2F%2Fwww.example.com&sign_in=1&payment=1`
    Repeat `origin` for each address, such as with and without `www`. `localhost` can't be listed, so ask for the https address of a preview too, if there is one.
 3. **Load the SDK.** `import { openmind, bookingFlow, mountPaymentBox } from 'https://book.example.com/sdk/v1.js'`. It is small, has no look and no dependencies. All of it is in [the kit](/developers/sdk.md): the steps, what to draw at each, the look of the box. Everything also works with `fetch` alone, by `/developers/sites-openapi.json`.
-4. **Show what there is.** `studio.read('/api/v1/schedule', { studio_id, from, to })` and its neighbours need no sign-in. Put the main facts into the page itself too, so that search engines see them.
+4. **Show what there is.** `studio.read('/api/v1/schedule', { studio_id, from, to })` and its neighbours need no sign-in. Put the main facts into the page itself too, so that search engines see them: a build reads `/api/v1/public/snapshot`, which has it all in one answer, with ready `schema_org` data under the id of each class, course and studio. Texts in it are the studio's own, so when you write it into a `<script type="application/ld+json">`, write each `<` as `\u003c`. So that it stays true, the owner gives us the address that starts the build (a "deploy hook" or "build hook"), at `https://book.example.com/settings/websites`: we call it when a price, a class or a text changes. Places left change all the time, so ask for those when the page is opened.
 5. **Book and sell with `bookingFlow`.** It says which step the visitor is at. You draw each step and call the next one. It is for classes, and for passes, memberships and things that are sold. Start from [the example](/developers/examples/class.js), which does both and is tested.
 6. **Show the payment box** at the step `pay`, with `mountPaymentBox`. Give it the colours of the website.
 7. **Tell visitors what went wrong,** by `/developers/problems.json`: each code has a sentence, and `next` says what the page should do. In the SDK that is `nextOf(failure)`.
@@ -21,7 +21,7 @@ The visitor chooses, signs in, pays and is booked on the studio's website. You d
 
 ## Rules
 
-- **No secret in the website.** Not in the page, not in its source. Nothing here needs one. A website with a server of its own can get a key that makes our limits count each visitor. It opens nothing, and it stays on the server.
+- **No secret in the website.** Not in the page, not in its source. Nothing here needs one. A website with a server of its own can get a key that makes our limits count each visitor. It also gives that server the rules of the studio's feature flags. It stays on the server.
 - **No field for a card.** Cards are typed only into our box.
 - **Never say "paid" or "booked" because the box said something.** Ask the server: `flow.look()`.
 - **Prices come from the API,** and the total from the order. Never work one out. Amounts are whole cents.
@@ -53,7 +53,10 @@ They are booked with single calls. Each option of `read('/api/v1/appointments/op
 | To | Call |
 |---|---|
 | Show a visitor their bookings, passes and orders | `read('/api/v1/me/bookings')`, `read('/api/v1/me/passes')`, `read('/api/v1/me/orders')` |
+| Show what they owe, such as a private session they had or a fee for a late cancel | `read('/api/v1/me/bills')`. They pay it at `https://book.example.com/account` |
 | Cancel a booking | `act('/api/v1/bookings/cancel', …)` |
+
+**A server can be told what happens,** so it need not ask: bookings, classes, orders, refunds and the offer. The owner adds its address at `/settings/websites` and gets a secret for it. Check each message with `readWebhook({ body, signature, secret, now })` of the SDK, answer with a 200 at once, and work after that. A message has ids and no names, and can come twice with the same `id`. Never needed to finish a purchase.
 
 Give the same `key` to `act` when you send the same thing again after `offline`. Then nothing happens twice.
 

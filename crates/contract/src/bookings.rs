@@ -354,6 +354,8 @@ pub struct RosterLine {
     pub first_visit: bool,
     /// They have yet to fill in a form, such as the waiver. Said of nobody once the session is over.
     pub form_missing: bool,
+    /// The pinned notes about them, as far as they are for the person who asks.
+    pub notes: Vec<String>,
     /// What they will be asked to pay for a late cancel or a missed visit, unless you let it pass.
     pub fee: Option<WaitingFee>,
 }

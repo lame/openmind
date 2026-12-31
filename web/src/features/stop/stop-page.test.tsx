@@ -23,3 +23,13 @@ it('says so when the link is not whole', async () => {
   expect(await alertText()).toBeTruthy();
   expect(screen.getByText(/en tu cuenta/)).toBeTruthy();
 });
+
+it('ends only the emails that ask someone to come back', async () => {
+  const path = '/api/v1/marketing-emails/pause';
+  const sent = open('/pause/per_1.abc', { [path]: {} });
+  expect(await screen.findByText(/You need not say why/)).toBeTruthy();
+  expect(sent).toEqual([]);
+  await press('No more emails like this one');
+  expect(await screen.findByText(/^Done. We will not write to you about that again/)).toBeTruthy();
+  expect(sent.map(({ input }) => input)).toEqual([{ token: 'per_1.abc' }]);
+});

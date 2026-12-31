@@ -7,7 +7,9 @@ use openmind_core::contact::Email;
 use openmind_core::id::{
     Booking, Id, Import, Membership, Merchant, Pass, Person, Product, Service, StoredFile, Studio,
 };
-use openmind_core::import::plan::{Compared, Count, Head, ImportState, Layout, SignedOff, Step};
+use openmind_core::import::plan::{
+    Compared, Count, Fetched, Head, ImportState, Layout, SignedOff, Step,
+};
 use openmind_core::import::record::Record;
 use openmind_core::import::{
     FutureUses, ImportPart, ImportSource, NameDecision, NameKind, PastOutcome, Trouble, Verdict,
@@ -36,6 +38,10 @@ pub struct ImportRow {
     pub bills_from: Option<Timestamp>,
     /// How many rows there were of each kind when it last came to rest.
     pub counts: Vec<Count>,
+    /// When the members without a card were last asked for one.
+    pub cards_asked_at: Option<Timestamp>,
+    /// The last time that the old system was read directly.
+    pub fetched: Option<Fetched>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -188,6 +194,19 @@ pub trait ImportRepo {
     ) -> Result<Vec<StagedRow>, DbFault>;
     /// Whether a row of this part is about this client.
     fn has_of(&self, import: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault>;
+    /// The next client after this one, by the id there.
+    fn next_client(
+        &self,
+        import: &Id<Import>,
+        after: Option<&str>,
+    ) -> Result<Option<String>, DbFault>;
+    /// The next one of whom this round had a booking or a sale.
+    fn next_met(
+        &self,
+        import: &Id<Import>,
+        round: u32,
+        after: Option<&str>,
+    ) -> Result<Option<String>, DbFault>;
     /// The row of this part that stands for this one of ours.
     fn of_ours(
         &self,
@@ -279,6 +298,8 @@ pub trait ImportRepo {
         after: Option<&Id<Membership>>,
         most: u32,
     ) -> Result<Vec<StagedRow>, DbFault>;
+    /// Who pays an imported membership that goes on, and has no card that we can charge.
+    fn without_card(&self, import: &Id<Import>, most: u32) -> Result<Vec<Id<Person>>, DbFault>;
     /// Takes the periods and the passes of a membership away, to write them anew.
     fn clear_membership(&self, membership: &Id<Membership>) -> Result<(), DbFault>;
     /// Gives back all that bookings which still follow took from passes that still follow, as if no

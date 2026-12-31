@@ -88,6 +88,25 @@ fn range(start: Option<&String>) -> [SqlValue; 2] {
     [start.map(String::as_str).into(), end.as_deref().into()]
 }
 
+impl<S: Sql> SqlRepos<'_, S> {
+    /// One of the list, if they still come or once did.
+    pub(super) fn line_of(&self, person: &Id<Person>) -> Result<Option<DirectoryLine>, DbFault> {
+        let found = self.0.rows(
+            "SELECT p.person_id, p.given_name, p.family_name, p.state,
+               (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'email'
+                  AND is_primary = 1) AS email,
+               (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
+                  AND is_primary = 1) AS phone,
+               (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
+                  AS tags
+             FROM people AS p WHERE p.person_id = ? AND p.state IN ('active', 'archived')",
+            &[person.as_str().into()],
+            line,
+        )?;
+        Ok(first(found))
+    }
+}
+
 impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
     fn list(&self, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault> {
         // Two statements, so each one can start at its place in the index.

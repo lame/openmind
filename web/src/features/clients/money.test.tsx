@@ -70,7 +70,10 @@ const isClosed = () =>
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
   });
 const buttons = () =>
-  screen.queryAllByRole('button').map((one) => one.getAttribute('aria-label') ?? one.textContent);
+  screen
+    .queryAllByRole('button')
+    .map((one) => one.getAttribute('aria-label') ?? one.textContent)
+    .filter((name) => name !== 'Show what happened');
 
 it('shows what a client has to someone who may not change it', async () => {
   open(AT, { ...answers, '/api/v1/me': desk });

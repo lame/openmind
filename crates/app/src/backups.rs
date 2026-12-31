@@ -16,6 +16,7 @@ use openmind_core::backup::{
     part_name, too_old,
 };
 use openmind_core::id::{Backup, Id};
+use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::backups::{Archive, Copier, TrialRestore};
@@ -53,7 +54,7 @@ impl fmt::Debug for Tools<'_> {
 
 /// Why no backup was made or tried.
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Stuck {
+pub(crate) enum Stuck {
     Db(DbFault),
     Service(ServiceFault),
     /// What came back is not what was sent.
@@ -98,11 +99,11 @@ impl fmt::Display for Stuck {
 }
 
 /// Where all of one backup is kept.
-fn place(id: &Id<Backup>) -> String {
+pub(crate) fn place(id: &Id<Backup>) -> String {
     format!("backups/{id}/")
 }
 
-fn look<T: Default>(
+pub(crate) fn look<T: Default>(
     store: &dyn Store,
     read: impl Fn(&dyn Repos) -> Result<T, DbFault>,
 ) -> Result<T, DbFault> {
@@ -158,6 +159,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::EndPasses
             | JobName::ForgetArrivals
             | JobName::RewardFriends
+            | JobName::WriteToClients
             | JobName::MoveShares
             | JobName::SeekSubstitutes
             | JobName::ForgetAnswers
@@ -167,6 +169,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::CheckBooks
             | JobName::BringOver
             | JobName::ChangeFlags
+            | JobName::WatchForSites
             | JobName::WatchFlagTests
             | JobName::BillMemberships
             | JobName::EarnMemberships
@@ -195,7 +198,7 @@ async fn back_up(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     clear_unfinished(tools).await?;
     let_go(tools, ask, &zone).await?;
     let id: Id<Backup> = ask.new_id()?;
-    let version = tools.copier.schema_version();
+    let version = tools.copier.schema_version()?;
     note(tools.store, ask, |repos| {
         repos.backups().start(&id, version, ask.now)
     })?;
@@ -209,7 +212,7 @@ async fn back_up(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     Ok(night.unwrap_or_else(|| after(ask.now, HOUR)))
 }
 
-fn all(tools: Tools<'_>) -> Result<Vec<BackupRow>, DbFault> {
+pub(crate) fn all(tools: Tools<'_>) -> Result<Vec<BackupRow>, DbFault> {
     look(tools.store, |repos| repos.backups().backups())
 }
 
@@ -249,7 +252,7 @@ async fn keep_copy(tools: Tools<'_>, ask: &Ask<'_>, id: &Id<Backup>) -> Result<(
     }
     let manifest = Manifest {
         backup_id: id.clone(),
-        schema_version: tools.copier.schema_version(),
+        schema_version: tools.copier.schema_version()?,
         parts: number,
         tables: read_back(tools.archive, seal, number).await?,
     };
@@ -361,24 +364,31 @@ async fn let_go(tools: Tools<'_>, ask: &Ask<'_>, zone: &Zone) -> Result<(), Stuc
 }
 
 /// The one someone asked for, or else the newest.
-fn to_try(rows: Vec<BackupRow>) -> Option<Manifest> {
+fn to_try(rows: Vec<BackupRow>, knows: u32) -> Option<Manifest> {
     let mut good: Vec<_> = rows
         .into_iter()
-        .filter(|row| row.state == BackupState::Checked)
+        .filter(|row| row.state == BackupState::Checked && can_try(row, knows))
         .collect();
     let asked = good.iter().position(is_asked);
     let chosen = good.drain(..).nth(asked.unwrap_or(0))?;
     chosen.manifest
 }
 
+/// A backup whose shape this release can still make.
+fn can_try(row: &BackupRow, knows: u32) -> bool {
+    row.manifest
+        .as_ref()
+        .is_some_and(|manifest| manifest.schema_version <= knows)
+}
+
 /// Whether all of it comes back. A fault only means that nobody could tell.
-async fn restores(
+pub(crate) async fn restores(
     tools: Tools<'_>,
-    ask: &Ask<'_>,
+    root: &RootKey,
     manifest: &Manifest,
 ) -> Result<bool, ServiceFault> {
     let seal = Seal {
-        root: &ask.secrets.root,
+        root,
         backup: &manifest.backup_id,
     };
     if !has_manifest(tools.archive, seal, manifest).await? {
@@ -403,11 +413,12 @@ fn forget_asked(tools: Tools<'_>) -> Result<(), DbFault> {
 }
 
 async fn try_one(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
-    let Some(manifest) = to_try(all(tools)?) else {
+    let knows = tools.copier.knows_steps();
+    let Some(manifest) = to_try(all(tools)?, knows) else {
         return Ok(after(ask.now, HOUR));
     };
     let id = &manifest.backup_id;
-    let trial = match restores(tools, ask, &manifest).await {
+    let trial = match restores(tools, &ask.secrets.root, &manifest).await {
         Ok(true) => TrialState::Equal,
         Ok(false) => TrialState::Different,
         Err(fault) => {
@@ -421,7 +432,9 @@ async fn try_one(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     note(tools.store, ask, |repos| {
         repos.backups().set_trial(id, Some(trial), Some(ask.now))
     })?;
-    let is_more = all(tools)?.iter().any(is_asked);
+    let is_more = all(tools)?
+        .iter()
+        .any(|row| is_asked(row) && can_try(row, knows));
     Ok(if is_more {
         ask.now
     } else {

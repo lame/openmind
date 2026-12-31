@@ -30,6 +30,8 @@ export const imports = both(
       classes: 'Classes, with passes, memberships, gift cards and credit',
     },
     busy: {
+      fetching:
+        'The old system is being read. This can take hours for a large studio, and you can leave this page.',
       reading: 'The files are being read. You can leave this page.',
       checking: 'Every row is being looked at. You can leave this page.',
       applying: 'It is being brought over. You can leave this page.',
@@ -37,8 +39,44 @@ export const imports = both(
       undoing: 'It is being taken back. You can leave this page.',
     },
     fault: 'The last step did not work. It is tried again by itself.',
-    unreadable:
-      'One of the files could not be read to its end. Take it away, save it once more as CSV and add it again.',
+    faults: {
+      unreadable_file:
+        'One of the files could not be read to its end. Take it away, save it once more as CSV and add it again.',
+      signed_out_there:
+        'The old system does not take our sign-in any more. Connect it again, and then read it.',
+      not_allowed_there:
+        'The old system lets us in, but this person may not see all that we need. Connect someone who may see clients, classes, sales and passes.',
+      not_understood:
+        'The old system answered in a way that we do not know. Nothing was changed. Try it again, or use files.',
+      gone_much:
+        'Much of what was here is gone in the old system, so nothing was changed by itself. Look at the report, and bring the changes over if they are right.',
+    },
+    direct: (source: string) => `Read ${source} without files`,
+    directWhy:
+      'We ask it for clients, passes, classes, bookings, past visits and sales, and never change anything there. After the first time it is read once a day by itself, until you change over. Memberships, credit, gift cards, saved cards and places in line still need files.',
+    connectedTo: (site: string) => `Connected to studio ${site}.`,
+    signInThere: 'It does not take our sign-in any more. Connect it again.',
+    lastRead: (when: string) => `Last read: ${when}`,
+    asked: (count: number) => (count === 1 ? 'One question asked.' : `${count} questions asked.`),
+    needsKey:
+      'Whoever runs this instance has to enter the key first that the other company gives to developers.',
+    enterKey: 'Enter the key',
+    readAll: 'Read it',
+    readNew: 'Read what is new',
+    readAllAgain: 'Read everything again',
+    connect: 'Connect',
+    connectAgain: 'Connect again',
+    connectWhy:
+      'First let our access in over there: the owner allows it for the studio once. The old system may charge for questions above what is free.',
+    site: "The studio's number there",
+    siteHint: 'Their name for it is Site ID.',
+    user: 'Sign-in of someone on the staff there',
+    userHint: 'Best is a person made only for this, who may see everything and change nothing.',
+    password: 'Their password there',
+    passwordHint: 'It is kept locked away, never shown again, and forgotten when you change over.',
+    disconnect: 'Disconnect',
+    disconnectWhy:
+      'We forget the sign-in and stop reading. What was read stays. You can also change the password there.',
     files: '1. Your files',
     filesWhy:
       'Download the reports of your old system as CSV and add them here. A new file about something takes the place of the one before it.',
@@ -71,7 +109,8 @@ export const imports = both(
     decimals: 'Amounts are written',
     decimalSigns: { point: '1,234.50', comma: '1.234,50' },
     countryCode: 'Country code of phone numbers',
-    countryCodeHint: 'For numbers without one, such as 1. Without it, they are left out.',
+    countryCodeHint:
+      'For numbers without one, such as 1. Without it, they are left out. If you connect again, leave this empty to keep what you said before.',
     readThem: 'Read the files',
     takenWhenBooked: 'Is a visit taken off the pass when a class is booked?',
     takenHint: 'It decides how many visits clients have left here.',
@@ -215,8 +254,8 @@ export const imports = both(
       'It brings what is new about the parts that still follow the old system. What runs here already stays as it is.',
     applyTakes: (rows: number) =>
       rows === 1
-        ? 'One row is not in the new files any more, and is taken away here. Look at the report first.'
-        : `${rows} rows are not in the new files any more, and are taken away here. Look at the report first.`,
+        ? 'One row is not in the old system any more, and is taken away here. Look at the report first.'
+        : `${rows} rows are not in the old system any more, and are taken away here. Look at the report first.`,
     undo: 'Take all of it back',
     undoWhy:
       'Everything that was brought over is removed, with the files. What you made here yourself stays. Clients whom someone needs meanwhile are archived.',
@@ -224,7 +263,7 @@ export const imports = both(
     stopWhy: 'What was brought over so far stays. Then you can read fresh files and try again.',
     cutOver: 'Change over',
     cutOverWhy:
-      'Do this after the last class of a day, and after you read fresh files. First turn off autopay in the old system, or members pay twice. From then on clients can book here, and the books begin with what they still have to get. It cannot be undone.',
+      'Do this after the last class of a day, and after you read everything once more. First turn off autopay in the old system, or members pay twice. From then on clients can book here, and the books begin with what they still have to get. It cannot be undone.',
     lines: 'What changes over now',
     linesHint:
       'What you leave out goes on following the old system, and can come later. Leave the bookings of what changes over as they are in the old system, so it still takes their visits from its passes.',
@@ -240,6 +279,16 @@ export const imports = both(
     billsWhy:
       'The memberships wait. Look at the list of members first. When you let the bills go out, each member is charged on their next billing day, and from then on it goes by itself.',
     startBilling: 'Let the bills go out',
+    missingCards: 'Cards',
+    withoutCard: (count: number) =>
+      count === 1
+        ? 'One member has no card here. Their next bill waits until they pay it themselves.'
+        : `${count} members have no card here. Their next bills wait until they pay them themselves.`,
+    noAccount: "Connect the studio's Stripe account first. Then cards can be kept.",
+    askCards: 'Ask them for a card',
+    askCardsWhy:
+      'Each of them gets an email with the page where they save their card. Those who have saved one by then get none. You can do this once a day.',
+    cardsAsked: (when: string) => `They were asked: ${when}`,
     pastVisits: 'Visits before the move',
     outcomes: {
       attended: 'came',
@@ -279,6 +328,8 @@ export const imports = both(
       classes: 'Clases, con pases, membresías, tarjetas de regalo y crédito',
     },
     busy: {
+      fetching:
+        'Se está leyendo el sistema anterior. Con un estudio grande puede tardar horas, y puedes salir de esta página.',
       reading: 'Se están leyendo los archivos. Puedes salir de esta página.',
       checking: 'Se está revisando cada fila. Puedes salir de esta página.',
       applying: 'Se está trayendo todo. Puedes salir de esta página.',
@@ -286,8 +337,46 @@ export const imports = both(
       undoing: 'Se está deshaciendo. Puedes salir de esta página.',
     },
     fault: 'El último paso no funcionó. Se intenta otra vez solo.',
-    unreadable:
-      'Uno de los archivos no se pudo leer hasta el final. Quítalo, guárdalo otra vez como CSV y añádelo de nuevo.',
+    faults: {
+      unreadable_file:
+        'Uno de los archivos no se pudo leer hasta el final. Quítalo, guárdalo otra vez como CSV y añádelo de nuevo.',
+      signed_out_there:
+        'El sistema anterior ya no acepta nuestro acceso. Conéctalo otra vez y después léelo.',
+      not_allowed_there:
+        'El sistema anterior nos deja entrar, pero esta persona no puede ver todo lo que hace falta. Conecta a alguien que pueda ver clientes, clases, ventas y pases.',
+      not_understood:
+        'El sistema anterior respondió de una forma que no conocemos. No se cambió nada. Inténtalo otra vez, o usa archivos.',
+      gone_much:
+        'Mucho de lo que estaba aquí ya no está en el sistema anterior, así que no se cambió nada solo. Mira el informe, y trae los cambios si son correctos.',
+    },
+    direct: (source) => `Leer ${source} sin archivos`,
+    directWhy:
+      'Le pedimos clientes, pases, clases, reservas, visitas y ventas anteriores, y nunca cambiamos nada allí. Después de la primera vez se lee solo una vez al día, hasta que hagas el cambio. Las membresías, el saldo a favor, las tarjetas de regalo, las tarjetas guardadas y las listas de espera todavía necesitan archivos.',
+    connectedTo: (site) => `Conectado con el estudio ${site}.`,
+    signInThere: 'Ya no acepta nuestro acceso. Conéctalo otra vez.',
+    lastRead: (when) => `Última lectura: ${when}`,
+    asked: (count) => (count === 1 ? 'Se hizo una pregunta.' : `Se hicieron ${count} preguntas.`),
+    needsKey:
+      'Quien administra esta instalación tiene que poner primero la clave que la otra empresa da a los desarrolladores.',
+    enterKey: 'Poner la clave',
+    readAll: 'Leerlo',
+    readNew: 'Leer lo nuevo',
+    readAllAgain: 'Leerlo todo otra vez',
+    connect: 'Conectar',
+    connectAgain: 'Conectar otra vez',
+    connectWhy:
+      'Primero deja entrar nuestro acceso allí: el dueño lo permite una vez para el estudio. El sistema anterior puede cobrar las preguntas que pasen de lo gratis.',
+    site: 'El número del estudio allí',
+    siteHint: 'Ellos lo llaman Site ID.',
+    user: 'Acceso de alguien del equipo allí',
+    userHint:
+      'Lo mejor es una persona creada solo para esto, que pueda ver todo y no cambiar nada.',
+    password: 'Su contraseña allí',
+    passwordHint:
+      'Se guarda bajo llave, no se vuelve a mostrar y se olvida cuando haces el cambio.',
+    disconnect: 'Desconectar',
+    disconnectWhy:
+      'Olvidamos el acceso y dejamos de leer. Lo que ya se leyó se queda. También puedes cambiar la contraseña allí.',
     files: '1. Tus archivos',
     filesWhy:
       'Descarga los informes de tu sistema anterior como CSV y añádelos aquí. Un archivo nuevo sobre algo toma el lugar del anterior.',
@@ -319,7 +408,8 @@ export const imports = both(
     decimals: 'Los montos se escriben',
     decimalSigns: { point: '1,234.50', comma: '1.234,50' },
     countryCode: 'Código de país de los teléfonos',
-    countryCodeHint: 'Para los números que no lo tienen, como 1. Sin él, no se traen.',
+    countryCodeHint:
+      'Para los números que no lo tienen, como 1. Sin él, no se traen. Si vuelves a conectar, déjalo vacío para conservar el de antes.',
     readThem: 'Leer los archivos',
     takenWhenBooked: '¿Se descuenta la visita del pase al reservar la clase?',
     takenHint: 'De esto depende cuántas visitas les quedan aquí a los clientes.',
@@ -463,8 +553,8 @@ export const imports = both(
       'Trae lo nuevo de las partes que todavía siguen al sistema anterior. Lo que ya funciona aquí se queda como está.',
     applyTakes: (rows) =>
       rows === 1
-        ? 'Una fila ya no está en los archivos nuevos y se quita aquí. Mira primero el informe.'
-        : `${rows} filas ya no están en los archivos nuevos y se quitan aquí. Mira primero el informe.`,
+        ? 'Una fila ya no está en el sistema anterior y se quita aquí. Mira primero el informe.'
+        : `${rows} filas ya no están en el sistema anterior y se quitan aquí. Mira primero el informe.`,
     undo: 'Deshacerlo todo',
     undoWhy:
       'Se quita todo lo que se trajo, y también los archivos. Lo que tú hiciste aquí se queda. Los clientes que alguien ya necesita se archivan.',
@@ -473,7 +563,7 @@ export const imports = both(
       'Lo que ya se trajo se queda. Después puedes leer archivos recientes e intentarlo otra vez.',
     cutOver: 'Hacer el cambio',
     cutOverWhy:
-      'Hazlo después de la última clase del día, y después de leer archivos recientes. Primero apaga el cobro automático en el sistema anterior, o tus miembros pagan dos veces. Desde entonces los clientes pueden reservar aquí, y los libros empiezan con lo que todavía se les debe. No se puede deshacer.',
+      'Hazlo después de la última clase del día, y después de leerlo todo una vez más. Primero apaga el cobro automático en el sistema anterior, o tus miembros pagan dos veces. Desde entonces los clientes pueden reservar aquí, y los libros empiezan con lo que todavía se les debe. No se puede deshacer.',
     lines: 'Qué cambia ahora',
     linesHint:
       'Lo que dejes fuera sigue al sistema anterior y puede venir después. Deja las reservas de lo que cambia como están en el sistema anterior, para que siga descontando sus visitas de sus pases.',
@@ -489,6 +579,17 @@ export const imports = both(
     billsWhy:
       'Las membresías esperan. Mira primero la lista de miembros. Cuando dejes salir los cobros, a cada uno se le cobra en su próxima fecha, y desde entonces sigue solo.',
     startBilling: 'Dejar salir los cobros',
+    missingCards: 'Tarjetas',
+    withoutCard: (count: number) =>
+      count === 1
+        ? 'Un miembro no tiene tarjeta aquí. Su próximo cobro espera hasta que lo pague por su cuenta.'
+        : `${count} miembros no tienen tarjeta aquí. Sus próximos cobros esperan hasta que los paguen por su cuenta.`,
+    noAccount:
+      'Conecta primero la cuenta de Stripe del estudio. Después se pueden guardar tarjetas.',
+    askCards: 'Pedirles una tarjeta',
+    askCardsWhy:
+      'Cada uno recibe un correo con la página donde guarda su tarjeta. A quien ya guardó una no le llega. Puedes hacerlo una vez al día.',
+    cardsAsked: (when: string) => `Se les pidió: ${when}`,
     pastVisits: 'Visitas antes de la mudanza',
     outcomes: {
       attended: 'vino',

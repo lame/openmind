@@ -21,6 +21,8 @@ pub enum Service {
     // has a row in `connections`; the names match its CHECK list, by test
     Stripe, GoogleCalendar, GoogleBusiness, Meta, Threads, Tiktok, Youtube, Pinterest, Linkedin, Mailchimp,
     CloudflareEmail, Resend, Twilio, RealtimeKit, CloudflareStream, Mindbody, Arketa,
+    // set up as variables, no row
+    AmazonSes,
     // part of the platform, no row
     PushRelay, Broker, Webhook,
 }
@@ -60,6 +62,7 @@ pub enum Resend {
     WithKey(IdempotencyKey), // the provider drops repeats of this key
     SameResult,              // a PUT or DELETE: twice is the same as once
     Never,                   // a lost answer becomes Written::Maybe
+    OnlyIfBusy,              // the same, but again after a clear "too many requests"
 }
 
 /// An address is built from parts: `url.step(id).query("limit", "100")`. A part is encoded, so it
@@ -289,13 +292,14 @@ pub enum Effect {
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
     TellOfFlag { test: Id<FlagTest>, person: Id<Person> }, // what a test did to a release by itself
     SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
+    SendAutoEmail(Id<AutoEmail>),             // one of the emails that send themselves
     SendReceipt { order: Id<Order>, refund: Option<Id<Refund>> },
     TellOfBill { order: Id<Order>, nth: u8 },      // with the bill, then 1 and 8 days after its last day
     TellOfBookings(Id<Person>), RemindOfVisit { booking: Id<Booking>, starts_at: Timestamp, at: Timestamp },
     TellOfRequest { person: Id<Person>, request: Id<AppointmentRequest>, version: Option<u32> },
     SendLastNotice { person: Id<Person>, address: Sealed, language: Option<Locale>, notice: Notice }, // to the address from before
     PublishPost(Id<SocialPost>), ReplyToComment(Id<SocialReply>), RefreshFeed(Id<SocialFeed>),
-    CallWebhook { target: Id<WebhookTarget>, seq: u64 }, RebuildSite(Id<Site>),
+    TellServer(Id<WebhookTarget>), RebuildSite(Id<Site>),
     ForgetOutside { connection: Id<Connection>, person: Id<Person> },
 }
 
@@ -349,7 +353,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends,
+pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends, WriteToClients,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
                    CheckConnections, CompareApps, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, ChangeFlags, WebhookFanOut,
                    Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }

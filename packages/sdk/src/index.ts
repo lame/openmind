@@ -8,3 +8,4 @@ export type { Keep } from './keep.ts';
 export type { Next } from './next/generated.ts';
 export { nextOf } from './next/next.ts';
 export type { SignIn } from './sign-in.ts';
+export { type News, type Received, readWebhook } from './webhook.ts';

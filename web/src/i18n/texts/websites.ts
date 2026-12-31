@@ -47,7 +47,7 @@ export const websites = both(
     keys: 'Keys for its server',
     keysOf: (name: string) => `Keys for the server of ${name}`,
     keysWhy:
-      'Only for a website with a server of its own that asks for its visitors. A key opens nothing by itself, but it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
+      'Only for a website with a server of its own that asks for its visitors. A key opens only the rules of your feature flags, and it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
     keyName: 'Where it is used',
     keyNameHint: 'Such as "Our server".',
     makeKey: 'Make a key for a year',
@@ -61,6 +61,54 @@ export const websites = both(
     keyUntil: (day: string) => `until ${day}`,
     endIt: 'End',
     endKey: (name: string) => `End the key "${name}"`,
+    build: 'Start its build',
+    buildOf: (name: string) => `Start the build of ${name}`,
+    buildWhy:
+      'Only for a website whose pages are built ahead, such as with Hugo or Astro. When a price, a class or a text changes, its build is started, every 10 minutes at most, and once a day.',
+    buildAt: 'Address that starts the build',
+    buildAtHint:
+      'The host of the website gives it, as a "deploy hook" or "build hook". Whoever knows it can start a build, so it is not shown here again.',
+    buildIs: {
+      waiting: (host: string) => `Its build is about to be started at ${host}.`,
+      started: (host: string, at: string) => `Its build was last started at ${host}, ${at}.`,
+      failed: (host: string, at: string) =>
+        `${host} did not start the build, ${at}. Set the address again to try once more.`,
+    },
+    stopBuild: 'No longer start it',
+    stopBuildOf: (name: string) => `No longer start the build of ${name}`,
+    news: {
+      title: 'Tell your own server',
+      why: 'Only for a server of your own that asks for it, such as one that keeps a list of buyers. It is told in moments what happened, with numbers only and no names. No purchase waits for it.',
+      add: 'Tell a server',
+      address: 'Address on the server',
+      addressHint:
+        'Such as https://www.example.com/hooks/openmind. Whoever builds the server knows it.',
+      kinds: {
+        'booking.changed': 'Bookings',
+        'class.changed': 'Classes and courses',
+        'order.paid': 'Paid orders',
+        'order.refunded': 'Refunds',
+        'offer.changed': 'Prices, services, instructors and studios',
+      },
+      once: 'Copy the secret now and put it among the secrets of the server. It is shown only this once.',
+      copy: 'Copy the secret',
+      notYet: 'It was not told anything yet.',
+      heard: (at: string) => `It last said yes ${at}.`,
+      isFailing: (at: string) =>
+        `It has not said yes since ${at}. We try again, for a day at most.`,
+      isPaused:
+        'It did not say yes for a day, so it is told nothing for now. Once it works again, tell it what it missed.',
+      resume: 'Go on',
+      resumeOf: (address: string) => `Go on telling ${address}`,
+      replace: 'New secret',
+      replaceOf: (address: string) => `Make a new secret for ${address}`,
+      replaces:
+        'You see the new secret next, once. The one before works for 7 more days, so there is time to change it on the server. Until then you cannot make another one.',
+      bothUntil: (at: string) => `Both secrets work until ${at}.`,
+      remove: 'Remove',
+      removeThis: (address: string) => `Remove ${address}`,
+      removes: 'This server is told nothing more. Its secret is of no use from then on.',
+    },
     remove: 'Remove',
     removeThis: (name: string) => `Remove ${name}`,
     removes:
@@ -111,7 +159,7 @@ export const websites = both(
     keys: 'Claves para su servidor',
     keysOf: (name) => `Claves para el servidor de ${name}`,
     keysWhy:
-      'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave no abre nada por sí sola, pero nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
+      'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave solo abre las reglas de tus interruptores, y nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
     keyName: 'Dónde se usa',
     keyNameHint: 'Como "Nuestro servidor".',
     makeKey: 'Crear una clave para un año',
@@ -125,6 +173,53 @@ export const websites = both(
     keyUntil: (day) => `hasta el ${day}`,
     endIt: 'Terminar',
     endKey: (name) => `Terminar la clave "${name}"`,
+    build: 'Iniciar su compilación',
+    buildOf: (name) => `Iniciar la compilación de ${name}`,
+    buildWhy:
+      'Solo para un sitio web cuyas páginas se crean de antemano, por ejemplo con Hugo o Astro. Cuando cambia un precio, una clase o un texto, se inicia su compilación, como máximo cada 10 minutos, y una vez al día.',
+    buildAt: 'Dirección que inicia la compilación',
+    buildAtHint:
+      'La da quien aloja el sitio web, como "deploy hook" o "build hook". Quien la conoce puede iniciar una compilación, por eso no se vuelve a mostrar aquí.',
+    buildIs: {
+      waiting: (host) => `Su compilación está por iniciarse en ${host}.`,
+      started: (host, at) => `Su compilación se inició por última vez en ${host}, ${at}.`,
+      failed: (host, at) =>
+        `${host} no inició la compilación, ${at}. Pon la dirección otra vez para volver a intentarlo.`,
+    },
+    stopBuild: 'Dejar de iniciarla',
+    stopBuildOf: (name) => `Dejar de iniciar la compilación de ${name}`,
+    news: {
+      title: 'Avisar a tu propio servidor',
+      why: 'Solo para un servidor propio que lo pide, por ejemplo uno que lleva una lista de compradores. En unos momentos recibe lo que pasó, solo con números y sin nombres. Ninguna compra lo espera.',
+      add: 'Avisar a un servidor',
+      address: 'Dirección en el servidor',
+      addressHint: 'Como https://www.example.com/hooks/openmind. La sabe quien hace el servidor.',
+      kinds: {
+        'booking.changed': 'Reservas',
+        'class.changed': 'Clases y cursos',
+        'order.paid': 'Compras pagadas',
+        'order.refunded': 'Reembolsos',
+        'offer.changed': 'Precios, servicios, instructores y estudios',
+      },
+      once: 'Copia el secreto ahora y guárdalo entre los secretos del servidor. Se muestra solo esta vez.',
+      copy: 'Copiar el secreto',
+      notYet: 'Todavía no recibió ningún aviso.',
+      heard: (at) => `Aceptó un aviso por última vez: ${at}.`,
+      isFailing: (at) =>
+        `No acepta los avisos desde: ${at}. Lo intentamos de nuevo, durante un día como máximo.`,
+      isPaused:
+        'No aceptó los avisos durante un día, así que por ahora no recibe avisos. Cuando funcione otra vez, sigue con lo que se perdió.',
+      resume: 'Seguir',
+      resumeOf: (address) => `Seguir avisando a ${address}`,
+      replace: 'Secreto nuevo',
+      replaceOf: (address) => `Crear un secreto nuevo para ${address}`,
+      replaces:
+        'Después ves el secreto nuevo, una sola vez. El anterior sirve 7 días más, así hay tiempo para cambiarlo en el servidor. Hasta entonces no puedes crear otro.',
+      bothUntil: (at) => `Los dos secretos sirven hasta: ${at}.`,
+      remove: 'Quitar',
+      removeThis: (address) => `Quitar ${address}`,
+      removes: 'Este servidor ya no recibe avisos. Su secreto deja de servir.',
+    },
     remove: 'Quitar',
     removeThis: (name) => `Quitar ${name}`,
     removes:

@@ -19,7 +19,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
 use crate::form::{Form, LONGEST_NAME};
 
 /// A shorter set-up code could be guessed, so it opens nothing.
-const SHORTEST_SET_UP_CODE: usize = 16;
+pub const SHORTEST_SET_UP_CODE: usize = 16;
 
 /// The set-up code of the examples, for tests. It is no secret.
 pub const EXAMPLE_SET_UP_CODE: &str = "example-set-up-code";

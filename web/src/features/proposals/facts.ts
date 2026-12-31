@@ -83,12 +83,21 @@ function written(value: string, field: string, { messages, language, names }: Re
 function word(
   value: string,
   field: string,
-  { boardPage, flagsPage, groupsPage, proposalsPage, schedulePage, settingsPage }: Messages,
+  {
+    boardPage,
+    flagsPage,
+    groupsPage,
+    notesPage,
+    proposalsPage,
+    schedulePage,
+    settingsPage,
+  }: Messages,
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     ...flagsPage.proposed.words,
     of: { ...groupsPage.ofs, ...flagsPage.proposed.words.of },
     holds: groupsPage.holding,
+    audience: notesPage.audiences,
     state: {
       ...flagsPage.proposed.words.state,
       ...boardPage.projectStates,

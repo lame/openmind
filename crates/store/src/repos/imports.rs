@@ -36,6 +36,8 @@ fn import(row: &dyn Row) -> Result<ImportRow, DbFault> {
         moved_at: maybe_time(row, "moved_at")?,
         bills_from: maybe_time(row, "bills_from")?,
         counts: maybe_json(row, "counts_json")?.unwrap_or_default(),
+        cards_asked_at: maybe_time(row, "cards_asked_at")?,
+        fetched: maybe_json(row, "fetched_json")?,
     })
 }
 
@@ -242,7 +244,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
     fn change(&self, row: &ImportRow) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE imports SET future_uses = ?, state = ?, round = ?, step_json = ?, fault = ?,
-               signed_json = ?, moved_at = ?, bills_from = ?, counts_json = ?
+               signed_json = ?, moved_at = ?, bills_from = ?, counts_json = ?,
+               cards_asked_at = ?, fetched_json = ?
              WHERE import_id = ?",
             &[
                 word(&row.future_uses)?,
@@ -254,6 +257,8 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 maybe_at(row.moved_at),
                 maybe_at(row.bills_from),
                 as_json(&row.counts)?,
+                maybe_at(row.cards_asked_at),
+                maybe_as_json(row.fetched.as_ref())?,
                 row.id.as_str().into(),
             ],
         )?;
@@ -408,6 +413,46 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         Ok(!found.is_empty())
     }
 
+    fn next_client(&self, id: &Id<Import>, after: Option<&str>) -> Result<Option<String>, DbFault> {
+        // A name that we made ourselves begins with `~`, and the other system does not know it.
+        let found = self.0.rows(
+            "SELECT outside_id FROM import_rows
+             WHERE import_id = ? AND part = 'people' AND outside_id > ? AND outside_id < '~'
+             ORDER BY outside_id LIMIT 1",
+            &[id.as_str().into(), after.unwrap_or_default().into()],
+            |row| row.text("outside_id"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn next_met(
+        &self,
+        id: &Id<Import>,
+        round: u32,
+        after: Option<&str>,
+    ) -> Result<Option<String>, DbFault> {
+        let found = self.0.rows(
+            "SELECT min(who) AS who FROM (
+               SELECT * FROM (SELECT who FROM import_rows INDEXED BY import_rows_who
+                 WHERE import_id = ?1 AND part = 'bookings' AND who > ?2 AND round = ?3
+                   AND part NOT IN ('past_visits', 'past_sales')
+                 ORDER BY who LIMIT 1)
+               UNION ALL SELECT * FROM (SELECT who FROM import_rows INDEXED BY import_rows_who
+                 WHERE import_id = ?1 AND part = 'appointments' AND who > ?2 AND round = ?3
+                   AND part NOT IN ('past_visits', 'past_sales')
+                 ORDER BY who LIMIT 1)
+               UNION ALL SELECT min(who) FROM import_rows INDEXED BY import_rows_round
+                 WHERE import_id = ?1 AND part = 'past_sales' AND who > ?2 AND round = ?3)",
+            &[
+                id.as_str().into(),
+                after.unwrap_or_default().into(),
+                i64::from(round).into(),
+            ],
+            |row| row.maybe_text("who"),
+        )?;
+        Ok(first(found).flatten())
+    }
+
     fn of_ours(
         &self,
         id: &Id<Import>,
@@ -505,7 +550,10 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                troubles_json = iif(n.why IS NULL, n.others, json_insert(n.others, '$[#]', json(n.why)))
              FROM (SELECT outside_id,
                  EXISTS (SELECT 1 FROM past_visits WHERE import_id = o.import_id
-                   AND outside_id = o.outside_id AND o.part = 'past_visits')
+                   AND outside_id = o.outside_id AND o.part = 'past_visits'
+                   AND outcome = iif(o.record_json ->> '$.booking_state' IN
+                     ('attended', 'no_show', 'late_cancelled', 'cancelled'),
+                     o.record_json ->> '$.booking_state', outcome))
                  OR EXISTS (SELECT 1 FROM past_sales WHERE import_id = o.import_id
                    AND outside_id = o.outside_id AND o.part = 'past_sales') AS is_here,
                  (SELECT json_group_array(json(value)) FROM json_each(o.troubles_json)
@@ -712,7 +760,11 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 client_of_past!(),
                 " AS person
                FROM import_rows AS r WHERE import_id = ?1 AND part = ?2 AND verdict = 'create'
-               ORDER BY sort, outside_id LIMIT ?3) WHERE person IS NOT NULL) AS r"
+               ORDER BY sort, outside_id LIMIT ?3) WHERE person IS NOT NULL) AS r
+             WHERE true
+             -- Some put down only days later who came, and some put it right.
+             ON CONFLICT (import_id, outside_id) DO UPDATE SET outcome = excluded.outcome
+               WHERE excluded.outcome <> 'unknown'"
             )
         } else {
             concat!(
@@ -864,6 +916,18 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
                 i64::from(most).into(),
             ],
             staged,
+        )
+    }
+
+    fn without_card(&self, id: &Id<Import>, most: u32) -> Result<Vec<Id<Person>>, DbFault> {
+        self.0.rows(
+            "SELECT DISTINCT payer_id FROM import_rows CROSS JOIN memberships AS m ON membership_id = our_id
+             WHERE import_id = ? AND part = 'memberships' AND m.state IN ('active', 'frozen', 'past_due')
+               AND NOT EXISTS (SELECT 1 FROM payment_methods AS c WHERE c.person_id = payer_id
+                 AND c.merchant_id = m.merchant_id AND c.state = 'usable')
+             ORDER BY payer_id LIMIT ?",
+            &[id.as_str().into(), i64::from(most).into()],
+            |row| parsed(row, "payer_id"),
         )
     }
 

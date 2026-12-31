@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::auto_email::next_morning;
 use openmind_core::id::{Id, Pass, Session};
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
@@ -27,11 +28,12 @@ use crate::flags::{plans, watching};
 use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
 use crate::linked::catch_up::compare;
-use crate::marketing::{moving, referrals, results};
+use crate::marketing::{auto_sending, moving, referrals, results};
 use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
+use crate::sites::builds;
 use crate::substitutes;
 use crate::telling::reminders::plan_reminders;
 
@@ -48,6 +50,7 @@ const PASSES_AT_ONCE: u32 = 200;
 const ANSWERS_AT_ONCE: u32 = 200;
 const REWARDED_AT_ONCE: u32 = 50;
 const REMINDED_AT_ONCE: u32 = 200;
+const WRITTEN_AT_ONCE: u32 = 1000;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -96,6 +99,10 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     referrals::reward(REWARDED_AT_ONCE, repos, ask).map_err(fault)?,
                     ask,
                 ),
+                JobName::WriteToClients => {
+                    let more = auto_sending::plan(WRITTEN_AT_ONCE, repos, ask)?;
+                    next_look(more, repos, ask)?
+                }
                 JobName::MoveShares => {
                     moving::move_all(repos, ask)?;
                     after(ask.now, DAY)
@@ -110,6 +117,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 }
                 JobName::CheckBooks => check_books(repos, ask)?,
                 JobName::ChangeFlags => plans::make_due(repos, ask)?,
+                JobName::WatchForSites => builds::watch(repos, ask)?,
                 JobName::WatchFlagTests => watching::watch_all(repos, ask)?,
                 JobName::CompareApps => compare(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
@@ -225,6 +233,17 @@ fn end_passes(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
         QUARTER
     };
     Ok(after(ask.now, pause))
+}
+
+/// The next morning, because what decides changes by the day.
+fn next_look(more: bool, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    if more {
+        return Ok(after(ask.now, PAUSE));
+    }
+    let company = repos.company().get()?;
+    let zone = company.map(|_| repos.company().time_zone()).transpose()?;
+    let morning = zone.and_then(|zone| next_morning(&zone, ask.now));
+    Ok(morning.unwrap_or_else(|| after(ask.now, DAY)))
 }
 
 /// Merchant by merchant, and again the next night.

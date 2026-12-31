@@ -54,12 +54,16 @@ pub enum Purpose {
     ExperimentDraw,
     /// Which variation of a flag someone gets.
     FlagDraw,
+    /// Who was counted in a test of a flag, without naming them.
+    FlagUnit,
     /// Where a client lives.
     HomeAddress,
     /// What a client answered in a form.
     FormAnswers,
     /// An address that was removed, for one last notice.
     OldAddress,
+    /// Shows that a link to the page behind an email is ours.
+    AutoEmailPage,
     /// Shows that a link to stop marketing emails is ours.
     StopMarketing,
     /// What a page of the studio's website sends for a visitor who is signed in there.
@@ -74,8 +78,12 @@ pub enum Purpose {
     NetworkHash,
     /// Lets a saved card pay one order.
     CardCode,
+    /// Where the build of a website is started.
+    SiteBuild,
     /// Shows that an address where answers to texts arrive is ours.
     IncomingTexts,
+    /// Signs what we tell a server of the studio's.
+    Webhook,
 }
 
 impl Purpose {
@@ -101,9 +109,11 @@ impl Purpose {
             Self::Backup => "backup",
             Self::ExperimentDraw => "experiment draw",
             Self::FlagDraw => "flag draw",
+            Self::FlagUnit => "flag unit",
             Self::HomeAddress => "home address",
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",
+            Self::AutoEmailPage => "auto email page",
             Self::StopMarketing => "stop marketing",
             Self::SiteToken => "site token",
             Self::SiteRenewal => "site renewal",
@@ -111,7 +121,9 @@ impl Purpose {
             Self::BoxTicket => "box ticket",
             Self::NetworkHash => "network hash",
             Self::CardCode => "card code",
+            Self::SiteBuild => "site build",
             Self::IncomingTexts => "incoming texts",
+            Self::Webhook => "webhook",
         }
     }
 }
@@ -159,6 +171,14 @@ impl RootKey {
         let mut mac = Hmac::<Sha256>::new((&*self.key(purpose)).into());
         mac.update(text.as_bytes());
         mac.finalize().into_bytes().into()
+    }
+
+    /// The key behind the draws of flags, for the studio's own server that decides them itself. With
+    /// it one can tell what a visitor gets, and nothing else.
+    pub fn draw_key(&self) -> Secret {
+        // As long as in `mark`.
+        let key: Zeroizing<[u8; 64]> = self.key(Purpose::FlagDraw);
+        Secret::new(URL_SAFE_NO_PAD.encode(*key))
     }
 
     /// [`Self::mark`] as text, for a column.

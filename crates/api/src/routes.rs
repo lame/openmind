@@ -1,6 +1,8 @@
 //! From a request to an action of `openmind-app`, and back.
 
 use crate::caller::cookie;
+use crate::settings;
+use openmind_adapters::amazon::{self, news::Heard};
 use openmind_adapters::resend;
 use openmind_app::action::Ask;
 use openmind_app::actions::{Failed, Input, Kind, Outcome, Sent, find};
@@ -15,15 +17,17 @@ use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
 use openmind_app::texts::mine::hear_answer;
+use openmind_app::try_out;
+use openmind_app::try_out::fill::{NotFilled, fill};
 use openmind_contract::problem::{Param, Problem, ProblemCode};
 use openmind_core::access::Actor;
 use openmind_core::variable::Variable;
-use openmind_platform::ambient::IDS;
-use openmind_ports::ambient::IdSource;
-use openmind_ports::messages::SignedNews;
+use openmind_platform::ambient::{IDS, WorkerClock};
+use openmind_ports::ambient::{Clock as _, IdSource};
+use openmind_ports::messages::{MailNews, SignedNews};
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::Store;
-use worker::{FormEntry, Headers, Method, Request, Response, Result};
+use worker::{Env, FormEntry, Headers, Method, Request, Response, Result};
 
 /// No form or command is longer. Files take another way.
 pub const LONGEST_BODY: usize = 256 * 1024;
@@ -292,32 +296,77 @@ pub async fn news(
     }
 }
 
-/// Hears what became of the emails that Resend took. Without the secret that it signs with, nobody
-/// is here.
-pub async fn mail_news(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
-    let secret = ask.secrets.variables.get(Variable::ResendNewsKey);
-    let (Method::Post, Some(secret)) = (request.method(), secret) else {
-        return problem(ProblemCode::NotFound);
+/// Resend signs what it says.
+fn from_resend(
+    ask: &Ask<'_>,
+    headers: &Headers,
+    body: &[u8],
+) -> Result<std::result::Result<MailNews, ProblemCode>> {
+    let Some(secret) = ask.secrets.variables.get(Variable::ResendNewsKey) else {
+        return Ok(Err(ProblemCode::NotFound));
     };
-    let headers = request.headers().clone();
     let header = |name| headers.get(name).map(Option::unwrap_or_default);
     let (id, at, signatures) = (
         header("svix-id")?,
         header("svix-timestamp")?,
         header("svix-signature")?,
     );
-    let body = request.bytes().await?;
-    if body.len() > LONGEST_BODY {
-        return problem(ProblemCode::TooLarge);
-    }
     let signed = SignedNews {
         id: &id,
         at: &at,
         signatures: &signatures,
-        body: &body,
+        body,
     };
-    let Ok(news) = resend::news::read(secret, &signed, ask.now) else {
-        return problem(ProblemCode::NotAllowed);
+    let news = resend::news::read(secret, &signed, ask.now);
+    Ok(news.map_err(|_| ProblemCode::NotAllowed))
+}
+
+/// Amazon calls an address that nobody else knows. The first time, it asks whether it may.
+async fn from_amazon(
+    env: &Env,
+    ask: &Ask<'_>,
+    (given, body): (&str, &[u8]),
+) -> std::result::Result<MailNews, ProblemCode> {
+    let key = ask.secrets.variables.get(Variable::SesNewsKey);
+    let key = key.ok_or(ProblemCode::NotFound)?;
+    let heard = amazon::news::read(key, given, body, ask.now);
+    match heard.map_err(|_| ProblemCode::NotAllowed)? {
+        Heard::News(news) => Ok(news),
+        Heard::CannotAnswer => {
+            worker::console_error!("mail news: a topic asks, and its region or token is not known");
+            Err(ProblemCode::UnreadableRequest)
+        }
+        Heard::MayICall(topic) => match settings::say_yes(env, &topic).await {
+            Ok(()) => Ok(MailNews::Other),
+            Err(fault) => {
+                worker::console_error!("mail news: {fault}");
+                Err(ProblemCode::Unavailable)
+            }
+        },
+    }
+}
+
+/// Hears what became of the emails that an email service took. Without what shows that it is that
+/// service, nobody is here.
+pub async fn mail_news(
+    (store, env): (&dyn Store, &Env),
+    ask: &Ask<'_>,
+    (name, mut request): (&str, Request),
+) -> Result<Response> {
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let body = request.bytes().await?;
+    if body.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let news = match name.strip_prefix(returned::AMAZON) {
+        Some(given) => from_amazon(env, ask, (given, &body)).await,
+        None => from_resend(ask, request.headers(), &body)?,
+    };
+    let news = match news {
+        Ok(news) => news,
+        Err(code) => return problem(code),
     };
     match returned::hear(store, ask, &news) {
         Ok(()) => Response::empty(),
@@ -392,7 +441,7 @@ pub fn respond(outcome: Outcome) -> Result<Response> {
     json(status, body)
 }
 
-fn json(status: u16, body: String) -> Result<Response> {
+pub(crate) fn json(status: u16, body: String) -> Result<Response> {
     let headers = Headers::new();
     headers.set("Content-Type", "application/json")?;
     // An answer may be private. The public ones that may be kept say so themselves.
@@ -400,4 +449,53 @@ fn json(status: u16, body: String) -> Result<Response> {
     Ok(Response::ok(body)?
         .with_status(status)
         .with_headers(headers))
+}
+
+/// What only a try-out studio has. For a real one `store` is `None`.
+pub async fn of_try_out<S: Store>(store: Option<&S>, request: Request) -> Result<Response> {
+    let path = request.path();
+    match store {
+        Some(store) if path == try_out::MAIL => try_out_mail(store, &request),
+        Some(store) if path == try_out::FILL && request.method() == Method::Post => {
+            fill_try_out(store, request).await
+        }
+        _ => problem(ProblemCode::NotFound),
+    }
+}
+
+/// What a try-out studio would have sent.
+fn try_out_mail(store: &impl Store, request: &Request) -> Result<Response> {
+    let url = request.url()?;
+    let to = url.query_pairs().find(|(name, _)| name == "to");
+    let Some((_, to)) = to else {
+        return problem(ProblemCode::NotFound);
+    };
+    match try_out::mails(store, &to) {
+        Ok(mails) => {
+            let response = json(200, serde_json::to_string(&mails)?)?;
+            let headers = response.headers();
+            headers.set("Access-Control-Allow-Origin", "*")?;
+            Ok(response)
+        }
+        Err(fault) => {
+            worker::console_error!("mail of a try-out: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
+/// Copies what anyone can read at a real studio into an empty try-out studio.
+async fn fill_try_out(store: &impl Store, mut request: Request) -> Result<Response> {
+    let Ok(from) = serde_json::from_str(&request.text().await?) else {
+        return problem(ProblemCode::UnreadableRequest);
+    };
+    match fill(store, &from, &IDS, WorkerClock.now()) {
+        Ok(()) => json(200, "{}".to_owned()),
+        Err(NotFilled::NotEmpty) => problem(ProblemCode::AlreadySetUp),
+        Err(NotFilled::Unreadable) => problem(ProblemCode::UnreadableRequest),
+        Err(NotFilled::Db(fault)) => {
+            worker::console_error!("filling a try-out: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
 }

@@ -10,10 +10,11 @@ use openmind_core::access::{ApiScope, Need};
 use openmind_core::flag::Environment;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::flags::{Audience, ShownOn};
+use openmind_ports::repos::flags::ShownOn;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::asking::audience;
 use super::makes;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
@@ -74,7 +75,7 @@ impl Command for NoteFlagsShown {
         }
         let keys: Vec<_> = self.shown.keys().cloned().collect();
         let day = days_ago(0, repos, ask)?;
-        for (flag, variations) in repos.flags().variations(Audience::Sites, Some(&keys))? {
+        for (flag, variations) in repos.flags().variations(audience(ask), Some(&keys))? {
             let Some(shown) = self.shown.get(&flag) else {
                 continue;
             };

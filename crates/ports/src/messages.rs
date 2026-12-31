@@ -77,5 +77,9 @@ pub trait MessageSender {
     /// Whether [`Self::send_marketing`] can work. Many services take only what someone asked for.
     fn takes_marketing(&self) -> bool;
 
+    /// Whether one with the same key goes out only once, however often it is handed over. Without
+    /// that, one whose answer got lost must not be handed over again.
+    fn knows_marketing_again(&self) -> bool;
+
     async fn send_marketing(&self, message: &MarketingMessage) -> Written<()>;
 }

@@ -8,10 +8,12 @@ use std::time::Duration;
 use futures_util::future::{join, join3};
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
+use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_adapters::twilio::TwilioAccounts;
+use openmind_adapters::websites::CalledWebsites;
 use openmind_app::action::{Ask, Secrets};
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
@@ -24,12 +26,16 @@ use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::returned;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
+use openmind_app::restore::{RestoreFault, restore};
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_app::sites::serves;
 use openmind_app::texts::accounts::ANSWERS;
-use openmind_app::variables;
+use openmind_app::{try_out, variables};
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::upkeep::RestoreAnswer;
+use openmind_core::id::{Backup, Id};
+use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
@@ -38,10 +44,13 @@ use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
+use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
+use worker::js_sys::{self, Function, Reflect};
+use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::{
     Delay, DurableObject, Env, Method, Request, Response, Result, State, WebSocket,
     WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
@@ -60,6 +69,8 @@ const TRY_AGAIN: Duration = Duration::from_secs(60);
 const BETWEEN: Duration = Duration::from_secs(1);
 /// Between two steps of an import, for everyone who waits meanwhile.
 const BREATH: Duration = Duration::from_millis(10);
+/// Before an object ends that has an answer on its way.
+const TO_ANSWER_MS: u32 = 200;
 const LONGEST_BREATH: Duration = Duration::from_millis(500);
 /// How long an import goes on without starting anew.
 const IMPORTS_FOR: SignedDuration = SignedDuration::from_secs(60);
@@ -72,14 +83,18 @@ type Went = std::result::Result<Timestamp, DbFault>;
 #[durable_object]
 pub struct CompanyStore {
     state: State,
+    pub(crate) env: Env,
     /// Only there if the database has the shape this release expects. Settled once, on waking.
-    store: std::result::Result<SqlStore<DurableDatabase>, migrations::MigrateFault>,
-    in_use: InUse,
+    pub(crate) store: std::result::Result<SqlStore<DurableDatabase>, String>,
+    is_try_out: bool,
+    pub(crate) in_use: InUse,
     files: Rc<BucketFiles>,
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
     accounts: StripeAccounts,
+    websites: CalledWebsites,
     apps: AllApps,
+    old_systems: AllOldSystems,
     texting: TwilioAccounts,
     archive: BucketArchive,
     trial: TrialRoom,
@@ -98,30 +113,43 @@ impl DurableObject for CompanyStore {
     fn new(state: State, env: Env) -> Self {
         let database = DurableDatabase::of(&state);
         let store = migrations::migrate(&database, migrations::ALL, WorkerClock.now())
-            .map(|_| SqlStore(database));
+            .map(|_| SqlStore(database))
+            .map_err(|fault| fault.to_string());
+        let is_try_out = settings::is_try_out(&env);
+        let store = store.and_then(|store| {
+            let fits = try_out::settle(&store, is_try_out, WorkerClock.now());
+            fits.map(|()| store).map_err(|fault| fault.to_string())
+        });
         let newest = store.as_ref().ok().map(|store| live::newest(store));
         let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
             told,
-            in_use: InUse::of(env.clone(), state.storage()),
+            is_try_out,
+            in_use: InUse::of(env.clone(), &state),
             state,
             store,
             files: Rc::new(settings::files(&env)),
-            outside_sign_in: settings::outside_sign_in(),
-            programs: settings::programs(),
-            accounts: settings::card_accounts(),
-            apps: settings::apps(),
-            texting: settings::text_accounts(),
+            outside_sign_in: settings::outside_sign_in(&env),
+            programs: settings::programs(&env),
+            accounts: settings::card_accounts(&env),
+            websites: settings::websites(&env),
+            apps: settings::apps(&env),
+            old_systems: settings::old_systems(&env),
+            texting: settings::text_accounts(&env),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
+            env,
         }
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
+        if request.path().starts_with(crate::upkeep::FOLDER) {
+            return crate::upkeep::answer(self, request).await;
+        }
         let store = match &self.store {
             Ok(store) => store,
             Err(fault) => {
-                worker::console_error!("upgrade failed: {fault}");
+                worker::console_error!("cannot start: {fault}");
                 return routes::problem(ProblemCode::Unavailable);
             }
         };
@@ -134,28 +162,22 @@ impl DurableObject for CompanyStore {
         if request.path() == box_page::PAGE {
             return routes::box_rules(store);
         }
+        if request.path().starts_with(try_out::FOLDER) {
+            let answered = routes::of_try_out(self.is_try_out.then_some(store), request).await;
+            self.tell(store);
+            return answered;
+        }
+        if let Some(page) = request.headers().get("Origin")?.filter(|_| self.is_try_out)
+            && let Err(fault) = try_out::let_in(store, &page, &IDS, WorkerClock.now())
+        {
+            worker::console_error!("a page of a try-out: {fault}");
+        }
         self.in_use.opened_at(&request).await;
         let with = match self.in_use.now(store).await {
             Ok(with) => with,
             Err(code) => return routes::problem(code),
         };
-        let path = request.path();
-        if let Some(secret) = path.strip_prefix(PULLED_AT) {
-            return self.pull(store, &with, (secret, &request.method()));
-        }
-        if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
-            return self.stop_marketing(store, &with, token);
-        }
-        if let Some(name) = path.strip_prefix(ANSWERS) {
-            let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
-            let heard = routes::answered(store, &ask, (name, request)).await;
-            self.tell(store);
-            return heard;
-        }
-        match path.strip_prefix(news::FOLDER) {
-            Some(name) => self.hear(store, &with, (name, request)).await,
-            None => self.answer(store, &with, request).await,
-        }
+        self.serve(store, &with, request).await
     }
 
     /// Never fails, because the platform gives up on an alarm that fails six times.
@@ -182,7 +204,11 @@ impl DurableObject for CompanyStore {
         let ends = || still.set(still.get().saturating_sub(1));
         let longer = async {
             let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
-            let went = join(backups::run_due(tools, &ask), import(kept, &with)).await;
+            let went = join(
+                backups::run_due(tools, &ask),
+                import(kept, &self.old_systems, &with),
+            )
+            .await;
             ends();
             went
         };
@@ -238,6 +264,31 @@ impl DurableObject for CompanyStore {
 }
 
 impl CompanyStore {
+    async fn serve(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        with: &Loaded,
+        request: Request,
+    ) -> Result<Response> {
+        let path = request.path();
+        if let Some(secret) = path.strip_prefix(PULLED_AT) {
+            return self.pull(store, with, (secret, &request.method()));
+        }
+        if let Some(token) = path.strip_prefix(STOP_AT_ONCE) {
+            return self.stop_marketing(store, with, token);
+        }
+        if let Some(name) = path.strip_prefix(ANSWERS) {
+            let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
+            let heard = routes::answered(store, &ask, (name, request)).await;
+            self.tell(store);
+            return heard;
+        }
+        match path.strip_prefix(news::FOLDER) {
+            Some(name) => self.hear(store, with, (name, request)).await,
+            None => self.answer(store, with, request).await,
+        }
+    }
+
     /// Does the short jobs and sends what waits, and again until the longer work is over.
     async fn work(
         &self,
@@ -345,9 +396,9 @@ impl CompanyStore {
         with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
-        if news.0 == returned::RESEND {
+        if returned::is_of_mail(news.0) {
             let ask = with.ask(&Caller::MAIL, WorkerClock.now(), "");
-            let heard = routes::mail_news(store, &ask, news.1).await;
+            let heard = routes::mail_news((store, &self.env), &ask, news).await;
             self.tell(store);
             return heard;
         }
@@ -361,7 +412,7 @@ impl CompanyStore {
     }
 
     /// Comes back when a job or an effect is due, whichever is first.
-    async fn wake_for_next(
+    pub(crate) async fn wake_for_next(
         &self,
         store: &SqlStore<DurableDatabase>,
         with: &Loaded,
@@ -423,6 +474,7 @@ impl CompanyStore {
                 programs: &self.programs,
                 accounts: &self.accounts,
                 apps: &self.apps,
+                old_systems: &self.old_systems,
                 texting: &self.texting,
             };
             routes::act(store, services, &ask, request).await
@@ -454,7 +506,51 @@ impl CompanyStore {
             apps: &self.apps,
             texting: &self.texting,
             entropy: &WorkerEntropy,
+            websites: &self.websites,
         }
+    }
+
+    pub(crate) fn archive(&self) -> &BucketArchive {
+        &self.archive
+    }
+
+    /// Puts a backup in the place of what is here, also of a database that was refused.
+    pub(crate) async fn restore(
+        &self,
+        (root, id): (&RootKey, &Id<Backup>),
+        needs_fresh: bool,
+    ) -> std::result::Result<RestoreAnswer, RestoreFault> {
+        let store = SqlStore(DurableDatabase::of(&self.state));
+        let tools = Tools {
+            store: &store,
+            copier: &store,
+            archive: &self.archive,
+            trial: &self.trial,
+        };
+        let answer = restore((tools, &store), (root, &WorkerClock), id, needs_fresh).await?;
+        if matches!(answer, RestoreAnswer::Restored { .. }) {
+            self.start_anew().await;
+        }
+        Ok(answer)
+    }
+
+    /// Everything here still knows the data from before. So this object ends once its answer is on
+    /// its way, and the next request finds a new one.
+    async fn start_anew(&self) {
+        // Ending it too early could lose what is not yet stored for good.
+        if let Err(fault) = self.state.storage().sync().await {
+            worker::console_error!("after a restore: {fault}");
+        }
+        if let Err(fault) = self.wake_soon().await {
+            worker::console_error!("after a restore: {fault}");
+        }
+        if let Err(fault) = end_after(self.state.as_raw(), TO_ANSWER_MS) {
+            worker::console_error!("after a restore: {fault:?}");
+        }
+    }
+
+    pub(crate) async fn wake_soon(&self) -> Result<()> {
+        self.wake_in(BETWEEN).await.map(drop)
     }
 
     async fn wake_at(&self, next: std::result::Result<Timestamp, DbFault>) -> Result<Response> {
@@ -470,13 +566,23 @@ impl CompanyStore {
     }
 }
 
+/// The timer calls `abort` itself, with none of our code in between: it stops whatever runs where it
+/// stands, and all that this code still has to do for others would stand with it.
+fn end_after(state: &JsValue, wait_ms: u32) -> std::result::Result<(), JsValue> {
+    let abort: Function = Reflect::get(state, &"abort".into())?.dyn_into()?;
+    let global = js_sys::global();
+    let timer: Function = Reflect::get(&global, &"setTimeout".into())?.dyn_into()?;
+    timer.call2(&global, &abort.bind0(state).into(), &wait_ms.into())?;
+    Ok(())
+}
+
 /// Takes many short steps of an import, and lets others in between them. After a while it starts
 /// anew, so that what it knows of the settings is never old.
-async fn import(kept: (&dyn Store, &dyn Files), with: &Loaded) -> Went {
+async fn import(kept: (&dyn Store, &dyn Files), systems: &dyn OldSystems, with: &Loaded) -> Went {
     let until = after(WorkerClock.now(), IMPORTS_FOR);
     loop {
         let now = WorkerClock.now();
-        let next = imports::run_due(kept, &with.ask(&Caller::JOB, now, "")).await?;
+        let next = imports::run_due(kept, systems, &with.ask(&Caller::JOB, now, "")).await?;
         if next > now || now > until {
             return Ok(next);
         }
@@ -497,7 +603,8 @@ fn who_asks(
 ) -> Result<std::result::Result<Caller, ProblemCode>> {
     // What anyone may see needs no key, and a wrong one does no harm there.
     let key = caller::site_key(request)?;
-    if let Some(key) = key.filter(|_| !request.path().starts_with(crate::PUBLIC)) {
+    let key = key.filter(|_| !request.path().starts_with(crate::PUBLIC));
+    if let Some(key) = &key {
         let page = request.headers().get("Origin")?;
         let asked = (key.as_str(), page.as_deref());
         match serves(store, asked, &secrets.root, now) {
@@ -516,6 +623,8 @@ fn who_asks(
             let from = on_site::FromPage {
                 origin: &page.origin,
                 token: page.token.as_deref(),
+                // A wrong one was refused above.
+                is_server: key.is_some(),
                 cookies: &page.cookies,
             };
             caller_from(store, from, &secrets.root, now)

@@ -61,6 +61,7 @@ impl<'a> Tab<'a> {
         let from = FromPage {
             origin: self.origin,
             token: self.token.as_deref(),
+            is_server: false,
             cookies: &self.cookies,
         };
         let studio = &self.desk.studio;

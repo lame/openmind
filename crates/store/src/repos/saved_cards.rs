@@ -77,6 +77,19 @@ impl<S: Sql> SavedCardRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn forget_customer(&self, payer: &Payer) -> Result<(), DbFault> {
+        let who = [payer.person.as_str().into(), payer.merchant.as_str().into()];
+        self.0.run(
+            "DELETE FROM payment_methods WHERE person_id = ? AND merchant_id = ?",
+            &who,
+        )?;
+        self.0.run(
+            "DELETE FROM payment_customers WHERE person_id = ? AND merchant_id = ?",
+            &who,
+        )?;
+        Ok(())
+    }
+
     fn forget_all(&self, merchant: &Id<Merchant>) -> Result<(), DbFault> {
         let whose = [merchant.as_str().into()];
         self.0.run(

@@ -16,6 +16,7 @@ const site: Schemas['SiteInfo'] = {
   keys: [
     { site_key_id: 'sik_1', name: 'Old server', ends_at: '2027-06-01T12:00:00Z', ends_soon: true },
   ],
+  build: null,
   version: 3,
 };
 const studios = [
@@ -27,6 +28,7 @@ const office = {
   '/api/v1/me': { ...ana, permissions: [{ permission: 'company.edit', studio_id: null }] },
   '/api/v1/studios': { items: studios },
   '/api/v1/sites': { items: [] },
+  '/api/v1/webhooks': { items: [] },
   [CREATE]: { site_id: 'sit_1' },
 };
 const LINK = '/settings/websites?name=New%20site&origin=https%3A%2F%2Fwww.example.com&sign_in=1';
@@ -153,6 +155,29 @@ it('makes a key for the server of a website, shows it once, and ends one', async
   await press('End the key "Old server"');
   await waitFor(() => {
     expect(sent.at(-1)).toMatchObject({ path: END, input: { site_key_id: 'sik_1' } });
+  });
+});
+
+it('starts the build of a website, says how it went, and stops it', async () => {
+  const SET = '/api/v1/sites/build/set';
+  const build = { host: 'api.example.com', state: 'failed', at: '2027-01-05T14:00:00Z' };
+  const sent = open('/settings/websites', {
+    ...office,
+    '/api/v1/sites': { items: [{ ...site, build }] },
+    [SET]: {},
+  });
+  expect(await screen.findByText(/api.example.com did not start the build/)).toBeTruthy();
+  await press('Start the build of Our website');
+  const hook = 'https://api.example.com/hooks/1';
+  await type('Address that starts the build', hook);
+  fireEvent.submit((await screen.findByRole('dialog')).querySelector('form') ?? document.body);
+  await waitFor(() => {
+    expect(sent.at(-1)).toMatchObject({ path: SET, input: { site_id: 'sit_1', address: hook } });
+  });
+  await press('Start the build of Our website');
+  await press('No longer start the build of Our website');
+  await waitFor(() => {
+    expect(sent.at(-1)).toMatchObject({ path: SET, input: { site_id: 'sit_1', address: null } });
   });
 });
 

@@ -55,6 +55,13 @@ pub trait PeopleRepo {
     fn add(&self, person: &NewPerson, at: Timestamp) -> Result<(), DbFault>;
     fn name(&self, person: &Id<Person>) -> Result<Option<PersonName>, DbFault>;
     fn rename(&self, person: &Id<Person>, name: &PersonName, at: Timestamp) -> Result<(), DbFault>;
+    /// In which language they want to be written to.
+    fn set_language(
+        &self,
+        person: &Id<Person>,
+        language: &Locale,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
 
     fn mailbox(&self, person: &Id<Person>) -> Result<Option<Mailbox>, DbFault>;
     /// Its first email becomes the person's main one.

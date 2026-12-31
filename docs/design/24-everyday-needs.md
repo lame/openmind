@@ -26,7 +26,15 @@ Built. How it works in detail is in [section 2](02-domain.md).
 ### Notes, and one person with two records (M4)
 
 - **Notes** are in the schema: who may read one, whether it is sensitive, and whether it is pinned. Pinned notes show at check-in. What was sent to a client, noted and changed is one list on the client's page. An agent never reads a sensitive note.
-- **Joining two records** moves bookings, passes, payments, forms, notes and family to one of them. The other stays as `merged` and points to it. Staff see both beside each other first. It is refused while both have a running membership for the same product, while a payment is under way, or when both can sign in, until one gives that up. A no to marketing on either stays a no. It cannot be undone, so it asks for a recent sign-in, and an agent can only propose it. The import lists pairs that may be the same person.
+- **Joining two records** moves bookings, passes, payments, forms, notes and family to one of them. The other stays as `merged` and points to it. Staff see both beside each other first. It is refused while both have a running membership for the same product, while a payment is under way or a card is being saved, or when both can sign in, until one gives that up. A no to marketing on either stays a no. It cannot be undone, so it asks for a recent sign-in, and an agent can only propose it. The import lists pairs that may be the same person.
+
+  How it is built:
+  - The one that goes never works here, nor did. So a join gives nobody a role, and what staff did stays under their own name. Into someone who works here, only who may give roles can join.
+  - It also waits while both have a usable card at one merchant, a place in the same session or course, or the same open request, and while one looks after the other.
+  - An address that both have stands once. The one that signs in keeps its password and second steps, and every open sign-in of the one that goes ends.
+  - Old links, and emails that still wait, find the one that stayed. The number of the one that goes is never used again.
+  - Pairs share an address and the first name, or the whole name with no different day of birth. A family with one address is not listed. Staff can say that two are different people, and then the list leaves them out.
+  - A test fails when a new table names a person and nobody decided what a join does with it.
 
 ### Finding a substitute (M7)
 
@@ -61,6 +69,8 @@ Later: welcome, the offer for new clients ends, a birthday. The rule is `due_mes
 - Those that sell something need a yes to marketing. One client gets at most one in three days, and none of the "stayed away" ones while a booking is still to come. The kindness rules of [section 17](17-journeys.md) hold.
 - An answer about health is never in a link, so no email service sees it.
 - Bounces and complaints are read before the first of these goes out, and stop further emails to that address.
+
+All of it is built. See [section 2](02-domain.md), "Emails that send themselves".
 
 ### Text messages (M7)
 

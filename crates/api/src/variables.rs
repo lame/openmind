@@ -17,9 +17,9 @@ use openmind_ports::ambient::Clock;
 use openmind_ports::messages::MessageSender as _;
 use openmind_ports::service::FaultKind;
 use openmind_store::repos::SqlStore;
-use worker::{Env, Request, Storage};
+use worker::{Env, Request, State, Storage};
 
-use crate::settings::{self, ForTests, Mail};
+use crate::settings::{self, ForTests, KeptMail, Mail};
 
 /// How long a test deployment goes on with what it got.
 const GOOD_FOR: SignedDuration = SignedDuration::from_mins(5);
@@ -55,6 +55,8 @@ pub struct InUse {
     env: Env,
     storage: Storage,
     for_tests: Option<ForTests>,
+    /// Where a try-out studio keeps its mail.
+    kept: Option<KeptMail>,
     loaded: RefCell<Option<Rc<Loaded>>>,
     /// The name it was opened at. Only a test deployment has one.
     name: RefCell<Option<Deployment>>,
@@ -66,11 +68,13 @@ pub struct InUse {
 }
 
 impl InUse {
-    pub fn of(env: Env, storage: Storage) -> Self {
+    pub fn of(env: Env, state: &State) -> Self {
+        let kept = || Rc::new(SqlStore(DurableDatabase::of(state)));
         Self {
             for_tests: settings::for_tests(&env),
+            kept: settings::is_try_out(&env).then(kept),
             env,
-            storage,
+            storage: state.storage(),
             loaded: RefCell::default(),
             name: RefCell::default(),
             got: RefCell::default(),
@@ -184,7 +188,7 @@ impl InUse {
         };
         let variables = set.or(&given);
         Ok(Loaded {
-            messages: settings::messages(&self.env, &variables),
+            messages: settings::messages(&self.env, &variables, self.kept.as_ref()),
             secrets: Secrets {
                 root,
                 set_up_code: settings::set_up_code(&self.env),

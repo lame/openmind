@@ -1,0 +1,287 @@
+//! Carries an operation out, one step at a time. Each step can be repeated safely, and where it
+//! stands is saved after each. So it does not matter where a crash comes.
+
+use async_trait::async_trait;
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use jiff::SignedDuration;
+use openmind_core::secret::Secret;
+use openmind_ports::ambient::Entropy;
+
+use crate::operation::{Kind, Operation, Release, State, Step, next};
+
+/// Between two looks at an instance that is not ready.
+const BETWEEN: SignedDuration = SignedDuration::from_secs(15);
+/// Five minutes. A backup of a large studio takes longer.
+const LOOKS: u32 = 20;
+const LOOKS_FOR_A_BACKUP: u32 = 80;
+/// Tries of a step that the platform does not carry out.
+const TRIES: u32 = 10;
+const LONGEST_WAIT: SignedDuration = SignedDuration::from_mins(30);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Door {
+    /// The front door lets nobody in but an owner who exports the data.
+    Closed,
+    Open,
+}
+
+/// What the control database knows of an instance.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Instance {
+    pub script: String,
+    pub bucket: String,
+    pub hostname: String,
+    /// The one that works. While another is tried, still the one before.
+    pub release: Option<Release>,
+    pub door: Door,
+}
+
+/// How an instance says it is, through its upkeep door.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Health {
+    pub release: Option<Release>,
+    pub is_database_ready: bool,
+    /// `None` if the database was refused.
+    pub is_set_up: Option<bool>,
+    pub has_root_key: bool,
+    pub has_set_up_code: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostFault {
+    /// No answer, or too many calls. Another try may do.
+    Later,
+    /// A clear no. Another try would not change it.
+    No,
+}
+
+pub type Hosted<T> = Result<T, HostFault>;
+
+/// What is asked of the hosting platform. Every call can be repeated safely, and removing what is
+/// not there is fine.
+#[async_trait(?Send)]
+pub trait Host {
+    async fn ensure_bucket(&self, bucket: &str) -> Hosted<()>;
+    async fn put_script(&self, instance: &Instance, release: &Release) -> Hosted<()>;
+    async fn put_secret(&self, script: &str, name: &str, value: &Secret) -> Hosted<()>;
+    async fn ensure_hostname(&self, hostname: &str, script: &str) -> Hosted<()>;
+    /// `None` if it does not answer.
+    async fn probe(&self, instance: &Instance) -> Hosted<Option<Health>>;
+    /// Asks for a backup if none is under way. Whether there is a new one by now.
+    async fn back_up(&self, instance: &Instance) -> Hosted<bool>;
+    async fn remove_hostname(&self, hostname: &str) -> Hosted<()>;
+    async fn remove_script(&self, script: &str) -> Hosted<()>;
+    async fn remove_bucket(&self, bucket: &str) -> Hosted<()>;
+}
+
+/// The control database was not there. Nothing was saved, so the same step comes again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotSaved;
+
+/// Where operations are kept.
+#[async_trait(?Send)]
+pub trait Desk {
+    /// Both together, or neither.
+    async fn keep(&self, instance: &Instance, operation: &Operation) -> Result<(), NotSaved>;
+}
+
+#[derive(Clone, Copy)]
+pub struct Tools<'a> {
+    pub host: &'a dyn Host,
+    pub desk: &'a dyn Desk,
+    pub entropy: &'a dyn Entropy,
+}
+
+impl std::fmt::Debug for Tools<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Tools(..)")
+    }
+}
+
+enum Went {
+    Well,
+    /// There is nothing to do but to look again.
+    NotYet,
+    /// Only a person can say what is right.
+    Unclear,
+}
+
+/// Does the next step and saves what came of it. Answers how long to wait before the one after it,
+/// or `None` when there is none.
+pub async fn advance(
+    tools: Tools<'_>,
+    instance: &mut Instance,
+    operation: &mut Operation,
+) -> Result<Option<SignedDuration>, NotSaved> {
+    if operation.state != State::Running {
+        return Ok(None);
+    }
+    let mut then = (instance.clone(), operation.clone());
+    let wait = match carry_out(tools, instance, operation).await {
+        Ok(Went::Well) => {
+            settle(&mut then.0, &mut then.1);
+            SignedDuration::ZERO
+        }
+        Ok(Went::NotYet) => {
+            look_again(&mut then.1);
+            BETWEEN
+        }
+        Ok(Went::Unclear) | Err(HostFault::No) => {
+            then.1.state = State::NeedsPerson;
+            SignedDuration::ZERO
+        }
+        Err(HostFault::Later) => {
+            try_again(&mut then.1);
+            pause(then.1.faults)
+        }
+    };
+    tools.desk.keep(&then.0, &then.1).await?;
+    (*instance, *operation) = then;
+    Ok((operation.state == State::Running).then_some(wait))
+}
+
+/// Twice as long after each try.
+fn pause(attempt: u32) -> SignedDuration {
+    let times = 1_i32.checked_shl(attempt.min(10)).unwrap_or(i32::MAX);
+    let long = BETWEEN.checked_mul(times).unwrap_or(LONGEST_WAIT);
+    long.min(LONGEST_WAIT)
+}
+
+fn try_again(operation: &mut Operation) {
+    operation.faults = operation.faults.saturating_add(1);
+    if operation.faults >= TRIES {
+        give_up(operation);
+    }
+}
+
+fn look_again(operation: &mut Operation) {
+    operation.looks = operation.looks.saturating_add(1);
+    let most = if operation.step == Step::BackUp {
+        LOOKS_FOR_A_BACKUP
+    } else {
+        LOOKS
+    };
+    if operation.looks >= most {
+        give_up(operation);
+    }
+}
+
+fn give_up(operation: &mut Operation) {
+    match (&operation.kind, operation.step) {
+        // Nothing was changed yet.
+        (_, Step::BackUp) => operation.state = State::Failed,
+        (Kind::Upgrade { .. }, Step::Look) => operation.go_to(Some(Step::PutBack)),
+        _ => operation.state = State::NeedsPerson,
+    }
+}
+
+/// What is true after a step that went well.
+fn settle(instance: &mut Instance, operation: &mut Operation) {
+    match (&operation.kind, operation.step) {
+        (Kind::Upgrade { to } | Kind::RollBack { to }, Step::Look) => {
+            instance.release = Some(to.clone());
+        }
+        (_, Step::OpenDoor) => instance.door = Door::Open,
+        (_, Step::CloseDoor) => instance.door = Door::Closed,
+        (_, Step::RemoveScript) => instance.release = None,
+        (_, Step::LookAgain) => {
+            operation.state = State::Failed;
+            return;
+        }
+        _ => {}
+    }
+    let step = next(&operation.kind, operation.step);
+    operation.go_to(step);
+}
+
+async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation) -> Hosted<Went> {
+    let host = tools.host;
+    match operation.step {
+        Step::MakeBucket => host.ensure_bucket(&instance.bucket).await?,
+        Step::GiveAddress => {
+            let script = &instance.script;
+            host.ensure_hostname(&instance.hostname, script).await?;
+        }
+        Step::TakeAddress => host.remove_hostname(&instance.hostname).await?,
+        Step::RemoveScript => host.remove_script(&instance.script).await?,
+        Step::RemoveBucket => host.remove_bucket(&instance.bucket).await?,
+        // The front door reads this from the control database.
+        Step::OpenDoor | Step::CloseDoor => {}
+        Step::PutScript => {
+            let Some(release) = wanted(instance, operation) else {
+                return Ok(Went::Unclear);
+            };
+            host.put_script(instance, release).await?;
+        }
+        Step::PutBack => {
+            let Some(release) = &instance.release else {
+                return Ok(Went::Unclear);
+            };
+            host.put_script(instance, release).await?;
+        }
+        Step::GiveKeys => return give_keys(tools, instance).await,
+        Step::BackUp => return back_up(host, instance).await,
+        Step::Look => return look(host, instance, wanted(instance, operation)).await,
+        Step::LookAgain => return look(host, instance, instance.release.as_ref()).await,
+    }
+    Ok(Went::Well)
+}
+
+/// One that nobody has set up has no data, and makes no backup.
+async fn back_up(host: &dyn Host, instance: &Instance) -> Hosted<Went> {
+    let health = host.probe(instance).await?;
+    if health.is_some_and(|health| health.is_set_up == Some(false)) {
+        return Ok(Went::Well);
+    }
+    Ok(done(host.back_up(instance).await?))
+}
+
+fn done(is_done: bool) -> Went {
+    if is_done { Went::Well } else { Went::NotYet }
+}
+
+/// The release that has to run after this. A new instance is made with the one it was given.
+fn wanted<'a>(instance: &'a Instance, operation: &'a Operation) -> Option<&'a Release> {
+    match &operation.kind {
+        Kind::Upgrade { to } | Kind::RollBack { to } => Some(to),
+        Kind::Create | Kind::Suspend | Kind::Resume | Kind::Delete => instance.release.as_ref(),
+    }
+}
+
+async fn look(host: &dyn Host, instance: &Instance, wanted: Option<&Release>) -> Hosted<Went> {
+    let health = host.probe(instance).await?;
+    Ok(done(health.is_some_and(|health| {
+        health.is_database_ready && health.release.as_ref() == wanted
+    })))
+}
+
+/// A second root key would close all that the first one sealed. So it is given only to an instance
+/// that says it has none, and that has no data.
+async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Hosted<Went> {
+    let Some(health) = tools.host.probe(instance).await? else {
+        return Ok(Went::NotYet);
+    };
+    let script = &instance.script;
+    if !health.has_root_key {
+        if health.is_set_up != Some(false) {
+            return Ok(Went::Unclear);
+        }
+        let root = new_key(tools.entropy);
+        tools.host.put_secret(script, "ROOT_SECRET", &root).await?;
+    }
+    if !health.has_set_up_code {
+        let code = new_key(tools.entropy);
+        tools.host.put_secret(script, "SETUP_CODE", &code).await?;
+    }
+    // A secret takes a moment to arrive, so it goes on only when the instance has both.
+    Ok(done(health.has_root_key && health.has_set_up_code))
+}
+
+fn new_key(entropy: &dyn Entropy) -> Secret {
+    let mut bytes = [0; 32];
+    entropy.fill(&mut bytes);
+    Secret::new(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+#[cfg(test)]
+mod tests;

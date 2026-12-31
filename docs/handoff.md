@@ -1,6 +1,6 @@
 # Handoff
 
-State of the work on 2026-12-26, for picking it up without earlier context.
+State of the work on 2026-12-30, for picking it up without earlier context.
 
 ## Start here
 
@@ -19,29 +19,21 @@ State of the work on 2026-12-26, for picking it up without earlier context.
 
 | Pull request | What it adds |
 |---|---|
-| 65 | Client groups for emails, returned mail |
-| 66 | Card reader, deposits, no-show fees |
-| 67 | Attendance, retention, sales and instructor reports |
-| 69 | Website integration: saved cards, SDK, guide for LLMs |
-| 70 | Full export, faster imports |
-| 71 | The `openmind` command line tool |
-| 72 | Going live by line of business, practice mode |
-| 73 | Feature flag screens, script for websites |
-| 75 | Text messages |
-| 76 | Staff pay |
-| 77 | Faster first load, phone menu, passkeys |
+| 79 | A month beside others, bills written down, files for the accountant |
+| 80 | Reading Mindbody directly, notes on clients, joining two records of one person |
+| 81 | Emails that send themselves, Amazon SES as a second email service |
+| 82 | Flags decided on a website's own server |
+| 83 | Installer, backups, restore over live data, the first rules of the managed service |
+| 84 | News for a website's own server, new builds of static websites, the beginning of the try-out studio |
+
+The batch before it was 78, with 65 to 77.
 
 ## Started, not in the batch
 
 | Work | State | Next step |
 |---|---|---|
-| Monthly money report and accountant's files | Finished and reviewed | Open the pull request |
-| Emails that send themselves | Finished and reviewed | Next batch |
-| Amazon SES as a second email service | Written, review found faults | Fix them, above all that emails due during an outage are lost |
-| Hosting, installer and upgrades | Branch `claude/project-thread-dpbssw`. The installer is a first version and must not be used yet | Fix going back, repairing and backups, then the guide for self-hosters |
-| Client notes, joining duplicate clients, reading straight from Mindbody | Written, review found 13 faults, none fixed | Fix them, then a later batch |
-| Try-out studio, builds of static websites, news for a website's own server | The first two are done, the last is half done | Finish the news, then the site checker |
-| Flags decided on a website's own server | Built | Join with the server keys from 69, then review |
+| Managed service | Its rules are written, and nothing runs them | The Workers for it, the button, moving between hosts |
+| Try-out studio | It exists, without cards | Made-up cards, then the site checker |
 
 ## Not proven yet
 

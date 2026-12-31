@@ -45,6 +45,11 @@ impl Zone {
         self.0.to_datetime(at).time()
     }
 
+    /// An instant as this clock shows it, with its distance to UTC: `2027-01-06T09:30:00-05:00`.
+    pub fn stamp(&self, at: Timestamp) -> String {
+        at.display_with_offset(self.0.to_offset(at)).to_string()
+    }
+
     /// How far this clock is ahead of UTC at an instant, in milliseconds.
     pub fn ahead_ms(&self, at: Timestamp) -> i64 {
         i64::from(self.0.to_offset(at).seconds()).saturating_mul(1_000)

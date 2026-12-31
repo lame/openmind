@@ -66,6 +66,19 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
         self.keep_words(person)
     }
 
+    fn set_language(
+        &self,
+        person: &Id<Person>,
+        language: &Locale,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        let sql = "UPDATE people SET locale = ?, updated_at = ?, version = version + 1
+                   WHERE person_id = ?";
+        let values = [language.as_str().into(), at(now), person.as_str().into()];
+        self.0.run(sql, &values)?;
+        Ok(())
+    }
+
     fn mailbox(&self, person: &Id<Person>) -> Result<Option<Mailbox>, DbFault> {
         let found = self.0.rows(
             "SELECT value, locale FROM contact_points JOIN people USING (person_id)

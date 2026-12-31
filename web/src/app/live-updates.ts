@@ -9,6 +9,7 @@ const SPREAD = 1_000;
 
 /** These take the server a moment, and change with every booking or sale. */
 const TOO_SLOW: ReadonlySet<unknown> = new Set<ReadPath>([
+  '/api/v1/marketing/auto-emails/reach',
   '/api/v1/marketing/campaigns/audience',
   '/api/v1/marketing/codes/results',
   '/api/v1/marketing/plans/result',

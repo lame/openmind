@@ -60,6 +60,11 @@ const fresh: Import = {
   compared: [],
   currency: 'USD',
   bills_wait: false,
+  cards: { missing: 0, asked_at: null, taken: true },
+  direct: 'files_only',
+  account: null,
+  fetched_at: null,
+  asked: null,
   live: false,
   follows: ['workshops', 'private_sessions', 'classes'],
 };
@@ -123,6 +128,8 @@ const shows = (known: Partial<Import> | null, more = {}, platform = {}) =>
       '/api/v1/imports/one': { import: known && { ...fresh, ...known }, templates },
       '/api/v1/imports/start': { import_id: 'imp_1' },
       '/api/v1/imports/run': {},
+      '/api/v1/imports/connect': {},
+      '/api/v1/imports/disconnect': {},
       '/api/v1/imports/names': {},
       '/api/v1/imports/practice': unpractised,
       '/api/v1/imports/practice/explain': {},
@@ -319,7 +326,7 @@ it('says how much will be taken away before it does it', async () => {
   shows({ state: 'applied', counts: [gone] });
   expect(await screen.findByRole('row', { name: 'Bookings to come 0 3 0 0 0 0' })).toBeTruthy();
   await press('Bring the changes over');
-  expect(await screen.findByText(/^3 rows are not in the new files any more/)).toBeTruthy();
+  expect(await screen.findByText(/^3 rows are not in the old system any more/)).toBeTruthy();
 });
 
 it('can be taken back while a step does not work', async () => {
@@ -361,6 +368,92 @@ it('lets the first bills go out after the move', async () => {
   await pressLast('Let the bills go out');
   await isSent(sent, 'run', { work: 'start_billing' });
   expect(screen.queryByRole('button', { name: 'Take all of it back' })).toBeNull();
+});
+
+it('asks members without a card for one, only after the move', async () => {
+  shows({ ...applied, cards: { missing: 3, asked_at: null, taken: true } });
+  expect(await screen.findByText(/3 members have no card here/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
+  cleanup();
+  const sent = shows({
+    state: 'moved',
+    bills_wait: true,
+    cards: { missing: 1, asked_at: '2027-01-05T15:00:00Z', taken: true },
+  });
+  expect(await screen.findByText(/One member has no card here/)).toBeTruthy();
+  expect(screen.getByText(/They were asked/)).toBeTruthy();
+  await press('Ask them for a card');
+  await pressLast('Ask them for a card');
+  await isSent(sent, 'run', { work: 'ask_for_cards' });
+});
+
+it('says what is missing before a card can be kept', async () => {
+  shows({ state: 'moved', bills_wait: true, cards: { missing: 2, asked_at: null, taken: false } });
+  expect(await screen.findByText(/Connect the studio's Stripe account first/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
+});
+
+const connected: Partial<Import> = {
+  direct: 'open',
+  account: { site: '-99', needs_sign_in: false },
+};
+
+it('connects the old system', async () => {
+  const sent = shows({ direct: 'open' });
+  expect(await screen.findByText('Read Mindbody without files')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Read it' })).toBeNull();
+  await press('Connect');
+  await type("The studio's number there", '-99');
+  await type('Sign-in of someone on the staff there', 'reader@example.com');
+  await type('Their password there', 'a-long-password');
+  await type('Country code of phone numbers', '1');
+  await pressLast('Connect');
+  await isSent(sent, 'connect', {
+    import_id: 'imp_1',
+    site: '-99',
+    user: 'reader@example.com',
+    password: 'a-long-password',
+    country_code: '1',
+  });
+});
+
+it('reads it for the first time, and later only what is new', async () => {
+  let sent = shows(connected);
+  await press('Read it');
+  await isSent(sent, 'run', { import_id: 'imp_1', work: 'fetch' });
+  expect(screen.queryByRole('button', { name: 'Read everything again' })).toBeNull();
+  cleanup();
+  sent = shows({ ...connected, fetched_at: '2027-01-05T15:00:00Z' });
+  expect(await screen.findByText(/^Last read: /)).toBeTruthy();
+  await press('Read what is new');
+  await isSent(sent, 'run', { work: 'fetch' });
+  await press('Read everything again');
+  await isSent(sent, 'run', { work: 'fetch_all' });
+  await press('Disconnect');
+  await pressLast('Disconnect');
+  await isSent(sent, 'disconnect', { import_id: 'imp_1' });
+});
+
+it('shows how far a reading is', async () => {
+  shows({ ...connected, busy: 'fetching', asked: 42 });
+  expect(await screen.findByText(/The old system is being read/)).toBeTruthy();
+  expect(screen.getByText('42 questions asked.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Read it' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy();
+});
+
+it('says what a person has to do before it goes on', async () => {
+  const account = { site: '-99', needs_sign_in: true };
+  shows({ direct: 'open', account, fault: 'signed_out_there' });
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toMatch(/does not take our sign-in any more/);
+  expect(screen.queryByRole('button', { name: 'Read it' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
+  cleanup();
+  shows({ direct: 'needs_key' });
+  const enter = await screen.findByRole('link', { name: 'Enter the key' });
+  expect(enter.getAttribute('href')).toBe('/settings/variables#MINDBODY_APP_KEY');
+  expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
 });
 
 it('changes over with one line of business, and goes on with the others', async () => {

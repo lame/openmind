@@ -26,6 +26,33 @@ pub(crate) const LOOKS_BACK: i32 = 26 * 7;
 /// How far ahead terms can begin.
 const LOOKS_AHEAD: i32 = 366;
 
+/// How many people have something open in pay periods that were over by a day, and the first day of
+/// the last such period. `None`: nobody has.
+pub(crate) fn unreleased(
+    studio: &Id<Studio>,
+    until: Date,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<(usize, Date)>, Stop> {
+    let Some(every) = repos.time_cards().pay_period(studio)? else {
+        return Ok(None);
+    };
+    let days = every.around(after(until, 1));
+    let work = work::Work::load(studio, None, days, repos, ask)?;
+    let (mut people, mut last) = (0_usize, None);
+    for person in work.people() {
+        let first = work
+            .left_behind(&person, every)?
+            .into_iter()
+            .map(|days| days.0);
+        if let Some(day) = first.max() {
+            people = people.saturating_add(1);
+            last = last.max(Some(day));
+        }
+    }
+    Ok(last.map(|day| (people, day)))
+}
+
 fn sees_pay(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::PayView, Scope::Studio(studio.clone()))
 }

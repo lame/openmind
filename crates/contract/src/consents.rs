@@ -16,6 +16,25 @@ pub struct Consents {
     /// Since when emails to their address come back. Until one arrives, no news go out to it.
     #[schemars(with = "Option<String>")]
     pub comes_back_since: Option<Timestamp>,
+    /// They want no emails that ask them to come back.
+    /// `None` for anyone who reads about someone else: it is between them and their mailbox.
+    #[serde(default)]
+    pub no_we_miss_you: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetWeMissYou {
+    /// Whether the studio may write when they have not come for a while. It takes a yes to news and
+    /// offers too.
+    pub is_wanted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PauseWeMissYou {
+    /// From the link at the end of the email.
+    pub token: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

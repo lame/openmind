@@ -1,14 +1,19 @@
+import { autoEmailsPage } from './texts/auto-emails.ts';
 import { backups } from './texts/backups.ts';
 import { board } from './texts/board.ts';
 import { books } from './texts/books.ts';
+import { month } from './texts/month.ts';
 import { clients } from './texts/clients.ts';
 import { connections } from './texts/connections.ts';
 import { desk } from './texts/desk.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { flagsPage } from './texts/flags.ts';
 import { forms } from './texts/forms.ts';
+import { history } from './texts/history.ts';
 import { imports } from './texts/import.ts';
+import { joining } from './texts/joining.ts';
 import { marketing } from './texts/marketing.ts';
+import { notes } from './texts/notes.ts';
 import { options } from './texts/options.ts';
 import { products } from './texts/products.ts';
 import { proposals } from './texts/proposals.ts';
@@ -41,14 +46,19 @@ export const staff = (language: AppLanguage) => ({
   rulesPage: rules[language],
   formsPage: forms[language],
   marketingPage: marketing[language],
+  autoEmailsPage: autoEmailsPage[language],
   feedsPage: feedsPage[language],
   flagsPage: flagsPage[language],
   testsPage: testsPage[language],
   variablesPage: variables[language],
   settingsPage: settings[language],
   clientsPage: clients[language],
+  notesPage: notes[language],
+  historyPage: history[language],
+  joiningPage: joining[language],
   salesPage: sales[language],
   booksPage: books[language],
+  monthPage: month[language],
   connectionsPage: connections[language],
   productsPage: products[language],
   substitutesPage: substitutes[language],

@@ -7,6 +7,7 @@ use openmind_contract::upkeep::{
 };
 use openmind_core::access::OwnWork;
 use openmind_core::backup::{Manifest, Seal, TableSum, Tally, Unpacker};
+use openmind_core::id::Backup;
 use openmind_ports::backups::{Copier, TrialRestore};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Store};
@@ -20,10 +21,10 @@ use super::*;
 use crate::backups::{CompareBackup, ListBackups, Tools, fetch, run_due};
 
 /// Really restores, in a database of its own.
-struct Room<'a> {
-    shelf: &'a Shelf,
+pub(super) struct Room<'a> {
+    pub(super) shelf: &'a Shelf,
     /// Then something is lost on the way.
-    forgets: bool,
+    pub(super) forgets: bool,
 }
 
 #[async_trait(?Send)]
@@ -337,4 +338,59 @@ fn a_person_can_ask_for_one_now_and_look_before_a_restore() {
     };
     assert_eq!(of("tags"), Some((0, 1)));
     assert_eq!(of("people"), Some((4, 4)));
+}
+
+/// Gives a backup the shape of a later release, so this one may not open it.
+fn newer_manifest(studio: &Studio, backup_id: &Id<Backup>) {
+    let version = i64::from(studio.store.knows_steps()).saturating_add(1);
+    let sql = "UPDATE backups
+               SET manifest_json = json_set(manifest_json, '$.schema_version', ?)
+               WHERE backup_id = ?";
+    let values = [version.into(), backup_id.as_str().into()];
+    let changed: Result<u64, DbFault> = studio.store.0.transact(|tx| tx.run(sql, &values));
+    changed.unwrap();
+}
+
+#[test]
+fn a_backup_from_a_newer_release_is_not_tried_and_stays_asked() {
+    let night = Night::falls();
+    night.work();
+    let first = night.only();
+    newer_manifest(&night.office.studio, &first.backup_id);
+    night
+        .office
+        .act(
+            ANA,
+            &TryBackup {
+                backup_id: first.backup_id,
+            },
+        )
+        .unwrap();
+    assert_eq!(night.only().trial, Some(TrialState::Asked));
+    // As if there were no backup at all, and the one asked for stays as it is.
+    assert_eq!(night.work(), "2027-01-05T15:00:00Z".parse().unwrap());
+    assert_eq!(night.only().trial, Some(TrialState::Asked));
+}
+
+#[test]
+fn a_newer_asked_backup_does_not_hold_up_another_nor_spin_the_job() {
+    let mut night = Night::falls();
+    night.work();
+    night.go_to("2027-01-06T08:00:00Z");
+    night.work();
+    let list = night.list().items;
+    assert_eq!(list.len(), 2);
+    let newer = list[0].backup_id.clone();
+    let older = list[1].backup_id.clone();
+    newer_manifest(&night.office.studio, &newer);
+    for backup_id in [newer, older] {
+        night.office.act(ANA, &TryBackup { backup_id }).unwrap();
+    }
+    let items = night.list().items;
+    assert_eq!(items[0].trial, Some(TrialState::Asked));
+    assert_eq!(items[1].trial, Some(TrialState::Asked));
+    assert_eq!(night.work(), "2027-01-06T09:00:00Z".parse().unwrap());
+    let items = night.list().items;
+    assert_eq!(items[0].trial, Some(TrialState::Asked));
+    assert_eq!(items[1].trial, Some(TrialState::Equal));
 }

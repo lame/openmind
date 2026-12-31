@@ -48,6 +48,8 @@ pub trait SavedCardRepo {
     fn customer(&self, payer: &Payer) -> Result<Option<ProviderCustomer>, DbFault>;
     /// Keeps the first one for a person.
     fn keep_customer(&self, payer: &Payer, customer: &ProviderCustomer) -> Result<(), DbFault>;
+    /// As if the provider had never known the person. Fails when a payment was made with a card.
+    fn forget_customer(&self, payer: &Payer) -> Result<(), DbFault>;
     /// The merchant has another account, which knows nobody and no card of the one before.
     fn forget_all(&self, merchant: &Id<Merchant>) -> Result<(), DbFault>;
 

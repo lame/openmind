@@ -1,16 +1,27 @@
 //! The studio's own websites.
 
+use futures_util::FutureExt;
 use jiff::SignedDuration;
+use openmind_contract::services::CreateService;
+use openmind_contract::sign_in::Token;
 use openmind_contract::sites::{
-    ChangeSite, CreateSite, CreateSiteKey, EndSiteKey, RemoveSite, SiteAllows, SiteCreated,
-    SiteInfo, SiteKeyMade, Sites,
+    BuildState, ChangeSite, CreateSite, CreateSiteKey, EndSiteKey, RemoveSite, SetSiteBuild,
+    SiteAllows, SiteCreated, SiteInfo, SiteKeyMade, Sites,
 };
 use openmind_core::id::Site;
+use openmind_core::secret::Secret;
+use openmind_ports::service::FaultKind;
+use openmind_testkit::ambient::SetClock;
+use openmind_testkit::files::MemoryFiles;
+use openmind_testkit::messages::Mailbox;
+use openmind_testkit::texts::Phones;
 
+use super::cards::{no_apps, no_cards};
 use super::office::{ANA, Office, wrong};
 use super::second_factor::read;
 use super::*;
 use crate::action::CalledFrom;
+use crate::effects::{Outside, run_apps};
 use crate::sites::{ListSites, serves};
 
 /// The border of docs/design/19-site-interface.md, "What a site may call". Whoever moves it changes
@@ -226,4 +237,103 @@ fn a_website_has_five_keys_at_most_and_none_once_it_is_removed() {
     let gone = RemoveSite { site_id: website };
     assert!(office.act(ANA, &gone).is_ok());
     assert!(!is_server(&office, made.key.0.reveal(), ours, 0));
+}
+
+const HOOK: &str = "https://api.example.com/deploy-hooks/a1b2c3";
+
+/// What is due then, inside and outside.
+fn works_at(office: &mut Office, now: &str, websites: &SomeWebsites) {
+    office.now = now.parse().unwrap();
+    office.run_jobs();
+    let outside = Outside {
+        store: &office.studio.store,
+        clock: &SetClock::at(office.now),
+        secrets: &office.studio.secrets,
+        ids: &office.studio.ids,
+        messages: &Mailbox::default(),
+        files: &MemoryFiles::default(),
+        accounts: &no_cards(),
+        apps: &no_apps(),
+        texting: &Phones::default(),
+        entropy: &CountedBytes::default(),
+        websites,
+    };
+    run_apps(outside).now_or_never().unwrap().unwrap();
+}
+
+fn sets_build(office: &Office, site_id: &Id<Site>, address: Option<&str>) -> Outcome {
+    let address = address.map(|address| Token(Secret::new(address.to_owned())));
+    let site_id = site_id.clone();
+    office.act(ANA, &SetSiteBuild { site_id, address })
+}
+
+/// A studio whose website is built ahead.
+struct Built {
+    office: Office,
+    site: Id<Site>,
+    websites: SomeWebsites,
+}
+
+impl Built {
+    fn new() -> Self {
+        let office = Office::open();
+        let site = add(&office, &site(&["https://www.example.com"]));
+        assert!(sets_build(&office, &site, Some(HOOK)).is_ok());
+        Self {
+            office,
+            site,
+            websites: SomeWebsites::default(),
+        }
+    }
+
+    /// How often its build was started by then, and how the last time went.
+    fn by(&mut self, now: &str) -> (usize, Option<BuildState>) {
+        works_at(&mut self.office, now, &self.websites);
+        (self.websites.built.borrow().len(), self.state())
+    }
+
+    fn state(&self) -> Option<BuildState> {
+        let build = listed(&self.office, ANA).remove(0).build;
+        build.map(|build| build.state)
+    }
+}
+
+const STARTED: Option<BuildState> = Some(BuildState::Started);
+
+#[test]
+fn the_build_of_a_website_starts_when_its_pages_would_change() {
+    let mut built = Built::new();
+    assert_eq!(built.state(), Some(BuildState::Waiting));
+    assert_eq!(built.by("2027-01-05T14:00:10Z"), (1, STARTED));
+    assert_eq!(*built.websites.built.borrow(), [HOOK]);
+    assert_eq!(built.by("2027-01-05T14:20:00Z"), (1, STARTED));
+    let service = CreateService::example();
+    assert!(built.office.act(ANA, &service).is_ok());
+    assert_eq!(built.by("2027-01-05T14:40:00Z"), (2, STARTED));
+    // The days that it shows move on.
+    assert_eq!(built.by("2027-01-06T14:00:00Z"), (3, STARTED));
+}
+
+#[test]
+fn an_address_that_another_root_key_sealed_is_not_tried_for_ever() {
+    let mut built = Built::new();
+    let spoil = "UPDATE site_rebuilds SET hook_sealed = 'x'";
+    built.office.studio.script(spoil);
+    let failed = Some(BuildState::Failed);
+    assert_eq!(built.by("2027-01-05T14:00:10Z"), (0, failed));
+}
+
+#[test]
+fn a_build_that_failed_is_seen_and_one_that_was_ended_starts_no_more() {
+    let mut built = Built::new();
+    built.websites.faults.borrow_mut().push(FaultKind::NotFound);
+    let failed = Some(BuildState::Failed);
+    assert_eq!(built.by("2027-01-05T14:00:10Z"), (1, failed));
+    assert!(sets_build(&built.office, &built.site, Some(HOOK)).is_ok());
+    assert_eq!(built.by("2027-01-05T14:01:00Z"), (2, STARTED));
+    assert!(sets_build(&built.office, &built.site, None).is_ok());
+    assert_eq!(built.by("2027-01-07T14:00:00Z"), (2, None));
+
+    let odd = sets_build(&built.office, &built.site, Some("https://10.0.0.1/hook"));
+    assert_eq!(wrong(odd)[0].0, "address");
 }

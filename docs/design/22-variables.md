@@ -36,7 +36,13 @@ The list is closed: `Variable` in `core::variable`. A value that nothing reads w
 | `GOOGLE_APP_SECRET` | yes | The same |
 | `MAILCHIMP_APP_ID` | no | The app registered with Mailchimp. A pasted key works without it |
 | `MAILCHIMP_APP_SECRET` | yes | The same |
+| `MINDBODY_APP_KEY` | yes | Given by Mindbody to a developer, to read a studio that moves here ([section 8](08-import.md)) |
 | `RESEND_NEWS_KEY` | yes | Shows that news of what became of an email is from Resend |
+| `SES_KEY_ID`, `SES_SECRET_KEY` | yes | Open the account at Amazon that sends news and offers |
+| `SES_REGION` | no | Where that account sends from, such as `us-east-1` |
+| `SES_NEWS_KEY` | yes | Shows that news of what became of an email is from Amazon. The studio makes it up: 32 letters or more |
+
+With `MARKETING_FROM` and the first three of Amazon, news and offers go through Amazon SES, also when `RESEND_KEY` is set. Without one of those three they go through Resend, with `MARKETING_FROM` and `RESEND_KEY`. What is given at Cloudflare has to look right too. Otherwise it does not count, and the log says which one.
 
 **Not here, on purpose:**
 

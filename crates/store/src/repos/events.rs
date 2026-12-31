@@ -59,6 +59,7 @@ impl<S: Sql> EventRepo for SqlRepos<'_, S> {
                    WHERE request_id = subject_id)
                  WHEN 'pass' THEN (SELECT person_id FROM entitlements
                    WHERE entitlement_id = subject_id)
+                 WHEN 'person' THEN iif(kind = 'RecordsJoined', event_json ->> '$.other', NULL)
                END AS owner
              FROM events WHERE seq > ? ORDER BY seq",
             &[seq.into()],

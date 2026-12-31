@@ -37,7 +37,7 @@ mod set_up;
 pub(crate) use outside::identify;
 pub use passkey::ListPasskeys;
 pub use providers::{ListSignInProviders, offered};
-pub use set_up::EXAMPLE_SET_UP_CODE;
+pub use set_up::{EXAMPLE_SET_UP_CODE, SHORTEST_SET_UP_CODE};
 
 /// After that, news of a changed password is old.
 const NOTICE_HELPS: SignedDuration = SignedDuration::from_hours(48);

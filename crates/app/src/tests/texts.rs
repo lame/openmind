@@ -20,7 +20,7 @@ use openmind_testkit::messages::Mailbox;
 use openmind_testkit::texts::{Phones, text_fault};
 
 use super::booking::{Desk, EVE, FLO, GUS};
-use super::cards::{Nobody, no_apps, no_cards};
+use super::cards::{Nobody, no_apps, no_cards, no_old_systems};
 use super::office::{ANA, BO, wrong};
 use super::schedule::{cancel, change};
 use super::second_factor::read;
@@ -95,6 +95,7 @@ impl Studio {
             accounts: &no_cards(),
             apps: &no_apps(),
             texting: &self.phones,
+            old_systems: &no_old_systems(),
         };
         let said = before(
             services,
@@ -465,6 +466,26 @@ fn what_is_cancelled_or_moved_comes_by_text_and_a_night_is_kept_quiet() {
     let sent = studio.soon();
     assert_eq!(sent.len(), 1);
     assert!(sent[0].contains("Cancelled by the studio"), "{sent:?}");
+}
+
+/// Two records of one person became one in the night.
+#[test]
+fn a_text_that_waits_goes_to_the_record_that_stayed() {
+    let mut studio = Studio::with_eve();
+    let (class, _) = studio.booked(EVE, DAY);
+    studio.until(at("2027-01-07T04:00:00Z"));
+    studio.moves_to_seven(&class);
+    assert_eq!(studio.soon(), [""; 0]);
+    let (keep, other, now) = (id(GUS), id(EVE), studio.now());
+    let store = &studio.desk.classes.office.studio.store;
+    store
+        .change(&mut |repos| {
+            repos.joining().join(&keep, &other, now)?;
+            Ok(Ending::Keep)
+        })
+        .unwrap();
+    let sent = studio.until(at("2027-01-07T13:00:00Z"));
+    assert_eq!(sent.len(), 1, "{sent:?}");
 }
 
 #[test]

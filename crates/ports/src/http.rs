@@ -201,7 +201,10 @@ impl fmt::Debug for Answer {
 pub enum NoAnswer {
     TimedOut,
     ConnectionLost,
-    TooLarge,
+    /// The rest of it was not read.
+    TooLarge {
+        status: u16,
+    },
 }
 
 #[async_trait(?Send)]

@@ -2,7 +2,7 @@
 //! as on rusqlite.
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Page, Row, Sql, SqlValue, Table, check_values,
+    ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table, check_values,
 };
 use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
 
@@ -176,6 +176,10 @@ impl Sql for Statements {
             _ => None,
         }
         .ok_or(DbFault::Corrupt { column: "n" })
+    }
+
+    fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {
+        self.start(&what.sql(), &[]).map(drop)
     }
 
     fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E> {

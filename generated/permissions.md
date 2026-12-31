@@ -51,6 +51,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `end_site_session` | Change | `Public` | only a person | StudioSites |
 | `get_site_here` | Reads | `Public` | only a person | StudioSites |
 | `get_site_facts` | Reads | `Public` | ReadPublic | StudioSites |
+| `get_snapshot` | Reads | `Public` | ReadPublic | StudioSites |
 | `get_site_sign_in_asked` | Reads | `Public` | only a person | OwnPages |
 | `allow_site_sign_in` | Access | `SignedIn` | only a person | OwnPages |
 | `end_my_site_session` | Access | `SignedIn` | only a person | OwnPages |
@@ -59,6 +60,13 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `remove_site` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `create_site_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `end_site_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `set_site_build` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `list_webhooks` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
+| `list_events` | Reads | `Can(CompanyEdit, Company)` | ReadPeople | OwnPages |
+| `add_webhook` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `replace_webhook_secret` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `resume_webhook` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `remove_webhook` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_team` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `list_roles` | Reads | `Can(RolesEdit, Company)` | only a person | OwnPages |
 | `create_role` | Access | `Strong(Can(RolesEdit, Company))` | only a person | OwnPages |
@@ -112,6 +120,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_card_accounts` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `list_connections` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `money_statement` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
+| `month_report` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
+| `list_journal` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
+| `list_expenses` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
+| `add_expense` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
+| `remove_expense` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `close_month` | Money | `Can(MoneyEdit, Company)` | only a person | OwnPages |
 | `list_payouts` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `get_cash_drawer` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
@@ -132,6 +145,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `archive_tag` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `tag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `get_client_history` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
+| `list_notes` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
+| `list_doubles` | Reads | `CanSomewhere(PeopleEdit)` | ReadPeople | OwnPages |
+| `compare_records` | Reads | `CanSomewhere(PeopleEdit)` | ReadPeople | OwnPages |
+| `join_records` | Access | `Fresh(CanSomewhere(PeopleEdit))` | EditPeople | OwnPages |
+| `keep_apart` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `write_note` | Draft | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
+| `change_note` | Draft | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
+| `remove_note` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
 | `untag_person` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `marketing_calendar` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `list_networks` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
@@ -167,14 +189,25 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_my_consents` | Reads | `SignedIn` | only a person | OwnPages |
 | `set_my_consents` | Change | `SignedIn` | only a person | OwnPages |
 | `stop_marketing` | Change | `Public` | only a person | OwnPages |
+| `pause_we_miss_you` | Change | `Public` | only a person | OwnPages |
+| `look_at_letter` | Reads | `Public` | only a person | OwnPages |
+| `answer_letter` | Change | `Public` | only a person | OwnPages |
+| `take_letter_offer` | Change | `Public` | only a person | OwnPages |
+| `set_letter_language` | Change | `Public` | only a person | OwnPages |
+| `list_answers` | Reads | `CanSomewhere(PeopleView)` | only a person | OwnPages |
+| `set_we_miss_you` | Change | `SignedIn` | only a person | OwnPages |
 | `get_person_consents` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `set_person_consents` | Change | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |
+| `list_auto_emails` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
+| `count_auto_email` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `list_campaigns` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `count_audience` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `create_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `change_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `schedule_campaign` | ReachesPeople | `CanSomewhere(MarketingApprove)` | SendMessages | OwnPages |
 | `cancel_campaign` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `change_auto_email` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `turn_auto_email` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `list_media` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
@@ -220,6 +253,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_segment_keys` | Reads | `CanSomewhere(MarketingEdit)` | ReadPeople | OwnPages |
 | `remove_flag_segment` | ReachesPeople | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
 | `evaluate_flags` | Reads | `Public` | ReadPublic | StudioSites |
+| `get_flag_rules` | Reads | `Public` | only a person | StudioSites |
 | `list_flag_plans` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `plan_flag_change` | Change | `CanSomewhere(MarketingEdit)` | EditSite | OwnPages |
 | `approve_flag_plan` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
@@ -463,6 +497,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `explain_difference` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `list_past_visits` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `start_import` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `connect_old_system` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `disconnect_old_system` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `start_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `set_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `decide_import_names` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |

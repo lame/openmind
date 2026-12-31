@@ -1,8 +1,10 @@
 //! A studio is brought over from made-up files, over the real SQL.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use futures_util::FutureExt as _;
+use openmind_adapters::old_systems::AllOldSystems;
 use openmind_contract::gift_cards::UseGiftCardForClient;
 use openmind_contract::imports::{
     CutOver, DecideImportNames, DecidedName, GetImport, ImportFileInfo, ImportFileStarted,
@@ -21,8 +23,11 @@ use openmind_core::import::{
 use openmind_ports::backups::Copier as _;
 use openmind_ports::files::Files;
 use openmind_ports::repos::Store;
+use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
+use openmind_testkit::mindbody::FakeMindbody;
 
+use super::cards::world;
 use super::office::{ANA, BO, Office, wrong};
 use super::schedule::pairs;
 use super::second_factor::read;
@@ -67,14 +72,20 @@ const ALL: &[(ImportPart, &str)] = &[
 ];
 
 mod across;
+mod direct;
 mod edges;
+mod joined;
 mod lines;
 mod practice;
+mod saved_cards;
 
 pub(super) struct Moving {
     pub office: Office,
     files: MemoryFiles,
     import: Id<Import>,
+    /// The studio as it is in the old system.
+    old: Rc<FakeMindbody>,
+    systems: AllOldSystems,
 }
 
 impl Moving {
@@ -83,13 +94,21 @@ impl Moving {
     }
 
     pub fn begin_from(source: ImportSource) -> Self {
-        let office = Office::open();
+        Self::begin_in(Office::open(), source)
+    }
+
+    fn begin_in(office: Office, source: ImportSource) -> Self {
         let start = StartImport {
             source,
             ..StartImport::example()
         };
         let started: ImportStarted = read(office.act(ANA, &start));
+        let clock = Rc::new(SetClock::at(office.now));
+        let old = Rc::new(FakeMindbody::new(Rc::clone(&clock)));
+        let http = Rc::<FakeMindbody>::clone(&old);
         Self {
+            systems: AllOldSystems::new(&world(http, &clock)),
+            old,
             office,
             files: MemoryFiles::default(),
             import: started.import_id,
@@ -167,7 +186,10 @@ impl Moving {
         };
         for _ in 0..500 {
             let kept = self.kept();
-            let next = job::run_due(kept, &ask).now_or_never().unwrap().unwrap();
+            let next = job::run_due(kept, &self.systems, &ask)
+                .now_or_never()
+                .unwrap()
+                .unwrap();
             if next > ask.now {
                 return;
             }

@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { openFlagRules } from '../../web/src/elements/flags-server-v1.ts';
 import { serve } from './server.ts';
 import { codeInMail, openStudio, textAt } from './studio.ts';
 
@@ -307,6 +308,46 @@ it("counts the visitors behind a website's own server, each for themselves", asy
   // What anyone may see needs no key.
   const here = await call(WEBSITE, '/api/v1/public/sites/here', undefined, key);
   expect(here.status).toBe(200);
+});
+
+it("gives the rules of the flags to a website's own server alone", async () => {
+  const wanted = { site_id: siteId, name: 'Decides flags', days: 30 };
+  const made = await owner.post('/api/v1/sites/keys/create', wanted);
+  const key = { 'Openmind-Site-Key': textAt(made, 'key') };
+  const rules = '/api/v1/flags/rules?environment=test';
+  // It asks for itself, so it names no visitor.
+  const answer: unknown = await (await call(WEBSITE, rules, undefined, key)).json();
+  expect(textAt(answer, 'draw_key')).toMatch(/^[\w-]{86}$/);
+  expect(answer).toMatchObject({
+    flags: { help: { setting: { is_on: true }, tests: [{ rule: null }] } },
+  });
+  expect((await call(WEBSITE, rules)).status).toBe(403);
+  expect((await call(WEBSITE, rules, undefined, { cookie })).status).toBe(403);
+  // The script decides the same as the instance, for each visitor.
+  const asking = { instance: ourOrigin, site: WEBSITE, key: key['Openmind-Site-Key'] };
+  const all = openFlagRules({ ...asking, environment: 'test' });
+  const network = '192.0.2.7';
+  for (let number = 0; number < 12; number += 1) {
+    const visitor = `s-${String(number)}`;
+    const given = all.for({ flags: ['help'], visitor, network, wait: 5_000 });
+    await given.ready;
+    const asks = `/api/v1/flags/evaluate?visitor=${visitor}&environment=test&flags=help`;
+    const variation = textAt(
+      await (await call(ELSEWHERE, asks)).json(),
+      'flags',
+      'help',
+      'variation',
+    );
+    expect(given.variation('help')).toBe(variation);
+    given.close();
+  }
+  // What it counts is counted for its visitor.
+  const shown = { environment: 'test', shown: { help: { on: 1 } } };
+  const count = async (more: Record<string, string>) =>
+    (await call(WEBSITE, '/api/v1/flags/shown', shown, { ...key, ...more })).status;
+  expect([await count({}), await count({ 'Openmind-Visitor': '192.0.2.7' })]).toEqual([400, 200]);
+  await owner.post('/api/v1/sites/keys/end', { site_key_id: textAt(made, 'site_key_id') });
+  expect((await call(WEBSITE, rules, undefined, key)).status).toBe(403);
 });
 
 it('believes nobody without a good key who the visitor is, and lets no page send one', async () => {
