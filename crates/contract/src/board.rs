@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::board::{Priority, ProjectState, Review, TaskState};
+use openmind_core::board::{PostponeTo, Priority, ProjectState, Review, TaskState};
 use openmind_core::id::{Id, Person, Project, Studio, Task, TaskKind, TaskLane};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -101,6 +101,12 @@ pub struct TaskInfo {
     /// When it was finished or given up.
     #[schemars(with = "Option<String>")]
     pub closed_at: Option<Timestamp>,
+    /// Since when it waits for a look, while it does.
+    #[schemars(with = "Option<String>")]
+    pub review_since: Option<Timestamp>,
+    /// The Monday of the week that it did not fit into, until someone plans it anew.
+    #[schemars(with = "Option<String>")]
+    pub carried_from: Option<Date>,
     /// To send with the next change.
     pub version: u32,
 }
@@ -126,6 +132,7 @@ pub struct TaskPlan {
     pub priority: Priority,
     /// Where it is needed, only someone who may look over the work of others can finish the task.
     pub review: Review,
+    /// A task in the backlog has no days.
     #[serde(default)]
     #[schemars(with = "Option<String>")]
     pub starts_on: Option<Date>,
@@ -240,6 +247,40 @@ pub struct MoveTask {
     /// The task that comes right after it. Nothing means the end of the column.
     #[serde(default)]
     pub before: Option<Id<Task>>,
+    /// Missing keeps the days it has. In the backlog it loses them.
+    #[serde(default)]
+    pub days: Option<TaskDays>,
+    /// Missing keeps the one it has. The backlog is sorted by it.
+    #[serde(default)]
+    pub priority: Option<Priority>,
+    /// Said about the task with the move. Needed when one that waits for a look goes back.
+    #[serde(default)]
+    #[schemars(length(max = 2000))]
+    pub comment: String,
+    pub version: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TaskDays {
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub starts_on: Option<Date>,
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub due_on: Option<Date>,
+}
+
+/// For a task that does not fit its week.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PostponeTask {
+    pub task_id: Id<Task>,
+    pub to: PostponeTo,
+    /// Why. It is kept as a comment.
+    #[serde(default)]
+    #[schemars(length(max = 2000))]
+    pub reason: String,
     pub version: u32,
 }
 
@@ -303,4 +344,72 @@ pub struct KindPlan {
     /// What one usually takes.
     #[schemars(range(min = 1, max = 12000))]
     pub minutes: u16,
+}
+
+/// Whether the tasks of someone fit their next weeks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetWeekPlan {
+    pub studio_id: Id<Studio>,
+    /// Missing for the caller's own.
+    #[serde(default)]
+    pub person_id: Option<Id<Person>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WeekPlan {
+    pub person_id: Id<Person>,
+    /// This one and those after it.
+    pub weeks: Vec<PlannedWeek>,
+    /// What could go to another day, so that each week fits. Nothing where nobody said how much the
+    /// person works. Nothing moves until someone moves it.
+    pub suggestions: Vec<SuggestedDay>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PlannedWeek {
+    #[schemars(with = "String")]
+    pub monday: Date,
+    /// What the person works in a week, with classes. Missing where nobody said it.
+    pub limit_minutes: Option<u32>,
+    pub class_minutes: u32,
+    /// What is on the time card already.
+    pub written_minutes: u32,
+    /// What is left of the tasks that are due. In this week, also of those that are late.
+    pub task_minutes: u32,
+    /// How many of those tasks say nothing of the time they take.
+    pub without_time: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SuggestedDay {
+    pub task_id: Id<Task>,
+    pub title: String,
+    #[schemars(with = "String")]
+    pub due_on: Date,
+    /// Missing where no week has room, so that it can wait in the backlog.
+    #[schemars(with = "Option<String>")]
+    pub to: Option<Date>,
+}
+
+/// Which emails about the board the caller gets.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetMyBoardEmails {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BoardEmailChoice {
+    /// What of their tasks is due, on Mondays and on the day itself, and their hours.
+    pub own: bool,
+    /// How the week of everyone looks, and at once when something does not fit. Missing for who leads
+    /// no studio.
+    pub team: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetMyBoardEmails {
+    pub own: bool,
+    /// It does nothing for who leads no studio.
+    pub team: bool,
 }

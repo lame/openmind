@@ -58,3 +58,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #000;
+}

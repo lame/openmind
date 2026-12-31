@@ -84,6 +84,12 @@ pub enum Purpose {
     IncomingTexts,
     /// Signs what we tell a server of the studio's.
     Webhook,
+    /// Shows that a link to a webinar or a meeting is ours.
+    LiveLink,
+    /// Seals the address of someone whom the host of a meeting invites.
+    LiveInvite,
+    /// What the server of a website brings to get the next token of a visitor.
+    OpenIdRefresh,
     /// Tells a root key apart from another, without giving anything of it away.
     RootKeyName,
     /// Marks a request that another instance passed on.
@@ -107,6 +113,8 @@ impl Purpose {
             Self::AuthenticatorSecret => "authenticator secret",
             Self::Request => "request",
             Self::Preview => "preview",
+            Self::LiveLink => "live link",
+            Self::LiveInvite => "live invite",
             Self::ServiceSecret => "service secret",
             Self::Variable => "variable",
             Self::OutsideNonce => "outside nonce",
@@ -134,6 +142,7 @@ impl Purpose {
             Self::SiteBuild => "site build",
             Self::IncomingTexts => "incoming texts",
             Self::Webhook => "webhook",
+            Self::OpenIdRefresh => "openid refresh",
             Self::RootKeyName => "name of the root key",
             Self::PassedOn => "passed on",
             Self::MoveClaim => "move claim",

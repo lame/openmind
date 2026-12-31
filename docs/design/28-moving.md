@@ -2,7 +2,16 @@
 
 A company can leave the managed service for its own Cloudflare account, or come to it from there, with all it has. Both directions are the same move, and the code for it is written once. Section 9 says why this must be easy. This section says how, and what happens to the keys.
 
-> **Status:** a design. A reader who did not write it checked it against the code before anything was built, and found eleven faults, and seven more in the first mends. All are mended here. The mends of the second round were not read by anyone else yet.
+> **Status:** being built. A reader who did not write it checked the design against the code before anything was built, and found eleven faults, and seven more in the first mends. All are mended here. The mends of the second round were not read by anyone else yet.
+>
+> | Part | State |
+> |---|---|
+> | Rules, keys and tables | built |
+> | The old side: ticket, standing still, giving over, forwarding | built |
+> | The new side: copying, comparing, starting | open |
+> | The installer's `move-in` | open |
+> | The managed service's `move_in` | open |
+> | Pages in the app, and the guide | open |
 
 ## In short
 

@@ -171,6 +171,20 @@ impl PassFacts {
         })
     }
 
+    /// Whether it still gives something on this day, whatever it is for.
+    pub fn is_good_on(&self, day: Date) -> bool {
+        let is_away = |days: Days| days.from <= day && day < days.until;
+        let has_begun = match self.window {
+            Window::Fixed { from, .. } => from <= day,
+            Window::FromFirstUse { .. } => true,
+        };
+        self.state == PassState::Active
+            && self.left != UsesLeft::Count(0)
+            && !self.away.is_some_and(is_away)
+            && has_begun
+            && self.window.until().is_none_or(|until| day <= until)
+    }
+
     fn is_for(&self, session: &SessionToCover) -> bool {
         match &self.course {
             Some(run) => session.course.as_ref() == Some(run),

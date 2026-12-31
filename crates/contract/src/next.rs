@@ -44,7 +44,9 @@ impl ProblemCode {
             | Self::BookingClosed
             | Self::BookedElsewhere
             | Self::AlreadyJoined
-            | Self::AlreadyThere => Next::AskAgain,
+            | Self::AlreadyThere
+            | Self::TooManyAddresses
+            | Self::AddressTaken => Next::AskAgain,
             Self::NoUsablePass | Self::AskFirst | Self::CourseOnly => Next::OtherWay,
             Self::TooManyRequests
             | Self::Unavailable
@@ -67,6 +69,7 @@ impl ProblemCode {
             Self::OriginNotListed
             | Self::SiteKeyOver
             | Self::TurnedOffHere
+            | Self::NotInTryOut
             | Self::NeedsIdempotencyKey
             | Self::KeyUsedBefore
             | Self::TooLarge
@@ -74,6 +77,7 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
+            | Self::SignInBlocked
             | Self::NeedsPerson
             | Self::WrongPassword
             | Self::ShownOnce
@@ -100,6 +104,8 @@ impl ProblemCode {
             | Self::ReaderAtWork
             | Self::RightsNotGiven
             | Self::AppNotRegistered
+            | Self::NotSetUpHere
+            | Self::NoRoomForVideo
             | Self::CannotJoin
             | Self::TwoCurrencies => Next::GiveUp,
         }

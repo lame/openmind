@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { developers } from './developers.ts';
+import { liveKit } from './live-kit.ts';
 import { oneLanguage } from './one-language.ts';
 
 /** Websites keep the address of these, so they have no mark of their content in their names. */
@@ -12,7 +13,7 @@ const LASTING: Readonly<Record<string, string>> = {
 };
 
 export default defineConfig({
-  plugins: [oneLanguage(), react(), developers()],
+  plugins: [oneLanguage(), react(), developers(), liveKit()],
   build: {
     target: 'es2022',
     sourcemap: true,
@@ -20,6 +21,7 @@ export default defineConfig({
       input: {
         app: fileURLToPath(new URL('index.html', import.meta.url)),
         box: fileURLToPath(new URL('pay-box.html', import.meta.url)),
+        live: fileURLToPath(new URL('live.html', import.meta.url)),
         elements: fileURLToPath(new URL('src/elements/v1.ts', import.meta.url)),
         flags: fileURLToPath(new URL('src/elements/flags-v1.ts', import.meta.url)),
         sdk: fileURLToPath(new URL('../packages/sdk/src/index.ts', import.meta.url)),

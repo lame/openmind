@@ -17,7 +17,9 @@ use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
 use openmind_ports::repos::{Repos, Store};
+use openmind_ports::rooms::RoomHosts;
 use openmind_ports::texts::Texting;
+use openmind_ports::videos::VideoHosts;
 
 use crate::action::{Ask, Command, Query, Said, Stop};
 use crate::actions::{Failed, Input};
@@ -28,11 +30,13 @@ use crate::checkout::in_box::{self, ShowBox};
 use crate::checkout::{glimpse, glimpse_of};
 use crate::imports::direct;
 use crate::linked;
+use crate::online;
 use crate::run::{failed, read};
 use crate::sales::own;
 use crate::saved_cards::{cards_at, form_for};
 use crate::sign_in::identify;
 use crate::texts;
+use crate::videos;
 
 #[derive(Clone, Copy)]
 pub struct Services<'a> {
@@ -42,6 +46,8 @@ pub struct Services<'a> {
     pub apps: &'a dyn OutsideApps,
     pub old_systems: &'a dyn OldSystems,
     pub texting: &'a dyn Texting,
+    pub videos: &'a dyn VideoHosts,
+    pub rooms: &'a dyn RoomHosts,
 }
 
 impl std::fmt::Debug for Services<'_> {
@@ -119,7 +125,23 @@ async fn said_of_apps(
         let access = direct::try_out(services.old_systems, store, &wanted, ask).await?;
         Ok(Some(access))
     } else {
-        said_of_cards(services.accounts, store, ask, (path, input)).await
+        said_online(services, store, ask, (path, input)).await
+    }
+}
+
+/// Of a service that keeps videos or live rooms.
+async fn said_online(
+    services: Services<'_>,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    asked: (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if let Some(said) = videos::asking::said(services.videos, store, ask, asked).await? {
+        return Ok(Some(said));
+    }
+    match online::entry::said(services.rooms, store, ask, asked).await? {
+        Some(said) => Ok(Some(said)),
+        None => said_of_cards(services.accounts, store, ask, asked).await,
     }
 }
 

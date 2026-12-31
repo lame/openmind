@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use openmind_cloud::cloudflare::Entry;
-use openmind_cloud::door::passes;
+use openmind_cloud::door::{passes, speaks_json};
 use openmind_cloud::run::Door;
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_platform::ambient::IDS;
@@ -36,7 +36,7 @@ async fn fetch(request: Request, env: Env, _ctx: Context) -> Result<Response> {
     let path = request.path();
     if !passes(entry.door, method.as_ref(), &path) {
         log(&host, "the door did not let it pass");
-        return if path.starts_with("/api/") {
+        return if speaks_json(&path) {
             problem(blocked_code(entry.door))
         } else {
             blocked_page(entry.door)

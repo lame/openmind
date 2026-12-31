@@ -100,6 +100,8 @@ fn gzip(bytes: &[u8]) -> Vec<u8> {
 
 fn files() -> Vec<(&'static str, &'static [u8])> {
     vec![
+        ("web/_headers", b"/live\n  Referrer-Policy: no-referrer\n"),
+        ("web/_redirects", b"/old /new 302\n"),
         ("web/index.html", WEB),
         ("worker/engine.wasm", WASM),
         ("worker/index.js", WORKER),

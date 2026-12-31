@@ -24,6 +24,9 @@ pub enum Obstacle {
     SameCourse,
     /// Each waits for an answer to the same request.
     SameRequest,
+    /// Staff keep one of them out, and the one that stays works here. Joined, a colleague would be
+    /// kept out by it, or an owner, and by someone who may not do that.
+    KeptOut,
 }
 
 /// What two records have in common, so they may be of one person.

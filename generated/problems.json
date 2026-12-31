@@ -79,6 +79,12 @@
       "status": 403
     },
     {
+      "code": "sign_in_blocked",
+      "means": "The studio keeps this person out. Only the studio can let them in again.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
       "code": "needs_person",
       "means": "An agent asked for something only a person may do.",
       "next": "give_up",
@@ -105,6 +111,12 @@
     {
       "code": "turned_off_here",
       "means": "The studio does not let visitors do this on that website. For its builder.",
+      "next": "tell_builder",
+      "status": 403
+    },
+    {
+      "code": "not_in_try_out",
+      "means": "A try-out studio has its own made-up service for this, and no other.",
       "next": "tell_builder",
       "status": 403
     },
@@ -141,6 +153,18 @@
     {
       "code": "already_there",
       "means": "It has to be removed first.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "too_many_addresses",
+      "means": "Nobody needs more email addresses than they have now. One can go first.",
+      "next": "ask_again",
+      "status": 409
+    },
+    {
+      "code": "address_taken",
+      "means": "It signs in someone else here. That may be a second record of the same person, and the studio\ncan join the two.",
       "next": "ask_again",
       "status": 409
     },
@@ -411,6 +435,18 @@
     {
       "code": "app_not_registered",
       "means": "No app is registered with that provider for this instance.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "not_set_up_here",
+      "means": "The account at Cloudflare that this needs is not set up here.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "no_room_for_video",
+      "means": "The video is longer than what still fits. `minutes` says how many do.",
       "next": "give_up",
       "status": 409
     },

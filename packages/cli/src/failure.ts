@@ -3,7 +3,7 @@ import type { Fields } from './json.ts';
 /** How the program ends. They never change, because scripts count on them. */
 export const EXIT = {
   done: 0,
-  /** Openmind refused it. */
+  /** Openmind refused it, or a check found something. */
   refused: 1,
   /** The command was written in a wrong way. */
   usage: 2,

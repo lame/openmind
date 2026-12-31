@@ -2,7 +2,7 @@ import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { csvOf } from '../../domain/csv.ts';
 import { dateText, later } from '../../domain/days.ts';
-import { hoursTyped } from '../../domain/hours.ts';
+import { hoursAsNumber, lengthText } from '../../domain/hours.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -11,7 +11,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Button, Note, Row, Stack } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
-import { sumOf, useHours } from './facts.ts';
+import { sumOf } from './facts.ts';
 import type { Around } from './place.ts';
 
 type Period = Schemas['PayPeriod'];
@@ -21,7 +21,12 @@ type Line = Schemas['PayLine'];
 export function PayHours({ studioId, day, leads, go }: Around) {
   const texts = useMessages().timePage;
   return (
-    <Shown reading={useRead('/api/v1/time-cards', { studio_id: studioId, day: null })}>
+    <Shown
+      reading={useRead('/api/v1/time-cards', {
+        studio_id: studioId,
+        day: null,
+      })}
+    >
       {({ today, monday, pay_period: period }) => (
         <>
           {period == null ? (
@@ -47,7 +52,12 @@ function OnePeriod({ studioId, day, go }: Pick<Around, 'studioId' | 'go'> & { da
   const texts = useMessages().timePage;
   const language = useLanguage();
   return (
-    <Shown reading={useRead('/api/v1/time-cards/pay-hours', { studio_id: studioId, day })}>
+    <Shown
+      reading={useRead('/api/v1/time-cards/pay-hours', {
+        studio_id: studioId,
+        day,
+      })}
+    >
       {(hours) => (
         <>
           <h2>{texts.span(dateText(hours.from, language), dateText(hours.until, language))}</h2>
@@ -88,7 +98,8 @@ const fileOf = (lines: readonly Line[], texts: Messages['timePage']): string =>
       day,
       task ?? '',
       note,
-      hoursTyped(minutes),
+      hoursAsNumber(minutes),
+      String(minutes),
       texts.states[state],
     ]),
   ]);
@@ -96,7 +107,6 @@ const fileOf = (lines: readonly Line[], texts: Messages['timePage']): string =>
 function People({ hours: { from, until, lines } }: { hours: Schemas['PayHours'] }) {
   const texts = useMessages().timePage;
   const { saveText } = usePlatform();
-  const hours = useHours();
   const people = [...new Map(lines.map((line) => [line.person_id, line.person]))];
   const isMissing = lines.some(({ state }) => state !== 'approved');
   return (
@@ -108,7 +118,11 @@ function People({ hours: { from, until, lines } }: { hours: Schemas['PayHours'] 
           const own = lines.filter(({ person_id }) => person_id === id);
           return {
             id,
-            cells: [name, hours(minutesOfState(own, true)), hours(minutesOfState(own, false))],
+            cells: [
+              name,
+              lengthText(minutesOfState(own, true)),
+              lengthText(minutesOfState(own, false)),
+            ],
           };
         })}
       />
@@ -138,7 +152,10 @@ function SetPeriod({ studioId, period }: { studioId: string; period: Period }) {
           needs={() => ['first_monday']}
           read={(typed) => ({
             studio_id: studioId,
-            period: { first_monday: typed.text('first_monday'), weeks: typed.number('weeks') },
+            period: {
+              first_monday: typed.text('first_monday'),
+              weeks: typed.number('weeks'),
+            },
           })}
           onDone={close}
           more={cancel}

@@ -23,6 +23,11 @@
       "/pay/box",
       "/oauth/token",
       "/oauth/revoke",
+      "/oidc/token",
+      "/oidc/revoke",
+      "/oidc/userinfo",
+      "/oidc/keys",
+      "/oidc/.well-known/*",
       "/.well-known/*"
     ]
   },

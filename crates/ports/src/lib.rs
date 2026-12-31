@@ -4,6 +4,7 @@
 pub mod ambient;
 pub mod backups;
 pub mod database;
+pub mod decide;
 pub mod effects;
 pub mod files;
 pub mod http;
@@ -14,6 +15,8 @@ pub mod outside_sign_in;
 pub mod payments;
 pub mod programs;
 pub mod repos;
+pub mod rooms;
 pub mod service;
 pub mod texts;
+pub mod videos;
 pub mod websites;

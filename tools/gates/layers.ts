@@ -17,8 +17,21 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   app: ['core', 'contract', 'ports'],
   sites: ['core'],
   platform: ['core', 'contract', 'ports'],
-  testkit: ['core', 'contract', 'ports'],
-  api: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
+  policy: ['core', 'ports'],
+  'made-up': ['core', 'ports'],
+  testkit: ['core', 'contract', 'ports', 'made-up'],
+  api: [
+    'core',
+    'contract',
+    'ports',
+    'store',
+    'adapters',
+    'import',
+    'app',
+    'sites',
+    'platform',
+    'made-up',
+  ],
   cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
   front: ['core', 'contract', 'cloud', 'platform', 'ports'],
   control: ['core', 'contract', 'ports', 'store', 'platform', 'cloud'],
@@ -30,16 +43,20 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * Every crate's tests may use the fakes. The tests of commands also run on the real SQL, and ask
- * the made-up services through the real adapters.
+ * Every crate's tests may use the fakes. The tests of commands also run on the real SQL and the
+ * real rules, and ask the made-up services through the real adapters.
  */
-const TESTS_USE: Readonly<Record<string, readonly string[]>> = { app: ['store', 'adapters'] };
+const TESTS_USE: Readonly<Record<string, readonly string[]>> = {
+  app: ['store', 'adapters', 'policy'],
+};
 
 /** Outside crates that tie code to one place, and who may name them. */
 const ONLY_IN: Readonly<Record<string, readonly string[]>> = {
   worker: ['api', 'front', 'control', 'cloud', 'platform', 'worker-tests'],
   'worker-macros': ['api', 'front', 'control', 'cloud', 'platform'],
   rusqlite: ['testkit'],
+  'cedar-policy': ['policy'],
+  'cedar-policy-core': ['policy'],
 };
 
 const short = (name: string) => name.slice(OURS.length);

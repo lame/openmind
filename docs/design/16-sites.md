@@ -92,6 +92,27 @@ Someone with a second factor goes to the instance's page and comes back with a o
 
 **A site's server** may carry the session itself, in its own `HttpOnly` cookie. That is the safest way, because then the page's scripts never hold a token. It has a key of its own (`site_keys`), which opens nothing by itself: it names the site, and lets limits count the visitor and not the one server.
 
+**A site's server that speaks OpenID Connect** needs no code of ours at all: the instance is the provider, as Google is for many websites. This is for a site with its own accounts, a members' area, or a program that has a field for "sign in with". The site sends the browser to `/oidc/authorize`, the person signs in there in any way they have, and the site's server fetches who it is.
+
+| The standard's name | Here |
+|---|---|
+| Issuer | The instance's address with `/oidc`. `/oidc/.well-known/openid-configuration` has all the rest |
+| `client_id` | The site's id |
+| `client_secret` | A key of its server (`site_keys`), as Basic or in the form. A site without a server cannot use this way, and has the SDK |
+| `redirect_uri` | Letter for letter one of the pages to send people back to (`returns`), and at a listed address |
+| `scope` | `openid`, and as wanted `email`, `profile`, `offline_access` |
+| Access token | A site session, as above: it opens the same list of actions, sent with the key and the site's address. So the site can also book for the person |
+| Refresh token | Renews for up to 30 days without use. Each works once, and again for a minute if the answer was lost. An old one that comes back ends the session |
+| ID token | Says who signed in, when and how recently, for this site alone. Marked with HMAC-SHA-256 (`HS256`), with the key as the secret |
+| `/oidc/userinfo`, `/oidc/revoke`, `/oidc/sign-out` | Who it is now · ends the session · asks whether to sign out here too, then sends back |
+
+- **Whoever is signed in here already is asked by a button,** since any page can send someone to that address. Whoever signs in on that page is not asked twice, because the page says above it what the site will see.
+- **`prompt=none` is always answered with "ask them".** Otherwise a site could learn who someone is without their noticing.
+- **PKCE or a nonce is needed,** so that nobody can slip someone else's code into a visitor's browser. Without a nonce, use PKCE.
+- **Only `HS256`.** The other methods that libraries know are RSA and elliptic curves, which a quantum computer breaks ([section 10](10-security-privacy.md)). Programs that take nothing else do not work with this. ML-DSA has a name in the standard since RFC 9964, and can stand beside it once libraries know it.
+- **`sub` is the person's id.** When staff join two records of one person, the one that stays has another `sub` for whoever came in with the other. So a site should also look at the proven email.
+- **Signing out.** The site's server calls `/oidc/revoke` first, and then sends the browser to `/oidc/sign-out`.
+
 ### The payment box
 
 A frame from the instance, `/pay/box`. It has the amount, what is bought, when it renews, whether the card is kept, and the button to pay. In it is Stripe's own form, in Stripe's own frame.
@@ -148,7 +169,7 @@ What an agent does for each, by search results of 2026-12-26. **[check]** each o
 - **`/llms.txt`** on each instance leads to a guide for this version, `/developers/sites.md`: the steps of each purchase, what may be on the site, each problem code and what to tell the visitor, and what the builders allow. The description of the API is in `/openapi.json`.
 - **Examples to copy, not to load.** The guide has whole small examples for plain HTML, React, Hugo, Astro and Wix. The site owns its copy and changes it at will. We run them all as tests.
 - **A try-out studio** with made-up clients, cards and mail, on the agent's own computer or in the net. An agent goes through sign-in, buying and cancelling there by itself.
-- **`npx openmind check-site <address>`** opens a page in a browser and says what is wrong: origin not listed, blocked by the page's policy, a price or time that differs from the API, times without the studio's zone, a button that no keyboard reaches, a card field that is not ours. An agent runs it until nothing is left.
+- **`npx openmind check-site <address>`** opens a page in a browser and says what is wrong: origin not listed, blocked by the page's policy, a price or time that differs from the API, a class by another clock than the studio's, a key in the page, a button that no keyboard reaches, a card field that is not ours. An agent runs it until nothing is left.
 - By MCP: "Connect my website" as a prompt, and reading the site's settings. Listing an origin needs a person.
 
 ## Data for a build
@@ -210,7 +231,7 @@ The site stays as it is, static or dynamic, and Openmind replaces Mindbody behin
 | Prices and class cards kept by hand | From the snapshot at build time |
 | Next class times and places left | One call from the browser |
 | Sign-in and an account page | Site session, and the instance's account page |
-| Videos and live classes | Links to the instance's pages at first (M10) |
+| Videos and webinars | Links to the instance's pages `/videos` and `/webinars` |
 | Instagram grid from a feed service | The feed's data, drawn by the site |
 | A/B test of a page | `@openmind/edge` and the hub |
 | Enquiry forms | The site's own form, sent to `inquiries` |

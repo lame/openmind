@@ -9,10 +9,11 @@ An app gets a place on the page only when connecting it does something at once. 
 | App | What pressing "Connect" gives | Order |
 |---|---|---|
 | Google Calendar | The classes everyone may see, in a calendar of their own, kept right by itself | 1 |
+| Google Calendar of one person | Times for their tasks, around what they have. On the page of the board, not on this one ([section 20](20-board-and-time.md)) | There |
 | Mailchimp | The people who agreed to news, in one audience; who leaves there has left here too | 2 |
 | Google Drive | A folder with the money report of each month that is over | 3 |
 | QuickBooks Online | Each closed month as one journal entry, for the accountant | 4 |
-| Zoom | A meeting for each online class, for studios that stay with Zoom | 5, when live classes are built (M10) |
+| Zoom | A meeting for each online class, for studios that stay with Zoom | 5, when classes of the schedule can take place online (M10). A webinar can lead to a Zoom address today, typed in by hand |
 | Google Maps, "Book now" | People book a class from the studio's place on Maps | After the website interface (M6), if Google takes us: see below |
 | Wellhub | Members of Wellhub book and check in, and each visit is reported | After Google Maps, if Wellhub takes us: see below |
 | Stripe | Cards. It has a form of its own under Payments, and the page leads there | There already |
@@ -28,6 +29,7 @@ Why these: each stands in for work that a studio otherwise does twice, by hand. 
 4. Its first work starts in the same minute. Nothing else has to be chosen; what can be chosen has a default.
 
 - **Who.** `connections.edit` for the whole company, with a second factor in the last 10 minutes for the start. The end needs the same sign-in and the secret that this browser kept, so nobody can be made to connect somebody else's account, and a slow visit to Google is not punished.
+- **An app of one person** (`is_personal`) is connected, seen and disconnected by that person alone, with the right to work on tasks and without a second factor: it is their account, and it opens nothing of the studio's. It goes to a provider in a visit of its own, never with an app of the company. When they may work on tasks in no studio any more, it is disconnected by itself.
 - **PKCE** where the provider knows it, `state` always. The code is sent once.
 - **Fewer rights than asked for.** Google lets people untick single rights. Only apps whose rights were all given are connected. If none was, nothing is, and the page says what to tick.
 - **An agent never does this.** It can see what is connected and whether it works.
@@ -97,7 +99,7 @@ Every app looks the same from outside. What differs stays behind that front, in 
 What the parts do:
 
 - `core::linked`: the apps, their versions and providers, addresses and rights, and which rights are enough.
-- `ports::linked`: `AppSignIn` (change a code, renew, take back), one for each provider, and one port for each need: `Calendar`, `Audience`, `Folder`, later `Ledger`. `OutsideApps` is the one way to all of them.
+- `ports::linked`: `AppSignIn` (change a code, renew, take back), one for each provider, and one port for each need: `Calendar`, `OwnTimes`, `Audience`, `Folder`, later `Ledger`. `OutsideApps` is the one way to all of them.
 - The job `CompareApps` asks each app every five minutes whether it is behind (`standing`), which only reads our own database. For one that is, the effect `CatchUpApp` takes a turn in the lane of its connection, so one connection never does two things at once.
 - **Keys** are renewed a little before they end, in that lane, and saved before they are used. A provider that gives a new refresh key each time is therefore never asked with an old one.
 
@@ -165,4 +167,13 @@ First comes the plain link, with a guide on the page. Asking Google and Wellhub 
 - An event's id is made from the connection and the session. Sending it twice gives the same event.
 - Making the calendar can't be repeated safely, and this right does not let us list calendars. If that one answer is lost, an empty second calendar can stay behind. The person can delete it.
 - What is over stays, as history.
-- Still to come: an instructor's own calendar, and reading when they are busy.
+### Own calendar
+
+- One calendar in the account of each person, made by us. The rights open only calendars that this app made, and say when the main calendar is busy, never with what (`calendar.freebusy`). What a time is called there is the title of the task.
+- **It is looked at again every 15 minutes,** because what the person has there changes without us. In between, only a change here (tasks, classes, hours) brings a turn. This is the only app that asks its provider when nothing changed here.
+- Each time is a row (`task_blocks`): ours, theirs once they moved it, gone once they deleted it, or leaving while we take it out, so that a lost answer does not look like a wish of theirs. A row is known for 60 days after it is over.
+- An id of an event is made from the connection, the task and the time, 40 letters long. One in this form that has no row is ours and lost, such as after a restore, and goes. Any other is the person's own, and work goes around it. An id that is known is never given again, because that would undo a move.
+- After a restore, the first look forgets the coming times that are missing there and plans them anew. What a person moved after the copy was made is planned anew too.
+- An answer that names no calendar, or only a part of the events, counts as a fault. Otherwise all would seem free, or all would seem deleted.
+- A time that Google does not take counts as deleted, so it is not sent again and again.
+- After disconnecting, the calendar stays with what is in it. The person can delete it there.

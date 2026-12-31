@@ -1,6 +1,6 @@
-//! The key of a website's own server. It opens the rules of the flags and nothing else. It says that
-//! the server is the studio's, so that our limits count the visitors behind it, and not all of them as
-//! one.
+//! The key of a website's own server. It opens the rules of the flags. It says that the server is the
+//! studio's, so that our limits count the visitors behind it, and not all of them as one. And it is
+//! the secret with which a website signs people in by `OpenID` Connect: it turns a code into tokens.
 
 use jiff::Timestamp;
 

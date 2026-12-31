@@ -49,7 +49,7 @@ impl Command for StartEmailSignIn {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CodeSent, Stop> {
         let (email, language) = read_address(self, repos)?;
         let subject = address_hash(&email, ask);
-        limit_codes(&subject, repos, ask)?;
+        limit_codes((ChallengeKind::EmailCode, &subject), repos, ask)?;
 
         let id = ask.new_id()?;
         let plain = Secret::new(email.as_str().to_owned());
@@ -110,13 +110,16 @@ pub fn address_hash(email: &Email, ask: &Ask<'_>) -> String {
 }
 
 /// Nobody can fill a stranger's mailbox, or guess at one address for long.
-fn limit_codes(subject: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(super) fn limit_codes(
+    (kind, subject): (ChallengeKind, &str),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let window = ask.now.saturating_sub(CODES_WITHIN);
     let since = window.unwrap_or(Timestamp::MIN);
     repos.sign_in().forget_challenges(since)?;
     // A code ends a fixed time after it was sent, so its end tells when that was.
     let ending_after = after(since, CODE_LASTS);
-    let kind = ChallengeKind::EmailCode;
     if repos
         .sign_in()
         .count_challenges(kind, subject, ending_after)?

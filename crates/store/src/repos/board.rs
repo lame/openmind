@@ -24,7 +24,10 @@ macro_rules! tasks {
                (SELECT coalesce(sum(m.minutes), 0) FROM time_lines AS m
                 WHERE m.task_id = t.task_id AND m.removed_at IS NULL) AS spent,
                (SELECT count(*) FROM task_log AS l
-                WHERE l.task_id = t.task_id AND l.what = 'comment') AS comments
+                WHERE l.task_id = t.task_id AND l.what = 'comment') AS comments,
+               CASE WHEN t.state = 'in_review' THEN
+                 (SELECT max(l.at) FROM task_log AS l WHERE l.task_id = t.task_id
+                    AND l.what IN ('state','made') AND l.is_now = 'in_review') END AS review_since
              FROM tasks AS t LEFT JOIN task_kinds AS k USING (task_kind_id)
                LEFT JOIN people AS who ON who.person_id = t.assigned_to ",
             $rest
@@ -76,6 +79,8 @@ fn task(row: &dyn Row) -> Result<TaskInfo, DbFault> {
         spent_minutes: number(row, "spent")?,
         comments: number(row, "comments")?,
         closed_at: maybe_time(row, "closed_at")?,
+        review_since: maybe_time(row, "review_since")?,
+        carried_from: maybe_parsed(row, "carried_from")?,
         version: number(row, "version")?,
     })
 }
@@ -330,10 +335,12 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
         let mut given = planned(plan)?.to_vec();
         given.extend([id.as_str().into(), i64::from(version).into()]);
         let changed = self.0.run(
-            "UPDATE tasks SET title = ?, notes = ?, task_lane_id = ?, task_kind_id = ?,
-               project_id = ?, assigned_to = ?, priority = ?, review = ?, starts_on = ?,
-               due_on = ?, minutes = ?, version = version + 1
-             WHERE task_id = ? AND version = ?",
+            "UPDATE tasks SET title = ?1, notes = ?2, task_lane_id = ?3, task_kind_id = ?4,
+               project_id = ?5, assigned_to = ?6, priority = ?7, review = ?8, starts_on = ?9,
+               due_on = ?10, minutes = ?11, version = version + 1,
+               carried_from = CASE
+                 WHEN due_on IS ?10 AND starts_on IS ?9 AND priority = ?7 THEN carried_from END
+             WHERE task_id = ?12 AND version = ?13",
             &given,
         )?;
         Ok(saved(changed))
@@ -341,12 +348,17 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
 
     fn move_task(&self, to: &TaskMove<'_>) -> Result<Saved, DbFault> {
         let changed = self.0.run(
-            "UPDATE tasks SET state = ?, task_lane_id = ?, closed_at = ?, version = version + 1
+            "UPDATE tasks SET state = ?, task_lane_id = ?, closed_at = ?, priority = ?,
+               starts_on = ?, due_on = ?, carried_from = ?, version = version + 1
              WHERE task_id = ? AND version = ?",
             &[
                 word(&to.state)?,
                 id(to.lane),
                 maybe_at(to.closed_at),
+                word(&to.priority)?,
+                day(to.days.starts_on),
+                day(to.days.due_on),
+                day(to.carried_from),
                 to.task.as_str().into(),
                 i64::from(to.version).into(),
             ],

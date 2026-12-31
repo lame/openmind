@@ -8,8 +8,9 @@ import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { CopyButton } from '../../parts/copy-button.tsx';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
-import { Button, Code, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import { Button, Code, Facts, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { Build, BuildNote } from './website-build.tsx';
 import { WebsiteNews } from './website-news.tsx';
 
@@ -235,6 +236,7 @@ function OneSite({ site }: { site: Site }) {
             {(_close, cancel) => (
               <>
                 <Keys site={site} />
+                {allows.sign_in && <ForOpenId siteId={site_id} />}
                 {cancel}
               </>
             )}
@@ -265,6 +267,23 @@ function OneSite({ site }: { site: Site }) {
       <Note>{factsOf(site, texts).join(' · ')}</Note>
       <BuildNote build={site.build} />
     </Item>
+  );
+}
+
+/** What a program asks for that signs visitors in by the standard. */
+function ForOpenId({ siteId }: { siteId: string }) {
+  const texts = useMessages().websitesPage;
+  const { origin } = usePlatform();
+  return (
+    <Section title={texts.openId}>
+      <Note>{texts.openIdHow}</Note>
+      <Facts
+        facts={[
+          [texts.issuer, `${origin}/oidc`],
+          [texts.clientId, siteId],
+        ]}
+      />
+    </Section>
   );
 }
 

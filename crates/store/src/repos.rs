@@ -2,6 +2,7 @@
 
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
+use openmind_ports::repos::accounts::AccountRepo;
 use openmind_ports::repos::agents::AgentRepo;
 use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::arrivals::ArrivalRepo;
@@ -9,6 +10,7 @@ use openmind_ports::repos::auto_emails::AutoEmailRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::balance::BalanceRepo;
 use openmind_ports::repos::board::BoardRepo;
+use openmind_ports::repos::board_emails::BoardEmailRepo;
 use openmind_ports::repos::bookings::BookingRepo;
 use openmind_ports::repos::books::BookRepo;
 use openmind_ports::repos::campaigns::CampaignRepo;
@@ -41,7 +43,7 @@ use openmind_ports::repos::jobs::JobRepo;
 use openmind_ports::repos::joining::JoiningRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::linked::{
-    AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo,
+    AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo, OwnCalendarRepo,
 };
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
@@ -49,6 +51,8 @@ use openmind_ports::repos::memberships::MembershipRepo;
 use openmind_ports::repos::moves::MoveRepo;
 use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::notes::NoteRepo;
+use openmind_ports::repos::online::LiveRepo;
+use openmind_ports::repos::openid::OpenIdRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
@@ -77,9 +81,11 @@ use openmind_ports::repos::texts::TextRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::try_out::TryOutRepo;
 use openmind_ports::repos::variables::VariableRepo;
+use openmind_ports::repos::videos::VideoRepo;
 use openmind_ports::repos::webhooks::WebhookRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
+mod accounts;
 mod agents;
 mod appointments;
 mod arrivals;
@@ -88,6 +94,7 @@ mod auto_emails;
 mod backups;
 mod balance;
 mod board;
+mod board_emails;
 mod bookings;
 mod books;
 mod campaigns;
@@ -132,8 +139,11 @@ mod memberships;
 pub(crate) mod moves;
 mod news;
 mod notes;
+mod online;
+mod openid;
 mod orders;
 mod outside;
+mod own_calendars;
 mod passes;
 mod passes_left;
 mod pay;
@@ -163,6 +173,7 @@ mod texts;
 mod time_cards;
 mod try_out;
 mod variables;
+mod videos;
 mod webhooks;
 mod words;
 
@@ -238,6 +249,13 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn texts(&self) -> &dyn TextRepo {
         self
     }
+    fn live(&self) -> &dyn LiveRepo {
+        self
+    }
+
+    fn videos(&self) -> &dyn VideoRepo {
+        self
+    }
 
     fn substitutes(&self) -> &dyn SubstituteRepo {
         self
@@ -250,6 +268,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     }
 
     fn pay(&self) -> &dyn PayRepo {
+        self
+    }
+
+    fn board_emails(&self) -> &dyn BoardEmailRepo {
         self
     }
 
@@ -335,6 +357,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     }
 
     fn linked(&self) -> &dyn LinkedRepo {
+        self
+    }
+
+    fn own_calendars(&self) -> &dyn OwnCalendarRepo {
         self
     }
     fn effects(&self) -> &dyn EffectRepo {
@@ -446,6 +472,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn site_sessions(&self) -> &dyn SiteSessionRepo {
+        self
+    }
+    fn openid(&self) -> &dyn OpenIdRepo {
+        self
+    }
+    fn accounts(&self) -> &dyn AccountRepo {
         self
     }
     fn directory(&self) -> &dyn DirectoryRepo {

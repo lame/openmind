@@ -4,10 +4,11 @@
 mod cases;
 mod document;
 mod permissions;
+mod policy;
 mod problems;
 mod tools;
 
-use openmind_app::actions::visit;
+use openmind_app::actions::{visit, with_files};
 use serde_json::{Value, json};
 
 fn pretty(value: &Value) -> Result<String, serde_json::Error> {
@@ -27,12 +28,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     visit(&mut tools);
     let mut permissions = permissions::Table::default();
     visit(&mut permissions);
+    let mut groups = policy::Groups::default();
+    visit(&mut groups);
+    for (facts, need) in with_files() {
+        groups.add(&facts, false, &need);
+    }
     let files = json!({
         "generated/openapi.json": pretty(&document.finish())?,
         "generated/mcp-tools.json": lines(&tools.finish())?,
         "generated/problems.json": pretty(&problems::list()?)?,
         "generated/flag-cases.json": cases::cases()?,
         "generated/permissions.md": permissions.finish(),
+        "crates/policy/rules/generated/actions.txt": groups.actions()?,
+        "crates/policy/rules/generated/permissions.cedar": groups.rules(),
+        "crates/policy/rules/generated/holds.cedarschema": policy::Groups::types(),
     });
     println!("{files}");
     Ok(())

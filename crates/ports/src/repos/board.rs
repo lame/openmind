@@ -1,10 +1,11 @@
 //! Tasks, projects, and the lanes and kinds they are sorted by.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::board::{
-    KindInfo, LaneInfo, ProjectInfo, ProjectPlan, TaskInfo, TaskLogKind, TaskPlan,
+    KindInfo, LaneInfo, ProjectInfo, ProjectPlan, TaskDays, TaskInfo, TaskLogKind, TaskPlan,
 };
-use openmind_core::board::TaskState;
+use openmind_core::board::{Priority, TaskState};
 use openmind_core::id::{Id, Person, Project, Studio, Task, TaskLane};
 
 use super::Saved;
@@ -30,12 +31,15 @@ pub struct ProjectRow {
     pub info: ProjectInfo,
 }
 
-/// Where a task goes, and since when it is closed, if it is.
+/// Where a task goes, and what else a move changes. All of it is written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskMove<'a> {
     pub task: &'a Id<Task>,
     pub state: TaskState,
     pub lane: Option<&'a Id<TaskLane>>,
+    pub priority: Priority,
+    pub days: TaskDays,
+    pub carried_from: Option<Date>,
     pub closed_at: Option<Timestamp>,
     pub version: u32,
 }

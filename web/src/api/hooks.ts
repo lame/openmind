@@ -14,7 +14,8 @@ import type {
 } from './client.ts';
 import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
-import { type FileToSend, sendFile } from './send-file.ts';
+import { type FileToSend, pauseFor, sendFile } from './send-file.ts';
+import { sendVideo, type VideoToSend, type VideoWay } from './send-video.ts';
 import { sendTable } from './send-table.ts';
 
 export interface Reading<T> {
@@ -182,6 +183,12 @@ function useSending<What>(
 /** Sends a picture or video. */
 export const useSendFile = (shrink: (picture: Blob) => Promise<Blob | null>) =>
   useSending((api, what: FileToSend, onProgress) => sendFile(api, what, { onProgress, shrink }));
+
+/** Sends a video of the studio to the service that keeps it. */
+export const useSendVideo = (way: Omit<VideoWay, 'onProgress' | 'pause'>) =>
+  useSending((api, what: VideoToSend, onProgress) =>
+    sendVideo(api, what, { ...way, onProgress, pause: pauseFor }),
+  );
 
 /** Sends a file of the system that a studio leaves. */
 export const useSendTable = (importId: string) =>

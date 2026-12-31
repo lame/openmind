@@ -67,11 +67,11 @@ impl Command for AddContact {
         name: "add_contact",
         path: "/api/v1/people/contacts/add",
         title: "Add an email or a phone number",
-        description: "Adds a way to reach someone. An email signs them in only once they have proven it is theirs.",
+        description: "Adds a way to reach someone. An email can become a way into the account, so an agent can only propose one.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditPeople),
     };
-    const RISK: Risk = Risk::Change;
+    const RISK: Risk = Risk::ReachesPeople;
 
     fn example() -> Self {
         Self {
@@ -84,6 +84,15 @@ impl Command for AddContact {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    /// An email can become a way into the account, so an agent never adds one alone. A phone
+    /// number signs nobody in.
+    fn risk(&self) -> Risk {
+        match self.address {
+            ContactAddress::Email { .. } => Self::RISK,
+            ContactAddress::Phone { .. } => Risk::Change,
+        }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ContactAdded, Stop> {

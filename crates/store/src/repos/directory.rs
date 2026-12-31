@@ -69,6 +69,7 @@ fn contact(row: &dyn Row) -> Result<ContactRow, DbFault> {
         reach,
         is_main: row.int("is_primary")? == 1,
         signs_in: row.int("sign_in")? == 1,
+        is_proven: row.int("is_proven")? == 1,
     })
 }
 
@@ -277,7 +278,8 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
 
     fn contacts(&self, person: &Id<Person>) -> Result<Vec<ContactRow>, DbFault> {
         self.0.rows(
-            "SELECT contact_point_id, kind, value, is_primary, sign_in FROM contact_points
+            "SELECT contact_point_id, kind, value, is_primary, sign_in,
+               verified_at IS NOT NULL AS is_proven FROM contact_points
              WHERE person_id = ? ORDER BY kind, is_primary DESC, contact_point_id",
             &[person.as_str().into()],
             contact,

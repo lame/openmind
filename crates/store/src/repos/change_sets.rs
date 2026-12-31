@@ -170,6 +170,20 @@ pub const NAMED: &[(&str, &str)] = &[
         "SELECT name || ' ' || rate_millionths / 10000.0 || '%' AS name FROM tax_rates WHERE tax_rate_id = ?",
     ),
     (
+        "liv",
+        "SELECT json_extract(said.value, '$.title') AS name
+         FROM live_events, json_each(live_events.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE live_event_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
+        "vid",
+        "SELECT json_extract(said.value, '$.title') AS name
+         FROM videos, json_each(videos.copy_json) AS said
+         LEFT JOIN company ON company.default_locale = said.key
+         WHERE video_id = ? ORDER BY company.default_locale IS NULL LIMIT 1",
+    ),
+    (
         "prd",
         "SELECT json_extract(said.value, '$.name') AS name
          FROM products, json_each(products.copy_json) AS said

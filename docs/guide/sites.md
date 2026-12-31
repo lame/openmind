@@ -31,6 +31,22 @@ The visitor chooses, signs in, pays and is booked on the studio's website. You d
 - **Don't keep people's data.** Ask for it when a page needs it.
 - **Usable by all:** labels on fields, buttons that a keyboard reaches, errors that a screen reader hears.
 
+## A website that signs people in by OpenID Connect
+
+Only for a website with a server, such as one with a members' area of its own or a program with a field for "sign in with". The visitor signs in on `https://book.example.com` and comes back. All others use the SDK.
+
+- **Issuer:** `https://book.example.com/oidc`. A library finds the rest at `/oidc/.well-known/openid-configuration`.
+- **Client id and secret:** the id of the website, and a key for its server. The owner finds both at `https://book.example.com/settings/websites`. The secret stays on the server.
+- **Redirect address:** the owner adds it there under "Pages to send people back to". It has to be the same letter for letter, and has no `#`. So does the page for after signing out.
+- **Settings of the library:** authorization code flow, PKCE with `S256`, a `nonce`, and ID tokens with `HS256`. Many libraries expect `RS256` until they are told. One that takes nothing else can't be used.
+- **Scopes:** `openid`, and as needed `email`, `profile` and `offline_access` for a refresh token. Each refresh token works once, so keep the new one.
+- **Know people by `sub`,** and by the proven email when the studio has joined two records of one person.
+- **To book for them,** send the access token to the API from your server, with `Origin`, `Openmind-Site-Key` and `Openmind-Visitor`. It opens what the SDK can do.
+- **To sign out,** end your own session, call `/oidc/revoke`, then send the browser to `/oidc/sign-out` with `client_id` and `post_logout_redirect_uri`.
+- **Count who opens the redirect address,** by their network. Each visit there makes your server ask for tokens, and our limit is for your website as a whole.
+- **Look at `email_verified`** before you find an account by an email.
+- `prompt=none` never signs anyone in. It answers `login_required` or `interaction_required`.
+
 ## What is done on our own pages
 
 **Never call these, link to them.** A website can't even read our answer, so it would look like no connection: saved cards, forms to sign, a password and a second factor. They are at `https://book.example.com/account`.

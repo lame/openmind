@@ -19,11 +19,14 @@ export const problems = both<Texts>(
     needs_fresh_sign_in: 'Please sign in again first.',
     needs_strong_sign_in: 'This needs a second step at sign-in. You can add one in your account.',
     not_allowed: 'This is not open to you.',
+    sign_in_blocked: 'You can no longer sign in here. Please talk to the studio.',
     needs_person: 'Only a person can do this.',
     on_our_pages_only: 'This is done on our own pages: {url}',
     origin_not_listed: 'The studio has not added this website yet.',
     site_key_over: 'The key of this website no longer works. Tell the studio.',
     turned_off_here: 'The studio has turned this off for this website.',
+    not_in_try_out:
+      'This is a try-out. Its cards are made up, and no real account can be used here.',
     not_found: 'It is not there any more.',
     changed_meanwhile: 'Someone else changed this meanwhile. Look at it again, then repeat it.',
     wrong_code: 'That is not the right code.',
@@ -33,6 +36,9 @@ export const problems = both<Texts>(
     shown_once: 'This was done, and its answer was shown only once.',
     use_email_code: 'Please sign in with a code by email this time.',
     already_there: 'There is one already.',
+    too_many_addresses: 'You have as many addresses as fit here. Remove one first.',
+    address_taken:
+      'This address belongs to another record here. If that is you too, ask the studio to join the two.',
     unknown_program:
       'This program does not say who it is, or wants to send you somewhere it did not name.',
     two_currencies: 'These studios have different currencies, so there is no sum. Choose one.',
@@ -88,6 +94,9 @@ export const problems = both<Texts>(
     rights_not_given:
       'Nothing was connected, because the box for this app was not ticked there. Start again and leave all boxes ticked.',
     app_not_registered: 'Nobody has registered an app with that provider for this studio yet.',
+    not_set_up_here: 'The account at Cloudflare that this needs is not set up here yet.',
+    no_room_for_video:
+      'This video is longer than what still fits. There is room for {minutes} minutes. Remove some, or buy more room at Cloudflare.',
     studio_read_only: "The studio's pages can only be read for now.",
     studio_closed: 'This studio is closed for now.',
     moving: 'This studio is moving right now. Please try again in a few minutes.',
@@ -104,11 +113,14 @@ export const problems = both<Texts>(
     needs_strong_sign_in:
       'Para esto hace falta un segundo paso al entrar. Puedes agregarlo en tu cuenta.',
     not_allowed: 'No tienes acceso a esto.',
+    sign_in_blocked: 'Ya no puedes entrar aquí. Habla con el estudio.',
     needs_person: 'Solo una persona puede hacer esto.',
     on_our_pages_only: 'Esto se hace en nuestras propias páginas: {url}',
     origin_not_listed: 'El estudio todavía no ha agregado este sitio web.',
     site_key_over: 'La clave de este sitio web ya no sirve. Avísale al estudio.',
     turned_off_here: 'El estudio ha desactivado esto para este sitio web.',
+    not_in_try_out:
+      'Esto es una prueba. Sus tarjetas son inventadas, y aquí no se puede usar ninguna cuenta real.',
     not_found: 'Ya no está ahí.',
     changed_meanwhile: 'Otra persona lo cambió mientras tanto. Míralo de nuevo y repítelo.',
     wrong_code: 'Ese no es el código correcto.',
@@ -118,6 +130,9 @@ export const problems = both<Texts>(
     shown_once: 'Ya se hizo, y la respuesta se mostró una sola vez.',
     use_email_code: 'Esta vez entra con un código por correo.',
     already_there: 'Ya hay uno.',
+    too_many_addresses: 'Ya tienes todos los correos que caben aquí. Quita uno primero.',
+    address_taken:
+      'Este correo es de otra ficha de aquí. Si también eres tú, pide al estudio que una las dos.',
     unknown_program: 'Este programa no dice quién es, o quiere enviarte a un lugar que no nombró.',
     two_currencies: 'Estos estudios tienen monedas distintas, así que no hay una suma. Elige uno.',
     last_owner: 'Alguien tiene que seguir siendo la persona dueña.',
@@ -173,6 +188,9 @@ export const problems = both<Texts>(
     rights_not_given:
       'No se conectó nada, porque allí no se marcó la casilla de esta app. Empieza de nuevo y deja todas las casillas marcadas.',
     app_not_registered: 'Todavía nadie registró una app con ese proveedor para este estudio.',
+    not_set_up_here: 'La cuenta de Cloudflare que hace falta todavía no está configurada aquí.',
+    no_room_for_video:
+      'Este video dura más de lo que todavía cabe. Hay espacio para {minutes} minutos. Quita algunos, o compra más espacio en Cloudflare.',
     studio_read_only: 'Las páginas del estudio solo se pueden leer por ahora.',
     studio_closed: 'Este estudio está cerrado por ahora.',
     moving: 'Este estudio se está mudando en este momento. Inténtalo de nuevo en unos minutos.',

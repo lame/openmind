@@ -17,7 +17,9 @@ serve the iPhone and Android apps too.
 | `crates/ports` | What is needed from the outside, as traits |
 | `crates/platform` | The ports Cloudflare itself fulfils: database, clock, HTTP |
 | `crates/adapters` | One client for every outside call; later one module for each provider |
+| `crates/policy` | The rules of who may do what, and the engine that reads them. Only tests ask it so far |
 | `crates/store` | The database: migrations and SQL |
+| `crates/made-up` | A made-up Stripe, for the tests and for a try-out studio |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
 | `crates/cloud` | The managed service: its rules, its database and its use of Cloudflare. Not yet run against a real account |
@@ -36,6 +38,7 @@ serve the iPhone and Android apps too.
 | `tools/open-backup` | Opens a downloaded backup with the root key alone |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
+| `docs/plan.md` | **What is done, what is open, and what comes next.** Start here to go on with the work. Decisions are in `docs/decisions.md` |
 | `docs/ci-and-releases.md` | How a change is checked, reviewed, merged and released |
 | `docs/design` | The design and build plan. Start with its README |
 

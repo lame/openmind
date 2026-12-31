@@ -28,18 +28,18 @@ fn leads(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::TeamEdit, Scope::Studio(studio.clone()))
 }
 
-fn sees_all(studio: &Id<Studio>) -> Need {
+pub(crate) fn sees_all(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::TeamView, Scope::Studio(studio.clone()))
 }
 
 /// Who may ask for a card at all. Whose it is counts too, which [`check_card`] looks at.
-fn some_card(studio: &Id<Studio>, more: Need) -> Need {
+pub(crate) fn some_card(studio: &Id<Studio>, more: Need) -> Need {
     Need::AnyOf(vec![works_in(studio), more])
 }
 
 /// Everyone who works here has their own card. That of someone else needs `more`. Whoever has left has
 /// no card of their own any more.
-fn check_card(
+pub(crate) fn check_card(
     studio: &Id<Studio>,
     person: &Id<Person>,
     more: &Need,
@@ -117,6 +117,24 @@ fn taught(person: &Id<Person>, classes: &[SessionRow]) -> u32 {
     own.map(class_minutes).fold(0, u32::saturating_add)
 }
 
+/// What a person wrote down in a week, and how long their classes in it take.
+pub(crate) fn week_facts(
+    studio: &Id<Studio>,
+    person: &Id<Person>,
+    week: Week,
+    repos: &dyn Repos,
+) -> Result<(u32, u32), DbFault> {
+    let key = WeekKey {
+        studio: studio.clone(),
+        person: person.clone(),
+        monday: week.monday(),
+    };
+    let lines = repos.time_cards().lines(&key)?;
+    let written = lines.iter().map(|line| u32::from(line.plan.minutes));
+    let given = classes(studio, week, repos)?;
+    Ok((written.fold(0, u32::saturating_add), taught(person, &given)))
+}
+
 /// The week that begins on a day someone named, which must be a Monday.
 fn key(studio: &Id<Studio>, person: &Id<Person>, monday: Date) -> Result<WeekKey, Stop> {
     let week = Week::from(monday).ok_or(ProblemCode::NotFound)?;
@@ -127,7 +145,7 @@ fn key(studio: &Id<Studio>, person: &Id<Person>, monday: Date) -> Result<WeekKey
     })
 }
 
-fn works_there(
+pub(crate) fn works_there(
     studio: &Id<Studio>,
     person: &Id<Person>,
     repos: &dyn Repos,

@@ -62,6 +62,8 @@ export interface Api {
     about: Readonly<Record<string, string>>,
     bytes: Blob,
   ): Promise<Outcome<BytePaths[Path]>>;
+  /** To the service that keeps the videos, with nothing that says who asks. `null` if it did not answer. */
+  outside(address: string, request: RequestInit): Promise<Response | null>;
 }
 
 /** Calls the instance this page came from. */
@@ -92,6 +94,17 @@ export function connect(send: typeof fetch): Api {
         body: JSON.stringify(input),
       }),
     send: (path, about, bytes) => call(withInput(path, about), { method: 'POST', body: bytes }),
+    outside: async (address, request) => {
+      try {
+        return await send(address, {
+          ...request,
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+        });
+      } catch {
+        return null;
+      }
+    },
   };
 }
 

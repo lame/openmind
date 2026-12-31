@@ -1,19 +1,15 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
-import { useAct, useRead } from '../../api/hooks.ts';
-import { momentText } from '../../domain/days.ts';
-import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { useRead } from '../../api/hooks.ts';
+import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
-import { Failed, TextField } from '../../parts/form.tsx';
+import { ConnectApp, ConnectionTrouble, DisconnectApp } from '../../parts/connection.tsx';
+import { TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { usePlatform } from '../../platform/platform.ts';
-import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Section } from '../../ui/page.tsx';
 
 type AppInfo = Schemas['AppInfo'];
-
-/** The name under which this tab keeps what finishes a visit to a provider. */
-export const KEPT = 'connect-app';
 
 /** The same for every app. What differs is what the server says of it, and its words. */
 export function ConnectionSettings() {
@@ -49,7 +45,13 @@ function OneApp({ info, returnAddress }: { info: AppInfo; returnAddress: string 
         <>
           <WaysIn info={info} />
           {!info.registered && <HowTo info={info} returnAddress={returnAddress} />}
-          {connection != null && <Disconnect info={info} id={connection.connection_id} />}
+          {connection != null && (
+            <DisconnectApp
+              name={info.name}
+              provider={info.provider}
+              id={connection.connection_id}
+            />
+          )}
         </>
       }
     >
@@ -73,7 +75,7 @@ function WaysIn({ info }: { info: AppInfo }) {
     : { label: texts.again, said: texts.againTo(info.name) };
   return (
     <>
-      {registered && <Connect info={info} {...words} />}
+      {registered && <ConnectApp app={info.app} from="apps" {...words} />}
       {takes_key && <WithKey info={info} />}
     </>
   );
@@ -92,49 +94,10 @@ function State({ info }: { info: AppInfo }) {
     <>
       <Note>{texts.account(account)}</Note>
       {last_ok_at == null && trouble == null && <Note>{texts.begins}</Note>}
-      {trouble != null && <Trouble app={info.app} trouble={trouble} lastOk={last_ok_at} />}
+      {trouble != null && (
+        <ConnectionTrouble app={info.app} trouble={trouble} lastOk={last_ok_at} />
+      )}
       {newer_version && <Note>{texts.newer}</Note>}
-    </>
-  );
-}
-
-function Trouble({
-  app,
-  trouble,
-  lastOk,
-}: {
-  app: AppInfo['app'];
-  trouble: Schemas['LinkTrouble'];
-  lastOk: string | null | undefined;
-}) {
-  const texts = useMessages().connectionsPage;
-  const language = useLanguage();
-  const help = trouble === 'refused' ? texts.refusedHelp[app] : null;
-  return (
-    <>
-      <p role="status">{texts.trouble[trouble]}</p>
-      {help != null && <Note>{help}</Note>}
-      {lastOk != null && <Note>{texts.lastWorked(momentText(lastOk, language))}</Note>}
-    </>
-  );
-}
-
-function Connect({ info, label, said }: { info: AppInfo; label: string; said: string }) {
-  const { kept, leave } = usePlatform();
-  const starting = useAct('/api/v1/connections/start');
-  const go = async () => {
-    const started = await starting.act({ apps: [info.app] });
-    if (started.type === 'ok') {
-      kept.put(KEPT, started.value.browser_secret);
-      leave(started.value.address);
-    }
-  };
-  return (
-    <>
-      <Button busy={starting.busy} said={said} onPress={() => void go()}>
-        {label}
-      </Button>
-      <Failed failure={starting.failure} />
     </>
   );
 }
@@ -160,29 +123,6 @@ function WithKey({ info }: { info: AppInfo }) {
             label={texts.keyField}
             autoComplete="off"
           />
-        </ActForm>
-      )}
-    </OpenForm>
-  );
-}
-
-function Disconnect({ info: { name, provider }, id }: { info: AppInfo; id: string }) {
-  const texts = useMessages().connectionsPage;
-  return (
-    <OpenForm
-      label={texts.disconnect}
-      said={texts.disconnectFrom(name)}
-      title={texts.disconnectFrom(name)}
-    >
-      {(close, cancel) => (
-        <ActForm
-          path="/api/v1/connections/disconnect"
-          read={() => ({ connection_id: id })}
-          submit={texts.disconnect}
-          onDone={close}
-          more={cancel}
-        >
-          <p>{texts.disconnectWhy[provider]}</p>
         </ActForm>
       )}
     </OpenForm>

@@ -31,6 +31,13 @@ pub enum MembershipState {
     Ended,
 }
 
+impl MembershipState {
+    /// Whether a member has what it gives. One that is frozen, or that nobody paid, stands still.
+    pub fn gives(self) -> bool {
+        matches!(self, Self::Active | Self::Ending)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MembershipEvent {
     /// The first payment came, or a debt was paid.

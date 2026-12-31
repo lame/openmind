@@ -11,6 +11,8 @@ use openmind_adapters::linked::AllApps;
 use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::realtime::RealtimeHosts;
+use openmind_adapters::stream::StreamHosts;
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
@@ -59,6 +61,7 @@ use worker::{
 
 use crate::caller::{self, Brought, read};
 use crate::files;
+use crate::made_up_cards::MadeUpCards;
 use crate::public;
 use crate::trial_restore::TrialRoom;
 use crate::variables::{InUse, Loaded};
@@ -93,10 +96,14 @@ pub struct CompanyStore {
     outside_sign_in: OpenIdConnect,
     programs: DescribedPrograms,
     accounts: StripeAccounts,
+    /// Only in a try-out studio.
+    made_up_cards: Option<Rc<MadeUpCards>>,
     websites: CalledWebsites,
     apps: AllApps,
     old_systems: AllOldSystems,
     texting: TwilioAccounts,
+    videos: StreamHosts,
+    rooms: RealtimeHosts,
     archive: BucketArchive,
     pub(crate) trial: TrialRoom,
     /// What this copy of the object has begun and not finished.
@@ -123,6 +130,15 @@ impl DurableObject for CompanyStore {
             let fits = try_out::settle(&store, is_try_out, WorkerClock.now());
             fits.map(|()| store).map_err(|fault| fault.to_string())
         });
+        let cards = store.and_then(|store| {
+            let cards = is_try_out.then(|| MadeUpCards::of(&state)).transpose();
+            let cards = cards.map_err(|fault| format!("made-up cards: {fault}"))?;
+            Ok((store, cards.map(Rc::new)))
+        });
+        let (store, made_up_cards) = match cards {
+            Ok((store, cards)) => (Ok(store), cards),
+            Err(fault) => (Err(fault), None),
+        };
         let newest = store.as_ref().ok().map(|store| live::newest(store));
         let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
@@ -135,11 +151,14 @@ impl DurableObject for CompanyStore {
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(&env),
             programs: settings::programs(&env),
-            accounts: settings::card_accounts(&env),
+            accounts: settings::card_accounts(&env, made_up_cards.clone()),
+            made_up_cards,
             websites: settings::websites(&env),
             apps: settings::apps(&env),
             old_systems: settings::old_systems(&env),
             texting: settings::text_accounts(&env),
+            videos: settings::videos(&env),
+            rooms: settings::rooms(&env),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
             env,
@@ -241,12 +260,6 @@ impl CompanyStore {
         }
         if request.path() == box_page::PAGE {
             return routes::box_rules(store);
-        }
-        // The payment box is answered here only for its rules; the page comes from the web app.
-        if request.path().starts_with(try_out::FOLDER) {
-            let answered = routes::of_try_out(self.is_try_out.then_some(store), request).await;
-            self.tell(store);
-            return answered;
         }
         if let Some(page) = request.headers().get("Origin")?.filter(|_| self.is_try_out)
             && let Err(fault) = try_out::let_in(store, &page, &IDS, now)
@@ -374,6 +387,13 @@ impl CompanyStore {
         request: Request,
     ) -> Result<Response> {
         let path = request.path();
+        if path.starts_with(try_out::FOLDER) {
+            let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
+            let cards = self.made_up_cards.as_deref();
+            let answered = routes::of_try_out(store, cards, &ask, request).await;
+            self.tell(store);
+            return answered;
+        }
         if let Some(secret) = path.strip_prefix(PULLED_AT) {
             return self.pull(store, with, (secret, &request.method()));
         }
@@ -551,10 +571,10 @@ impl CompanyStore {
     ) -> Result<Response> {
         let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
-        if request.path().starts_with("/oauth/") {
-            // The program shows what it holds in the form. Nobody is signed in.
+        if let Some(by) = routes::by_form(&request.path()) {
+            // The program, or the server of a website, shows what it holds. Nobody is signed in.
             let ask = with.ask(&Caller::VISITOR, now, &origin);
-            return routes::oauth(store, &ask, request).await;
+            return routes::with_form(by, store, &ask, request).await;
         }
         let who = match who_asks(store, &request, (now, &origin), &with.secrets)? {
             Ok(who) => who,
@@ -583,6 +603,8 @@ impl CompanyStore {
                 apps: &self.apps,
                 old_systems: &self.old_systems,
                 texting: &self.texting,
+                videos: &self.videos,
+                rooms: &self.rooms,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -612,6 +634,8 @@ impl CompanyStore {
             accounts: &self.accounts,
             apps: &self.apps,
             texting: &self.texting,
+            videos: &self.videos,
+            rooms: &self.rooms,
             entropy: &WorkerEntropy,
             websites: &self.websites,
         }

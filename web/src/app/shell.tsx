@@ -7,6 +7,7 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
 import { can, canFor, useMe } from '../parts/me.ts';
+import { TryOut } from '../parts/try-out.tsx';
 import { Links } from '../ui/links.tsx';
 import { Guard } from '../ui/not-loaded.tsx';
 import { AroundPagesProvider } from '../ui/page.tsx';
@@ -40,6 +41,38 @@ function ToCourses() {
   const { services } = useOffer();
   const hasSome = services.some(({ kind }) => kind === 'course' || kind === 'workshop');
   return hasSome ? <Link to="/courses">{messages.coursesPage.title}</Link> : null;
+}
+
+/**
+ * A page that shows what comes from another address has rules of its own for that. They count from
+ * when it is loaded, so the way there is a plain link.
+ */
+function ToAnew({ to, children }: { to: string; children: string }) {
+  const { pathname } = useLocation();
+  return (
+    <a href={to} aria-current={pathname === to ? 'page' : undefined}>
+      {children}
+    </a>
+  );
+}
+
+/** Videos and webinars, where the account for them is set up. */
+function ToWatch() {
+  const { videosPage, webinarsPage } = useMessages();
+  const me = useMe();
+  const { outcome } = useRead('/api/instance');
+  const features = outcome?.type === 'ok' ? outcome.value.features : [];
+  const isStaff = (me?.permissions.length ?? 0) > 0;
+  return (
+    <>
+      {(features.includes('videos') || canFor(me, 'offer.edit', null)) && (
+        <ToAnew to="/videos">{videosPage.title}</ToAnew>
+      )}
+      {features.includes('webinars') && !isStaff && (
+        <Link to="/webinars">{webinarsPage.title}</Link>
+      )}
+    </>
+  );
 }
 
 /** Selling at the desk, and what was sold. */
@@ -90,6 +123,7 @@ function StaffMenu() {
           <ToCourses />
         </>
       )}
+      {can(me, 'schedule.edit') && <Link to="/online">{messages.onlinePage.title}</Link>}
       <ToSales />
       <ToWork />
       {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
@@ -115,6 +149,7 @@ function Menu() {
       </Guard>
       {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       <Link to="/prices">{messages.shopPage.title}</Link>
+      <ToWatch />
       {me === null && (
         <Link to="/sign-in" search={isHere ? {} : { to: href }}>
           {messages.signIn}
@@ -165,6 +200,7 @@ export function Shell() {
             {instance !== undefined && (
               <>
                 <SkipMenu />
+                {instance.features.includes('try_out') && <TryOut />}
                 <Links
                   label={messages.menu}
                   folded={messages.menuButton}

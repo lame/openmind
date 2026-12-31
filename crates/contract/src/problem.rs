@@ -65,6 +65,8 @@ pub enum ProblemCode {
     /// A second factor is needed, or the last time is too long ago.
     NeedsStrongSignIn,
     NotAllowed,
+    /// The studio keeps this person out. Only the studio can let them in again.
+    SignInBlocked,
     /// An agent asked for something only a person may do.
     NeedsPerson,
     /// A website of the studio asked for something that is done on our own pages. `url` says where.
@@ -76,6 +78,8 @@ pub enum ProblemCode {
     SiteKeyOver,
     /// The studio does not let visitors do this on that website. For its builder.
     TurnedOffHere,
+    /// A try-out studio has its own made-up service for this, and no other.
+    NotInTryOut,
     NotFound,
     ChangedMeanwhile,
     /// The code is not the right one. It can be tried again.
@@ -92,6 +96,11 @@ pub enum ProblemCode {
     UseEmailCode,
     /// It has to be removed first.
     AlreadyThere,
+    /// Nobody needs more email addresses than they have now. One can go first.
+    TooManyAddresses,
+    /// It signs in someone else here. That may be a second record of the same person, and the studio
+    /// can join the two.
+    AddressTaken,
     /// A program does not say who it is, or would send the person to an address it did not name.
     UnknownProgram,
     /// The company would have no owner left.
@@ -184,6 +193,10 @@ pub enum ProblemCode {
     RightsNotGiven,
     /// No app is registered with that provider for this instance.
     AppNotRegistered,
+    /// The account at Cloudflare that this needs is not set up here.
+    NotSetUpHere,
+    /// The video is longer than what still fits. `minutes` says how many do.
+    NoRoomForVideo,
     /// The studio's pages can only be read for now.
     StudioReadOnly,
     /// This studio is closed for now.
@@ -203,12 +216,14 @@ impl ProblemCode {
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
             | Self::NotAllowed
+            | Self::SignInBlocked
             | Self::NeedsReview
             | Self::NeedsPerson
             | Self::OnOurPagesOnly
             | Self::OriginNotListed
             | Self::SiteKeyOver
-            | Self::TurnedOffHere => 403,
+            | Self::TurnedOffHere
+            | Self::NotInTryOut => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
             Self::KeyUsedBefore
@@ -249,8 +264,12 @@ impl ProblemCode {
             | Self::GiftCardOver
             | Self::RightsNotGiven
             | Self::AppNotRegistered
+            | Self::NotSetUpHere
+            | Self::NoRoomForVideo
             | Self::TwoCurrencies
-            | Self::AlreadyThere => 409,
+            | Self::AlreadyThere
+            | Self::TooManyAddresses
+            | Self::AddressTaken => 409,
             Self::WrongFields
             | Self::DoesNotFit
             | Self::UnknownGiftCard

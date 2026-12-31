@@ -17,6 +17,29 @@
   ! Permissions-Policy
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self "https://js.stripe.com" "https://*.js.stripe.com")
 
+# Where videos play, and where they are sent from. Both happen at Cloudflare Stream. These pages are
+# loaded anew for the same reason.
+/videos
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; frame-src https://*.cloudflarestream.com https://*.videodelivery.net; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://*.cloudflarestream.com https://*.videodelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
+/videos/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; frame-src https://*.cloudflarestream.com https://*.videodelivery.net; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://*.cloudflarestream.com https://*.videodelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
+
+# The room of a webinar or a meeting, and nothing else, may use the camera and the microphone. The
+# meeting kit comes from here. It writes its styles into the page, runs a program for the background,
+# and speaks to Cloudflare Realtime alone. The address has someone's own link, so no other site hears it.
+/live
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.realtime.cloudflare.com; media-src 'self' blob: https://*.realtime.cloudflare.com; font-src 'self' data:; connect-src 'self' https://*.realtime.cloudflare.com wss://*.realtime.cloudflare.com; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  ! Permissions-Policy
+  Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=()
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+/live-kit/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

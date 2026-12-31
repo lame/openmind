@@ -1,5 +1,7 @@
 # 12. Build plan
 
+What each milestone holds, and when it is done. How far the work is, and the finish line of v0.1, are in [docs/plan.md](../plan.md). The finish line proposes to move some of M6 and M7 behind the first studio.
+
 Each milestone ends with something that works from screen to database, is deployed to a test instance, and passes every gate. Pull requests stay small: one rule set, one port or one screen. No milestone starts before the "done when" list of the one before is met, except where the plan says two can run side by side.
 
 Sizes compare milestones with each other. They are not time estimates.
@@ -76,7 +78,9 @@ Capacitor shells, studio picker, push through the relay, links, offline roster, 
 
 ## M10. Video and live (large)
 
-Uploads, library, progress, pass-limited playback, interactive and broadcast live, recordings, clips for posts.
+**Built, not yet tried with a real account:** uploads, the list, who may watch each video, locked playback, webinars and meetings with sign-up, emails, the live room, a pass as a thank-you, the numbers afterwards ([section 26](26-video-live.md)).
+
+**Still to build:** classes of the schedule online, how far someone watched, collections, a broadcast to many, recordings, clips for posts, the original file in R2.
 
 **Done when:** a 5 GB upload survives a lost connection; a link shared with a non-member does not play; a live class runs for 90 minutes with 30 people.
 
@@ -125,5 +129,5 @@ M0 → M1 → M2 → M3 ─┬→ M4 ─┐
 
 - One branch and pull request per step, with the scenario tests first. The thread that built it merges, as in [docs/ci-and-releases.md](../ci-and-releases.md).
 - Every new port, table or permission changes this design in the same pull request.
-- A decision that is costly to undo gets a short note in `docs/decisions/`, with what was turned down.
+- A decision that is costly to undo gets a line in [docs/decisions.md](../decisions.md), with the reason.
 - A feature is merged off, and turned on by data when its "done when" is met.

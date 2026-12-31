@@ -194,7 +194,7 @@ pub trait EventRepo { fn add(&self, event: &DomainEvent, by: &Actor, at: Timesta
 
 ## 4.3 Commands and queries
 
-Who may do what is a pure rule in `core::access`:
+Who may do what is a pure rule in `core::access`. Rules in `crates/policy` will take its place step by step ([section 27](27-access.md)):
 
 ```rust
 pub enum Actor {
@@ -285,9 +285,9 @@ pub enum Effect {
     SendMessage(Id<Message>), SyncAudience { connection: Id<Connection>, person: Id<Person> },
     PutCalendarEvent { connection: Id<Connection>, session: Id<Session> },
     RemoveCalendarEvent { connection: Id<Connection>, session: Id<Session> },
-    IngestVideo(Id<Video>), RemoveVideo(Id<Video>),
-    OpenLiveRoom(Id<LiveRoom>), CloseLiveRoom(Id<LiveRoom>), ForgetLiveRoom(Id<LiveRoom>),
-    AdmitToRoom { room: Id<LiveRoom>, person: Id<Person> },
+    FollowVideo { video: Id<Video>, asked: u32 }, RemoveVideo(Id<Video>),
+    TendLiveRoom { event: Id<LiveEvent>, work: RoomWork }, // make, close, count, forget: section 26
+    SendLive(LiveMail),                      // to a guest, to the host, to someone invited
     ForgetVisitors(Id<Experiment>),
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
     TellOfFlag { test: Id<FlagTest>, person: Id<Person> }, // what a test did to a release by itself
@@ -439,20 +439,24 @@ pub trait Calendar { // writes only in a calendar this app created
 }
 
 #[async_trait(?Send)]
-pub trait VideoHost {
-    async fn ingest(&self, from: &SignedFileUrl, about: Id<Video>) -> Written<HostVideo>;
-    async fn look(&self, video: &HostVideo) -> Result<VideoSeen, ServiceFault>;
-    async fn playback(&self, video: &HostVideo, until: Timestamp) -> Result<Playback, ServiceFault>;
-    async fn remove(&self, video: &HostVideo) -> Written<()>;
+pub trait VideoHost { // section 26. The browser sends the file to the place itself
+    async fn minutes_left(&self) -> Result<Option<u64>, ServiceFault>;
+    async fn make_place(&self, upload: &NewUpload) -> Written<UploadPlace>;
+    async fn all(&self) -> Result<Vec<HostedVideo>, ServiceFault>;
+    async fn look(&self, host_ref: &str) -> Result<HostedVideo, ServiceFault>;
+    async fn lock(&self, host_ref: &str) -> Written<()>; // plays only with a pass from now on
+    async fn remove(&self, host_ref: &str) -> Written<()>;
+    async fn pass(&self, host_ref: &str, until: Timestamp) -> Result<Secret, ServiceFault>;
 }
 
 #[async_trait(?Send)]
-pub trait LiveRooms { // a shape proven in live workshops
-    async fn create(&self, ask: &RoomAsk) -> Written<HostRoom>;
-    async fn admit(&self, room: &HostRoom, guest: &RoomGuest) -> Written<RoomPass>;
-    async fn close(&self, room: &HostRoom) -> Written<()>;
-    async fn visits(&self, room: &HostRoom) -> Result<Vec<RoomVisit>, ServiceFault>;
-    async fn forget(&self, room: &HostRoom) -> Written<()>;
+pub trait RoomHost { // a shape proven in live workshops
+    async fn prepare(&self, company: &str) -> Written<String>; // the place for its rooms, with the roles
+    async fn make_room(&self, place: &str, room: &NewRoom) -> Written<String>;
+    async fn admit(&self, room: RoomAt<'_>, who: &Entrant) -> Written<Secret>;
+    async fn close(&self, room: RoomAt<'_>) -> Written<()>;
+    async fn stays(&self, room: RoomAt<'_>) -> Result<Stays, ServiceFault>;
+    async fn forget(&self, room: RoomAt<'_>) -> Written<bool>; // false: there are more
 }
 
 #[async_trait(?Send)]
@@ -506,7 +510,7 @@ Section 8 has the record types and the engine.
 pub struct Outside {
     pub payments: BTreeMap<Id<Merchant>, Rc<dyn Payments>>,
     pub senders: BTreeMap<(Channel, Purpose), Rc<dyn MessageSender>>,
-    pub calendar: Rc<dyn CalendarFor>, pub video: Rc<dyn VideoHost>, pub live: Rc<dyn LiveRooms>,
+    pub calendar: Rc<dyn CalendarFor>, pub videos: Rc<dyn VideoHosts>, pub rooms: Rc<dyn RoomHosts>,
     pub social: Rc<dyn SocialFor>, pub files: Rc<dyn Files>, pub sealer: Rc<dyn Sealer>,
     pub clock: Rc<dyn Clock>, pub entropy: Rc<dyn Entropy>,
 }

@@ -31,9 +31,9 @@ use openmind_ports::repos::{DomainEvent, Repos, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::Caller;
 use super::email::{address_hash, person_of, read_address};
 use super::second_step::ways;
+use super::{Caller, may_sign_in};
 use crate::action::{Ask, CalledFrom, Command, Facts, Page, Query, Risk, SessionChange, Stop};
 use crate::effects::address;
 use crate::form::{Form, too_many};
@@ -213,14 +213,28 @@ fn begin(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<SignedInOnSite, Stop> {
+    if !may_sign_in(&person, repos)? {
+        return Err(Stop::RefusedAndNoted(ProblemCode::SignInBlocked.into()));
+    }
     let keeps = place.origin.is_one_site_with(ask.origin);
-    let lasts = if keeps { RENEWED_FOR } else { DAY_LASTS };
+    let row = open_session(person, (place, keeps), repos, ask)?;
+    signed_in(&row, row.renewal, repos, ask)
+}
+
+/// Writes down a sign-in at one address of a website. One that stays can be renewed for weeks.
+pub(super) fn open_session(
+    person: Id<Person>,
+    (place, stays): (SitePlace, bool),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<SiteSessionRow, DbFault> {
+    let lasts = if stays { RENEWED_FOR } else { DAY_LASTS };
     let row = SiteSessionRow {
         id: ask.new_id()?,
         site: place.site,
         person,
         origin: place.origin,
-        renewal: keeps.then_some(1),
+        renewal: stays.then_some(1),
         renewed_at: None,
         created_at: ask.now,
         expires_at: after(ask.now, lasts),
@@ -232,7 +246,28 @@ fn begin(
         session: row.id.clone(),
     };
     repos.events().add(&event, ask.actor, ask.now)?;
-    signed_in(&row, row.renewal, repos, ask)
+    Ok(row)
+}
+
+/// What the page or the server sends for the visitor, and until when.
+pub(super) fn token_of(
+    row: &SiteSessionRow,
+    root: &RootKey,
+    now: Timestamp,
+) -> (Secret, Timestamp) {
+    let place = Place {
+        session: &row.id,
+        site: &row.site,
+        origin: row.origin.as_str(),
+    };
+    let ends_at = if row.renewal.is_some() {
+        after(now, TOKEN_LASTS)
+    } else {
+        row.expires_at
+    };
+    // The token says its end in whole seconds.
+    let ends_at = Timestamp::from_second(ends_at.as_second()).unwrap_or(ends_at);
+    (token_for(root, place, ends_at), ends_at)
 }
 
 /// A new token, and the cookie with this number if the browser gets one.
@@ -243,21 +278,10 @@ fn signed_in(
     ask: &Ask<'_>,
 ) -> Result<SignedInOnSite, Stop> {
     let root = &ask.secrets.root;
-    let place = Place {
-        session: &row.id,
-        site: &row.site,
-        origin: row.origin.as_str(),
-    };
-    let ends_at = if row.renewal.is_some() {
-        after(ask.now, TOKEN_LASTS)
-    } else {
-        row.expires_at
-    };
-    // The token says its end in whole seconds.
-    let ends_at = Timestamp::from_second(ends_at.as_second()).unwrap_or(ends_at);
+    let (token, ends_at) = token_of(row, root, ask.now);
     let name = repos.people().name(&row.person)?;
     Ok(SignedInOnSite {
-        token: Token(token_for(root, place, ends_at)),
+        token: Token(token),
         site_session_id: row.id.clone(),
         ends_at,
         renews: row.renewal.is_some(),
@@ -385,14 +409,18 @@ fn by_cookie(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Option<(SiteSessionRow,
     Ok(row.map(|row| (row, number)))
 }
 
-fn end(row: (&Id<Person>, &Id<SiteSession>), repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(super) fn end(
+    row: (&Id<Person>, &Id<SiteSession>),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     let (person, session) = row;
     repos.site_sessions().end_site_session(session, ask.now)?;
     let event = DomainEvent::SiteSessionEnded {
         person: person.clone(),
         session: session.clone(),
     };
-    Ok(repos.events().add(&event, ask.actor, ask.now)?)
+    repos.events().add(&event, ask.actor, ask.now)
 }
 
 /// Ends what this browser holds on the website, by the token and by the cookie.
@@ -594,7 +622,7 @@ fn asked_by(asked: &GetSiteSignInAsked, repos: &dyn Repos) -> Result<(SiteRow, O
 }
 
 /// Without `https://`, as people know it.
-fn host(origin: &Origin) -> String {
+pub(super) fn host(origin: &Origin) -> String {
     origin.as_str().trim_start_matches("https://").to_owned()
 }
 
@@ -678,13 +706,22 @@ impl Command for AllowSiteSignIn {
         )?;
         let mut pairs = vec![("grant_code", grant_code.reveal())];
         pairs.extend(self.asked.state.as_deref().map(|state| ("state", state)));
-        let more = serde_urlencoded::to_string(pairs).unwrap_or_default();
-        let back = &self.asked.return_to;
-        let joint = if back.contains('?') { '&' } else { '?' };
+        let address = back_with(&self.asked.return_to, &pairs);
         Ok(SiteSignInAllowed {
-            address: Token(Secret::new(format!("{back}{joint}{more}"))),
+            address: Token(Secret::new(address)),
         })
     }
+}
+
+/// An address of a website with more behind its `?`.
+pub(super) fn back_with(address: &str, pairs: &[(&str, &str)]) -> String {
+    let more = serde_urlencoded::to_string(pairs).unwrap_or_default();
+    let joint = match (more.is_empty(), address.contains('?')) {
+        (true, _) => "",
+        (false, true) => "&",
+        (false, false) => "?",
+    };
+    format!("{address}{joint}{more}")
 }
 
 /// Where a person is signed in on the studio's websites.

@@ -435,6 +435,20 @@ fn the_token_goes_only_to_the_api_and_the_jwt_only_to_uploads() {
 }
 
 #[test]
+fn the_rules_for_headers_and_redirects_are_no_pages() {
+    let life = Life::new(&[("1.2.3", "1.2.3", "v1")], None);
+    life.drive();
+    let world = life.fake.world.borrow();
+    let script = &world.scripts["harbour-yoga"];
+    let config = &script.metadata["assets"]["config"];
+    let headers = "/live\n  Referrer-Policy: no-referrer\n";
+    assert_eq!(config["_headers"].as_str(), Some(headers));
+    assert_eq!(config["_redirects"].as_str(), Some("/old /new 302\n"));
+    let pages: Vec<_> = script.assets.keys().collect();
+    assert_eq!(pages, ["/index.html"]);
+}
+
+#[test]
 fn the_upkeep_object_is_gone_after_a_probe_even_a_failed_one() {
     let life = Life::new(&[("1.2.3", "1.2.3", "v1")], None);
     life.drive();

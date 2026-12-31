@@ -12,6 +12,16 @@ it('names the studio', async () => {
   expect(await screen.findByRole('link', { name: 'Sign in' })).toBeTruthy();
 });
 
+it('says in a try-out studio, and only there, that nothing is real', async () => {
+  open('/', {});
+  expect(await screen.findByRole('heading', { name: 'Harbour Yoga' })).toBeTruthy();
+  expect(screen.queryByText('Try-out')).toBeNull();
+  cleanup();
+  open('/', { '/api/instance': { ...harbour, features: ['try_out'] } });
+  expect(await screen.findByText('Try-out')).toBeTruthy();
+  expect(screen.getByText(/no money is taken/)).toBeTruthy();
+});
+
 it("speaks the reader's language", async () => {
   open('/', {}, { language: 'es' });
   expect(await screen.findByRole('link', { name: 'Entrar' })).toBeTruthy();

@@ -22,6 +22,9 @@ use crate::package::{
 };
 use crate::run::{HostFault, Hosted, Instance};
 
+const HEADERS: &str = "web/_headers";
+const REDIRECTS: &str = "web/_redirects";
+
 #[derive(Deserialize)]
 struct ScriptAnswer {
     #[serde(default)]
@@ -75,6 +78,10 @@ struct AssetsConfig<'a> {
     not_found_handling: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     run_worker_first: Option<&'a RunWorkerFirst>,
+    #[serde(rename = "_headers", skip_serializing_if = "Option::is_none")]
+    headers: Option<&'a str>,
+    #[serde(rename = "_redirects", skip_serializing_if = "Option::is_none")]
+    redirects: Option<&'a str>,
 }
 
 #[derive(Serialize)]
@@ -155,13 +162,7 @@ impl Cloudflare<'_> {
         );
         let bindings = bindings(&package.manifest.worker, instance, release)?;
         let jwt = self.upload_assets(&instance.script, &package).await?;
-        let metadata = metadata(
-            instance,
-            &package.manifest.worker,
-            bindings,
-            migrations,
-            &jwt,
-        );
+        let metadata = metadata(instance, &package, bindings, migrations, &jwt)?;
         let form = script_form(self.entropy, &metadata, &package)?;
         let mut request = Request::new(Method::Put, self.script_url(&instance.script));
         request.body = Some(Body {
@@ -375,17 +376,20 @@ fn bindings<'a>(
 
 fn metadata<'a>(
     instance: &'a Instance,
-    worker: &'a WorkerSettings,
+    package: &'a Package,
     bindings: Vec<Binding<'a>>,
     migrations: Option<MigrationsPlan>,
     jwt: &'a str,
-) -> Metadata<'a> {
+) -> Hosted<Metadata<'a>> {
+    let worker = &package.manifest.worker;
     let assets = worker.assets.as_ref();
     let config = AssetsConfig {
         not_found_handling: assets.and_then(|assets| assets.not_found_handling.as_deref()),
         run_worker_first: assets.and_then(|assets| assets.run_worker_first.as_ref()),
+        headers: rules(package, HEADERS)?,
+        redirects: rules(package, REDIRECTS)?,
     };
-    Metadata {
+    Ok(Metadata {
         main_module: "index.js",
         compatibility_date: &worker.compatibility_date,
         bindings,
@@ -394,7 +398,15 @@ fn metadata<'a>(
         observability: worker.observability.as_ref(),
         assets: AssetsMetadata { jwt, config },
         tags: vec![instance.script.as_str()],
-    }
+    })
+}
+
+/// Cloudflare takes these rules as text beside the assets. Uploaded as files, they would only be
+/// two more pages that anyone can read.
+fn rules<'a>(package: &'a Package, path: &str) -> Hosted<Option<&'a str>> {
+    let bytes = package.files.get(path);
+    let text = bytes.map(|bytes| std::str::from_utf8(bytes));
+    text.transpose().map_err(|_| HostFault::NO)
 }
 
 fn script_parts<'a>(metadata: &Metadata<'_>, package: &'a Package) -> Hosted<Vec<Part<'a>>> {
@@ -479,6 +491,9 @@ fn collect_assets(package: &Package) -> Hosted<Collected<'_>> {
         let Some(relative) = path.strip_prefix("web/") else {
             continue;
         };
+        if path == HEADERS || path == REDIRECTS {
+            continue;
+        }
         let extension = extension_of(relative);
         let hash = asset_hash(bytes, extension);
         let size = u64::try_from(bytes.len()).map_err(|_| HostFault::NO)?;

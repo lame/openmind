@@ -6,6 +6,8 @@ const UPKEEP: &str = "/api/upkeep/";
 const HOOKS: &str = "/hooks/";
 const AUTH: &str = "/api/v1/auth/";
 const OAUTH: &str = "/oauth/";
+const OPENID: &str = "/oidc/";
+const OPENID_PAGES: &str = "/api/v1/sites/openid/";
 const PUBLIC: &str = "/api/v1/public/";
 const SITES: &str = "/api/v1/sites/session/";
 const EXPORTS_FOLDER: &str = "/api/v1/exports/";
@@ -26,7 +28,7 @@ pub(crate) const COUNTS: [&str; 3] = [
     "/api/v1/flags/shown",
 ];
 
-pub(crate) const CLIENT_PATHS: [&str; 9] = [
+pub(crate) const CLIENT_PATHS: [&str; 16] = [
     "/api/v1/bookings/create",
     "/api/v1/bookings/cancel",
     "/api/v1/courses/leave",
@@ -35,7 +37,14 @@ pub(crate) const CLIENT_PATHS: [&str; 9] = [
     "/api/v1/appointments/requests/create",
     "/api/v1/appointments/requests/withdraw",
     "/api/v1/appointments/requests/answer",
+    "/api/v1/appointments/requests/accept",
     "/api/v1/appointments/standing/end",
+    "/api/v1/webinars/sign-up",
+    "/api/v1/live/cannot-come",
+    "/api/v1/live/enter",
+    "/api/v1/live/host-is-here",
+    "/api/v1/live/trouble",
+    "/api/v1/live/gift",
 ];
 
 /// Whether a request with this method and path may reach the instance.
@@ -54,6 +63,11 @@ pub fn passes(door: Door, method: &str, path: &str) -> bool {
         Door::ReadOnly => read_only(method, path),
         Door::Closed => closed(method, path),
     }
+}
+
+/// Whether whoever asks reads JSON, and not a page.
+pub fn speaks_json(path: &str) -> bool {
+    path.starts_with("/api/") || path.starts_with(OPENID)
 }
 
 /// A path with these can point at another path than it seems to.
@@ -76,9 +90,17 @@ fn is_read(method: &str) -> bool {
 }
 
 fn is_always_read_only(path: &str) -> bool {
-    [AUTH, OAUTH, PUBLIC, SITES, EXPORTS_FOLDER]
-        .iter()
-        .any(|prefix| path.starts_with(prefix))
+    [
+        AUTH,
+        OAUTH,
+        OPENID,
+        OPENID_PAGES,
+        PUBLIC,
+        SITES,
+        EXPORTS_FOLDER,
+    ]
+    .iter()
+    .any(|prefix| path.starts_with(prefix))
         || path == ME
         || path.starts_with("/api/v1/me/")
         || path == EVALUATE
@@ -109,7 +131,8 @@ fn is_closed_read(method: &str, path: &str) -> bool {
 
 fn is_web_file(method: &str, path: &str) -> bool {
     let is_outside = !path.starts_with("/api/")
-        && !path.starts_with("/oauth/")
+        && !path.starts_with(OAUTH)
+        && !path.starts_with(OPENID)
         && path != "/mcp"
         && !path.starts_with("/mcp/");
     matches!(method, "GET" | "HEAD") && is_outside
@@ -130,6 +153,7 @@ mod tests {
     use openmind_app::marketing::media::{self, ListMedia};
     use openmind_app::marketing::sending::{STOP_AT_ONCE as APP_STOP, STOP_PAGE};
     use openmind_app::me::GetMe;
+    use openmind_app::sign_in::openid::server;
     use openmind_contract::appointments::{BookAppointment, MoveAppointment};
     use openmind_contract::bookings::{BookSession, CancelBooking};
     use openmind_contract::company::ChangeCompany;
@@ -137,7 +161,13 @@ mod tests {
     use openmind_contract::courses::LeaveCourse;
     use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
     use openmind_contract::me::{SignOut, UpdateMe};
-    use openmind_contract::requests::{AnswerRequest, RequestAppointment, WithdrawRequest};
+    use openmind_contract::online::{
+        ClaimLiveGift, EnterLive, LeaveWebinar, ReportLiveTrouble, SayHostIsHere, SignUpForWebinar,
+    };
+    use openmind_contract::openid::AllowOpenId;
+    use openmind_contract::requests::{
+        AcceptOffer, AnswerRequest, RequestAppointment, WithdrawRequest,
+    };
     use openmind_contract::sign_in::StartEmailSignIn;
     use openmind_contract::site_sessions::StartSiteSignIn;
     use openmind_contract::snapshot::GetSnapshot;
@@ -221,6 +251,13 @@ mod tests {
             (Door::ReadOnly, "POST", COUNTS[1], true),
             (Door::ReadOnly, "POST", COUNTS[2], true),
             (Door::ReadOnly, "POST", "/u/token", true),
+            (Door::ReadOnly, "POST", "/oidc/token", true),
+            (Door::ReadOnly, "POST", "/oidc/revoke", true),
+            (Door::ReadOnly, "POST", "/api/v1/live/plan", false),
+            (Door::ReadOnly, "POST", "/api/v1/live/change", false),
+            (Door::ReadOnly, "POST", "/api/v1/live/stop", false),
+            (Door::ReadOnly, "POST", "/api/v1/live/invite", false),
+            (Door::ReadOnly, "POST", "/api/v1/sites/create", false),
             (Door::ReadOnly, "POST", "/api/v1/people", false),
             (Door::ReadOnly, "POST", "/api/v1/tags/create", false),
             (Door::ReadOnly, "POST", "/api/v1/mexico", false),
@@ -251,6 +288,8 @@ mod tests {
             (Door::Closed, "GET", "/api/v1/people", false),
             (Door::Closed, "GET", "/oauth/token", false),
             (Door::Closed, "POST", "/oauth/token", false),
+            (Door::Closed, "GET", "/oidc/userinfo", false),
+            (Door::Closed, "POST", "/oidc/token", false),
             (Door::Closed, "GET", "/api/v1/auth/email/start", true),
             (Door::Closed, "POST", "/api/v1/auth/email/start", true),
             (Door::Closed, "DELETE", "/api/v1/auth/email/start", true),
@@ -300,6 +339,10 @@ mod tests {
             ("/api/v1/exports/rows", query::<ReadExport>()),
             ("/api/v1/exports/tables", query::<ReadAllTables>()),
             ("/api/v1/sites/session/start", command::<StartSiteSignIn>()),
+            ("/api/v1/sites/openid/allow", command::<AllowOpenId>()),
+            ("/oidc/token", server::TOKEN),
+            ("/oidc/revoke", server::REVOKE),
+            ("/oidc/userinfo", server::USER_INFO),
             (EVALUATE, query::<EvaluateFlags>()),
             ("/api/v1/public/snapshot", query::<GetSnapshot>()),
             (STOP_EMAILS, command::<StopMarketing>()),
@@ -327,7 +370,14 @@ mod tests {
             command::<RequestAppointment>(),
             command::<WithdrawRequest>(),
             command::<AnswerRequest>(),
+            command::<AcceptOffer>(),
             command::<EndStandingTime>(),
+            command::<SignUpForWebinar>(),
+            command::<LeaveWebinar>(),
+            command::<EnterLive>(),
+            command::<SayHostIsHere>(),
+            command::<ReportLiveTrouble>(),
+            command::<ClaimLiveGift>(),
         ];
         assert_eq!(CLIENT_PATHS, expected);
     }

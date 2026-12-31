@@ -16,6 +16,7 @@ use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, Stop};
 use crate::appointments::standing::keep;
+use crate::board;
 use crate::booking::Place;
 use crate::booking::later::pay_due;
 use crate::booking::settle::settle;
@@ -123,6 +124,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::ForgetAnswers => forget_answers(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
                 JobName::PlanNumbers => plan_numbers(repos, ask)?,
+                JobName::PlanBoardEmails => board::emails::plan(repos, ask)?,
                 JobName::ReadBalances => {
                     read_all(repos, ask)?;
                     after(ask.now, QUARTER)

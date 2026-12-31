@@ -68,15 +68,46 @@ pub fn sign_in_code(
     }
 }
 
+/// The code for a new address of someone who has an account. It says so, because whoever gets it
+/// unasked would let a stranger use their address.
+pub fn address_code(locale: &Locale, company: &str, code: &str) -> Letter {
+    let (first, last) = code.split_at_checked(4).unwrap_or((code, ""));
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{first} {last} adds this address at {company}"),
+            text: format!(
+                "Someone wants to sign in at {company} with this email address. If that is you, \
+                 type this code: {first} {last}. It works for 10 minutes.\n\n\
+                 If it was not you, ignore this email, and give the code to nobody.\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{first} {last} añade esta dirección en {company}"),
+            text: format!(
+                "Alguien quiere entrar en {company} con esta dirección de correo. Si eres tú, \
+                 escribe este código: {first} {last}. Funciona durante 10 minutos.\n\n\
+                 Si no fuiste tú, ignora este correo y no le des el código a nadie.\n"
+            ),
+        },
+    }
+}
+
 /// The person cannot undo it themselves, so they have to ask the studio.
 fn is_by_staff(change: Change) -> bool {
     match change {
-        Change::EmailAdded | Change::EmailRemoved | Change::MainEmailChanged => true,
+        Change::EmailAdded
+        | Change::EmailRemoved
+        | Change::MainEmailChanged
+        | Change::FactorsReset => true,
         Change::Password
         | Change::FactorAdded
         | Change::FactorRemoved
         | Change::PasskeyAdded
-        | Change::PasskeyRemoved => false,
+        | Change::PasskeyRemoved
+        | Change::OwnEmailAdded
+        | Change::OwnEmailRemoved
+        | Change::OwnMainEmailChanged
+        | Change::ServiceRemoved => false,
     }
 }
 
@@ -94,6 +125,11 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::MainEmailChanged => ways_changed(locale, company, Change::MainEmailChanged),
         Notice::MoveTicketMade => move_ticket_made(locale, company),
         Notice::MoveTicketTaken { address } => move_ticket_taken(locale, company, &address),
+        Notice::SecondFactorReset => ways_changed(locale, company, Change::FactorsReset),
+        Notice::OwnEmailAdded => ways_changed(locale, company, Change::OwnEmailAdded),
+        Notice::OwnEmailRemoved => ways_changed(locale, company, Change::OwnEmailRemoved),
+        Notice::OwnMainEmailChanged => ways_changed(locale, company, Change::OwnMainEmailChanged),
+        Notice::ServiceRemoved => ways_changed(locale, company, Change::ServiceRemoved),
     }
 }
 
@@ -272,23 +308,55 @@ enum Change {
     EmailAdded,
     EmailRemoved,
     MainEmailChanged,
+    FactorsReset,
+    OwnEmailAdded,
+    OwnEmailRemoved,
+    OwnMainEmailChanged,
+    ServiceRemoved,
+}
+
+fn what_changed(change: Change) -> &'static str {
+    match change {
+        Change::Password => "Your password was changed",
+        Change::FactorAdded => "An authenticator app was added",
+        Change::FactorRemoved => "Your authenticator app was removed",
+        Change::PasskeyAdded => "A passkey was added",
+        Change::PasskeyRemoved => "A passkey was removed",
+        Change::EmailAdded => "The studio added another email address for you",
+        Change::EmailRemoved => "The studio removed this email address from your account",
+        Change::MainEmailChanged => "The studio now writes to another email address of yours",
+        Change::FactorsReset => "The studio took away your passkeys and authenticator app",
+        Change::OwnEmailAdded => "Another email address was added to your account",
+        Change::OwnEmailRemoved => "This email address was removed from your account",
+        Change::OwnMainEmailChanged => "Messages for you now go to another email address",
+        Change::ServiceRemoved => "Another service no longer signs you in",
+    }
+}
+
+fn what_changed_in_spanish(change: Change) -> &'static str {
+    match change {
+        Change::Password => "Se cambió tu contraseña",
+        Change::FactorAdded => "Se añadió una aplicación de autenticación",
+        Change::FactorRemoved => "Se quitó tu aplicación de autenticación",
+        Change::PasskeyAdded => "Se añadió una llave de acceso",
+        Change::PasskeyRemoved => "Se quitó una llave de acceso",
+        Change::EmailAdded => "El estudio añadió otra dirección de correo para ti",
+        Change::EmailRemoved => "El estudio quitó esta dirección de correo de tu cuenta",
+        Change::MainEmailChanged => "El estudio ahora te escribe a otra dirección de correo",
+        Change::FactorsReset => {
+            "El estudio quitó tus llaves de acceso y tu aplicación de autenticación"
+        }
+        Change::OwnEmailAdded => "Se añadió otra dirección de correo a tu cuenta",
+        Change::OwnEmailRemoved => "Se quitó esta dirección de correo de tu cuenta",
+        Change::OwnMainEmailChanged => "Tus mensajes ahora llegan a otra dirección de correo",
+        Change::ServiceRemoved => "Ya no puedes entrar con otro servicio",
+    }
 }
 
 fn ways_changed(locale: &Locale, company: &str, change: Change) -> Letter {
     match language(locale) {
         Language::English => {
-            let what = match change {
-                Change::Password => "Your password was changed",
-                Change::FactorAdded => "An authenticator app was added",
-                Change::FactorRemoved => "Your authenticator app was removed",
-                Change::PasskeyAdded => "A passkey was added",
-                Change::PasskeyRemoved => "A passkey was removed",
-                Change::EmailAdded => "The studio added another email address for you",
-                Change::EmailRemoved => "The studio removed this email address from your account",
-                Change::MainEmailChanged => {
-                    "The studio now writes to another email address of yours"
-                }
-            };
+            let what = what_changed(change);
             Letter {
                 subject: format!("{what} at {company}"),
                 text: if is_by_staff(change) {
@@ -305,18 +373,7 @@ fn ways_changed(locale: &Locale, company: &str, change: Change) -> Letter {
             }
         }
         Language::Spanish => {
-            let what = match change {
-                Change::Password => "Se cambió tu contraseña",
-                Change::FactorAdded => "Se añadió una aplicación de autenticación",
-                Change::FactorRemoved => "Se quitó tu aplicación de autenticación",
-                Change::PasskeyAdded => "Se añadió una llave de acceso",
-                Change::PasskeyRemoved => "Se quitó una llave de acceso",
-                Change::EmailAdded => "El estudio añadió otra dirección de correo para ti",
-                Change::EmailRemoved => "El estudio quitó esta dirección de correo de tu cuenta",
-                Change::MainEmailChanged => {
-                    "El estudio ahora te escribe a otra dirección de correo"
-                }
-            };
+            let what = what_changed_in_spanish(change);
             Letter {
                 subject: format!("{what} en {company}"),
                 text: if is_by_staff(change) {

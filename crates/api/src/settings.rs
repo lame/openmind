@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use crate::made_up_cards::MadeUpCards;
 use async_trait::async_trait;
 use openmind_adapters::amazon::news::Topic;
 use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
@@ -11,7 +12,9 @@ use openmind_adapters::live_variables::LiveVariables;
 use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::realtime::RealtimeHosts;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
+use openmind_adapters::stream::StreamHosts;
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
@@ -138,8 +141,11 @@ pub fn outside_sign_in(env: &Env) -> OpenIdConnect {
     OpenIdConnect::new(outside(env))
 }
 
-pub fn card_accounts(env: &Env) -> StripeAccounts {
-    StripeAccounts::new(outside(env))
+/// With the made-up cards of a try-out studio, if it is one.
+pub fn card_accounts(env: &Env, made_up: Option<Rc<MadeUpCards>>) -> StripeAccounts {
+    let outside = outside(env);
+    let http = made_up.map_or(outside.http, |cards| cards);
+    StripeAccounts::new(Outside { http, ..outside })
 }
 
 pub fn websites(env: &Env) -> CalledWebsites {
@@ -156,6 +162,14 @@ pub fn apps(env: &Env) -> AllApps {
 
 pub fn text_accounts(env: &Env) -> TwilioAccounts {
     TwilioAccounts::new(outside(env))
+}
+
+pub fn videos(env: &Env) -> StreamHosts {
+    StreamHosts::new(outside(env))
+}
+
+pub fn rooms(env: &Env) -> RealtimeHosts {
+    RealtimeHosts::new(outside(env))
 }
 
 pub fn programs(env: &Env) -> DescribedPrograms {

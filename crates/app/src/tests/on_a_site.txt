@@ -11,6 +11,10 @@
 /api/v1/studios
 /api/v1/services
 /api/v1/products
+/api/v1/videos
+/api/v1/videos/watch
+/api/v1/webinars
+/api/v1/webinars/sign-up
 /api/v1/me/arrivals/note
 /api/v1/public/feeds/show
 /api/v1/public/experiments/choose
