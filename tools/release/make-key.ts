@@ -3,7 +3,7 @@ import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { publicKeyOf } from '../../deploy/src/signature.ts';
-import { createSeed, isReference } from './onepassword.ts';
+import { createSeed, hidden, isReference } from './onepassword.ts';
 import { isInsideRepository } from './parts.ts';
 import { readSeed } from './seed.ts';
 
@@ -35,12 +35,13 @@ function makeKeyFile(seedFile: string, root: string): void {
 function makeKeyInOnePassword(target: string, root: string): void {
   const seed = randomBytes(32);
   const publicKey = publicKeyOf(seed);
+  const seedText = seed.toString('base64url');
   const reference = createSeed(target, seed);
   let readBack: Uint8Array;
   try {
     readBack = readSeed(reference, root);
   } catch (error) {
-    const why = error instanceof BrokenRelease ? ` ${error.message}` : '';
+    const why = error instanceof BrokenRelease ? ` ${hidden(error.message, seedText)}` : '';
     throw new BrokenRelease(
       `The seed in ${reference} could not be read back.${why} Do not use this key; delete the item in 1Password and try again.`,
     );

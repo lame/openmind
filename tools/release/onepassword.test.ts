@@ -1,9 +1,16 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseJson } from '../../deploy/src/json.ts';
-import { createSeed, isReference, readSeedItem, type Op, type Said } from './onepassword.ts';
+import {
+  createSeed,
+  isReference,
+  opEnvironment,
+  readSeedItem,
+  type Op,
+  type Said,
+} from './onepassword.ts';
 import { readSeed } from './seed.ts';
 
 const VAULT_NAME = 'made-up-vault';
@@ -41,6 +48,29 @@ describe('isReference', () => {
   it('knows the references 1Password uses', () => {
     expect(isReference(REFERENCE)).toBe(true);
     expect(isReference('made-up-seed-file')).toBe(false);
+  });
+});
+
+describe('opEnvironment', () => {
+  it('removes the variables that would send the key elsewhere and keeps OP_ACCOUNT', () => {
+    const env = opEnvironment({
+      OP_SERVICE_ACCOUNT_TOKEN: 'made-up-token',
+      OP_CONNECT_HOST: 'https://made-up.invalid',
+      OP_CONNECT_TOKEN: 'made-up-connect',
+      OP_DEBUG: '1',
+      OP_FORMAT: 'json',
+      op_service_account_token: 'made-up-lower-case',
+      OP_ACCOUNT: 'made-up-account',
+      PATH: '/made-up/bin',
+    });
+    expect(env['OP_SERVICE_ACCOUNT_TOKEN']).toBeUndefined();
+    expect(env['OP_CONNECT_HOST']).toBeUndefined();
+    expect(env['OP_CONNECT_TOKEN']).toBeUndefined();
+    expect(env['OP_DEBUG']).toBeUndefined();
+    expect(env['OP_FORMAT']).toBeUndefined();
+    expect(env['op_service_account_token']).toBeUndefined();
+    expect(env['OP_ACCOUNT']).toBe('made-up-account');
+    expect(env['PATH']).toBe('/made-up/bin');
   });
 });
 
@@ -102,6 +132,14 @@ describe('createSeed', () => {
     expect(message).not.toContain('stdout holds');
   });
 
+  it('says the item may exist when op was stopped', () => {
+    const { op } = recording({ status: null, stdout: SEED_TEXT, stderr: '' });
+    const message = failure(() => createSeed(`op://${VAULT_NAME}/${TITLE}`, SEED, op));
+    expect(message).toContain('may have made the item');
+    expect(message).toContain('delete it');
+    expect(message).not.toContain(SEED_TEXT);
+  });
+
   it('asks to look in 1Password when the answer cannot be read', () => {
     const answers = [
       'not json',
@@ -144,6 +182,13 @@ describe('readSeedItem', () => {
     expect(message).toContain('not signed in');
     expect(message).not.toContain(SEED_TEXT);
   });
+
+  it('says op was stopped before it answered', () => {
+    const { op } = recording({ status: null, stdout: SEED_TEXT, stderr: '' });
+    const message = failure(() => readSeedItem(REFERENCE, op));
+    expect(message).toContain('stopped before it answered');
+    expect(message).not.toContain(SEED_TEXT);
+  });
 });
 
 describe('readSeed', () => {
@@ -161,6 +206,42 @@ describe('readSeed', () => {
       const file = join(dir, 'seed');
       writeFileSync(file, `  ${SEED_TEXT}\n`, { mode: 0o600 });
       expect([...readSeed(file, process.cwd())]).toEqual([...SEED]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a seed file inside the root', () => {
+    const root = mkdtempSync(join(tmpdir(), 'openmind-seed-root-'));
+    try {
+      const file = join(root, 'seed');
+      writeFileSync(file, SEED_TEXT, { mode: 0o600 });
+      chmodSync(file, 0o600);
+      expect(() => readSeed(file, root)).toThrow('must stay outside the repository');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a seed file others can read', () => {
+    if (process.platform === 'win32') {
+      return;
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'openmind-seed-open-'));
+    try {
+      const file = join(dir, 'seed');
+      writeFileSync(file, SEED_TEXT);
+      chmodSync(file, 0o644);
+      expect(() => readSeed(file, process.cwd())).toThrow('Other people can read');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a seed file that does not exist', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'openmind-seed-missing-'));
+    try {
+      expect(() => readSeed(join(dir, 'missing'), process.cwd())).toThrow('does not exist');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

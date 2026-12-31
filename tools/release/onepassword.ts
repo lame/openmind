@@ -25,22 +25,62 @@ interface ItemIds {
 const ID = /^[a-z0-9]{26}$/u;
 const TARGET = /^op:\/\/([^/]+)\/([^/]+)$/u;
 const INSTALL = 'https://www.1password.dev/cli/get-started/';
+const MAY_EXIST =
+  '1Password may have made the item, but its answer could not be read. Look in 1Password and delete it before trying again.';
 
-function startError(error: Error): BrokenRelease {
+// The first three send the key to another place without asking its owner.
+const REMOVED_ENV = new Set([
+  'OP_CONNECT_HOST',
+  'OP_CONNECT_TOKEN',
+  'OP_SERVICE_ACCOUNT_TOKEN',
+  'OP_DEBUG',
+  'OP_FORMAT',
+]);
+
+/** The environment for `op`, without the settings that would send the key elsewhere. */
+export function opEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const result: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (!REMOVED_ENV.has(key.toUpperCase())) {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+function startError(error: Error): BrokenRelease | null {
   const code = 'code' in error && typeof error.code === 'string' ? error.code : 'unknown';
   if (code === 'ENOENT') {
     return new BrokenRelease(
       `1Password's command line tool \`op\` is not installed. Install it from ${INSTALL}`,
     );
   }
-  return new BrokenRelease(`Could not start 1Password's \`op\` tool (${code}).`);
+  if (code === 'EACCES') {
+    return new BrokenRelease(`Could not start 1Password's \`op\` tool (${code}).`);
+  }
+  return null;
 }
 
 /** Runs 1Password's command line tool `op`. */
 export function runOp(args: readonly string[], input: string): Said {
-  const result = spawnSync('op', args, { input, encoding: 'utf8', stdio: 'pipe' });
+  const debug = process.env['NODE_DEBUG'];
+  if (debug !== undefined && debug !== '') {
+    throw new BrokenRelease(
+      'NODE_DEBUG is set, so Node would print what goes to 1Password. Run `unset NODE_DEBUG` first.',
+    );
+  }
+  const result = spawnSync('op', args, {
+    input,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: opEnvironment(process.env),
+  });
   if (result.error !== undefined) {
-    throw startError(result.error);
+    const error = startError(result.error);
+    if (error !== null) {
+      throw error;
+    }
+    return { status: null, stdout: '', stderr: '' };
   }
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
@@ -58,8 +98,9 @@ function targetParts(target: string): Target {
   return { vault, title };
 }
 
-function hidden(text: string, secret: string): string {
-  return secret === '' ? text : text.split(secret).join('[hidden]');
+/** Replaces every occurrence of a secret in some text. */
+export function hidden(text: string, secret: string): string {
+  return text.split(secret).join('[hidden]');
 }
 
 function itemIds(raw: string): ItemIds | null {
@@ -93,6 +134,9 @@ export function createSeed(target: string, seed: Uint8Array, op: Op = runOp): st
   };
   const args = ['item', 'create', '-', `--vault=${vault}`, '--format=json', '--cache=false'];
   const said = op(args, JSON.stringify(item));
+  if (said.status === null) {
+    throw new BrokenRelease(MAY_EXIST);
+  }
   if (said.status !== 0) {
     throw new BrokenRelease(
       `1Password could not create the item: ${hidden(said.stderr.trim(), seedText)}`,
@@ -100,9 +144,7 @@ export function createSeed(target: string, seed: Uint8Array, op: Op = runOp): st
   }
   const ids = itemIds(said.stdout);
   if (ids === null) {
-    throw new BrokenRelease(
-      '1Password may have made the item, but its answer could not be read. Look in 1Password and delete it before trying again.',
-    );
+    throw new BrokenRelease(MAY_EXIST);
   }
   return `op://${ids.vault}/${ids.item}/seed`;
 }
@@ -110,6 +152,9 @@ export function createSeed(target: string, seed: Uint8Array, op: Op = runOp): st
 /** Reads the seed text behind a 1Password reference. */
 export function readSeedItem(reference: string, op: Op = runOp): string {
   const said = op(['read', '--no-newline', '--cache=false', reference], '');
+  if (said.status === null) {
+    throw new BrokenRelease("1Password's `op` was stopped before it answered.");
+  }
   if (said.status !== 0) {
     throw new BrokenRelease(`1Password could not read the seed: ${said.stderr.trim()}`);
   }
