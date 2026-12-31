@@ -846,7 +846,7 @@ it('runs a rollout begun by an operator onto an instance by the cron', async () 
     .toBe('2.0.0');
 }, 120_000);
 
-it('drafts only lived use and takes use for today but not tomorrow', async () => {
+it('drafts only lived use and takes use for today but not for a day to come', async () => {
   const instanceId = await makeInstance('usage@example.com', 'usage-yoga', 1, '1.0.0');
   const rows = Array.from({ length: 31 }, (_unused, index) => ({
     instance_id: instanceId,
@@ -861,7 +861,13 @@ it('drafts only lived use and takes use for today but not tomorrow', async () =>
   expect(past.body).toEqual({ invoices: [], faults: [] });
   const today = daysAgo(0);
   const currentMonth = today.slice(0, 7);
-  const early = await controlCall('POST', '/v1/invoices', JSON.stringify({ month: currentMonth }));
+  // Two days ahead, because midnight in UTC may pass while the tests run.
+  const later = daysAgo(-2);
+  const early = await controlCall(
+    'POST',
+    '/v1/invoices',
+    JSON.stringify({ month: later.slice(0, 7) }),
+  );
   expect(early.status).toBe(409);
   expect(early.body).toEqual({ refusal: 'month_not_over' });
   const put = await controlCall(
@@ -877,9 +883,7 @@ it('drafts only lived use and takes use for today but not tomorrow', async () =>
   const future = await controlCall(
     'PUT',
     '/v1/usage',
-    JSON.stringify([
-      { instance_id: instanceId, on_day: daysAgo(-1), meter: 'requests', amount: 3 },
-    ]),
+    JSON.stringify([{ instance_id: instanceId, on_day: later, meter: 'requests', amount: 3 }]),
   );
   expect(future.status).toBe(409);
   expect(future.body).toEqual({ refusal: 'not_allowed' });
