@@ -6340,6 +6340,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/moves": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Where the move stands
+         * @description The ticket, who made it and when, who took it and when, when it ends, and the people who can sign in only with a passkey.
+         */
+        readonly get: operations["get_move"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/moves/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End the ticket to move the studio
+         * @description Takes back the ticket of a move, until the old instance stops. The claim that was taken with it stops working too.
+         */
+        readonly post: operations["end_move"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/moves/ticket": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a ticket to move the studio
+         * @description Makes the ticket that another instance uses to take this company's root key and data. Shown once. Only an owner with a second factor can make it, and a new ticket ends the one before.
+         */
+        readonly post: operations["make_move_ticket"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/passes/end": {
         readonly parameters: {
             readonly query?: never;
@@ -13023,6 +13083,8 @@ export interface components {
             readonly membership_id: string;
             readonly when: components["schemas"]["LeaveWhen"];
         };
+        /** @description Ends the ticket until the old instance stops. */
+        readonly EndMove: Record<string, never>;
         /** @description Leaves, as agreed: after what is paid for and after the months the member agreed to stay. */
         readonly EndMyMembership: {
             readonly membership_id: string;
@@ -14616,6 +14678,8 @@ export interface components {
             readonly contact_point_id: string;
             readonly person_id: string;
         };
+        /** @description Makes a ticket for whoever sets up the new instance. Shown once. */
+        readonly MakeMoveTicket: Record<string, never>;
         readonly MakeTestKey: Record<string, never>;
         /** @description Everything between two days. */
         readonly MarketingCalendar: {
@@ -14964,12 +15028,52 @@ export interface components {
             readonly starts_at: string;
             readonly studio_id: string;
         };
+        readonly MoveBackedUp: {
+            readonly began_at: string;
+            readonly id: string;
+        };
         /** @description Another time for a post that waits for approval or for its time. The approval stays. */
         readonly MovePost: {
             readonly post_id: string;
             /** Format: uint32 */
             readonly version: number;
             readonly when: components["schemas"]["PostWhen"];
+        };
+        readonly MoveState: {
+            /** @description Where emails go from. */
+            readonly email_from?: string | null;
+            /** @description The address of the owner who made the ticket, where emails go to them. */
+            readonly email_to?: string | null;
+            /** @description When the ticket or the claim ends. */
+            readonly ends_at?: string | null;
+            readonly heard_live: boolean;
+            readonly is_backing_up: boolean;
+            readonly made_at?: string | null;
+            /** @description The owner who made the ticket. */
+            readonly made_by?: string | null;
+            /**
+             * Format: uint32
+             * @description The number of migrations the database has seen.
+             */
+            readonly migrations: number;
+            /** @description Only a backup that was checked. */
+            readonly newest_backup?: components["schemas"]["MoveBackedUp"] | null;
+            /** @description Staff who may work here and can sign in only with a passkey. */
+            readonly passkey_only_people: readonly string[];
+            readonly release?: string | null;
+            readonly root_key_name?: string | null;
+            /** @description Names of variables that are set at Cloudflare and not in the app, so they do not travel. */
+            readonly settings_at_cloudflare: readonly string[];
+            readonly state: components["schemas"]["OldState"];
+            readonly stop?: components["schemas"]["MoveStopped"] | null;
+            readonly taken_at?: string | null;
+            /** @description The address that took the ticket. */
+            readonly taken_by?: string | null;
+        };
+        readonly MoveStopped: {
+            readonly number: string;
+            readonly stopped_at?: string | null;
+            readonly until: string;
         };
         /** @description Brings a task to a column, a row and a place there. */
         readonly MoveTask: {
@@ -14987,6 +15091,11 @@ export interface components {
             readonly task_lane_id: string | null;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly MoveTicketMade: {
+            readonly ends_at: string;
+            /** @description The text to copy to the new instance. */
+            readonly ticket: string;
         };
         readonly MyForms: {
             /** @description The newest first. */
@@ -15301,6 +15410,8 @@ export interface components {
             readonly needs_sign_in: boolean;
             readonly site: string;
         };
+        /** @enum {string} */
+        readonly OldState: "open" | "taken" | "stopping" | "stopped" | "moved";
         /** @description When hours count. */
         readonly OnDays: {
             /** @constant */
@@ -32318,6 +32429,109 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_move: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MoveState"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_move: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["EndMove"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly make_move_ticket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["MakeMoveTicket"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MoveTicketMade"];
                 };
             };
             /** @description A problem */

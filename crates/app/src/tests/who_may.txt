@@ -659,6 +659,12 @@ sign-in: again, with all factors
 agents: never
   take_role
 
+people: Owner; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: never
+  get_move *
+  end_move *
+
 people: anyone
 sign-in: usual
 agents: never
@@ -813,6 +819,11 @@ people: anyone signed in
 sign-in: usual
 agents: with ReadMoney
   get_my_pay
+
+people: nobody; of the studio: nobody; of another: nobody
+sign-in: again, with all factors
+agents: never
+  make_move_ticket
 
 people: nobody; of the studio: nobody; of another: nobody
 sign-in: usual

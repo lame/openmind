@@ -9,6 +9,13 @@ use crate::database::DbFault;
 /// The most "no"s that one instance keeps while a move stands still.
 pub const MOST_KEPT_NOES: u64 = 5_000;
 
+/// Which side of a move this instance is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MoveNow {
+    Old(OldSide),
+    New(NewSide),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NoKind {
@@ -36,6 +43,8 @@ pub struct MovedFrom {
 }
 
 pub trait MoveRepo {
+    /// Where this instance stands in a move, of either side.
+    fn current(&self) -> Result<Option<MoveNow>, DbFault>;
     /// `None` when there is no ticket on this instance.
     fn old(&self) -> Result<Option<OldSide>, DbFault>;
     /// `None` ends the old side's ticket.
@@ -51,4 +60,8 @@ pub trait MoveRepo {
     fn add_came_from(&self, address: &str, at: Timestamp) -> Result<(), DbFault>;
     /// The old instance heard that this one works.
     fn tell_came_from(&self, address: &str) -> Result<(), DbFault>;
+    /// Staff who may work here and can sign in only with a passkey.
+    fn passkey_only_people(&self) -> Result<Vec<String>, DbFault>;
+    /// The number of migrations the database has seen.
+    fn steps_seen(&self) -> Result<u32, DbFault>;
 }

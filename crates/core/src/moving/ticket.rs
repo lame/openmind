@@ -92,7 +92,7 @@ fn split_origin(origin: &str) -> Option<(&str, Option<&str>, bool)> {
     Some((host, port, is_local))
 }
 
-fn is_good_origin(origin: &str) -> bool {
+pub(crate) fn is_good_origin(origin: &str) -> bool {
     let Some((host, port, is_local)) = split_origin(origin) else {
         return false;
     };
@@ -122,6 +122,11 @@ fn derived<const N: usize>(secret: &[u8; SECRET_BYTES], info: &[u8]) -> Zeroizin
 impl MoveTicket {
     pub fn new(secret: Zeroizing<[u8; SECRET_BYTES]>, from: String) -> Self {
         Self { secret, from }
+    }
+
+    /// From 32 fresh random bytes.
+    pub fn new_random(secret: [u8; SECRET_BYTES], from: String) -> Self {
+        Self::new(Zeroizing::new(secret), from)
     }
 
     /// The text that a person copies: the secret, then the address of the old instance.

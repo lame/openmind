@@ -9,6 +9,8 @@ use jiff::{SignedDuration, Timestamp};
 use crate::keys::{Purpose, RootKey, same};
 use crate::sign_in::after;
 
+use super::ticket::is_good_origin;
+
 const START: &str = "openmind-passed-1.";
 const QUESTION_START: &str = "openmind-move-other-1.";
 const MARK_LASTS: SignedDuration = SignedDuration::from_mins(5);
@@ -117,6 +119,32 @@ impl Question {
             self.one,
             self.two
         )
+    }
+
+    /// Strict: only the one form that [`Self::text`] writes is read.
+    pub fn read(text: &str) -> Result<Self, NotPassedOn> {
+        let body = text.strip_prefix(QUESTION_START).ok_or(NotPassedOn)?;
+        let (bytes, origins) = body.split_once('.').ok_or(NotPassedOn)?;
+        let decoded = URL_SAFE_NO_PAD.decode(bytes).map_err(|_| NotPassedOn)?;
+        if URL_SAFE_NO_PAD.encode(&decoded) != bytes {
+            return Err(NotPassedOn);
+        }
+        let bytes =
+            <[u8; QUESTION_BYTES]>::try_from(decoded.as_slice()).map_err(|_| NotPassedOn)?;
+        let split = origins
+            .char_indices()
+            .filter(|(_, letter)| *letter == '.')
+            .find_map(|(at, _)| {
+                let (one, two) = origins.split_at(at);
+                let two = two.strip_prefix('.')?;
+                (is_good_origin(one) && is_good_origin(two)).then_some((one, two))
+            })
+            .ok_or(NotPassedOn)?;
+        Ok(Self {
+            bytes,
+            one: split.0.to_owned(),
+            two: split.1.to_owned(),
+        })
     }
 }
 

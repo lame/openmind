@@ -419,5 +419,8 @@ it("runs every action's example on the platform's database", async () => {
     'decide_import_names failed: NotFound',
     'run_import failed: NotFound',
     'cut_over failed: NotFound',
+    'make_move_ticket failed: NeedsStrongSignIn',
+    'get_move failed: NotFound',
+    'end_move failed: NotFound',
   ]);
 });

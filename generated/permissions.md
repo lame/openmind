@@ -504,3 +504,6 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `decide_import_names` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `run_import` | Money | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `cut_over` | Money | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `make_move_ticket` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `get_move` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `end_move` | Access | `Can(CompanyEdit, Company)` | only a person | OwnPages |

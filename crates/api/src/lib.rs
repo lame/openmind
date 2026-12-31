@@ -3,9 +3,12 @@
 mod caller;
 mod company_store;
 mod files;
+mod forward;
+mod moving;
 mod public;
 mod routes;
 mod settings;
+mod standing;
 mod trial_restore;
 mod upkeep;
 mod variables;
@@ -25,7 +28,7 @@ use openmind_core::network::{household, household_of};
 use openmind_core::site_key::read_site_key;
 use openmind_platform::ambient::WorkerClock;
 use openmind_ports::ambient::Clock as _;
-use worker::{Context, Env, Method, Request, Response, Result, event};
+use worker::{Context, Env, Headers, Method, Request, Response, Result, event};
 
 /// The name of a company's one object.
 const COMPANY: &str = "company";
@@ -90,9 +93,14 @@ async fn payment_box(request: Request, env: &Env, origin: &str) -> Result<Respon
     if rules.status_code() != 200 {
         return Ok(rules);
     }
+    if rules.headers().get("X-Openmind-Box-Rules")?.is_none() {
+        return Ok(rules);
+    }
+    let kept = Headers::from_iter(rules.headers());
+    kept.delete("X-Openmind-Box-Rules")?;
     let page = env.assets("ASSETS")?;
     let page = page.fetch(format!("{origin}/pay-box"), None).await?;
-    Ok(page.with_headers(rules.headers().clone()))
+    Ok(page.with_headers(kept))
 }
 
 /// The button of an email program to stop our emails. A person who opens the same link gets the page
@@ -133,6 +141,7 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
     let refusal = if let Some(limit) = limit_for(&request.method(), &path) {
         over(request, env, limit).await?
     } else if let Some(token) = token {
+        // Programs count by their token. Move requests other than take and other are here.
         let is_within = within(env, "PROGRAM_LIMIT", token_hash(&token)).await?;
         (!is_within).then_some(ProblemCode::TooManyRequests)
     } else {
@@ -157,8 +166,9 @@ async fn over(request: &Request, env: &Env, limit: &str) -> Result<Option<Proble
         Server::ForItself { key } => within(env, "SERVER_LIMIT", format!("{key} rules")).await?,
         Server::SaysNoVisitor => return Ok(Some(ProblemCode::UnreadableRequest)),
         Server::IsNot => {
-            let network = request.headers().get("CF-Connecting-IP")?;
-            within(env, limit, household_of(&network.unwrap_or_default())).await?
+            let root = settings::root(env);
+            let network = caller::network(request, root.as_ref(), WorkerClock.now())?;
+            within(env, limit, household_of(&network)).await?
         }
     };
     Ok((!is_within).then_some(ProblemCode::TooManyRequests))
@@ -233,24 +243,26 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     } else if *method == Method::Options {
         // Only browsers ask first, and each page a few times.
         Some("PUBLIC_LIMIT")
-    } else if [
-        PUBLIC,
-        FOLDER,
-        PULLED_AT,
-        news::FOLDER,
-        STAYS,
-        LEAVES,
-        FLAGS,
-        RULES,
-        FOR_TEST,
-        // Each guess of its key reads the bucket.
-        upkeep::FOLDER,
-        PASSKEY_START,
-        box_page::PAGE,
-    ]
-    .iter()
-    .chain(&COUNTS)
-    .any(|start| path.starts_with(start))
+    } else if path == moving::TAKE
+        || path == moving::OTHER
+        || [
+            PUBLIC,
+            FOLDER,
+            PULLED_AT,
+            news::FOLDER,
+            STAYS,
+            LEAVES,
+            FLAGS,
+            RULES,
+            FOR_TEST,
+            // Each guess of its key reads the bucket.
+            upkeep::FOLDER,
+            PASSKEY_START,
+            box_page::PAGE,
+        ]
+        .iter()
+        .chain(&COUNTS)
+        .any(|start| path.starts_with(start))
     {
         Some("PUBLIC_LIMIT")
     } else {

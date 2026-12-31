@@ -32,6 +32,9 @@ struct UpkeepState {
     has_set_up_code: bool,
     #[serde(default)]
     backup: Option<UpkeepBackup>,
+    /// A move's state, when there is one. Releases before moves say nothing of it.
+    #[serde(default, rename = "moving")]
+    _moving: Option<Value>,
 }
 
 #[derive(Deserialize)]

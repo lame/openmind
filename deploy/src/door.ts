@@ -26,6 +26,14 @@ export interface BackupFacts {
   readonly failed_tries: number;
 }
 
+/** Where a move stands, for whoever looks after the instance. */
+export interface Moving {
+  readonly side: 'old' | 'new';
+  readonly state: string;
+  readonly other: string | null;
+  readonly may_be_deleted: boolean;
+}
+
 /** What the upkeep door says about the instance. */
 export interface InstanceState {
   readonly release: string | null;
@@ -42,6 +50,8 @@ export interface InstanceState {
   readonly backup: BackupFacts | null;
   /** What waits for a person since a restore. Releases from before that say nothing of it. */
   readonly held: readonly HeldKind[] | null;
+  /** Where a move stands, if there is one. Releases from before that say nothing of it. */
+  readonly moving: Moving | null;
 }
 
 /** A backup that finished after it was asked for. */
@@ -197,14 +207,37 @@ function backupOf(fields: Fields): BackupFacts | null | undefined {
   return backupFactsOf(value) ?? undefined;
 }
 
+function movingOf(value: Json | undefined): Moving | null | undefined {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (!isFields(value)) {
+    return undefined;
+  }
+  const side = value['side'];
+  const state = value['state'];
+  const other = nullableString(value, 'other');
+  const mayBeDeleted = booleanField(value, 'may_be_deleted');
+  if (
+    (side !== 'old' && side !== 'new') ||
+    typeof state !== 'string' ||
+    other === undefined ||
+    mayBeDeleted === undefined
+  ) {
+    return undefined;
+  }
+  return { side, state, other, may_be_deleted: mayBeDeleted };
+}
+
 function instanceStateOf(fields: Fields): InstanceState | null {
   const core = coreOf(fields);
   const flags = flagsOf(fields);
   const backup = backupOf(fields);
-  if (core === null || flags === null || backup === undefined) {
+  const moving = movingOf(fields['moving']);
+  if (core === null || flags === null || backup === undefined || moving === undefined) {
     return null;
   }
-  return { ...core, ...flags, backup, held: heldOf(fields['held']) };
+  return { ...core, ...flags, backup, held: heldOf(fields['held']), moving };
 }
 
 function stateOf(body: string): InstanceState | null {

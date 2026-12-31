@@ -61,6 +61,7 @@ mod links;
 mod live;
 mod marketing;
 mod media;
+mod moving;
 mod notes;
 mod office;
 mod on_site;
@@ -765,6 +766,9 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("create_flag_trigger", ProblemCode::NotFound),
     ("remove_flag_trigger", ProblemCode::NotFound),
     ("connect_with_key", ProblemCode::ServiceUnavailable),
+    ("make_move_ticket", ProblemCode::NeedsStrongSignIn),
+    ("get_move", ProblemCode::NotFound),
+    ("end_move", ProblemCode::NotFound),
 ];
 
 struct Examples(Vec<String>);

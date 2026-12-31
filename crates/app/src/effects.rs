@@ -248,7 +248,7 @@ fn write(
         Effect::SendSignInCode(challenge) => sign_in_code(repos, outside, challenge),
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
         Effect::SendCardCode(challenge) => card_code(repos, outside, challenge),
-        Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
+        Effect::SendNotice { person, notice } => notice_to(repos, person, notice.clone()),
         Effect::SendLastNotice { .. } => last_notice(repos, outside, &claimed.effect),
         Effect::TellOfBookings(person) => sending::news(repos, person, &beside),
         Effect::RemindOfVisit {
@@ -534,7 +534,7 @@ fn last_notice(
     let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());
     let language = language.as_ref().and_then(|language| language.parse().ok());
     let language = language.unwrap_or(company.default_locale);
-    let letter = words::notice(&language, &company.name, *notice);
+    let letter = words::notice(&language, &company.name, notice.clone());
     Ok(Some(message(to.ok_or(fault)?, letter)))
 }
 

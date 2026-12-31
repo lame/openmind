@@ -49,6 +49,7 @@ pub mod mcp;
 pub mod me;
 pub mod memberships;
 pub mod month;
+pub mod moving;
 pub mod notes;
 mod parts;
 pub mod passes;

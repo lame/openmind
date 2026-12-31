@@ -3,10 +3,10 @@
 use jiff::Timestamp;
 use openmind_core::moving::{NewSide, NewState, OldSide, OldState};
 use openmind_ports::database::{DbFault, Row, Sql};
-use openmind_ports::repos::moves::{KeptNo, MOST_KEPT_NOES, MoveRepo, MovedFrom, NoKind};
+use openmind_ports::repos::moves::{KeptNo, MOST_KEPT_NOES, MoveNow, MoveRepo, MovedFrom, NoKind};
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, json, time, word};
+use crate::columns::{at, chosen, first, json, number, time, word};
 
 fn facts<T: serde::Serialize>(value: &T) -> Result<String, DbFault> {
     serde_json::to_string(value).map_err(|_| DbFault::TooLarge)
@@ -41,6 +41,30 @@ fn new_from(row: &dyn Row) -> Result<NewSide, DbFault> {
     Ok(facts)
 }
 
+fn old_now(facts: &str, state: &str) -> Result<OldSide, DbFault> {
+    let side: OldSide = serde_json::from_str(facts).map_err(|_| DbFault::Corrupt {
+        column: "facts_json",
+    })?;
+    let word: OldState = serde_json::from_value(serde_json::Value::String(state.to_owned()))
+        .map_err(|_| DbFault::Corrupt { column: "state" })?;
+    if side.state != word {
+        return Err(DbFault::Corrupt { column: "state" });
+    }
+    Ok(side)
+}
+
+fn new_now(facts: &str, state: &str) -> Result<NewSide, DbFault> {
+    let side: NewSide = serde_json::from_str(facts).map_err(|_| DbFault::Corrupt {
+        column: "facts_json",
+    })?;
+    let word: NewState = serde_json::from_value(serde_json::Value::String(state.to_owned()))
+        .map_err(|_| DbFault::Corrupt { column: "state" })?;
+    if side.state != word {
+        return Err(DbFault::Corrupt { column: "state" });
+    }
+    Ok(side)
+}
+
 fn kept_no(row: &dyn Row) -> Result<KeptNo, DbFault> {
     Ok(KeptNo {
         kind: chosen(row, "kind")?,
@@ -72,6 +96,24 @@ pub(crate) fn keep_no(tx: &impl Sql, no: &KeptNo) -> Result<bool, DbFault> {
 }
 
 impl<S: Sql> MoveRepo for SqlRepos<'_, S> {
+    fn current(&self) -> Result<Option<MoveNow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT side, state, facts_json FROM moves WHERE only_one = 1",
+            &[],
+            |row| {
+                let side = row.text("side")?;
+                let facts = row.text("facts_json")?;
+                let state = row.text("state")?;
+                match side.as_str() {
+                    "old" => Ok(Some(MoveNow::Old(old_now(&facts, &state)?))),
+                    "new" => Ok(Some(MoveNow::New(new_now(&facts, &state)?))),
+                    _ => Err(DbFault::Corrupt { column: "side" }),
+                }
+            },
+        )?;
+        Ok(first(found).flatten())
+    }
+
     fn old(&self) -> Result<Option<OldSide>, DbFault> {
         let found = self.0.rows(
             "SELECT side, state, facts_json FROM moves WHERE only_one = 1",
@@ -183,5 +225,32 @@ impl<S: Sql> MoveRepo for SqlRepos<'_, S> {
             &[address.into()],
         )?;
         Ok(())
+    }
+
+    fn passkey_only_people(&self) -> Result<Vec<String>, DbFault> {
+        self.0.rows(
+            "SELECT trim(given_name || ' ' || family_name) AS name
+             FROM people AS p
+             WHERE p.state = 'active'
+               AND EXISTS (SELECT 1 FROM role_grants AS g
+                 WHERE g.person_id = p.person_id AND g.revoked_at IS NULL)
+               AND EXISTS (SELECT 1 FROM passkeys AS k WHERE k.person_id = p.person_id)
+               AND NOT EXISTS (SELECT 1 FROM authenticators AS a
+                 WHERE a.person_id = p.person_id AND a.confirmed_at IS NOT NULL)
+               AND NOT EXISTS (SELECT 1 FROM recovery_codes AS r
+                 WHERE r.person_id = p.person_id AND r.used_at IS NULL)
+             ORDER BY p.given_name, p.family_name, p.person_id",
+            &[],
+            |row| row.text("name"),
+        )
+    }
+
+    fn steps_seen(&self) -> Result<u32, DbFault> {
+        let found = self
+            .0
+            .rows("SELECT count(*) AS n FROM schema_steps", &[], |row| {
+                number(row, "n")
+            })?;
+        Ok(first(found).unwrap_or_default())
     }
 }

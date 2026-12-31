@@ -29,6 +29,18 @@ pub enum OldState {
     Moved,
 }
 
+impl OldState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Taken => "taken",
+            Self::Stopping => "stopping",
+            Self::Stopped => "stopped",
+            Self::Moved => "moved",
+        }
+    }
+}
+
 /// Why the old instance said no.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum No {
@@ -62,6 +74,9 @@ pub struct OldSide {
     pub sealed_root: Option<String>,
     pub made_by: Id<Person>,
     pub made_at: Timestamp,
+    /// This instance's own address, for the question that it asks the new side.
+    #[serde(default)]
+    pub address: String,
     pub taken_by: Option<String>,
     pub claim_hash: Option<String>,
     pub taken_at: Option<Timestamp>,
@@ -109,6 +124,7 @@ impl OldSide {
             sealed_root: Some(sealed_root),
             made_by,
             made_at: now,
+            address: String::new(),
             taken_by: None,
             claim_hash: None,
             taken_at: None,
@@ -132,7 +148,8 @@ impl OldSide {
     }
 
     fn is_claim_over(&self, now: Timestamp) -> bool {
-        self.state != OldState::Moved
+        // A stop ends by its own hour, never in the middle of it.
+        matches!(self.state, OldState::Open | OldState::Taken)
             && self
                 .taken_at
                 .is_some_and(|at| now >= expiry(at, CLAIM_LASTS))
@@ -305,6 +322,25 @@ impl OldSide {
             heard_live: false,
             ..self.clone()
         })
+    }
+
+    /// The hour passed and the new side proved that it works.
+    pub fn moved_by_itself(&self, now: Timestamp) -> Result<Self, No> {
+        match self.state {
+            OldState::Stopping | OldState::Stopped => {
+                if self.stop_until.is_none_or(|until| now < until) {
+                    return Err(No::NotThere);
+                }
+                Ok(Self {
+                    state: OldState::Moved,
+                    moved_at: Some(now),
+                    heard_live: false,
+                    ..self.clone()
+                })
+            }
+            OldState::Moved => Ok(self.clone()),
+            OldState::Open | OldState::Taken => Err(No::NotThere),
+        }
     }
 
     /// The new instance works, so this one may be deleted.

@@ -59,6 +59,9 @@ pub async fn run_due(
 ) -> Result<Timestamp, DbFault> {
     let due = change(store, |repos| repos.jobs().due(&JobName::IMPORTS, ask.now))?;
     for job in due {
+        if work_stopped(store)? {
+            break;
+        }
         let went = one_step((store, files), systems, ask).await;
         change(store, |repos| match &went {
             Ok(is_more) => {
@@ -75,6 +78,15 @@ pub async fn run_due(
         })?;
     }
     Ok(next(store, &JobName::IMPORTS, ask.now)?.min(after(ask.now, HOUR)))
+}
+
+fn work_stopped(store: &dyn Store) -> Result<bool, DbFault> {
+    let mut stopped = false;
+    store.look(&mut |repos| {
+        stopped = crate::moving::old::is_shut(repos)?;
+        Ok(())
+    })?;
+    Ok(stopped)
 }
 
 /// The screen says why nothing moves.

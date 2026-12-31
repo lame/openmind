@@ -23,6 +23,19 @@ pub enum NewState {
     Arrived,
 }
 
+impl NewState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ready => "ready",
+            Self::Rehearsing => "rehearsing",
+            Self::Rehearsed => "rehearsed",
+            Self::Going => "going",
+            Self::Copying => "copying",
+            Self::Arrived => "arrived",
+        }
+    }
+}
+
 /// What a rehearsal found, and the numbers of the last trial.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MoveReport {

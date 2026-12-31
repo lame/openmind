@@ -198,7 +198,7 @@ pub enum SubstituteNews {
     NotNeeded,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Notice {
     PasswordChanged,
@@ -213,6 +213,12 @@ pub enum Notice {
     /// Staff chose another one for all that is sent.
     MainEmailChanged,
     Card(CardNews),
+    /// An owner made a ticket to move the studio.
+    MoveTicketMade,
+    /// Someone took the ticket, at this address.
+    MoveTicketTaken {
+        address: String,
+    },
 }
 
 /// What someone hears about the card their membership is charged to.

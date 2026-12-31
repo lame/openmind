@@ -259,6 +259,7 @@ pub fn box_rules(store: &dyn Store) -> Result<Response> {
     };
     let headers = Headers::new();
     headers.set("Content-Type", "text/html; charset=utf-8")?;
+    headers.set("X-Openmind-Box-Rules", "1")?;
     headers.set("Content-Security-Policy", &policy)?;
     headers.set("Permissions-Policy", box_page::PERMISSIONS)?;
     // The website around it needs no address of ours, and Stripe wants to know the site.

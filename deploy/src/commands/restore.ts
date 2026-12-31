@@ -45,6 +45,8 @@ const WHY_NOT: Readonly<Record<string, string>> = {
     'This backup was tried in an empty database first, and not everything came back. So it was not used. Choose another one.',
   no_fresh_backup:
     'The data of today is in no backup yet. Run the same command again, or add --without-backup if today’s data may be lost.',
+  moving:
+    'This instance is an old side of a move and stands still, or has moved, so a backup cannot be restored here. Let the move go first, or restore it at the new address.',
 };
 
 /** What people call the kinds that are held most. The others are named as the program does. */

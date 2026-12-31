@@ -42,13 +42,13 @@ fn contact(
 fn tell_main(
     person: &Id<Person>,
     own: &[ContactRow],
-    notice: Notice,
+    notice: &Notice,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     for row in own.iter().filter(|row| row.is_main) {
         if let Reach::Email(address) = &row.reach {
-            tell_at(address, (person, notice), repos, ask)?;
+            tell_at(address, (person, notice.clone()), repos, ask)?;
         }
     }
     Ok(())
@@ -96,7 +96,7 @@ impl Command for AddContact {
         }
         let contact_point_id = ask.new_id()?;
         if matches!(reach, Reach::Email(_)) {
-            tell_main(&person, &own, Notice::EmailAdded, repos, ask)?;
+            tell_main(&person, &own, &Notice::EmailAdded, repos, ask)?;
         }
         repos
             .directory()
@@ -168,7 +168,7 @@ impl Command for MakeMainContact {
         let row = contact(person, &self.contact_point_id, repos, ask)?;
         if matches!(row.reach, Reach::Email(_)) && !row.is_main {
             let own = repos.directory().contacts(person)?;
-            tell_main(person, &own, Notice::MainEmailChanged, repos, ask)?;
+            tell_main(person, &own, &Notice::MainEmailChanged, repos, ask)?;
         }
         repos.directory().make_main(person, &row)?;
         note(person, repos, ask)

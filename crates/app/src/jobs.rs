@@ -68,10 +68,22 @@ pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
         Ok(())
     })?;
     for job in due {
+        if work_stopped(store)? {
+            break;
+        }
         run(job, store, ask)?;
     }
     // Also of those that were not due, such as an offer that is over in some minutes.
     Ok(next(store, &JobName::INSIDE, ask.now)?.min(after(ask.now, HOUR)))
+}
+
+fn work_stopped(store: &dyn Store) -> Result<bool, DbFault> {
+    let mut stopped = false;
+    store.look(&mut |repos| {
+        stopped = crate::moving::old::is_shut(repos)?;
+        Ok(())
+    })?;
+    Ok(stopped)
 }
 
 /// Its work and its next time are kept together.

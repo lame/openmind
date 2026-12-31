@@ -564,6 +564,8 @@ pub enum DomainEvent {
     ImportMoved {
         import: Id<Import>,
     },
+    /// Where a move of the company stands changed.
+    MoveChanged,
     /// Also when it is new.
     BookingMoved {
         booking: Id<Booking>,
@@ -906,7 +908,7 @@ impl DomainEvent {
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
-            | VariableChanged | TestKeyChanged | WebhooksChanged)
+            | VariableChanged | TestKeyChanged | WebhooksChanged | MoveChanged)
     }
 }
 

@@ -941,6 +941,7 @@ dependencies = [
  "openmind-platform",
  "openmind-ports",
  "openmind-store",
+ "serde",
  "serde_json",
  "worker",
 ]
@@ -1109,6 +1110,7 @@ name = "openmind-ports"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "futures-util",
  "jiff",
  "openmind-contract",
  "openmind-core",

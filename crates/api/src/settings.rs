@@ -120,7 +120,7 @@ impl Http for Nowhere {
 }
 
 /// The only way to the internet, for every service but email.
-fn outside(env: &Env) -> Outside {
+pub(crate) fn outside(env: &Env) -> Outside {
     Outside {
         http: if is_try_out(env) {
             Rc::new(Nowhere)

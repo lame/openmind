@@ -29,17 +29,26 @@ pub struct MoveTaken {
 /// Where the move stands on the old instance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct GetMoveState {}
+pub struct GetMove {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MoveState {
     pub state: OldState,
     /// The owner who made the ticket.
     pub made_by: Option<Id<Person>>,
+    #[schemars(with = "Option<String>")]
+    pub made_at: Option<Timestamp>,
     /// The address of the owner who made the ticket, where emails go to them.
     pub email_to: Option<String>,
     /// Where emails go from.
     pub email_from: Option<String>,
+    /// The address that took the ticket.
+    pub taken_by: Option<String>,
+    #[schemars(with = "Option<String>")]
+    pub taken_at: Option<Timestamp>,
+    /// When the ticket or the claim ends.
+    #[schemars(with = "Option<String>")]
+    pub ends_at: Option<Timestamp>,
     pub release: Option<String>,
     /// The number of migrations the database has seen.
     pub migrations: u32,
@@ -48,11 +57,30 @@ pub struct MoveState {
     /// Only a backup that was checked.
     pub newest_backup: Option<MoveBackedUp>,
     pub is_backing_up: bool,
-    pub passkey_only_people: u64,
+    /// Staff who may work here and can sign in only with a passkey.
+    pub passkey_only_people: Vec<String>,
     pub heard_live: bool,
     /// Names of variables that are set at Cloudflare and not in the app, so they do not travel.
     pub settings_at_cloudflare: Vec<String>,
 }
+
+/// Makes a ticket for whoever sets up the new instance. Shown once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MakeMoveTicket {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MoveTicketMade {
+    /// The text to copy to the new instance.
+    pub ticket: Token,
+    #[schemars(with = "String")]
+    pub ends_at: Timestamp,
+}
+
+/// Ends the ticket until the old instance stops.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EndMove {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MoveStopped {
@@ -79,14 +107,15 @@ pub struct MoveBackup {}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ListMoveNames {
-    /// The last name seen; the next page begins after it.
-    pub after: Option<String>,
+    /// The opaque cursor of the page before.
+    pub cursor: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MoveNames {
     pub items: Vec<MoveObject>,
-    pub is_more: bool,
+    /// The opaque cursor for the next page, if there is one.
+    pub cursor: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

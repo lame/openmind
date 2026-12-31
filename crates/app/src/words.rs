@@ -92,6 +92,52 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::EmailAdded => ways_changed(locale, company, Change::EmailAdded),
         Notice::EmailRemoved => ways_changed(locale, company, Change::EmailRemoved),
         Notice::MainEmailChanged => ways_changed(locale, company, Change::MainEmailChanged),
+        Notice::MoveTicketMade => move_ticket_made(locale, company),
+        Notice::MoveTicketTaken { address } => move_ticket_taken(locale, company, &address),
+    }
+}
+
+fn move_ticket_made(locale: &Locale, company: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{company}: a ticket to move the studio was made"),
+            text: format!(
+                "Someone made a ticket to move {company} to another host. Whoever has it can \
+                 take the studio's data to an instance of their own, so keep it safe. If you did \
+                 not make it, sign in and stop the move. It ends in seven days if nobody takes it.\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{company}: se creó un código para mudar el estudio"),
+            text: format!(
+                "Alguien creó un código para mudar {company} a otro servidor. Quien lo tenga puede \
+                 llevarse los datos del estudio a una instancia propia, así que guárdalo bien. Si \
+                 no lo creaste tú, entra y detén la mudanza. Termina en siete días si nadie lo usa.\n"
+            ),
+        },
+    }
+}
+
+fn move_ticket_taken(locale: &Locale, company: &str, address: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{company}: the ticket to move the studio was taken"),
+            text: format!(
+                "The ticket to move {company} was taken by {address}. If that was you, there is \
+                 nothing to do. If it was not, sign in and stop the move. Stopping it keeps them \
+                 from the data here, but they already have the root key, and it cannot be changed \
+                 yet: they could open any backup that they get hold of.\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{company}: alguien usó el código para mudar el estudio"),
+            text: format!(
+                "El código para mudar {company} lo usó {address}. Si fuiste tú, no tienes que \
+                 hacer nada. Si no, entra y detén la mudanza. Detenerla les cierra los datos de \
+                 aquí, pero ya tienen la clave raíz, y todavía no se puede cambiar: podrían abrir \
+                 cualquier copia de seguridad que consigan.\n"
+            ),
+        },
     }
 }
 

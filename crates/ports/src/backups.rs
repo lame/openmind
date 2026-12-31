@@ -1,7 +1,10 @@
 //! What a backup needs: the whole database at one moment, a place to keep it, and an empty
 //! database to try it in.
 
+use std::pin::Pin;
+
 use async_trait::async_trait;
+use futures_util::Stream;
 use jiff::Timestamp;
 use openmind_core::backup::{Line, Manifest, TableSum};
 use openmind_core::id::{EffectRow, Id};
@@ -34,6 +37,44 @@ pub trait Archive {
     async fn names(&self, start: &str) -> Result<Vec<String>, ServiceFault>;
     /// Removes all whose name starts so.
     async fn remove_all(&self, start: &str) -> Result<(), ServiceFault>;
+}
+
+/// One name in a page of a bucket.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BucketEntry {
+    pub name: String,
+    pub size_bytes: u64,
+    /// The checksum that the bucket gives.
+    pub etag: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BucketPage {
+    pub items: Vec<BucketEntry>,
+    /// The opaque cursor for the next page, if there is one.
+    pub cursor: Option<String>,
+}
+
+pub type ObjectBytes = Pin<Box<dyn Stream<Item = Result<Vec<u8>, ServiceFault>>>>;
+
+/// One object of a bucket, streamed.
+pub struct BucketObject {
+    pub etag: String,
+    pub size_bytes: u64,
+    pub bytes: ObjectBytes,
+}
+
+impl std::fmt::Debug for BucketObject {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("BucketObject(..)")
+    }
+}
+
+/// A bucket as a move reads it: pages of names and the bytes of one object.
+#[async_trait(?Send)]
+pub trait BucketObjects {
+    async fn page(&self, cursor: Option<&str>, at_most: u32) -> Result<BucketPage, ServiceFault>;
+    async fn object(&self, name: &str) -> Result<Option<BucketObject>, ServiceFault>;
 }
 
 /// Hands in every line of a backup, in order.

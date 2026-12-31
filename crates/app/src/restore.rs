@@ -17,6 +17,7 @@ use openmind_ports::repos::Store;
 use openmind_ports::service::ServiceFault;
 
 use crate::backups::{Tools, all, fetch, look, place, restores};
+use crate::moving::old as moving_old;
 
 const FOLDER: &str = "backups/";
 /// Today's data has to be in a backup no older than this.
@@ -159,6 +160,9 @@ pub async fn restore(
     how: How,
 ) -> Result<RestoreAnswer, RestoreFault> {
     let knows = tools.copier.knows_steps();
+    if moving_old::restore_refused(tools.store)? {
+        return Ok(refused(RestoreRefusal::Moving));
+    }
     let names = tools.archive.names(&place(id)).await?;
     if names.is_empty() {
         return Ok(refused(RestoreRefusal::NotThere));

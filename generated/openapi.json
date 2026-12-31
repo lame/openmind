@@ -9217,6 +9217,11 @@
         ],
         "type": "object"
       },
+      "EndMove": {
+        "additionalProperties": false,
+        "description": "Ends the ticket until the old instance stops.",
+        "type": "object"
+      },
       "EndMyMembership": {
         "additionalProperties": false,
         "description": "Leaves, as agreed: after what is paid for and after the months the member agreed to stay.",
@@ -15197,6 +15202,11 @@
         ],
         "type": "object"
       },
+      "MakeMoveTicket": {
+        "additionalProperties": false,
+        "description": "Makes a ticket for whoever sets up the new instance. Shown once.",
+        "type": "object"
+      },
       "MakeTestKey": {
         "additionalProperties": false,
         "type": "object"
@@ -16520,6 +16530,22 @@
         ],
         "type": "object"
       },
+      "MoveBackedUp": {
+        "properties": {
+          "began_at": {
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^bak_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "began_at"
+        ],
+        "type": "object"
+      },
       "MovePost": {
         "additionalProperties": false,
         "description": "Another time for a post that waits for approval or for its time. The approval stays.",
@@ -16541,6 +16567,150 @@
           "post_id",
           "when",
           "version"
+        ],
+        "type": "object"
+      },
+      "MoveState": {
+        "properties": {
+          "email_from": {
+            "description": "Where emails go from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_to": {
+            "description": "The address of the owner who made the ticket, where emails go to them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ends_at": {
+            "description": "When the ticket or the claim ends.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heard_live": {
+            "type": "boolean"
+          },
+          "is_backing_up": {
+            "type": "boolean"
+          },
+          "made_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "made_by": {
+            "description": "The owner who made the ticket.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "migrations": {
+            "description": "The number of migrations the database has seen.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "newest_backup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoveBackedUp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only a backup that was checked."
+          },
+          "passkey_only_people": {
+            "description": "Staff who may work here and can sign in only with a passkey.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "release": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "root_key_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settings_at_cloudflare": {
+            "description": "Names of variables that are set at Cloudflare and not in the app, so they do not travel.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OldState"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoveStopped"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taken_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taken_by": {
+            "description": "The address that took the ticket.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "migrations",
+          "is_backing_up",
+          "passkey_only_people",
+          "heard_live",
+          "settings_at_cloudflare"
+        ],
+        "type": "object"
+      },
+      "MoveStopped": {
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "stopped_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "until"
         ],
         "type": "object"
       },
@@ -16583,6 +16753,22 @@
           "task_id",
           "state",
           "version"
+        ],
+        "type": "object"
+      },
+      "MoveTicketMade": {
+        "properties": {
+          "ends_at": {
+            "type": "string"
+          },
+          "ticket": {
+            "description": "The text to copy to the new instance.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "ends_at"
         ],
         "type": "object"
       },
@@ -17735,6 +17921,16 @@
           "needs_sign_in"
         ],
         "type": "object"
+      },
+      "OldState": {
+        "enum": [
+          "open",
+          "taken",
+          "stopping",
+          "stopped",
+          "moved"
+        ],
+        "type": "string"
       },
       "OnDays": {
         "description": "When hours count.",
@@ -49710,6 +49906,144 @@
           }
         },
         "summary": "Note that money went back",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/moves": {
+      "get": {
+        "description": "The ticket, who made it and when, who took it and when, when it ends, and the people who can sign in only with a passkey.",
+        "operationId": "get_move",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveState"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Where the move stands",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/moves/end": {
+      "post": {
+        "description": "Takes back the ticket of a move, until the old instance stops. The claim that was taken with it stops working too.",
+        "operationId": "end_move",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/EndMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End the ticket to move the studio",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/moves/ticket": {
+      "post": {
+        "description": "Makes the ticket that another instance uses to take this company's root key and data. Shown once. Only an owner with a second factor can make it, and a new ticket ends the one before.",
+        "operationId": "make_move_ticket",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/MakeMoveTicket"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveTicketMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a ticket to move the studio",
         "x-studio-sites": false
       }
     },

@@ -102,6 +102,7 @@ use openmind_contract::memberships::{
     KeepMyMembership, ListClientMemberships, ListMyMemberships, ListOwed, ResumeBilling,
     UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
 };
+use openmind_contract::moving::{EndMove, GetMove, MakeMoveTicket};
 use openmind_contract::notes::{ChangeNote, ListNotes, RemoveNote, WriteNote};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
@@ -278,6 +279,13 @@ pub fn visit(visitor: &mut impl Visit) {
     agents(visitor);
     upkeep(visitor);
     imports(visitor);
+    moving(visitor);
+}
+
+fn moving(visitor: &mut impl Visit) {
+    visitor.command::<MakeMoveTicket>();
+    visitor.query::<GetMove>();
+    visitor.command::<EndMove>();
 }
 
 fn upkeep(visitor: &mut impl Visit) {
