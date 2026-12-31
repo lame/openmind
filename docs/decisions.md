@@ -32,6 +32,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-30 | Agents have sign-ins of their own, belong to a person, and can be limited and ended | [27](design/27-access.md) |
 | 2026-12-30 | We keep a sealed copy of the root key of each company that we host, for an offline key | [#88](https://github.com/lame/openmind/pull/88) |
 | 2026-12-30 | Plans and the state of the work live in the repository and its issues | So that anyone can go on with it |
+| 2026-12-31 | The key that signs releases is kept in 1Password, and only its owner makes it | [ci-and-releases.md](ci-and-releases.md#the-key) |
 
 ## Chosen while building, open to change
 

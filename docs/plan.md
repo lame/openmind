@@ -71,7 +71,8 @@ nothing until someone enters a key or turns them on. The guide has to say which 
    shifts, playbooks, guest passes, help pages, the "we have moved" message and the trial on websites?
 2. Which studio is the first, and does its owner agree to a rehearsal with its real data?
 3. When to open the accounts that v0.1 can't do without: Cloudflare with a domain, and Stripe.
-4. Where the key that signs releases is kept ([how it is made](ci-and-releases.md#the-signed-package)).
+
+Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has to [make it](ci-and-releases.md#the-key).
 
 ## The epics
 
