@@ -133,6 +133,16 @@ pub struct TurnAutoEmail {
     pub version: u32,
 }
 
+/// Sends a copy of an email that sends itself, as it is now, to the address of whoever asks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TestAutoEmail {
+    pub studio_id: Id<Studio>,
+    pub occasion: Occasion,
+    /// One of those the email is written in, such as `en` or `es-US`.
+    pub language: String,
+}
+
 /// The page behind one email. It opens without signing in, so it has no name on it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

@@ -206,8 +206,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `schedule_campaign` | ReachesPeople | `CanSomewhere(MarketingApprove)` | SendMessages | OwnPages |
 | `cancel_campaign` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `test_campaign` | Change | `CanSomewhere(MarketingEdit)` | only a person | OwnPages |
 | `change_auto_email` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `turn_auto_email` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `test_auto_email` | Change | `CanSomewhere(MarketingEdit)` | only a person | OwnPages |
 | `list_media` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |

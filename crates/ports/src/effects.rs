@@ -3,10 +3,11 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_core::auto_email::Occasion;
 use openmind_core::id::{
     AppointmentRequest, AutoEmail, Booking, Campaign, Challenge, Connection, EffectRow, Experiment,
     FlagTest, Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost,
-    StoredFile, Substitution, WebhookTarget,
+    StoredFile, Studio, Substitution, WebhookTarget,
 };
 use openmind_core::linked::AppProvider;
 use openmind_core::texting::TextKind;
@@ -65,6 +66,14 @@ pub enum Effect {
     },
     /// Sends one of the emails that send themselves, if it is still true.
     SendAutoEmail(Id<AutoEmail>),
+    /// Sends a test of an email, as it was saved, to the person who asked for it and to nobody
+    /// else.
+    SendTestEmail {
+        person: Id<Person>,
+        email: TestedEmail,
+        language: String,
+        origin: String,
+    },
     /// Tells a person all the news about bookings that waits for them.
     TellOfBookings(Id<Person>),
     /// Reminds of a visit, if it still begins then.
@@ -152,6 +161,17 @@ pub enum Effect {
     FollowRefund {
         refund: Id<Refund>,
         asked: Option<u32>,
+    },
+}
+
+/// Which email a test is of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "about")]
+pub enum TestedEmail {
+    Campaign(Id<Campaign>),
+    Auto {
+        studio: Id<Studio>,
+        occasion: Occasion,
     },
 }
 
@@ -247,6 +267,7 @@ impl Effect {
             Self::TellOfFlag { .. } => "TellOfFlag",
             Self::SendCampaign { .. } => "SendCampaign",
             Self::SendAutoEmail(_) => "SendAutoEmail",
+            Self::SendTestEmail { .. } => "SendTestEmail",
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",

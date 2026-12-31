@@ -30,6 +30,7 @@ use crate::marketing::auto_sending;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
+use crate::marketing::test_emails;
 use crate::saved_cards;
 use crate::sites::builds;
 use crate::telling::{self, sending};
@@ -173,6 +174,9 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     if let Effect::SendAutoEmail(id) = &claimed.effect {
         return auto_sending::send(outside, id, claimed).await;
     }
+    if let Effect::SendTestEmail { .. } = &claimed.effect {
+        return test_emails::send(outside, claimed).await;
+    }
     if let Effect::SendText {
         person,
         merchant,
@@ -215,12 +219,16 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
 }
 
 /// The same for the record that theirs went into, if it was joined with another meanwhile.
-fn for_whom(claimed: &ClaimedEffect, repos: &dyn Repos) -> Result<ClaimedEffect, DbFault> {
+pub(crate) fn for_whom(
+    claimed: &ClaimedEffect,
+    repos: &dyn Repos,
+) -> Result<ClaimedEffect, DbFault> {
     let mut claimed = claimed.clone();
     if let Effect::SendNotice { person, .. }
     | Effect::TellOfBookings(person)
     | Effect::TellOfRequest { person, .. }
-    | Effect::RemindOfCard { person, .. } = &mut claimed.effect
+    | Effect::RemindOfCard { person, .. }
+    | Effect::SendTestEmail { person, .. } = &mut claimed.effect
     {
         *person = repos.joining().now_of(person)?;
     }
@@ -283,6 +291,7 @@ fn write(
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
+        | Effect::SendTestEmail { .. }
         | Effect::SendText { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
@@ -328,7 +337,8 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfBill { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendNumbers { .. }
-        | Effect::SendReceipt { .. } => true,
+        | Effect::SendReceipt { .. }
+        | Effect::SendTestEmail { .. } => true,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendCardCode(_)
@@ -409,6 +419,7 @@ async fn act_outside(
         | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
+        | Effect::SendTestEmail { .. }
         | Effect::SendText { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))

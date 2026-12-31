@@ -281,6 +281,11 @@ agents: with ReadPeople
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
+agents: never
+  test_campaign *
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
+sign-in: usual
 agents: proposes with EditSite
   save_flag_segment
   list_in_segment *
@@ -378,6 +383,11 @@ agents: with ReadStudio
   get_flag_test_results *
   get_flag_use *
   list_flag_triggers
+
+people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
+sign-in: usual
+agents: never
+  test_auto_email
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: nobody
 sign-in: usual

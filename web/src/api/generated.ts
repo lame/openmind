@@ -4080,6 +4080,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/auto-emails/test": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send yourself a test of an email that sends itself
+         * @description Sends a copy of an email that sends itself, as it is now, to the address of the person who asks, and to nobody else.
+         */
+        readonly post: operations["test_auto_email"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/auto-emails/turn": {
         readonly parameters: {
             readonly query?: never;
@@ -4234,6 +4254,26 @@ export interface paths {
          * @description Approves an email as it is, to go out at once or at a time. It goes to everyone who fits its group then and agreed to marketing email.
          */
         readonly post: operations["schedule_campaign"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns/test": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send yourself a test of an email to clients
+         * @description Sends a copy of an email to clients, as it was saved, to the address of the person who asks, and to nobody else.
+         */
+        readonly post: operations["test_campaign"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -19016,9 +19056,28 @@ export interface components {
             /** @description The rule whose split or gradual change it compares. `null` for that of everyone else. */
             readonly rule?: string | null;
         };
+        /** @description Sends a copy of an email that sends itself, as it is now, to the address of whoever asks. */
+        readonly TestAutoEmail: {
+            /** @description One of those the email is written in, such as `en` or `es-US`. */
+            readonly language: string;
+            readonly occasion: components["schemas"]["Occasion"];
+            readonly studio_id: string;
+        };
+        /** @description Sends a copy of an email to clients, as it was saved, to the address of whoever asks. */
+        readonly TestCampaign: {
+            readonly campaign_id: string;
+            /** @description One of those the email is written in, such as `en` or `es-US`. */
+            readonly language: string;
+        };
         readonly TestKey: {
             /** @description Shown only now. */
             readonly key: string;
+        };
+        /** @description Where a test went, and whether emails there came back before. */
+        readonly TestOnItsWay: {
+            readonly address: string;
+            /** @description Whether emails to that address came back before, so the test may not arrive. */
+            readonly comes_back: boolean;
         };
         readonly TestVariable: {
             /** @description Text, because the one that asks can be of another release and know fewer. */
@@ -27932,6 +27991,49 @@ export interface operations {
             };
         };
     };
+    readonly test_auto_email: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "language": "en",
+                 *       "occasion": "first_visit",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TestAutoEmail"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TestOnItsWay"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly turn_auto_email: {
         readonly parameters: {
             readonly query?: never;
@@ -28269,6 +28371,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly test_campaign: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "campaign_id": "cmp_00000000010000000000000000",
+                 *       "language": "en"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TestCampaign"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TestOnItsWay"];
                 };
             };
             /** @description A problem */

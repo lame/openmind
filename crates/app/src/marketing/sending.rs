@@ -2,16 +2,14 @@
 //! does not wait for the whole list.
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_contract::campaigns::CampaignLetter;
 use openmind_contract::places::Address;
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::campaign::{
-    CampaignState, CampaignStep, DeliveryState, for_person, in_language, may_hand_over_again,
+    CampaignState, CampaignStep, DeliveryState, in_language, may_hand_over_again,
 };
 use openmind_core::consent::Agreed;
 use openmind_core::id::{Campaign, EffectRow, Id, Merchant, Person, Studio};
 use openmind_core::locale::Locale;
-use openmind_core::mail_page::MailPage;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, NewEffect};
@@ -23,8 +21,8 @@ use openmind_ports::service::{FaultKind, IdempotencyKey, ServiceFault, Written};
 use crate::checkout::follow::own_ask;
 use crate::effects::{Outside, wait};
 use crate::marketing::email_pictures;
+use crate::marketing::writing::{self, CampaignFacts};
 use crate::passes::worth::earliest_today;
-use crate::words::{self, WhyAnEmail};
 
 const PEOPLE_IN_A_BATCH: u8 = 10;
 /// Well within the time after which another copy of the runner would begin the same batch.
@@ -249,40 +247,31 @@ impl Work<'_> {
         };
         let own = mailbox.language.as_ref();
         let found = in_language(&row.letters, own, &ending.company_language);
-        let (language, CampaignLetter { subject, text }) = found.ok_or(DbFault::Corrupt {
+        let (language, letter) = found.ok_or(DbFault::Corrupt {
             column: "letters_json",
         })?;
-        let language = language.parse().map_err(|_| DbFault::Corrupt {
+        let language: Locale = language.parse().map_err(|_| DbFault::Corrupt {
             column: "letters_json",
         })?;
         let token = agreed.stop_token(&outside.secrets.root);
         let origin = row.origin.as_deref().unwrap_or_default();
         let stop_page = format!("{origin}{STOP_PAGE}{token}");
-        let why = WhyAnEmail {
-            agreed: true,
-            stop: &stop_page,
-            pause: None,
-        };
-        let end = words::end_of_marketing(&language, ending, &why);
         let root = &outside.secrets.root;
         let pictures = email_pictures::shown(&row.pictures, self.repos, (origin, root))?;
-        let subject = for_person(subject, &name.given);
-        let words = for_person(text, &name.given);
-        let page = MailPage {
+        let written = writing::campaign(CampaignFacts {
+            letter,
             language: &language,
-            subject: &subject,
-            before: "",
-            words: &words,
-            after: &end,
+            given: &name.given,
+            ending,
+            stop: &stop_page,
             pictures: &pictures,
-        };
-        let html = page.html();
-        let text = page.text();
+            is_test: false,
+        });
         Ok(Ok(MarketingMessage {
             to: mailbox.email,
-            subject,
-            text,
-            html,
+            subject: written.subject,
+            text: written.text,
+            html: written.html,
             stop_at: format!("{origin}{STOP_AT_ONCE}{token}"),
             once: IdempotencyKey(format!("{}/{}", row.id, agreed.person())),
             agreed,

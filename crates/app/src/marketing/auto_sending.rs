@@ -2,18 +2,13 @@
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
-use openmind_contract::auto_emails::AutoLetter;
 use openmind_core::auto_email::{
-    AskedOn, AutoOffer, LAST_DAY, LATELY, LastPass, Occasion, VISITS_LEFT, days_from, due,
-    good_time, is_due, once_key, page_token,
+    AskedOn, AutoOffer, LATELY, Occasion, days_from, due, good_time, is_due, once_key, page_token,
 };
-use openmind_core::campaign::{
-    DeliveryState, for_person, in_language, is_same_tongue, may_hand_over_again,
-};
+use openmind_core::campaign::{DeliveryState, in_language, is_same_tongue, may_hand_over_again};
 use openmind_core::consent::Agreed;
 use openmind_core::id::{AutoEmail, Id, Merchant, Studio};
 use openmind_core::locale::Locale;
-use openmind_core::mail_page::MailPage;
 use openmind_core::sign_in::after;
 use openmind_core::studio::StudioState;
 use openmind_core::zone::Zone;
@@ -31,17 +26,16 @@ use super::auto_emails::{rewards_friends, still_gives};
 use super::sending::{
     Became, STOP_AT_ONCE, STOP_PAGE, TOO_MANY_REFUSED, became, costly_wait, ending_of, work,
 };
+use super::writing::{self, AutoFacts, PassValues};
 use crate::action::Ask;
 use crate::company::languages;
 use crate::effects::{Outside, wait};
 use crate::marketing::email_pictures;
-use crate::telling::dates;
-use crate::words::{self, WhyAnEmail};
 
 /// Where someone pauses only the emails that ask them to come back.
-pub const PAUSE_PAGE: &str = "/pause/";
+pub(super) const PAUSE_PAGE: &str = "/pause/";
 /// Where someone answers, takes what is offered or chooses another language.
-const LETTER_PAGE: &str = "/hello/";
+pub(super) const LETTER_PAGE: &str = "/hello/";
 /// Long enough for one that did not get through in the evening to go out the next morning.
 const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(30);
 
@@ -321,20 +315,8 @@ fn is_same(one: &AutoEmailToOne, client: &NearClient) -> bool {
     one.pass.is_none() || one.pass.as_ref() == pass
 }
 
-fn button(setting: &AutoEmailRow, origin: &str, page: &str) -> String {
-    match setting.occasion {
-        Occasion::FirstVisit
-        | Occasion::StayedAway
-        | Occasion::PassEndsSoon
-        | Occasion::PassEndsLast => format!("{origin}/"),
-        Occasion::FreeClass => page.to_owned(),
-        Occasion::BringFriend => format!("{origin}/account"),
-        Occasion::Review => setting.link.clone().unwrap_or_default(),
-    }
-}
-
 /// In which languages that the company speaks the same email could be, for the line above it.
-fn others(
+pub(super) fn others(
     setting: &AutoEmailRow,
     language: &Locale,
     repos: &dyn Repos,
@@ -348,29 +330,6 @@ fn others(
         }
     }
     Ok(tongues)
-}
-
-/// What the page behind it is for, besides the button.
-fn more(letter: &AutoLetter, offer: Option<&AutoOffer>, language: &Locale, page: &str) -> String {
-    let days = match offer {
-        Some(AutoOffer::MoreDays { days }) => Some(*days),
-        Some(AutoOffer::FreeClass { .. }) | None => None,
-    };
-    let asks = (!letter.answers.is_empty()).then(|| words::answer_here(language));
-    let gives = days.map(|days| words::more_days_here(language, days));
-    let lines = asks.map(str::to_owned).into_iter().chain(gives);
-    lines.fold(String::new(), |all, line| {
-        format!("{all}{line}: {page}\n\n")
-    })
-}
-
-fn fill(text: &str, given_name: &str, pass: Option<&LastPass>, language: &Locale) -> String {
-    let text = for_person(text, given_name);
-    let Some(pass) = pass else {
-        return text;
-    };
-    text.replace(VISITS_LEFT, &words::visits_left(language, pass.visits_left))
-        .replace(LAST_DAY, &dates::day(pass.ends_on, language))
 }
 
 /// What it offers. One that is sent again offers what it did at first, because that may have arrived.
@@ -417,39 +376,38 @@ fn message(
     let origin = now.setting.origin.as_deref().unwrap_or_default();
     let token = agreed.stop_token(&outside.secrets.root);
     let pause = format!("{origin}{PAUSE_PAGE}{token}");
-    let why = WhyAnEmail {
-        agreed: occasion.needs_a_yes(),
-        stop: &format!("{origin}{STOP_PAGE}{token}"),
-        pause: occasion.misses_them().then_some(pause.as_str()),
-    };
-    let end = words::end_of_marketing(&language, &ending, &why);
-    let pass = now.client.facts.pass.as_ref();
-    let filled = |text: &str| fill(text, &name.given, pass, &language);
+    let stop = format!("{origin}{STOP_PAGE}{token}");
+    let pass = now.client.facts.pass.as_ref().map(|pass| PassValues {
+        visits_left: pass.visits_left,
+        ends_on: pass.ends_on,
+    });
     let page = page_token(&outside.secrets.root, &now.one.id);
     let page = format!("{origin}{LETTER_PAGE}{page}");
     let others = others(&now.setting, &language, repos)?;
-    let top = words::in_another_language(&others, &page);
-    let more = more(letter, offer, &language, &page);
-    let (text, link) = (filled(&letter.text), button(&now.setting, origin, &page));
     let root = &outside.secrets.root;
     let pictures = email_pictures::shown(&now.setting.pictures, repos, (origin, root))?;
-    let subject = filled(&letter.subject);
-    let after = format!("{}: {link}\n\n{more}{end}", letter.button);
-    let page = MailPage {
+    let written = writing::automatic(AutoFacts {
+        letter,
         language: &language,
-        subject: &subject,
-        before: &top,
-        words: &text,
-        after: &after,
+        given: &name.given,
+        ending: &ending,
+        stop: &stop,
+        pause: &pause,
         pictures: &pictures,
-    };
-    let html = page.html();
-    let text = page.text();
+        pass: pass.as_ref(),
+        offer,
+        occasion,
+        link: now.setting.link.as_deref(),
+        origin,
+        page: &page,
+        others: &others,
+        is_test: false,
+    });
     Ok(Some(MarketingMessage {
         to: mailbox.email,
-        subject,
-        text,
-        html,
+        subject: written.subject,
+        text: written.text,
+        html: written.html,
         stop_at: format!("{origin}{STOP_AT_ONCE}{token}"),
         once: IdempotencyKey(now.one.id.to_string()),
         agreed,

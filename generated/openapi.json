@@ -30382,6 +30382,48 @@
         ],
         "type": "object"
       },
+      "TestAutoEmail": {
+        "additionalProperties": false,
+        "description": "Sends a copy of an email that sends itself, as it is now, to the address of whoever asks.",
+        "properties": {
+          "language": {
+            "description": "One of those the email is written in, such as `en` or `es-US`.",
+            "type": "string"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "language"
+        ],
+        "type": "object"
+      },
+      "TestCampaign": {
+        "additionalProperties": false,
+        "description": "Sends a copy of an email to clients, as it was saved, to the address of whoever asks.",
+        "properties": {
+          "campaign_id": {
+            "pattern": "^cmp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "language": {
+            "description": "One of those the email is written in, such as `en` or `es-US`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "language"
+        ],
+        "type": "object"
+      },
       "TestKey": {
         "properties": {
           "key": {
@@ -30391,6 +30433,23 @@
         },
         "required": [
           "key"
+        ],
+        "type": "object"
+      },
+      "TestOnItsWay": {
+        "description": "Where a test went, and whether emails there came back before.",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "comes_back": {
+            "description": "Whether emails to that address came back before, so the test may not arrive.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "comes_back"
         ],
         "type": "object"
       },
@@ -43792,6 +43851,64 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/marketing/auto-emails/test": {
+      "post": {
+        "description": "Sends a copy of an email that sends itself, as it is now, to the address of the person who asks, and to nobody else.",
+        "operationId": "test_auto_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "language": "en",
+                "occasion": "first_visit",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TestAutoEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestOnItsWay"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Send yourself a test of an email that sends itself",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/marketing/auto-emails/turn": {
       "post": {
         "description": "Turns it on as it is, so that it goes out by itself from the next day on, or off, which also stops those that wait. An email about a friend needs an offer for bringing one, and one about a review needs its link. One that gives something away can be turned on only by someone who may give passes.",
@@ -44243,6 +44360,63 @@
           }
         },
         "summary": "Approve an email to clients and send it",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/marketing/campaigns/test": {
+      "post": {
+        "description": "Sends a copy of an email to clients, as it was saved, to the address of the person who asks, and to nobody else.",
+        "operationId": "test_campaign",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "campaign_id": "cmp_00000000010000000000000000",
+                "language": "en"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TestCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestOnItsWay"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Send yourself a test of an email to clients",
         "x-studio-sites": false
       }
     },

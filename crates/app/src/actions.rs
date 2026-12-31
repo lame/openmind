@@ -12,7 +12,7 @@ use openmind_contract::appointments::{
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
 use openmind_contract::auto_emails::{
     AnswerLetter, ChangeAutoEmail, CountAutoEmail, ListAnswers, LookAtLetter, SetLetterLanguage,
-    TakeOffer, TurnAutoEmail,
+    TakeOffer, TestAutoEmail, TurnAutoEmail,
 };
 use openmind_contract::board::{
     ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
@@ -26,7 +26,7 @@ use openmind_contract::bookings::{
 };
 use openmind_contract::books::{CloseMonth, CountCash};
 use openmind_contract::campaigns::{
-    CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign,
+    CancelCampaign, ChangeCampaign, CountAudience, CreateCampaign, ScheduleCampaign, TestCampaign,
 };
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::card_readers::{
@@ -614,8 +614,10 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.command::<ChangeCampaign>();
     visitor.command::<ScheduleCampaign>();
     visitor.command::<CancelCampaign>();
+    visitor.command::<TestCampaign>();
     visitor.command::<ChangeAutoEmail>();
     visitor.command::<TurnAutoEmail>();
+    visitor.command::<TestAutoEmail>();
 }
 
 fn time_cards(visitor: &mut impl Visit) {

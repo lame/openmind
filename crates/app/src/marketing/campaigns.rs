@@ -56,7 +56,7 @@ fn check_may(
 }
 
 /// The email, for someone who may do this with it.
-fn open(
+pub(super) fn open(
     id: &Id<Campaign>,
     permission: Permission,
     repos: &dyn Repos,

@@ -539,6 +539,30 @@ pub fn more_days_here(locale: &Locale, days: u16) -> String {
     }
 }
 
+/// Above a test that someone sent themselves.
+pub fn test_note(locale: &Locale, is_automatic: bool) -> &'static str {
+    match (language(locale), is_automatic) {
+        (Language::English, false) => "This is a test that you sent yourself. Nobody else got it.",
+        (Language::English, true) => {
+            "This is a test that you sent yourself. Nobody else got it. The page for answers, offers and languages opens only from a real one."
+        }
+        (Language::Spanish, false) => {
+            "Esta es una prueba que pediste para ti. Nadie más la recibió."
+        }
+        (Language::Spanish, true) => {
+            "Esta es una prueba que pediste para ti. Nadie más la recibió. La página para respuestas, ofertas e idiomas solo se abre desde un correo de verdad."
+        }
+    }
+}
+
+/// The subject of a test, so whoever gets it knows that it is not the real one.
+pub fn test_subject(locale: &Locale, subject: &str) -> String {
+    match language(locale) {
+        Language::English => format!("Test: {subject}"),
+        Language::Spanish => format!("Prueba: {subject}"),
+    }
+}
+
 /// What is left on a pass.
 pub fn visits_left(locale: &Locale, left: Option<u32>) -> String {
     match (language(locale), left) {

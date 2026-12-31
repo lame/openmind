@@ -206,6 +206,23 @@ pub struct CountAudience {
     pub campaign_id: Id<Campaign>,
 }
 
+/// Sends a copy of an email to clients, as it was saved, to the address of whoever asks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TestCampaign {
+    pub campaign_id: Id<Campaign>,
+    /// One of those the email is written in, such as `en` or `es-US`.
+    pub language: String,
+}
+
+/// Where a test went, and whether emails there came back before.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TestOnItsWay {
+    pub address: String,
+    /// Whether emails to that address came back before, so the test may not arrive.
+    pub comes_back: bool,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AudienceCounts {
     /// Who fits.

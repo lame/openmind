@@ -34,6 +34,8 @@ pub mod results;
 pub mod returned;
 pub mod sending;
 pub mod small;
+pub(crate) mod test_emails;
+mod writing;
 
 /// What most of the hub needs. Where it is about one channel, the studio of that channel is
 /// checked once it is known.

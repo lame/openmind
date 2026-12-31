@@ -39,7 +39,7 @@ const MOST_ANSWERS: usize = 8;
 const LONGEST_ANSWER: usize = 80;
 
 /// The rules of a studio where the caller may do this, by its merchant.
-fn open(
+pub(super) fn open(
     studio: &Id<Studio>,
     permission: Permission,
     repos: &dyn Repos,
