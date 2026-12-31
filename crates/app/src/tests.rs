@@ -3,6 +3,7 @@ use openmind_contract::company::ChangeCompany;
 use openmind_contract::instance::Instance;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Strength};
+use openmind_core::connection::Connection;
 use openmind_core::id::{Id, Kind};
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
@@ -68,6 +69,7 @@ mod moving;
 mod moving_across;
 mod notes;
 mod office;
+mod older_browsers;
 mod on_site;
 mod online;
 mod openid;
@@ -233,6 +235,7 @@ impl Studio {
         Ask {
             actor,
             page: None,
+            connection: Connection::Unknown,
             at_box: None,
             now: Timestamp::UNIX_EPOCH,
             origin: "https://studio.example",

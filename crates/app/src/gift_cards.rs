@@ -12,7 +12,7 @@ use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
 use openmind_core::gift_card::{GiftCardState, GiftCode, code_from_elsewhere, state_on};
 use openmind_core::id::{Id, OrderLine, Person, Studio};
-use openmind_core::keys::{Purpose, token_hash};
+use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::money::Cents;
 use openmind_core::product::ProductTerms;
 use openmind_core::secret::Secret;
@@ -52,7 +52,7 @@ pub fn make(
         id,
         merchant: order.merchant.clone(),
         line: Some(line.id.clone()),
-        code_hash: token_hash(code.secret().reveal()),
+        code_hash: root.mark_text(Purpose::GiftCode, code.secret().reveal()),
         code_sealed: sealed.map_err(|_| DbFault::TooLarge)?,
         amount: line.total,
         last_day: terms.lasts.last_day(merchant.zone.day(ask.now)),
@@ -177,10 +177,11 @@ fn typed_card(
     typed: &Token,
     studio: Option<&Id<Studio>>,
     repos: &dyn Repos,
+    root: &RootKey,
 ) -> Result<Option<GiftCardRow>, Stop> {
     let typed = typed.0.reveal();
     if let Ok(code) = typed.parse::<GiftCode>() {
-        let hash = token_hash(code.secret().reveal());
+        let hash = root.mark_text(Purpose::GiftCode, code.secret().reveal());
         if let Some(card) = repos.gift_cards().by_code(&hash)? {
             return Ok(Some(card));
         }
@@ -192,7 +193,8 @@ fn typed_card(
         return Ok(None);
     };
     let merchant = rules.merchant;
-    let hash = token_hash(code_from_elsewhere(&merchant, typed).reveal());
+    let code = code_from_elsewhere(&merchant, typed);
+    let hash = root.mark_text(Purpose::GiftCode, code.reveal());
     Ok(repos.gift_cards().by_code(&hash)?)
 }
 
@@ -205,7 +207,7 @@ fn turn_into_credit(
     ask: &Ask<'_>,
 ) -> Result<GiftCardUsed, Stop> {
     let unknown = || Stop::from(ProblemCode::UnknownGiftCard);
-    let card = typed_card(typed, studio, repos)?.ok_or_else(unknown)?;
+    let card = typed_card(typed, studio, repos, &ask.secrets.root)?.ok_or_else(unknown)?;
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|one| one.id == card.merchant);
     let merchant = merchant.ok_or_else(unknown)?;

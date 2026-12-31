@@ -122,7 +122,7 @@ Points 1, 3 and 6 were decided. The rest of the order is a proposal.
 
 **Done:** Checks on each commit, the database and its migrations, one client for all outside calls, one list of
 actions from which the API, the web types and the agent tools are made ([#2](https://github.com/lame/openmind/pull/2) to [#7](https://github.com/lame/openmind/pull/7), [#21](https://github.com/lame/openmind/pull/21)). Backups and live updates
-([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
+([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45), all of it gone through again, and old browsers of staff refused, in [#187](https://github.com/lame/openmind/issues/187)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
 the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
 ([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. A page
 that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)).

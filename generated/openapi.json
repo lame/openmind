@@ -3809,6 +3809,80 @@
         ],
         "type": "object"
       },
+      "BrowserDay": {
+        "description": "The browsers of one kind of people on one day.",
+        "properties": {
+          "of": {
+            "$ref": "#/components/schemas/BrowserOf"
+          },
+          "older": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "on": {
+            "description": "By the clock of the company, such as `2027-01-05`.",
+            "type": "string"
+          },
+          "post_quantum": {
+            "description": "What they sent stays closed to a quantum computer too.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unknown": {
+            "description": "Cloudflare did not say what connection these had.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "of",
+          "post_quantum",
+          "older",
+          "unknown"
+        ],
+        "type": "object"
+      },
+      "BrowserOf": {
+        "description": "Whose browser it is.",
+        "oneOf": [
+          {
+            "enum": [
+              "staff",
+              "client"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "visitor",
+            "description": "Nobody has signed in.",
+            "type": "string"
+          }
+        ]
+      },
+      "BrowserUse": {
+        "properties": {
+          "clients": {
+            "$ref": "#/components/schemas/OlderClients",
+            "description": "What happens to clients whose browser has an older connection. Staff are always refused."
+          },
+          "items": {
+            "description": "The newest day first. A day without any browser is missing.",
+            "items": {
+              "$ref": "#/components/schemas/BrowserDay"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients",
+          "items"
+        ],
+        "type": "object"
+      },
       "BuildState": {
         "oneOf": [
           {
@@ -7213,6 +7287,26 @@
           "apps"
         ],
         "type": "object"
+      },
+      "Connection": {
+        "description": "How a browser reached us.",
+        "oneOf": [
+          {
+            "const": "post_quantum",
+            "description": "What was sent stays closed to a quantum computer too.",
+            "type": "string"
+          },
+          {
+            "const": "older",
+            "description": "A quantum computer could open later what someone recorded of it today.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "Nobody told us, or it is no browser.",
+            "type": "string"
+          }
+        ]
       },
       "ConnectionInfo": {
         "properties": {
@@ -14863,6 +14957,10 @@
           "brand": {
             "$ref": "#/components/schemas/Brand"
           },
+          "connection": {
+            "$ref": "#/components/schemas/Connection",
+            "description": "How this browser reached the instance. With an `older` connection a client should be told to\nupdate it, and whoever works here cannot sign in."
+          },
           "features": {
             "description": "What this instance offers beyond the basics. An app hides what is not here, and ignores\na word it does not know.",
             "items": {
@@ -14895,6 +14993,7 @@
           "languages",
           "sign_in_with",
           "api",
+          "connection",
           "features"
         ],
         "type": "object"
@@ -18759,6 +18858,11 @@
         ],
         "type": "object"
       },
+      "NoteBrowser": {
+        "additionalProperties": false,
+        "description": "Counts this browser, once a day. We see ourselves what connection it has and who signed in.",
+        "type": "object"
+      },
       "NoteContent": {
         "additionalProperties": false,
         "properties": {
@@ -19648,6 +19752,14 @@
           "stopping",
           "stopped",
           "moved"
+        ],
+        "type": "string"
+      },
+      "OlderClients": {
+        "description": "What becomes of a client whose browser has an older connection. Staff are always refused.",
+        "enum": [
+          "warn",
+          "refuse"
         ],
         "type": "string"
       },
@@ -24640,6 +24752,11 @@
           {
             "const": "moved",
             "description": "The studio has moved to another address, in `address`.",
+            "type": "string"
+          },
+          {
+            "const": "old_connection",
+            "description": "This browser made a connection that a quantum computer could open later, so it has to be\nupdated. The studio's own pages say how.",
             "type": "string"
           }
         ]
@@ -29710,6 +29827,18 @@
         },
         "required": [
           "hours"
+        ],
+        "type": "object"
+      },
+      "SetOlderClients": {
+        "additionalProperties": false,
+        "properties": {
+          "clients": {
+            "$ref": "#/components/schemas/OlderClients"
+          }
+        },
+        "required": [
+          "clients"
         ],
         "type": "object"
       },
@@ -39865,6 +39994,160 @@
         },
         "summary": "Can I book this?",
         "x-studio-sites": true
+      }
+    },
+    "/api/v1/browsers": {
+      "get": {
+        "description": "How many browsers of staff, clients and visitors had a connection that a quantum computer could open later, on each day, and what happens to clients who have one.",
+        "operationId": "get_browser_use",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "description": "How far back, from 1 to 366 days.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserUse"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How many browsers are too old",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/browsers/note": {
+      "post": {
+        "description": "Counts one browser by its kind of connection, and by whether staff, a client or nobody signed in there. Nothing about the person or the browser is kept. Send it once a day from each browser: the same request again counts again.",
+        "operationId": "note_browser",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/NoteBrowser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Count this browser",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/browsers/set": {
+      "post": {
+        "description": "Decides whether a client whose browser has a connection that a quantum computer could open later is only warned, or refused until it is updated. Refused clients cannot book online. Staff are always refused.",
+        "operationId": "set_older_clients",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "clients": "refuse"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetOlderClients"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Refuse or warn clients with an old browser",
+        "x-studio-sites": false
       }
     },
     "/api/v1/card-accounts": {

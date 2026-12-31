@@ -5,6 +5,7 @@ use std::rc::Rc;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::card_account::AccountState;
+use openmind_core::connection::Connection;
 use openmind_core::id::{Id, Merchant, Payment, PaymentMethod};
 use openmind_core::money::Money;
 use openmind_core::order::OrderState;
@@ -605,6 +606,7 @@ pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
     Ask {
         actor: &Actor::Job(OwnWork::FollowPayments),
         page: None,
+        connection: Connection::Unknown,
         at_box: None,
         session: None,
         now: outside.clock.now(),

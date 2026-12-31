@@ -4,6 +4,21 @@ export const settings = both(
   {
     title: 'Settings',
     company: 'Business',
+    oldBrowsers: 'Old browsers',
+    oldBrowsersWhy:
+      'An old browser makes a connection that a quantum computer could open later. Staff cannot come in with one, because they see what is about everyone. For clients, you decide.',
+    browserHeads: ['Last 30 days', 'Up to date', 'Too old', 'Not known', 'Share too old'],
+    browserKinds: { staff: 'Staff', client: 'Clients', visitor: 'Not signed in' },
+    browsersCounted:
+      'Each browser counts once a day, and once more after signing in. Staff who are turned away while signing in count as not signed in. Your own website is counted only if whoever built it sends the count. Strangers can add to "Not signed in", so go by the clients. Nothing about a person is kept.',
+    oldClients: {
+      warn: 'Clients with an old browser see a warning and can go on.',
+      refuse: 'Clients with an old browser cannot come in or book online until they update.',
+    },
+    warnClients: 'Only warn clients',
+    refuseClients: 'Refuse clients too',
+    refuseClientsWhy:
+      'Clients with an old browser can then no longer see your pages or book online until they update. Some older phones cannot be updated. You can change this back at any time.',
     bookings: 'Bookings',
     merchantStates: {
       setup: 'Clients cannot book yet',
@@ -165,6 +180,28 @@ export const settings = both(
   {
     title: 'Ajustes',
     company: 'Negocio',
+    oldBrowsers: 'Navegadores viejos',
+    oldBrowsersWhy:
+      'Un navegador viejo hace una conexión que una computadora cuántica podría abrir más adelante. El personal no puede entrar con uno, porque ve los datos de todos. Sobre los clientes decides tú.',
+    browserHeads: [
+      'Últimos 30 días',
+      'Al día',
+      'Demasiado viejos',
+      'No se sabe',
+      'Parte demasiado vieja',
+    ],
+    browserKinds: { staff: 'Personal', client: 'Clientes', visitor: 'Sin entrar' },
+    browsersCounted:
+      'Cada navegador cuenta una vez al día, y una vez más después de entrar. El personal que no puede entrar cuenta como sin entrar. Tu propio sitio web solo se cuenta si quien lo hizo envía la cuenta. Cualquiera puede aumentar "Sin entrar", así que fíjate en los clientes. No se guarda nada sobre las personas.',
+    oldClients: {
+      warn: 'Los clientes con un navegador viejo ven un aviso y pueden seguir.',
+      refuse:
+        'Los clientes con un navegador viejo no pueden entrar ni reservar en línea hasta actualizarlo.',
+    },
+    warnClients: 'Solo avisar a los clientes',
+    refuseClients: 'No dejar entrar tampoco a los clientes',
+    refuseClientsWhy:
+      'Los clientes con un navegador viejo ya no podrán ver tus páginas ni reservar en línea hasta actualizarlo. Algunos teléfonos viejos no se pueden actualizar. Puedes volver atrás cuando quieras.',
     bookings: 'Reservas',
     merchantStates: {
       setup: 'Los clientes todavía no pueden reservar',

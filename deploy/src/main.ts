@@ -434,6 +434,10 @@ async function dispatch(world: World, parsed: CommandParsed): Promise<number> {
   }
 }
 
+/** The root key goes to Cloudflare from here. What is recorded of that should never open. */
+const OLD_NODE =
+  'This Node.js cannot make connections that withstand quantum computers. Install the newest Node.js 22 or 24 from https://nodejs.org, then try again. If you have that, look whether NODE_OPTIONS limits TLS.';
+
 /** Runs the command line with a World, and answers the exit code. */
 export async function run(args: readonly string[], world: World): Promise<number> {
   const parsed = parse(args);
@@ -444,6 +448,10 @@ export async function run(args: readonly string[], world: World): Promise<number
   if (parsed.kind === 'error') {
     world.say(parsed.message);
     return 2;
+  }
+  if (!world.knows_hybrid()) {
+    world.say(OLD_NODE);
+    return 1;
   }
   try {
     return await dispatch(world, parsed);

@@ -247,6 +247,7 @@ use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::marketing::{clips, small};
 use crate::me::{GetMe, ListSessions};
 use crate::month::GetMonthReport;
+use crate::older_browsers::GetBrowserUse;
 use crate::online::guests::ListWebinars;
 use crate::online::office::{GetLiveGuests, ListOfficeLive};
 use crate::payouts::ListPayouts;
@@ -270,6 +271,7 @@ use crate::variables::ListVariables;
 use crate::videos::{ListOfficeVideos, ListVideos, WatchVideo};
 use crate::webhooks::ListWebhooks;
 use openmind_contract::flags::NoteFlagsShown;
+use openmind_contract::older_browsers::{NoteBrowser, SetOlderClients};
 use openmind_contract::snapshot::GetSnapshot;
 use openmind_contract::webhooks::{
     AddWebhook, ListEvents, RemoveWebhook, ReplaceWebhookSecret, ResumeWebhook,
@@ -508,6 +510,9 @@ fn change_sets(visitor: &mut impl Visit) {
 
 fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetInstance>();
+    visitor.command::<NoteBrowser>();
+    visitor.query::<GetBrowserUse>();
+    visitor.command::<SetOlderClients>();
     visitor.command::<SetUp>();
     visitor.command::<StartEmailSignIn>();
     visitor.command::<FinishEmailSignIn>();

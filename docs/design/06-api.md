@@ -33,7 +33,7 @@ The app turns `code` into a sentence in the person's language. The server sends 
 
 Phones update late, and a self-hosted instance may be updated late too. So both sides say what they can do:
 
-- `GET /api/instance` answers with the name, brand, languages, `api: { oldest: 1, newest: 1 }`, and a list of `features` such as `videos` or `webinars`.
+- `GET /api/instance` answers with the name, brand, languages, `api: { oldest: 1, newest: 1 }`, in `connection` whether a quantum computer could open this browser's connection later, and a list of `features` such as `videos` or `webinars`.
 - Inside `v1` we only add. A test compares `openapi.json` with the last release and fails on a removal, a changed type or a new required input.
 - The app hides what an instance does not list. An app that is too old shows "please update". A `v2` would run beside `v1` for at least 12 months.
 

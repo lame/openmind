@@ -7,6 +7,24 @@ export const general = both(
     movedTitle: 'This studio has moved',
     movingTitle: 'This studio is moving to a new home',
     movingWhy: 'It is back within the hour, mostly in a few minutes. This page looks by itself.',
+    oldTitle: 'This browser needs an update',
+    oldWhy:
+      'This page needs a connection that stays private, even from the computers of the future. The connection of this browser is of an older kind.',
+    oldHow: [
+      'iPhone or iPad: update to iOS 26 or later. Another browser does not help there.',
+      'Android: update Chrome or Firefox.',
+      'Windows: update Edge, Chrome or Firefox.',
+      'Mac: update Chrome or Firefox. Safari needs macOS 26 or later.',
+    ],
+    oldThen:
+      'Then close the browser and open this page again. If all is up to date, the network or a virus scanner may be reading along. Try another network, such as mobile data.',
+    oldHowTitle: 'How to update',
+    oldWarning:
+      'This browser is out of date. Computers of the future could read what you send with it today, so please update it. You can go on for now. If you work here, you cannot sign in until you update.',
+    oldStaff:
+      'Whoever works here can only come in with an up-to-date browser. Without signing in, you may still see what everyone sees.',
+    oldLeave: 'Sign out on this browser',
+    oldLeft: 'Nobody is signed in on this browser.',
     offline: 'There is no connection. Your studio is still there.',
     tryAgain: 'Try again',
     save: 'Save',
@@ -44,6 +62,24 @@ export const general = both(
     movingTitle: 'Este estudio se está mudando a un nuevo hogar',
     movingWhy:
       'Vuelve dentro de una hora como mucho, casi siempre en unos minutos. Esta página lo revisa por su cuenta.',
+    oldTitle: 'Este navegador necesita una actualización',
+    oldWhy:
+      'Esta página necesita una conexión que siga siendo privada, incluso ante las computadoras del futuro. La conexión de este navegador es de un tipo más viejo.',
+    oldHow: [
+      'iPhone o iPad: actualiza a iOS 26 o posterior. Otro navegador no sirve ahí.',
+      'Android: actualiza Chrome o Firefox.',
+      'Windows: actualiza Edge, Chrome o Firefox.',
+      'Mac: actualiza Chrome o Firefox. Safari necesita macOS 26 o posterior.',
+    ],
+    oldThen:
+      'Después cierra el navegador y abre esta página otra vez. Si todo está al día, puede que la red o un antivirus esté leyendo la conexión. Prueba con otra red, como los datos móviles.',
+    oldHowTitle: 'Cómo actualizarlo',
+    oldWarning:
+      'Este navegador no está al día. Las computadoras del futuro podrían leer lo que envías hoy con él, así que actualízalo, por favor. Por ahora puedes seguir. Si trabajas aquí, no podrás entrar hasta actualizarlo.',
+    oldStaff:
+      'Quien trabaja aquí solo puede entrar con un navegador al día. Sin entrar, quizás todavía puedas ver lo que ven todos.',
+    oldLeave: 'Salir en este navegador',
+    oldLeft: 'Nadie tiene la sesión abierta en este navegador.',
     offline: 'No hay conexión. Tu estudio sigue ahí.',
     tryAgain: 'Intentar de nuevo',
     save: 'Guardar',

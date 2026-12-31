@@ -40,6 +40,8 @@ export interface World {
   readonly list: (folder: string) => readonly string[];
   readonly folders: { readonly settings: string; readonly cache: string };
   readonly join: (...parts: readonly string[]) => string;
+  /** Whether connections from here can withstand a quantum computer. */
+  readonly knowsHybrid: () => boolean;
   /** Throws if there is no answer, with the reason in words. */
   readonly ask: (address: string, asked: Asked) => Promise<Answer>;
   readonly now: () => Instant;

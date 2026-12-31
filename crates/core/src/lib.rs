@@ -18,6 +18,7 @@ pub mod campaign;
 pub mod card_account;
 pub mod clip;
 pub mod cloud;
+pub mod connection;
 pub mod consent;
 pub mod contact;
 pub mod course;

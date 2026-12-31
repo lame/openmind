@@ -311,6 +311,7 @@ fn what_was_turned_off_since_stays_off() {
     past.go_to("2027-01-08T14:00:00Z");
     past.office.studio.script(
         "UPDATE auto_emails SET is_on = 0 WHERE occasion = 'birthday';
+         INSERT INTO older_browsers (one, clients) VALUES (1, 'refuse');
          UPDATE connections SET state = 'removed', credentials_sealed = NULL WHERE connection_id = 'c1';
          UPDATE effects SET state = 'dropped' WHERE effect_id = 'e9';
          DELETE FROM auto_email_people;
@@ -323,6 +324,8 @@ fn what_was_turned_off_since_stays_off() {
     assert_eq!(past.refusal(&old, false), None);
     let on = "SELECT count(*) AS n FROM auto_emails WHERE is_on = 1";
     assert_eq!(past.count(on), 1);
+    let shut_out = "SELECT count(*) AS n FROM older_browsers WHERE clients = 'refuse'";
+    assert_eq!(past.count(shut_out), 1);
     let working = "SELECT count(*) AS n FROM connections WHERE state = 'working'
          AND credentials_sealed IS NOT NULL";
     let gone = "SELECT count(*) AS n FROM connections WHERE state = 'removed'

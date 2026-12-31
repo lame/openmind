@@ -138,6 +138,14 @@ const AUTO_EMAILS_OFF: Carry = Carry {
          WHERE studio_id = ?1 AND occasion = ?2 AND is_on = 1"],
 };
 
+/// A studio that has since shut out clients with an old browser still does.
+const OLDER_BROWSERS: Carry = Carry {
+    read: "SELECT clients FROM older_browsers WHERE clients = 'refuse'",
+    columns: &[Text("clients")],
+    write: &["INSERT INTO older_browsers (one, clients) VALUES (1, ?1)
+         ON CONFLICT DO UPDATE SET clients = excluded.clients"],
+};
+
 /// Another company that was disconnected since stays so. Its keys are kept only where they are still
 /// needed to end it over there.
 const DISCONNECTED: Carry = Carry {
@@ -505,7 +513,7 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 34] = [
+const CARRIES: [&Carry; 35] = [
     &BACKUPS,
     &REFUSALS,
     &WISHES,
@@ -527,6 +535,7 @@ const CARRIES: [&Carry; 34] = [
     &AUTO_EMAILS,
     &PROMISES,
     &AUTO_EMAILS_OFF,
+    &OLDER_BROWSERS,
     &DISCONNECTED,
     &WEBINARS,
     &FORGOTTEN_GUESTS,

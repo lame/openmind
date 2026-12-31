@@ -44,6 +44,7 @@ pub mod memberships;
 pub mod moving;
 pub mod next;
 pub mod notes;
+pub mod older_browsers;
 pub mod online;
 pub mod openid;
 pub mod outside;

@@ -13,7 +13,7 @@ Openmind then runs in your own Cloudflare account. You pay Cloudflare directly, 
 | A [Cloudflare account](https://dash.cloudflare.com/sign-up) on the **Workers Paid** plan | Openmind runs there | From $5 a month ([prices](https://developers.cloudflare.com/workers/platform/pricing/)) |
 | **R2** turned on in that account | Backups and pictures are kept there | Free up to 10 GB ([prices](https://developers.cloudflare.com/r2/pricing/)) |
 | A domain at Cloudflare | For an address such as `book.yourstudio.com`, and to send email | What the domain costs |
-| [Node.js](https://nodejs.org) 22.18 or newer on your computer | Runs the installer | Free |
+| [Node.js](https://nodejs.org) 22.20 or newer, or 24.5 or newer, on your computer | Runs the installer | Free |
 | A [Stripe](https://stripe.com) account | Only to take cards | Stripe's fees |
 
 Without a domain you get an address that ends in `workers.dev`. You can add a domain later.

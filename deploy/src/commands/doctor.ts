@@ -220,6 +220,26 @@ function answersCheck(probe: Probe): Check {
   );
 }
 
+async function connectionCheck(world: World, probe: Probe): Promise<Check> {
+  if (probe.address === null) {
+    return unchecked(probe, 'Whether connections withstand quantum computers was not checked');
+  }
+  const seen = await world.key_exchange(probe.address);
+  if (seen === 'post-quantum') {
+    return good(
+      'Connections to the instance withstand quantum computers. Staff with an older browser are refused.',
+    );
+  }
+  if (seen === 'older') {
+    return wrong(
+      'The instance only takes connections that a quantum computer could open later, so nobody who works at the studio can come in. In the Cloudflare dashboard, open the domain, then SSL/TLS, then Edge Certificates, and turn on TLS 1.3. If it is on, a firewall between this computer and Cloudflare may do this: try from another network.',
+    );
+  }
+  return look(
+    'Whether connections to the instance withstand quantum computers could not be seen from here. Try from a network without a proxy.',
+  );
+}
+
 function databaseCheck(probe: Probe): Check {
   const state = probe.state;
   if (state === null) {
@@ -349,6 +369,7 @@ const UNCHECKED: readonly string[] = [
   'The secrets were not checked',
   'The bucket was not checked',
   'Whether the instance answers was not checked',
+  'Whether connections withstand quantum computers was not checked',
   'The database was not checked',
   'The set-up was not checked',
   'The address to send from was not checked',
@@ -390,6 +411,7 @@ export async function doctor(world: World, options: DoctorOptions): Promise<numb
   mark(await bucketCheck(world, ref, bucket));
   const probe = await probeDoor(world, ref, worker.now);
   mark(answersCheck(probe));
+  mark(await connectionCheck(world, probe));
   mark(databaseCheck(probe));
   mark(setupCheck(probe));
   mark(emailCheck(probe));
