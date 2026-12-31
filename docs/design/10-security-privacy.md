@@ -53,7 +53,7 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 
 ## Keys
 
-Each instance has one 256-bit root secret, made at install and held as a Worker secret. Separate keys come from it by HKDF with a purpose: sealing, signed links, address hashes, backups. Sealed values carry a key number, so a new root can be brought in step by step: seal new values with the new key, reseal the old in a job, then drop the old. A purpose or key number that does not match fails to open. The installer prints a recovery sheet, because without the root secret a backup cannot be read. An owner who lost their email or passkey gets back in with the recovery sheet: for a self-hosted instance by setting a new `SETUP_CODE` in Cloudflare, which opens only the page that names a new owner email, and tells the other owners. For managed companies we keep an escrow copy, sealed to an offline key.
+Each instance has one 256-bit root secret, made at install and held as a Worker secret. Separate keys come from it by HKDF with a purpose: sealing, signed links, address hashes, backups. Sealed values carry a key number, so a new root can be brought in step by step: seal new values with the new key, reseal the old in a job, then drop the old. A purpose or key number that does not match fails to open. The installer prints a recovery sheet, because without the root secret a backup cannot be read. An owner who lost their email or passkey gets back in with the recovery sheet: for a self-hosted instance by setting a new `SETUP_CODE` in Cloudflare, which opens only the page that names a new owner email, and tells the other owners. For managed companies we keep a copy, sealed to an offline key ([section 9](09-hosting.md)).
 
 The sign-in at the system that a studio leaves ([section 8](08-import.md)) is a real person's password, because Mindbody has no other way in for a server. It is sealed like the other credentials, goes only to that company, is in no answer, log or export, and is forgotten at the change over. The page advises a person made only for this.
 
@@ -70,7 +70,7 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 | Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
 | Passwords | Argon2id | in use |
 | Passkeys | ML-DSA-87, 65 or 44 (FIPS 204, RFC 9964), when the device can | in use |
-| Sealing to a key whose other half is elsewhere, such as the escrow copy, and the tokens that the broker hands to an instance | ML-KEM-1024 (FIPS 203) with AES-256-GCM | when it is built |
+| Sealing to a key whose other half is elsewhere: the copies of the managed companies' root keys, and the tokens that the broker hands to an instance | ML-KEM-1024 (FIPS 203) with AES-256-GCM | in use for the copies; the broker when it is built |
 | Our signatures that others check: releases, support requests, events passed on by the relay, and what an instance asks of the push relay | ML-DSA-87 | when it is built |
 
 A backup needs no pair of keys, because the instance that seals it also opens it, each night, to prove that it can be restored. ML-KEM there would add a step and no strength.
@@ -92,6 +92,8 @@ A backup needs no pair of keys, because the instance that seals it also opens it
 An instance so has two pairs of keys: one to sign (ML-DSA) and one to be sealed for (ML-KEM). No one pair does both.
 
 The ML-DSA code is the `ml-dsa` crate, whose authors say that nobody independent has audited it yet. Only ML-DSA passkeys depend on it.
+
+The ML-KEM code is the `ml-kem` crate, from the same authors, and nobody independent has audited it either. OpenSSL opened a copy that it sealed, so both follow the standard in the same way.
 
 `check-cryptography` refuses the usual names of the older kinds of key, and packages for them, anywhere else. It stops a slip; a reviewer still looks. A new exception goes into its list and into this table.
 

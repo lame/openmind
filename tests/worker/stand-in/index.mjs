@@ -57,6 +57,7 @@ class Instance extends RpcTarget {
       database: 'ready',
       is_set_up: facts.is_set_up,
       has_root_key: facts.has_root_key,
+      root_key: facts.root_key,
       has_set_up_code: facts.has_set_up_code,
       backup: { newest_good_at: null, is_running: false },
     });

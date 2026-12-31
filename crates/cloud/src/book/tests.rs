@@ -11,7 +11,7 @@ use openmind_testkit::sqlite::Sqlite;
 
 use super::operations::{Candidate, Standing, may_begin};
 use super::*;
-use crate::fake::Platform;
+use crate::fake::{Platform, sealing_key};
 use crate::operation::{Kind, Operation, Release, State, Step};
 use crate::run::{Desk, Door, HostFault, NotSaved, Tools, advance};
 
@@ -122,8 +122,9 @@ fn revision<D: Database>(book: &Book<D>, operation_id: &str) -> i64 {
 
 fn drive<D: Database>(book: &Book<D>, platform: &Platform, clock: &SetClock) {
     let entropy = CountedBytes::default();
+    let sealing = sealing_key();
     for _ in 0..500 {
-        let next = run_due(book, platform, &entropy, clock)
+        let next = run_due(book, platform, &sealing, &entropy, clock)
             .now_or_never()
             .unwrap()
             .unwrap();
@@ -283,8 +284,9 @@ fn retry<T>(mut work: impl FnMut() -> Result<T, BookFault>) -> T {
 
 fn drive_lossy<D: Database>(book: &Book<D>, platform: &Platform, clock: &SetClock) {
     let entropy = CountedBytes::default();
+    let sealing = sealing_key();
     for _ in 0..500 {
-        let next = match run_due(book, platform, &entropy, clock)
+        let next = match run_due(book, platform, &sealing, &entropy, clock)
             .now_or_never()
             .unwrap()
         {
@@ -426,10 +428,12 @@ fn a_slow_runner_does_not_write_over_a_faster_one() {
     assert_eq!(job.operation.step, Step::BackUp);
     let first = book.kept(&operation_id, job.revision, &clock);
     let entropy = CountedBytes::default();
+    let sealing = sealing_key();
     let tools = Tools {
         host: &platform,
         desk: &first,
         entropy: &entropy,
+        sealing: &sealing,
     };
     let mut instance = job.instance.clone();
     let mut operation = job.operation.clone();
@@ -523,7 +527,8 @@ fn a_wait_counts_from_after_the_step() {
     .unwrap();
     let stepping = SteppingClock(Cell::new(start));
     let entropy = CountedBytes::default();
-    let next = run_due(&book, &platform, &entropy, &stepping)
+    let sealing = sealing_key();
+    let next = run_due(&book, &platform, &sealing, &entropy, &stepping)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -575,7 +580,8 @@ fn a_person_holds_others_up_until_it_is_tried_again() {
     )
     .unwrap();
     let entropy = CountedBytes::default();
-    run_due(&book, &platform, &entropy, &clock)
+    let sealing = sealing_key();
+    run_due(&book, &platform, &sealing, &entropy, &clock)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -632,7 +638,8 @@ fn letting_a_person_go_ends_it_as_failed_and_frees_the_instance() {
     )
     .unwrap();
     let entropy = CountedBytes::default();
-    run_due(&book, &platform, &entropy, &clock)
+    let sealing = sealing_key();
+    run_due(&book, &platform, &sealing, &entropy, &clock)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -849,7 +856,8 @@ fn a_delete_let_go_halfway_leaves_nothing_to_open() {
     platform.fails_at.set(Some((3, false, HostFault::NO)));
     let operation_id = begin(&book, &id, Kind::Delete, NOW).unwrap();
     let entropy = CountedBytes::default();
-    run_due(&book, &platform, &entropy, &clock)
+    let sealing = sealing_key();
+    run_due(&book, &platform, &sealing, &entropy, &clock)
         .now_or_never()
         .unwrap()
         .unwrap();
@@ -1103,3 +1111,4 @@ fn a_roll_back_needs_an_older_release_unless_it_is_the_one_already_run() {
 mod final_round;
 mod mending;
 mod more;
+mod sealed;

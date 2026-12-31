@@ -206,8 +206,9 @@ mod tests {
 
     fn drive(book: &Book<Sqlite>, platform: &Platform, clock: &SetClock) {
         let entropy = CountedBytes::default();
+        let sealing = crate::fake::sealing_key();
         for _ in 0..500 {
-            let next = run_due(book, platform, &entropy, clock)
+            let next = run_due(book, platform, &sealing, &entropy, clock)
                 .now_or_never()
                 .unwrap()
                 .unwrap();

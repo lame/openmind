@@ -11,7 +11,7 @@ use super::rows::{
 };
 use super::{Book, BookFault, Channel, InstanceState, Job, Kept, OperationRow, Refusal};
 use crate::operation::{Kind, Operation, State, Step};
-use crate::run::{Desk, Instance, NotSaved};
+use crate::run::{Desk, Instance, NotSaved, SealedKey};
 
 pub(crate) struct Saving<'a> {
     pub operation_id: &'a str,
@@ -255,6 +255,12 @@ fn write_instance(
     if changed == 0 {
         return Err(BookFault::NotThere);
     }
+    if is_delete_done {
+        tx.run(
+            "DELETE FROM sealed_keys WHERE instance_id = ?",
+            &[text(instance_id)],
+        )?;
+    }
     Ok(())
 }
 
@@ -332,5 +338,27 @@ impl<D: Database> Desk for Kept<'_, D> {
             }
             Err(_) => Err(NotSaved),
         }
+    }
+
+    async fn keep_sealed(&self, copy: &SealedKey) -> Result<(), NotSaved> {
+        let now = self.clock.now();
+        let revision = self.revision.get();
+        self.book
+            .keep_sealed_copy(self.operation_id, revision, copy, now)
+            .map_err(|_| NotSaved)
+    }
+
+    async fn is_key_on_its_way(&self) -> Result<bool, NotSaved> {
+        let now = self.clock.now();
+        self.book
+            .key_on_its_way(self.operation_id, self.revision.get(), now)
+            .map_err(|_| NotSaved)
+    }
+
+    async fn has_sealed(&self, root_key: &str) -> Result<bool, NotSaved> {
+        let now = self.clock.now();
+        self.book
+            .has_sealed_for(self.operation_id, self.revision.get(), root_key, now)
+            .map_err(|_| NotSaved)
     }
 }

@@ -31,6 +31,7 @@ mod rollout;
 mod rows;
 mod runner;
 mod running;
+mod sealed;
 mod usage;
 
 pub use health::{HealthLook, HealthRow, Look};
@@ -41,6 +42,7 @@ pub use overdue::OverdueReport;
 pub use rates::{MonthlyRow, RateKind, RateRow, RateWrite};
 pub use rollout::{LeftBehind, Rolled, RolloutRow, RolloutView, roll};
 pub use runner::run_due;
+pub use sealed::SealedKeyRow;
 pub use usage::{UsageInstance, UsageRow, UsageWrite};
 
 const AT_ONCE: u32 = 6;

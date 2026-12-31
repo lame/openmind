@@ -22,7 +22,7 @@ CREATE TABLE health (
   looked_at INTEGER NOT NULL,
   is_well INTEGER NOT NULL CHECK (is_well IN (0,1)),
   release TEXT,
-  trouble TEXT CHECK (trouble IS NULL OR trouble IN ('no_answer','database_refused','no_root_key','other_release','backup_old')),
+  trouble TEXT CHECK (trouble IS NULL OR trouble IN ('no_answer','database_refused','no_root_key','other_release','backup_old','no_sealed_key')),
   ill_since INTEGER,
   set_up_seen_at INTEGER,
   CHECK ((trouble IS NULL) = (ill_since IS NULL))
@@ -83,4 +83,14 @@ CREATE TABLE rollout_left_out (
   release TEXT NOT NULL REFERENCES releases,
   instance_id TEXT NOT NULL REFERENCES instances,
   PRIMARY KEY (release, instance_id)
+) STRICT;
+
+CREATE TABLE sealed_keys (
+  instance_id TEXT NOT NULL REFERENCES instances,
+  root_key TEXT NOT NULL,                  -- its name
+  offline_key TEXT NOT NULL,               -- the name of the key that opens it
+  sealed TEXT NOT NULL,
+  made_at INTEGER NOT NULL,
+  seen_at INTEGER,                         -- when the instance last said that it has this key
+  PRIMARY KEY (instance_id, root_key)
 ) STRICT;

@@ -17,6 +17,7 @@ const INSIDE_LIMITS: Limits = Limits {
     deadline: SignedDuration::from_secs(60),
     max_bytes: 4_194_304,
 };
+const LONGEST_NAME: usize = 64;
 
 #[derive(Deserialize)]
 struct UpkeepState {
@@ -26,6 +27,8 @@ struct UpkeepState {
     #[serde(default)]
     is_set_up: Option<bool>,
     has_root_key: bool,
+    #[serde(default)]
+    root_key: Option<String>,
     has_set_up_code: bool,
     #[serde(default)]
     backup: Option<UpkeepBackup>,
@@ -53,6 +56,11 @@ impl UpkeepState {
             is_database_ready: matches!(self.database, DatabaseWord::Ready),
             is_set_up: self.is_set_up,
             has_root_key: self.has_root_key,
+            root_key: self
+                .root_key
+                .as_ref()
+                .filter(|name| name.chars().count() <= LONGEST_NAME)
+                .cloned(),
             has_set_up_code: self.has_set_up_code,
             newest_good_at: self
                 .backup

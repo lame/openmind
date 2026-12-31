@@ -31,6 +31,7 @@ pub(crate) fn answer_more(call: &Call<'_>, more: More) -> Result<Outcome> {
         More::PayInvoice(id) => pay_invoice(call, &id),
         More::VoidInvoice(id) => void_invoice(call, &id),
         More::Notice(id, invoice_id) => add_notice(call, &id, &invoice_id),
+        More::SealedKeys => list_sealed_keys(call),
     }
 }
 
@@ -68,6 +69,13 @@ fn end_rollout(call: &Call<'_>, release: &Release) -> Result<Outcome> {
 
 fn list_health(call: &Call<'_>) -> Result<Outcome> {
     match call.book.health() {
+        Ok(rows) => reply::json(200, &rows).map(Outcome::quiet),
+        Err(fault) => book_trouble(fault),
+    }
+}
+
+fn list_sealed_keys(call: &Call<'_>) -> Result<Outcome> {
+    match call.book.sealed_keys(call.operator, now()) {
         Ok(rows) => reply::json(200, &rows).map(Outcome::quiet),
         Err(fault) => book_trouble(fault),
     }

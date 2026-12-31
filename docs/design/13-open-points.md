@@ -7,7 +7,7 @@ None of these stops milestone 0. Each has a default that the plan uses until he 
 | Choice | Default in the plan | Needed by |
 |---|---|---|
 | License | **Decided by Ryan:** nobody else may host it as a service. Elastic License 2.0 does that, with no end date, and lets studios host it for themselves. The small packages for a studio's own website (`sdk`, `edge`, the examples) are better under MIT, so any site can use them. Outside contributors would need to sign an agreement first. A lawyer should read it before the first outside studio | Done; MIT packages at M6 |
-| Who keeps the `ROOT_SECRET` of each managed company. Without it no backup opens, and Cloudflare never gives a secret back | Nobody yet: it is only in the company's Worker, so losing that Worker loses its backups too. Suggested: the control plane seals a copy to a key that is kept offline | Before the first real company |
+| Who keeps the `ROOT_SECRET` of each managed company | **Decided by Ryan on 2026-12-31:** the control plane keeps a copy that only an offline key opens, and Ryan keeps that key ([09](09-hosting.md)) | Done; Ryan makes [the key](../offline-key.md) before the first real company |
 | Who is the first pilot | One real studio, with its owner's agreement | M4, for real sample exports |
 | Name, domain and store accounts for the shared app | "Openmind", if the name is free. Not checked | M5 |
 | The exact price of the managed version | Decided outside this repository | M5 for the pilot, M12 for all |

@@ -84,6 +84,8 @@ pub enum Purpose {
     IncomingTexts,
     /// Signs what we tell a server of the studio's.
     Webhook,
+    /// Tells a root key apart from another, without giving anything of it away.
+    RootKeyName,
 }
 
 impl Purpose {
@@ -124,6 +126,7 @@ impl Purpose {
             Self::SiteBuild => "site build",
             Self::IncomingTexts => "incoming texts",
             Self::Webhook => "webhook",
+            Self::RootKeyName => "name of the root key",
         }
     }
 }
@@ -151,6 +154,26 @@ impl RootKey {
         let bytes = Zeroizing::new(URL_SAFE_NO_PAD.decode(text.trim()).map_err(|_| NotAKey)?);
         let bytes = <[u8; ROOT_BYTES]>::try_from(bytes.as_slice()).map_err(|_| NotAKey)?;
         Ok(Self(Zeroizing::new(bytes)))
+    }
+
+    pub(crate) fn raw(&self) -> &[u8; ROOT_BYTES] {
+        &self.0
+    }
+
+    pub(crate) fn from_raw(bytes: [u8; ROOT_BYTES]) -> Self {
+        Self(Zeroizing::new(bytes))
+    }
+
+    /// The same text [`Self::read`] takes.
+    pub fn text(&self) -> Secret {
+        Secret::new(URL_SAFE_NO_PAD.encode(self.raw()))
+    }
+
+    /// The first 16 bytes of a value made from the key for this purpose, so that it tells keys
+    /// apart and gives nothing of the key away.
+    pub fn name(&self) -> String {
+        let name: Zeroizing<[u8; 16]> = self.key(Purpose::RootKeyName);
+        URL_SAFE_NO_PAD.encode(*name)
     }
 
     fn key<const N: usize>(&self, purpose: Purpose) -> Zeroizing<[u8; N]> {

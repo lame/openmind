@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto';
+import { createHash, hkdfSync } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import { createTestHarness, type TestHarness, type WorkerHandle } from 'wrangler';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { OTHER_SEED, makeRelease } from '../../deploy/src/release-fixture.ts';
 import { at, textAt } from './studio.ts';
+import { OFFLINE_KEY } from './offline-key-fixture.ts';
 import { built } from './server.ts';
 
 const CONTROL = 'openmind-control';
@@ -78,6 +79,15 @@ function worker(name: string): WorkerHandle {
 
 function hashOf(key: string): string {
   return createHash('sha256').update(key).digest('base64url');
+}
+
+function rootKeyName(root: string | undefined): string | null {
+  if (root === undefined || root === '') {
+    return null;
+  }
+  const bytes = Buffer.from(root, 'base64url');
+  const name = hkdfSync('sha256', bytes, 'openmind', 'name of the root key', 16);
+  return Buffer.from(name).toString('base64url');
 }
 
 function parsed(text: string): unknown {
@@ -476,10 +486,12 @@ function admin(world: World, response: ServerResponse, url: URL): void {
   const doors = [...(objects?.keys() ?? [])]
     .filter((key) => key.startsWith('upkeep/door/'))
     .map((key) => key.slice('upkeep/door/'.length));
+  const rootKey = rootKeyName(script.secrets.get('ROOT_SECRET'));
   send(response, 200, {
     release: script.release,
     is_set_up: false,
-    has_root_key: script.secrets.has('ROOT_SECRET'),
+    has_root_key: rootKey !== null,
+    root_key: rootKey,
     has_set_up_code: script.secrets.has('SETUP_CODE'),
     doors,
   });
@@ -552,6 +564,7 @@ async function start(): Promise<Running> {
     CLOUDFLARE_API: `${base}/client/v4`,
     CLOUDFLARE_TOKEN: TOKEN,
     OPERATORS: `ops@example.com ${hashOf(OPERATOR_KEY)}`,
+    OFFLINE_KEY,
   });
   control.dispatch_namespaces = [];
   control.services = [{ binding: 'DISPATCH', service: STAND_IN }];
@@ -739,6 +752,22 @@ async function checkUnknownHost(): Promise<void> {
   expect(missing.status).toBe(404);
 }
 
+async function checkSealedKeys(instanceId: string): Promise<void> {
+  const answer = await controlCall('GET', '/v1/sealed-keys');
+  expect(answer.status).toBe(200);
+  const rows = answer.body;
+  expect(Array.isArray(rows)).toBe(true);
+  const list: unknown[] = Array.isArray(rows) ? rows : [];
+  expect(list).toHaveLength(1);
+  const row = list.at(0);
+  expect(row).toMatchObject({ instance_id: instanceId, company: 'harbour-yoga' });
+  expect(at(row, ['seen_at'])).toEqual(expect.any(String));
+  const root = tell().world.scripts.get('harbour-yoga')?.secrets.get('ROOT_SECRET');
+  expect(typeof root).toBe('string');
+  expect(at(row, ['root_key'])).toBe(rootKeyName(root));
+  expect(answer.text).not.toContain(root ?? 'not-a-root');
+}
+
 async function checkDeleted(instanceId: string, host: string): Promise<void> {
   const wrong = await controlCall(
     'POST',
@@ -765,6 +794,9 @@ async function checkDeleted(instanceId: string, host: string): Promise<void> {
   expect(secretCount(world)).toBe(0);
   const gone = await frontCall(host, 'GET', '/api/v1/people');
   expect(gone.status).toBe(404);
+  const sealed = await controlCall('GET', '/v1/sealed-keys');
+  expect(sealed.status).toBe(200);
+  expect(sealed.body).toEqual([]);
 }
 
 it('refuses an operator without a key or with a wrong one', async () => {
@@ -782,6 +814,7 @@ it('runs a company from a release to running, through its doors, then deletes it
   await publishReleases();
   const { instanceId } = await makeRunningInstance();
   const host = `harbour-yoga.${DOMAIN}`;
+  await checkSealedKeys(instanceId);
   await checkSetUpCode(instanceId);
   await checkOpen(host);
   await checkReadOnly(instanceId, host);

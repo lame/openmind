@@ -4,6 +4,8 @@
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::keys::RootKey;
+use openmind_core::offline::{SealingKey, Zeroizing};
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Entropy;
 use serde::{Deserialize, Serialize};
@@ -58,6 +60,8 @@ pub struct Health {
     /// `None` if the database was refused.
     pub is_set_up: Option<bool>,
     pub has_root_key: bool,
+    /// The name of its root key, when it gives one.
+    pub root_key: Option<String>,
     pub has_set_up_code: bool,
     /// When the newest good backup began, if there is one.
     pub newest_good_at: Option<Timestamp>,
@@ -117,11 +121,26 @@ pub trait Host {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotSaved;
 
+/// A sealed copy of a root key, as the control database keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SealedKey {
+    pub root_key: String,
+    pub offline_key: String,
+    pub sealed: String,
+}
+
 /// Where operations are kept.
 #[async_trait(?Send)]
 pub trait Desk {
     /// Both together, or neither.
     async fn keep(&self, instance: &Instance, operation: &Operation) -> Result<(), NotSaved>;
+    /// Keeps a copy of a root key before it is given. Only while the operation still runs at the
+    /// revision it was read with.
+    async fn keep_sealed(&self, copy: &SealedKey) -> Result<(), NotSaved>;
+    /// Whether the newest copy of this instance is younger than two minutes.
+    async fn is_key_on_its_way(&self) -> Result<bool, NotSaved>;
+    /// Whether there is a copy of the key with this name; if so, marks it as seen.
+    async fn has_sealed(&self, root_key: &str) -> Result<bool, NotSaved>;
 }
 
 #[derive(Clone, Copy)]
@@ -129,6 +148,7 @@ pub struct Tools<'a> {
     pub host: &'a dyn Host,
     pub desk: &'a dyn Desk,
     pub entropy: &'a dyn Entropy,
+    pub sealing: &'a SealingKey,
 }
 
 impl std::fmt::Debug for Tools<'_> {
@@ -143,6 +163,24 @@ enum Went {
     NotYet,
     /// Only a person can say what is right, shown by a short word.
     Unclear(&'static str),
+}
+
+/// What stopped a step: the platform, or the control database.
+enum StepFault {
+    Host(HostFault),
+    Desk(NotSaved),
+}
+
+impl From<HostFault> for StepFault {
+    fn from(fault: HostFault) -> Self {
+        Self::Host(fault)
+    }
+}
+
+impl From<NotSaved> for StepFault {
+    fn from(fault: NotSaved) -> Self {
+        Self::Desk(fault)
+    }
 }
 
 /// Does the next step and saves what came of it. Answers how long to wait before the one after it,
@@ -173,7 +211,8 @@ pub async fn advance(
             then.1.last_fault = Some(word.to_owned());
             SignedDuration::ZERO
         }
-        Err(fault) => {
+        Err(StepFault::Desk(NotSaved)) => return Err(NotSaved),
+        Err(StepFault::Host(fault)) => {
             let word = fault.word();
             let wait = match fault {
                 HostFault::No { .. } => {
@@ -256,7 +295,11 @@ fn settle(instance: &mut Instance, operation: &mut Operation) {
     operation.go_to(step);
 }
 
-async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation) -> Hosted<Went> {
+async fn carry_out(
+    tools: Tools<'_>,
+    instance: &Instance,
+    operation: &Operation,
+) -> Result<Went, StepFault> {
     let host = tools.host;
     match operation.step {
         Step::MakeBucket => host.ensure_bucket(&instance.bucket).await?,
@@ -294,9 +337,21 @@ async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation)
             host.put_script(instance, release).await?;
         }
         Step::GiveKeys => return give_keys(tools, instance).await,
-        Step::BackUp => return back_up(host, instance, operation.begun_at).await,
-        Step::Look => return look(host, instance, wanted(instance, operation)).await,
-        Step::LookAgain => return look(host, instance, instance.release.as_ref()).await,
+        Step::BackUp => {
+            return back_up(host, instance, operation.begun_at)
+                .await
+                .map_err(StepFault::from);
+        }
+        Step::Look => {
+            return look(host, instance, wanted(instance, operation))
+                .await
+                .map_err(StepFault::from);
+        }
+        Step::LookAgain => {
+            return look(host, instance, instance.release.as_ref())
+                .await
+                .map_err(StepFault::from);
+        }
     }
     Ok(Went::Well)
 }
@@ -331,17 +386,18 @@ async fn look(host: &dyn Host, instance: &Instance, wanted: Option<&Release>) ->
 
 /// A second root key would close all that the first one sealed. So it is given only to an instance
 /// that says it has none, and that has no data.
-async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Hosted<Went> {
+async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Result<Went, StepFault> {
     let Some(health) = tools.host.probe(instance).await? else {
         return Ok(Went::NotYet);
     };
     let script = &instance.script;
-    if !health.has_root_key {
-        if health.is_set_up != Some(false) {
-            return Ok(Went::Unclear("no_root_key"));
-        }
-        let root = new_key(tools.entropy);
-        tools.host.put_secret(script, "ROOT_SECRET", &root).await?;
+    let trouble = if health.has_root_key {
+        sealed_trouble(tools, &health).await?
+    } else {
+        give_root(tools, script, &health).await?
+    };
+    if let Some(word) = trouble {
+        return Ok(Went::Unclear(word));
     }
     if !health.has_set_up_code {
         let code = new_key(tools.entropy);
@@ -351,10 +407,65 @@ async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Hosted<Went> {
     Ok(done(health.has_root_key && health.has_set_up_code))
 }
 
+async fn sealed_trouble(
+    tools: Tools<'_>,
+    health: &Health,
+) -> Result<Option<&'static str>, StepFault> {
+    let Some(name) = health.root_key.as_deref() else {
+        return Ok(Some("no_sealed_key"));
+    };
+    if tools.desk.has_sealed(name).await? {
+        Ok(None)
+    } else {
+        Ok(Some("no_sealed_key"))
+    }
+}
+
+async fn give_root(
+    tools: Tools<'_>,
+    script: &str,
+    health: &Health,
+) -> Result<Option<&'static str>, StepFault> {
+    if health.is_set_up != Some(false) {
+        return Ok(Some("no_root_key"));
+    }
+    if tools.desk.is_key_on_its_way().await? {
+        return Ok(None);
+    }
+    let Some(root) = new_root(tools.entropy) else {
+        return Ok(Some("no_root_key"));
+    };
+    let chance = random_bytes::<32>(tools.entropy);
+    let Ok(sealed) = tools.sealing.seal(script, &root, chance) else {
+        return Ok(Some("not_sealed"));
+    };
+    let copy = SealedKey {
+        root_key: root.name(),
+        offline_key: tools.sealing.name(),
+        sealed,
+    };
+    tools.desk.keep_sealed(&copy).await?;
+    let secret = root.text();
+    tools
+        .host
+        .put_secret(script, "ROOT_SECRET", &secret)
+        .await?;
+    Ok(None)
+}
+
 fn new_key(entropy: &dyn Entropy) -> Secret {
-    let mut bytes = [0; 32];
-    entropy.fill(&mut bytes);
-    Secret::new(URL_SAFE_NO_PAD.encode(bytes))
+    Secret::new(URL_SAFE_NO_PAD.encode(random_bytes::<32>(entropy).as_slice()))
+}
+
+fn new_root(entropy: &dyn Entropy) -> Option<RootKey> {
+    let secret = new_key(entropy);
+    RootKey::read(secret.reveal()).ok()
+}
+
+fn random_bytes<const N: usize>(entropy: &dyn Entropy) -> Zeroizing<[u8; N]> {
+    let mut bytes = Zeroizing::new([0; N]);
+    entropy.fill(&mut *bytes);
+    bytes
 }
 
 #[cfg(test)]

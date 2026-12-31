@@ -162,9 +162,15 @@ impl ControlRoom {
             binding: DISPATCH,
         };
         let host = calls::bound_host(settings, &packages, &directory, &inside);
-        run_due(book, &host, &WorkerEntropy, &WorkerClock)
-            .await
-            .map_err(|fault| fault.to_string())
+        run_due(
+            book,
+            &host,
+            &settings.sealing_key,
+            &WorkerEntropy,
+            &WorkerClock,
+        )
+        .await
+        .map_err(|fault| fault.to_string())
     }
 
     async fn after_run(&self, at: Timestamp, started: i64) -> Result<()> {

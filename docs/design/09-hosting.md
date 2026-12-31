@@ -84,7 +84,7 @@ What we accept: gradual rollout by share of traffic is not offered inside a name
 
 **Still to be written:** the relay and `ViaRelay`, the payment relay, support access, own domains, moving between hosts, a payment provider for our own invoices, emails to companies (set-up code, reminders), and pages for operators, who use a signed-in command line until then.
 
-**Not decided: who keeps each company's `ROOT_SECRET`.** The control plane makes it, gives it to the company's Worker as a secret and stores it nowhere. Cloudflare never gives a secret back. So if that Worker is lost, its backups cannot be opened ([13](13-open-points.md)).
+**Who keeps each company's `ROOT_SECRET`.** Cloudflare never gives a secret back, so if a company's Worker were lost, its backups could not be opened. Ryan decided on 2026-12-31 that the control plane keeps a sealed copy that only an offline key opens. It makes the root key, seals it, saves the copy, and only then gives the key to the Worker. An instance says the name of the key it has, and a company counts as made only when there is a copy of that very key. Each look at its health checks this again. The private half of the offline key is on no server ([how to make, store and test it](../offline-key.md)), so nobody who gets into the control plane's database can open a backup with what is there. A copy is deleted together with the company. Not built yet: a new root key for a company, and new copies when the offline key is lost.
 
 ## Moving between them
 

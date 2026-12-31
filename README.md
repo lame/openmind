@@ -32,6 +32,7 @@ serve the iPhone and Android apps too.
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
 | `tools/release` | Builds and signs a release: `docs/ci-and-releases.md` |
+| `tools/offline-key` | Makes the offline key that opens the managed companies' root keys, and opens them: [the steps](docs/offline-key.md) |
 | `tools/open-backup` | Opens a downloaded backup with the root key alone |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |

@@ -16,6 +16,7 @@ npx wrangler kv namespace create OPENMIND_DIRECTORY
 
 1. Put the KV id in `wrangler.jsonc` of both `crates/control` and `crates/front`. They must be the same.
 2. In `crates/control/wrangler.jsonc` set `ACCOUNT_ID`, `DOMAIN` (companies get `{name}.{DOMAIN}`) and `RELEASE_KEY`, the name and the public key of whoever signs releases, with a space between. To change keys, put the new one in `RELEASE_KEY_NEXT` until all releases in use are signed with it. (One variable holds 5 KB, which is one key.)
+   Set `OFFLINE_KEY` too, the public half of [the offline key](offline-key.md) that opens the companies' root keys. The control plane does nothing without it.
 3. Give the front door the route `*.{DOMAIN}/*`, with a proxied DNS record for `*.{DOMAIN}` and a certificate that covers it.
 4. Give the control plane an address of its own on another host name, or it answers nobody. Cloudflare Access in front of it is a good second lock. Its key is then not the only thing that keeps others out.
 5. Make the secrets:
@@ -68,6 +69,7 @@ JSON over HTTPS, with `Authorization: Bearer <key>`. What an operator changes is
 | `GET /v1/invoices?month=2027-01` | | |
 | `POST /v1/invoices/{id}/release`, `/paid`, `/void` | | Lets a held one go on, or writes down what happened to it |
 | `POST /v1/invoices/{id}/sent` | `due_on`, today or later | Writes down that it was sent. From here on it can be late |
+| `GET /v1/sealed-keys` | | The sealed copy of each company's root key. Only [the offline key](offline-key.md) opens them |
 | `GET /v1/audit` | | What operators, rollouts and late payment did |
 
 No email goes out and no card is charged: an operator sends the invoice and says so afterwards.
@@ -75,8 +77,9 @@ No email goes out and no card is charged: an operator sends the invoice and says
 ## A new company, from start to end
 
 1. Add the account, then the instance. It takes a minute or two; `GET /v1/instances/{id}` shows the step.
-2. Ask for the set-up code and give the owner the address and the code, by a way that you trust.
-3. When they leave: they take an export, then `suspend`, then `delete`.
+2. Fetch the sealed copies again and keep the file outside this Cloudflare account: [the offline key](offline-key.md).
+3. Ask for the set-up code and give the owner the address and the code, by a way that you trust.
+4. When they leave: they take an export, then `suspend`, then `delete`. That also deletes the sealed copies.
 
 ## When something is wrong
 
@@ -84,5 +87,6 @@ No email goes out and no card is charged: an operator sends the invoice and says
 |---|---|
 | An operation says `needs_person` | Read its `step` and `last_fault`, such as `no:403:10000`: Cloudflare said no, with its status and its own number for why. `try-again` after the cause is gone. `let-go` ends it as failed and mends nothing: the instance may then run another release than the list says. `roll-back` to the release in the list puts that right |
 | A rollout stopped | `GET /v1/health` names the ill one. Mend the cause, or roll that company back, then `carry-on`. One that was rolled back is skipped. One whose upgrade always fails goes into `leave_out` |
+| `no_sealed_key`, in an operation or in `GET /v1/health` | The company runs with a root key of which there is no copy, so its backups are lost if its Worker is. If it has no data yet, delete it and make another. Otherwise take an export now: a copy cannot be made later, because nobody can read the key |
 | `use_not_read` when drafting | The use of a day is missing. It is read again for 30 days back. After that, put it in by hand |
 | The control plane is down | Studios go on as they were. Only changes wait |

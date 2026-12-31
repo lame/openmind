@@ -1,6 +1,7 @@
 //! What the control Worker must be given, and the names it logs when one is missing.
 
 use openmind_cloud::package::TrustedKey;
+use openmind_core::offline::SealingKey;
 use openmind_core::secret::Secret;
 use openmind_ports::http::Url;
 use worker::Env;
@@ -29,6 +30,7 @@ pub struct Settings {
     pub namespace: String,
     pub domain: String,
     pub release_keys: Vec<TrustedKey>,
+    pub sealing_key: SealingKey,
     pub cloudflare_api: Url,
     pub token: Secret,
     pub operators: Vec<Operator>,
@@ -45,6 +47,8 @@ impl Settings {
         if let Some(next) = optional_said(env, "RELEASE_KEY_NEXT") {
             release_keys.push(parse_key_line(&next).map_err(|()| "RELEASE_KEY_NEXT")?);
         }
+        let offline = said(env, "OFFLINE_KEY")?;
+        let sealing_key = SealingKey::read(&offline).map_err(|_| "OFFLINE_KEY")?;
         let token = Secret::new(said(env, "CLOUDFLARE_TOKEN")?);
         let lines = said(env, "OPERATORS")?;
         let operators = parse_operators(&lines).map_err(|()| "OPERATORS")?;
@@ -55,6 +59,7 @@ impl Settings {
             namespace,
             domain,
             release_keys,
+            sealing_key,
             cloudflare_api,
             token,
             operators,
@@ -166,6 +171,7 @@ mod tests {
         let config = include_str!("../wrangler.jsonc");
         assert!(config.contains(r#""namespace_id": "1""#));
         assert!(config.contains(r#""RELEASE_KEY":"#));
+        assert!(config.contains("OFFLINE_KEY"));
         assert!(!config.contains("RELEASE_KEYS"));
     }
 }

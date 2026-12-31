@@ -5,17 +5,29 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use async_trait::async_trait;
 use jiff::Timestamp;
+use openmind_core::keys::RootKey;
+use openmind_core::offline::{OfflineKey, SealingKey, Zeroizing};
 use openmind_core::secret::Secret;
 
 use crate::operation::Release;
 use crate::run::{Door, Health, Host, HostFault, Hosted, Instance};
+
+/// A made-up offline key for tests.
+pub(crate) fn offline_key() -> OfflineKey {
+    OfflineKey::from_seed(Zeroizing::new([7; 64]))
+}
+
+/// The public half of the made-up offline key.
+pub(crate) fn sealing_key() -> SealingKey {
+    offline_key().sealing_key()
+}
 
 /// A made-up platform with one company. Its calls can fail one by one.
 #[derive(Default)]
 pub(crate) struct Platform {
     pub(crate) buckets: RefCell<BTreeSet<String>>,
     pub(crate) scripts: RefCell<BTreeMap<String, Release>>,
-    pub(crate) secrets: RefCell<BTreeMap<String, String>>,
+    pub(crate) secrets: RefCell<BTreeMap<String, BTreeMap<String, String>>>,
     /// The script and door that each address points at.
     pub(crate) hostnames: RefCell<BTreeMap<String, (String, Door)>>,
     /// Releases that do not come up.
@@ -28,6 +40,7 @@ pub(crate) struct Platform {
     pub(crate) newest_good_at: Cell<Option<Timestamp>>,
     pub(crate) backups_fail: Cell<bool>,
     pub(crate) roots_given: Cell<u32>,
+    pub(crate) root_attempts: Cell<u32>,
     pub(crate) calls: Cell<u32>,
     /// This call fails: before it did anything, or after.
     pub(crate) fails_at: Cell<Option<(u32, bool, HostFault)>>,
@@ -73,6 +86,9 @@ impl Host for Platform {
     }
 
     async fn put_secret(&self, script: &str, name: &str, value: &Secret) -> Hosted<()> {
+        if name == "ROOT_SECRET" {
+            counted(&self.root_attempts);
+        }
         self.call(|| {
             assert!(self.scripts.borrow().contains_key(script));
             if name == "ROOT_SECRET" {
@@ -80,7 +96,9 @@ impl Host for Platform {
                 counted(&self.roots_given);
             }
             let value = value.reveal().to_owned();
-            self.secrets.borrow_mut().insert(name.to_owned(), value);
+            let mut secrets = self.secrets.borrow_mut();
+            let for_script = secrets.entry(script.to_owned()).or_default();
+            for_script.insert(name.to_owned(), value);
         })
     }
 
@@ -101,13 +119,19 @@ impl Host for Platform {
             let scripts = self.scripts.borrow();
             let release = scripts.get(script)?;
             let secrets = self.secrets.borrow();
+            let for_script = secrets.get(&instance.script);
+            let root_key = for_script
+                .and_then(|map| map.get("ROOT_SECRET"))
+                .and_then(|text| RootKey::read(text).ok())
+                .map(|root| root.name());
             Some(Health {
                 release: Some(release.clone()),
                 is_database_ready: !self.ill.borrow().contains(release.as_str())
                     && !self.ill_scripts.borrow().contains(instance.script.as_str()),
                 is_set_up: Some(self.is_set_up.get()),
-                has_root_key: secrets.contains_key("ROOT_SECRET"),
-                has_set_up_code: secrets.contains_key("SETUP_CODE"),
+                has_root_key: root_key.is_some(),
+                root_key,
+                has_set_up_code: for_script.is_some_and(|map| map.contains_key("SETUP_CODE")),
                 newest_good_at: self.newest_good_at.get(),
             })
         })

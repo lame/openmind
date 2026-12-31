@@ -2,6 +2,7 @@
 
 use futures_util::future::join_all;
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::offline::SealingKey;
 use openmind_ports::ambient::{Clock, Entropy};
 use openmind_ports::database::Database;
 
@@ -12,6 +13,7 @@ use crate::run::{Host, NotSaved, Tools, advance};
 pub async fn run_due<D: Database>(
     book: &Book<D>,
     host: &dyn Host,
+    sealing: &SealingKey,
     entropy: &dyn Entropy,
     clock: &dyn Clock,
 ) -> Result<Option<Timestamp>, BookFault> {
@@ -19,6 +21,7 @@ pub async fn run_due<D: Database>(
     let jobs = book.due(now, AT_ONCE)?;
     let gang = Gang {
         host,
+        sealing,
         entropy,
         clock,
     };
@@ -32,6 +35,7 @@ pub async fn run_due<D: Database>(
 
 struct Gang<'a> {
     host: &'a dyn Host,
+    sealing: &'a SealingKey,
     entropy: &'a dyn Entropy,
     clock: &'a dyn Clock,
 }
@@ -51,6 +55,7 @@ async fn one<D: Database>(book: &Book<D>, gang: &Gang<'_>, job: Job) -> Result<(
         host: gang.host,
         desk: &desk,
         entropy: gang.entropy,
+        sealing: gang.sealing,
     };
     for _ in 0..MOST_TRIES {
         match advance(tools, &mut instance, &mut operation).await {

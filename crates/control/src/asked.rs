@@ -63,6 +63,7 @@ pub enum More {
     PayInvoice(String),
     VoidInvoice(String),
     Notice(String, String),
+    SealedKeys,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,6 +184,7 @@ pub fn asked(method: &str, path: &str, query: Option<&str>, body: &[u8]) -> Resu
         }
         (method, ["rollout", what]) => rollout_action(method, what, body),
         ("GET", ["health"]) => Ok(Asked::More(More::Health)),
+        ("GET", ["sealed-keys"]) => Ok(Asked::More(More::SealedKeys)),
         ("PUT", ["usage"]) => parse_usage(body),
         ("GET", ["usage"]) => Ok(Asked::More(More::Usage(month_of(query)?))),
         ("PUT", ["rates"]) => parse(body).map(|row| Asked::More(More::PutRate(row))),
@@ -475,6 +477,10 @@ mod tests {
             Ok(Asked::Withdraw { release: release() })
         );
         assert_eq!(
+            asked("GET", "/v1/sealed-keys", None, b""),
+            Ok(Asked::More(More::SealedKeys))
+        );
+        assert_eq!(
             asked("GET", "/v1/audit", Some("at_most=12"), b""),
             Ok(Asked::Audit { at_most: 12 })
         );
@@ -563,6 +569,10 @@ mod tests {
         let too_long = vec![b' '; BODY_LIMIT.saturating_add(1)];
         assert_eq!(
             asked("POST", "/v1/accounts", None, &too_long),
+            Err(Mistake::TooLarge)
+        );
+        assert_eq!(
+            asked("GET", "/v1/sealed-keys", None, &too_long),
             Err(Mistake::TooLarge)
         );
         assert_eq!(body_limit("PUT", "/v1/releases"), PACKAGE_LIMIT);

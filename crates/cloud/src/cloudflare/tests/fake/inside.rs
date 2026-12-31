@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use openmind_core::keys::token_hash;
+use openmind_core::keys::{RootKey, token_hash};
 use openmind_ports::http::{Answer, Method, Request};
 use serde_json::{Value, json};
 
@@ -16,7 +16,11 @@ fn inside_answer(status: u16, body: &Value) -> Answer {
 
 fn inside_state(world: &World, script: &str, instance: &FakeInstance) -> Value {
     let secrets = world.secrets.get(script);
-    let has_root = secrets.is_some_and(|map| map.contains_key("ROOT_SECRET"));
+    let root_key = secrets
+        .and_then(|map| map.get("ROOT_SECRET"))
+        .and_then(|text| RootKey::read(text).ok())
+        .map(|root| root.name());
+    let has_root = root_key.is_some();
     let has_code = secrets.is_some_and(|map| map.contains_key("SETUP_CODE"));
     let backup = json!({
         "newest_good_at": instance.backup_newest_good_at,
@@ -33,6 +37,7 @@ fn inside_state(world: &World, script: &str, instance: &FakeInstance) -> Value {
         "steps_known": 1,
         "is_set_up": instance.is_set_up,
         "has_root_key": has_root,
+        "root_key": root_key,
         "has_set_up_code": has_code,
         "has_bucket": true,
         "sends_email": false,

@@ -71,11 +71,12 @@ fn cloudflare<'a>(
 fn run_until_settled(
     book: &Book<Sqlite>,
     host: &dyn Host,
+    sealing: &openmind_core::offline::SealingKey,
     clock: &SetClock,
     entropy: &CountedBytes,
 ) {
     for _ in 0..1000 {
-        let next = run_due(book, host, entropy, clock)
+        let next = run_due(book, host, sealing, entropy, clock)
             .now_or_never()
             .unwrap()
             .unwrap();
@@ -97,6 +98,7 @@ struct Life {
     account: Account,
     clock: SetClock,
     entropy: CountedBytes,
+    sealing: openmind_core::offline::SealingKey,
 }
 
 impl Life {
@@ -153,6 +155,7 @@ impl Life {
             account,
             clock: SetClock::at(NOW),
             entropy: CountedBytes::default(),
+            sealing: crate::fake::sealing_key(),
         }
     }
 
@@ -161,7 +164,13 @@ impl Life {
     }
 
     fn drive(&self) {
-        run_until_settled(&self.book, &self.host(), &self.clock, &self.entropy);
+        run_until_settled(
+            &self.book,
+            &self.host(),
+            &self.sealing,
+            &self.clock,
+            &self.entropy,
+        );
     }
 
     fn begin(&self, kind: Kind) -> String {

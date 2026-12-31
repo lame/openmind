@@ -23,6 +23,7 @@ pub enum Trouble {
     NoRootKey,
     OtherRelease,
     BackupOld,
+    NoSealedKey,
 }
 
 words! {
@@ -32,6 +33,7 @@ words! {
         NoRootKey = "no_root_key",
         OtherRelease = "other_release",
         BackupOld = "backup_old",
+        NoSealedKey = "no_sealed_key",
     }; read
 }
 
@@ -56,6 +58,7 @@ pub fn trouble(
     wanted: &Release,
     set_up_seen_at: Option<Timestamp>,
     now: Timestamp,
+    has_sealed_key: bool,
 ) -> Option<Trouble> {
     let Some(health) = health else {
         return Some(Trouble::NoAnswer);
@@ -71,6 +74,9 @@ pub fn trouble(
     }
     if is_backup_old(health, set_up_seen_at, now) {
         return Some(Trouble::BackupOld);
+    }
+    if !has_sealed_key {
+        return Some(Trouble::NoSealedKey);
     }
     None
 }
@@ -108,7 +114,15 @@ async fn look<D: Database>(
         Some(Some(false)) => None,
         _ => job.set_up_seen_at,
     };
-    let found = trouble(health.as_ref(), wanted, seen, started);
+    let root_key = health
+        .as_ref()
+        .filter(|health| health.has_root_key)
+        .and_then(|health| health.root_key.as_deref());
+    let has_sealed_key = match root_key {
+        Some(name) => book.has_sealed_key(&job.instance_id, name, started)?,
+        None => false,
+    };
+    let found = trouble(health.as_ref(), wanted, seen, started, has_sealed_key);
     let look = HealthLook {
         release: health.as_ref().and_then(|health| health.release.as_ref()),
         trouble: found,
@@ -133,6 +147,7 @@ mod tests {
             is_database_ready: true,
             is_set_up: Some(true),
             has_root_key: true,
+            root_key: Some("root-key-made-up".to_owned()),
             has_set_up_code: true,
             newest_good_at: Some(NOW),
         }
@@ -143,33 +158,47 @@ mod tests {
         let wanted = release("2.0.0");
         let old_set_up = NOW.checked_sub(SignedDuration::from_hours(96)).unwrap();
         assert_eq!(
-            trouble(None, &wanted, Some(old_set_up), NOW),
+            trouble(None, &wanted, Some(old_set_up), NOW, true),
             Some(Trouble::NoAnswer)
         );
         let mut broken = health();
         broken.is_database_ready = false;
         assert_eq!(
-            trouble(Some(&broken), &wanted, Some(old_set_up), NOW),
+            trouble(Some(&broken), &wanted, Some(old_set_up), NOW, true),
             Some(Trouble::DatabaseRefused)
         );
         let mut no_key = health();
         no_key.has_root_key = false;
         assert_eq!(
-            trouble(Some(&no_key), &wanted, Some(old_set_up), NOW),
+            trouble(Some(&no_key), &wanted, Some(old_set_up), NOW, true),
             Some(Trouble::NoRootKey)
         );
         assert_eq!(
-            trouble(Some(&health()), &release("3.0.0"), Some(old_set_up), NOW),
+            trouble(
+                Some(&health()),
+                &release("3.0.0"),
+                Some(old_set_up),
+                NOW,
+                true
+            ),
             Some(Trouble::OtherRelease)
         );
         assert_eq!(
-            trouble(Some(&health()), &wanted, Some(old_set_up), NOW),
+            trouble(Some(&health()), &wanted, Some(old_set_up), NOW, true),
             None
         );
-        assert_eq!(trouble(Some(&health()), &wanted, None, NOW), None);
+        assert_eq!(trouble(Some(&health()), &wanted, None, NOW, true), None);
         assert_eq!(
             Trouble::read(Trouble::BackupOld.as_str()),
             Some(Trouble::BackupOld)
+        );
+        assert_eq!(
+            trouble(Some(&health()), &wanted, Some(old_set_up), NOW, false),
+            Some(Trouble::NoSealedKey)
+        );
+        assert_eq!(
+            Trouble::read(Trouble::NoSealedKey.as_str()),
+            Some(Trouble::NoSealedKey)
         );
     }
 
@@ -180,17 +209,25 @@ mod tests {
         let mut stale = health();
         stale.newest_good_at = None;
         assert_eq!(
-            trouble(Some(&stale), &wanted, Some(old_set_up), NOW),
+            trouble(Some(&stale), &wanted, Some(old_set_up), NOW, true),
             Some(Trouble::BackupOld)
         );
         assert_eq!(
-            trouble(Some(&stale), &wanted, Some(NOW), NOW),
+            trouble(Some(&stale), &wanted, Some(old_set_up), NOW, false),
+            Some(Trouble::BackupOld),
+            "a backup older than 72 hours comes first"
+        );
+        assert_eq!(
+            trouble(Some(&stale), &wanted, Some(NOW), NOW, true),
             None,
             "a company just set up needs no backup yet"
         );
         let mut empty = health();
         empty.is_set_up = Some(false);
         empty.newest_good_at = None;
-        assert_eq!(trouble(Some(&empty), &wanted, Some(old_set_up), NOW), None);
+        assert_eq!(
+            trouble(Some(&empty), &wanted, Some(old_set_up), NOW, true),
+            None
+        );
     }
 }

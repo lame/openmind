@@ -31,6 +31,9 @@
   // placeholder domain for the companies: change it to the one that serves their addresses.
   // RELEASE_KEY: the name and public key of whoever signs releases, on one line. RELEASE_KEY_NEXT is
   // an optional second one, on one line of the same form.
+  // OFFLINE_KEY: the public half of the offline key that opens the copies of the companies' root
+  // keys, on one line. Make it with tools/offline-key. There is no made-up value here on purpose,
+  // because a copy sealed to a made-up key could never be opened.
   // CLOUDFLARE_API: leave as it is, or point it at a test server.
   // CLOUDFLARE_TOKEN and OPERATORS are secrets:
   //   npx wrangler secret put CLOUDFLARE_TOKEN
@@ -40,6 +43,7 @@
     "NAMESPACE": "openmind-instances",
     "DOMAIN": "studios.example.com",
     "RELEASE_KEY": "the-made-up-key AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "OFFLINE_KEY": "",
     "CLOUDFLARE_API": "https://api.cloudflare.com/client/v4"
   },
   "build": {
