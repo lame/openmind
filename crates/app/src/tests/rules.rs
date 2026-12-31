@@ -2,9 +2,9 @@
 //! They must give the same answer, and the same reason for a no.
 //!
 //! Each action is asked with its example, also what takes in or gives out a file. What an action
-//! finds out only once it reads is not compared here, nor what is marked `later` in the list of
-//! groups: those ask for more for one input than for another. No need today asks a visitor or a job
-//! for a better sign-in to something public. There the two would give another reason.
+//! finds out only once it reads, or from what it is given, is compared in `about.rs`. No need today
+//! asks a visitor or a job for a better sign-in to something public. There the two would give
+//! another reason.
 
 use openmind_core::access::{Need, OwnWork};
 use openmind_core::role::Permission;
@@ -86,11 +86,6 @@ fn every_action() -> Vec<Known> {
     for (facts, need) in with_files() {
         all.add(facts, None, need);
     }
-    let is_later = |known: &Known| groups_of(known.facts.name) == "later";
-    let count = all.0.len();
-    all.0.retain(|known| !is_later(known));
-    // The list may only get shorter.
-    assert_eq!(count.saturating_sub(all.0.len()), 6);
     // Those that say what they are about are compared as a whole, in `about`.
     let by_need = |known: &Known| !groups_of(known.facts.name).contains("by.about");
     all.0.retain(by_need);

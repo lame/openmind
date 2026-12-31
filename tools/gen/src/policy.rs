@@ -14,16 +14,6 @@ const ACTIONS: &str = "\
 # Made by `npm run gen`. Do not edit.
 # Each action, and the groups it is in. The rules speak of groups. It is worked out from its example.
 ";
-/// These ask for more, or are more serious, for one input than for another, and the rules do not see
-/// the input yet. Until they do, the rules let nobody do them. The list may only get shorter.
-const LATER: [&str; 6] = [
-    "add_contact",
-    "create_flag",
-    "list_grants",
-    "set_flag",
-    "stop_flag_test",
-    "turn_auto_email",
-];
 const RULES: &str = "// Made by `npm run gen`. Do not edit.\n";
 
 #[derive(Default)]
@@ -90,10 +80,6 @@ impl Groups {
         if !has_one_place(need) {
             self.wrong.push(facts.name);
         }
-        if LATER.contains(&facts.name) {
-            writeln!(self.actions, "{}: later", facts.name).ok();
-            return;
-        }
         let mut found = Vec::new();
         groups(need, &mut found);
         if ruled_by == RuledBy::There {
@@ -107,6 +93,8 @@ impl Groups {
         let more: &[&str] = match ruled_by {
             RuledBy::Needs => &[],
             RuledBy::There | RuledBy::About => &["by.about"],
+            RuledBy::TakesThere => &["by.about", "takes.there"],
+            RuledBy::TakesAnywhere => &["by.about", "takes.anywhere"],
             RuledBy::Hidden => &["by.about", "hidden"],
             RuledBy::Own => &["by.about", "of.owner", "hidden"],
             RuledBy::Family => &["by.about", "of.owner", "of.family", "hidden"],
@@ -121,7 +109,9 @@ impl Groups {
         if facts.scope.is_none() || need.asks_for_a_sign_in() {
             found.push("people.only".to_owned());
         }
-        if is_serious {
+        // Those that take more for one thing than for another also say whether this one is serious.
+        let says_it_itself = matches!(ruled_by, RuledBy::TakesThere | RuledBy::TakesAnywhere);
+        if is_serious && !says_it_itself {
             found.push("risk.serious".to_owned());
         }
         // Writing to a String cannot fail.

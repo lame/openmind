@@ -20,7 +20,7 @@ use openmind_contract::saved_cards::PayMyBill;
 use openmind_contract::saved_cards::{RemoveMyCard, UseMyCard};
 use openmind_contract::standing::ListMyStandingTimes;
 use openmind_contract::telling::{GetMyReminders, SetMyReminders};
-use openmind_core::id::{ClientForm, Person};
+use openmind_core::id::{Booking, ClientForm, Person};
 use openmind_core::membership::Agreement;
 use openmind_core::money::Cents;
 use openmind_core::product::{BillingInterval, FreezePolicy, MembershipTerms, UsesPerPeriod};
@@ -30,7 +30,7 @@ use super::super::office::{ANA, CY};
 use super::super::private::Private;
 use super::super::second_factor::read;
 use super::super::*;
-use super::{Case, Scene, command, look_after, missing, query};
+use super::{Case, EVERYONE, Scene, command, look_after, missing, query};
 
 /// A month that Flo pays for Gus, and one that Eve has. Each has a card, a paid order and a bill.
 const BOUGHT: &str = r#"
@@ -106,11 +106,12 @@ pub fn scene() -> Scene {
     cases.extend(places(&private));
     cases.extend(forms(&private, &form));
     cases.extend(memberships());
-    cases.extend(money());
+    cases.extend(money(&private));
     Scene {
         office: private.desk.classes.office,
         cases,
         strength: Strength::Usual,
+        who: EVERYONE,
     }
 }
 
@@ -281,8 +282,17 @@ fn memberships() -> Vec<Case> {
 }
 
 /// Whoever may book for a child may not touch what the child bought, or the child's card.
-fn money() -> Vec<Case> {
+fn money(private: &Private) -> Vec<Case> {
     let mut cases = Vec::new();
+    let book = |person: u8, at: &str| -> Id<Booking> {
+        let made: BookingMade = read(private.desk.act(CY, &private.for_client(person, at)));
+        made.booking_id
+    };
+    let bookings = [
+        book(EVE, "2027-01-10T14:00:00Z"),
+        book(GUS, "2027-01-10T16:00:00Z"),
+        book(FLO, "2027-01-11T14:00:00Z"),
+    ];
     for number in [1, 2, 3, 4] {
         let order_id = id(number);
         cases.push(query(&GetCardForm { order_id }));
@@ -313,6 +323,17 @@ fn money() -> Vec<Case> {
     ] {
         cases.push(command(&StartCheckout {
             lines: people.into_iter().map(line).collect(),
+            ..StartCheckout::example()
+        }));
+    }
+    cases.push(command(&StartCheckout {
+        lines: Vec::new(),
+        ..StartCheckout::example()
+    }));
+    for booking_id in bookings {
+        cases.push(command(&StartCheckout {
+            lines: Vec::new(),
+            booking_id: Some(booking_id),
             ..StartCheckout::example()
         }));
     }

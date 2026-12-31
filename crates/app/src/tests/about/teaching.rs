@@ -17,7 +17,7 @@ use super::super::office::{ANA, BO, CY};
 use super::super::private::Private;
 use super::super::second_factor::read;
 use super::super::*;
-use super::{Case, Scene, missing, staff_command, staff_query};
+use super::{Case, EVERYONE, Scene, missing, staff_command, staff_query};
 
 /// Bo teaches Eve. Flo teaches classes too.
 pub fn scene() -> Scene {
@@ -36,6 +36,7 @@ pub fn scene() -> Scene {
         office: private.desk.classes.office,
         cases,
         strength: Strength::Usual,
+        who: EVERYONE,
     }
 }
 

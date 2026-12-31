@@ -4,7 +4,17 @@
 // A studio, or the company itself.
 entity Place;
 
-entity Person = { holds: Holds };
+entity Person = {
+  // Where they hold each permission.
+  holds: Holds,
+  // What they hold at one place of the thing, the one where they hold most of what it takes, then
+  // for the whole company, and at all.
+  there: Set<String>,
+  company: Set<String>,
+  anywhere: Set<String>,
+  // They may give the role that it is about. True where it is about none.
+  gives_it: Bool,
+};
 entity Agent = { scopes: Set<String>, person: Person };
 entity Visitor;
 // Openmind itself, when a time has come.
@@ -24,6 +34,20 @@ entity Thing = {
   writing?: { author?: Person, audience: String, sensitive: Bool },
   // Whose time it takes from now on.
   calendar?: Person,
+  // The permissions that it takes, for actions where that differs. All of them.
+  takes?: Set<String>,
+  // The permissions that it takes for the whole company, besides.
+  takes_company: Set<String>,
+  // The scopes that an agent needs besides the one of the action.
+  scopes: Set<String>,
+  // It is how someone who works here is reached, or signs in.
+  of_staff: Bool,
+  // The agent that proposed it.
+  proposed_by?: Agent,
+  // For this one, an agent never does it.
+  needs_person: Bool,
+  // For this one, a person has to agree.
+  serious: Bool,
 };
 
 type Now = {

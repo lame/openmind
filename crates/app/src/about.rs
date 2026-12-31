@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use openmind_core::access::Scope;
+use openmind_core::access::{Permission, Scope};
 use openmind_core::id::{Booking, Id, Order, Person, Session, Studio};
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 
-use crate::action::{Ask, Stop};
+use crate::action::{Ask, Risk, Stop};
 use crate::notes::DAY;
 
 /// Something of one person: whoever asks, unless the request names someone else.
@@ -83,6 +83,15 @@ pub fn of_visitor(
         about.leads.push(caller.clone());
     }
     Ok(about)
+}
+
+/// Something that takes these permissions, all of them, this time.
+pub fn takes(permissions: Vec<Permission>, risk: Risk) -> About {
+    About {
+        takes: Some(permissions),
+        is_serious: risk >= Risk::ReachesPeople,
+        ..About::default()
+    }
 }
 
 /// A booking, for the one who has it.

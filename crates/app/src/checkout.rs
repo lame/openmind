@@ -468,9 +468,13 @@ impl Command for StartCheckout {
         Need::SignedIn
     }
 
-    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+    fn about_each(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
         let people = self.lines.iter().map(|line| line.for_person_id.as_ref());
-        about::of_all(people, repos, ask)
+        let mut all = vec![about::of_all(people, repos, ask)?];
+        if let Some(booking_id) = &self.booking_id {
+            all.push(about::of_booking(booking_id, repos)?);
+        }
+        Ok(all)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {

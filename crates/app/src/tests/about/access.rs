@@ -1,0 +1,293 @@
+//! What staff do about accounts, contacts, joins, roles and programs.
+
+use openmind_contract::accounts::{AllowSignIn, BlockSignIn, ResetSecondFactor, SignOutPerson};
+use openmind_contract::agents::{EndGrant, StopAgents};
+use openmind_contract::joining::JoinRecords;
+use openmind_contract::people::{
+    AddContact, ContactAddress, MakeMainContact, RemoveContact, SetGuardian,
+};
+use openmind_contract::team::{GiveRole, RoleChoice, TakeRole};
+use openmind_core::access::Role;
+
+use super::super::booking::EVE;
+use super::super::office::{BO, Office};
+use super::super::*;
+use super::{Case, Scene, missing, staff_command};
+
+/// Ana is the owner, Cy a client, Hana an admin, Ivy at the desk, and Jo another owner.
+const CLIENT: u8 = 3;
+const STAFF: u8 = 9;
+const ADMIN: u8 = 8;
+const OWNER: u8 = 1;
+
+const PEOPLE_AND_THINGS: &str = r#"
+INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at) VALUES
+  ('per_00000000050000000000000000', 'Eve', 'Hill', 'active', 0, 0),
+  ('per_00000000060000000000000000', 'Flo', 'Ives', 'active', 0, 0),
+  ('per_00000000070000000000000000', 'Gus', 'Hill', 'active', 0, 0),
+  ('per_00000000080000000000000000', 'Hana', 'Lee', 'active', 0, 0),
+  ('per_00000000090000000000000000', 'Ivy', 'Park', 'active', 0, 0),
+  ('per_000000000a0000000000000000', 'Jo', 'Kim', 'active', 0, 0);
+INSERT INTO custom_roles (custom_role_id, name, permissions_json, version, created_at)
+VALUES ('cro_00000000010000000000000000', 'Weekend desk', '["people.view","people.edit"]', 1, 0);
+INSERT INTO role_grants (role_grant_id, person_id, role, custom_role_id, studio_id, granted_at)
+VALUES
+  ('rol_00000000020000000000000000', 'per_00000000090000000000000000', 'front_desk', NULL,
+    'stu_00000000010000000000000000', 0),
+  ('rol_00000000030000000000000000', 'per_00000000080000000000000000', 'admin', NULL, NULL, 0),
+  ('rol_00000000040000000000000000', 'per_00000000080000000000000000', 'manager', NULL, NULL, 0),
+  ('rol_00000000050000000000000000', 'per_000000000a0000000000000000', 'owner', NULL, NULL, 0),
+  ('rol_00000000060000000000000000', 'per_00000000090000000000000000', 'custom',
+    'cro_00000000010000000000000000', NULL, 0);
+INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in, is_primary) VALUES
+  ('cnt_00000000010000000000000000', 'per_00000000030000000000000000', 'email', 'cy@example.com', 0, 1),
+  ('cnt_00000000020000000000000000', 'per_00000000030000000000000000', 'phone', '+12025550103', 0, 1),
+  ('cnt_00000000030000000000000000', 'per_00000000090000000000000000', 'email', 'ivy@example.com', 0, 1),
+  ('cnt_00000000040000000000000000', 'per_00000000090000000000000000', 'phone', '+12025550109', 0, 1),
+  ('cnt_00000000050000000000000000', 'per_00000000080000000000000000', 'email', 'hana@example.com', 0, 1),
+  ('cnt_00000000060000000000000000', 'per_00000000080000000000000000', 'phone', '+12025550108', 0, 1),
+  ('cnt_00000000070000000000000000', 'per_00000000010000000000000000', 'email', 'ana@example.com', 0, 1),
+  ('cnt_00000000080000000000000000', 'per_00000000010000000000000000', 'phone', '+12025550101', 0, 1);
+INSERT INTO authenticators (person_id, secret_sealed, last_step, confirmed_at) VALUES
+  ('per_00000000030000000000000000', 'sealed-3', 0, 1),
+  ('per_00000000090000000000000000', 'sealed-9', 0, 1),
+  ('per_00000000080000000000000000', 'sealed-8', 0, 1),
+  ('per_00000000010000000000000000', 'sealed-1', 0, 1),
+  ('per_00000000050000000000000000', 'sealed-5', 0, 1);
+INSERT INTO sign_in_blocks (person_id, reason, blocked_by, blocked_at) VALUES
+  ('per_00000000030000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0),
+  ('per_00000000090000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0),
+  ('per_00000000080000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0),
+  ('per_00000000010000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0);
+INSERT INTO api_clients VALUES ('app', 'Helper', 'registered', '[]',
+  'per_00000000010000000000000000', 0, NULL);
+INSERT INTO api_grants VALUES
+  ('grt_00000000010000000000000000', 'app', 'per_00000000050000000000000000', '[]',
+    1, NULL, 0, NULL, 99999999999999, NULL),
+  ('grt_00000000020000000000000000', 'app', 'per_00000000020000000000000000', '[]',
+    1, NULL, 0, NULL, 99999999999999, NULL);"#;
+
+/// People of every kind, with a thing to change about each.
+pub fn scene() -> Scene {
+    let office = Office::open();
+    office.studio.script(PEOPLE_AND_THINGS);
+    let mut cases = contacts();
+    cases.extend(joining());
+    cases.extend(roles());
+    cases.extend(accounts());
+    cases.extend(grants());
+    Scene {
+        office,
+        cases,
+        strength: Strength::Strong,
+        who: &[BO, EVE],
+    }
+}
+
+/// Whoever has signed in as usual cannot change how a colleague is reached, but may for a client.
+pub fn usual_scene() -> Scene {
+    let office = Office::open();
+    office.studio.script(PEOPLE_AND_THINGS);
+    let contacts = contacts();
+    Scene {
+        office,
+        cases: contacts,
+        strength: Strength::Usual,
+        who: &[EVE],
+    }
+}
+
+fn contacts() -> Vec<Case> {
+    let mut cases = Vec::new();
+    let targets = [(CLIENT, 1, 2), (STAFF, 3, 4), (ADMIN, 5, 6), (OWNER, 7, 8)];
+    let email = ContactAddress::Email {
+        email: "new@example.com".to_owned(),
+    };
+    let phone = ContactAddress::Phone {
+        phone: "+13055550199".to_owned(),
+    };
+    for (person, email_id, phone_id) in targets {
+        for address in [email.clone(), phone.clone()] {
+            cases.push(staff_command(&AddContact {
+                person_id: id(person),
+                address,
+            }));
+        }
+        for contact_point_id in [id(email_id), id(phone_id)] {
+            cases.push(staff_command(&RemoveContact {
+                person_id: id(person),
+                contact_point_id: contact_point_id.clone(),
+            }));
+            cases.push(staff_command(&MakeMainContact {
+                person_id: id(person),
+                contact_point_id,
+            }));
+        }
+        cases.push(staff_command(&SetGuardian {
+            guardian_id: id(6),
+            dependent_id: id(person),
+            can_book: true,
+            can_pay: true,
+        }));
+    }
+    cases.push(missing(staff_command(&AddContact {
+        person_id: id(99),
+        address: email,
+    })));
+    cases.push(missing(staff_command(&SetGuardian {
+        guardian_id: id(99),
+        dependent_id: id(CLIENT),
+        can_book: true,
+        can_pay: true,
+    })));
+    cases.push(missing(staff_command(&SetGuardian {
+        guardian_id: id(6),
+        dependent_id: id(99),
+        can_book: true,
+        can_pay: true,
+    })));
+    cases
+}
+
+fn joining() -> Vec<Case> {
+    let mut cases = Vec::new();
+    for keep in [CLIENT, STAFF, ADMIN, OWNER] {
+        cases.push(staff_command(&JoinRecords {
+            keep_id: id(keep),
+            other_id: id(7),
+        }));
+    }
+    cases.push(missing(staff_command(&JoinRecords {
+        keep_id: id(CLIENT),
+        other_id: id(99),
+    })));
+    cases.push(missing(staff_command(&JoinRecords {
+        keep_id: id(99),
+        other_id: id(7),
+    })));
+    cases
+}
+
+fn roles() -> Vec<Case> {
+    let mut cases = give_roles();
+    cases.extend(take_roles());
+    cases
+}
+
+fn give_roles() -> Vec<Case> {
+    let mut cases = Vec::new();
+    let choices = [
+        (
+            RoleChoice::Named {
+                role: Role::FrontDesk,
+            },
+            Some(id(1)),
+        ),
+        (
+            RoleChoice::Named {
+                role: Role::Manager,
+            },
+            None,
+        ),
+        (RoleChoice::Named { role: Role::Admin }, None),
+        (RoleChoice::Named { role: Role::Owner }, None),
+        (
+            RoleChoice::Custom {
+                custom_role_id: id(1),
+            },
+            None,
+        ),
+    ];
+    for (role, studio_id) in choices {
+        let give = GiveRole {
+            person_id: id(6),
+            role,
+            studio_id,
+        };
+        cases.push(staff_command(&give));
+    }
+    let front_desk = RoleChoice::Named {
+        role: Role::FrontDesk,
+    };
+    let missing_role = RoleChoice::Custom {
+        custom_role_id: id(99),
+    };
+    let absent = [
+        (4, front_desk.clone(), Some(id(1))),
+        (99, front_desk.clone(), Some(id(1))),
+        (6, front_desk, Some(id(99))),
+        (6, missing_role, None),
+    ];
+    for (person, role, studio) in absent {
+        let give = GiveRole {
+            person_id: id(person),
+            role,
+            studio_id: studio,
+        };
+        cases.push(missing(staff_command(&give)));
+    }
+    cases
+}
+
+fn take_roles() -> Vec<Case> {
+    let mut cases = Vec::new();
+    for grant in [2, 3, 4, 5, 6] {
+        cases.push(staff_command(&TakeRole {
+            role_grant_id: id(grant),
+        }));
+    }
+    cases.push(missing(staff_command(&TakeRole {
+        role_grant_id: id(99),
+    })));
+    cases
+}
+
+fn accounts() -> Vec<Case> {
+    let mut cases = Vec::new();
+    for person in [CLIENT, STAFF, ADMIN, OWNER] {
+        cases.push(staff_command(&SignOutPerson {
+            person_id: id(person),
+        }));
+        cases.push(staff_command(&BlockSignIn {
+            person_id: id(person),
+            reason: "Someone else reads their email.".to_owned(),
+        }));
+        cases.push(staff_command(&AllowSignIn {
+            person_id: id(person),
+        }));
+        cases.push(staff_command(&ResetSecondFactor {
+            person_id: id(person),
+        }));
+    }
+    cases.push(staff_command(&BlockSignIn {
+        person_id: id(EVE),
+        reason: "Someone else reads their email.".to_owned(),
+    }));
+    cases.push(staff_command(&ResetSecondFactor { person_id: id(EVE) }));
+    cases.push(missing(staff_command(&SignOutPerson { person_id: id(99) })));
+    cases.push(missing(staff_command(&BlockSignIn {
+        person_id: id(99),
+        reason: "Someone else reads their email.".to_owned(),
+    })));
+    cases.push(missing(staff_command(&AllowSignIn { person_id: id(99) })));
+    cases.push(missing(staff_command(&ResetSecondFactor {
+        person_id: id(99),
+    })));
+    cases
+}
+
+fn grants() -> Vec<Case> {
+    let mut cases = Vec::new();
+    for grant in [1, 2] {
+        cases.push(staff_command(&EndGrant {
+            api_grant_id: id(grant),
+        }));
+    }
+    cases.push(missing(staff_command(&EndGrant {
+        api_grant_id: id(99),
+    })));
+    for everyone in [false, true] {
+        cases.push(staff_command(&StopAgents { everyone }));
+    }
+    cases
+}

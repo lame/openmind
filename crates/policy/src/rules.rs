@@ -19,6 +19,7 @@ pub const RULES: &str = concat!(
     include_str!("../rules/bookings.cedar"),
     include_str!("../rules/clients.cedar"),
     include_str!("../rules/people.cedar"),
+    include_str!("../rules/takes.cedar"),
     include_str!("../rules/generated/permissions.cedar")
 );
 pub const ACTIONS: &str = include_str!("../rules/generated/actions.txt");

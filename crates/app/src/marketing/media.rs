@@ -7,13 +7,14 @@ use jiff::SignedDuration;
 use openmind_contract::me::Done;
 use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{Actor, ApiScope, Need};
+use openmind_core::access::{Actor, ApiScope, Need, Permission};
 use openmind_core::id::{Id, MediaItem};
 use openmind_core::media::{MediaKind, mark, tags};
 use openmind_core::picture::Picture;
 use openmind_core::sign_in::after;
 use openmind_core::social::{PeopleShown, PostMedia};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::repos::marketing::Kept;
@@ -24,7 +25,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{kept, makes, small};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
+use crate::about;
+use crate::action::{
+    Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, SessionChange, Stop,
+};
 use crate::actions::{Answer, Failed, Outcome};
 use crate::form::{Form, LONGEST_NAME};
 use crate::parts::Parts;
@@ -285,6 +289,11 @@ impl Query for ListMedia {
     }
 }
 
+/// Whether the change says who is shown, which only a person may say.
+fn is_word_of_people(people: PeopleShown, row: &MediaRow) -> bool {
+    people != row.people && people != PeopleShown::NotAskedYet
+}
+
 impl Command for ChangeMedia {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -296,6 +305,8 @@ impl Command for ChangeMedia {
         scope: Some(ApiScope::Draft),
     };
     const RISK: Risk = Risk::Draft;
+
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
 
     fn example() -> Self {
         Self {
@@ -313,11 +324,20 @@ impl Command for ChangeMedia {
         makes()
     }
 
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.media().get(&self.media_id)?;
+        let Some(row) = row.filter(|row| row.kept == Kept::Yes) else {
+            return Ok(About::default());
+        };
+        let mut about = about::takes(vec![Permission::MarketingEdit], self.risk());
+        about.needs_person = is_word_of_people(self.people, &row);
+        Ok(about)
+    }
+
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = media(&self.media_id, repos)?;
         // Only a person can know that people agreed. It may put a picture back on a website.
-        let is_word_of_people =
-            self.people != row.people && self.people != PeopleShown::NotAskedYet;
+        let is_word_of_people = is_word_of_people(self.people, &row);
         if is_word_of_people && matches!(ask.actor, Actor::Agent { .. }) {
             return Err(ProblemCode::NeedsPerson.into());
         }

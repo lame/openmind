@@ -17,12 +17,14 @@ use openmind_core::keys::{token, token_hash};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::{SEEN_EVERY, after};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::agents::{AccessToken, AuthCode, GrantRow, NewGrant, ProgramKind};
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_NAME};
 use crate::sign_in::Caller;
 
@@ -321,6 +323,8 @@ impl Command for EndGrant {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             api_grant_id: Id::example(1),
@@ -329,6 +333,14 @@ impl Command for EndGrant {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        let found = repos.agents().grant(&self.api_grant_id, ask.now)?;
+        Ok(found.map_or_else(About::default, |grant| About {
+            owner: Some(grant.person),
+            ..About::default()
+        }))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -352,6 +364,8 @@ impl Command for StopAgents {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self { everyone: false }
     }
@@ -362,6 +376,14 @@ impl Command for StopAgents {
         } else {
             Need::SignedIn
         }
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let runs_it = self.everyone.then_some(Permission::CompanyEdit);
+        Ok(About {
+            takes_company: runs_it.into_iter().collect(),
+            ..about::takes(vec![], self.risk())
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

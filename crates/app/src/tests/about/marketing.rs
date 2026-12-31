@@ -14,6 +14,7 @@ use openmind_contract::marketing::{
 };
 use openmind_core::id::{Campaign, Channel, SocialFeed, SocialPost};
 
+use super::super::booking::EVE;
 use super::super::marketing::hub;
 use super::super::office::{ANA, Office};
 use super::super::second_factor::read;
@@ -71,6 +72,7 @@ pub fn scene() -> Scene {
         office,
         cases,
         strength: Strength::Usual,
+        who: &[EVE],
     }
 }
 

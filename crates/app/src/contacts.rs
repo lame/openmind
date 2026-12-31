@@ -8,13 +8,14 @@ use openmind_contract::people::{
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{ContactPoint, Id, Person};
+use openmind_ports::decide::About;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::directory::{ContactRow, GuardianRow, Reach};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
-use crate::people::{check_reach, known};
+use crate::people::{check_reach, known, reached};
 use crate::sign_in::tell_at;
 
 fn reach(address: &ContactAddress) -> Result<Reach, Refusal> {
@@ -73,6 +74,8 @@ impl Command for AddContact {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(1),
@@ -93,6 +96,10 @@ impl Command for AddContact {
             ContactAddress::Email { .. } => Self::RISK,
             ContactAddress::Phone { .. } => Risk::Change,
         }
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ContactAdded, Stop> {
@@ -127,6 +134,8 @@ impl Command for RemoveContact {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(1),
@@ -136,6 +145,10 @@ impl Command for RemoveContact {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -161,6 +174,8 @@ impl Command for MakeMainContact {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(1),
@@ -170,6 +185,10 @@ impl Command for MakeMainContact {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -202,6 +221,8 @@ impl Command for SetGuardian {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             guardian_id: Id::example(1),
@@ -213,6 +234,13 @@ impl Command for SetGuardian {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::PeopleEdit)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        if repos.directory().get(&self.guardian_id)?.is_none() {
+            return Ok(About::default());
+        }
+        reached(&self.dependent_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

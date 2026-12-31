@@ -13,7 +13,7 @@ use openmind_core::id::Pass;
 
 use super::super::booking::{Desk, EVE, GUS};
 use super::super::*;
-use super::{Case, Scene, clients, missing, staff_command, staff_query};
+use super::{Case, EVERYONE, Scene, clients, missing, staff_command, staff_query};
 
 /// Open bills and money that has to go back.
 const BILLS: &str = r#"
@@ -99,6 +99,7 @@ pub fn scene() -> Scene {
         office: desk.classes.office,
         cases,
         strength: Strength::Strong,
+        who: EVERYONE,
     }
 }
 

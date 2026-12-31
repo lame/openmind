@@ -20,7 +20,7 @@ use super::super::office::{ANA, BO, CY, Office};
 use super::super::pay::{agreed, flat};
 use super::super::second_factor::read;
 use super::super::*;
-use super::{Case, Scene, staff_command, staff_query};
+use super::{Case, EVERYONE, Scene, staff_command, staff_query};
 
 /// A Monday in the pay period that is over.
 const BEFORE: Date = Date::constant(2026, 12, 28);
@@ -48,6 +48,7 @@ pub fn scene() -> Scene {
         office,
         cases,
         strength: Strength::Usual,
+        who: EVERYONE,
     }
 }
 
@@ -85,6 +86,7 @@ pub fn pay_scene() -> Scene {
         office,
         cases,
         strength: Strength::Strong,
+        who: EVERYONE,
     }
 }
 

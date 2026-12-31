@@ -302,6 +302,11 @@ pub enum RuledBy {
     Needs,
     /// From what it needs, asked at the place where the thing is.
     There,
+    /// From what it says that it takes, at the place where the thing is. For an action that takes more
+    /// for one thing, or one input, than for another.
+    TakesThere,
+    /// The same, for what belongs to no studio.
+    TakesAnywhere,
     /// From what it is about, by rules that name it.
     About,
     /// The same. Whoever has nothing to do with it hears that it is not there.

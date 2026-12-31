@@ -9,7 +9,7 @@ use openmind_core::id::{Booking, Session};
 use super::super::booking::{Desk, EVE, FLO, GUS, booking};
 use super::super::second_factor::read;
 use super::super::*;
-use super::{Case, Scene, command, look_after, missing, query};
+use super::{Case, EVERYONE, Scene, command, look_after, missing, query};
 
 /// A class in studio 1 that Bo teaches, with Eve, her child Gus, and Flo in it.
 pub fn scene() -> Scene {
@@ -34,6 +34,7 @@ pub fn scene() -> Scene {
         office: desk.classes.office,
         cases,
         strength: Strength::Usual,
+        who: EVERYONE,
     }
 }
 

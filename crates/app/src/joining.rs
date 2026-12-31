@@ -10,12 +10,13 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Person};
 use openmind_core::joining::Alike;
+use openmind_ports::decide::About;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::joining::DoubleRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::people::{check_reach, contact, known, line};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::people::{check_reach, contact, known, line, reached};
 use crate::sign_in::end_all;
 
 const MOST_DOUBLES: usize = 100;
@@ -92,6 +93,8 @@ impl Command for JoinRecords {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             keep_id: Id::example(1),
@@ -101,6 +104,13 @@ impl Command for JoinRecords {
 
     fn needs(&self) -> Need {
         Need::Fresh(Box::new(Need::CanSomewhere(Permission::PeopleEdit)))
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        if repos.directory().get(&self.other_id)?.is_none() {
+            return Ok(About::default());
+        }
+        reached(&self.keep_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

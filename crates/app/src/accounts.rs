@@ -8,17 +8,18 @@ use openmind_contract::accounts::{
 use openmind_contract::me::{Done, Sessions};
 use openmind_contract::people::ContactAddress;
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt};
+use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::id::{Id, Person};
+use openmind_ports::decide::About;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::accounts::AccountRow;
 use openmind_ports::repos::directory::Reach;
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::me::sessions;
-use crate::people::{check_reach, contact, known};
+use crate::people::{check_reach, contact, known, reached};
 use crate::sign_in::second_step::ways;
 use crate::sign_in::{end_all, recovery, tell_at};
 
@@ -33,6 +34,18 @@ fn edits() -> Need {
 fn is_owner(roles: &[RoleAt]) -> bool {
     let mut roles = roles.iter();
     roles.any(|held| held.role == HeldRole::Named(Role::Owner))
+}
+
+/// Someone whose sign-in is changed, and an owner only for an owner.
+fn reached_about(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<About, Stop> {
+    let mut about = reached(person, repos, risk)?;
+    if is_owner(&repos.people().roles(person)?) {
+        about.role = Some(RoleAt {
+            role: HeldRole::Named(Role::Owner),
+            at: Scope::Company,
+        });
+    }
+    Ok(about)
 }
 
 /// The person, if who asks may change how they sign in. For someone who works here, that is only
@@ -196,6 +209,8 @@ impl Command for SignOutPerson {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(2),
@@ -204,6 +219,10 @@ impl Command for SignOutPerson {
 
     fn needs(&self) -> Need {
         Need::Fresh(Box::new(edits()))
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached_about(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -225,6 +244,8 @@ impl Command for BlockSignIn {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(2),
@@ -234,6 +255,10 @@ impl Command for BlockSignIn {
 
     fn needs(&self) -> Need {
         Need::Fresh(Box::new(edits()))
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached_about(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -269,6 +294,8 @@ impl Command for AllowSignIn {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(2),
@@ -277,6 +304,10 @@ impl Command for AllowSignIn {
 
     fn needs(&self) -> Need {
         Need::Fresh(Box::new(edits()))
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached_about(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -302,6 +333,8 @@ impl Command for ResetSecondFactor {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(2),
@@ -310,6 +343,10 @@ impl Command for ResetSecondFactor {
 
     fn needs(&self) -> Need {
         Need::Strong(Box::new(edits()))
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached_about(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

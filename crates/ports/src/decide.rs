@@ -2,8 +2,8 @@
 
 use std::fmt;
 
-use openmind_core::access::{Actor, Scope};
-use openmind_core::id::{Id, Person};
+use openmind_core::access::{Actor, ApiScope, Permission, RoleAt, Scope};
+use openmind_core::id::{ApiGrant, Id, Person};
 use openmind_core::note::Audience;
 
 /// May this caller do this, to this?
@@ -44,6 +44,23 @@ pub struct About {
     pub writing: Option<Writing>,
     /// Whose time it takes from now on.
     pub calendar: Option<Id<Person>>,
+    /// The permissions it takes, all of them, for an action that takes more for one thing or one
+    /// input than for another. `None`: it is not there, and nobody may.
+    pub takes: Option<Vec<Permission>>,
+    /// The permissions it takes for the whole company, besides.
+    pub takes_company: Vec<Permission>,
+    /// What an agent needs besides the scope of the action.
+    pub scopes: Vec<ApiScope>,
+    /// Whoever does it must be able to give this role.
+    pub role: Option<RoleAt>,
+    /// It is how someone who works here is reached, or signs in.
+    pub is_of_staff: bool,
+    /// The agent that proposed it.
+    pub proposed_by: Option<Id<ApiGrant>>,
+    /// An agent never does this one.
+    pub needs_person: bool,
+    /// This one reaches people, moves money or changes who may do what, though others like it do not.
+    pub is_serious: bool,
 }
 
 impl About {

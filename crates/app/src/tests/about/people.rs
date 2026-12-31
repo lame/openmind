@@ -9,7 +9,7 @@ use super::super::booking::{Desk, EVE, FLO};
 use super::super::office::{ANA, BO};
 use super::super::second_factor::read;
 use super::super::*;
-use super::{Case, Scene, clients, staff_command, staff_query};
+use super::{Case, EVERYONE, Scene, clients, staff_command, staff_query};
 
 /// Eve is in a class of Bo and signed a form. Flo has nothing booked.
 pub fn scene() -> Scene {
@@ -30,6 +30,7 @@ pub fn scene() -> Scene {
         office: desk.classes.office,
         cases,
         strength: Strength::Usual,
+        who: EVERYONE,
     }
 }
 

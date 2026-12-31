@@ -17,13 +17,17 @@ use super::booking::{Desk, EVE, FLO, GUS};
 use super::office::{ANA, BO, Office, on_website};
 use super::rules::{asks_what_it_is_about, custom, groups_of, named, places};
 use super::*;
-use crate::action::{CalledFrom, Facts, Stop};
+use crate::action::{CalledFrom, Facts, Risk, RuledBy, Stop};
 
+mod access;
 mod classes;
 mod clients;
+mod flags;
 mod marketing;
 mod money;
 mod people;
+mod proposals;
+mod reports;
 mod teaching;
 mod team;
 
@@ -63,7 +67,13 @@ fn command<C: Command>(input: &C) -> Case {
         input: serde_json::to_string(input).unwrap(),
         about: |store, ask, input| {
             let command: C = serde_json::from_str(input).unwrap();
-            seen(store, &|repos| command.about_each(repos, ask))
+            let about = seen(store, &|repos| command.about_each(repos, ask));
+            if matches!(C::RULED_BY, RuledBy::TakesThere | RuledBy::TakesAnywhere) {
+                let is_serious = command.risk() >= Risk::ReachesPeople;
+                let mut there = about.iter().filter(|about| about.takes.is_some());
+                assert!(there.all(|about| about.is_serious == is_serious), "{input}");
+            }
+            about
         },
         whole: preview::<C>,
         is_missing: false,
@@ -140,15 +150,24 @@ struct Scene {
     cases: Vec<Case>,
     /// How those who ask have signed in.
     strength: Strength,
+    /// Who asks. Where nothing is about one person, one of them is enough.
+    who: &'static [u8],
 }
 
-const SCENES: [fn() -> Scene; 8] = [
+const EVERYONE: &[u8] = &[BO, EVE, FLO, GUS];
+
+const SCENES: [fn() -> Scene; 13] = [
+    access::scene,
+    access::usual_scene,
     classes::scene,
     clients::scene,
+    flags::scene,
     marketing::scene,
     money::scene,
-    teaching::scene,
     people::scene,
+    proposals::scene,
+    reports::scene,
+    teaching::scene,
     team::scene,
     team::pay_scene,
 ];
@@ -167,7 +186,7 @@ fn look_after(desk: &Desk) {
 }
 
 /// Permissions that the named roles hold only together with others.
-const SOME: [&[Permission]; 12] = [
+const SOME: [&[Permission]; 19] = [
     &[Permission::ScheduleView],
     &[Permission::ScheduleEdit],
     &[Permission::ScheduleView, Permission::ScheduleEdit],
@@ -180,6 +199,17 @@ const SOME: [&[Permission]; 12] = [
     &[Permission::MarketingApprove],
     &[Permission::PayEdit],
     &[Permission::PayEdit, Permission::RolesEdit],
+    &[Permission::PeopleEdit],
+    &[Permission::CompanyEdit],
+    &[Permission::MarketingEdit, Permission::PeopleView],
+    &[
+        Permission::MarketingEdit,
+        Permission::PeopleView,
+        Permission::MoneyView,
+    ],
+    &[Permission::MarketingApprove, Permission::PassesAdjust],
+    &[Permission::ReportsView],
+    &[Permission::MarketingEdit, Permission::MarketingApprove],
 ];
 
 /// Every role in each place, and none.
@@ -191,13 +221,23 @@ fn every_role() -> Vec<Vec<RoleAt>> {
             roles.push(vec![custom(permissions, at)]);
         }
     }
+    // What a report takes, but not all of it in one studio.
+    let [here, elsewhere] = [1, 11].map(|number| Scope::Studio(id(number)));
+    roles.push(vec![
+        custom(&[Permission::ReportsView], &here),
+        custom(&[Permission::PeopleView, Permission::MoneyView], &elsewhere),
+    ]);
     roles
 }
 
 /// Clients, the one who teaches, and others, each with every role in each place, and their agents.
-fn callers(roles: &[Vec<RoleAt>], strength: Strength) -> Vec<Actor> {
+fn callers(roles: &[Vec<RoleAt>], who: &[u8], strength: Strength) -> Vec<Actor> {
     let mut callers = vec![Actor::Visitor, Actor::Job(OwnWork::TimedJobs)];
-    for number in [BO, EVE, FLO, GUS] {
+    let no_money = ApiScope::ALL.into_iter();
+    let no_money: Vec<_> = no_money
+        .filter(|scope| *scope != ApiScope::ReadMoney)
+        .collect();
+    for number in who.iter().copied() {
         callers.push(on_website(number).0);
         for roles in roles {
             callers.push(Actor::Person {
@@ -205,15 +245,11 @@ fn callers(roles: &[Vec<RoleAt>], strength: Strength) -> Vec<Actor> {
                 roles: roles.clone(),
                 strength,
             });
-            for scopes in [
-                vec![],
-                vec![ApiScope::BookForMe, ApiScope::ReadStudio],
-                ApiScope::ALL.to_vec(),
-            ] {
+            for scopes in [vec![], no_money.clone(), ApiScope::ALL.to_vec()] {
                 callers.push(Actor::Agent {
                     person: id(number),
                     roles: roles.clone(),
-                    grant: id(1),
+                    grant: id(number),
                     scopes,
                 });
             }
@@ -223,15 +259,21 @@ fn callers(roles: &[Vec<RoleAt>], strength: Strength) -> Vec<Actor> {
 }
 
 /// How the whole action answers. Whatever comes from behind the door is a yes.
-fn of_whole(outcome: Outcome) -> Verdict {
+fn of_whole(case: &Case, outcome: Outcome) -> Verdict {
     let Err(failed) = outcome else {
         return Verdict::Yes;
     };
+    // The place of someone else, which it says in this way.
+    if case.facts.name == "start_checkout" && failed.problem.code == ProblemCode::DoesNotFit {
+        return Verdict::NotFound;
+    }
     let at_the_door = [
         (ProblemCode::NotFound, Verdict::NotFound),
         (ProblemCode::NeedsSignIn, Verdict::SignIn),
         (ProblemCode::NotAllowed, Verdict::NotAllowed),
         (ProblemCode::NeedsPerson, Verdict::PersonOnly),
+        (ProblemCode::NeedsFreshSignIn, Verdict::FreshSignIn),
+        (ProblemCode::NeedsStrongSignIn, Verdict::StrongSignIn),
         (ProblemCode::OnOurPagesOnly, Verdict::OnOurPages),
     ];
     let code = failed.problem.code;
@@ -271,12 +313,13 @@ fn ask_all(scene: &Scene) -> Vec<Asked> {
         // No role gives anything of a client's own, so none and all of it are enough there.
         let is_own = groups_of(case.facts.name).contains("of.owner");
         let mut may_the_person = false;
-        for actor in callers(if is_own { &few } else { &every }, scene.strength) {
+        let roles: &[_] = if is_own { &few } else { &every };
+        for actor in callers(roles, scene.who, scene.strength) {
             let ask = Ask {
                 now: office.now,
                 ..office.studio.ask(&actor)
             };
-            let today = of_whole((case.whole)(store, &ask, &case.input));
+            let today = of_whole(case, (case.whole)(store, &ask, &case.input));
             if matches!(actor, Actor::Person { .. }) {
                 // Their agents come right after them.
                 may_the_person = today == Verdict::Yes;
@@ -359,6 +402,8 @@ fn the_rules_agree_with_the_whole_action() {
     assert_eq!(allowed, known, "each is allowed to someone here");
 }
 
+const STEP: usize = 7_919;
+
 /// Whether a comparison notices that this rule is gone.
 fn is_missed(rule: &str, parts: &[&str]) -> bool {
     let others = parts.iter().filter(|part| **part != rule).copied();
@@ -368,9 +413,9 @@ fn is_missed(rule: &str, parts: &[&str]) -> bool {
         let mut groups = groups_of(name).split(' ').chain([name]);
         groups.any(|one| rule.contains(&format!("Action::\"{one}\"")))
     };
-    let mut answers = ASKED
-        .iter()
-        .filter(|asked| speaks_of(asked.case.facts.name));
+    // In long steps, because those who differ come together.
+    let mixed = (0..STEP).flat_map(|from| ASKED.iter().skip(from).step_by(STEP));
+    let mut answers = mixed.filter(|asked| speaks_of(asked.case.facts.name));
     answers.any(|asked| asked.differs(asked.answer(&others)).is_some())
 }
 
@@ -387,5 +432,5 @@ fn each_rule_about_a_thing_is_missed_when_it_is_taken_away() {
             scope.spawn(move || some.iter().for_each(missed));
         }
     });
-    assert_eq!(about.len(), 23);
+    assert_eq!(about.len(), 36);
 }

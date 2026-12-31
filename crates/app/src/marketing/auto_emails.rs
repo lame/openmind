@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use super::auto_sending::{Asking, near};
 use super::campaigns::{LONGEST_SUBJECT, LONGEST_TEXT, MOST_LANGUAGES};
 use super::{about_studio, kept, makes, own_studios, scope, sending};
+use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::passes::right_of;
@@ -467,6 +468,8 @@ impl Command for TurnAutoEmail {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesThere;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -482,6 +485,28 @@ impl Command for TurnAutoEmail {
         } else {
             makes()
         }
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let place = about_studio(&self.studio_id, repos)?;
+        if place.places.is_empty() {
+            return Ok(About::default());
+        }
+        let rows = repos.auto_emails().settings()?;
+        let row = setting((&self.studio_id, self.occasion), &rows, repos)?;
+        let permission = if self.is_on {
+            Permission::MarketingApprove
+        } else {
+            Permission::MarketingEdit
+        };
+        let mut permissions = vec![permission];
+        if self.is_on && row.offer.is_some() {
+            permissions.push(Permission::PassesAdjust);
+        }
+        Ok(About {
+            places: place.places,
+            ..about::takes(permissions, self.risk())
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
