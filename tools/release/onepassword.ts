@@ -48,17 +48,20 @@ export function opEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return result;
 }
 
-function startError(error: Error): BrokenRelease | null {
-  const code = 'code' in error && typeof error.code === 'string' ? error.code : 'unknown';
-  if (code === 'ENOENT') {
-    return new BrokenRelease(
+// What a shell answers when it can't find a command, can't run it, or a signal ended it.
+const NOT_FOUND = 127;
+const NOT_ALLOWED = 126;
+const SIGNALS = 128;
+
+function checkStarted(status: number | null): void {
+  if (status === NOT_FOUND) {
+    throw new BrokenRelease(
       `1Password's command line tool \`op\` is not installed. Install it from ${INSTALL}`,
     );
   }
-  if (code === 'EACCES') {
-    return new BrokenRelease(`Could not start 1Password's \`op\` tool (${code}).`);
+  if (status === NOT_ALLOWED) {
+    throw new BrokenRelease("Could not start 1Password's `op` tool: it may not be run.");
   }
-  return null;
 }
 
 /** Runs 1Password's command line tool `op`. */
@@ -69,17 +72,19 @@ export function runOp(args: readonly string[], input: string): Said {
       'NODE_DEBUG is set, so Node would print what goes to 1Password. Run `unset NODE_DEBUG` first.',
     );
   }
-  const result = spawnSync('op', args, {
+  // `op` reads its input only from a real pipe. Node gives a child a socket, so `cat` stands between.
+  // `command` passes over functions of the same names that a person's shell exports.
+  const result = spawnSync('/bin/sh', ['-c', 'command cat | command op "$@"', 'op', ...args], {
     input,
     encoding: 'utf8',
     stdio: 'pipe',
     env: opEnvironment(process.env),
   });
-  if (result.error !== undefined) {
-    const error = startError(result.error);
-    if (error !== null) {
-      throw error;
-    }
+  if (result.error !== undefined && 'code' in result.error && result.error.code === 'ENOENT') {
+    throw new BrokenRelease('1Password can be used here only on a Mac or on Linux.');
+  }
+  checkStarted(result.status);
+  if (result.error !== undefined || result.status === null || result.status > SIGNALS) {
     return { status: null, stdout: '', stderr: '' };
   }
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };

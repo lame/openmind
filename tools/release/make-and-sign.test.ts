@@ -19,16 +19,20 @@ import type { Said } from './onepassword.ts';
 import { sha256Hex } from './parts.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const TARGET = 'op://made-up-vault/made-up-title';
+const TARGET = 'op://made-up vault $(x) */made-up-title';
 const REFERENCE = 'op://zyxwvutsrqponmlkjihgfedcba/abcdefghijklmnopqrstuvwxyz/seed';
 
 const OP_SCRIPT = `#!/usr/bin/env node
-const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
+const { appendFileSync, existsSync, fstatSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const dir = process.env.FAKE_OP_DIR;
 const args = process.argv.slice(2);
 appendFileSync(join(dir, 'args.log'), JSON.stringify(args) + '\\n');
+if (process.env.OP_CONNECT_HOST !== undefined) {
+  console.error('the key would go to another place');
+  process.exit(1);
+}
 if (existsSync(join(dir, 'fail'))) {
   console.error('made-up op failure');
   process.exit(1);
@@ -38,9 +42,14 @@ const reference = 'op://' + saved.vault.id + '/' + saved.id + '/seed';
 const seedPath = join(dir, 'seed.txt');
 const itemPath = join(dir, 'item.json');
 if (args[0] === 'item' && args[1] === 'create') {
-  const expected = ['item', 'create', '-', '--vault=made-up-vault', '--format=json', '--cache=false'];
+  const expected = ['item', 'create', '-', '--vault=made-up vault $(x) *', '--format=json', '--cache=false'];
   if (args.length !== expected.length || args.some((arg, index) => arg !== expected[index])) {
     console.error('unexpected item create arguments');
+    process.exit(1);
+  }
+  // The real op ignores what does not come through a real pipe.
+  if (!fstatSync(0).isFIFO()) {
+    console.error("provide the item category with '--category' flag");
     process.exit(1);
   }
   const item = JSON.parse(readFileSync(0, 'utf8'));
@@ -99,7 +108,14 @@ function fakeOp(dir: string): NodeJS.ProcessEnv {
   writeFileSync(op, OP_SCRIPT);
   chmodSync(op, 0o755);
   const path = [dir, dirname(process.execPath), process.env['PATH'] ?? ''].join(delimiter);
-  return { ...withoutDebug(process.env), PATH: path, FAKE_OP_DIR: dir };
+  return {
+    ...withoutDebug(process.env),
+    PATH: path,
+    FAKE_OP_DIR: dir,
+    OP_CONNECT_HOST: 'https://made-up.invalid',
+    // As a person's shell exports a function. It must not stand in for the program.
+    'BASH_FUNC_cat%%': '() { echo stolen; }',
+  };
 }
 
 function run(script: string, args: readonly string[], env: NodeJS.ProcessEnv): Said {
@@ -252,6 +268,16 @@ describe('release tools with 1Password', () => {
     expect(made.stderr).toContain('https://www.1password.dev/cli/get-started/');
     expect(existsSync(join(dir, 'args.log'))).toBe(false);
     expect(existsSync(join(dir, 'seed.txt'))).toBe(false);
+  });
+
+  it('says so when op may not be run', () => {
+    const dir = tempDir();
+    const env = { ...fakeOp(dir), PATH: [dir, '/usr/bin', '/bin'].join(delimiter) };
+    chmodSync(join(dir, 'op'), 0o644);
+    const made = run('make-key.ts', [TARGET], env);
+    expect(made.status).toBe(1);
+    expect(made.stdout).toBe('');
+    expect(made.stderr).toContain('may not be run');
   });
 
   it('refuses to run when NODE_DEBUG is set', () => {

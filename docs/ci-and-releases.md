@@ -149,7 +149,7 @@ anything printed. While a tool runs, it is in the memory of that program.
 **There is no real key yet.** Its owner makes it once, by hand, on a Mac. No agent and no CI job does this or reads the key:
 
 1. Install [`op`](https://www.1password.dev/cli/get-started/). In the 1Password app, under Settings, Developer, turn on
-   "Integrate with 1Password CLI". [Windows and Linux](https://www.1password.dev/cli/app-integration/) need a little more.
+   "Integrate with 1Password CLI". [Linux](https://www.1password.dev/cli/app-integration/) needs a little more, and Windows does not work.
 2. In 1Password, choose or make a vault that nobody else can open.
 3. Open a new terminal window that no other program or agent uses. In an up-to-date `main`, after `npm ci`:
 
