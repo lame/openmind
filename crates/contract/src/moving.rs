@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Backup, Id, Person};
-use openmind_core::moving::{MoveReport, NewState, OldState};
+use openmind_core::moving::{MoveFault, MoveReport, NewState, OldState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +42,8 @@ pub struct MoveState {
     pub email_to: Option<String>,
     /// Where emails go from.
     pub email_from: Option<String>,
+    /// The studio's language, for the test email of a move.
+    pub locale: Option<String>,
     /// The address that took the ticket.
     pub taken_by: Option<String>,
     #[schemars(with = "Option<String>")]
@@ -142,9 +144,11 @@ pub struct MoveStop {
 }
 
 /// Goes on as before. Refused once the old instance gave over.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct MoveLetGo {}
+pub struct MoveLetGo {
+    pub number: String,
+}
 
 /// The last step: names this stop and the backup that was begun after it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -200,6 +204,17 @@ pub enum OldOrNew {
     Arrived,
 }
 
+impl OldOrNew {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Works => "works",
+            Self::Shut => "shut",
+            Self::Moved => "moved",
+            Self::Arrived => "arrived",
+        }
+    }
+}
+
 /// The new instance works, so the old one may be deleted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -243,11 +258,14 @@ pub struct MoveStanding {
     pub email_from: Option<String>,
     pub is_email_confirmed: bool,
     pub report: Option<MoveReport>,
-    pub fault: Option<String>,
+    pub fault: Option<MoveFault>,
     pub tries: u32,
     pub files: u64,
     pub bytes: u64,
     pub backup: Option<Id<Backup>>,
+    /// When the move last showed a sign of life.
+    #[schemars(with = "String")]
+    pub last_seen_at: Timestamp,
 }
 
 /// What the old and new side answer when nothing else is asked for.

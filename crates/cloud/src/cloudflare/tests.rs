@@ -177,6 +177,7 @@ impl Life {
         let new = NewOperation {
             instance_id: self.id.clone(),
             kind,
+            sureness: crate::run::MovingSureness::Normal,
         };
         self.book
             .begin(&self.ids, &new, OPERATOR, self.clock.now())
@@ -488,4 +489,177 @@ fn with_no_buckets_nothing_is_uploaded_and_the_first_jwt_is_used() {
         Some(session.initial_jwt.as_str())
     );
     assert!(script.assets.is_empty());
+}
+
+fn set_move_answer(life: &Life, status: u16, body: serde_json::Value) {
+    life.fake
+        .world
+        .borrow_mut()
+        .instances
+        .get_mut("harbour-yoga")
+        .unwrap()
+        .move_answer = Some((status, body));
+}
+
+fn last_inside(life: &Life) -> (fake::Recorded, String) {
+    let world = life.fake.world.borrow();
+    (
+        world.inside_requests.last().unwrap().clone(),
+        world.token.clone(),
+    )
+}
+
+#[test]
+fn a_move_door_standing_goes_through_the_upkeep_door() {
+    use openmind_core::moving::NewState;
+
+    use crate::run::{MoveAnswer, MoveAsked};
+    let life = Life::new(&[("1.2.3", "1.2.3", "v1")], None);
+    life.drive();
+    let host = life.host();
+    let instance = life.instance();
+    let standing =
+        crate::fake::move_standing("https://old.example.com", NewState::Rehearsing, None, false);
+    set_move_answer(&life, 200, serde_json::to_value(&standing).unwrap());
+    let answer = host
+        .move_door(&instance, MoveAsked::Standing)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    match answer {
+        MoveAnswer::Stands(standing) => assert_eq!(standing.state, NewState::Rehearsing),
+        other @ (MoveAnswer::NotThere | MoveAnswer::Refused { .. }) => {
+            panic!("not a standing: {other:?}")
+        }
+    }
+    assert_eq!(life.fake.world.borrow().upkeep_objects().len(), 0);
+    let (record, token) = last_inside(&life);
+    assert!(
+        record
+            .request
+            .url
+            .as_str()
+            .ends_with("/api/upkeep/move/standing")
+    );
+    assert_ne!(record.authorization, format!("Bearer {token}"));
+}
+
+#[test]
+fn a_move_door_begin_sends_the_body_and_keeps_a_refusal() {
+    use crate::run::{MoveAnswer, MoveAsked};
+    let life = Life::new(&[("1.2.3", "1.2.3", "v1")], None);
+    life.drive();
+    let host = life.host();
+    let instance = life.instance();
+    set_move_answer(
+        &life,
+        409,
+        json!({
+            "code": "wrong_moment",
+            "status": 409,
+            "params": { "reason": "not_empty" },
+            "fields": [],
+            "reference": "ref_1"
+        }),
+    );
+    let claim = Secret::new("claim-made-up".to_owned());
+    let answer = host
+        .move_door(
+            &instance,
+            MoveAsked::Begin {
+                from: "https://old.example.com".to_owned(),
+                address: "https://harbour-yoga.example.com".to_owned(),
+                claim,
+            },
+        )
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        answer,
+        MoveAnswer::Refused {
+            code: "wrong_moment".to_owned(),
+            reason: "not_empty".to_owned(),
+        }
+    );
+    let (record, _token) = last_inside(&life);
+    assert_eq!(record.request.method, openmind_ports::http::Method::Post);
+    assert!(
+        record
+            .request
+            .url
+            .as_str()
+            .ends_with("/api/upkeep/move/begin")
+    );
+    assert!(!format!("{:?}", record.request).contains("claim-made-up"));
+    let body = record.request.body.as_ref().unwrap();
+    assert!(String::from_utf8_lossy(&body.bytes).contains("claim-made-up"));
+}
+
+#[test]
+fn a_move_door_tells_not_there_and_a_later_fault() {
+    use crate::run::{MoveAnswer, MoveAsked};
+    let life = Life::new(&[("1.2.3", "1.2.3", "v1")], None);
+    life.drive();
+    let host = life.host();
+    let instance = life.instance();
+    set_move_answer(&life, 404, json!({}));
+    let answer = host
+        .move_door(&instance, MoveAsked::Standing)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    assert_eq!(answer, MoveAnswer::NotThere);
+    set_move_answer(&life, 503, json!({}));
+    let answer = host
+        .move_door(&instance, MoveAsked::Standing)
+        .now_or_never()
+        .unwrap();
+    assert_eq!(answer, Err(crate::run::HostFault::Later));
+    assert_eq!(life.fake.world.borrow().upkeep_objects().len(), 0);
+}
+
+#[test]
+fn the_upkeep_state_carries_the_move_of_the_instance() {
+    let life = Life::new(&[("1.2.3", "1.2.3", "v1")], None);
+    life.drive();
+    let host = life.host();
+    let instance = life.instance();
+    life.fake
+        .world
+        .borrow_mut()
+        .instances
+        .get_mut("harbour-yoga")
+        .unwrap()
+        .moving = Some(json!({
+        "side": "old",
+        "state": "stopped",
+        "other": "https://new.example.com",
+        "may_be_deleted": true
+    }));
+    let health = host
+        .probe(&instance)
+        .now_or_never()
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let moving = health.moving.unwrap();
+    assert_eq!(moving.side, crate::run::MovingSide::Old);
+    assert_eq!(moving.state, "stopped");
+    assert_eq!(moving.to.as_deref(), Some("https://new.example.com"));
+    assert!(moving.may_be_deleted);
+    life.fake
+        .world
+        .borrow_mut()
+        .instances
+        .get_mut("harbour-yoga")
+        .unwrap()
+        .moving = Some(json!({ "side": "sideways", "state": "x" }));
+    let health = host
+        .probe(&instance)
+        .now_or_never()
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert!(health.moving.is_none());
 }

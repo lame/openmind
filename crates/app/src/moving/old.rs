@@ -14,7 +14,7 @@ use openmind_core::access::{Actor, HeldRole, OwnWork, Role};
 use openmind_core::id::{Id, Person};
 use openmind_core::keys::{RootKey, same, token_hash};
 use openmind_core::moving::{
-    CLAIM_LASTS, No, OldSide, OldState, Question, TICKET_LASTS, prove_other,
+    CLAIM_LASTS, No, OldSide, OldState, Question, TICKET_LASTS, is_good_origin, prove_other,
 };
 use openmind_core::sign_in::after;
 use openmind_core::variable::{Place, Values, Variable};
@@ -22,7 +22,7 @@ use openmind_ports::backups::{BucketObject, BucketObjects};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::jobs::JobName;
-use openmind_ports::repos::moves::MoveNow;
+use openmind_ports::repos::moves::{MoveNow, MoveStood};
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use super::noes;
@@ -67,11 +67,8 @@ pub fn reason(word: &str) -> Refusal {
     }
 }
 
-pub fn no_stop(no: No) -> Stop {
-    if no == No::NotThere {
-        return ProblemCode::NotFound.into();
-    }
-    let word = match no {
+pub fn no_word(no: No) -> &'static str {
+    match no {
         No::NotThere => "not_there",
         No::Taken => "taken",
         No::Over => "over",
@@ -81,8 +78,14 @@ pub fn no_stop(no: No) -> Stop {
         No::NotStopped => "not_stopped",
         No::BackupTooOld => "backup_too_old",
         No::Moved => "moved",
-    };
-    reason(word).into()
+    }
+}
+
+pub fn no_stop(no: No) -> Stop {
+    if no == No::NotThere {
+        return ProblemCode::NotFound.into();
+    }
+    reason(no_word(no)).into()
 }
 
 fn job_actor() -> Actor {
@@ -109,7 +112,7 @@ pub fn look(store: &dyn Store, now: Timestamp, is_idle: bool) -> Result<Looked, 
         looked = match repos.moves().current()? {
             None => Looked::Standing(Standing::Run),
             Some(MoveNow::New(_)) => Looked::Standing(Standing::New),
-            Some(MoveNow::Old(old)) => look_old(repos, old, now, is_idle)?,
+            Some(MoveNow::Old(old)) => look_old(repos, *old, now, is_idle)?,
         };
         Ok(Ending::Keep)
     })?;
@@ -156,7 +159,7 @@ pub fn after_hour(store: &dyn Store, now: Timestamp, is_works: bool) -> Result<S
         standing = match repos.moves().current()? {
             None => Standing::Run,
             Some(MoveNow::New(_)) => Standing::New,
-            Some(MoveNow::Old(old)) => after_hour_old(repos, old, now, is_works)?,
+            Some(MoveNow::Old(old)) => after_hour_old(repos, *old, now, is_works)?,
         };
         Ok(Ending::Keep)
     })?;
@@ -231,17 +234,60 @@ fn is_standing_still(old: &OldSide) -> bool {
     matches!(old.state, OldState::Stopping | OldState::Stopped)
 }
 
-/// A restore is refused from stopping on, on the old side.
-pub fn restore_refused(store: &dyn Store) -> Result<bool, DbFault> {
-    let mut refused = false;
+/// What a restore may do here, and whether it must ask the other side first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RestorePlace {
+    Allowed,
+    Moving,
+    /// Only with the words that the other side is gone, after asking it.
+    OtherSide {
+        own: String,
+        other: String,
+    },
+}
+
+/// What a restore may do here, and how the move stood at the same moment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RestoreMoment {
+    pub place: RestorePlace,
+    pub stood: MoveStood,
+}
+
+pub fn restore_moment(store: &dyn Store) -> Result<RestoreMoment, DbFault> {
+    let mut moment = RestoreMoment {
+        place: RestorePlace::Allowed,
+        stood: MoveStood::Works,
+    };
     store.look(&mut |repos| {
-        refused = matches!(
-            repos.moves().current()?,
-            Some(MoveNow::Old(old)) if old.is_shut()
-        );
+        let current = repos.moves().current()?;
+        moment.stood = MoveStood::of(current.as_ref());
+        moment.place = match current {
+            None => RestorePlace::Allowed,
+            Some(MoveNow::Old(old)) => place_of_old(&old),
+            Some(MoveNow::New(new)) if new.state == openmind_core::moving::NewState::Arrived => {
+                RestorePlace::OtherSide {
+                    own: new.address.clone(),
+                    other: new.from.clone(),
+                }
+            }
+            Some(MoveNow::New(_)) => RestorePlace::Moving,
+        };
         Ok(())
     })?;
-    Ok(refused)
+    Ok(moment)
+}
+
+fn place_of_old(old: &OldSide) -> RestorePlace {
+    if !old.is_shut() {
+        return RestorePlace::Allowed;
+    }
+    match (old.address.is_empty(), old.taken_by.clone()) {
+        (false, Some(other)) if !other.is_empty() => RestorePlace::OtherSide {
+            own: old.address.clone(),
+            other,
+        },
+        _ => RestorePlace::Moving,
+    }
 }
 
 /// What the upkeep door says of the move, if there is one.
@@ -253,8 +299,14 @@ pub fn upkeep_moving(store: &dyn Store, now: Timestamp) -> Result<Option<MovingI
             Some(MoveNow::New(new)) => Some(MovingInfo {
                 side: "new".to_owned(),
                 state: new.state.as_str().to_owned(),
-                other: Some(new.from),
-                may_be_deleted: false,
+                other: Some(new.from.clone()),
+                may_be_deleted: !new.let_go_owed
+                    && matches!(
+                        new.state,
+                        openmind_core::moving::NewState::Ready
+                            | openmind_core::moving::NewState::Rehearsing
+                            | openmind_core::moving::NewState::Rehearsed
+                    ),
             }),
             Some(MoveNow::Old(old)) => {
                 let settled = old
@@ -264,7 +316,7 @@ pub fn upkeep_moving(store: &dyn Store, now: Timestamp) -> Result<Option<MovingI
                     repos.moves().set_old(None, now)?;
                     return Ok(Ending::Keep);
                 };
-                if settled != old {
+                if settled != *old {
                     repos.moves().set_old(Some(&settled), now)?;
                 }
                 Some(MovingInfo {
@@ -332,12 +384,17 @@ pub fn state_of(repos: &dyn Repos, old: &OldSide, world: &World) -> Result<MoveS
         .people()
         .mailbox(&old.made_by)?
         .map(|mailbox| mailbox.email.as_str().to_owned());
+    let locale = repos
+        .company()
+        .get()?
+        .map(|company| company.default_locale.as_str().to_owned());
     Ok(MoveState {
         state: old.state,
         made_by: Some(old.made_by.clone()),
         made_at: Some(old.made_at),
         email_to,
         email_from: world.email_from.clone(),
+        locale,
         taken_by: old.taken_by.clone(),
         taken_at: old.taken_at,
         ends_at: ends_at(old),
@@ -357,6 +414,7 @@ fn current_old(repos: &dyn Repos, now: Timestamp) -> Result<Option<OldSide>, DbF
     let Some(MoveNow::Old(old)) = repos.moves().current()? else {
         return Ok(None);
     };
+    let old = *old;
     let settled = old
         .settle(now)
         .map_err(|_| DbFault::Corrupt { column: "state" })?;
@@ -508,6 +566,10 @@ pub fn take(store: &dyn Store, body: &MoveTake, ask: &Ask<'_>) -> Result<MoveTak
     answer.unwrap_or(Err(Stop::Db(DbFault::Unavailable)))
 }
 
+fn origin_fits(old: &OldSide, asked: &str, own: &str) -> bool {
+    is_good_origin(asked) && asked != own && (old.address.is_empty() || old.address != asked)
+}
+
 fn take_inside(
     repos: &dyn Repos,
     (body, hash): (&MoveTake, &str),
@@ -516,6 +578,9 @@ fn take_inside(
     let Some(mut old) = current_old(repos, ask.now)? else {
         return Ok(Err(ProblemCode::NotFound.into()));
     };
+    if !origin_fits(&old, &body.origin, ask.origin) {
+        return Ok(Err(ProblemCode::UnreadableRequest.into()));
+    }
     let had_address = !old.address.is_empty();
     if !had_address {
         ask.origin.clone_into(&mut old.address);
@@ -588,10 +653,10 @@ pub fn stop_work(
 }
 
 /// Goes on as before.
-pub fn let_go(store: &dyn Store, claim: &str, now: Timestamp) -> Result<(), Stop> {
+pub fn let_go(store: &dyn Store, claim: &str, number: &str, now: Timestamp) -> Result<(), Stop> {
     let by = Actor::Visitor;
     with_claim(store, claim, &by, now, |_, old| {
-        let next = old.let_go(now).map_err(no_stop)?;
+        let next = old.let_go(number, now).map_err(no_stop)?;
         Ok(((), Some(next)))
     })
 }
@@ -634,8 +699,13 @@ fn checked_backup(
 /// The new instance works, so this one may be deleted.
 pub fn live(store: &dyn Store, claim: &str, now: Timestamp) -> Result<(), Stop> {
     let by = Actor::Visitor;
-    with_claim(store, claim, &by, now, |_, old| {
+    with_claim(store, claim, &by, now, |repos, old| {
         let next = old.heard_live(now).map_err(no_stop)?;
+        for no in repos.moves().kept_noes()? {
+            if !noes::is_for_forward(&no, old.noes_given_at) {
+                repos.moves().forget_no(no.kind, &no.about)?;
+            }
+        }
         Ok(((), Some(next)))
     })
 }
@@ -679,8 +749,8 @@ pub async fn object(
     now: Timestamp,
 ) -> Result<BucketObject, Stop> {
     let by = Actor::Visitor;
-    with_claim(store, claim, &by, now, |_, old| Ok((old, None)))?;
-    if !may_read_object(store, name)? {
+    let old = with_claim(store, claim, &by, now, |_, old| Ok((old, None)))?;
+    if !may_read_object(store, old.taken_at, name)? {
         return Err(ProblemCode::NotFound.into());
     }
     match bucket.object(name).await {
@@ -690,7 +760,13 @@ pub async fn object(
     }
 }
 
-fn may_read_object(store: &dyn Store, name: &str) -> Result<bool, Stop> {
+/// Of the backups those that were made and checked since the ticket was taken. Not only the newest,
+/// because another one can be made while this one is read.
+fn may_read_object(
+    store: &dyn Store,
+    taken_at: Option<Timestamp>,
+    name: &str,
+) -> Result<bool, Stop> {
     if name.starts_with("upkeep/") {
         return Ok(false);
     }
@@ -700,13 +776,11 @@ fn may_read_object(store: &dyn Store, name: &str) -> Result<bool, Stop> {
     let mut allowed = false;
     store.look(&mut |repos| {
         let rows = repos.backups().backups()?;
-        let newest = rows
-            .into_iter()
-            .find(|row| row.state == BackupState::Checked);
-        allowed = newest.is_some_and(|row| {
-            let prefix = format!("backups/{}/", row.id);
-            name.starts_with(&prefix)
-        });
+        allowed = rows
+            .iter()
+            .filter(|row| row.state == BackupState::Checked)
+            .filter(|row| taken_at.is_some_and(|taken_at| row.started_at >= taken_at))
+            .any(|row| name.starts_with(&format!("backups/{}/", row.id)));
         Ok(())
     })?;
     Ok(allowed)
@@ -730,7 +804,7 @@ pub fn other(
     }
     let stands = stance_for_other(store, now)?;
     Ok(MoveOtherAnswer {
-        proof: prove_other(root, &question),
+        proof: prove_other(root, &question, own, stands.as_str()),
         stands,
     })
 }

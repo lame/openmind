@@ -14,6 +14,8 @@ use super::ticket::is_good_origin;
 const START: &str = "openmind-passed-1.";
 const QUESTION_START: &str = "openmind-move-other-1.";
 const MARK_LASTS: SignedDuration = SignedDuration::from_mins(5);
+/// A mark may come from a clock that is a minute ahead of ours.
+const MARK_MAY_LEAD: SignedDuration = SignedDuration::from_secs(60);
 const QUESTION_BYTES: usize = 32;
 
 /// Not a mark that this root key made for this request.
@@ -86,7 +88,7 @@ impl PassedOn {
         }
         let at_ms = at.parse::<i64>().map_err(|_| NotPassedOn)?;
         let at = Timestamp::from_millisecond(at_ms).map_err(|_| NotPassedOn)?;
-        if at > now || now > after(at, MARK_LASTS) {
+        if at > after(now, MARK_MAY_LEAD) || now > after(at, MARK_LASTS) {
             return Err(NotPassedOn);
         }
         let hidden = message(&network, times, method, path, at);
@@ -148,15 +150,26 @@ impl Question {
     }
 }
 
-/// The answer that shows this side has the same root key.
-pub fn prove_other(root: &RootKey, question: &Question) -> String {
-    let mark = root.mark(Purpose::MoveOther, &question.text());
+fn other_text(question: &Question, by: &str, stands: &str) -> String {
+    format!("{}\n{by}\n{stands}", question.text())
+}
+
+/// The answer that shows this side has the same root key, says who answers and how it stands.
+pub fn prove_other(root: &RootKey, question: &Question, by: &str, stands: &str) -> String {
+    let mark = root.mark(Purpose::MoveOther, &other_text(question, by, stands));
     URL_SAFE_NO_PAD.encode(mark)
 }
 
-/// Whether the other side's answer fits the question and the root key.
-pub fn check_other(root: &RootKey, question: &Question, proof: &str) -> bool {
-    let expected = prove_other(root, question);
+/// Whether the other side's answer fits the question, the address that was asked, what it said
+/// it stands as, and the root key.
+pub fn check_other(
+    root: &RootKey,
+    question: &Question,
+    by: &str,
+    stands: &str,
+    proof: &str,
+) -> bool {
+    let expected = prove_other(root, question, by, stands);
     same(expected.as_bytes(), proof.as_bytes())
 }
 
@@ -258,16 +271,90 @@ mod tests {
             "https://old.example.com".to_owned(),
             "https://new.example.com".to_owned(),
         );
-        let proof = prove_other(&root(1), &question);
-        assert!(check_other(&root(1), &question, &proof));
+        let proof = prove_other(&root(1), &question, "https://old.example.com", "shut");
+        assert!(check_other(
+            &root(1),
+            &question,
+            "https://old.example.com",
+            "shut",
+            &proof
+        ));
         assert!(!proof.contains(&URL_SAFE_NO_PAD.encode([1; 32])));
-        assert!(!check_other(&root(2), &question, &proof));
+        assert!(!check_other(
+            &root(2),
+            &question,
+            "https://old.example.com",
+            "shut",
+            &proof
+        ));
         let other = Question::new(
             [5; QUESTION_BYTES],
             "https://old.example.com".to_owned(),
             "https://new.example.com".to_owned(),
         );
-        assert!(!check_other(&root(1), &other, &proof));
-        assert!(!check_other(&root(1), &question, "nope"));
+        assert!(!check_other(
+            &root(1),
+            &other,
+            "https://old.example.com",
+            "shut",
+            &proof
+        ));
+        assert!(!check_other(
+            &root(1),
+            &question,
+            "https://old.example.com",
+            "shut",
+            "nope"
+        ));
+    }
+
+    #[test]
+    fn a_proof_is_refused_by_the_side_whose_question_was_sent_back_and_for_another_stand() {
+        let key = root(1);
+        let question = Question::new(
+            [4; QUESTION_BYTES],
+            "https://old.example.com".to_owned(),
+            "https://new.example.com".to_owned(),
+        );
+        let own = prove_other(&key, &question, "https://old.example.com", "works");
+        assert!(!check_other(
+            &key,
+            &question,
+            "https://new.example.com",
+            "works",
+            &own
+        ));
+        let changed = prove_other(&key, &question, "https://new.example.com", "arrived");
+        assert!(!check_other(
+            &key,
+            &question,
+            "https://new.example.com",
+            "works",
+            &changed
+        ));
+        assert!(!check_other(
+            &key,
+            &question,
+            "https://new.example.com",
+            "shut",
+            &changed
+        ));
+    }
+
+    #[test]
+    fn a_mark_from_a_clock_sixty_seconds_ahead_is_taken_and_sixty_one_is_not() {
+        let key = root(1);
+        let at = now();
+        let mark = passed_on().mark(&key, "GET", "/api/v1/schedule", at);
+        let behind = after(at, SignedDuration::from_secs(-60));
+        assert_eq!(
+            PassedOn::read(&key, "GET", "/api/v1/schedule", &mark, behind),
+            Ok(passed_on())
+        );
+        let earlier = after(at, SignedDuration::from_secs(-61));
+        assert_eq!(
+            PassedOn::read(&key, "GET", "/api/v1/schedule", &mark, earlier),
+            Err(NotPassedOn)
+        );
     }
 }

@@ -4,6 +4,7 @@ import { backup, type BackupOptions } from './commands/backup.ts';
 import { create, type CreateOptions } from './commands/create.ts';
 import { doctor, type DoctorOptions } from './commands/doctor.ts';
 import { goBack, type GoBackOptions } from './commands/go-back.ts';
+import { moveIn, type MoveInOptions } from './commands/move-in.ts';
 import { propose, type ProposeOptions } from './commands/propose.ts';
 import { held, restore, type HeldOptions, type RestoreOptions } from './commands/restore.ts';
 import { upgrade, type UpgradeOptions } from './commands/upgrade.ts';
@@ -20,6 +21,7 @@ const COMMANDS = [
   'backup',
   'restore',
   'held',
+  'move-in',
 ] as const;
 type CommandName = (typeof COMMANDS)[number];
 
@@ -40,6 +42,9 @@ interface Raw {
   folder: string | undefined;
   report: string | undefined;
   without_backup: boolean;
+  other_side_is_gone: boolean;
+  call_off: boolean;
+  forget: boolean;
   yes: boolean;
   help: boolean;
   positionals: string[];
@@ -54,8 +59,9 @@ const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
   propose: ['--folder', '--report', '--release', '--trust'],
   'go-back': ['--without-backup'],
   backup: [],
-  restore: ['--backup', '--yes', '--without-backup'],
+  restore: ['--backup', '--yes', '--without-backup', '--other-side-is-gone'],
   held: ['--then'],
+  'move-in': ['--domain', '--release', '--trust', '--call-off', '--forget'],
 };
 
 type CommandParsed =
@@ -66,7 +72,8 @@ type CommandParsed =
   | { readonly kind: 'go-back'; readonly options: GoBackOptions }
   | { readonly kind: 'backup'; readonly options: BackupOptions }
   | { readonly kind: 'restore'; readonly options: RestoreOptions }
-  | { readonly kind: 'held'; readonly options: HeldOptions };
+  | { readonly kind: 'held'; readonly options: HeldOptions }
+  | { readonly kind: 'move-in'; readonly options: MoveInOptions };
 
 type Parsed =
   { readonly kind: 'help' } | { readonly kind: 'error'; readonly message: string } | CommandParsed;
@@ -84,12 +91,25 @@ function emptyRaw(): Raw {
     folder: undefined,
     report: undefined,
     without_backup: false,
+    other_side_is_gone: false,
+    call_off: false,
+    forget: false,
     yes: false,
     help: false,
     positionals: [],
     error: null,
   };
 }
+
+const FLAGS: Readonly<
+  Record<string, 'yes' | 'without_backup' | 'other_side_is_gone' | 'call_off' | 'forget'>
+> = {
+  '--yes': 'yes',
+  '--without-backup': 'without_backup',
+  '--other-side-is-gone': 'other_side_is_gone',
+  '--call-off': 'call_off',
+  '--forget': 'forget',
+};
 
 const SETTERS: Readonly<Record<string, (raw: Raw, value: string) => void>> = {
   '--name': (raw, value) => {
@@ -133,8 +153,9 @@ function takeFlag(raw: Raw, args: readonly string[], at: number): number | null 
   if (!arg.startsWith('--')) {
     return null;
   }
-  if (arg === '--without-backup' || arg === '--yes') {
-    raw[arg === '--yes' ? 'yes' : 'without_backup'] = true;
+  const flag = FLAGS[arg];
+  if (flag !== undefined) {
+    raw[flag] = true;
     return at;
   }
   const set = SETTERS[arg];
@@ -192,6 +213,9 @@ function given(raw: Raw): readonly string[] {
     ['--report', raw.report !== undefined],
     ['--yes', raw.yes],
     ['--without-backup', raw.without_backup],
+    ['--other-side-is-gone', raw.other_side_is_gone],
+    ['--call-off', raw.call_off],
+    ['--forget', raw.forget],
   ];
   return flags.filter(([, isThere]) => isThere).map(([flag]) => flag);
 }
@@ -209,6 +233,24 @@ function flagProblem(raw: Raw, command: CommandName): string | null {
   }
   if (command === 'propose' && raw.folder === undefined) {
     return 'propose needs the folder of the copied repository after --folder. Run with --help to see the options.';
+  }
+  if (command === 'move-in') {
+    return moveInProblem(raw);
+  }
+  return null;
+}
+
+function moveInProblem(raw: Raw): string | null {
+  if (raw.call_off && raw.forget) {
+    return 'Use --call-off or --forget, not both. Run with --help to see its options.';
+  }
+  if (!raw.call_off && !raw.forget) {
+    return null;
+  }
+  const option = raw.call_off ? '--call-off' : '--forget';
+  const also = ['--domain', '--release', '--trust'].find((flag) => given(raw).includes(flag));
+  if (also !== undefined) {
+    return `${option} cannot be used with ${also}. Run with --help to see its options.`;
   }
   return null;
 }
@@ -260,9 +302,30 @@ function commandParsed(raw: Raw, command: CommandName, name: string): CommandPar
     case 'backup':
       return { kind: 'backup', options: whose };
     case 'restore':
-      return { kind: 'restore', options: { ...whose, backup: id, yes, without_backup } };
+      return {
+        kind: 'restore',
+        options: {
+          ...whose,
+          backup: id,
+          yes,
+          without_backup,
+          other_side_is_gone: raw.other_side_is_gone,
+        },
+      };
     case 'held':
       return { kind: 'held', options: heldOptions(raw, whose) };
+    case 'move-in':
+      return {
+        kind: 'move-in',
+        options: {
+          ...whose,
+          domain,
+          release,
+          trust,
+          call_off: raw.call_off,
+          forget: raw.forget,
+        },
+      };
   }
 }
 
@@ -315,10 +378,20 @@ function sayHelp(world: World): void {
   );
   world.say('  openmind-host go-back [--without-backup]');
   world.say('  openmind-host backup');
-  world.say('  openmind-host restore [--backup <id>] [--yes] [--without-backup]');
-  world.say('    Lists the backups, shows what one would bring back, or with --yes restores it.');
+  world.say(
+    '  openmind-host restore [--backup <id>] [--yes] [--without-backup] [--other-side-is-gone]',
+  );
+  world.say(
+    '    Lists the backups, shows what one would bring back, or with --yes restores it. With --other-side-is-gone it restores the side that is left of a move, after you type the words.',
+  );
   world.say('  openmind-host held [--then send|drop]');
   world.say('    Shows what a restore holds back, or lets it go.');
+  world.say(
+    '  openmind-host move-in [--domain <host>] [--release <file>] [--trust <file>] [--call-off | --forget]',
+  );
+  world.say(
+    '    Moves a studio here with the owner’s ticket, or calls the move off or forgets it.',
+  );
   world.say('Options:');
   world.say('  --name <worker>   the Worker name (default: openmind)');
   world.say('  --account <id>    the Cloudflare account, when you have more than one');
@@ -356,6 +429,8 @@ async function dispatch(world: World, parsed: CommandParsed): Promise<number> {
       return await restore(world, parsed.options);
     case 'held':
       return await held(world, parsed.options);
+    case 'move-in':
+      return await moveIn(world, parsed.options);
   }
 }
 

@@ -227,6 +227,8 @@ pub enum RestoreRefusal {
     NoFreshBackup,
     /// The instance is an old side that stopped, or moved, for a move.
     Moving,
+    /// The other side of a move answered and proved that it is there, whatever its state.
+    OtherSideAnswers,
 }
 
 /// What a person decided about what was held back.

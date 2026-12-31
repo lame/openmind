@@ -59,6 +59,12 @@ impl Archive for Shelf {
         Ok(names.cloned().collect())
     }
 
+    async fn remove(&self, name: &str) -> Result<(), ServiceFault> {
+        self.called()?;
+        self.kept.borrow_mut().remove(name);
+        Ok(())
+    }
+
     async fn remove_all(&self, start: &str) -> Result<(), ServiceFault> {
         self.called()?;
         let mut kept = self.kept.borrow_mut();

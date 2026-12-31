@@ -145,6 +145,11 @@ pub fn text_no(
     }
 }
 
+/// Whether this kept "no" still has to be passed on. The ones given over stay until `live`.
+pub fn is_for_forward(no: &KeptNo, given_at: Option<Timestamp>) -> bool {
+    given_at.is_none_or(|at| no.at > at)
+}
+
 /// Keeps it, unless the table is full and this one is new.
 pub fn keep(store: &dyn Store, no: &KeptNo) -> Result<bool, DbFault> {
     let mut kept = false;
@@ -190,6 +195,27 @@ pub fn retry_after_failure(no: &KeptNo, now: Timestamp) -> Result<KeptNo, DbFaul
         request_json: stored.json()?,
         ..no.clone()
     })
+}
+
+/// What the old side handed over, as the rows that carry it out.
+pub fn kept_from_given(given: &MoveGivenOver) -> Result<Vec<KeptNo>, DbFault> {
+    let mut kept = Vec::new();
+    for no in &given.noes {
+        let request_json = serde_json::to_string(&no.request).map_err(|_| DbFault::Corrupt {
+            column: "request_json",
+        })?;
+        let kind = match no.kind {
+            MoveNoKind::Email => NoKind::Email,
+            MoveNoKind::Text => NoKind::Text,
+        };
+        kept.push(KeptNo {
+            kind,
+            about: no.about.clone(),
+            request_json,
+            at: no.at,
+        });
+    }
+    Ok(kept)
 }
 
 /// The noes as the new side receives them, with each original request.
@@ -240,4 +266,36 @@ pub fn carry_out(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kept_at(at: &str) -> KeptNo {
+        KeptNo {
+            kind: NoKind::Email,
+            about: "per_00000000010000000000000000".to_owned(),
+            request_json: "{}".to_owned(),
+            at: at.parse().unwrap(),
+        }
+    }
+
+    #[test]
+    fn a_no_given_over_waits_for_live_and_a_later_one_is_forwarded() {
+        let given = "2027-01-05T14:00:00Z".parse().unwrap();
+        assert!(is_for_forward(&kept_at("2027-01-05T13:59:59Z"), None));
+        assert!(!is_for_forward(
+            &kept_at("2027-01-05T13:59:59Z"),
+            Some(given)
+        ));
+        assert!(!is_for_forward(
+            &kept_at("2027-01-05T14:00:00Z"),
+            Some(given)
+        ));
+        assert!(is_for_forward(
+            &kept_at("2027-01-05T14:00:01Z"),
+            Some(given)
+        ));
+    }
 }

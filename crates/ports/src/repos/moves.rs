@@ -1,7 +1,7 @@
 //! Where a move stands, the "no"s it keeps, and the addresses that an instance had before.
 
 use jiff::Timestamp;
-use openmind_core::moving::{NewSide, OldSide};
+use openmind_core::moving::{NewSide, NewState, OldSide, OldState};
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -12,8 +12,38 @@ pub const MOST_KEPT_NOES: u64 = 5_000;
 /// Which side of a move this instance is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MoveNow {
-    Old(OldSide),
-    New(NewSide),
+    Old(Box<OldSide>),
+    New(Box<NewSide>),
+}
+
+/// How a move stood, in the few facts that a restore and its replace transaction must agree on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MoveStood {
+    /// No move, or an old side that still works.
+    Works,
+    /// An old side that has stopped working for the move.
+    Old {
+        state: OldState,
+        stop_number: Option<String>,
+    },
+    /// A new side, wherever it is.
+    New { state: NewState, turn: u32 },
+}
+
+impl MoveStood {
+    pub fn of(moving: Option<&MoveNow>) -> Self {
+        match moving {
+            Some(MoveNow::Old(old)) if old.is_shut() => Self::Old {
+                state: old.state,
+                stop_number: old.stop_number.clone(),
+            },
+            Some(MoveNow::New(new)) => Self::New {
+                state: new.state,
+                turn: new.turn,
+            },
+            Some(MoveNow::Old(_)) | None => Self::Works,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -40,6 +70,8 @@ pub struct MovedFrom {
     pub at: Timestamp,
     /// Whether the old instance heard that this one works.
     pub is_told: bool,
+    /// The sealed claim that tells it so, until it has heard.
+    pub claim_sealed: Option<String>,
 }
 
 pub trait MoveRepo {
@@ -51,6 +83,8 @@ pub trait MoveRepo {
     fn set_old(&self, old: Option<&OldSide>, now: Timestamp) -> Result<(), DbFault>;
     fn new_side(&self) -> Result<Option<NewSide>, DbFault>;
     fn set_new(&self, new: &NewSide, now: Timestamp) -> Result<(), DbFault>;
+    /// Removes the row of a move that is forgotten, so the instance is empty again.
+    fn forget_move(&self) -> Result<(), DbFault>;
     /// Answers `false` when the table is full and this one is new.
     fn keep_no(&self, no: &KeptNo) -> Result<bool, DbFault>;
     fn kept_noes(&self) -> Result<Vec<KeptNo>, DbFault>;

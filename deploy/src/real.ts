@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline/promises';
 import { isFields, isList, parseJson } from './json.ts';
 import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
@@ -68,6 +69,18 @@ function readAnswer(answer: IncomingMessage, done: (answer: AskAnswer | null) =>
   });
 }
 
+function askHeaders(request: AskRequest): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (request.key !== undefined) {
+    headers['Authorization'] = `Bearer ${request.key}`;
+  }
+  if (request.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    headers['Content-Length'] = String(Buffer.byteLength(request.body, 'utf8'));
+  }
+  return headers;
+}
+
 /** Not with fetch, which gives up after five minutes without an answer, whatever it is told. */
 async function askRequest(address: string, request: AskRequest): Promise<AskAnswer | null> {
   if (!allowedFor(address)) {
@@ -80,7 +93,7 @@ async function askRequest(address: string, request: AskRequest): Promise<AskAnsw
       url,
       {
         method: request.method,
-        headers: request.key === undefined ? {} : { Authorization: `Bearer ${request.key}` },
+        headers: askHeaders(request),
         signal: AbortSignal.timeout(request.patience_ms ?? ASK_TIMEOUT_MS),
       },
       (answer) => {
@@ -90,7 +103,7 @@ async function askRequest(address: string, request: AskRequest): Promise<AskAnsw
     asked.on('error', () => {
       done(null);
     });
-    asked.end();
+    asked.end(request.body);
   });
 }
 
@@ -236,6 +249,15 @@ async function runWrangler(args: readonly string[], more: WranglerMore | undefin
     return { ...result, deployed_to: deployedTo(outputPath) };
   } finally {
     rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function readLine(): Promise<string> {
+  const line = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await line.question('');
+  } finally {
+    line.close();
   }
 }
 
@@ -444,6 +466,7 @@ export const realWorld: World = {
   // eslint-disable-next-line no-restricted-syntax -- The one place where the clock is read
   now: () => Date.now(),
   wait: waitFor,
+  read_line: readLine,
   say: (line: string) => {
     process.stdout.write(`${line}\n`);
   },

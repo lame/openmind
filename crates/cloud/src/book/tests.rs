@@ -100,6 +100,7 @@ fn begin<D: Database>(
     let new = NewOperation {
         instance_id: id.to_owned(),
         kind,
+        sureness: crate::run::MovingSureness::Normal,
     };
     book.begin(&FreshIds, &new, OPERATOR, now)
 }
@@ -378,6 +379,7 @@ fn lossy_flow(lose_at: u32) -> (Ending, u32) {
             kind: Kind::Upgrade {
                 to: release("2.0.0"),
             },
+            sureness: crate::run::MovingSureness::Normal,
         };
         book.begin(&ids, &new, OPERATOR, NOW)
     });
@@ -958,6 +960,8 @@ fn open_standing() -> Standing {
         door: Door::Open,
         release: Some(release("1.0.0")),
         is_busy: false,
+        moved_at: None,
+        moving: None,
     }
 }
 
@@ -988,7 +992,16 @@ fn an_operation_may_begin_only_when_it_fits() {
         (&Kind::Suspend, &busy, None, Err(Refusal::Busy)),
     ];
     for (kind, standing, candidate, wanted) in cases {
-        assert_eq!(may_begin(kind, standing, candidate), wanted, "{kind:?}");
+        assert_eq!(
+            may_begin(
+                kind,
+                standing,
+                candidate,
+                crate::run::MovingSureness::Normal
+            ),
+            wanted,
+            "{kind:?}"
+        );
     }
 }
 
@@ -999,6 +1012,8 @@ fn nothing_but_delete_may_begin_without_a_release() {
         door: Door::Closed,
         release: None,
         is_busy: false,
+        moved_at: None,
+        moving: None,
     };
     let offered = offered_from("1.0.0");
     let cases = [
@@ -1021,7 +1036,11 @@ fn nothing_but_delete_may_begin_without_a_release() {
         (&Kind::Delete, None, Ok(())),
     ];
     for (kind, candidate, wanted) in cases {
-        assert_eq!(may_begin(kind, &empty, candidate), wanted, "{kind:?}");
+        assert_eq!(
+            may_begin(kind, &empty, candidate, crate::run::MovingSureness::Normal),
+            wanted,
+            "{kind:?}"
+        );
     }
 }
 
@@ -1061,7 +1080,11 @@ fn an_upgrade_needs_a_newer_offered_release_that_is_not_too_far() {
         ),
     ];
     for (kind, candidate, wanted) in cases {
-        assert_eq!(may_begin(kind, &open, candidate), wanted, "{kind:?}");
+        assert_eq!(
+            may_begin(kind, &open, candidate, crate::run::MovingSureness::Normal),
+            wanted,
+            "{kind:?}"
+        );
     }
 }
 
@@ -1104,11 +1127,21 @@ fn a_roll_back_needs_an_older_release_unless_it_is_the_one_already_run() {
         ),
     ];
     for (kind, standing, candidate, wanted) in cases {
-        assert_eq!(may_begin(kind, standing, candidate), wanted, "{kind:?}");
+        assert_eq!(
+            may_begin(
+                kind,
+                standing,
+                candidate,
+                crate::run::MovingSureness::Normal
+            ),
+            wanted,
+            "{kind:?}"
+        );
     }
 }
 
 mod final_round;
 mod mending;
 mod more;
+mod moving;
 mod sealed;

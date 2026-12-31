@@ -3,6 +3,7 @@
 use crate::run::Door;
 
 const UPKEEP: &str = "/api/upkeep/";
+const MOVE: &str = "/api/move/";
 const HOOKS: &str = "/hooks/";
 const AUTH: &str = "/api/v1/auth/";
 const OAUTH: &str = "/oauth/";
@@ -20,6 +21,9 @@ const STOP_EMAILS: &str = "/api/v1/marketing-emails/stop";
 const PAUSE_EMAILS: &str = "/api/v1/marketing-emails/pause";
 const MEDIA_LIST: &str = "/api/v1/marketing/media";
 const MEDIA_FILE: &str = "/api/v1/marketing/media/file";
+const MOVES: &str = "/api/v1/moves";
+const MOVE_TICKET: &str = "/api/v1/moves/ticket";
+const MOVE_END: &str = "/api/v1/moves/end";
 pub(crate) const STOP_AT_ONCE: &str = "/u/";
 
 pub(crate) const COUNTS: [&str; 3] = [
@@ -55,7 +59,7 @@ pub fn passes(door: Door, method: &str, path: &str) -> bool {
     if is_unsafe(path) {
         return false;
     }
-    if path.starts_with(UPKEEP) || path.starts_with(HOOKS) {
+    if path.starts_with(UPKEEP) || path.starts_with(MOVE) || path.starts_with(HOOKS) {
         return true;
     }
     match door {
@@ -78,7 +82,15 @@ fn is_unsafe(path: &str) -> bool {
 }
 
 fn read_only(method: &str, path: &str) -> bool {
-    is_read(method) || is_always_read_only(path) || is_client_action(path) || is_leaving_email(path)
+    is_read(method)
+        || is_always_read_only(path)
+        || is_client_action(path)
+        || is_leaving_email(path)
+        || is_move_action(method, path)
+}
+
+fn is_move_action(method: &str, path: &str) -> bool {
+    method == "POST" && (path == MOVE_TICKET || path == MOVE_END)
 }
 
 fn is_leaving_email(path: &str) -> bool {
@@ -121,6 +133,12 @@ fn closed(method: &str, path: &str) -> bool {
         || path.starts_with(EXPORTS_FOLDER)
         || path.starts_with(STOP_AT_ONCE)
         || is_leaving_email(path)
+        || is_owners_move(method, path)
+}
+
+/// A studio that is closed can still leave.
+fn is_owners_move(method: &str, path: &str) -> bool {
+    is_get(method, path, MOVES) || is_move_action(method, path)
 }
 
 fn is_closed_read(method: &str, path: &str) -> bool {
@@ -205,6 +223,9 @@ mod tests {
             ("GET", "/hooks/news"),
             ("POST", "/hooks/news"),
             ("DELETE", "/hooks/news"),
+            ("GET", "/api/move/state"),
+            ("POST", "/api/move/take"),
+            ("DELETE", "/api/move/take"),
         ];
         let mut cases = Vec::new();
         for door in [Door::Closed, Door::ReadOnly, Door::Open] {
@@ -401,6 +422,29 @@ mod tests {
             (Door::Closed, "GET", ME, true),
         ];
         check(&cases);
+    }
+
+    #[test]
+    fn both_doors_let_the_move_ticket_actions_and_the_closed_one_its_state() {
+        check(&[
+            (Door::ReadOnly, "POST", MOVE_TICKET, true),
+            (Door::ReadOnly, "POST", MOVE_END, true),
+            (Door::ReadOnly, "GET", MOVES, true),
+            (Door::ReadOnly, "POST", MOVES, false),
+            (Door::Closed, "POST", MOVE_TICKET, true),
+            (Door::Closed, "POST", MOVE_END, true),
+            (Door::Closed, "GET", MOVES, true),
+            (Door::Closed, "POST", MOVES, false),
+            (Door::Closed, "DELETE", MOVE_TICKET, false),
+        ]);
+    }
+
+    #[test]
+    fn the_move_paths_are_the_ones_of_the_app() {
+        use openmind_contract::moving::{EndMove, GetMove, MakeMoveTicket};
+        assert_eq!(MOVE_TICKET, command::<MakeMoveTicket>());
+        assert_eq!(MOVES, query::<GetMove>());
+        assert_eq!(MOVE_END, command::<EndMove>());
     }
 
     #[test]

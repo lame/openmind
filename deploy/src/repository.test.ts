@@ -244,6 +244,9 @@ describe('repositoryFiles', () => {
     expect(runs.join('\n')).toContain('^[0-9]+\\.[0-9]+\\.[0-9]+$');
     expect(runs.join('\n')).toContain('openmind-$version');
     expect(runs.join('\n')).toContain('git ls-remote --heads origin "$branch"');
+    expect(runs.join('\n')).toContain('gh pr list --head "$branch" --state all');
+    expect(runs.join('\n')).toContain('gh issue list --state all --search "$title in:title"');
+    expect(runs.join('\n')).toContain('gh pr create --head "$branch"');
     expect(runs.join('\n')).toContain('git config user.name "github-actions[bot]"');
     expect(runs.join('\n')).toContain('gh pr create');
     expect(runs.join('\n')).toContain('gh issue create');

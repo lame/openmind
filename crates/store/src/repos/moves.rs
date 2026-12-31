@@ -105,8 +105,8 @@ impl<S: Sql> MoveRepo for SqlRepos<'_, S> {
                 let facts = row.text("facts_json")?;
                 let state = row.text("state")?;
                 match side.as_str() {
-                    "old" => Ok(Some(MoveNow::Old(old_now(&facts, &state)?))),
-                    "new" => Ok(Some(MoveNow::New(new_now(&facts, &state)?))),
+                    "old" => Ok(Some(MoveNow::Old(Box::new(old_now(&facts, &state)?)))),
+                    "new" => Ok(Some(MoveNow::New(Box::new(new_now(&facts, &state)?)))),
                     _ => Err(DbFault::Corrupt { column: "side" }),
                 }
             },
@@ -163,6 +163,11 @@ impl<S: Sql> MoveRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
+    fn forget_move(&self) -> Result<(), DbFault> {
+        self.0.run("DELETE FROM moves WHERE only_one = 1", &[])?;
+        Ok(())
+    }
+
     fn set_new(&self, new: &NewSide, now: Timestamp) -> Result<(), DbFault> {
         if is_other(side_of(self.0)?.as_deref(), "new") {
             return Err(DbFault::Corrupt { column: "side" });
@@ -198,13 +203,14 @@ impl<S: Sql> MoveRepo for SqlRepos<'_, S> {
 
     fn came_from(&self) -> Result<Vec<MovedFrom>, DbFault> {
         self.0.rows(
-            "SELECT address, at, is_told FROM moved_from ORDER BY at, address",
+            "SELECT address, at, is_told, claim_sealed FROM moved_from ORDER BY at, address",
             &[],
             |row| {
                 Ok(MovedFrom {
                     address: row.text("address")?,
                     at: time(row, "at")?,
                     is_told: row.int("is_told")? != 0,
+                    claim_sealed: row.maybe_text("claim_sealed")?,
                 })
             },
         )
@@ -213,7 +219,8 @@ impl<S: Sql> MoveRepo for SqlRepos<'_, S> {
     fn add_came_from(&self, address: &str, when: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO moved_from (address, at, is_told) VALUES (?, ?, 0)
-             ON CONFLICT (address) DO UPDATE SET at = excluded.at, is_told = 0",
+             ON CONFLICT (address) DO UPDATE SET at = excluded.at, is_told = 0,
+               claim_sealed = NULL",
             &[address.into(), at(when)],
         )?;
         Ok(())
@@ -221,7 +228,7 @@ impl<S: Sql> MoveRepo for SqlRepos<'_, S> {
 
     fn tell_came_from(&self, address: &str) -> Result<(), DbFault> {
         self.0.run(
-            "UPDATE moved_from SET is_told = 1 WHERE address = ?",
+            "UPDATE moved_from SET is_told = 1, claim_sealed = NULL WHERE address = ?",
             &[address.into()],
         )?;
         Ok(())

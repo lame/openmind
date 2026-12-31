@@ -201,6 +201,7 @@ records ([#80](https://github.com/lame/openmind/pull/80)).
 ### 5. Hosting it yourself
 
 **Done:** The installer, upgrade, going back, doctor, backup, restore over live data, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
+The small repository behind a deploy button, and the page that makes its secrets ([#173](https://github.com/lame/openmind/pull/173)).
 
 **For v0.1:**
 
@@ -210,7 +211,7 @@ records ([#80](https://github.com/lame/openmind/pull/80)).
 
 **Later:**
 
-- [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare
+- [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
 
 **Design:** [9](design/09-hosting.md)
 
@@ -293,11 +294,11 @@ Google Calendar, Google Drive and Mailchimp ([#60](https://github.com/lame/openm
 ### 11. Managed service
 
 **Done:** The rules ([#83](https://github.com/lame/openmind/pull/83)). The front door, the control plane, the rollout, invoices, and sealed copies of root keys
-([#88](https://github.com/lame/openmind/pull/88)).
+([#88](https://github.com/lame/openmind/pull/88)). Moving a studio between its own hosting and ours, both ways ([#173](https://github.com/lame/openmind/pull/173)).
 
 **Open:**
 
-- [#158](https://github.com/lame/openmind/issues/158) Move a studio between its own hosting and ours, both ways
+- [#175](https://github.com/lame/openmind/issues/175) Try a move between two real accounts
 - [#159](https://github.com/lame/openmind/issues/159) Before the first company: make the offline key
 - [#160](https://github.com/lame/openmind/issues/160) The relay: video, email and push for companies that we host
 - [#161](https://github.com/lame/openmind/issues/161) Rest of the managed service

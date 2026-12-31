@@ -254,6 +254,7 @@ mod tests {
         let new = NewOperation {
             instance_id: id.to_owned(),
             kind,
+            sureness: crate::run::MovingSureness::Normal,
         };
         book.begin(&FreshIds, &new, OPERATOR, clock.now()).unwrap();
         drive(book, platform, clock);

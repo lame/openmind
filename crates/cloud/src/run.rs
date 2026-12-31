@@ -4,6 +4,7 @@
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jiff::{SignedDuration, Timestamp};
+use openmind_contract::moving::MoveStanding;
 use openmind_core::keys::RootKey;
 use openmind_core::offline::{SealingKey, Zeroizing};
 use openmind_core::secret::Secret;
@@ -18,6 +19,10 @@ const BETWEEN: SignedDuration = SignedDuration::from_secs(15);
 /// Five minutes. A backup of a large studio takes longer.
 const LOOKS: u32 = 20;
 const LOOKS_FOR_A_BACKUP: u32 = 80;
+/// A rehearsal may copy a large studio.
+const LOOKS_FOR_REHEARSAL: u32 = 280;
+/// Moving over copies the rest and checks it.
+const LOOKS_FOR_MOVING_OVER: u32 = 360;
 /// Tries of a step that the platform does not carry out.
 const TRIES: u32 = 10;
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_mins(30);
@@ -52,6 +57,76 @@ pub struct Instance {
     pub number: u32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MovingSide {
+    Old,
+    New,
+}
+
+words! {
+    MovingSide {
+        Old = "old",
+        New = "new",
+    }; read
+}
+
+/// What the last look heard of a move on this instance.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Moving {
+    pub side: MovingSide,
+    pub state: String,
+    pub to: Option<String>,
+    pub may_be_deleted: bool,
+}
+
+/// Whether an operator said for sure that an instance may go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MovingSureness {
+    Normal,
+    Sure,
+}
+
+impl MovingSureness {
+    pub fn of(is_sure: bool) -> Self {
+        if is_sure { Self::Sure } else { Self::Normal }
+    }
+
+    pub fn is_sure(self) -> bool {
+        matches!(self, Self::Sure)
+    }
+}
+
+impl Moving {
+    /// The studio works somewhere else now, and this instance only passes requests on.
+    pub fn has_moved_away(&self) -> bool {
+        self.side == MovingSide::Old && self.state == "moved"
+    }
+
+    /// A stop began here, so nothing may change this instance.
+    pub fn is_held_still(&self) -> bool {
+        self.side == MovingSide::Old
+            && matches!(self.state.as_str(), "stopping" | "stopped" | "moved")
+    }
+
+    /// Whether what is here may be the only good copy, or soon become it.
+    pub fn is_needed(&self) -> bool {
+        match self.side {
+            MovingSide::Old => {
+                self.is_held_still() && !(self.has_moved_away() && self.may_be_deleted)
+            }
+            MovingSide::New => !self.may_be_deleted,
+        }
+    }
+
+    /// Whether a delete must still be refused, with sureness only letting a gone old side go.
+    pub fn refuses_delete(&self, sureness: MovingSureness) -> bool {
+        let may_let_go = sureness.is_sure() && self.has_moved_away() && !self.may_be_deleted;
+        self.is_needed() && !may_let_go
+    }
+}
+
 /// How an instance says it is, through its upkeep door.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Health {
@@ -65,6 +140,34 @@ pub struct Health {
     pub has_set_up_code: bool,
     /// When the newest good backup began, if there is one.
     pub newest_good_at: Option<Timestamp>,
+    /// Where a move stands, if there is one.
+    pub moving: Option<Moving>,
+}
+
+/// What is asked of the new side through its upkeep door for a move in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MoveAsked {
+    Begin {
+        from: String,
+        address: String,
+        claim: Secret,
+    },
+    Rehearse {
+        email_from: Option<String>,
+    },
+    Go {
+        email_code: Option<String>,
+    },
+    Standing,
+    CallOff,
+}
+
+/// What the new side answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MoveAnswer {
+    Stands(Box<MoveStanding>),
+    NotThere,
+    Refused { code: String, reason: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,6 +218,8 @@ pub trait Host {
     async fn remove_script(&self, script: &str) -> Hosted<()>;
     /// Whether the bucket is gone.
     async fn remove_bucket(&self, bucket: &str) -> Hosted<bool>;
+    /// One request of a move to the new side, through its upkeep door.
+    async fn move_door(&self, instance: &Instance, asked: MoveAsked) -> Hosted<MoveAnswer>;
 }
 
 /// The control database was not there. Nothing was saved, so the same step comes again.
@@ -149,6 +254,9 @@ pub trait Desk {
     async fn is_key_on_its_way(&self) -> Result<bool, NotSaved>;
     /// What the copy with this name is; if there is one, marks it as seen.
     async fn has_sealed(&self, root_key: &str) -> Result<SealedState, NotSaved>;
+    /// The newest offered release that is newer than `current` and whose `upgrades_from` allows
+    /// the one that runs now.
+    async fn newer_release(&self, current: &Release) -> Result<Option<Release>, NotSaved>;
 }
 
 #[derive(Clone, Copy)]
@@ -171,6 +279,10 @@ enum Went {
     NotYet,
     /// Only a person can say what is right, shown by a short word.
     Unclear(&'static str),
+    /// The step sends the operation to another step that is not the next one.
+    GoTo(Step),
+    /// The step sends it back to wait for an operator, with a word to show.
+    BackToWait(&'static str),
 }
 
 /// What stopped a step: the platform, or the control database.
@@ -202,15 +314,15 @@ pub async fn advance(
         return Ok(None);
     }
     let mut then = (instance.clone(), operation.clone());
-    let release = then.0.release.as_ref();
-    let wait = match carry_out(tools, instance, operation).await {
+    let wait = match carry_out(tools, &mut then.0, &mut then.1).await {
         Ok(Went::Well) => {
             settle(&mut then.0, &mut then.1);
-            then.1.last_fault = None;
+            then.1.last_fault =
+                (operation.step == Step::LookNewer).then(|| "rehearse_again".to_owned());
             SignedDuration::ZERO
         }
         Ok(Went::NotYet) => {
-            look_again(&mut then.1, release);
+            look_again(&mut then.1, then.0.release.as_ref());
             then.1.last_fault = Some("not_well".to_owned());
             BETWEEN
         }
@@ -219,26 +331,42 @@ pub async fn advance(
             then.1.last_fault = Some(word.to_owned());
             SignedDuration::ZERO
         }
+        Ok(Went::GoTo(step)) => {
+            then.1.go_to(Some(step));
+            then.1.last_fault = None;
+            SignedDuration::ZERO
+        }
+        Ok(Went::BackToWait(word)) => {
+            then.1.go_to(Some(Step::WaitForWord));
+            then.1.last_fault = Some(word.to_owned());
+            SignedDuration::ZERO
+        }
         Err(StepFault::Desk(NotSaved)) => return Err(NotSaved),
         Err(StepFault::Host(fault)) => {
-            let word = fault.word();
-            let wait = match fault {
-                HostFault::No { .. } => {
-                    then.1.state = State::NeedsPerson;
-                    SignedDuration::ZERO
-                }
-                HostFault::Later => {
-                    try_again(&mut then.1, release);
-                    pause(then.1.faults)
-                }
-            };
-            then.1.last_fault = Some(word);
-            wait
+            then.1.last_fault = Some(fault.word());
+            after_host_fault(&fault, &mut then.1, then.0.release.as_ref())
         }
     };
     tools.desk.keep(&then.0, &then.1).await?;
     (*instance, *operation) = then;
     Ok((operation.state == State::Running).then_some(wait))
+}
+
+fn after_host_fault(
+    fault: &HostFault,
+    operation: &mut Operation,
+    release: Option<&Release>,
+) -> SignedDuration {
+    match fault {
+        HostFault::No { .. } => {
+            operation.state = State::NeedsPerson;
+            SignedDuration::ZERO
+        }
+        HostFault::Later => {
+            try_again(operation, release);
+            pause(operation.faults)
+        }
+    }
 }
 
 /// Twice as long after each try.
@@ -257,11 +385,25 @@ fn try_again(operation: &mut Operation, release: Option<&Release>) {
 
 fn look_again(operation: &mut Operation, release: Option<&Release>) {
     operation.looks = operation.looks.saturating_add(1);
-    let takes_a_while = matches!(operation.step, Step::BackUp | Step::RemoveBucket);
-    let most = if takes_a_while {
-        LOOKS_FOR_A_BACKUP
-    } else {
-        LOOKS
+    let most = match operation.step {
+        Step::BackUp | Step::RemoveBucket => LOOKS_FOR_A_BACKUP,
+        Step::Rehearse => LOOKS_FOR_REHEARSAL,
+        Step::MoveOver => LOOKS_FOR_MOVING_OVER,
+        Step::MakeBucket
+        | Step::PutScript
+        | Step::GiveAddress
+        | Step::GiveKeys
+        | Step::WaitForTicket
+        | Step::Look
+        | Step::PutBack
+        | Step::LookAgain
+        | Step::CloseDoor
+        | Step::OpenDoor
+        | Step::TakeAddress
+        | Step::RemoveScript
+        | Step::PutNewer
+        | Step::LookNewer
+        | Step::WaitForWord => LOOKS,
     };
     if operation.looks >= most {
         give_up(operation, release);
@@ -305,8 +447,8 @@ fn settle(instance: &mut Instance, operation: &mut Operation) {
 
 async fn carry_out(
     tools: Tools<'_>,
-    instance: &Instance,
-    operation: &Operation,
+    instance: &mut Instance,
+    operation: &mut Operation,
 ) -> Result<Went, StepFault> {
     let host = tools.host;
     match operation.step {
@@ -332,12 +474,7 @@ async fn carry_out(
             host.publish(&instance.hostname, script, Door::Closed)
                 .await?;
         }
-        Step::PutScript => {
-            let Some(release) = wanted(instance, operation) else {
-                return Ok(Went::Unclear("no_release"));
-            };
-            host.put_script(instance, release).await?;
-        }
+        Step::PutScript => return put_script_step(host, instance, operation).await,
         Step::PutBack => {
             let Some(release) = &instance.release else {
                 return Ok(Went::Unclear("no_release"));
@@ -355,13 +492,108 @@ async fn carry_out(
                 .await
                 .map_err(StepFault::from);
         }
-        Step::LookAgain => {
+        Step::LookAgain | Step::LookNewer => {
             return look(host, instance, instance.release.as_ref())
                 .await
                 .map_err(StepFault::from);
         }
+        Step::WaitForTicket | Step::WaitForWord => return Ok(Went::NotYet),
+        Step::PutNewer => return put_newer(tools, instance).await,
+        Step::Rehearse => return rehearse_over(tools, instance).await,
+        Step::MoveOver => return move_over(tools, instance).await,
     }
     Ok(Went::Well)
+}
+
+async fn put_script_step(
+    host: &dyn Host,
+    instance: &Instance,
+    operation: &Operation,
+) -> Result<Went, StepFault> {
+    let Some(release) = wanted(instance, operation).cloned() else {
+        return Ok(Went::Unclear("no_release"));
+    };
+    let is_exchange = matches!(operation.kind, Kind::Upgrade { .. } | Kind::RollBack { .. });
+    if is_exchange {
+        // One that does not answer may need just this release.
+        let health = host.probe(instance).await.unwrap_or(None);
+        if health.is_some_and(|health| health.moving.is_some_and(|moving| moving.is_held_still())) {
+            return Ok(Went::NotYet);
+        }
+    }
+    host.put_script(instance, &release).await?;
+    Ok(Went::Well)
+}
+
+async fn put_newer(tools: Tools<'_>, instance: &mut Instance) -> Result<Went, StepFault> {
+    let Some(current) = instance.release.clone() else {
+        return Ok(Went::Unclear("no_release"));
+    };
+    let Some(newer) = tools.desk.newer_release(&current).await? else {
+        return Ok(Went::Unclear("needs_newer_release"));
+    };
+    tools.host.put_script(instance, &newer).await?;
+    instance.release = Some(newer);
+    Ok(Went::Well)
+}
+
+async fn rehearse_over(tools: Tools<'_>, instance: &Instance) -> Result<Went, StepFault> {
+    let answer = tools.host.move_door(instance, MoveAsked::Standing).await?;
+    let standing = match answer {
+        MoveAnswer::Stands(standing) => standing,
+        MoveAnswer::NotThere => return Ok(Went::Unclear("no_move")),
+        MoveAnswer::Refused { .. } => return Ok(Went::Unclear("refused")),
+    };
+    match standing.state.as_str() {
+        "rehearsing" => Ok(Went::NotYet),
+        "rehearsed"
+            if standing.fault.is_none()
+                && standing
+                    .report
+                    .as_ref()
+                    .is_some_and(|report| report.is_equal) =>
+        {
+            Ok(Went::Well)
+        }
+        _ => {
+            let Some(fault) = standing.fault else {
+                return Ok(Went::NotYet);
+            };
+            let word = fault.as_str();
+            if word == "needs_newer_release" {
+                Ok(Went::GoTo(Step::PutNewer))
+            } else {
+                Ok(Went::BackToWait(word))
+            }
+        }
+    }
+}
+
+async fn move_over(tools: Tools<'_>, instance: &Instance) -> Result<Went, StepFault> {
+    let answer = tools.host.move_door(instance, MoveAsked::Standing).await?;
+    let standing = match answer {
+        MoveAnswer::Stands(standing) => standing,
+        MoveAnswer::NotThere => {
+            let health = tools.host.probe(instance).await?;
+            return Ok(
+                if health
+                    .is_some_and(|health| health.is_set_up == Some(true) && health.moving.is_none())
+                {
+                    Went::Well
+                } else {
+                    Went::NotYet
+                },
+            );
+        }
+        MoveAnswer::Refused { .. } => return Ok(Went::Unclear("no_move")),
+    };
+    match standing.state.as_str() {
+        "ready" | "rehearsed" => {
+            let word = standing.fault.map_or("refused", |fault| fault.as_str());
+            Ok(Went::BackToWait(word))
+        }
+        _ => Ok(Went::NotYet),
+    }
 }
 
 /// One that nobody has set up has no data, and makes no backup.
@@ -381,7 +613,9 @@ fn done(is_done: bool) -> Went {
 fn wanted<'a>(instance: &'a Instance, operation: &'a Operation) -> Option<&'a Release> {
     match &operation.kind {
         Kind::Upgrade { to } | Kind::RollBack { to } => Some(to),
-        Kind::Create | Kind::Suspend | Kind::Resume | Kind::Delete => instance.release.as_ref(),
+        Kind::Create | Kind::Suspend | Kind::Resume | Kind::Delete | Kind::MoveIn => {
+            instance.release.as_ref()
+        }
     }
 }
 

@@ -209,7 +209,7 @@ impl<D: Database> Store for SqlStore<D> {
     }
 }
 
-struct SqlRepos<'a, S>(&'a S);
+pub(crate) struct SqlRepos<'a, S>(pub(crate) &'a S);
 
 impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn agents(&self) -> &dyn AgentRepo {

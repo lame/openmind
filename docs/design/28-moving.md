@@ -2,16 +2,17 @@
 
 A company can leave the managed service for its own Cloudflare account, or come to it from there, with all it has. Both directions are the same move, and the code for it is written once. Section 9 says why this must be easy. This section says how, and what happens to the keys.
 
-> **Status:** being built. A reader who did not write it checked the design against the code before anything was built, and found eleven faults, and seven more in the first mends. All are mended here. The mends of the second round were not read by anyone else yet.
+> **Status:** built, and not yet tried between two real accounts. The design was read twice before anything was built, by a reader who did not write it, and the finished code once more. That last review found one serious fault (a restore that had begun before the stop could wake the old side after it gave over) and 22 smaller ones. The pull request lists each, and what became of it.
 >
 > | Part | State |
 > |---|---|
 > | Rules, keys and tables | built |
 > | The old side: ticket, standing still, giving over, forwarding | built |
-> | The new side: copying, comparing, starting | open |
-> | The installer's `move-in` | open |
-> | The managed service's `move_in` | open |
-> | Pages in the app, and the guide | open |
+> | The new side: copying, comparing, starting, calling off | built |
+> | The installer's `move-in` | built |
+> | The managed service's `move_in` | built |
+> | Pages in the app, and the guide | built |
+> | A move between two real accounts | open ([#175](https://github.com/lame/openmind/issues/175)) |
 
 ## In short
 
@@ -21,14 +22,14 @@ A company can leave the managed service for its own Cloudflare account, or come 
 4. On a person's word the move is made **for good**: the old one stops, the new one copies the rest and checks it, the old one **gives over**, and only then does the new one start.
 5. The old address **forwards** until the old instance is deleted, after 90 days.
 
-Everything before "gives over" can be stopped, and the old instance goes on as if nothing had been. After it, no timer, lost message, restore or older release brings the old one back to work. Going back is then a move the other way.
+Everything before "gives over" can be stopped, and the old instance goes on as if nothing had been. After it, no timer, lost message, ordinary restore or older release brings the old one back to work. Only a person can, who says that the new one is lost for good (below). Going back is then a move the other way.
 
 ## Four promises, and what keeps each
 
 | Promise | What keeps it |
 |---|---|
 | Nothing is lost | The last copy is made when the old one no longer changes. It is a normal backup: restored in an empty database first, each table compared by its number of rows and its SHA-256. Files are compared by name, size and checksum |
-| Nothing is sent or charged more often than without a move | Never do both run. (An email whose answer got lost in a crash can go out twice today as well.) The new one starts only when the old one has said that it gave over, and one that gave over never works again |
+| Nothing is sent or charged more often than without a move | Never do both run. (An email whose answer got lost in a crash can go out twice today as well.) The new one starts only when the old one has said that it gave over, and one that gave over does not work again unless a person says that the new one is lost |
 | The key is not left lying around | The control plane never stores a ticket, or a root key that it could read. What it and the new instance store cannot open a backup |
 | A crash at any point does no harm | Where the move stands is saved on both sides, and every step can be repeated. A stopped studio opens again by itself within the hour if the new one is gone |
 
@@ -61,12 +62,12 @@ Not chosen: sealing for the receiver's public key (ML-KEM). It would bind the ti
 
 ## The managed side and the sealed copy
 
-*Coming in.* It is an operation of its own kind, `move_in`, with the steps bucket, script, address, **wait for the ticket**, look, open the door, **rehearse**, **wait for the word**, **move over**. The two waits have no limit. The door opens early because the instance itself lets nobody in before it is live. Before the rehearsal and before moving over, the operation puts a newer release there itself if the old side needs one, because no other operation can run beside it. An instance made so never gets a root key of its own, and the health check does not look at it before it is live. An operator hands the ticket over in one request while the operation waits for it. The request does all of this before it answers, and holds the secret and the root key only in memory:
+*Coming in.* It is an operation of its own kind, `move_in`, with the steps bucket, script, address, **wait for the ticket**, look, open the door, **wait for the word**, **move over**. The two waits have no limit. While it waits for the word, an operator says "rehearse", as often as needed, and then "go" with the code of the test email. Neither comes by itself, because only a person knows from which address the studio will write. The door opens early because the instance itself lets nobody in before it is live. If a rehearsal finds that the old side needs a newer release, the operation puts one there itself, because no other operation can run beside it, and waits for another rehearsal. An instance made so never gets a root key of its own, and the health check does not look at it before it is live. An operator hands the ticket over in one request while the operation waits for it. The request holds the secret and the root key only in memory:
 
 1. Makes a *claim*, uses the ticket and opens the root key. Its name must be the one that the old instance gives for its own.
 2. Seals it for the offline key and **saves the copy**, under the running operation as today.
-3. Only then gives it to the Worker as `ROOT_SECRET`.
-4. Tells the new instance, through its upkeep door, the old address and *claim*. The instance uses *claim* at once.
+3. Only then gives it to the Worker as `ROOT_SECRET`, and answers that the key is on its way: a new secret takes a moment to arrive. The operator sends the same ticket again after a minute. The old instance accepts it from the same address until *claim* is used.
+4. When the instance says that it has this key, tells the new instance, through its upkeep door, the old address and *claim*. The instance uses *claim* at once.
 
 A crash in between is mended by sending the same ticket again; the request first looks whether the instance already has its key and *claim*. What is stored is the sealed copy, and *claim* inside the new instance, sealed with the root key. The database of the control plane holds nothing of the ticket.
 
@@ -85,7 +86,7 @@ New addresses under `/api/move/`, each a small one, opened by *claim* (`take` by
 | `POST backup` | Asks for a backup, as the upkeep door does |
 | `GET names?after=`, `GET object?name=` | The bucket, 500 names at a time with size and checksum. Never what is under `upkeep/`, and of `backups/` only the one asked for |
 | `POST stop-work` | Stops everything until it is let go or gave over. The new side brings the **number of this stop**, 16 random bytes. The same number again gets the same answer and no longer hour; a number that was ended is refused |
-| `POST let-go` | Goes on as before. Refused once it gave over |
+| `POST let-go` | Goes on as before. It names the stop, which is ended by it also when the old one never heard of it: a `stop-work` that comes late then finds its number ended. Refused once it gave over |
 | `POST give-over` | The last step. It names the stop and the backup |
 | `POST live` | The new one works, so the old one may be deleted |
 
@@ -111,11 +112,17 @@ New addresses under `/api/move/`, each a small one, opened by *claim* (`take` by
 
 **After giving over** the old one keeps its data, unchanged, until it is deleted. It is the last net. It does no work: no job, no email, no charge. Its alarm only forwards a kept "no". Three doors through which it could wake are shut:
 
-- **A restore** is refused from `stopping` on, but for the one below. A restore anywhere else clears the state that came with the copy.
+- **A restore** is refused from `stopping` on, but for the one below. It looks twice, because its trial takes minutes: at the start, and again in the transaction that puts the copy in place. If the move stands differently by then, nothing is changed. A restore anywhere else clears the state that came with the copy.
 - **An older release**, which knows nothing of moves, must not open this database. So `READABLE_FROM` is raised to the migration that brings the move.
 - **An upgrade** changes nothing of the state.
 
-**When one side is lost for good.** The new one may be deleted by mistake after the move, or the old one before it said yes. There is no clever way out: the side that is left is brought to work by an ordinary **restore of its last backup, as after an accident**. So every bill, email, job and server is held until a person has looked, because nobody can know what the other side did. The upkeep door takes it only with the words "the other side is gone", asks the other address first, and refuses if anything answers there that proves by a mark from the root key to be the other side, whatever its state. If it comes back later all the same, it finds itself refused: the side that was restored answers it with "I go on", and it becomes `moved`. The old one asks this once also before it goes on after an hour.
+**When one side is lost for good.** The new one may be deleted by mistake after the move, or the old one before it said yes. There is no clever way out: the side that is left is brought to work by an ordinary **restore of its last backup, as after an accident**. So every bill, email, job and server is held until a person has looked, because nobody can know what the other side did. The upkeep door takes it only with the words "the other side is gone", asks the other address three times over 40 seconds, and refuses if anything answers there that proves by a mark from the root key to be the other side, whatever its state. The mark covers the question, the address of who answers and what it answers, so nobody can send a side its own proof back.
+
+This is the one place where a person's word counts for more than the program's. No program can tell a side that is lost from one that cannot be reached for an hour. If the side that was lost comes back:
+
+- An old one that had stopped asks the other address before it goes on after its hour. It hears "I go on", and becomes `moved`.
+- A new one that had arrived and waits for its yes never gets one, and never starts.
+- **A new one that was already live goes on, and then both work.** The restored one holds its bills, emails and jobs until a person lets them go, so nothing is charged or sent twice by itself, but two places take bookings. So whoever types the words must first be sure, by deleting the lost one or closing its address. The installer and the guide say so.
 
 ## The new instance
 
@@ -133,6 +140,8 @@ It does the copying itself, from its own alarm, a step at a time. So the install
 | any before live | a fault that another try does not mend | ready, after `let-go`, with the fault in words |
 
 It must be empty: an instance with a company of its own refuses. From `ready` to `arrived` it serves nobody, by the same look at the state as in the old one. The release must know at least as many migrations as the old one has seen; if not, whoever drives the move puts a newer release there first, before the rehearsal and once more before "go".
+
+**Calling it off** works at any moment until the old one gave over. While the old one has not heard of it, the new side cannot be forgotten or deleted, because only it can tell; at the latest the end of the hour frees both. The new one may be in the middle of a long copy just then, so the move counts its turns: rehearse, go, a fault and calling off are each one more. What the copy wants to write is taken only if the move is still the same and nobody turned it meanwhile.
 
 **Files.** Each name of the old bucket that is missing here, or has another size or checksum, is copied, and the checksum of what arrived compared. They never change under the same name, so most are there before the stop and the last pass is short. At the last pass, a file that the old one does not have any more is removed here: someone may have asked for it to be deleted. Only files; never what is under `upkeep/` or `backups/`. The backup it was moved with is removed after the first own one.
 
@@ -153,7 +162,7 @@ It must be empty: an instance with a company of its own refuses. From `ready` to
 
 The last row matters: the copy comes from an instance that had stopped, and says so. Every kind of restore has to put that right, or it would stand still forever.
 
-**Starting.** On the yes, one transaction ends the stop, asks for a first backup, and plans to ask each card account in four days to send its news to the new address too. Not at once: that brings a new secret to check the news with, and Stripe goes on trying for three days to bring what was refused while all stood still, signed with the old one. An account that never had such a secret asks at once, and not again later. What still waits with the old address in it is changed in the same transaction. The old one is told `live`, again and again until it hears. If the new one is given up before it is live, `let-go` or the end of the hour frees the old one for deletion too.
+**Starting.** On the yes, one transaction ends the stop, asks for a first backup, and plans to ask each card account in four days to send its news to the new address too. Not at once: that brings a new secret to check the news with, and Stripe goes on trying for three days to bring what was refused while all stood still, signed with the old one. An account that never had such a secret asks at once, and not again later. What still waits with the old address in it is changed in the same transaction. The old one is told `live`, again and again until it hears, for up to 30 days. The managed service lets an operator delete an old side that never heard it, if they say that they are sure. If the new one is given up before it is live, `let-go` or the end of the hour frees the old one for deletion too.
 
 ## Forwarding
 
@@ -162,7 +171,7 @@ The app itself is served without any code of ours, so it does its part: when the
 - news from payment, text and email providers, triggers for flags, and links and "stop" links in emails;
 - what the studio's own websites ask: public lists, sign-in on a website, checkout, flags.
 
-Everything else gets the problem `moved`. Each request passed on says from which network its visitor came and how often it was passed on, with a mark over these, the method, the path and the time, made from the root key, which both have (a purpose of its own). It is used wherever the network is read, also where declined cards are counted. So the limits of the new one count each visitor's network as if they had come directly, and a studio that moved twice still gets what is sent to its first address. After three times it is refused, so nothing goes in circles.
+Everything else gets the problem `moved`. Each request passed on says from which network its visitor came and how often it was passed on, with a mark over these, the method, the path and the time, made from the root key, which both have (a purpose of its own). It is used wherever the network is read, also where declined cards are counted. So the limits of the new one count each visitor's network as if they had come directly, and a studio that moved twice still gets what is sent to its first address. After three times it is refused, so nothing goes in circles. The clocks of the two may differ by a minute.
 
 ## What a person has to do
 
@@ -171,12 +180,15 @@ The report of the rehearsal lists what applies, by name, before the last step:
 - **Settings made at Cloudflare** and not in the app, such as the address that emails come from and its domain.
 - **Passkeys belong to an address** and do not work at another. People sign in with their password and an authenticator app or a recovery code, and add a passkey again. The list names who has no authenticator app. An owner can only make a ticket if they have one, or recovery codes left, so an owner always gets in. Nothing is weakened for anyone.
 - **Sign-in with Google and others**, and apps connected by a sign-in: the new address has to be allowed there. The connections themselves go on, because their secrets came along.
+- **Websites that sign people in with this studio** (OpenID) keep the old address as the name of who vouches. It has to be changed there to the new one.
 - **Websites** that call the old address, **phone numbers** whose answers go there, **addresses that turn flags on**, where Amazon or Resend send news of returned emails, and agents, which ask for permission anew. All but the agents work through the old address until it is deleted.
 - **The old address at Stripe** can be removed there after a week.
 - **An own domain.** The managed service has none yet, so a studio that comes with one gets a new address and the old domain forwards.
 
 ## Limits
 
+- The copying asks the old one for at most 3,000 things a minute, and a rehearsal lasts at most an hour. A studio with more files than that rehearses again: what was copied stays.
+- The 90 days are advice. Nothing keeps the owner of the old account from deleting it earlier.
 - A backup holds at most 64 MB packed, so a move does too. A larger database is refused at the rehearsal, before anything stopped.
 - Old backups stay in the old bucket. Self-hosters keep it as long as they like; the managed one is deleted with the instance.
 - The studio stands still from the stop to the start: for one of usual size a few minutes, mostly the last backup and its trial. The report of the rehearsal says how long both took.

@@ -405,7 +405,7 @@ it('moves the studio to a new side, keeps its noes while stopped, and passes vis
   });
   expect(kept.status).toBe(200);
 
-  const letGo = await movePost('let-go', claim, {});
+  const letGo = await movePost('let-go', claim, { number: firstNumber });
   expect(letGo.status).toBe(200);
   expect(await letGo.json()).toEqual({});
   await expect

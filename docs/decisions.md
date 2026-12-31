@@ -114,6 +114,7 @@ to change **before** the first studio.
 - A new video is for nobody until staff choose, also after a restore.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - The managed service: read-only after 21 days without payment, closed after 60, and exports always open.
+- A studio moves with its root key, on a ticket that only an owner makes. The new instance works only after the old one gave over, and the old one works again after that only if a person says that the new one is lost for good.
 
 ### Tools
 

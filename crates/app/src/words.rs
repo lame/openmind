@@ -68,6 +68,27 @@ pub fn sign_in_code(
     }
 }
 
+/// The test email of a rehearsal: a short code that proves emails can arrive at a studio's people.
+pub fn move_test_email(locale: &Locale, code: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{code} is your code to move your studio"),
+            text: format!(
+                "This is the test email of your studio's move. Type this code to confirm that \
+                 emails arrive: {code}\n\nIf you did not ask for it, you can ignore this email.\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{code} es tu código para mudar tu estudio"),
+            text: format!(
+                "Este es el correo de prueba de la mudanza de tu estudio. Escribe este código \
+                 para confirmar que los correos llegan: {code}\n\nSi no lo pediste, puedes \
+                 ignorar este correo.\n"
+            ),
+        },
+    }
+}
+
 /// The code for a new address of someone who has an account. It says so, because whoever gets it
 /// unasked would let a stranger use their address.
 pub fn address_code(locale: &Locale, company: &str, code: &str) -> Letter {

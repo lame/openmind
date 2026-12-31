@@ -757,6 +757,14 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
+    path: '/moving',
+    component: lazyRouteComponent(
+      () => import('../features/settings/moving-settings.tsx'),
+      'MovingSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
     path: '/import',
     component: lazyRouteComponent(
       () => import('../features/import/import-settings.tsx'),

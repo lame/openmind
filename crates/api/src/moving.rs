@@ -47,7 +47,7 @@ fn query(request: &Request, name: &str) -> Result<Option<String>> {
         .find_map(|(key, value)| (key == name).then(|| value.into_owned())))
 }
 
-async fn body<T: DeserializeOwned>(request: &mut Request) -> Result<Option<T>> {
+pub(crate) async fn body<T: DeserializeOwned>(request: &mut Request) -> Result<Option<T>> {
     let text = request.text().await?;
     if text.len() > routes::LONGEST_BODY {
         return Ok(None);
@@ -56,7 +56,7 @@ async fn body<T: DeserializeOwned>(request: &mut Request) -> Result<Option<T>> {
     Ok(serde_json::from_str(text).ok())
 }
 
-fn failed(stop: openmind_app::action::Stop) -> Result<Response> {
+pub(crate) fn failed(stop: openmind_app::action::Stop) -> Result<Response> {
     match stop {
         openmind_app::action::Stop::Refused(refusal)
         | openmind_app::action::Stop::RefusedAndNoted(refusal) => {
@@ -250,10 +250,10 @@ async fn let_go(ctx: &Ctx<'_>, request: &mut Request) -> Result<Response> {
     let Some(claim) = bearer(request) else {
         return routes::problem(ProblemCode::NotFound);
     };
-    if body::<MoveLetGo>(request).await?.is_none() {
+    let Some(asked) = body::<MoveLetGo>(request).await? else {
         return routes::problem(ProblemCode::NotFound);
-    }
-    match old::let_go(ctx.store, &claim, ctx.now) {
+    };
+    match old::let_go(ctx.store, &claim, &asked.number, ctx.now) {
         Ok(()) => {
             ctx.company.wake_soon().await?;
             json(&openmind_contract::me::Done {})

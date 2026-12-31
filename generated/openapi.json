@@ -17844,6 +17844,13 @@
           "is_backing_up": {
             "type": "boolean"
           },
+          "locale": {
+            "description": "The studio's language, for the test email of a move.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "made_at": {
             "type": [
               "string",

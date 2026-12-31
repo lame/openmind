@@ -419,6 +419,42 @@ fn a_ticket_is_taken_once_and_opens_the_root_key() {
 }
 
 #[test]
+fn a_take_with_a_bad_or_own_address_is_refused_and_leaves_nothing() {
+    let office = Office::open();
+    with_factor(&office);
+    let made = make(&office);
+    let ticket = MoveTicket::read(made.ticket.0.reveal()).unwrap();
+    let ask = visitor(&office);
+    let store = &office.studio.store;
+    let bad = MoveTake {
+        origin: "not an address".to_owned(),
+        ..take_body(&ticket, CLAIM)
+    };
+    let own = MoveTake {
+        origin: ask.origin.to_owned(),
+        ..take_body(&ticket, CLAIM)
+    };
+    for body in [bad, own] {
+        assert_eq!(
+            stop_code(old::take(store, &body, &ask)),
+            Some(ProblemCode::UnreadableRequest)
+        );
+        let side = old_side(&office).unwrap();
+        assert_eq!(side.state, OldState::Open);
+        assert!(side.taken_by.is_none());
+    }
+    let mail = Mailbox::default();
+    post(&office, office.now, &mail);
+    assert!(
+        !mail
+            .sent
+            .borrow()
+            .iter()
+            .any(|one| one.subject.contains("was taken"))
+    );
+}
+
+#[test]
 fn a_stop_number_repeats_and_an_ended_one_is_refused() {
     let office = Office::open();
     let (_ticket, claim) = taken(&office);
@@ -429,7 +465,7 @@ fn a_stop_number_repeats_and_an_ended_one_is_refused() {
         reason_of(stop_number(&office, &claim, "stop-2")).as_deref(),
         Some("taken")
     );
-    old::let_go(&office.studio.store, &claim, office.now).unwrap();
+    old::let_go(&office.studio.store, &claim, "stop-1", office.now).unwrap();
     assert_eq!(
         reason_of(stop_number(&office, &claim, "stop-1")).as_deref(),
         Some("stop_ended")
@@ -452,7 +488,7 @@ fn a_backup_is_asked_and_work_stops_until_nothing_runs() {
     assert_eq!(stopping.state, OldState::Stopping);
     let stopped = old::state(store, &claim, &world(&office), 0, now).unwrap();
     assert_eq!(stopped.state, OldState::Stopped);
-    old::let_go(store, &claim, now).unwrap();
+    old::let_go(store, &claim, "stop-1", now).unwrap();
     assert_eq!(old_side(&office).unwrap().state, OldState::Taken);
 }
 
@@ -519,6 +555,46 @@ fn give_over_refuses_an_old_or_unchecked_backup_and_answers_kept_noes() {
 }
 
 #[test]
+fn live_forgets_the_noes_given_over_and_keeps_the_later_ones() {
+    let office = Office::open();
+    let (_ticket, claim) = taken(&office);
+    let store = &office.studio.store;
+    let now = office.now;
+    old::stop_work(
+        store,
+        &claim,
+        &MoveStop {
+            number: "stop-1".to_owned(),
+        },
+        now,
+    )
+    .unwrap();
+    old::state(store, &claim, &world(&office), 0, now).unwrap();
+    let backup = checked_backup(&office, 3, now);
+    let given = email_no(&office, now);
+    assert!(noes::keep(store, &given).unwrap());
+    let asked = MoveGiveOver {
+        number: "stop-1".to_owned(),
+        backup_id: backup,
+    };
+    old::give_over(store, &claim, &asked, now).unwrap();
+    let late_at = after(now, jiff::SignedDuration::from_secs(1));
+    let late = stop_text(&office, late_at);
+    assert!(noes::keep(store, &late).unwrap());
+    assert_eq!(kept_count(&office), 2);
+    assert!(old::live(store, &claim, now).is_ok());
+    assert_eq!(kept_count(&office), 1);
+    let mut kept = Vec::new();
+    store
+        .look(&mut |repos| {
+            kept = repos.moves().kept_noes()?;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(kept[0].at, late_at);
+}
+
+#[test]
 fn after_the_hour_it_moves_only_when_the_other_side_proves_that_it_works() {
     let office = Office::open();
     let (_ticket, claim) = taken(&office);
@@ -573,7 +649,7 @@ fn the_hour_goes_on_when_the_other_side_does_not_work_or_someone_came_in() {
         office.now,
     )
     .unwrap();
-    old::let_go(store, &claim, office.now).unwrap();
+    old::let_go(store, &claim, "stop-1", office.now).unwrap();
     let went_on = old::after_hour(store, later, true).unwrap();
     assert!(matches!(went_on, Standing::Run));
     assert_eq!(old_side(&office).unwrap().state, OldState::Taken);
@@ -592,7 +668,13 @@ fn other_answers_the_proof_and_where_this_side_stands() {
     };
     let works = old::other(store, (root, OLD), &asked, now).unwrap();
     assert_eq!(works.stands, OldOrNew::Works);
-    assert!(check_other(root, &question, &works.proof));
+    assert!(check_other(
+        root,
+        &question,
+        OLD,
+        works.stands.as_str(),
+        &works.proof
+    ));
 
     let (_ticket, claim) = taken(&office);
     old::stop_work(

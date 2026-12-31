@@ -45,6 +45,7 @@ const PUT: Step = Step("archive.put");
 const GET: Step = Step("archive.get");
 const LIST: Step = Step("archive.list");
 const REMOVE: Step = Step("archive.remove");
+const DELETE: Step = Step("archive.delete");
 const PAGE: Step = Step("archive.page");
 const OBJECT: Step = Step("archive.object");
 
@@ -81,6 +82,12 @@ impl Archive for BucketArchive {
                 return Ok(names);
             }
         }
+    }
+
+    async fn remove(&self, name: &str) -> Result<(), ServiceFault> {
+        let bucket = self.bucket(DELETE)?;
+        let deleted = bucket.delete(name).await;
+        deleted.map_err(down(DELETE))
     }
 
     async fn remove_all(&self, start: &str) -> Result<(), ServiceFault> {

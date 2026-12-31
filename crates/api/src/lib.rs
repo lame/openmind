@@ -5,6 +5,7 @@ mod company_store;
 mod files;
 mod forward;
 mod made_up_cards;
+mod move_door;
 mod moving;
 mod public;
 mod routes;
@@ -157,8 +158,13 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
     } else if let Some(limit) = limit_for(&request.method(), &path) {
         over(request, env, limit).await?
     } else if let Some(token) = token {
-        // Programs count by their token. Move requests other than take and other are here.
-        let is_within = within(env, "PROGRAM_LIMIT", token_hash(&token)).await?;
+        // Programs count by their token. A move copies many files, so it counts as a server does.
+        let hash = token_hash(&token);
+        let is_within = if path.starts_with(moving::FOLDER) {
+            within(env, "SERVER_LIMIT", format!("move {hash}")).await?
+        } else {
+            within(env, "PROGRAM_LIMIT", hash).await?
+        };
         (!is_within).then_some(ProblemCode::TooManyRequests)
     } else {
         None

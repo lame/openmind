@@ -24,5 +24,6 @@ CREATE TABLE kept_noes (
 CREATE TABLE moved_from (
   address TEXT PRIMARY KEY,
   at INTEGER NOT NULL,
-  is_told INTEGER NOT NULL CHECK (is_told IN (0,1))
+  is_told INTEGER NOT NULL CHECK (is_told IN (0,1)),
+  claim_sealed TEXT                         -- the claim that tells the old side it works, until it heard
 ) STRICT;

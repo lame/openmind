@@ -153,6 +153,63 @@ Do this only when there is no other way. **Everything that was entered since the
 
 The installer carries over what it still knows of today: who has left the team, how everyone signs in, who wants no more emails, what was sent, and which months were paid. Servers of your own that are told what happens are paused, because one of them may have been removed since. Turn them on again under **Settings, Websites**. **If it says that it could not read the data of today, or if you restored into a new instance, it knows none of this.** Then every membership waits, and the emails that send themselves are off. **Go on charging** charges the month that runs now, also if it was paid already, so look at Stripe first. Look at who works here too, and at who may sign in.
 
+## Move a studio here from another Openmind
+
+You can move a studio from another Openmind to this Cloudflare account, with everything it has. The old instance does the work, and the old studio works on as usual until the last step. It takes about an hour.
+
+You need:
+
+- The old Openmind instance that runs the studio now.
+- An owner of the old studio who can sign in with a second factor: an authenticator app or a recovery code.
+- A Cloudflare account set up as under **What you need**, and a domain there if the studio sends email from one.
+
+1. In the app of the old instance, sign in as an owner. Open **Settings**, then **Move to another host**, and make a ticket. It is shown once, and it is worth as much as the root secret. Do not send it by email or write it anywhere.
+2. Here, run the command, with your own address if you have one:
+
+   ```
+   npx openmind-host move-in --domain book.yourstudio.com
+   ```
+
+   Leave `--domain …` away if you have none.
+3. When the installer asks, paste the ticket. It is never shown again or kept.
+4. The installer prints a **recovery sheet**. It holds the same root secret as before the move, with the new address. Keep it somewhere safe.
+5. When it asks, give the address that emails will come from, or leave the line empty if the studio sends none. That domain has to be set up for sending in this Cloudflare account. The owner who made the ticket gets a test email with a code.
+6. Wait for the rehearsal. It copies the files and tries a backup without stopping the old studio. It shows what matched, and what a person has to do after the move.
+7. Type `move` to go ahead, `again` to rehearse once more, or anything else to stop for today. If you gave an email address, type the code from the test email.
+8. Wait. The old studio stops for at most an hour while the last copy is made and checked. Then the new instance starts at the new address.
+
+During the hour, nobody can sign in at the old address. The installer shows each step: the old studio is stopping, it stands still and is copied, everything has arrived and is waiting for the last word. If something fails before the last word, the old studio goes on as before, and the installer shows what went wrong.
+
+To call the move off before the last word:
+
+```
+npx openmind-host move-in --call-off
+```
+
+The old studio goes on as before. If it is already too late, the installer says so, and the move finishes by itself.
+
+To let go of a move from the new side:
+
+```
+npx openmind-host move-in --forget
+```
+
+This works only before the old studio was stopped. If the move is under way, call it off first. After that, a new ticket can be used.
+
+After the move:
+
+- Everyone signs in again at the new address, with their password and an authenticator app or a recovery code.
+- Passkeys belong to the old address. Everyone adds them again. The old app shows who has no authenticator app.
+- Sign-in with Google and other providers must allow the new address.
+- Your own websites, phone numbers and flag addresses still work through the old address until it is deleted. Agents ask for permission anew.
+- Keep the old instance for 90 days before you delete it. Until then, the old address passes visitors on to the new one.
+
+If the command stops half way, run it again. It goes on from where it stopped. If it asks for the ticket again, give the same one.
+
+If the new instance is lost for good after the move, the old one can be brought back with its last backup: `npx openmind-host restore --backup bak_… --yes --other-side-is-gone`, in the account of the old one. **Be sure first that the new one is really gone**, and delete what is left of it. If it only did not answer for a while, both would take bookings from then on. An old instance that was made with the button is not known to `restore`. Begin again with a new instance from its backup, as under **If Cloudflare is lost**.
+
+To move a studio the other way, to the managed Openmind service, the owner makes a ticket in the app the same way, under **Settings**, then **Move to another host**, and gives it to whoever runs the service.
+
 ## If Cloudflare is lost
 
 With the recovery sheet and a downloaded backup you can begin again in a new account:

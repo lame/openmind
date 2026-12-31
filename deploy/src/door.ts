@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { putObject, removeObject, type WorkerRef } from './cloudflare.ts';
 import { isFields, parseJson, type Fields, type Json } from './json.ts';
+import { moveDoor, type MoveDoor } from './move-door.ts';
 import { heldOf, restoreDoor, type HeldKind, type RestoreDoor } from './restore-door.ts';
 import { httpBase } from './settings.ts';
 import { Stopped } from './stopped.ts';
-import type { World } from './world.ts';
+import type { AskAnswer, AskRequest, World } from './world.ts';
 
 const STATE_PATH = '/api/upkeep/state';
 const BACKUP_PATH = '/api/upkeep/backup';
@@ -15,6 +16,8 @@ const BACKUP_WAIT_MS = 900_000;
 /** A backup that runs when another is asked for can swallow the wish, so it is asked for again. */
 const ASK_AGAIN_MS = 30_000;
 const KEY_BYTES = 32;
+/** A key stops working after an hour, so it is replaced before that while a command runs long. */
+const KEY_REFRESH_MS = 40 * 60 * 1000;
 
 /** How the instance's backups stand. */
 export interface BackupFacts {
@@ -44,6 +47,8 @@ export interface InstanceState {
   /** Null when the database was refused, because then nobody can tell. */
   readonly is_set_up: boolean | null;
   readonly has_root_key: boolean;
+  /** The name of its root key. A release that does not send it counts as null. */
+  readonly root_key: string | null;
   readonly has_set_up_code: boolean;
   readonly has_bucket: boolean;
   readonly sends_email: boolean;
@@ -75,7 +80,7 @@ export interface Waited {
 }
 
 /** What work may do through the door while the short-lived key is there. */
-export interface Door extends RestoreDoor {
+export interface Door extends RestoreDoor, MoveDoor {
   wait(ms: number, isWanted: (state: InstanceState) => boolean): Promise<Waited>;
   backup(before: BackupFacts | null): Promise<BackupDone>;
 }
@@ -83,7 +88,7 @@ export interface Door extends RestoreDoor {
 export interface DoorCall {
   readonly world: World;
   readonly base: string;
-  readonly key: string;
+  ask(path: string, request: Omit<AskRequest, 'key'>): Promise<AskAnswer | null>;
 }
 
 function backupFactsOf(value: Json): BackupFacts | null {
@@ -143,6 +148,7 @@ interface StateFlags {
   /** Null when the database was refused, because then nobody can tell. */
   readonly is_set_up: boolean | null;
   readonly has_root_key: boolean;
+  readonly root_key: string | null;
   readonly has_set_up_code: boolean;
   readonly has_bucket: boolean;
   readonly sends_email: boolean;
@@ -175,12 +181,14 @@ function coreOf(fields: Fields): StateCore | null {
 function flagsOf(fields: Fields): StateFlags | null {
   const isSetUp = fields['is_set_up'] === null ? null : booleanField(fields, 'is_set_up');
   const hasRoot = booleanField(fields, 'has_root_key');
+  const rootKey = fields['root_key'] === undefined ? null : nullableString(fields, 'root_key');
   const hasCode = booleanField(fields, 'has_set_up_code');
   const hasBucket = booleanField(fields, 'has_bucket');
   const sendsEmail = booleanField(fields, 'sends_email');
   if (
     isSetUp === undefined ||
     hasRoot === undefined ||
+    rootKey === undefined ||
     hasCode === undefined ||
     hasBucket === undefined ||
     sendsEmail === undefined
@@ -190,6 +198,7 @@ function flagsOf(fields: Fields): StateFlags | null {
   return {
     is_set_up: isSetUp,
     has_root_key: hasRoot,
+    root_key: rootKey,
     has_set_up_code: hasCode,
     has_bucket: hasBucket,
     sends_email: sendsEmail,
@@ -246,10 +255,7 @@ function stateOf(body: string): InstanceState | null {
 }
 
 async function askState(call: DoorCall): Promise<InstanceState | null> {
-  const answer = await call.world.ask(`${call.base}${STATE_PATH}`, {
-    method: 'GET',
-    key: call.key,
-  });
+  const answer = await call.ask(STATE_PATH, { method: 'GET' });
   if (answer?.status !== 200) {
     return null;
   }
@@ -305,10 +311,7 @@ function refusalMessage(status: number, body: string): string {
 }
 
 async function requestBackup(call: DoorCall): Promise<string> {
-  const answer = await call.world.ask(`${call.base}${BACKUP_PATH}`, {
-    method: 'POST',
-    key: call.key,
-  });
+  const answer = await call.ask(BACKUP_PATH, { method: 'POST' });
   if (answer === null) {
     throw new Stopped(
       'The instance did not answer when asked to make a backup. Wait a minute and try again.',
@@ -372,10 +375,14 @@ function hashOf(key: string): string {
   return createHash('sha256').update(key).digest('base64url');
 }
 
+function keyPath(bucket: string, key: string): string {
+  return `${bucket}/${KEY_FOLDER}${hashOf(key)}`;
+}
+
 /** The key ends by itself after an hour, so a key that stays behind only needs a word. */
 async function shut(world: World, ref: WorkerRef, bucket: string, key: string): Promise<void> {
   try {
-    await removeObject(world, ref, `${bucket}/${KEY_FOLDER}${hashOf(key)}`);
+    await removeObject(world, ref, keyPath(bucket, key));
   } catch (error) {
     if (!(error instanceof Stopped)) {
       throw error;
@@ -383,6 +390,14 @@ async function shut(world: World, ref: WorkerRef, bucket: string, key: string): 
     world.say(
       `The key of this visit could not be removed from the bucket ${bucket}. It stops working by itself within an hour.`,
     );
+  }
+}
+
+async function dropKey(world: World, ref: WorkerRef, bucket: string, key: string): Promise<void> {
+  try {
+    await removeObject(world, ref, keyPath(bucket, key));
+  } catch {
+    return;
   }
 }
 
@@ -398,17 +413,46 @@ export async function withDoor<T>(
   options: DoorOptions,
   work: (door: Door) => Promise<T>,
 ): Promise<T> {
-  const key = Buffer.from(world.random(KEY_BYTES)).toString('base64url');
   const ref = { name: options.name, account: options.account };
-  const call: DoorCall = { world, base: httpBase(options.address), key };
-  await putObject(world, ref, `${options.bucket}/${KEY_FOLDER}${hashOf(key)}`, 'open');
+  const bucket = options.bucket;
+  let key = Buffer.from(world.random(KEY_BYTES)).toString('base64url');
+  await putObject(world, ref, keyPath(bucket, key), 'open');
+  let putAt = world.now();
+  const keepFresh = async (): Promise<string> => {
+    if (world.now() - putAt > KEY_REFRESH_MS) {
+      const fresh = Buffer.from(world.random(KEY_BYTES)).toString('base64url');
+      try {
+        await putObject(world, ref, keyPath(bucket, fresh), 'open');
+      } catch (error) {
+        if (!(error instanceof Stopped)) {
+          throw error;
+        }
+        return key;
+      }
+      const old = key;
+      key = fresh;
+      putAt = world.now();
+      await dropKey(world, ref, bucket, old);
+    }
+    return key;
+  };
+  const base = httpBase(options.address);
+  const call: DoorCall = {
+    world,
+    base,
+    ask: async (path, request) => {
+      const using = await keepFresh();
+      return await world.ask(`${base}${path}`, { ...request, key: using });
+    },
+  };
   try {
     return await work({
       wait: async (ms, isWanted) => await waitForState(call, ms, isWanted),
       ...restoreDoor(call),
+      ...moveDoor(call),
       backup: async (before) => await waitForBackup(call, before?.failed_tries ?? 0),
     });
   } finally {
-    await shut(world, ref, options.bucket, key);
+    await shut(world, ref, bucket, key);
   }
 }

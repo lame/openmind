@@ -1,12 +1,16 @@
 //! A move against a restore after an accident, a stopped copy, and what a move keeps.
 
+use openmind_core::access::Actor;
 use openmind_core::backup::{Line, Manifest};
 use openmind_core::id::{Backup, EffectRow, Id};
 use openmind_core::moving::{NewSide, NewState};
-use openmind_ports::backups::{Copier, How, MovedHere, Replacement, Replacer};
+use openmind_ports::backups::{
+    Copier, HeldGoes, How, MovedHere, ReplaceFault, Replacement, Replacer,
+};
 use openmind_ports::database::{Database, DbFault, Sql, SqlValue};
 use openmind_ports::effects::Lanes;
-use openmind_ports::repos::moves::{KeptNo, NoKind};
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::moves::{KeptNo, MoveStood, NoKind};
 use openmind_ports::repos::{Ending, Store};
 use openmind_testkit::sqlite::Sqlite;
 
@@ -145,7 +149,7 @@ fn replace_at(
     lines: &[(bool, String)],
     how: How,
     at: jiff::Timestamp,
-) -> Result<(), DbFault> {
+) -> Result<(), ReplaceFault> {
     store
         .replace(
             &manifest(),
@@ -163,7 +167,7 @@ fn replace_with(
     store: &SqlStore<Sqlite>,
     lines: &[(bool, String)],
     how: How,
-) -> Result<(), DbFault> {
+) -> Result<(), ReplaceFault> {
     replace_at(store, lines, how, now())
 }
 
@@ -177,7 +181,7 @@ fn restore_after(
             100,
             now(),
             Replacement {
-                how: How::AfterAccident,
+                how: How::AfterAccident(MoveStood::Works),
                 feed: &mut |each| feed_lines(lines, each),
             },
         )
@@ -192,17 +196,24 @@ fn restore_moved(lines: &[(bool, String)]) -> SqlStore<Sqlite> {
     store
 }
 
-fn moved_here() -> How {
-    let side = NewSide::begin(
+fn new_side() -> NewSide {
+    NewSide::begin(
         OLD.to_owned(),
         NEW.to_owned(),
         "sealed-claim".to_owned(),
         now(),
-    );
+    )
+}
+
+fn moved_here() -> How {
+    moved_with(new_side())
+}
+
+fn moved_with(new_side: NewSide) -> How {
     How::Move(Box::new(MovedHere {
         old_address: OLD.to_owned(),
         email_from: Some("new-sealed".to_owned()),
-        new_side: side,
+        new_side,
     }))
 }
 
@@ -216,15 +227,18 @@ fn id_maker(first: u8) -> impl FnMut() -> Result<Id<EffectRow>, DbFault> {
 }
 
 fn with_new_side(store: &SqlStore<Sqlite>, state: NewState) {
+    let mut side = new_side();
+    side.state = state;
+    let facts = serde_json::to_string(&side).unwrap();
     store
         .0
         .transact(|tx| {
             tx.run(
                 "INSERT INTO moves (only_one, side, state, facts_json, changed_at)
-                 VALUES (1, 'new', ?, '{}', 0)
+                 VALUES (1, 'new', ?, ?, 0)
                  ON CONFLICT (only_one) DO UPDATE SET side = 'new', state = excluded.state,
-                   facts_json = '{}'",
-                &[word_of(state)],
+                   facts_json = excluded.facts_json",
+                &[word_of(state), facts.as_str().into()],
             )
         })
         .unwrap();
@@ -394,7 +408,7 @@ fn a_copy_of_a_stopped_instance_is_not_shut_after_an_accident() {
     let old = old_scene();
     let lines = copy_lines(&old);
     let after = migrated();
-    replace_with(&after, &lines, How::AfterAccident).unwrap();
+    replace_with(&after, &lines, How::AfterAccident(MoveStood::Works)).unwrap();
     assert_eq!(int(&after, "SELECT count(*) AS v FROM moves"), 0);
     // A new waiting effect can be claimed, because the move row is gone.
     after
@@ -491,7 +505,9 @@ fn throw_away_leaves_an_empty_database_that_a_move_accepts() {
             )
         })
         .unwrap();
-    fresh.throw_away(now()).unwrap();
+    let mut side = new_side();
+    side.state = NewState::Rehearsing;
+    fresh.throw_away(now(), &side).unwrap();
     assert_eq!(int(&fresh, "SELECT count(*) AS v FROM company"), 0);
     assert_eq!(int(&fresh, "SELECT count(*) AS v FROM moved_from"), 0);
     assert_eq!(int(&fresh, "SELECT count(*) AS v FROM kept_noes"), 0);
@@ -509,6 +525,30 @@ fn throw_away_leaves_an_empty_database_that_a_move_accepts() {
         Some("new:arrived")
     );
     assert_eq!(int(&fresh, "SELECT count(*) AS v FROM company"), 1);
+}
+
+#[test]
+fn a_move_that_somebody_turned_or_forgot_meanwhile_brings_nothing_in() {
+    let lines = copy_lines(&old_scene());
+    let store = migrated();
+    let refused = |how| {
+        let done = replace_with(&store, &lines, how);
+        assert!(
+            matches!(done, Err(ReplaceFault::Db(DbFault::Unavailable))),
+            "{done:?}"
+        );
+        assert_eq!(int(&store, "SELECT count(*) AS v FROM company"), 0);
+    };
+    refused(moved_here());
+    let mut other = new_side();
+    other.claim_sealed = "another-claim".to_owned();
+    with_new_side(&store, NewState::Copying);
+    refused(moved_with(other.clone()));
+    assert!(store.throw_away(now(), &other).is_err());
+    let mut called_off = new_side();
+    called_off.turn = 1;
+    store.throw_away(now(), &called_off).unwrap();
+    refused(moved_here());
 }
 
 const CONNECTIONS: &str = "INSERT INTO connections (connection_id, service, via, state,
@@ -536,7 +576,7 @@ fn arrived_store() -> SqlStore<Sqlite> {
 }
 
 #[test]
-fn start_ends_the_move_and_keeps_the_noes() {
+fn start_ends_the_move_and_carries_out_the_noes_in_the_same_transaction() {
     let store = arrived_store();
     let no = KeptNo {
         kind: NoKind::Email,
@@ -544,7 +584,17 @@ fn start_ends_the_move_and_keeps_the_noes() {
         request_json: "{\"why\":\"stop\"}".to_owned(),
         at: now(),
     };
-    store.start(now(), &[no], &mut id_maker(1)).unwrap();
+    let mut carried: Vec<String> = Vec::new();
+    let mut carry = |_repos: &dyn Repos, noes: &[KeptNo], by: &Actor, _at| {
+        for one in noes {
+            let _ = by;
+            carried.push(one.about.clone());
+        }
+        Ok(())
+    };
+    store
+        .start(now(), &[no], &mut id_maker(1), &mut carry)
+        .unwrap();
     assert_eq!(text(&store, "SELECT side AS v FROM moves"), None);
     assert_eq!(
         text(&store, "SELECT address AS v FROM moved_from").as_deref(),
@@ -552,9 +602,12 @@ fn start_ends_the_move_and_keeps_the_noes() {
     );
     assert_eq!(int(&store, "SELECT is_told AS v FROM moved_from"), 0);
     assert_eq!(
-        text(&store, "SELECT about AS v FROM kept_noes").as_deref(),
-        Some("per_00000000020000000000000000")
+        text(&store, "SELECT claim_sealed AS v FROM moved_from").as_deref(),
+        Some("sealed-claim")
     );
+    assert_eq!(carried.len(), 1);
+    assert_eq!(carried[0], "per_00000000020000000000000000");
+    assert_eq!(int(&store, "SELECT count(*) AS v FROM kept_noes"), 0);
     assert_eq!(
         int(
             &store,
@@ -562,12 +615,21 @@ fn start_ends_the_move_and_keeps_the_noes() {
         ),
         now().as_millisecond()
     );
+    assert_eq!(
+        int(
+            &store,
+            "SELECT count(*) AS v FROM effects WHERE kind = 'TellOldSide'"
+        ),
+        1
+    );
 }
 
 #[test]
 fn start_plans_card_accounts_after_a_move() {
     let store = arrived_store();
-    store.start(now(), &[], &mut id_maker(1)).unwrap();
+    store
+        .start(now(), &[], &mut id_maker(1), &mut |_, _, _, _| Ok(()))
+        .unwrap();
     let cards = "SELECT count(*) AS v FROM effects WHERE kind = 'SetUpCardAccount'";
     assert_eq!(int(&store, cards), 2);
     let later = now()
@@ -594,7 +656,12 @@ fn start_plans_card_accounts_after_a_move() {
 fn start_refuses_a_side_that_did_not_arrive() {
     let waiting = migrated();
     with_new_side(&waiting, NewState::Rehearsing);
-    assert!(waiting.start(now(), &[], &mut id_maker(1)).is_err());
+    let mut carry = |_: &dyn Repos, _: &[KeptNo], _: &Actor, _| Ok(());
+    assert!(
+        waiting
+            .start(now(), &[], &mut id_maker(1), &mut carry)
+            .is_err()
+    );
 }
 
 #[test]
@@ -720,7 +787,7 @@ fn a_move_refuses_a_company_without_a_new_side() {
         .unwrap();
     assert_eq!(
         replace_with(&store, &lines, moved_here()).err(),
-        Some(DbFault::Corrupt { column: "moves" })
+        Some(ReplaceFault::Db(DbFault::Unavailable))
     );
 }
 
@@ -774,7 +841,9 @@ fn a_second_move_still_plans_its_card_accounts() {
     let first = migrated();
     with_new_side(&first, NewState::Ready);
     replace_with(&first, &lines, moved_here()).unwrap();
-    first.start(now(), &[], &mut id_maker(10)).unwrap();
+    first
+        .start(now(), &[], &mut id_maker(10), &mut |_, _, _, _| Ok(()))
+        .unwrap();
     let again = copy_lines(&first);
     let later = now()
         .checked_add(jiff::SignedDuration::from_mins(10))
@@ -793,18 +862,367 @@ fn a_second_move_still_plans_its_card_accounts() {
     let second = migrated();
     with_new_side(&second, NewState::Ready);
     replace_at(&second, &again, how, later).unwrap();
-    second.start(later, &[], &mut id_maker(20)).unwrap();
+    second
+        .start(later, &[], &mut id_maker(20), &mut |_, _, _, _| Ok(()))
+        .unwrap();
     let cards = "SELECT count(*) AS v FROM effects WHERE kind = 'SetUpCardAccount'
                  AND once_key LIKE 'set-up-cards-after-move:%'";
-    assert_eq!(int(&second, cards), 4);
+    assert_eq!(int(&second, cards), 2);
     let once = "SELECT count(DISTINCT once_key) AS v FROM effects
                 WHERE kind = 'SetUpCardAccount'";
     let ids = "SELECT count(DISTINCT effect_id) AS v FROM effects
                WHERE kind = 'SetUpCardAccount'";
-    assert_eq!(int(&second, once), 5);
-    assert_eq!(int(&second, ids), 5);
+    assert_eq!(int(&second, once), 3);
+    assert_eq!(int(&second, ids), 3);
     let third = "SELECT count(*) AS v FROM effects WHERE kind = 'SetUpCardAccount'
                  AND json_extract(effect_json, '$.about.address')
                    LIKE 'https://third.example.com/%'";
-    assert_eq!(int(&second, third), 5);
+    assert_eq!(int(&second, third), 3);
+}
+
+const BOUNDARIES: &str = r#"
+UPDATE auto_emails SET link = 'https://old.example.com/offers' WHERE occasion = 'birthday';
+INSERT INTO auto_emails (studio_id, occasion, is_on, number, link, letters_json, origin, approved_by,
+  version)
+VALUES ('stu_00000000010000000000000000', 'anniversary', 1, 1, 'https://old.example.com.co/offers',
+  '{}', 'https://old.example.com.co', 'per_00000000010000000000000000', 1);
+INSERT INTO campaigns (campaign_id, studio_id, name, audience_json, letters_json, state, send_at,
+  origin, author_id, approved_by, created_at, version)
+VALUES ('cmp_00000000020000000000000000', 'stu_00000000010000000000000000', 'Keep', '{}', '{}',
+  'draft', NULL, 'https://old.example.com.co', 'per_00000000010000000000000000', NULL, 0, 1);
+INSERT INTO live_events (live_event_id, studio_id, kind, copy_json, language, starts_at, ends_at,
+  at_once, seats, elsewhere, origin, made_by, created_at, version)
+VALUES
+  ('liv_00000000010000000000000000', 'stu_00000000010000000000000000', 'webinar', '{}', 'en', 0,
+   1, 0, 10, 'https://old.example.com/elsewhere', 'https://old.example.com/live',
+   'per_00000000010000000000000000', 0, 1),
+  ('liv_00000000020000000000000000', 'stu_00000000010000000000000000', 'webinar', '{}', 'en', 0,
+   1, 0, 10, 'https://old.example.com.co/elsewhere', 'https://old.example.com.co/live',
+   'per_00000000010000000000000000', 0, 1);
+INSERT INTO sites (site_id, studio_id, name, origins_json, returns_json, allows_json, created_at,
+  version)
+VALUES ('sit_00000000010000000000000000', 'stu_00000000010000000000000000', 'Site',
+  '["https://old.example.com","https://old.example.com.co","https://old.example.com/keep","https://elsewhere.example"]',
+  '["https://old.example.com/back","https://old.example.com.co/back","https://old.example.com?q=1","https://old.example.com#f","https://old.example.com:8443/other"]',
+  '{}', 0, 1);
+INSERT INTO site_sessions (site_session_id, site_id, person_id, origin, created_at, expires_at)
+VALUES
+  ('sss_00000000010000000000000000', 'sit_00000000010000000000000000',
+   'per_00000000010000000000000000', 'https://old.example.com/keep', 0, 1),
+  ('sss_00000000020000000000000000', 'sit_00000000010000000000000000',
+   'per_00000000010000000000000000', 'https://old.example.com.co/keep', 0, 1);
+INSERT INTO site_challenges (challenge_id, site_id, origin, kind, subject_hash, address_sealed,
+  created_at, attempts_left, expires_at)
+VALUES
+  ('scg_00000000010000000000000000', 'sit_00000000010000000000000000',
+   'https://old.example.com/keep', 'email_code', 's1', 'a1', 0, 1, 1),
+  ('scg_00000000020000000000000000', 'sit_00000000010000000000000000',
+   'https://old.example.com.co/keep', 'email_code', 's2', 'a2', 0, 1, 1);
+INSERT INTO orders (order_id, number, merchant_id, studio_id, channel, state, currency,
+  subtotal_cents, discount_cents, tax_cents, tip_cents, total_cents, created_at, version)
+VALUES
+  ('ord_00000000020000000000000000', 201, 'mer_00000000010000000000000000',
+   'stu_00000000010000000000000000', 'web', 'open', 'USD', 0, 0, 0, 0, 0, 0, 1),
+  ('ord_00000000030000000000000000', 202, 'mer_00000000010000000000000000',
+   'stu_00000000010000000000000000', 'web', 'open', 'USD', 0, 0, 0, 0, 0, 0, 1);
+INSERT INTO site_orders (order_id, site_id, origin, site_data_json)
+VALUES
+  ('ord_00000000020000000000000000', 'sit_00000000010000000000000000',
+   'https://old.example.com/keep', '{}'),
+  ('ord_00000000030000000000000000', 'sit_00000000010000000000000000',
+   'https://old.example.com.co/keep', '{}');
+INSERT INTO short_links (code, target, source, medium, created_at)
+VALUES ('lnk1', 'https://old.example.com/landing', 's', 'm', 0),
+       ('lnk2', 'https://old.example.com.co/landing', 's', 'm', 0);
+INSERT INTO webhook_targets (webhook_target_id, url, kinds_json, secret_number, sent_seq,
+  created_by)
+VALUES
+  ('whk_00000000020000000000000000', 'https://old.example.com/news', '[]', 2, 0,
+   'per_00000000010000000000000000'),
+  ('whk_00000000030000000000000000', 'https://old.example.com.co/news', '[]', 3, 0,
+   'per_00000000010000000000000000');
+INSERT INTO openid_codes (code_hash, site_id, person_id, callback, scopes_json, nonce,
+  signed_in_at, created_at, expires_at)
+VALUES
+  ('oic1', 'sit_00000000010000000000000000', 'per_00000000010000000000000000',
+   'https://old.example.com/cb', '[]', 'n', 0, 0, 0),
+  ('oic2', 'sit_00000000010000000000000000', 'per_00000000010000000000000000',
+   'https://old.example.com.co/cb', '[]', 'n', 0, 0, 0);
+INSERT INTO api_clients (api_client_id, name, kind, redirects_json, created_by, created_at)
+VALUES
+  ('https://old.example.com/client.json', 'Agent', 'metadata_document',
+   '["https://old.example.com/back","https://old.example.com.co/back","https://old.example.com?again=1","https://old.example.com#top","https://old.example.com:8443/other"]',
+   'per_00000000010000000000000000', 0),
+  ('https://old.example.com.co/client.json', 'Other', 'metadata_document',
+   '["https://old.example.com.co/back"]', 'per_00000000010000000000000000', 0),
+  ('plain-client', 'Program', 'key', '[]', 'per_00000000010000000000000000', 0);
+INSERT INTO api_grants (api_grant_id, api_client_id, person_id, scopes_json, refresh_number,
+  granted_at, expires_at)
+VALUES ('agr1', 'plain-client', 'per_00000000010000000000000000', '[]', 0, 0, 1),
+       ('agr2', 'https://old.example.com/client.json',
+        'per_00000000010000000000000000', '[]', 0, 0, 1);
+INSERT INTO api_tokens (token_hash, api_grant_id, resource, expires_at)
+VALUES ('tok1', 'agr1', 'https://old.example.com/api', 1),
+       ('tok2', 'agr1', 'https://old.example.com.co/api', 1);
+INSERT INTO auth_codes (code_hash, api_grant_id, challenge, redirect, resource, expires_at)
+VALUES
+  ('code1', 'agr1', 'c1', 'https://old.example.com/cb', 'https://old.example.com/api', 1),
+  ('code2', 'agr1', 'c2', 'https://old.example.com.co/cb', 'https://old.example.com.co/api', 1);
+INSERT INTO auth_challenges (challenge_id, kind, subject_hash, data_json, attempts_left, expires_at)
+VALUES
+  ('ac1', 'password', 'h1', '{"typed_at":"https://old.example.com/sign-in"}', 1, 1),
+  ('ac2', 'password', 'h2', '{"typed_at":"https://old.example.com.co/sign-in"}', 1, 1);
+INSERT INTO effects (effect_id, kind, effect_json, merchant_id, class, once_key, repeat, lane,
+  state, run_after, give_up_at, created_at)
+VALUES
+  ('eff_00000000060000000000000000', 'RemindOfCard',
+   '{"kind":"RemindOfCard","about":{"person":"per_00000000020000000000000000","merchant":"mer_00000000010000000000000000","page":"https://old.example.com.co/remind"}}',
+   NULL, 'background', 'cards:keep', 'safe', 'cards-remind', 'waiting', 0, 4102444800000, 0);
+"#;
+
+fn rewritten() -> SqlStore<Sqlite> {
+    let store = old_scene();
+    store.0.transact(|tx| tx.script(BOUNDARIES)).unwrap();
+    store
+        .0
+        .transact(|tx| {
+            super::rewrite_own_address(tx, OLD, NEW)?;
+            Ok::<(), DbFault>(())
+        })
+        .unwrap();
+    store
+}
+
+fn same_as(store: &SqlStore<Sqlite>, sql: &'static str, wanted: &str) {
+    assert_eq!(text(store, sql).as_deref(), Some(wanted), "{sql}");
+}
+
+fn neighbour_and_path(
+    store: &SqlStore<Sqlite>,
+    tail: &str,
+    kept: &'static str,
+    changed: &'static str,
+) {
+    let neighbour = format!("{OLD}.co");
+    same_as(store, kept, &format!("{neighbour}{tail}"));
+    same_as(store, changed, &format!("{NEW}{tail}"));
+}
+
+#[test]
+fn a_rewrite_stops_at_the_end_of_the_address_in_origin_columns() {
+    let store = rewritten();
+    neighbour_and_path(
+        &store,
+        "",
+        "SELECT origin AS v FROM campaigns WHERE origin LIKE '%.co'",
+        "SELECT origin AS v FROM campaigns WHERE origin = 'https://new.example.com'",
+    );
+    neighbour_and_path(
+        &store,
+        "",
+        "SELECT origin AS v FROM auto_emails WHERE occasion = 'anniversary'",
+        "SELECT origin AS v FROM auto_emails WHERE occasion = 'birthday'",
+    );
+    neighbour_and_path(
+        &store,
+        "/offers",
+        "SELECT link AS v FROM auto_emails WHERE occasion = 'anniversary'",
+        "SELECT link AS v FROM auto_emails WHERE occasion = 'birthday'",
+    );
+    neighbour_and_path(
+        &store,
+        "/live",
+        "SELECT origin AS v FROM live_events WHERE live_event_id = 'liv_00000000020000000000000000'",
+        "SELECT origin AS v FROM live_events WHERE live_event_id = 'liv_00000000010000000000000000'",
+    );
+    neighbour_and_path(
+        &store,
+        "/elsewhere",
+        "SELECT elsewhere AS v FROM live_events WHERE live_event_id = 'liv_00000000020000000000000000'",
+        "SELECT elsewhere AS v FROM live_events WHERE live_event_id = 'liv_00000000010000000000000000'",
+    );
+}
+
+#[test]
+fn a_rewrite_stops_at_the_end_of_the_address_in_site_columns() {
+    let store = rewritten();
+    neighbour_and_path(
+        &store,
+        "/keep",
+        "SELECT origin AS v FROM site_sessions WHERE site_session_id = 'sss_00000000020000000000000000'",
+        "SELECT origin AS v FROM site_sessions WHERE site_session_id = 'sss_00000000010000000000000000'",
+    );
+    neighbour_and_path(
+        &store,
+        "/keep",
+        "SELECT origin AS v FROM site_challenges WHERE challenge_id = 'scg_00000000020000000000000000'",
+        "SELECT origin AS v FROM site_challenges WHERE challenge_id = 'scg_00000000010000000000000000'",
+    );
+    neighbour_and_path(
+        &store,
+        "/keep",
+        "SELECT origin AS v FROM site_orders WHERE order_id = 'ord_00000000030000000000000000'",
+        "SELECT origin AS v FROM site_orders WHERE order_id = 'ord_00000000020000000000000000'",
+    );
+}
+
+#[test]
+fn a_rewrite_stops_at_the_end_of_the_address_in_link_columns() {
+    let store = rewritten();
+    neighbour_and_path(
+        &store,
+        "/landing",
+        "SELECT target AS v FROM short_links WHERE code = 'lnk2'",
+        "SELECT target AS v FROM short_links WHERE code = 'lnk1'",
+    );
+    neighbour_and_path(
+        &store,
+        "/news",
+        "SELECT url AS v FROM webhook_targets WHERE webhook_target_id = 'whk_00000000030000000000000000'",
+        "SELECT url AS v FROM webhook_targets WHERE webhook_target_id = 'whk_00000000020000000000000000'",
+    );
+    neighbour_and_path(
+        &store,
+        "/cb",
+        "SELECT callback AS v FROM openid_codes WHERE code_hash = 'oic2'",
+        "SELECT callback AS v FROM openid_codes WHERE code_hash = 'oic1'",
+    );
+    neighbour_and_path(
+        &store,
+        "/cb",
+        "SELECT redirect AS v FROM auth_codes WHERE code_hash = 'code2'",
+        "SELECT redirect AS v FROM auth_codes WHERE code_hash = 'code1'",
+    );
+}
+
+#[test]
+fn a_rewrite_stops_at_the_end_of_the_address_in_agent_columns() {
+    let store = rewritten();
+    neighbour_and_path(
+        &store,
+        "/api",
+        "SELECT resource AS v FROM auth_codes WHERE code_hash = 'code2'",
+        "SELECT resource AS v FROM auth_codes WHERE code_hash = 'code1'",
+    );
+    neighbour_and_path(
+        &store,
+        "/api",
+        "SELECT resource AS v FROM api_tokens WHERE token_hash = 'tok2'",
+        "SELECT resource AS v FROM api_tokens WHERE token_hash = 'tok1'",
+    );
+    neighbour_and_path(
+        &store,
+        "/client.json",
+        "SELECT api_client_id AS v FROM api_clients WHERE name = 'Other'",
+        "SELECT api_client_id AS v FROM api_clients WHERE name = 'Agent'",
+    );
+    same_as(
+        &store,
+        "SELECT api_client_id AS v FROM api_grants WHERE api_grant_id = 'agr2'",
+        &format!("{NEW}/client.json"),
+    );
+}
+
+#[test]
+fn a_rewrite_stops_at_the_end_of_the_address_in_json_and_lists() {
+    let store = rewritten();
+    let neighbour = format!("{OLD}.co");
+    let path = |tail: &str| format!("{NEW}{tail}");
+    same_as(
+        &store,
+        "SELECT json_extract(data_json, '$.typed_at') AS v FROM auth_challenges WHERE challenge_id = 'ac2'",
+        &format!("{neighbour}/sign-in"),
+    );
+    same_as(
+        &store,
+        "SELECT json_extract(data_json, '$.typed_at') AS v FROM auth_challenges WHERE challenge_id = 'ac1'",
+        &path("/sign-in"),
+    );
+    same_as(
+        &store,
+        "SELECT json_extract(effect_json, '$.about.page') AS v FROM effects WHERE effect_id = 'eff_00000000060000000000000000'",
+        &format!("{neighbour}/remind"),
+    );
+    same_as(
+        &store,
+        "SELECT origins_json AS v FROM sites",
+        &format!(r#"["{NEW}","{neighbour}","{NEW}/keep","https://elsewhere.example"]"#),
+    );
+    same_as(
+        &store,
+        "SELECT returns_json AS v FROM sites",
+        &format!(r#"["{NEW}/back","{neighbour}/back","{NEW}?q=1","{NEW}#f","{OLD}:8443/other"]"#),
+    );
+    same_as(
+        &store,
+        "SELECT redirects_json AS v FROM api_clients WHERE name = 'Agent'",
+        &format!(
+            r#"["{NEW}/back","{neighbour}/back","{NEW}?again=1","{NEW}#top","{OLD}:8443/other"]"#
+        ),
+    );
+    same_as(
+        &store,
+        "SELECT redirects_json AS v FROM api_clients WHERE name = 'Other'",
+        &format!(r#"["{neighbour}/back"]"#),
+    );
+}
+
+#[test]
+fn an_accident_neither_holds_nor_drops_the_news_for_the_old_side() {
+    let old = old_scene();
+    old.0
+        .transact(|tx| {
+            tx.run(
+                "INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane,
+                   state, run_after, give_up_at, created_at)
+                 VALUES
+                 ('eff_00000000070000000000000000', 'TellOldSide', '{}', 'background', 'tell:1',
+                  'safe', 'move-tell:a', 'waiting', 0, 4102444800000, 0),
+                 ('eff_00000000080000000000000000', 'TellOldSide', '{}', 'background', 'tell:2',
+                  'safe', 'move-tell:b', 'needs_person', 0, 4102444800000, 0)",
+                &[],
+            )?;
+            tx.run(
+                "UPDATE effects SET fault_json = '{\"v\":1,\"fault\":\"restored\"}'
+                 WHERE effect_id = 'eff_00000000080000000000000000'",
+                &[],
+            )
+        })
+        .unwrap();
+    let lines = copy_lines(&old);
+    let store = migrated();
+    replace_with(&store, &lines, How::AfterAccident(MoveStood::Works)).unwrap();
+    assert_eq!(
+        text(
+            &store,
+            "SELECT state AS v FROM effects WHERE effect_id = 'eff_00000000070000000000000000'"
+        )
+        .as_deref(),
+        Some("waiting")
+    );
+    store.let_go(HeldGoes::Away, now()).unwrap();
+    assert_eq!(
+        text(
+            &store,
+            "SELECT state AS v FROM effects WHERE effect_id = 'eff_00000000080000000000000000'"
+        )
+        .as_deref(),
+        Some("waiting")
+    );
+    assert_eq!(
+        text(
+            &store,
+            "SELECT state AS v FROM effects WHERE effect_id = 'eff_00000000070000000000000000'"
+        )
+        .as_deref(),
+        Some("waiting")
+    );
+    assert_eq!(
+        text(
+            &store,
+            "SELECT state AS v FROM effects WHERE effect_id = 'eff_00000000010000000000000000'"
+        )
+        .as_deref(),
+        Some("dropped")
+    );
 }

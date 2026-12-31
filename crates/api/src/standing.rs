@@ -1,9 +1,9 @@
 //! Standing still while a studio moves, or passing its requests on after it moved.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_adapters::client::{Profile, ServiceClient};
 use openmind_app::backups::{Tools, run_due};
 use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::moving::noes;
@@ -11,18 +11,18 @@ use openmind_app::moving::old;
 pub use openmind_app::moving::old::Standing;
 use openmind_app::sign_in::Caller;
 use openmind_app::texts::accounts::ANSWERS;
-use openmind_contract::moving::{MoveAsksOther, MoveOtherAnswer, OldOrNew};
+use openmind_contract::moving::OldOrNew;
 use openmind_contract::problem::{Param, Problem, ProblemCode};
 use openmind_core::keys::RootKey;
 use openmind_core::moving::{PassedOn, Question, check_other};
+use openmind_core::secret::Secret;
 use openmind_platform::ambient::{IDS, WorkerEntropy};
 use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::{Entropy as _, IdSource as _};
-use openmind_ports::http::{Method as HttpMethod, Request as HttpRequest, Url};
+use openmind_ports::moving::OldInstances;
 use openmind_ports::repos::{Ending, Store};
-use openmind_ports::service::{Service, Step};
 use openmind_store::repos::SqlStore;
-use worker::{Method, Request, Response, Result};
+use worker::{Delay, Method, Request, Response, Result};
 
 use crate::caller::{self, PASSED_ON};
 use crate::company_store::{CompanyStore, TRY_AGAIN};
@@ -32,8 +32,8 @@ use crate::settings;
 
 /// How long a stopped studio asks visitors to wait.
 const RETRY_AFTER: &str = "60";
-const ASK_TIMEOUT: SignedDuration = SignedDuration::from_secs(5);
-const ASK_ANSWER_BYTES: usize = 4_096;
+const OTHER_TRIES: u32 = 3;
+const OTHER_GAP: Duration = Duration::from_secs(20);
 
 /// Counts what this object has begun and not finished.
 pub struct Running<'a>(&'a std::cell::Cell<u32>);
@@ -95,6 +95,43 @@ pub async fn look(
     }
 }
 
+/// Asks the other side at `other` whether it answers and proves that it has the same root key,
+/// whatever its state. `own` is this side's address.
+pub(crate) async fn proven_answer(
+    company: &CompanyStore,
+    root: &RootKey,
+    (own, other): (&str, &str),
+) -> Option<OldOrNew> {
+    let mut bytes = [0_u8; 32];
+    WorkerEntropy.fill(&mut bytes);
+    let question = Question::new(bytes, own.to_owned(), other.to_owned());
+    let claim = Secret::new(String::new());
+    let client = company.old_sides.at(other, &claim);
+    let answer = client.other(&question.text(), own).await.ok()?;
+    check_other(
+        root,
+        &question,
+        other,
+        answer.stands.as_str(),
+        &answer.proof,
+    )
+    .then_some(answer.stands)
+}
+
+/// Whether the other side answered with a good proof. It is asked three times, twenty seconds
+/// apart, and one good answer ends it at once.
+pub async fn other_answers(company: &CompanyStore, root: &RootKey, own: &str, other: &str) -> bool {
+    for try_number in 0..OTHER_TRIES {
+        if proven_answer(company, root, (own, other)).await.is_some() {
+            return true;
+        }
+        if try_number.saturating_add(1) < OTHER_TRIES {
+            Delay::from(OTHER_GAP).await;
+        }
+    }
+    false
+}
+
 async fn resolve_hour(
     company: &CompanyStore,
     store: &SqlStore<DurableDatabase>,
@@ -113,38 +150,9 @@ async fn ask_other(company: &CompanyStore, old: &openmind_core::moving::OldSide)
     if old.address.is_empty() {
         return false;
     }
-    let mut bytes = [0_u8; 32];
-    WorkerEntropy.fill(&mut bytes);
-    let question = Question::new(bytes, old.address.clone(), taken_by.to_owned());
-    let asked = MoveAsksOther {
-        question: question.text(),
-        from: old.address.clone(),
-    };
-    let target = format!("{}/api/move/other", taken_by.trim_end_matches('/'));
-    let Some(url) = Url::parse(&target) else {
-        return false;
-    };
-    let Ok(request) = HttpRequest::new(HttpMethod::Post, url).json(&asked) else {
-        return false;
-    };
-    let profile = Profile {
-        tries: 1,
-        try_deadline: ASK_TIMEOUT,
-        total_deadline: ASK_TIMEOUT,
-        max_answer_bytes: ASK_ANSWER_BYTES,
-        ..Profile::of(Service::MoveOther)
-    };
-    let outside = settings::outside(&company.env);
-    let client = ServiceClient::new(outside, profile);
-    let answer = client
-        .read::<MoveOtherAnswer>(Step("move.other"), request)
-        .await;
-    match answer {
-        Ok(answer) => {
-            check_other(&root, &question, &answer.proof) && answer.stands == OldOrNew::Works
-        }
-        Err(_) => false,
-    }
+    proven_answer(company, &root, (&old.address, taken_by))
+        .await
+        .is_some_and(|stands| stands == OldOrNew::Works)
 }
 
 fn mark_for(request: &Request, root: &RootKey, now: Timestamp) -> Result<(String, u8)> {
@@ -353,7 +361,12 @@ pub async fn alarm_moved(
     let mut kept = Vec::new();
     store
         .look(&mut |repos| {
-            kept = repos.moves().kept_noes()?;
+            kept = repos
+                .moves()
+                .kept_noes()?
+                .into_iter()
+                .filter(|no| noes::is_for_forward(no, old.noes_given_at))
+                .collect();
             Ok(())
         })
         .map_err(|fault| db_error(&fault))?;
@@ -375,7 +388,12 @@ pub async fn alarm_moved(
     let mut next = None;
     store
         .look(&mut |repos| {
-            for no in repos.moves().kept_noes()? {
+            for no in repos
+                .moves()
+                .kept_noes()?
+                .into_iter()
+                .filter(|no| noes::is_for_forward(no, old.noes_given_at))
+            {
                 if let Some(at) = noes::next_try(&no)? {
                     next = Some(next.map_or(at, |old: Timestamp| old.min(at)));
                 }
@@ -394,11 +412,15 @@ fn is_for_later(status: u16) -> bool {
     status >= 500 || matches!(status, 408 | 429)
 }
 
-/// Whether anything waits to be passed on.
-pub fn has_kept(store: &SqlStore<DurableDatabase>) -> bool {
+/// Whether anything still waits to be passed on.
+pub fn has_kept(store: &SqlStore<DurableDatabase>, given_at: Option<Timestamp>) -> bool {
     let mut has = false;
     let looked = store.look(&mut |repos| {
-        has = !repos.moves().kept_noes()?.is_empty();
+        has = repos
+            .moves()
+            .kept_noes()?
+            .iter()
+            .any(|no| noes::is_for_forward(no, given_at));
         Ok(())
     });
     looked.is_err() || has

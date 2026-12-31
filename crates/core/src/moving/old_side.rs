@@ -86,6 +86,9 @@ pub struct OldSide {
     pub stopped_at: Option<Timestamp>,
     pub ended_stops: Vec<String>,
     pub moved_at: Option<Timestamp>,
+    /// When this side gave over the "no"s that it kept, and with it the work of passing them on.
+    #[serde(default)]
+    pub noes_given_at: Option<Timestamp>,
     pub heard_live: bool,
 }
 
@@ -134,6 +137,7 @@ impl OldSide {
             stopped_at: None,
             ended_stops: Vec::new(),
             moved_at: None,
+            noes_given_at: None,
             heard_live: false,
         })
     }
@@ -257,26 +261,37 @@ impl OldSide {
     }
 
     /// Goes on as before. The stop number is ended for good.
-    pub fn let_go(&self, _now: Timestamp) -> Result<Self, No> {
+    pub fn let_go(&self, number: &str, _now: Timestamp) -> Result<Self, No> {
+        let ended = |number: &str| {
+            let mut ended = self.ended_stops.clone();
+            push_ended(&mut ended, number.to_owned());
+            ended
+        };
         match self.state {
             OldState::Stopping | OldState::Stopped => {
-                let mut ended = self.ended_stops.clone();
-                if let Some(number) = &self.stop_number
-                    && !ended.contains(number)
-                {
-                    push_ended(&mut ended, number.clone());
+                let ended = ended(number);
+                if self.stop_number.as_deref() == Some(number) {
+                    Ok(Self {
+                        state: OldState::Taken,
+                        stop_number: None,
+                        stop_until: None,
+                        stopped_at: None,
+                        ended_stops: ended,
+                        ..self.clone()
+                    })
+                } else {
+                    Ok(Self {
+                        ended_stops: ended,
+                        ..self.clone()
+                    })
                 }
-                Ok(Self {
-                    state: OldState::Taken,
-                    stop_number: None,
-                    stop_until: None,
-                    stopped_at: None,
-                    ended_stops: ended,
-                    ..self.clone()
-                })
             }
+            OldState::Taken => Ok(Self {
+                ended_stops: ended(number),
+                ..self.clone()
+            }),
             OldState::Moved => Err(No::Moved),
-            OldState::Open | OldState::Taken => Err(No::NotThere),
+            OldState::Open => Err(No::NotThere),
         }
     }
 
@@ -319,6 +334,7 @@ impl OldSide {
         Ok(Self {
             state: OldState::Moved,
             moved_at: Some(now),
+            noes_given_at: Some(now),
             heard_live: false,
             ..self.clone()
         })
@@ -334,6 +350,7 @@ impl OldSide {
                 Ok(Self {
                     state: OldState::Moved,
                     moved_at: Some(now),
+                    noes_given_at: None,
                     heard_live: false,
                     ..self.clone()
                 })
@@ -533,10 +550,13 @@ mod tests {
                 "drained from {state:?}"
             );
 
-            let let_go_now = side.let_go(now());
+            let let_go_now = side.let_go("stop-1", now());
             assert_eq!(
                 let_go_now.is_ok(),
-                matches!(state, OldState::Stopping | OldState::Stopped),
+                matches!(
+                    state,
+                    OldState::Taken | OldState::Stopping | OldState::Stopped
+                ),
                 "let_go from {state:?}"
             );
         }
@@ -615,12 +635,51 @@ mod tests {
         assert_eq!(first.stop_until, Some(after_minutes(now(), 60)));
         assert_eq!(first.stop("stop-2", now()), Err(No::Taken));
 
-        let let_go = first.let_go(now()).unwrap();
+        let let_go = first.let_go("stop-1", now()).unwrap();
         assert_eq!(let_go.state, OldState::Taken);
         assert_eq!(let_go.ended_stops, ["stop-1"]);
         assert_eq!(let_go.stop("stop-1", now()), Err(No::StopEnded));
         let next = let_go.stop("stop-2", now()).unwrap();
         assert_eq!(next.stop_number.as_deref(), Some("stop-2"));
+    }
+
+    #[test]
+    fn let_go_for_another_number_only_ends_that_number() {
+        let stopping = stopping();
+        let other = stopping.let_go("stop-2", now()).unwrap();
+        assert_eq!(other.state, OldState::Stopping);
+        assert_eq!(other.stop_number.as_deref(), Some("stop-1"));
+        assert_eq!(other.ended_stops, ["stop-2"]);
+        assert_eq!(other.stop("stop-2", now()), Err(No::StopEnded));
+
+        let stopped = stopped();
+        let other = stopped.let_go("stop-2", now()).unwrap();
+        assert_eq!(other.state, OldState::Stopped);
+        assert_eq!(other.ended_stops, ["stop-2"]);
+    }
+
+    #[test]
+    fn let_go_ends_the_number_on_a_taken_side_and_refuses_the_others() {
+        let taken_now = taken().let_go("stop-1", now()).unwrap();
+        assert_eq!(taken_now.state, OldState::Taken);
+        assert_eq!(taken_now.ended_stops, ["stop-1"]);
+        assert_eq!(taken_now.stop("stop-1", now()), Err(No::StopEnded));
+
+        assert_eq!(open().let_go("stop-1", now()), Err(No::NotThere));
+        assert_eq!(moved().let_go("stop-1", now()), Err(No::Moved));
+    }
+
+    #[test]
+    fn giving_over_keeps_the_noes_given_but_the_hour_gives_none() {
+        let gave = moved();
+        assert_eq!(gave.noes_given_at, Some(after_minutes(now(), 2)));
+        let itself = stopped().moved_by_itself(after_minutes(now(), 60)).unwrap();
+        assert_eq!(itself.state, OldState::Moved);
+        assert_eq!(itself.noes_given_at, None);
+        let again = gave
+            .give_over("stop-1", after_minutes(now(), 1), after_minutes(now(), 3))
+            .unwrap();
+        assert_eq!(again.noes_given_at, gave.noes_given_at);
     }
 
     #[test]
@@ -706,7 +765,11 @@ mod tests {
         let mut side = taken();
         for number in 0..25 {
             let stop = format!("stop-{number}");
-            side = side.stop(&stop, now()).unwrap().let_go(now()).unwrap();
+            side = side
+                .stop(&stop, now())
+                .unwrap()
+                .let_go(&stop, now())
+                .unwrap();
         }
         assert_eq!(side.ended_stops.len(), MOST_ENDED_STOPS);
         assert_eq!(side.ended_stops[0], "stop-5");

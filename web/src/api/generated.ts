@@ -16287,6 +16287,8 @@ export interface components {
             readonly ends_at?: string | null;
             readonly heard_live: boolean;
             readonly is_backing_up: boolean;
+            /** @description The studio's language, for the test email of a move. */
+            readonly locale?: string | null;
             readonly made_at?: string | null;
             /** @description The owner who made the ticket. */
             readonly made_by?: string | null;

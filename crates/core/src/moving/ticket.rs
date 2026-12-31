@@ -92,7 +92,7 @@ fn split_origin(origin: &str) -> Option<(&str, Option<&str>, bool)> {
     Some((host, port, is_local))
 }
 
-pub(crate) fn is_good_origin(origin: &str) -> bool {
+pub fn is_good_origin(origin: &str) -> bool {
     let Some((host, port, is_local)) = split_origin(origin) else {
         return false;
     };

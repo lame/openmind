@@ -33,7 +33,7 @@ use crate::run::{allow, failed};
 /// Where the bytes of a picture come in and go out. They are no JSON, so they are no actions.
 pub const ADDRESS: &str = "/api/v1/marketing/media/file";
 /// More than a phone makes of a photo, and little enough to hold in memory.
-pub const LARGEST_PICTURE: usize = 10 * 1024 * 1024;
+pub const LARGEST_PICTURE: usize = openmind_core::media::LARGEST_FILE_PART;
 const LONGEST_ALT_TEXT: usize = 1_000;
 const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
 

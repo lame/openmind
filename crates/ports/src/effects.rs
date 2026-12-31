@@ -199,6 +199,10 @@ pub enum Effect {
         refund: Id<Refund>,
         asked: Option<u32>,
     },
+    /// Tells the old side of a move that this one now works, so it may be deleted.
+    TellOldSide {
+        address: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -371,6 +375,7 @@ impl Effect {
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
+            Self::TellOldSide { .. } => "TellOldSide",
             Self::ReadBalance(_) => "ReadBalance",
             Self::ReadCards { .. } => "ReadCards",
             Self::RemoveCard(_) => "RemoveCard",

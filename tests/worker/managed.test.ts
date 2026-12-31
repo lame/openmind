@@ -2,7 +2,7 @@ import { createHash, hkdfSync } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import { createTestHarness, type TestHarness, type WorkerHandle } from 'wrangler';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { OTHER_SEED, makeRelease } from '../../deploy/src/release-fixture.ts';
 import { at, textAt } from './studio.ts';
 import { OFFLINE_KEY } from './offline-key-fixture.ts';
@@ -117,10 +117,19 @@ async function observe(answer: Fetched): Promise<Seen> {
   };
 }
 
+/** Each test asks from a network of its own, because an operator's network may ask 60 times a minute. */
+let network = 0;
+beforeEach(() => {
+  network += 1;
+});
+
 function controlCall(method: string, path: string, body?: string | Uint8Array): Promise<Seen> {
   const init: { method: string; headers: Record<string, string>; body?: string | Uint8Array } = {
     method,
-    headers: { Authorization: `Bearer ${OPERATOR_KEY}` },
+    headers: {
+      Authorization: `Bearer ${OPERATOR_KEY}`,
+      'CF-Connecting-IP': `192.0.2.${String(network)}`,
+    },
   };
   if (body !== undefined) {
     init.body = body;
@@ -920,4 +929,68 @@ it('drafts only lived use and takes use for today but not for a day to come', as
   );
   expect(future.status).toBe(409);
   expect(future.body).toEqual({ refusal: 'not_allowed' });
+}, 120_000);
+
+it('takes a studio in with moves_in, refuses a bad ticket and set-up code, then lets it go and deletes it', async () => {
+  const account = await controlCall(
+    'POST',
+    '/v1/accounts',
+    JSON.stringify({ company_name: 'Harbour Yoga', owner_email: 'move-in@example.com' }),
+  );
+  expect(account.status).toBe(200);
+  const accountId = textAt(account.body, 'account_id');
+  const made = await controlCall(
+    'POST',
+    '/v1/instances',
+    JSON.stringify({
+      account_id: accountId,
+      name: 'move-in-yoga',
+      ring: 1,
+      release: '1.0.0',
+      moves_in: true,
+    }),
+  );
+  expect(made.status).toBe(200);
+  expect(at(made.body, ['state'])).toBe('making');
+  const instanceId = textAt(made.body, 'instance_id');
+  await expect
+    .poll(async () => at(await readInstance(instanceId), ['operations', 0, 'step']), {
+      timeout: 60_000,
+      interval: 2_000,
+    })
+    .toBe('wait_for_ticket');
+  const instance = await readInstance(instanceId);
+  expect(at(instance, ['operations', 0, 'kind'])).toBe('move_in');
+  expect(at(instance, ['operations', 0, 'state'])).toBe('waiting');
+  const bad = await controlCall(
+    'POST',
+    `/v1/instances/${instanceId}/ticket`,
+    JSON.stringify({ ticket: 'not-a-ticket' }),
+  );
+  expect(bad.status).toBe(409);
+  expect(bad.body).toEqual({ refusal: 'ticket_not_good' });
+  const code = await controlCall('POST', `/v1/instances/${instanceId}/set-up-code`);
+  expect(code.status).toBe(409);
+  expect(code.body).toEqual({ refusal: 'moving' });
+  const operationId = textAt(instance, 'operations', 0, 'operation_id');
+  const left = await controlCall('POST', `/v1/operations/${operationId}/let-go`);
+  expect(left.status).toBe(200);
+  await expect
+    .poll(async () => at(await readInstance(instanceId), ['operations', 0, 'state']), {
+      timeout: 30_000,
+      interval: 1_000,
+    })
+    .toBe('failed');
+  const deleted = await controlCall(
+    'POST',
+    `/v1/instances/${instanceId}/delete`,
+    JSON.stringify({ name: 'move-in-yoga' }),
+  );
+  expect(deleted.status).toBe(200);
+  await expect
+    .poll(async () => at(await readInstance(instanceId), ['state']), {
+      timeout: 30_000,
+      interval: 1_000,
+    })
+    .toBe('deleted');
 }, 120_000);

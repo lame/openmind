@@ -8,6 +8,7 @@ use std::time::Duration;
 use futures_util::future::{join, join3};
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
+use openmind_adapters::move_side::MoveSide;
 use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
@@ -28,7 +29,7 @@ use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::returned;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
-use openmind_app::restore::{RestoreFault, restore};
+use openmind_app::restore::{RestoreFault, Restoring, restore};
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_app::sites::serves;
@@ -44,7 +45,6 @@ use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::How;
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
 use openmind_ports::old_system::OldSystems;
@@ -105,6 +105,7 @@ pub struct CompanyStore {
     videos: StreamHosts,
     rooms: RealtimeHosts,
     archive: BucketArchive,
+    pub(crate) old_sides: MoveSide,
     pub(crate) trial: TrialRoom,
     /// What this copy of the object has begun and not finished.
     pub(crate) running: Cell<u32>,
@@ -160,6 +161,7 @@ impl DurableObject for CompanyStore {
             videos: settings::videos(&env),
             rooms: settings::rooms(&env),
             archive: settings::archive(&env),
+            old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
             env,
         }
@@ -212,7 +214,7 @@ impl DurableObject for CompanyStore {
         };
         let now = WorkerClock.now();
         match crate::standing::look(self, store, now).await {
-            Ok(crate::standing::Standing::New) => Response::empty(),
+            Ok(crate::standing::Standing::New) => self.alarm_new_side(store, now).await,
             Ok(crate::standing::Standing::Moved(old)) => {
                 crate::standing::alarm_moved(self, store, &old, now).await
             }
@@ -272,6 +274,31 @@ impl CompanyStore {
             Err(code) => return routes::problem(code),
         };
         self.serve(store, &with, request).await
+    }
+
+    async fn alarm_new_side(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        now: Timestamp,
+    ) -> Result<Response> {
+        let _running = crate::standing::guard(self);
+        let Ok(with) = self.in_use.now(store).await else {
+            return self.wake_in(TRY_AGAIN).await;
+        };
+        match crate::move_door::run_engine(self, store, &with, now).await {
+            Err(fault) => {
+                worker::console_error!("move: {fault}");
+                self.wake_in(TRY_AGAIN).await
+            }
+            Ok(Some(next)) => self.wake_at(Ok(next)).await,
+            Ok(None) => {
+                if crate::move_door::has_move(store).unwrap_or(true) {
+                    return Response::empty();
+                }
+                self.in_use.changed();
+                self.alarm_running(store, WorkerClock.now()).await
+            }
+        }
     }
 
     async fn alarm_running(
@@ -354,7 +381,9 @@ impl CompanyStore {
         let answered = crate::standing::moved(store, &root, old, request, now).await;
         // What could not be passed on is tried again. A time that is set stays, or steady visitors
         // would put it off for ever.
-        if crate::standing::has_kept(store) && self.state.storage().get_alarm().await?.is_none() {
+        if crate::standing::has_kept(store, old.noes_given_at)
+            && self.state.storage().get_alarm().await?.is_none()
+        {
             self.wake_in(TRY_AGAIN).await?;
         }
         answered
@@ -638,6 +667,7 @@ impl CompanyStore {
             rooms: &self.rooms,
             entropy: &WorkerEntropy,
             websites: &self.websites,
+            old_sides: &self.old_sides,
         }
     }
 
@@ -650,8 +680,31 @@ impl CompanyStore {
         &self,
         (root, id): (&RootKey, &Id<Backup>),
         needs_fresh: bool,
+        other_side_is_gone: bool,
     ) -> std::result::Result<RestoreAnswer, RestoreFault> {
         let store = SqlStore(DurableDatabase::of(&self.state));
+        let moment = openmind_app::moving::old::restore_moment(&store).map_err(RestoreFault::Db)?;
+        let other_answers = match &moment.place {
+            openmind_app::moving::old::RestorePlace::OtherSide { own, other }
+                if other_side_is_gone =>
+            {
+                crate::standing::other_answers(self, root, own, other).await
+            }
+            openmind_app::moving::old::RestorePlace::Allowed
+            | openmind_app::moving::old::RestorePlace::Moving
+            | openmind_app::moving::old::RestorePlace::OtherSide { .. } => false,
+        };
+        let after_move = match openmind_app::restore::other_side_gone(
+            &moment.place,
+            other_side_is_gone,
+            other_answers,
+            moment.stood,
+        ) {
+            Ok(after) => after,
+            Err(why) => {
+                return Ok(RestoreAnswer::Refused { why });
+            }
+        };
         let tools = Tools {
             store: &store,
             copier: &store,
@@ -662,8 +715,10 @@ impl CompanyStore {
             (tools, &store),
             (root, &WorkerClock),
             id,
-            needs_fresh,
-            How::AfterAccident,
+            Restoring {
+                needs_fresh,
+                after_move,
+            },
         )
         .await?;
         if matches!(answer, RestoreAnswer::Restored { .. }) {

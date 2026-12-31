@@ -1,23 +1,24 @@
 //! Puts an old copy in the place of what is there now, and holds back what may have been done since.
 
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::access::{Actor, OwnWork};
 use openmind_core::backup::Manifest;
 use openmind_core::id::{Connection, EffectRow, Id};
 use openmind_core::moving::{NewSide, NewState};
 use openmind_core::sign_in::after;
 use openmind_ports::backups::{
-    Feed, Held, HeldGoes, How, MovedHere, Replaced, Replacement, Replacer,
+    Feed, Held, HeldGoes, How, MovedHere, ReplaceFault, Replaced, Replacement, Replacer,
 };
-use openmind_ports::database::{Database, DbFault, Dropped, Sql};
+use openmind_ports::database::{Database, DbFault, Dropped, Sql, SqlValue};
 use openmind_ports::effects::Effect;
 use openmind_ports::repos::jobs::JobName;
-use openmind_ports::repos::moves::KeptNo;
+use openmind_ports::repos::moves::{KeptNo, MoveRepo, MoveStood};
 
 use crate::backup::{Filling, restore, tables};
 use crate::columns::{as_json, at, first, number, word};
 use crate::migrations::{self, MigrateFault};
-use crate::repos::STANDS_STILL;
 use crate::repos::SqlStore;
+use crate::repos::{STANDS_STILL, SqlRepos};
 use today::Today;
 
 mod today;
@@ -32,6 +33,20 @@ const UNKNOWN_EVENTS: i64 = 1_000_000_000;
 const CARD_NEWS_LATER: SignedDuration = SignedDuration::from_hours(4 * 24);
 /// How long asking for news may go on.
 const CARD_NEWS_ASKS: SignedDuration = SignedDuration::from_hours(12);
+
+/// A text is this address itself, or goes on with a path, query or fragment. Another port or a
+/// longer name such as `.com` is another origin.
+macro_rules! at_origin {
+    ($value:literal) => {
+        concat!(
+            "substr(",
+            $value,
+            ", 1, length(?1)) = ?1 AND substr(",
+            $value,
+            ", length(?1) + 1, 1) IN ('', '/', '?', '#')"
+        )
+    };
+}
 
 fn made_at(manifest: &Manifest) -> Result<i64, DbFault> {
     i64::try_from(manifest.backup_id.made_at_ms()).map_err(|_| DbFault::TooLarge)
@@ -61,8 +76,9 @@ fn hold_messages(tx: &impl Sql, now: Timestamp) -> Result<(), DbFault> {
     tx.run(
         "UPDATE effects SET state = 'needs_person', lease_until = NULL,
            fault_json = json_object('v', 1, 'fault', ?2)
-         WHERE state IN ('running', 'uncertain')
-           OR (state = 'waiting' AND (run_after <= ?1 OR kind = 'SendCampaign'))",
+         WHERE kind <> 'TellOldSide'
+           AND (state IN ('running', 'uncertain')
+             OR (state = 'waiting' AND (run_after <= ?1 OR kind = 'SendCampaign')))",
         &[at(now), RESTORED.into()],
     )?;
     // News that waits belongs to the email that is held, and not to the next one.
@@ -236,7 +252,8 @@ fn drop_messages(tx: &impl Sql) -> Result<(), DbFault> {
     tx.run(
         "UPDATE effects SET state = 'dropped'
          WHERE state = 'needs_person' AND fault_json ->> 'fault' = ?
-           AND (kind GLOB 'Send*' OR kind GLOB 'Tell*' OR kind GLOB 'Remind*')",
+           AND (kind GLOB 'Send*' OR kind GLOB 'Remind*'
+             OR (kind GLOB 'Tell*' AND kind <> 'TellOldSide'))",
         &[RESTORED.into()],
     )?;
     Ok(())
@@ -249,47 +266,196 @@ fn side_of(tx: &impl Sql) -> Result<Option<String>, DbFault> {
     Ok(first(found))
 }
 
-fn has_company(tx: &impl Sql) -> Result<bool, DbFault> {
-    let found = tx.rows("SELECT EXISTS (SELECT 1 FROM company) AS yes", &[], |row| {
-        Ok(row.int("yes")? == 1)
+/// Nobody called the move off while the copy was read.
+fn check_turn(tx: &impl Sql, next: &NewSide) -> Result<(), DbFault> {
+    let found = tx.rows(
+        "SELECT facts_json FROM moves WHERE only_one = 1 AND side = 'new'",
+        &[],
+        |row| row.text("facts_json"),
+    )?;
+    let Some(facts) = first(found) else {
+        return Err(DbFault::Unavailable);
+    };
+    let stored: NewSide = serde_json::from_str(&facts).map_err(|_| DbFault::Corrupt {
+        column: "facts_json",
     })?;
-    Ok(first(found).unwrap_or_default())
+    if next.may_follow(&stored) {
+        Ok(())
+    } else {
+        Err(DbFault::Unavailable)
+    }
 }
 
-/// A move needs the new side's row before it takes today's company away.
-fn check_move_target(tx: &impl Sql) -> Result<(), DbFault> {
-    let side = side_of(tx)?;
-    if side.as_deref().is_some_and(|side| side != "new") {
-        return Err(DbFault::Corrupt { column: "side" });
-    }
-    if has_company(tx)? && side.is_none() {
-        return Err(DbFault::Corrupt { column: "moves" });
+fn rewrite_own_address(tx: &impl Sql, old: &str, new: &str) -> Result<(), DbFault> {
+    // The address of an agent is its key in another table, which moves with it.
+    tx.script("PRAGMA defer_foreign_keys = ON")?;
+    let values = [old.into(), new.into()];
+    rewrite_prefix_columns(tx, &values)?;
+    rewrite_lists(tx, &values)
+}
+
+fn rewrite_prefix_columns(tx: &impl Sql, values: &[SqlValue]) -> Result<(), DbFault> {
+    rewrite_origins(tx, values)?;
+    rewrite_urls(tx, values)?;
+    rewrite_json_fields(tx, values)
+}
+
+fn rewrite_origins(tx: &impl Sql, values: &[SqlValue]) -> Result<(), DbFault> {
+    for sql in [
+        concat!(
+            "UPDATE campaigns SET origin = ?2 || substr(origin, length(?1) + 1) WHERE ",
+            at_origin!("origin")
+        ),
+        concat!(
+            "UPDATE auto_emails SET origin = ?2 || substr(origin, length(?1) + 1) WHERE ",
+            at_origin!("origin")
+        ),
+        concat!(
+            "UPDATE live_events SET origin = ?2 || substr(origin, length(?1) + 1) WHERE ",
+            at_origin!("origin")
+        ),
+        concat!(
+            "UPDATE site_sessions SET origin = ?2 || substr(origin, length(?1) + 1) WHERE ",
+            at_origin!("origin")
+        ),
+        concat!(
+            "UPDATE site_challenges SET origin = ?2 || substr(origin, length(?1) + 1) WHERE ",
+            at_origin!("origin")
+        ),
+        concat!(
+            "UPDATE site_orders SET origin = ?2 || substr(origin, length(?1) + 1) WHERE ",
+            at_origin!("origin")
+        ),
+        concat!(
+            "UPDATE api_clients SET api_client_id = ?2 || substr(api_client_id, length(?1) + 1)
+             WHERE ",
+            at_origin!("api_client_id")
+        ),
+        concat!(
+            "UPDATE api_grants SET api_client_id = ?2 || substr(api_client_id, length(?1) + 1)
+             WHERE ",
+            at_origin!("api_client_id")
+        ),
+    ] {
+        tx.run(sql, values)?;
     }
     Ok(())
 }
 
-fn rewrite_own_address(tx: &impl Sql, old: &str, new: &str) -> Result<(), DbFault> {
+fn rewrite_urls(tx: &impl Sql, values: &[SqlValue]) -> Result<(), DbFault> {
+    for sql in [
+        concat!(
+            "UPDATE auto_emails SET link = ?2 || substr(link, length(?1) + 1)
+             WHERE link IS NOT NULL AND ",
+            at_origin!("link")
+        ),
+        concat!(
+            "UPDATE live_events SET elsewhere = ?2 || substr(elsewhere, length(?1) + 1)
+             WHERE elsewhere IS NOT NULL AND ",
+            at_origin!("elsewhere")
+        ),
+        concat!(
+            "UPDATE short_links SET target = ?2 || substr(target, length(?1) + 1)
+             WHERE ",
+            at_origin!("target")
+        ),
+        concat!(
+            "UPDATE webhook_targets SET url = ?2 || substr(url, length(?1) + 1)
+             WHERE ",
+            at_origin!("url")
+        ),
+        concat!(
+            "UPDATE openid_codes SET callback = ?2 || substr(callback, length(?1) + 1)
+             WHERE ",
+            at_origin!("callback")
+        ),
+        concat!(
+            "UPDATE auth_codes SET redirect = ?2 || substr(redirect, length(?1) + 1)
+             WHERE ",
+            at_origin!("redirect")
+        ),
+        concat!(
+            "UPDATE auth_codes SET resource = ?2 || substr(resource, length(?1) + 1)
+             WHERE ",
+            at_origin!("resource")
+        ),
+        concat!(
+            "UPDATE api_tokens SET resource = ?2 || substr(resource, length(?1) + 1)
+             WHERE ",
+            at_origin!("resource")
+        ),
+    ] {
+        tx.run(sql, values)?;
+    }
+    Ok(())
+}
+
+fn rewrite_json_fields(tx: &impl Sql, values: &[SqlValue]) -> Result<(), DbFault> {
+    for sql in [
+        concat!(
+            "UPDATE auth_challenges SET data_json = json_set(data_json, '$.typed_at',
+               ?2 || substr(json_extract(data_json, '$.typed_at'), length(?1) + 1))
+             WHERE json_extract(data_json, '$.typed_at') IS NOT NULL AND ",
+            at_origin!("json_extract(data_json, '$.typed_at')")
+        ),
+        concat!(
+            "UPDATE effects SET effect_json = json_set(effect_json, '$.about.address',
+               ?2 || substr(json_extract(effect_json, '$.about.address'), length(?1) + 1))
+             WHERE kind = 'SetUpCardAccount' AND state = 'waiting' AND ",
+            at_origin!("json_extract(effect_json, '$.about.address')")
+        ),
+        concat!(
+            "UPDATE effects SET effect_json = json_set(effect_json, '$.about.page',
+               ?2 || substr(json_extract(effect_json, '$.about.page'), length(?1) + 1))
+             WHERE kind = 'RemindOfCard' AND state = 'waiting' AND ",
+            at_origin!("json_extract(effect_json, '$.about.page')")
+        ),
+    ] {
+        tx.run(sql, values)?;
+    }
+    Ok(())
+}
+
+fn rewrite_lists(tx: &impl Sql, values: &[SqlValue]) -> Result<(), DbFault> {
+    // Lists of addresses keep their order and their other entries.
     tx.run(
-        "UPDATE campaigns SET origin = ?2 WHERE origin = ?1",
-        &[old.into(), new.into()],
+        concat!(
+            "UPDATE sites SET origins_json = (
+               SELECT json_group_array(CASE WHEN ",
+            at_origin!("value"),
+            " THEN ?2 || substr(value, length(?1) + 1) ELSE value END)
+             FROM json_each(sites.origins_json))
+             WHERE EXISTS (SELECT 1 FROM json_each(sites.origins_json) WHERE ",
+            at_origin!("value"),
+            ")"
+        ),
+        values,
     )?;
     tx.run(
-        "UPDATE auto_emails SET origin = ?2 WHERE origin = ?1",
-        &[old.into(), new.into()],
+        concat!(
+            "UPDATE sites SET returns_json = (
+               SELECT json_group_array(CASE WHEN ",
+            at_origin!("value"),
+            " THEN ?2 || substr(value, length(?1) + 1) ELSE value END)
+             FROM json_each(sites.returns_json))
+             WHERE EXISTS (SELECT 1 FROM json_each(sites.returns_json) WHERE ",
+            at_origin!("value"),
+            ")"
+        ),
+        values,
     )?;
     tx.run(
-        "UPDATE effects SET effect_json = json_set(effect_json, '$.about.address',
-           ?2 || substr(json_extract(effect_json, '$.about.address'), length(?1) + 1))
-         WHERE kind = 'SetUpCardAccount' AND state = 'waiting'
-           AND substr(json_extract(effect_json, '$.about.address'), 1, length(?1)) = ?1",
-        &[old.into(), new.into()],
-    )?;
-    tx.run(
-        "UPDATE effects SET effect_json = json_set(effect_json, '$.about.page',
-           ?2 || substr(json_extract(effect_json, '$.about.page'), length(?1) + 1))
-         WHERE kind = 'RemindOfCard' AND state = 'waiting'
-           AND substr(json_extract(effect_json, '$.about.page'), 1, length(?1)) = ?1",
-        &[old.into(), new.into()],
+        concat!(
+            "UPDATE api_clients SET redirects_json = (
+               SELECT json_group_array(CASE WHEN ",
+            at_origin!("value"),
+            " THEN ?2 || substr(value, length(?1) + 1) ELSE value END)
+             FROM json_each(api_clients.redirects_json))
+             WHERE EXISTS (SELECT 1 FROM json_each(api_clients.redirects_json) WHERE ",
+            at_origin!("value"),
+            ")"
+        ),
+        values,
     )?;
     Ok(())
 }
@@ -349,8 +515,12 @@ fn after_accident(
     tx: &impl Sql,
     (manifest, size_bytes): (&Manifest, u64),
     now: Timestamp,
-    feed: Feed<'_>,
-) -> Result<Replaced, DbFault> {
+    (stood, feed): (MoveStood, Feed<'_>),
+) -> Result<Replaced, ReplaceFault> {
+    let current = crate::repos::SqlRepos(tx).current()?;
+    if MoveStood::of(current.as_ref()) != stood {
+        return Err(ReplaceFault::Moving);
+    }
     let today = Today::read(tx, made_at(manifest)?).ok().flatten();
     let last = last_event(tx).ok();
     take_all_away(tx)?;
@@ -389,7 +559,7 @@ fn after_move(
     now: Timestamp,
     (moved, feed): (MovedHere, Feed<'_>),
 ) -> Result<Replaced, DbFault> {
-    check_move_target(tx)?;
+    check_turn(tx, &moved.new_side)?;
     take_all_away(tx)?;
     restore(database, (manifest.schema_version, now), feed).map_err(plain)?;
     migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
@@ -411,15 +581,6 @@ fn after_move(
         memberships_held: 0,
         knows_today: true,
     })
-}
-
-fn keep_noes(tx: &impl Sql, noes: &[KeptNo]) -> Result<(), DbFault> {
-    for no in noes {
-        if !crate::repos::moves::keep_no(tx, no)? {
-            return Err(DbFault::TooLarge);
-        }
-    }
-    Ok(())
 }
 
 fn plan_card_account(
@@ -475,6 +636,13 @@ fn plan_card_accounts(
     now: Timestamp,
     new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
 ) -> Result<(), DbFault> {
+    // The ones of an earlier move still wait for the old address, and ask again below.
+    tx.run(
+        "DELETE FROM effects
+         WHERE kind = 'SetUpCardAccount' AND state = 'waiting'
+           AND once_key LIKE 'set-up-cards-after-move:%'",
+        &[],
+    )?;
     let accounts = tx.rows(
         "SELECT connection_id, state FROM connections
          WHERE service = 'stripe' AND state <> 'removed' ORDER BY connection_id",
@@ -517,6 +685,38 @@ fn new_side_at(tx: &impl Sql) -> Result<NewSide, DbFault> {
     Ok(side)
 }
 
+fn plan_tell_old_side(
+    tx: &impl Sql,
+    address: &str,
+    now: Timestamp,
+    new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
+) -> Result<(), DbFault> {
+    let effect = Effect::TellOldSide {
+        address: address.to_owned(),
+    };
+    let json = serde_json::to_string(&effect).map_err(|_| DbFault::TooLarge)?;
+    let id = new_id()?;
+    let once = format!("tell-old-side:{address}:{}", now.as_millisecond());
+    let lane = format!("move-tell:{address}");
+    let give_up_at = after(now, SignedDuration::from_hours(24 * 30));
+    tx.run(
+        "INSERT INTO effects (effect_id, kind, effect_json, merchant_id, class, once_key,
+           repeat, lane, state, run_after, give_up_at, created_at)
+         VALUES (?, 'TellOldSide', ?, NULL, 'background', ?, 'safe', ?, 'waiting', ?, ?, ?)
+         ON CONFLICT (once_key) DO NOTHING",
+        &[
+            id.as_str().into(),
+            json.as_str().into(),
+            once.as_str().into(),
+            lane.as_str().into(),
+            at(now),
+            at(give_up_at),
+            at(now),
+        ],
+    )?;
+    Ok(())
+}
+
 impl<D: Database> Replacer for SqlStore<D> {
     fn replace(
         &self,
@@ -524,18 +724,19 @@ impl<D: Database> Replacer for SqlStore<D> {
         size_bytes: u64,
         now: Timestamp,
         replacement: Replacement<'_>,
-    ) -> Result<Replaced, DbFault> {
+    ) -> Result<Replaced, ReplaceFault> {
         let database = &self.0;
         let Replacement { how, feed } = replacement;
         // Everything in it is one transaction, also what has one of its own inside.
         database.transact(|tx| {
             Filling::check_later(tx)?;
             match how {
-                How::AfterAccident => {
-                    after_accident(database, tx, (manifest, size_bytes), now, feed)
+                How::AfterAccident(stood) => {
+                    after_accident(database, tx, (manifest, size_bytes), now, (stood, feed))
                 }
                 How::Move(moved) => {
                     after_move(database, tx, (manifest, size_bytes), now, (*moved, feed))
+                        .map_err(ReplaceFault::from)
                 }
             }
         })
@@ -587,50 +788,50 @@ impl<D: Database> Replacer for SqlStore<D> {
         now: Timestamp,
         noes: &[KeptNo],
         new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
+        carry_out: openmind_ports::backups::CarryOut<'_>,
     ) -> Result<(), DbFault> {
         self.0.transact(|tx| {
             let side = new_side_at(tx)?;
             tx.run("DELETE FROM moves WHERE only_one = 1", &[])?;
             tx.run(
-                "INSERT INTO moved_from (address, at, is_told) VALUES (?, ?, 0)
-                 ON CONFLICT (address) DO UPDATE SET at = excluded.at, is_told = 0",
-                &[side.from.as_str().into(), at(now)],
+                "INSERT INTO moved_from (address, at, is_told, claim_sealed)
+                 VALUES (?, ?, 0, ?)
+                 ON CONFLICT (address) DO UPDATE SET at = excluded.at, is_told = 0,
+                   claim_sealed = excluded.claim_sealed",
+                &[
+                    side.from.as_str().into(),
+                    at(now),
+                    side.claim_sealed.as_str().into(),
+                ],
             )?;
-            keep_noes(tx, noes)?;
+            let repos = SqlRepos(tx);
+            let by = Actor::Job(OwnWork::TimedJobs);
+            carry_out(&repos, noes, &by, now)?;
             tx.run(
                 "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
                  ON CONFLICT DO UPDATE SET next_at = ?2 WHERE next_at < ?3",
                 &[word(&JobName::BackUp)?, at(now), STANDS_STILL.into()],
             )?;
             plan_card_accounts(tx, &side.address, now, new_id)?;
+            plan_tell_old_side(tx, &side.from, now, new_id)?;
             Ok(())
         })
     }
 
-    fn throw_away(&self, now: Timestamp) -> Result<(), DbFault> {
+    fn throw_away(&self, now: Timestamp, side: &NewSide) -> Result<(), DbFault> {
         let database = &self.0;
         database.transact(|tx| {
-            let found = tx.rows(
-                "SELECT side, state, facts_json FROM moves WHERE only_one = 1",
-                &[],
-                |row| {
-                    Ok((
-                        row.text("side")?,
-                        row.text("state")?,
-                        row.text("facts_json")?,
-                    ))
-                },
-            )?;
-            let (side, state, facts) = first(found).ok_or(DbFault::Corrupt { column: "moves" })?;
-            if side != "new" {
+            if side_of(tx)?.as_deref() != Some("new") {
                 return Err(DbFault::Corrupt { column: "side" });
             }
+            check_turn(tx, side)?;
             take_all_away(tx)?;
             migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
+            let json = serde_json::to_string(side).map_err(|_| DbFault::TooLarge)?;
             tx.run(
                 "INSERT INTO moves (only_one, side, state, facts_json, changed_at)
                  VALUES (1, 'new', ?, ?, ?)",
-                &[state.as_str().into(), facts.as_str().into(), at(now)],
+                &[word(&side.state)?, json.as_str().into(), at(now)],
             )?;
             Ok(())
         })

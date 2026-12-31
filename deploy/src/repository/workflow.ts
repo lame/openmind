@@ -36,19 +36,27 @@ jobs:
             exit 1
           fi
           branch="openmind-$version"
-          if [ -n "$(git ls-remote --heads origin "$branch")" ]; then
-            echo "The branch $branch is already on origin."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          bot="github-actions[bot]"
-          git config user.email "\${bot}@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add -A
-          git commit -m "Propose Openmind $version"
-          git push origin "$branch"
           title="$(sed -n '1p' "$report")"
-          if ! gh pr create --title "$title" --body-file "$report"; then
+          if [ -n "$(git ls-remote --heads origin "$branch")" ]; then
+            if [ -n "$(gh pr list --head "$branch" --state all --json number --jq '.[].number')" ]; then
+              echo "A pull request for $branch is there already."
+              exit 0
+            fi
+            if [ -n "$(gh issue list --state all --search "$title in:title" --json number --jq '.[].number')" ]; then
+              echo "An issue for $branch is there already."
+              exit 0
+            fi
+            echo "The branch $branch is on origin without a pull request or issue. Opening one."
+          else
+            git config user.name "github-actions[bot]"
+            bot="github-actions[bot]"
+            git config user.email "\${bot}@users.noreply.github.com"
+            git checkout -b "$branch"
+            git add -A
+            git commit -m "Propose Openmind $version"
+            git push origin "$branch"
+          fi
+          if ! gh pr create --head "$branch" --title "$title" --body-file "$report"; then
             {
               cat "$report"
               printf '\\n\\nOpen a pull request here: https://github.com/%s/compare/%s\\n' "$GITHUB_REPOSITORY" "$branch"

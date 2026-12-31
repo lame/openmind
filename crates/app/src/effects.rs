@@ -3,7 +3,9 @@
 use futures_util::future::join_all;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
-use openmind_core::id::{Challenge, FlagTest, Id, Person, SocialPost, StoredFile};
+use openmind_core::id::{
+    Challenge, Connection, FlagTest, Id, Merchant, Person, SocialPost, StoredFile,
+};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
@@ -13,6 +15,7 @@ use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Lanes, Notice
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::linked::OutsideApps;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
+use openmind_ports::moving::{OldFault, OldInstances};
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
@@ -67,6 +70,7 @@ pub struct Outside<'a> {
     pub rooms: &'a dyn RoomHosts,
     pub entropy: &'a dyn Entropy,
     pub websites: &'a dyn Websites,
+    pub old_sides: &'a dyn OldInstances,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -192,6 +196,9 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         };
         return sending_texts::send(outside, wanted, claimed).await;
     }
+    if let Effect::TellOldSide { address } = &claimed.effect {
+        return tell_old(outside, address, claimed).await;
+    }
     if let Some(written) = act_outside(outside, claimed).await? {
         let now = outside.clock.now();
         return Ok(written.map_or(EffectResult::Dropped, |written| {
@@ -303,7 +310,8 @@ fn write(
         | Effect::RemoveVideo(_)
         | Effect::TendLiveRoom { .. }
         | Effect::CatchUpApp(_)
-        | Effect::GiveBackAccess { .. } => Ok(None),
+        | Effect::GiveBackAccess { .. }
+        | Effect::TellOldSide { .. } => Ok(None),
         Effect::SendLive(mail) => online::letters::write(repos, &outside.secrets.root, now, mail),
     }
 }
@@ -393,7 +401,8 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
-        | Effect::RemindToPost { .. } => false,
+        | Effect::RemindToPost { .. }
+        | Effect::TellOldSide { .. } => false,
     }
 }
 
@@ -412,20 +421,14 @@ async fn act_outside(
             connection,
             address,
             also_with_secret,
-        } => {
-            let once = claimed.id.as_str();
-            card_accounts::set_up(outside, (connection, address), once, *also_with_secret).await?
-        }
+        } => set_up_card(outside, claimed, connection, address, *also_with_secret).await?,
         Effect::FollowPayment { payment, asked } => {
             follow::ask_about(outside, payment, *asked).await?
         }
         Effect::FollowRefund { refund, asked } => {
             give_back::ask_about(outside, refund, *asked).await?
         }
-        Effect::ReadCards { person, merchant } => {
-            let (person, merchant) = (person.clone(), merchant.clone());
-            saved_cards::read_cards(outside, &Payer { person, merchant }).await?
-        }
+        Effect::ReadCards { person, merchant } => read_cards(outside, person, merchant).await?,
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
         Effect::RebuildSite(_)
@@ -459,8 +462,80 @@ async fn act_outside(
         | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
         | Effect::SendLive(_)
-        | Effect::ForgetVisitors(_) => return Ok(None),
+        | Effect::ForgetVisitors(_)
+        | Effect::TellOldSide { .. } => return Ok(None),
     }))
+}
+
+async fn set_up_card(
+    outside: Outside<'_>,
+    claimed: &ClaimedEffect,
+    connection: &Id<Connection>,
+    address: &str,
+    also_with_secret: bool,
+) -> Result<Option<Written<()>>, DbFault> {
+    card_accounts::set_up(
+        outside,
+        (connection, address),
+        claimed.id.as_str(),
+        also_with_secret,
+    )
+    .await
+}
+
+async fn read_cards(
+    outside: Outside<'_>,
+    person: &Id<Person>,
+    merchant: &Id<Merchant>,
+) -> Result<Option<Written<()>>, DbFault> {
+    let payer = Payer {
+        person: person.clone(),
+        merchant: merchant.clone(),
+    };
+    saved_cards::read_cards(outside, &payer).await
+}
+
+/// Tells the old side that this one works. A clear refusal ends it, as does being told.
+async fn tell_old(
+    outside: Outside<'_>,
+    address: &str,
+    claimed: &ClaimedEffect,
+) -> Result<EffectResult, DbFault> {
+    let mut found = None;
+    outside.store.look(&mut |repos| {
+        found = repos
+            .moves()
+            .came_from()?
+            .into_iter()
+            .find(|row| row.address == address);
+        Ok(())
+    })?;
+    let Some(row) = found else {
+        return Ok(EffectResult::Dropped);
+    };
+    if row.is_told {
+        return Ok(EffectResult::Dropped);
+    }
+    let Some(sealed) = row.claim_sealed else {
+        return Ok(EffectResult::Dropped);
+    };
+    let Ok(claim) = outside.secrets.root.open(Purpose::MoveClaim, "", &sealed) else {
+        return Ok(EffectResult::Dropped);
+    };
+    let told = outside.old_sides.at(address, &claim).live().await;
+    match told {
+        Ok(()) | Err(OldFault::Refused(_)) => {
+            outside.store.change(&mut |repos| {
+                repos.moves().tell_came_from(address)?;
+                Ok(Ending::Keep)
+            })?;
+            Ok(EffectResult::Done)
+        }
+        Err(OldFault::Service(fault)) => Ok(EffectResult::TryAgain {
+            at: after(outside.clock.now(), wait(claimed.attempt)),
+            fault,
+        }),
+    }
 }
 
 /// What goes to a website of the studio's own, to an app it uses, or to where its videos and its live

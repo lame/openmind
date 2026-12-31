@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Suspense, useEffect, useState } from 'react';
+import type { Failure, Instance, Outcome } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
 import { SEES_SALES } from '../parts/rights.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
@@ -16,6 +17,9 @@ import { useArrival } from './arrival.ts';
 import { Branded } from './branded.tsx';
 import { keepFocus, pageTaker, toPage } from './focus.ts';
 import { useLiveUpdates } from './live-updates.ts';
+import { useMoved } from './moved.ts';
+import { MovedPage, MovingPage } from './moved-page.tsx';
+import { useStandingStill } from './standing.ts';
 import style from './shell.module.css';
 
 /** Leads to what someone proposed, while it waits for an answer. */
@@ -181,42 +185,61 @@ function SkipMenu() {
   );
 }
 
-/** What is around every screen. */
-export function Shell() {
+const instanceOf = (outcome: Outcome<Instance> | undefined): Instance | undefined =>
+  outcome?.type === 'ok' ? outcome.value : undefined;
+
+const isMovingFailure = (failure: Failure | undefined): boolean =>
+  failure?.type === 'problem' && failure.problem.code === 'moving';
+
+function Bar({ instance }: { instance: Instance }) {
+  const messages = useMessages();
+  return (
+    <>
+      <SkipMenu />
+      {instance.features.includes('try_out') && <TryOut />}
+      <Links
+        label={messages.menu}
+        folded={messages.menuButton}
+        look={style['bar']}
+        most={2}
+        first={
+          <Link to="/" className={style['home']}>
+            {instance.name}
+          </Link>
+        }
+      >
+        <Menu />
+      </Links>
+    </>
+  );
+}
+
+function OldLine({ isMoving }: { isMoving: boolean }) {
+  const messages = useMessages();
+  return <p role="status">{isMoving ? messages.problems.moving : messages.outOfDate}</p>;
+}
+
+function Frame({
+  outcome,
+  isOld,
+  failure,
+  onPage,
+}: {
+  outcome: Outcome<Instance> | undefined;
+  isOld: boolean;
+  failure: Failure | undefined;
+  onPage: (main: HTMLElement | null) => void;
+}) {
   const messages = useMessages();
   const navigate = useNavigate();
-  useLiveUpdates();
-  useArrival();
-  // It is read again with everything else, so it speaks for all.
-  const { outcome, isOld } = useRead('/api/instance');
-  const instance = outcome?.type === 'ok' ? outcome.value : undefined;
-  const [onPage] = useState(pageTaker);
-  useEffect(() => keepFocus(document), []);
+  const instance = instanceOf(outcome);
   return (
     <Branded color={instance?.brand.color}>
       <WordsProvider value={messages.words}>
         <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
           <AskAgain toAccount={() => void navigate({ to: '/account' })}>
-            {instance !== undefined && (
-              <>
-                <SkipMenu />
-                {instance.features.includes('try_out') && <TryOut />}
-                <Links
-                  label={messages.menu}
-                  folded={messages.menuButton}
-                  look={style['bar']}
-                  most={2}
-                  first={
-                    <Link to="/" className={style['home']}>
-                      {instance.name}
-                    </Link>
-                  }
-                >
-                  <Menu />
-                </Links>
-              </>
-            )}
-            {isOld && <p role="status">{messages.outOfDate}</p>}
+            {instance !== undefined && <Bar instance={instance} />}
+            {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
             <Suspense fallback={<p role="status">{messages.loading}</p>}>
               <Outlet />
             </Suspense>
@@ -225,4 +248,23 @@ export function Shell() {
       </WordsProvider>
     </Branded>
   );
+}
+
+/** What is around every screen. */
+export function Shell() {
+  useLiveUpdates();
+  useArrival();
+  // It is read again with everything else, so it speaks for all.
+  const { outcome, isOld, failure, again } = useRead('/api/instance');
+  const moved = useMoved();
+  const isStanding = useStandingStill(outcome, again, moved === null);
+  const [onPage] = useState(pageTaker);
+  useEffect(() => keepFocus(document), []);
+  if (moved !== null) {
+    return <MovedPage moved={moved} />;
+  }
+  if (isStanding) {
+    return <MovingPage />;
+  }
+  return <Frame outcome={outcome} isOld={isOld} failure={failure} onPage={onPage} />;
 }

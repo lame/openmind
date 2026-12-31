@@ -8,6 +8,7 @@ use crate::backup::TableSum;
 use crate::id::{Backup, Id};
 use crate::keys::same;
 
+use super::fault::MoveFault;
 use super::old_side::No;
 
 const VERSION: u8 = 1;
@@ -95,14 +96,31 @@ pub struct NewSide {
     pub email_code_hash: Option<String>,
     pub is_email_confirmed: bool,
     pub stop_number: Option<String>,
+    pub stop_until: Option<Timestamp>,
+    pub stopped_at: Option<Timestamp>,
+    /// The backup that was copied, or the one the rehearsal used.
     pub backup: Option<Id<Backup>>,
-    pub file_cursor: Option<String>,
+    /// When the old side was asked for that backup.
+    pub backup_asked_at: Option<Timestamp>,
+    /// Whether the file pass of this state is complete.
+    pub is_files_complete: bool,
+    /// Whether `let_go` is still owed to the old side.
+    pub let_go_owed: bool,
+    pub backup_seconds: Option<u64>,
+    pub trial_seconds: Option<u64>,
     pub files: u64,
     pub bytes: u64,
     pub phases: Phases,
     pub report: Option<MoveReport>,
-    pub fault: Option<String>,
+    pub fault: Option<MoveFault>,
     pub tries: u32,
+    /// Wrong codes typed for the test email of this rehearsal.
+    pub email_code_tries: u32,
+    /// When the move last showed a sign of life.
+    pub last_seen_at: Timestamp,
+    /// Goes up when a person or a fault turns the move. Work that began before that can't save over
+    /// it.
+    pub turn: u32,
 }
 
 impl NewSide {
@@ -120,14 +138,23 @@ impl NewSide {
             email_code_hash: None,
             is_email_confirmed: false,
             stop_number: None,
+            stop_until: None,
+            stopped_at: None,
             backup: None,
-            file_cursor: None,
+            backup_asked_at: None,
+            is_files_complete: false,
+            let_go_owed: false,
+            backup_seconds: None,
+            trial_seconds: None,
             files: 0,
             bytes: 0,
             phases,
             report: None,
             fault: None,
             tries: 0,
+            email_code_tries: 0,
+            last_seen_at: now,
+            turn: 0,
         }
     }
 
@@ -157,7 +184,16 @@ impl NewSide {
             is_email_confirmed: false,
             report: None,
             fault: None,
+            backup: None,
+            backup_asked_at: None,
+            is_files_complete: false,
+            backup_seconds: None,
+            trial_seconds: None,
+            tries: 0,
+            email_code_tries: 0,
             phases,
+            last_seen_at: now,
+            turn: self.turn.saturating_add(1),
             ..self.clone()
         })
     }
@@ -171,13 +207,18 @@ impl NewSide {
         Ok(Self {
             state: NewState::Rehearsed,
             report: Some(report),
+            backup_asked_at: None,
+            is_files_complete: false,
+            fault: None,
+            tries: 0,
             phases,
+            last_seen_at: now,
             ..self.clone()
         })
     }
 
     /// The code in the test email was typed back.
-    pub fn confirm_email(&self, code_hash: &str, _now: Timestamp) -> Result<Self, No> {
+    pub fn confirm_email(&self, code_hash: &str, now: Timestamp) -> Result<Self, No> {
         if !matches!(
             self.state,
             NewState::Ready | NewState::Rehearsing | NewState::Rehearsed
@@ -196,8 +237,19 @@ impl NewSide {
         }
         Ok(Self {
             is_email_confirmed: true,
+            last_seen_at: now,
             ..self.clone()
         })
+    }
+
+    /// One more wrong code was typed for the test email of this rehearsal.
+    #[must_use]
+    pub fn note_wrong_email_code(&self, now: Timestamp) -> Self {
+        Self {
+            email_code_tries: self.email_code_tries.saturating_add(1),
+            last_seen_at: now,
+            ..self.clone()
+        }
     }
 
     /// Needs a rehearsal that compared equal, and a confirmed email or none.
@@ -216,8 +268,18 @@ impl NewSide {
         Ok(Self {
             state: NewState::Going,
             stop_number: Some(number),
+            stop_until: None,
+            stopped_at: None,
+            backup: None,
+            backup_asked_at: None,
+            is_files_complete: false,
+            backup_seconds: None,
+            trial_seconds: None,
             fault: None,
+            tries: 0,
             phases,
+            last_seen_at: now,
+            turn: self.turn.saturating_add(1),
             ..self.clone()
         })
     }
@@ -231,7 +293,15 @@ impl NewSide {
         phases.note(NewState::Copying, now);
         Ok(Self {
             state: NewState::Copying,
+            backup: None,
+            backup_asked_at: None,
+            is_files_complete: false,
+            backup_seconds: None,
+            trial_seconds: None,
+            fault: None,
+            tries: 0,
             phases,
+            last_seen_at: now,
             ..self.clone()
         })
     }
@@ -246,26 +316,87 @@ impl NewSide {
         Ok(Self {
             state: NewState::Arrived,
             backup: Some(backup),
+            backup_asked_at: None,
+            is_files_complete: true,
+            fault: None,
+            tries: 0,
             phases,
+            last_seen_at: now,
             ..self.clone()
         })
     }
 
+    /// Whether there is a rehearsal that compared equal.
+    pub fn is_good_report(&self) -> bool {
+        self.report.as_ref().is_some_and(|report| report.is_equal)
+    }
+
     /// Another try will not mend this. Back to the start or after a good rehearsal.
-    pub fn failed(&self, word: &str, _now: Timestamp) -> Result<Self, No> {
-        let state = if self.report.is_some() {
+    pub fn failed(&self, fault: MoveFault, now: Timestamp) -> Result<Self, No> {
+        let state = if self.is_good_report() {
             NewState::Rehearsed
         } else {
             NewState::Ready
         };
         Ok(Self {
             state,
-            fault: Some(word.to_owned()),
+            fault: Some(fault),
             tries: self.tries.saturating_add(1),
             stop_number: None,
+            stop_until: None,
+            stopped_at: None,
             backup: None,
+            backup_asked_at: None,
+            is_files_complete: false,
+            backup_seconds: None,
+            trial_seconds: None,
+            last_seen_at: now,
+            turn: self.turn.saturating_add(1),
             ..self.clone()
         })
+    }
+
+    /// Fails, and keeps the stop number and its hour while let-go is still owed. A move that never
+    /// had a stop number owes no let-go.
+    pub fn failed_owing(&self, fault: MoveFault, now: Timestamp) -> Result<Self, No> {
+        let failed = self.failed(fault, now)?;
+        if self.stop_number.is_none() {
+            return Ok(Self {
+                let_go_owed: false,
+                ..failed
+            });
+        }
+        Ok(Self {
+            stop_number: self.stop_number.clone(),
+            stop_until: self.stop_until,
+            stopped_at: self.stopped_at,
+            ..failed
+        }
+        .owing())
+    }
+
+    /// Whether this one may be saved over what is there now: it is of the same move, and nobody
+    /// turned that meanwhile, or this one is the next turn. Each move seals its claim anew.
+    pub fn may_follow(&self, stored: &Self) -> bool {
+        stored.claim_sealed == self.claim_sealed
+            && (stored.turn == self.turn || stored.turn.saturating_add(1) == self.turn)
+    }
+
+    /// Marks a sign of life at this time, which ends a row of failed tries.
+    #[must_use]
+    pub fn touched(&self, now: Timestamp) -> Self {
+        Self {
+            last_seen_at: now,
+            tries: 0,
+            ..self.clone()
+        }
+    }
+
+    /// Says that `let_go` is still owed to the old side, if this move ever had a stop number.
+    #[must_use]
+    pub fn owing(mut self) -> Self {
+        self.let_go_owed = self.stop_number.is_some();
+        self
     }
 }
 
@@ -373,14 +504,14 @@ mod tests {
                 state == NewState::Copying,
                 "arrived from {state:?}"
             );
-            let failed = one.failed("broken", now()).unwrap();
+            let failed = one.failed(MoveFault::Refused, now()).unwrap();
             let expected = if had_report(state) {
                 NewState::Rehearsed
             } else {
                 NewState::Ready
             };
             assert_eq!(failed.state, expected, "failed from {state:?}");
-            assert_eq!(failed.fault.as_deref(), Some("broken"));
+            assert_eq!(failed.fault, Some(MoveFault::Refused));
             assert_eq!(failed.tries, 1);
         }
     }
@@ -436,5 +567,24 @@ mod tests {
         let json = serde_json::to_value(&arrived).unwrap();
         assert!(json["phases"]["arrived"].is_string());
         assert_eq!(json["state"], "arrived");
+    }
+
+    #[test]
+    fn failing_keeps_the_stop_number_only_while_let_go_is_owed() {
+        let going = side(NewState::Going);
+        let owing = going.failed_owing(MoveFault::CalledOff, now()).unwrap();
+        assert!(owing.let_go_owed);
+        assert_eq!(owing.stop_number.as_deref(), Some("stop-1"));
+        assert_eq!(owing.stop_until, going.stop_until);
+        assert_eq!(
+            going
+                .failed(MoveFault::CalledOff, now())
+                .unwrap()
+                .stop_number,
+            None
+        );
+        let never = side(NewState::Ready).owing();
+        assert!(!never.let_go_owed);
+        assert_eq!(never.stop_number, None);
     }
 }

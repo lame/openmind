@@ -20,6 +20,8 @@ export interface WranglerMore {
 export interface AskRequest {
   readonly method: 'GET' | 'POST';
   readonly key?: string;
+  /** JSON text for the request body. */
+  readonly body?: string;
   /** How long the answer may take, when that is longer than usual. */
   readonly patience_ms?: number;
 }
@@ -50,4 +52,6 @@ export interface World {
   now(): number;
   wait(ms: number): Promise<void>;
   say(line: string): void;
+  /** Asks the person at the terminal and answers what they typed. */
+  read_line(): Promise<string>;
 }

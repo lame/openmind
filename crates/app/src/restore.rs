@@ -11,13 +11,15 @@ use openmind_core::backup::{MANIFEST, Manifest, Seal, Stopped, Unpacker};
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::RootKey;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, How, Replacement, Replacer};
+use openmind_ports::backups::{Archive, How, ReplaceFault, Replacement, Replacer};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
+use openmind_ports::repos::moves::MoveStood;
 use openmind_ports::service::ServiceFault;
 
 use crate::backups::{Tools, all, fetch, look, place, restores};
 use crate::moving::old as moving_old;
+use crate::moving::old::{RestoreMoment, RestorePlace};
 
 const FOLDER: &str = "backups/";
 /// Today's data has to be in a backup no older than this.
@@ -52,7 +54,11 @@ impl fmt::Display for RestoreFault {
 }
 
 /// What is known of a backup from the bucket alone.
-fn read_manifest(sealed: Option<&[u8]>, seal: Seal<'_>, knows: u32) -> Result<Manifest, KeptState> {
+pub(crate) fn read_manifest(
+    sealed: Option<&[u8]>,
+    seal: Seal<'_>,
+    knows: u32,
+) -> Result<Manifest, KeptState> {
     let sealed = sealed.ok_or(KeptState::NotFinished)?;
     let text = seal.open(MANIFEST, sealed);
     let text = text.map_err(|_| KeptState::NotOpen)?;
@@ -151,18 +157,57 @@ fn is_backed_up(tools: Tools<'_>, now: Timestamp) -> Result<bool, DbFault> {
         .any(|row| row.state == BackupState::Checked && row.started_at >= since))
 }
 
+/// Whether the other side answered, and what that means for a restore after a move.
+pub fn other_side_gone(
+    place: &RestorePlace,
+    other_side_is_gone: bool,
+    other_answers: bool,
+    stood: MoveStood,
+) -> Result<Option<MoveStood>, RestoreRefusal> {
+    if other_side_is_gone && matches!(place, RestorePlace::OtherSide { .. }) {
+        if other_answers {
+            return Err(RestoreRefusal::OtherSideAnswers);
+        }
+        return Ok(Some(stood));
+    }
+    Ok(None)
+}
+
+/// What a restore is allowed to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Restoring {
+    /// Today's data must be in a backup too.
+    pub needs_fresh: bool,
+    /// The move as it stood when the caller verified that the other side is gone.
+    pub after_move: Option<MoveStood>,
+}
+
+fn place_fits(restoring: &Restoring, moment: &RestoreMoment) -> bool {
+    let is_after_move = match &restoring.after_move {
+        Some(expected) if *expected == moment.stood => true,
+        Some(_) => return false,
+        None => false,
+    };
+    match &moment.place {
+        RestorePlace::Allowed => true,
+        RestorePlace::OtherSide { .. } => is_after_move,
+        RestorePlace::Moving => false,
+    }
+}
+
 /// Restores one. With `needs_fresh`, today's data must be in a backup too.
 pub async fn restore(
     (tools, replacer): (Tools<'_>, &dyn Replacer),
     (root, clock): (&RootKey, &dyn Clock),
     id: &Id<Backup>,
-    needs_fresh: bool,
-    how: How,
+    restoring: Restoring,
 ) -> Result<RestoreAnswer, RestoreFault> {
     let knows = tools.copier.knows_steps();
-    if moving_old::restore_refused(tools.store)? {
+    let moment = moving_old::restore_moment(tools.store)?;
+    if !place_fits(&restoring, &moment) {
         return Ok(refused(RestoreRefusal::Moving));
     }
+    let needs_fresh = restoring.needs_fresh;
     let names = tools.archive.names(&place(id)).await?;
     if names.is_empty() {
         return Ok(refused(RestoreRefusal::NotThere));
@@ -182,12 +227,12 @@ pub async fn restore(
     let size = parts.iter().map(Vec::len).sum::<usize>();
     let size = u64::try_from(size).unwrap_or(u64::MAX);
     // The trial took a while, and what became due meanwhile may have been done too.
-    let done = replacer.replace(
+    let done = match replacer.replace(
         &manifest,
         size,
         clock.now(),
         Replacement {
-            how,
+            how: How::AfterAccident(moment.stood),
             feed: &mut |each| {
                 let mut unpacker = Unpacker::default();
                 for part in &parts {
@@ -196,7 +241,11 @@ pub async fn restore(
                 unpacker.finish(each).map_err(plain)
             },
         },
-    )?;
+    ) {
+        Ok(done) => done,
+        Err(ReplaceFault::Moving) => return Ok(refused(RestoreRefusal::Moving)),
+        Err(ReplaceFault::Db(fault)) => return Err(RestoreFault::Db(fault)),
+    };
     Ok(RestoreAnswer::Restored {
         memberships_held: done.memberships_held,
         knows_today: done.knows_today,

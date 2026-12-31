@@ -6,7 +6,7 @@ use openmind_core::access::OwnWork;
 use openmind_core::backup::{MANIFEST, Manifest, Seal};
 use openmind_core::id::Backup;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, How, Replacer};
+use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, Replacer};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
@@ -16,7 +16,7 @@ use super::backups::Room;
 use super::office::{ANA, Office};
 use super::*;
 use crate::backups::{Tools, run_due};
-use crate::restore::{RestoreFault, kept, preview, restore};
+use crate::restore::{RestoreFault, Restoring, kept, preview, restore};
 
 struct At(Timestamp);
 
@@ -105,8 +105,10 @@ impl Past {
                 (tools, store),
                 (&ask.secrets.root, clock),
                 id,
-                needs_fresh,
-                How::AfterAccident,
+                Restoring {
+                    needs_fresh,
+                    after_move: None,
+                },
             )
             .now_or_never()
         })

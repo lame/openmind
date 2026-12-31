@@ -24,6 +24,8 @@ export interface RestoreOptions {
   /** Without it, nothing is changed. */
   readonly yes: boolean;
   readonly without_backup: boolean;
+  /** The other side of a move is lost for good, and the person typed the words to say so. */
+  readonly other_side_is_gone: boolean;
 }
 
 /** Options of held. */
@@ -47,7 +49,26 @@ const WHY_NOT: Readonly<Record<string, string>> = {
     'The data of today is in no backup yet. Run the same command again, or add --without-backup if today’s data may be lost.',
   moving:
     'This instance is an old side of a move and stands still, or has moved, so a backup cannot be restored here. Let the move go first, or restore it at the new address.',
+  other_side_answers:
+    'The other side of the move answered, so it is still there. A restore here would lose what was written there.',
 };
+
+/** What a person types to say that the other side of a move is gone. */
+const GONE_WORDS = 'the other side is gone';
+
+async function confirmGone(world: World): Promise<void> {
+  world.say(
+    'The other side of the move is lost for good. Everything written there since it was last copied is lost with it, and the bills, emails and other timed work are held until you have looked.',
+  );
+  world.say(
+    'Be sure of it first, and delete what is left of the other side. If it comes back, both take bookings, and nobody can bring the two together again.',
+  );
+  world.say(`To go on, type these words: ${GONE_WORDS}`);
+  const typed = (await world.read_line()).trim();
+  if (typed !== GONE_WORDS) {
+    throw new Stopped('The words did not match. Nothing was changed.');
+  }
+}
 
 /** What people call the kinds that are held most. The others are named as the program does. */
 const KINDS: Readonly<Record<string, string>> = {
@@ -159,7 +180,7 @@ async function replace(
   // An instance that is not set up has nothing to lose.
   const without = options.without_backup || state.is_set_up === false;
   world.say('The backup is tried in an empty database first. This can take some minutes.');
-  const answer = await door.restore(id, without);
+  const answer = await door.restore(id, without, options.other_side_is_gone);
   if (answer.outcome === 'refused') {
     throw refused(answer.why);
   }
@@ -200,6 +221,9 @@ export async function restore(world: World, options: RestoreOptions): Promise<nu
     }
     await preview(world, door, id);
     if (options.yes) {
+      if (options.other_side_is_gone) {
+        await confirmGone(world);
+      }
       await replace(world, door, options, id);
       return;
     }

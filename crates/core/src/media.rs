@@ -10,6 +10,10 @@ use sha2::{Digest, Sha256};
 use crate::clip::ClipKind;
 use crate::picture::PictureKind;
 
+/// The largest part that a file can be kept in: one picture, or a part of a clip. A move reads
+/// one object whole, so this is the most that it takes at once.
+pub const LARGEST_FILE_PART: usize = 10 * 1024 * 1024;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaKind {
     Picture(PictureKind),

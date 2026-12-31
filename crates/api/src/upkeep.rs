@@ -44,6 +44,9 @@ pub(crate) async fn answer(company: &CompanyStore, request: Request) -> Result<R
     }
     let path = request.path();
     let what = path.strip_prefix(FOLDER).unwrap_or_default();
+    if let Some(rest) = what.strip_prefix("move/") {
+        return crate::move_door::answer(company, request, rest).await;
+    }
     match (request.method(), what) {
         (Method::Get, "state") => state(company).await,
         (Method::Post, "backup") => backup(company).await,
@@ -265,7 +268,10 @@ async fn restore(company: &CompanyStore, request: &Request) -> Result<Response> 
         return routes::problem(ProblemCode::NotFound);
     };
     let needs_fresh = said(request, "without_backup")?.as_deref() != Some("yes");
-    let answer = company.restore((&root, &id), needs_fresh).await;
+    let other_side_is_gone = said(request, "other_side")?.as_deref() == Some("gone");
+    let answer = company
+        .restore((&root, &id), needs_fresh, other_side_is_gone)
+        .await;
     match answer {
         Ok(answer) => routes::json(200, serde_json::to_string(&answer)?),
         Err(fault) => stuck(&fault),
@@ -277,6 +283,11 @@ async fn held(company: &CompanyStore, request: &Request) -> Result<Response> {
     let Ok(store) = &company.store else {
         return routes::problem(ProblemCode::Unavailable);
     };
+    match openmind_app::moving::old::is_shut_store(store) {
+        Ok(true) => return routes::problem(ProblemCode::Moving),
+        Ok(false) => {}
+        Err(fault) => return trouble(&fault),
+    }
     let goes = match said(request, "then")?.as_deref() {
         Some("send") => HeldGoes::Out,
         Some("drop") => HeldGoes::Away,

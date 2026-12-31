@@ -10,6 +10,7 @@ pub mod files;
 pub mod http;
 pub mod linked;
 pub mod messages;
+pub mod moving;
 pub mod old_system;
 pub mod outside_sign_in;
 pub mod payments;
