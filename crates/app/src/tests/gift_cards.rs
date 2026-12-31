@@ -1,5 +1,7 @@
 //! Gift cards, from the sale to the credit, and what the books say about them.
 
+mod restored;
+
 use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 

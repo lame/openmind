@@ -127,6 +127,8 @@ to change **before** the first studio.
 - Nothing is recorded. Guests come in with microphone and camera off. Their names are deleted after 90 days.
 - A new video is for nobody until staff choose, also after a restore.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
+- A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
+- After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
 - The managed service: read-only after 21 days without payment, closed after 60, and exports always open.
 - A studio moves with its root key, on a ticket that only an owner makes. The new instance works only after the old one gave over, and the old one works again after that only if a person says that the new one is lost for good.
 

@@ -387,6 +387,10 @@ pub const ALL: &[Migration] = &[
         name: "box_networks",
         sql: include_str!("../migrations/0176_box_networks.sql"),
     },
+    Migration {
+        name: "restores",
+        sql: include_str!("../migrations/0200_restores.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
@@ -396,7 +400,7 @@ pub const ALL: &[Migration] = &[
 ///
 /// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
 /// must not open this database, or it would wake it.
-pub const READABLE_FROM: i64 = 93;
+pub const READABLE_FROM: i64 = 94;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (

@@ -20280,7 +20280,7 @@ export interface components {
             readonly sold: number;
         };
         /** @description What an entry is about. Each thing has one entry of a kind, so writing it twice is refused. */
-        readonly SourceKind: ("order" | "payment" | "refund" | "pass_use" | "pass" | "gift_card" | "credit_move" | "cash_count" | "import_run") | "balance_line" | "hosted_use" | "billing_period" | "pay_statement" | "paid_statement" | "expense" | "journal_entry";
+        readonly SourceKind: ("order" | "payment" | "refund" | "pass_use" | "pass" | "gift_card" | "credit_move" | "cash_count" | "import_run") | "balance_line" | "hosted_use" | "billing_period" | "pay_statement" | "paid_statement" | "expense" | "restore" | "journal_entry";
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
             /** @description One for each currency. */

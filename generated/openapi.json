@@ -31183,6 +31183,11 @@
             "type": "string"
           },
           {
+            "const": "restore",
+            "description": "An old backup that came back, and what it can't explain of the money since.",
+            "type": "string"
+          },
+          {
             "const": "journal_entry",
             "description": "The entry that is taken back.",
             "type": "string"

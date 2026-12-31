@@ -215,7 +215,7 @@ client's data is written down and what was missing is mended ([#181](https://git
 
 ### 5. Hosting it yourself
 
-**Done:** The installer, upgrade, going back, doctor, backup, restore over live data, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
+**Done:** The installer, upgrade, going back, doctor, backup, restore over live data with today’s money and access kept, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
 The small repository behind a deploy button, and the page that makes its secrets ([#173](https://github.com/lame/openmind/pull/173)).
 
 **For v0.1:**
@@ -383,6 +383,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0180 to 0184 | Deleting a client's data | |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
 | 0190 to 0194 | Securing what holds a client's data | None needed, free again |
+| 0200 to 0204 | What stays of today after a restore | 0200 |
 | **From 0195** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

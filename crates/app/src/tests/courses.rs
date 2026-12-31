@@ -1,5 +1,7 @@
 //! Courses that people join as a whole, over the real SQL.
 
+mod restored;
+
 use openmind_contract::bookings::{
     BookForClient, BookingMade, BookingOptions, CheckIn, MarkNoShow, Outlook, Payment, WhenFull,
 };

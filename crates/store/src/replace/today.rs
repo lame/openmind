@@ -1,6 +1,19 @@
 //! What today's database knows, and an old copy must not bring back or do once more.
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use jiff::Timestamp;
+use openmind_core::books::{Check, SourceKind, after_restore};
+use openmind_core::id::{Id, Person, id_text};
+use openmind_core::merchant::KeepsBooks;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::books::{EntryRow, Source};
+
+use crate::repos::SqlRepos;
+
+mod access;
+mod money;
 
 /// Effects and bills older than this, counted from the copy, are not looked at.
 const LOOKS_BACK_MS: i64 = 90 * 24 * 3_600_000;
@@ -30,6 +43,32 @@ impl Carry {
     }
 }
 
+/// Who was joined into this person since, and is a record of their own again in the copy.
+macro_rules! joined {
+    ($id:literal) => {
+        concat!(
+            "(SELECT json_group_array(person_id) FROM people WHERE merged_into = ",
+            $id,
+            ") AS joined"
+        )
+    };
+}
+
+/// The person in the copy: the same one, or else one of those who were joined into them.
+macro_rules! whose {
+    ($id:literal, $joined:literal) => {
+        concat!(
+            "coalesce((SELECT person_id FROM people WHERE person_id = ",
+            $id,
+            "), (SELECT min(person_id) FROM people
+                 WHERE person_id IN (SELECT value FROM json_each(",
+            $joined,
+            "))))"
+        )
+    };
+}
+use {joined, whose};
+
 const BACKUPS: Carry = Carry {
     read: "SELECT * FROM backups",
     columns: &[
@@ -46,6 +85,13 @@ const BACKUPS: Carry = Carry {
         "INSERT INTO backups (backup_id, schema_version, state, size_bytes, manifest_json, trial,
            tried_at, started_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
     ],
+};
+
+/// What was forgotten by an earlier restore is still not known.
+const RESTORES: Carry = Carry {
+    read: "SELECT * FROM restores",
+    columns: &[Int("at"), Text("backup_id"), Text("newest_id")],
+    write: &["INSERT INTO restores (at, backup_id, newest_id) VALUES (?1, ?2, ?3)"],
 };
 
 /// Who is not in the copy has nothing there that could be sent. Two records that were joined since
@@ -167,6 +213,8 @@ const PEOPLE: Carry = Carry {
         "DELETE FROM recovery_codes WHERE person_id = ?1",
         "DELETE FROM outside_identities WHERE person_id = ?1",
         "DELETE FROM sign_in_blocks WHERE person_id = ?1",
+        "DELETE FROM contact_points WHERE person_id = ?1",
+        "DELETE FROM guardianships WHERE guardian_id = ?1",
     ],
 };
 
@@ -505,8 +553,9 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 34] = [
+const CARRIES: [&Carry; 35] = [
     &BACKUPS,
+    &RESTORES,
     &REFUSALS,
     &WISHES,
     &RETURNED,
@@ -555,6 +604,11 @@ const BILLS: Carry = Carry {
              ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain'))"],
 };
 
+fn all() -> impl Iterator<Item = &'static Carry> {
+    let more = access::CARRIES.iter().chain(money::CARRIES);
+    CARRIES.iter().chain(more).copied()
+}
+
 type Rows = Vec<Vec<SqlValue>>;
 
 pub(super) struct Today {
@@ -576,21 +630,101 @@ fn company(tx: &impl Sql) -> Result<Option<String>, DbFault> {
     Ok(found.into_iter().next())
 }
 
+/// The addresses of each person, in one text.
+fn addresses(tx: &impl Sql) -> Result<BTreeMap<String, String>, DbFault> {
+    let found = tx.rows(
+        "SELECT person_id, group_concat(kind || ' ' || value, char(10) ORDER BY kind, value) AS all_of
+         FROM contact_points GROUP BY person_id",
+        &[],
+        |row| Ok((row.text("person_id")?, row.text("all_of")?)),
+    )?;
+    Ok(found.into_iter().collect())
+}
+
+/// People are found by their addresses of today.
+fn write_words(tx: &impl Sql, before: &BTreeMap<String, String>) -> Result<(), DbFault> {
+    let after = addresses(tx)?;
+    let repos = SqlRepos(tx);
+    let ids: BTreeSet<_> = before.keys().chain(after.keys()).collect();
+    let changed = ids
+        .into_iter()
+        .filter(|id| before.get(*id) != after.get(*id))
+        // Someone who is hard to find is no reason to bring nothing back.
+        .filter_map(|id| id.parse::<Id<Person>>().ok());
+    for person in changed {
+        match repos.keep_words(&person) {
+            Err(DbFault::Corrupt { .. }) | Ok(()) => {}
+            Err(other) => return Err(other),
+        }
+    }
+    Ok(())
+}
+
+type Compared = (KeepsBooks, Vec<Check>);
+
+/// What each merchant's books say next to the rest.
+fn compare_books(tx: &impl Sql) -> Result<Vec<Compared>, DbFault> {
+    let repos = SqlRepos(tx);
+    let merchants = repos.books().merchants()?;
+    let merchants = merchants
+        .into_iter()
+        .filter_map(|row| KeepsBooks::check(row.id, row.zone, row.state));
+    merchants
+        .map(|merchant| {
+            let checks = repos.books().compare(merchant.id())?;
+            Ok((merchant, checks))
+        })
+        .collect()
+}
+
+/// One entry for each merchant, for what came over without its other half.
+fn level_books(tx: &impl Sql, before: &[Compared], now: Timestamp) -> Result<(), DbFault> {
+    let made = u64::try_from(now.as_millisecond()).map_err(|_| DbFault::TooLarge)?;
+    let after = compare_books(tx)?;
+    for (place, ((merchant, then), (_, checks))) in (0_u8..=u8::MAX).zip(before.iter().zip(&after))
+    {
+        let entry = after_restore(then, checks).map_err(|_| DbFault::TooLarge)?;
+        if let Some(entry) = entry {
+            let id = id_text("jrn", made, [place; 10]);
+            let row = EntryRow {
+                id: id
+                    .parse()
+                    .map_err(|_| DbFault::Corrupt { column: "entry_id" })?,
+                merchant: merchant.id().clone(),
+                studio: None,
+                on_day: merchant.zone().day(now),
+                source: Source {
+                    kind: SourceKind::Restore,
+                    id,
+                },
+                revision: 1,
+                reverses: None,
+                entry,
+            };
+            SqlRepos(tx).books().write(&row, now)?;
+        }
+    }
+    Ok(())
+}
+
 impl Today {
     /// `None` when this instance was not set up, so it knows nothing.
     pub(super) fn read(tx: &impl Sql, copy_made_at: i64) -> Result<Option<Self>, DbFault> {
         let Some(company) = company(tx)? else {
             return Ok(None);
         };
-        let since: SqlValue = copy_made_at.saturating_sub(LOOKS_BACK_MS).into();
+        // `?1` is long before the copy, for what may have changed since. `?2` is the copy itself, for
+        // what is only ever added.
+        let since = copy_made_at.saturating_sub(LOOKS_BACK_MS);
+        let bounds: [SqlValue; 2] = [since.into(), copy_made_at.into()];
         let mut rows = Vec::new();
-        for carry in CARRIES {
-            let bound = std::slice::from_ref(&since);
-            let bound = if carry.read.contains("?1") {
-                bound
-            } else {
-                &[]
+        for carry in all() {
+            let count = match carry.read {
+                read if read.contains("?2") => 2,
+                read if read.contains("?1") => 1,
+                _ => 0,
             };
+            let bound = bounds.get(..count).unwrap_or_default();
             rows.push(tx.rows(carry.read, bound, |row| {
                 carry.columns.iter().map(|one| value(row, one)).collect()
             })?);
@@ -599,15 +733,19 @@ impl Today {
     }
 
     /// `false` when the copy is of another company, so that nothing of today is about it.
-    pub(super) fn put_into(&self, tx: &impl Sql) -> Result<bool, DbFault> {
+    pub(super) fn put_into(&self, tx: &impl Sql, now: Timestamp) -> Result<bool, DbFault> {
         if company(tx)?.as_ref() != Some(&self.company) {
             return Ok(false);
         }
+        let (people, books) = (addresses(tx)?, compare_books(tx)?);
         tx.run("DELETE FROM backups", &[])?;
+        tx.run("DELETE FROM restores", &[])?;
         tx.run("DELETE FROM old_answer_keys", &[])?;
-        for (carry, rows) in CARRIES.iter().zip(&self.rows) {
+        for (carry, rows) in all().zip(&self.rows) {
             carry.put(tx, rows)?;
         }
+        write_words(tx, &people)?;
+        level_books(tx, &books, now)?;
         // It was no longer true when its time came. Its row would keep the next one away.
         tx.run(
             "DELETE FROM auto_email_people WHERE state = 'queued' AND auto_email_id IN (

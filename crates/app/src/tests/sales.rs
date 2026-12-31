@@ -5,6 +5,7 @@ pub mod counted;
 mod members;
 mod receipts;
 mod referrals;
+mod restored;
 mod rules;
 
 use std::collections::BTreeSet;

@@ -229,6 +229,8 @@ pub enum SourceKind {
     /// Rent, supplies and whatever else a person wrote down.
     Expense,
     ImportRun,
+    /// An old backup that came back, and what it can't explain of the money since.
+    Restore,
     /// The entry that is taken back.
     JournalEntry,
 }
@@ -620,6 +622,44 @@ pub struct Mismatch {
     pub part: CheckedPart,
     /// How much more the books say. A debt counts as below zero.
     pub over: Cents,
+}
+
+impl CheckedPart {
+    /// What it is in the books. `None` for the entries themselves.
+    pub fn account(self) -> Option<Account> {
+        match self {
+            Self::Entries => None,
+            Self::Receivable => Some(Account::Receivable),
+            Self::DeferredRevenue => Some(Account::DeferredRevenue),
+            Self::GiftCardLiability => Some(Account::GiftCardLiability),
+            Self::ClientCredit => Some(Account::ClientCredit),
+            Self::InstructorPayable => Some(Account::InstructorPayable),
+        }
+    }
+}
+
+/// How much is missing in the books.
+fn missing(checks: &[Check], part: CheckedPart) -> Result<Cents, AmountError> {
+    let found = checks.iter().find(|check| check.part == part);
+    found.map_or(Ok(Cents::ZERO), |check| check.counted.minus(check.books))
+}
+
+/// What an old copy says after today's refunds and the like were put into it, next to what it said
+/// before. Where the two differ, something came over whose other half the copy does not have, such as
+/// credit that was spent on an order from yesterday. The client has nothing more to get for it, so it
+/// is income. What was wrong in the copy itself stays wrong, so that a person sees it.
+pub fn after_restore(before: &[Check], after: &[Check]) -> Posting {
+    let mut lines = Vec::new();
+    let mut rest = Cents::ZERO;
+    for check in after {
+        if let Some(account) = check.part.account() {
+            let change = missing(after, check.part)?.minus(missing(before, check.part)?)?;
+            rest = rest.minus(change)?;
+            lines.push(debit(account, change));
+        }
+    }
+    lines.push(debit(Account::BreakageIncome, rest));
+    BalancedEntry::new(EntryKind::Adjustment, lines)
 }
 
 /// The checks that failed. A person looks at them. Nothing is ever put right by itself.
