@@ -119,3 +119,5 @@ to change **before** the first studio.
 
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
+- The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
+  Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

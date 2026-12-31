@@ -24,6 +24,7 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `packages/sdk/src/calls.ts` | `@typescript-eslint/consistent-type-assertions` | The same in the kit for websites |
 | `packages/sdk/src/webhook.ts` | `@typescript-eslint/consistent-type-assertions` | A signed message is known to be ours, and its form comes from the same list of types |
 | `tests/worker/src/outbound.rs` | `clippy::disallowed_methods` | Tests `Http::send` itself |
+| `tools/board/main.ts` | `no-restricted-syntax` | The one place where the clock is read |
 | `web/src/api/client.ts` | `@typescript-eslint/consistent-type-assertions` | The one place where an answer of the server gets its type |
 | `web/src/box/main.tsx` | `no-restricted-syntax` | The payment box is a small page of its own, without `browser.ts`. The time comes in here |
 | `web/src/elements/flags-server-v1.ts` | `no-restricted-syntax` | A website's own server has no page whose clock could be used. The time comes in here |

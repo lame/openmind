@@ -141,7 +141,7 @@ const folders = () => readdirSync(tmpdir()).filter((name) => name.startsWith('op
 
 it('says that a browser does not start, and leaves nothing behind', async () => {
   const before = folders();
-  await expect(openChrome('/bin/false')).rejects.toThrow('it ended by itself');
-  await expect(openChrome('/etc/hostname')).rejects.toThrow(/EACCES/);
+  await expect(openChrome('/usr/bin/false')).rejects.toThrow('it ended by itself');
+  await expect(openChrome('/etc/hosts')).rejects.toThrow(/EACCES/);
   expect(folders()).toEqual(before);
 });
