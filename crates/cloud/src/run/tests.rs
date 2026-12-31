@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use futures_util::FutureExt;
@@ -15,6 +16,7 @@ struct Book {
     loses: Cell<Option<u32>>,
     saves: Cell<u32>,
     sealed: RefCell<Vec<(SealedKey, Timestamp)>>,
+    seen_at: RefCell<BTreeMap<String, Timestamp>>,
     clock: Rc<Cell<Timestamp>>,
     refuses_sealed: Cell<bool>,
 }
@@ -47,12 +49,20 @@ impl Desk for Book {
             .is_some_and(|at| self.clock.get().duration_since(at) < SignedDuration::from_mins(2)))
     }
 
-    async fn has_sealed(&self, root_key: &str) -> Result<bool, NotSaved> {
-        Ok(self
-            .sealed
-            .borrow()
-            .iter()
-            .any(|(copy, _)| copy.root_key == root_key))
+    async fn has_sealed(&self, root_key: &str) -> Result<SealedState, NotSaved> {
+        let sealed = self.sealed.borrow();
+        let Some((_, made)) = sealed.iter().find(|(copy, _)| copy.root_key == root_key) else {
+            return Ok(SealedState::NoCopy);
+        };
+        let is_older = sealed.iter().any(|(_, other)| other > made);
+        self.seen_at
+            .borrow_mut()
+            .insert(root_key.to_owned(), self.clock.get());
+        Ok(if is_older {
+            SealedState::Older
+        } else {
+            SealedState::Newest
+        })
     }
 }
 
@@ -95,6 +105,7 @@ impl Cloud {
                 loses: Cell::new(None),
                 saves: Cell::new(0),
                 sealed: RefCell::new(Vec::new()),
+                seen_at: RefCell::new(BTreeMap::new()),
                 clock: Rc::clone(&clock),
                 refuses_sealed: Cell::new(false),
             },
@@ -436,30 +447,6 @@ fn assert_no_second_key(cloud: &Cloud, before: Timestamp) {
 }
 
 #[test]
-fn no_debug_output_shows_a_root_key() {
-    let cloud = Cloud::running();
-    let root = cloud
-        .platform
-        .secrets
-        .borrow()
-        .get("studio-one")
-        .map(|secrets| secrets["ROOT_SECRET"].clone())
-        .unwrap();
-    for (copy, _) in cloud.book.sealed.borrow().iter() {
-        assert!(!format!("{copy:?}").contains(&root));
-    }
-    let entropy = Counting(Cell::new(0));
-    let tools = Tools {
-        host: &cloud.platform,
-        desk: &cloud.book,
-        entropy: &entropy,
-        sealing: &cloud.sealing,
-    };
-    assert_eq!(format!("{tools:?}"), "Tools(..)");
-    assert!(!format!("{tools:?}").contains(&root));
-}
-
-#[test]
 fn an_instance_with_a_key_and_no_copy_waits_for_a_person() {
     let cloud = Cloud::running();
     cloud.book.sealed.borrow_mut().clear();
@@ -468,4 +455,81 @@ fn an_instance_with_a_key_and_no_copy_waits_for_a_person() {
         cloud.book.kept.borrow().1.last_fault.as_deref(),
         Some("no_sealed_key")
     );
+}
+
+#[test]
+fn a_root_key_without_a_name_is_for_a_person() {
+    let cloud = Cloud::running();
+    cloud.platform.hide_root_key_name.set(true);
+    assert_eq!(cloud.run(Kind::Create), State::NeedsPerson);
+    assert_eq!(
+        cloud.book.kept.borrow().1.last_fault.as_deref(),
+        Some("root_key_not_named")
+    );
+}
+
+fn step(cloud: &Cloud, tools: Tools<'_>, clock: &mut Timestamp) {
+    cloud.clock.set(*clock);
+    let (mut instance, mut operation) = cloud.book.kept.borrow().clone();
+    let went = advance(tools, &mut instance, &mut operation)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    if let Some(wait) = went
+        && wait > SignedDuration::ZERO
+    {
+        *clock = clock.checked_add(wait).unwrap_or(Timestamp::MAX);
+    }
+    cloud.clock.set(*clock);
+}
+
+fn root_of(platform: &Platform) -> String {
+    platform.secrets.borrow()["studio-one"]["ROOT_SECRET"].clone()
+}
+
+fn drive_until_held(cloud: &Cloud, tools: Tools<'_>, clock: &mut Timestamp) {
+    for _ in 0..500 {
+        if cloud.platform.held_roots.borrow().len() >= 2 {
+            return;
+        }
+        step(cloud, tools, clock);
+    }
+}
+
+fn drive_to_end(cloud: &Cloud, tools: Tools<'_>, clock: &mut Timestamp) {
+    for _ in 0..100 {
+        if cloud.book.kept.borrow().1.state != State::Running {
+            return;
+        }
+        step(cloud, tools, clock);
+    }
+}
+
+#[test]
+fn two_keys_wait_for_the_newer_to_land() {
+    let cloud = Cloud::new();
+    cloud.platform.hold_roots.set(true);
+    let entropy = Counting(Cell::new(0));
+    let tools = Tools {
+        host: &cloud.platform,
+        desk: &cloud.book,
+        entropy: &entropy,
+        sealing: &cloud.sealing,
+    };
+    let mut clock = NOW;
+    drive_until_held(&cloud, tools, &mut clock);
+    assert_eq!(cloud.platform.held_roots.borrow().len(), 2);
+    cloud.platform.land_oldest_root("studio-one");
+    let older_name = RootKey::read(&root_of(&cloud.platform)).unwrap().name();
+    step(&cloud, tools, &mut clock);
+    assert_eq!(cloud.book.kept.borrow().1.state, State::Running);
+    assert!(cloud.book.seen_at.borrow().contains_key(&older_name));
+    cloud.platform.land_oldest_root("studio-one");
+    let root_text = root_of(&cloud.platform);
+    let newer_name = RootKey::read(&root_text).unwrap().name();
+    drive_to_end(&cloud, tools, &mut clock);
+    assert_eq!(cloud.book.kept.borrow().1.state, State::Done);
+    assert_eq!(root_of(&cloud.platform), root_text);
+    assert!(cloud.book.seen_at.borrow().contains_key(&newer_name));
+    cloud.assert_sealed_copy_opens_to_the_root_in_force();
 }

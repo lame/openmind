@@ -18,22 +18,26 @@ fn parse_company(arg: &OsStr) -> Result<&str, Failed> {
     arg.to_str().ok_or(Failed::Usage)
 }
 
-fn open_command(
-    file: &OsStr,
-    copies: &OsStr,
-    company: &OsStr,
-    wanted: Option<&OsStr>,
-    out: &mut dyn Write,
-) -> Result<(), Failed> {
+fn open_call<'a>(
+    file: &'a OsStr,
+    copies: &'a OsStr,
+    company: &'a OsStr,
+    wanted: Option<&'a OsStr>,
+) -> Result<open::Call<'a>, Failed> {
     let company = parse_company(company)?;
     let wanted = match wanted {
         Some(name) => Some(name.to_str().ok_or(Failed::Usage)?),
         None => None,
     };
-    open::run(Path::new(file), Path::new(copies), company, wanted, out)
+    Ok(open::Call {
+        key_file: Path::new(file),
+        copies_file: Path::new(copies),
+        company,
+        wanted,
+    })
 }
 
-fn dispatch(args: &[OsString], out: &mut dyn Write) -> Result<(), Failed> {
+fn dispatch(args: &[OsString], out: &mut dyn Write, err: &mut dyn Write) -> Result<(), Failed> {
     let Some((cmd, rest)) = args.split_first() else {
         return Err(Failed::Usage);
     };
@@ -43,9 +47,13 @@ fn dispatch(args: &[OsString], out: &mut dyn Write) -> Result<(), Failed> {
         (Some("check"), [file, copies]) => {
             check::run(Path::new(file), Some(Path::new(copies)), out)
         }
-        (Some("open"), [file, copies, company]) => open_command(file, copies, company, None, out),
+        (Some("open"), [file, copies, company]) => {
+            let call = open_call(file, copies, company, None)?;
+            open::run(&call, out, err)
+        }
         (Some("open"), [file, copies, company, wanted]) => {
-            open_command(file, copies, company, Some(wanted), out)
+            let call = open_call(file, copies, company, Some(wanted))?;
+            open::run(&call, out, err)
         }
         _ => Err(Failed::Usage),
     }
@@ -54,8 +62,10 @@ fn dispatch(args: &[OsString], out: &mut dyn Write) -> Result<(), Failed> {
 fn run() -> Result<(), Failed> {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let mut out = io::BufWriter::new(io::stdout().lock());
-    dispatch(&args, &mut out)?;
+    let mut err = io::BufWriter::new(io::stderr().lock());
+    dispatch(&args, &mut out, &mut err)?;
     out.flush()?;
+    err.flush()?;
     Ok(())
 }
 

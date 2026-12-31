@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::audit::note;
 use super::rows::{at, first, maybe_time, text, time};
 use super::{Book, BookFault};
-use crate::run::SealedKey;
+use crate::run::{SealedKey, SealedState};
 
 /// A key that never arrives is replaced after this long.
 const ON_ITS_WAY: SignedDuration = SignedDuration::from_mins(2);
@@ -43,20 +43,37 @@ fn seen_sealed(
     instance_id: &str,
     root_key: &str,
     now: Timestamp,
-) -> Result<bool, DbFault> {
+) -> Result<SealedState, DbFault> {
     let found = tx.rows(
-        "SELECT 1 AS n FROM sealed_keys WHERE instance_id = ? AND root_key = ?",
+        "SELECT made_at, rowid AS seq FROM sealed_keys
+         WHERE instance_id = ? AND root_key = ?",
         &[text(instance_id), text(root_key)],
+        |row| Ok((row.int("made_at")?, row.int("seq")?)),
+    )?;
+    let Some((made_at, seq)) = first(found) else {
+        return Ok(SealedState::NoCopy);
+    };
+    let older = tx.rows(
+        "SELECT 1 AS n FROM sealed_keys
+         WHERE instance_id = ? AND (made_at > ? OR (made_at = ? AND rowid > ?))
+         LIMIT 1",
+        &[
+            text(instance_id),
+            made_at.into(),
+            made_at.into(),
+            seq.into(),
+        ],
         |row| row.int("n"),
     )?;
-    if found.is_empty() {
-        return Ok(false);
-    }
     tx.run(
         "UPDATE sealed_keys SET seen_at = ? WHERE instance_id = ? AND root_key = ?",
         &[at(now), text(instance_id), text(root_key)],
     )?;
-    Ok(true)
+    Ok(if older.is_empty() {
+        SealedState::Newest
+    } else {
+        SealedState::Older
+    })
 }
 
 impl<D: Database> Book<D> {
@@ -121,7 +138,7 @@ impl<D: Database> Book<D> {
         revision: i64,
         root_key: &str,
         now: Timestamp,
-    ) -> Result<bool, BookFault> {
+    ) -> Result<SealedState, BookFault> {
         self.database().transact(|tx| {
             let Some(instance_id) = running_instance(tx, operation_id, revision)? else {
                 return Err(BookFault::NotThere);
@@ -131,14 +148,16 @@ impl<D: Database> Book<D> {
     }
 
     /// Whether the instance has a copy of this root key; if so, marks it as seen.
-    pub(crate) fn has_sealed_key(
+    pub fn has_sealed_key(
         &self,
         instance_id: &str,
         root_key: &str,
         now: Timestamp,
     ) -> Result<bool, BookFault> {
-        self.database()
-            .transact(|tx| Ok(seen_sealed(tx, instance_id, root_key, now)?))
+        self.database().transact(|tx| {
+            let state = seen_sealed(tx, instance_id, root_key, now)?;
+            Ok(!matches!(state, SealedState::NoCopy))
+        })
     }
 
     /// All copies, by company name and then when they were made, and a line in the audit.

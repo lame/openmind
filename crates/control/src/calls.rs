@@ -7,7 +7,7 @@ use openmind_cloud::book::{
 use openmind_cloud::cloudflare::{Cloudflare, Directory, Entry, Uploads};
 use openmind_cloud::operation::{Kind, Release, State};
 use openmind_cloud::package::Package;
-use openmind_cloud::run::{Door, Host};
+use openmind_cloud::run::{Door, Health, Host};
 use openmind_core::secret::Secret;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::database::DurableDatabase;
@@ -165,28 +165,14 @@ impl ControlRoom {
             Some(true) => return reply::refusal("already_set_up").map(Outcome::quiet),
             None => return reply::unavailable().map(Outcome::quiet),
         }
-        let value = code::make(&WorkerEntropy);
-        let secret = Secret::new(value.clone());
-        let is_put = host
-            .put_secret(&row.name, "SETUP_CODE", &secret)
-            .await
-            .is_ok();
-        if !is_put {
-            return reply::unavailable().map(Outcome::quiet);
+        let has_copy = match has_root_key_copy(call, id, &health) {
+            Ok(has_copy) => has_copy,
+            Err(fault) => return book_trouble(fault),
+        };
+        if !has_copy {
+            return reply::refusal("no_sealed_key").map(Outcome::quiet);
         }
-        let action = "instance.set_up_code";
-        if let Err(fault) = call.book.record(call.operator, action, Some(id), now()) {
-            return book_trouble(fault);
-        }
-        let address = format!("https://{}/set-up", instance.hostname);
-        reply::json(
-            200,
-            &CodeGiven {
-                code: value,
-                address,
-            },
-        )
-        .map(Outcome::quiet)
+        give_set_up_code(call, id, &host, &row.name, &instance.hostname).await
     }
 
     async fn write_release(&self, call: &Call<'_>, body: &[u8]) -> Result<Outcome> {
@@ -228,6 +214,46 @@ impl ControlRoom {
         };
         reply::json(200, &row).map(Outcome::quiet)
     }
+}
+
+fn has_root_key_copy(call: &Call<'_>, id: &str, health: &Health) -> Result<bool, BookFault> {
+    let root_key = if health.has_root_key {
+        health.root_key.as_deref()
+    } else {
+        None
+    };
+    let Some(root_key) = root_key else {
+        return Ok(false);
+    };
+    call.book.has_sealed_key(id, root_key, now())
+}
+
+async fn give_set_up_code(
+    call: &Call<'_>,
+    id: &str,
+    host: &Cloudflare<'_>,
+    script: &str,
+    hostname: &str,
+) -> Result<Outcome> {
+    let value = code::make(&WorkerEntropy);
+    let secret = Secret::new(value.clone());
+    let is_put = host.put_secret(script, "SETUP_CODE", &secret).await.is_ok();
+    if !is_put {
+        return reply::unavailable().map(Outcome::quiet);
+    }
+    let action = "instance.set_up_code";
+    if let Err(fault) = call.book.record(call.operator, action, Some(id), now()) {
+        return book_trouble(fault);
+    }
+    let address = format!("https://{hostname}/set-up");
+    reply::json(
+        200,
+        &CodeGiven {
+            code: value,
+            address,
+        },
+    )
+    .map(Outcome::quiet)
 }
 
 fn has_busy_operation(operations: &[OperationRow]) -> bool {

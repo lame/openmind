@@ -129,6 +129,14 @@ pub struct SealedKey {
     pub sealed: String,
 }
 
+/// What the book says of the copy with a root key's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SealedState {
+    NoCopy,
+    Newest,
+    Older,
+}
+
 /// Where operations are kept.
 #[async_trait(?Send)]
 pub trait Desk {
@@ -139,8 +147,8 @@ pub trait Desk {
     async fn keep_sealed(&self, copy: &SealedKey) -> Result<(), NotSaved>;
     /// Whether the newest copy of this instance is younger than two minutes.
     async fn is_key_on_its_way(&self) -> Result<bool, NotSaved>;
-    /// Whether there is a copy of the key with this name; if so, marks it as seen.
-    async fn has_sealed(&self, root_key: &str) -> Result<bool, NotSaved>;
+    /// What the copy with this name is; if there is one, marks it as seen.
+    async fn has_sealed(&self, root_key: &str) -> Result<SealedState, NotSaved>;
 }
 
 #[derive(Clone, Copy)]
@@ -386,17 +394,26 @@ async fn look(host: &dyn Host, instance: &Instance, wanted: Option<&Release>) ->
 
 /// A second root key would close all that the first one sealed. So it is given only to an instance
 /// that says it has none, and that has no data.
+enum KeyCover {
+    InForce,
+    Waiting,
+    Unclear(&'static str),
+}
+
 async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Result<Went, StepFault> {
     let Some(health) = tools.host.probe(instance).await? else {
         return Ok(Went::NotYet);
     };
     let script = &instance.script;
-    let trouble = if health.has_root_key {
-        sealed_trouble(tools, &health).await?
+    let cover = if health.has_root_key {
+        key_cover(tools, &health).await?
     } else {
-        give_root(tools, script, &health).await?
+        match give_root(tools, script, &health).await? {
+            Some(word) => return Ok(Went::Unclear(word)),
+            None => KeyCover::Waiting,
+        }
     };
-    if let Some(word) = trouble {
+    if let KeyCover::Unclear(word) = cover {
         return Ok(Went::Unclear(word));
     }
     if !health.has_set_up_code {
@@ -404,20 +421,26 @@ async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Result<Went, StepFa
         tools.host.put_secret(script, "SETUP_CODE", &code).await?;
     }
     // A secret takes a moment to arrive, so it goes on only when the instance has both.
-    Ok(done(health.has_root_key && health.has_set_up_code))
+    let is_in_force = matches!(cover, KeyCover::InForce);
+    Ok(done(
+        health.has_root_key && health.has_set_up_code && is_in_force,
+    ))
 }
 
-async fn sealed_trouble(
-    tools: Tools<'_>,
-    health: &Health,
-) -> Result<Option<&'static str>, StepFault> {
+async fn key_cover(tools: Tools<'_>, health: &Health) -> Result<KeyCover, StepFault> {
     let Some(name) = health.root_key.as_deref() else {
-        return Ok(Some("no_sealed_key"));
+        return Ok(KeyCover::Unclear("root_key_not_named"));
     };
-    if tools.desk.has_sealed(name).await? {
-        Ok(None)
-    } else {
-        Ok(Some("no_sealed_key"))
+    match tools.desk.has_sealed(name).await? {
+        SealedState::NoCopy => Ok(KeyCover::Unclear("no_sealed_key")),
+        SealedState::Newest => Ok(KeyCover::InForce),
+        SealedState::Older => {
+            if tools.desk.is_key_on_its_way().await? {
+                Ok(KeyCover::Waiting)
+            } else {
+                Ok(KeyCover::InForce)
+            }
+        }
     }
 }
 

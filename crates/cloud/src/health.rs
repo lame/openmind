@@ -23,6 +23,7 @@ pub enum Trouble {
     NoRootKey,
     OtherRelease,
     BackupOld,
+    RootKeyNotNamed,
     NoSealedKey,
 }
 
@@ -33,6 +34,7 @@ words! {
         NoRootKey = "no_root_key",
         OtherRelease = "other_release",
         BackupOld = "backup_old",
+        RootKeyNotNamed = "root_key_not_named",
         NoSealedKey = "no_sealed_key",
     }; read
 }
@@ -74,6 +76,9 @@ pub fn trouble(
     }
     if is_backup_old(health, set_up_seen_at, now) {
         return Some(Trouble::BackupOld);
+    }
+    if health.root_key.is_none() {
+        return Some(Trouble::RootKeyNotNamed);
     }
     if !has_sealed_key {
         return Some(Trouble::NoSealedKey);
@@ -192,9 +197,25 @@ mod tests {
             Trouble::read(Trouble::BackupOld.as_str()),
             Some(Trouble::BackupOld)
         );
+    }
+
+    #[test]
+    fn a_missing_copy_and_a_missing_name_have_their_words() {
+        let wanted = release("2.0.0");
+        let old_set_up = NOW.checked_sub(SignedDuration::from_hours(96)).unwrap();
         assert_eq!(
             trouble(Some(&health()), &wanted, Some(old_set_up), NOW, false),
             Some(Trouble::NoSealedKey)
+        );
+        let mut unnamed = health();
+        unnamed.root_key = None;
+        assert_eq!(
+            trouble(Some(&unnamed), &wanted, Some(old_set_up), NOW, false),
+            Some(Trouble::RootKeyNotNamed)
+        );
+        assert_eq!(
+            Trouble::read(Trouble::RootKeyNotNamed.as_str()),
+            Some(Trouble::RootKeyNotNamed)
         );
         assert_eq!(
             Trouble::read(Trouble::NoSealedKey.as_str()),

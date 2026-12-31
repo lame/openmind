@@ -41,7 +41,9 @@ pub fn run(key_path: &Path, copies_path: Option<&Path>, out: &mut dyn Write) -> 
     let key = keyfile::load(key_path)?;
     let Some(copies_path) = copies_path else {
         keyfile::prove(&key)?;
-        writeln!(out, "{} works", key.sealing_key().name())?;
+        let sealing = key.sealing_key();
+        writeln!(out, "{} works", sealing.name())?;
+        writeln!(out, "OFFLINE_KEY: {}", sealing.line())?;
         return Ok(());
     };
     let copies = copies::load(copies_path)?;

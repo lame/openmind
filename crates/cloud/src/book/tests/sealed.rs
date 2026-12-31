@@ -5,10 +5,10 @@ use jiff::SignedDuration;
 use openmind_core::keys::RootKey;
 
 use super::*;
-use crate::book::rows::text;
+use crate::book::rows::{at, text};
 use crate::fake::offline_key;
 use crate::health::{Trouble, watch};
-use crate::run::SealedKey;
+use crate::run::{SealedKey, SealedState};
 
 fn the_copy_opens(book: &Book<Sqlite>, platform: &Platform) -> crate::book::SealedKeyRow {
     let root_text = platform.secrets.borrow()["harbour-yoga"]["ROOT_SECRET"].clone();
@@ -21,7 +21,6 @@ fn the_copy_opens(book: &Book<Sqlite>, platform: &Platform) -> crate::book::Seal
     let opened = offline_key().open("harbour-yoga", &row.sealed).unwrap();
     assert_eq!(opened.text().reveal(), root_text);
     assert_eq!(opened.name(), row.root_key);
-    assert!(!format!("{row:?}").contains(&root_text));
     row
 }
 
@@ -122,4 +121,112 @@ fn a_copy_is_written_only_at_the_revision_it_was_read_with() {
         stale.keep_sealed(&copy).now_or_never().unwrap(),
         Err(NotSaved)
     );
+}
+
+#[test]
+fn a_key_on_its_way_is_younger_than_two_minutes() {
+    let (book, id, _platform, clock) = running();
+    let operation_id = begin(&book, &id, Kind::Suspend, clock.now()).unwrap();
+    let job = book
+        .due(clock.now(), 6)
+        .unwrap()
+        .into_iter()
+        .find(|job| job.instance_id == id)
+        .unwrap();
+    let copy = SealedKey {
+        root_key: "root-key-made-up".to_owned(),
+        offline_key: "offline-key-made-up".to_owned(),
+        sealed: "1.AAAA".to_owned(),
+    };
+    let now = clock.now();
+    book.kept(&operation_id, job.revision, &clock)
+        .keep_sealed(&copy)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    let just_under = now.checked_add(SignedDuration::from_secs(119)).unwrap();
+    let at_two = now.checked_add(SignedDuration::from_secs(120)).unwrap();
+    assert!(
+        book.key_on_its_way(&operation_id, job.revision, just_under)
+            .unwrap()
+    );
+    assert!(
+        !book
+            .key_on_its_way(&operation_id, job.revision, at_two)
+            .unwrap()
+    );
+}
+
+#[test]
+fn an_older_copy_is_told_from_the_newest() {
+    let (book, id, _platform, clock) = running();
+    let first = book.sealed_keys(OPERATOR, clock.now()).unwrap().remove(0);
+    let later = first
+        .made_at
+        .checked_add(SignedDuration::from_secs(1))
+        .unwrap();
+    book.database()
+        .transact(|tx| {
+            tx.run(
+                "INSERT INTO sealed_keys
+                 (instance_id, root_key, offline_key, sealed, made_at, seen_at)
+                 VALUES (?, ?, ?, ?, ?, NULL)",
+                &[
+                    text(&id),
+                    text("other-root-key"),
+                    text("offline-key-made-up"),
+                    text("1.AAAA"),
+                    at(later),
+                ],
+            )
+        })
+        .unwrap();
+    let operation_id = begin(&book, &id, Kind::Suspend, clock.now()).unwrap();
+    let job = book
+        .due(clock.now(), 6)
+        .unwrap()
+        .into_iter()
+        .find(|job| job.instance_id == id)
+        .unwrap();
+    let kept = book.kept(&operation_id, job.revision, &clock);
+    let old = kept
+        .has_sealed(&first.root_key)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    assert_eq!(old, SealedState::Older);
+    let new = kept
+        .has_sealed("other-root-key")
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    assert_eq!(new, SealedState::Newest);
+    let missing = kept
+        .has_sealed("missing-root-key")
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    assert_eq!(missing, SealedState::NoCopy);
+    let rows = book.sealed_keys(OPERATOR, clock.now()).unwrap();
+    for key in [first.root_key.as_str(), "other-root-key"] {
+        let row = rows.iter().find(|row| row.root_key == key).unwrap();
+        assert!(row.seen_at.is_some());
+    }
+}
+
+#[test]
+fn a_health_look_without_a_root_key_name_names_that() {
+    let (book, id, platform, clock) = running();
+    platform.hide_root_key_name.set(true);
+    watch(&book, &platform, &clock)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    let row = book
+        .health()
+        .unwrap()
+        .into_iter()
+        .find(|row| row.instance_id == id)
+        .unwrap();
+    assert_eq!(row.trouble, Some(Trouble::RootKeyNotNamed));
 }

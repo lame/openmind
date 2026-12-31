@@ -43,9 +43,19 @@ fn args(parts: &[&std::ffi::OsStr]) -> Vec<OsString> {
     parts.iter().map(|part| (*part).to_os_string()).collect()
 }
 
-fn run(parts: &[&std::ffi::OsStr]) -> Result<String, Failed> {
+fn run_both(parts: &[&std::ffi::OsStr]) -> Result<(String, String), Failed> {
     let mut out = Vec::new();
-    dispatch(&args(parts), &mut out).map(|()| String::from_utf8(out).unwrap())
+    let mut err = Vec::new();
+    dispatch(&args(parts), &mut out, &mut err).map(|()| {
+        (
+            String::from_utf8(out).unwrap(),
+            String::from_utf8(err).unwrap(),
+        )
+    })
+}
+
+fn run(parts: &[&std::ffi::OsStr]) -> Result<String, Failed> {
+    run_both(parts).map(|(out, _)| out)
 }
 
 fn offline(seed: u8) -> OfflineKey {
@@ -56,12 +66,15 @@ fn root(letter: &str) -> RootKey {
     RootKey::read(&letter.repeat(43)).unwrap()
 }
 
-fn write_key(path: &Path, key: &OfflineKey, name: &str) {
+fn write_key_text(path: &Path, name: &str, key_text: &str) {
     let text = format!(
-        "Openmind offline key, the private half. Whoever has it can open every company's backups.\n  name : {name}  \n  key :  {}  \n",
-        key.text().reveal()
+        "Openmind offline key, the private half. Whoever has it can open every company's backups.\n  name : {name}  \n  key :  {key_text}  \n"
     );
     std::fs::write(path, text).unwrap();
+}
+
+fn write_key(path: &Path, key: &OfflineKey, name: &str) {
+    write_key_text(path, name, key.text().reveal());
 }
 
 fn sealed(key: &OfflineKey, company: &str, root: &RootKey, chance: u8) -> String {
@@ -111,7 +124,7 @@ fn make_writes_a_private_file_and_prints_only_the_public_half() {
     assert!(content.contains(&format!("\nname: {}\n", sealing.name())));
     assert!(content.contains(&format!("\nkey: {}\n", key.text().reveal())));
     assert!(printed.contains(&format!("name: {}", sealing.name())));
-    assert!(printed.contains(&format!("OFFLINE_KEY: {}", sealing.text())));
+    assert!(printed.contains(&format!("OFFLINE_KEY: {}", sealing.line())));
     assert!(!printed.contains(key.text().reveal()));
     #[cfg(unix)]
     {
@@ -175,7 +188,15 @@ fn check_without_copies_proves_the_key_and_accepts_spaces() {
     let key = offline(7);
     write_key(&file, &key, &key.sealing_key().name());
     let printed = run(&["check".as_ref(), file.as_os_str()]).unwrap();
-    assert_eq!(printed, format!("{} works\n", key.sealing_key().name()));
+    let sealing = key.sealing_key();
+    assert_eq!(
+        printed,
+        format!(
+            "{} works\nOFFLINE_KEY: {}\n",
+            sealing.name(),
+            sealing.line()
+        )
+    );
     assert!(!printed.contains(key.text().reveal()));
 }
 
@@ -191,6 +212,24 @@ fn check_refuses_a_name_that_is_a_slip_in_typing() {
     assert!(text.contains("slip in typing"), "{text}");
     assert!(text.contains("paper"), "{text}");
     assert!(!text.contains(key.text().reveal()));
+}
+
+#[test]
+fn check_refuses_a_slip_in_the_key_line() {
+    let temp = Temp::new("key-slip");
+    let file = temp.file("offline.key");
+    let key = offline(7);
+    let original = key.text();
+    let text = original.reveal();
+    let middle = text.len() / 2 - 1;
+    for at in [0, middle] {
+        let mut chars: Vec<char> = text.chars().collect();
+        chars[at] = if chars[at] == 'A' { 'B' } else { 'A' };
+        let changed: String = chars.into_iter().collect();
+        write_key_text(&file, &key.sealing_key().name(), &changed);
+        let failed = run(&["check".as_ref(), file.as_os_str()]).unwrap_err();
+        assert!(matches!(failed, Failed::NameMismatch), "{at}");
+    }
 }
 
 #[test]
@@ -277,6 +316,7 @@ fn check_with_copies_fails_when_no_copy_in_use_opens() {
     let wrong = wrong_copies(&key, &other);
     write_copies(&copies_file, &wrong);
     let mut out = Vec::new();
+    let mut err = Vec::new();
     let failed = dispatch(
         &args(&[
             "check".as_ref(),
@@ -284,6 +324,7 @@ fn check_with_copies_fails_when_no_copy_in_use_opens() {
             copies_file.as_os_str(),
         ]),
         &mut out,
+        &mut err,
     )
     .unwrap_err();
     assert!(matches!(failed, Failed::NoCopyInUse(_)));
@@ -308,7 +349,7 @@ fn open_prints_the_copy_in_use_or_the_named_one() {
     write_key(&key_file, &key, &key.sealing_key().name());
     let copies = harbour_copies(&key, &old_root, &new_root);
     write_copies(&copies_file, &copies);
-    let printed = run(&[
+    let (printed, err) = run_both(&[
         "open".as_ref(),
         key_file.as_os_str(),
         copies_file.as_os_str(),
@@ -318,7 +359,10 @@ fn open_prints_the_copy_in_use_or_the_named_one() {
     assert_eq!(printed, format!("{}\n", new_root.text().reveal()));
     assert!(!printed.contains(key.text().reveal()));
     assert!(!printed.contains(old_root.text().reveal()));
-    let named = run(&[
+    assert!(err.contains(&old_root.name()));
+    assert!(err.contains("other copies"));
+    assert!(err.contains("backup does not open"));
+    let (named, named_err) = run_both(&[
         "open".as_ref(),
         key_file.as_os_str(),
         copies_file.as_os_str(),
@@ -327,6 +371,7 @@ fn open_prints_the_copy_in_use_or_the_named_one() {
     ])
     .unwrap();
     assert_eq!(named, format!("{}\n", old_root.text().reveal()));
+    assert!(named_err.contains(&new_root.name()));
 }
 
 #[test]

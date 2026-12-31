@@ -11,7 +11,7 @@ use super::rows::{
 };
 use super::{Book, BookFault, Channel, InstanceState, Job, Kept, OperationRow, Refusal};
 use crate::operation::{Kind, Operation, State, Step};
-use crate::run::{Desk, Instance, NotSaved, SealedKey};
+use crate::run::{Desk, Instance, NotSaved, SealedKey, SealedState};
 
 pub(crate) struct Saving<'a> {
     pub operation_id: &'a str,
@@ -355,7 +355,7 @@ impl<D: Database> Desk for Kept<'_, D> {
             .map_err(|_| NotSaved)
     }
 
-    async fn has_sealed(&self, root_key: &str) -> Result<bool, NotSaved> {
+    async fn has_sealed(&self, root_key: &str) -> Result<SealedState, NotSaved> {
         let now = self.clock.now();
         self.book
             .has_sealed_for(self.operation_id, self.revision.get(), root_key, now)

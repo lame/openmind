@@ -72,7 +72,7 @@ pub fn make(path: &Path, out: &mut dyn Write) -> Result<(), Failed> {
     prove(&read).map_err(|_| Failed::ProofNotDeleted)?;
     let sealing = read.sealing_key();
     writeln!(out, "name: {}", sealing.name())?;
-    writeln!(out, "OFFLINE_KEY: {}", sealing.text())?;
+    writeln!(out, "OFFLINE_KEY: {}", sealing.line())?;
     Ok(())
 }
 

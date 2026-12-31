@@ -93,7 +93,7 @@ An instance so has two pairs of keys: one to sign (ML-DSA) and one to be sealed 
 
 The ML-DSA code is the `ml-dsa` crate, whose authors say that nobody independent has audited it yet. Only ML-DSA passkeys depend on it.
 
-The ML-KEM code is the `ml-kem` crate, from the same authors, and nobody independent has audited it either. OpenSSL opened a copy that it sealed, so both follow the standard in the same way.
+The ML-KEM code is the `ml-kem` crate, from the same authors, and nobody independent has audited it either. A test opens a copy that OpenSSL sealed, so both follow the standard in the same way.
 
 `check-cryptography` refuses the usual names of the older kinds of key, and packages for them, anywhere else. It stops a slip; a reviewer still looks. A new exception goes into its list and into this table.
 

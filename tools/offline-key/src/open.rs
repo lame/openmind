@@ -30,32 +30,46 @@ fn pick<'a>(
         .ok_or_else(|| Failed::NeverSeen(company.to_owned(), names.join(", ")))
 }
 
-pub fn run(
-    key_path: &Path,
-    copies_path: &Path,
-    company: &str,
-    wanted: Option<&str>,
-    out: &mut dyn Write,
-) -> Result<(), Failed> {
-    let key = keyfile::load(key_path)?;
-    let copies = copies::load(copies_path)?;
+pub struct Call<'a> {
+    pub key_file: &'a Path,
+    pub copies_file: &'a Path,
+    pub company: &'a str,
+    pub wanted: Option<&'a str>,
+}
+
+pub fn run(call: &Call<'_>, out: &mut dyn Write, err: &mut dyn Write) -> Result<(), Failed> {
+    let key = keyfile::load(call.key_file)?;
+    let copies = copies::load(call.copies_file)?;
     let in_use = copies::in_use(&copies);
     let all: Vec<(usize, &SealedCopy)> = copies
         .iter()
         .enumerate()
-        .filter(|(_, copy)| copy.company == company)
+        .filter(|(_, copy)| copy.company == call.company)
         .collect();
     if all.is_empty() {
-        return Err(Failed::NoSuchCompany(company.to_owned()));
+        return Err(Failed::NoSuchCompany(call.company.to_owned()));
     }
     let names: Vec<String> = all.iter().map(|(_, copy)| copy.root_key.clone()).collect();
-    let chosen = pick(company, &all, &names, &in_use, wanted)?;
+    let chosen = pick(call.company, &all, &names, &in_use, call.wanted)?;
+    let others: Vec<&str> = all
+        .iter()
+        .filter(|(_, copy)| !std::ptr::eq(*copy, chosen))
+        .map(|(_, copy)| copy.root_key.as_str())
+        .collect();
+    if !others.is_empty() {
+        writeln!(
+            err,
+            "other copies for {}: {}; if the backup does not open, ask for one by its root key name",
+            call.company,
+            others.join(", ")
+        )?;
+    }
     let ours = key.sealing_key().name();
     if chosen.offline_key != ours {
         return Err(Failed::NeedsOther(chosen.offline_key.clone()));
     }
     let root = key
-        .open(company, &chosen.sealed)
+        .open(call.company, &chosen.sealed)
         .map_err(|_| Failed::DoesNotOpen)?;
     if root.name() != chosen.root_key {
         return Err(Failed::DoesNotOpen);

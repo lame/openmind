@@ -48,6 +48,11 @@ pub(crate) struct Platform {
     pub(crate) backup_sinces: RefCell<Vec<Timestamp>>,
     /// This many looks say the bucket is still there.
     pub(crate) bucket_looks_left: Cell<u32>,
+    /// The probe does not give the root key's name.
+    pub(crate) hide_root_key_name: Cell<bool>,
+    /// Root secrets are put but arrive only when asked for.
+    pub(crate) hold_roots: Cell<bool>,
+    pub(crate) held_roots: RefCell<Vec<(String, String)>>,
 }
 
 /// How often it was counted before.
@@ -56,6 +61,21 @@ pub(crate) fn counted(count: &Cell<u32>) -> u32 {
 }
 
 impl Platform {
+    /// Brings the oldest held root secret for `script` into force.
+    pub(crate) fn land_oldest_root(&self, script: &str) {
+        let position = self
+            .held_roots
+            .borrow()
+            .iter()
+            .position(|(held_for, _)| held_for == script);
+        if let Some(position) = position {
+            let (_, value) = self.held_roots.borrow_mut().remove(position);
+            let mut secrets = self.secrets.borrow_mut();
+            let for_script = secrets.entry(script.to_owned()).or_default();
+            for_script.insert("ROOT_SECRET".to_owned(), value);
+        }
+    }
+
     fn call<T>(&self, work: impl FnOnce() -> T) -> Hosted<T> {
         let number = counted(&self.calls);
         match self.fails_at.get() {
@@ -96,6 +116,12 @@ impl Host for Platform {
                 counted(&self.roots_given);
             }
             let value = value.reveal().to_owned();
+            if name == "ROOT_SECRET" && self.hold_roots.get() {
+                self.held_roots
+                    .borrow_mut()
+                    .push((script.to_owned(), value));
+                return;
+            }
             let mut secrets = self.secrets.borrow_mut();
             let for_script = secrets.entry(script.to_owned()).or_default();
             for_script.insert(name.to_owned(), value);
@@ -120,16 +146,18 @@ impl Host for Platform {
             let release = scripts.get(script)?;
             let secrets = self.secrets.borrow();
             let for_script = secrets.get(&instance.script);
-            let root_key = for_script
+            let root_name = for_script
                 .and_then(|map| map.get("ROOT_SECRET"))
                 .and_then(|text| RootKey::read(text).ok())
                 .map(|root| root.name());
+            let has_root_key = root_name.is_some();
+            let root_key = root_name.filter(|_| !self.hide_root_key_name.get());
             Some(Health {
                 release: Some(release.clone()),
                 is_database_ready: !self.ill.borrow().contains(release.as_str())
                     && !self.ill_scripts.borrow().contains(instance.script.as_str()),
                 is_set_up: Some(self.is_set_up.get()),
-                has_root_key: root_key.is_some(),
+                has_root_key,
                 root_key,
                 has_set_up_code: for_script.is_some_and(|map| map.contains_key("SETUP_CODE")),
                 newest_good_at: self.newest_good_at.get(),

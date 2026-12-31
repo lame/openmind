@@ -22,7 +22,7 @@ CREATE TABLE health (
   looked_at INTEGER NOT NULL,
   is_well INTEGER NOT NULL CHECK (is_well IN (0,1)),
   release TEXT,
-  trouble TEXT CHECK (trouble IS NULL OR trouble IN ('no_answer','database_refused','no_root_key','other_release','backup_old','no_sealed_key')),
+  trouble TEXT CHECK (trouble IS NULL OR trouble IN ('no_answer','database_refused','no_root_key','other_release','backup_old','root_key_not_named','no_sealed_key')),
   ill_since INTEGER,
   set_up_seen_at INTEGER,
   CHECK ((trouble IS NULL) = (ill_since IS NULL))

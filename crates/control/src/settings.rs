@@ -48,7 +48,7 @@ impl Settings {
             release_keys.push(parse_key_line(&next).map_err(|()| "RELEASE_KEY_NEXT")?);
         }
         let offline = said(env, "OFFLINE_KEY")?;
-        let sealing_key = SealingKey::read(&offline).map_err(|_| "OFFLINE_KEY")?;
+        let sealing_key = SealingKey::read_line(&offline).map_err(|_| "OFFLINE_KEY")?;
         let token = Secret::new(said(env, "CLOUDFLARE_TOKEN")?);
         let lines = said(env, "OPERATORS")?;
         let operators = parse_operators(&lines).map_err(|()| "OPERATORS")?;

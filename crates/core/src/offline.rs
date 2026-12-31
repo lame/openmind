@@ -1,5 +1,9 @@
 //! A sealed copy of a company's root key, that only the offline key can open.
 //!
+//! The offline key's name is the first 16 bytes of the SHA-256 of the 1,568-byte public half, in
+//! base64url without padding. The private half is the 64-byte seed `d` then `z` of FIPS 203, not
+//! the expanded key.
+//!
 //! The form is fixed for good, so another program can open it too:
 //!
 //! ```text
@@ -11,6 +15,9 @@
 //! The shared secret is the ML-KEM shared secret. HKDF-SHA-256 with salt `openmind`, input the
 //! shared secret, and info `root key for ` followed by the offline key's name gives 44 bytes: the
 //! AES key (32), then the nonce (12). The associated data is the company's name as UTF-8.
+//!
+//! The seed, chance, shared secret, derived key bytes and opened bytes that this module holds are
+//! wiped when dropped. Copies that the ML-KEM and AES-GCM crates make are left to those crates.
 
 use std::fmt;
 
@@ -73,17 +80,20 @@ fn derived(
     Ok(out)
 }
 
-type Parts = (AesKey<Aes256Gcm>, Nonce<U12>);
+type Parts<'a> = (&'a AesKey<Aes256Gcm>, &'a Nonce<U12>);
 
-fn parts(derived: &Zeroizing<[u8; DERIVED_BYTES]>) -> Result<Parts, CannotOpen> {
-    let (key_bytes, nonce_bytes) = derived
+fn parts(derived: &Zeroizing<[u8; DERIVED_BYTES]>) -> Result<Parts<'_>, CannotOpen> {
+    let (key_bytes, rest) = derived
         .as_slice()
         .split_first_chunk::<32>()
         .ok_or(CannotOpen)?;
-    let nonce_bytes = <[u8; 12]>::try_from(nonce_bytes).map_err(|_| CannotOpen)?;
+    let (nonce_bytes, rest) = rest.split_first_chunk::<12>().ok_or(CannotOpen)?;
+    if !rest.is_empty() {
+        return Err(CannotOpen);
+    }
     Ok((
-        AesKey::<Aes256Gcm>::from(*key_bytes),
-        Nonce::<U12>::from(nonce_bytes),
+        AesKey::<Aes256Gcm>::cast_from_core(key_bytes),
+        Nonce::<U12>::cast_from_core(nonce_bytes),
     ))
 }
 
@@ -106,7 +116,8 @@ impl OfflineKey {
     }
 
     fn decapsulation(&self) -> DecapsulationKey {
-        DecapsulationKey::from_seed(Seed::from(*self.0))
+        let seed: &Seed = (&*self.0).into();
+        <DecapsulationKey as ml_kem::KeyInit>::new(seed)
     }
 
     /// The public half that seals copies for this key.
@@ -117,7 +128,7 @@ impl OfflineKey {
     /// Opens a copy sealed to this key for `company`.
     pub fn open(&self, company: &str, sealed: &str) -> Result<RootKey, CannotOpen> {
         let body = sealed.strip_prefix(VERSION).ok_or(CannotOpen)?;
-        let whole = URL_SAFE_NO_PAD.decode(body).map_err(|_| CannotOpen)?;
+        let whole = Zeroizing::new(URL_SAFE_NO_PAD.decode(body).map_err(|_| CannotOpen)?);
         if whole.len() != SEALED_BYTES {
             return Err(CannotOpen);
         }
@@ -127,16 +138,16 @@ impl OfflineKey {
         if hidden.len() != HIDDEN_BYTES {
             return Err(CannotOpen);
         }
-        let ciphertext = Ciphertext::try_from(ciphertext.as_slice()).map_err(|_| CannotOpen)?;
+        let ciphertext: &Ciphertext = ciphertext.into();
         let key = self.decapsulation();
-        let shared = key.decapsulate(&ciphertext);
+        let shared = Zeroizing::new(key.decapsulate(ciphertext));
         let name = name_of(key.encapsulation_key().to_bytes().as_slice());
         let derived = derived(shared.as_slice(), &name)?;
         let (aes_key, nonce) = parts(&derived)?;
         let plain = Zeroizing::new(
-            Aes256Gcm::new(&aes_key)
+            Aes256Gcm::new(aes_key)
                 .decrypt(
-                    &nonce,
+                    nonce,
                     Payload {
                         msg: hidden,
                         aad: company.as_bytes(),
@@ -171,20 +182,42 @@ impl SealingKey {
         name_of(self.0.to_bytes().as_slice())
     }
 
+    /// The name and public half on one line, as the control Worker reads it.
+    pub fn line(&self) -> String {
+        format!("{} {}", self.name(), self.text())
+    }
+
+    /// Reads that line: exactly two words, and the name must be this key's own.
+    pub fn read_line(text: &str) -> Result<Self, NotAKey> {
+        let mut words = text.split_whitespace();
+        let name = words.next().ok_or(NotAKey)?;
+        let public = words.next().ok_or(NotAKey)?;
+        if words.next().is_some() {
+            return Err(NotAKey);
+        }
+        let key = Self::read(public)?;
+        if key.name() != name {
+            return Err(NotAKey);
+        }
+        Ok(key)
+    }
+
     /// Seals a root key to this public half, with fresh random bytes.
     pub fn seal(
         &self,
         company: &str,
         root: &RootKey,
-        mut chance: Zeroizing<[u8; 32]>,
+        chance: Zeroizing<[u8; 32]>,
     ) -> Result<String, CannotOpen> {
-        let chance = std::mem::take(&mut *chance);
-        let (ciphertext, shared) = self.0.encapsulate_deterministic(&B32::from(chance));
+        let bits: &B32 = (&*chance).into();
+        let (ciphertext, shared) = self.0.encapsulate_deterministic(bits);
+        drop(chance);
+        let shared = Zeroizing::new(shared);
         let derived = derived(shared.as_slice(), &self.name())?;
         let (aes_key, nonce) = parts(&derived)?;
-        let hidden = Aes256Gcm::new(&aes_key)
+        let hidden = Aes256Gcm::new(aes_key)
             .encrypt(
-                &nonce,
+                nonce,
                 Payload {
                     msg: root.raw(),
                     aad: company.as_bytes(),
@@ -283,6 +316,47 @@ mod tests {
         ] {
             assert!(OfflineKey::read(&bad).is_err());
         }
+    }
+
+    #[test]
+    fn a_copy_sealed_by_openssl_opens() {
+        let key = offline();
+        let sealed = include_str!("offline/openssl.txt").trim();
+        assert_eq!(
+            key.open("harbour-yoga", sealed).unwrap().raw(),
+            root().raw()
+        );
+    }
+
+    #[test]
+    fn a_setting_line_names_the_key_and_refuses_a_change() {
+        let sealing = offline().sealing_key();
+        let line = sealing.line();
+        let read = SealingKey::read_line(&line).unwrap();
+        assert_eq!(read.name(), sealing.name());
+        assert_eq!(read.text(), sealing.text());
+        let too_short = sealing.name();
+        let too_long = format!("{} {}", sealing.name(), sealing.text());
+        let wrong_name = format!(
+            "{} {}",
+            OfflineKey::from_seed(Zeroizing::new([8; SEED_BYTES]))
+                .sealing_key()
+                .name(),
+            sealing.text()
+        );
+        for bad in [
+            too_short,
+            format!("{too_long} extra"),
+            wrong_name,
+            String::new(),
+        ] {
+            assert!(SealingKey::read_line(&bad).is_err(), "{bad}");
+        }
+        let mut bytes = line.into_bytes();
+        let at = bytes.len() - 10;
+        bytes[at] = if bytes[at] == b'A' { b'B' } else { b'A' };
+        let changed = String::from_utf8(bytes).unwrap();
+        assert!(SealingKey::read_line(&changed).is_err());
     }
 
     #[test]
