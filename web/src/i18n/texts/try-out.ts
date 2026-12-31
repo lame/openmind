@@ -6,6 +6,8 @@ export const tryOut = both(
     number: 'Card number',
     hint: 'No real card works here. Type one of these:',
     unknown: 'This is none of the four cards of a try-out. No real card works here.',
+    declined: 'The card was declined. Type another one.',
+    refused: 'The bank said no, so nothing was paid or saved.',
     cards: {
       good: 'is paid',
       empty: 'is declined',
@@ -21,6 +23,8 @@ export const tryOut = both(
     number: 'Número de tarjeta',
     hint: 'Aquí no funciona ninguna tarjeta real. Escribe una de estas:',
     unknown: 'No es una de las cuatro tarjetas de prueba. Aquí no funciona ninguna tarjeta real.',
+    declined: 'La tarjeta fue rechazada. Escribe otra.',
+    refused: 'El banco dijo que no, así que no se pagó ni se guardó nada.',
     cards: {
       good: 'se paga',
       empty: 'se rechaza',

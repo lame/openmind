@@ -20,6 +20,8 @@ pub struct SaveCardForm {
     pub public_key: String,
     /// Opens the form.
     pub client_secret: Token,
+    /// Nothing here is real, also not the cards.
+    pub is_try_out: bool,
 }
 
 /// Asks which cards of the caller Stripe keeps. A page sends it when the form says that it is done.

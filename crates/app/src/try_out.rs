@@ -8,13 +8,16 @@ use std::fmt;
 use jiff::Timestamp;
 use openmind_contract::sites::SiteAllows;
 use openmind_contract::try_out::{TryOutMailInfo, TryOutMails};
-use openmind_core::id::{Id, Site};
+use openmind_core::id::{Id, Payment, Site};
 use openmind_core::site::Origin;
 use openmind_ports::ambient::IdSource;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::sites::SiteRow;
 use openmind_ports::repos::try_out::TryOutMail;
 use openmind_ports::repos::{Ending, Store};
+
+use crate::action::Ask;
+use crate::checkout::follow::look_at;
 
 /// Only a try-out studio has what is in here.
 pub const FOLDER: &str = "/api/try-out/";
@@ -24,6 +27,8 @@ pub const MAIL: &str = "/api/try-out/mail";
 pub const FILL: &str = "/api/try-out/fill";
 /// What someone answers their made-up bank.
 pub const BANK: &str = "/api/try-out/bank";
+/// What someone typed into the card form of one of our own pages.
+pub const CARD: &str = "/api/try-out/card";
 /// The word in `features` of the instance.
 pub const FEATURE: &str = "try_out";
 /// Nobody has an address there.
@@ -149,4 +154,22 @@ pub fn keep_mail(store: &dyn Store, mail: TryOutMail) -> Result<bool, DbFault> {
         Ok(Ending::Keep)
     })?;
     Ok(true)
+}
+
+/// A real provider would send news once the money is there.
+pub fn has_news(
+    store: &dyn Store,
+    payment: &str,
+    at: Timestamp,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let Ok(id) = payment.parse::<Id<Payment>>() else {
+        return Ok(());
+    };
+    store.change(&mut |repos| {
+        if let Some(row) = repos.card_payments().get(&id)? {
+            look_at(&row, at, repos, ask)?;
+        }
+        Ok(Ending::Keep)
+    })
 }

@@ -86,8 +86,13 @@ pub fn follow_from_now(
     follow(row, 0, ask.now, repos, ask)
 }
 
-/// Asks once more now. The regular looks go on as they were.
-pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+/// Asks once more at this time. The regular looks go on as they were.
+pub fn look_at(
+    row: &CardPaymentRow,
+    at: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     let effect = Effect::FollowPayment {
         payment: row.id.clone(),
         asked: None,
@@ -95,7 +100,12 @@ pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
     let press: Id<openmind_core::id::EffectRow> = ask.new_id()?;
     let once = format!("look:{press}");
     let lane = format!("payment-news:{}", row.id);
-    plan(effect, (once, lane), ask.now, (repos, ask))
+    plan(effect, (once, lane), at, (repos, ask))
+}
+
+/// Asks once more now. The regular looks go on as they were.
+pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    look_at(row, ask.now, repos, ask)
 }
 
 /// It was paid, but there is nothing to give for it any more. So the order is over, and the money

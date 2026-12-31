@@ -145,6 +145,7 @@ function FillIn({
         publicKey={publicKey}
         clientSecret={secret}
         goal="pay"
+        isTryOut={form.is_try_out}
         back={`/pay/${order_id}`}
         submit={texts.pay(money(form.by_card))}
         onSent={onSent}

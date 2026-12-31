@@ -288,8 +288,16 @@ impl CompanyStore {
         if path.starts_with(try_out::FOLDER) {
             let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
             let cards = self.made_up_cards.as_deref();
+            let is_post = request.method() == Method::Post;
             let answered = routes::of_try_out(store, cards, &ask, request).await;
             self.tell(store);
+            if is_post
+                && answered
+                    .as_ref()
+                    .is_ok_and(|answer| answer.status_code() < 300)
+            {
+                self.wake_for_next(store, with).await?;
+            }
             return answered;
         }
         if let Some(secret) = path.strip_prefix(PULLED_AT) {

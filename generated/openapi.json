@@ -4250,6 +4250,10 @@
             "description": "A bill of a membership. It is still owed when this payment comes to nothing.",
             "type": "boolean"
           },
+          "is_try_out": {
+            "description": "Nothing here is real, also not the cards.",
+            "type": "boolean"
+          },
           "keeps_card": {
             "description": "The card is kept, and memberships are charged to it from now on. The page must say so before\nit is filled in.",
             "type": "boolean"
@@ -4292,7 +4296,8 @@
           "pays_at",
           "state",
           "declined",
-          "keeps_card"
+          "keeps_card",
+          "is_try_out"
         ],
         "type": "object"
       },
@@ -27570,6 +27575,10 @@
             "description": "Opens the form.",
             "type": "string"
           },
+          "is_try_out": {
+            "description": "Nothing here is real, also not the cards.",
+            "type": "boolean"
+          },
           "public_key": {
             "description": "Names the studio's account to Stripe.",
             "type": "string"
@@ -27577,7 +27586,8 @@
         },
         "required": [
           "public_key",
-          "client_secret"
+          "client_secret",
+          "is_try_out"
         ],
         "type": "object"
       },

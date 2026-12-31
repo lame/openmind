@@ -55,6 +55,7 @@ function FillIn({ studioId, onSent }: { studioId: string; onSent: (isTaken: bool
           publicKey={first.public_key}
           clientSecret={first.client_secret}
           goal="save"
+          isTryOut={first.is_try_out}
           back={`/pay/card/${studioId}`}
           submit={texts.save}
           onSent={onSent}

@@ -606,6 +606,7 @@ impl Query for GetCardForm {
             keeps_card: now.keeps_card,
             place: place_of(&order.id, repos)?,
             order: info(order, repos, ask.now)?,
+            is_try_out: repos.try_out().is_one()?,
         })
     }
 }

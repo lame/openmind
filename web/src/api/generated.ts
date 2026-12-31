@@ -12295,6 +12295,8 @@ export interface components {
             readonly failure?: components["schemas"]["PaymentFailure"] | null;
             /** @description A bill of a membership. It is still owed when this payment comes to nothing. */
             readonly is_bill: boolean;
+            /** @description Nothing here is real, also not the cards. */
+            readonly is_try_out: boolean;
             /**
              * @description The card is kept, and memberships are charged to it from now on. The page must say so before
              *     it is filled in.
@@ -18956,6 +18958,8 @@ export interface components {
         readonly SaveCardForm: {
             /** @description Opens the form. */
             readonly client_secret: string;
+            /** @description Nothing here is real, also not the cards. */
+            readonly is_try_out: boolean;
             /** @description Names the studio's account to Stripe. */
             readonly public_key: string;
         };
