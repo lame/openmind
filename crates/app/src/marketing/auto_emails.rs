@@ -14,6 +14,7 @@ use openmind_core::auto_email::{AskedOn, AutoOffer, Occasion, can_fill, is_true,
 use openmind_core::id::{Id, Merchant, Studio};
 use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::auto_emails::{AnsweredAuto, AutoEmailRow, SentAuto};
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::products::ProductRow;
@@ -23,8 +24,8 @@ use serde::{Deserialize, Serialize};
 
 use super::auto_sending::{Asking, near};
 use super::campaigns::{LONGEST_SUBJECT, LONGEST_TEXT, MOST_LANGUAGES};
-use super::{kept, makes, own_studios, scope, sending};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use super::{about_studio, kept, makes, own_studios, scope, sending};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::passes::right_of;
 
@@ -216,6 +217,8 @@ impl Query for CountAutoEmail {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -225,6 +228,10 @@ impl Query for CountAutoEmail {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_studio(&self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AutoEmailReach, Stop> {
@@ -343,6 +350,8 @@ impl Command for ChangeAutoEmail {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         let letter = AutoLetter {
             subject: "Thank you for coming".to_owned(),
@@ -363,6 +372,10 @@ impl Command for ChangeAutoEmail {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_studio(&self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

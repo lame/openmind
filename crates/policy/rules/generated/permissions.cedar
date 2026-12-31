@@ -88,6 +88,10 @@ when { principal.holds["marketing.edit"].containsAny(resource.places) };
 permit (principal is Person, action in Action::"any.marketing.edit", resource)
 when { !principal.holds["marketing.edit"].isEmpty() };
 
+@id("at.marketing.approve")
+permit (principal is Person, action in Action::"at.marketing.approve", resource)
+when { principal.holds["marketing.approve"].containsAny(resource.places) };
+
 @id("any.marketing.approve")
 permit (principal is Person, action in Action::"any.marketing.approve", resource)
 when { !principal.holds["marketing.approve"].isEmpty() };

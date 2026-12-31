@@ -132,3 +132,8 @@ when {
   principal.holds["pay.edit"].containsAny(resource.places)
   && principal.holds["roles.edit"].contains(Place::"company")
 };
+
+// A discount code is there for whoever does marketing where its seller sells.
+@id("codes.marketing")
+permit (principal is Person, action == Action::"set_plan_of_code", resource)
+when { principal.holds["marketing.edit"].containsAny(resource.places) };

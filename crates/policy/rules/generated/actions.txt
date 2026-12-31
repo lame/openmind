@@ -171,9 +171,9 @@ marketing_calendar: any.marketing.edit pages.ours scope.read_studio
 list_networks: any.marketing.edit pages.ours scope.read_studio
 list_channels: any.marketing.edit pages.ours scope.read_studio
 create_channel: at.marketing.edit pages.ours scope.draft
-change_channel: any.marketing.edit pages.ours scope.draft
-set_posting_times: any.marketing.edit pages.ours scope.draft
-archive_channel: any.marketing.edit pages.ours scope.draft
+change_channel: at.marketing.edit by.about pages.ours scope.draft
+set_posting_times: at.marketing.edit by.about pages.ours scope.draft
+archive_channel: at.marketing.edit by.about pages.ours scope.draft
 list_marketing_plans: any.marketing.edit pages.ours scope.read_studio
 create_marketing_plan: any.marketing.edit pages.ours scope.draft
 change_marketing_plan: any.marketing.edit pages.ours scope.draft
@@ -183,14 +183,14 @@ create_idea: any.marketing.edit pages.ours scope.draft
 change_idea: any.marketing.edit pages.ours scope.draft
 archive_idea: any.marketing.edit pages.ours scope.draft
 list_posts: any.marketing.edit pages.ours scope.read_studio
-create_posts: any.marketing.edit pages.ours scope.draft
-change_post: any.marketing.edit pages.ours scope.draft
-ask_post_approval: any.marketing.edit pages.ours scope.draft
-approve_post: any.marketing.approve pages.ours scope.publish risk.serious
-send_post_back: any.marketing.approve pages.ours scope.draft
-move_post: any.marketing.edit pages.ours scope.publish risk.serious
-cancel_post: any.marketing.edit pages.ours scope.draft
-mark_posted: any.marketing.edit pages.ours scope.draft
+create_posts: at.marketing.edit by.about pages.ours scope.draft
+change_post: at.marketing.edit by.about pages.ours scope.draft
+ask_post_approval: at.marketing.edit by.about pages.ours scope.draft
+approve_post: at.marketing.approve by.about pages.ours scope.publish risk.serious
+send_post_back: at.marketing.approve by.about pages.ours scope.draft
+move_post: at.marketing.edit by.about pages.ours scope.publish risk.serious
+cancel_post: at.marketing.edit by.about pages.ours scope.draft
+mark_posted: at.marketing.edit by.about pages.ours scope.draft
 list_text_accounts: at.connections.edit pages.ours people.only
 connect_texts: at.connections.edit step.strong pages.ours people.only risk.serious
 check_texts: at.connections.edit pages.ours people.only
@@ -211,14 +211,14 @@ set_we_miss_you: open.signed_in pages.ours people.only
 get_person_consents: any.people.view pages.ours scope.read_people
 set_person_consents: any.people.edit pages.ours people.only
 list_auto_emails: any.marketing.edit pages.ours scope.read_studio
-count_auto_email: any.marketing.edit pages.ours scope.read_studio
+count_auto_email: at.marketing.edit by.about pages.ours scope.read_studio
 list_campaigns: any.marketing.edit pages.ours scope.read_studio
-count_audience: any.marketing.edit pages.ours scope.read_studio
-create_campaign: any.marketing.edit pages.ours scope.draft
-change_campaign: any.marketing.edit pages.ours scope.draft
-schedule_campaign: any.marketing.approve pages.ours scope.send_messages risk.serious
-cancel_campaign: any.marketing.edit pages.ours scope.draft
-change_auto_email: any.marketing.edit pages.ours scope.draft
+count_audience: at.marketing.edit by.about pages.ours scope.read_studio
+create_campaign: at.marketing.edit by.about pages.ours scope.draft
+change_campaign: at.marketing.edit by.about pages.ours scope.draft
+schedule_campaign: at.marketing.approve by.about pages.ours scope.send_messages risk.serious
+cancel_campaign: at.marketing.edit by.about pages.ours scope.draft
+change_auto_email: at.marketing.edit by.about pages.ours scope.draft
 turn_auto_email: later
 list_media: any.marketing.edit pages.ours scope.read_studio
 change_media: any.marketing.edit pages.ours scope.draft
@@ -228,18 +228,18 @@ plan_result: any.marketing.edit pages.ours scope.read_money
 note_arrival: open.signed_in people.only
 list_marketing_codes: any.marketing.edit pages.ours scope.read_studio
 code_results: any.marketing.edit pages.ours scope.read_money
-set_plan_of_code: any.marketing.edit pages.ours scope.draft
+set_plan_of_code: by.about hidden pages.ours scope.draft
 referral_results: any.marketing.edit pages.ours scope.read_money
 set_referral_offer: at.offer.edit pages.ours scope.edit_offer risk.serious
 list_short_links: any.marketing.edit pages.ours scope.read_studio
 create_short_link: any.marketing.edit pages.ours scope.draft
 change_short_link: any.marketing.edit pages.ours scope.publish risk.serious
 list_feeds: any.marketing.edit pages.ours scope.read_studio
-list_feed_posts: any.marketing.edit pages.ours scope.read_studio
-create_feed: any.marketing.edit pages.ours scope.draft
-change_feed: any.marketing.edit pages.ours scope.publish risk.serious
-hide_feed_post: any.marketing.edit pages.ours scope.publish risk.serious
-remove_feed: any.marketing.edit pages.ours scope.publish risk.serious
+list_feed_posts: at.marketing.edit by.about pages.ours scope.read_studio
+create_feed: at.marketing.edit by.about pages.ours scope.draft
+change_feed: at.marketing.edit by.about pages.ours scope.publish risk.serious
+hide_feed_post: at.marketing.edit by.about pages.ours scope.publish risk.serious
+remove_feed: at.marketing.edit by.about pages.ours scope.publish risk.serious
 show_feed: open.anyone scope.read_public
 list_experiments: any.marketing.edit pages.ours scope.read_studio
 foresee_experiment: any.marketing.edit pages.ours scope.read_studio

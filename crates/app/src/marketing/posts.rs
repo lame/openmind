@@ -14,12 +14,13 @@ use openmind_core::posting::{
 use openmind_core::sign_in::after;
 use openmind_core::social::{Network, PostDraft, PostKind, PostProblem, check_post};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::marketing::{ChannelRow, PostRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::media::{self, check_media};
-use super::{channel, check_plan, ideas, kept, makes, reminders, zone};
-use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use super::{about_channel, about_post, channel, check_plan, ideas, kept, makes, reminders, zone};
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 
 /// More than any network takes. What each one takes is told as a problem of the post, so a text can
@@ -196,6 +197,8 @@ impl Command for CreatePosts {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             channel_ids: vec![Id::example(1)],
@@ -208,6 +211,17 @@ impl Command for CreatePosts {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about_each(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        let mut all = Vec::new();
+        for id in &self.channel_ids {
+            all.push(about_channel(id, repos)?);
+        }
+        if all.is_empty() {
+            all.push(About::default());
+        }
+        Ok(all)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostsCreated, Stop> {
@@ -259,6 +273,8 @@ impl Command for ChangePost {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
@@ -271,6 +287,10 @@ impl Command for ChangePost {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_post(&self.post_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostInfo, Stop> {
@@ -309,6 +329,8 @@ impl Command for AskApproval {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
@@ -319,6 +341,10 @@ impl Command for AskApproval {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_post(&self.post_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostInfo, Stop> {
@@ -352,6 +378,8 @@ impl Command for ApprovePost {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
@@ -362,6 +390,10 @@ impl Command for ApprovePost {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::MarketingApprove)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_post(&self.post_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostInfo, Stop> {
@@ -396,6 +428,8 @@ impl Command for SendPostBack {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
@@ -406,6 +440,10 @@ impl Command for SendPostBack {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::MarketingApprove)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_post(&self.post_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostInfo, Stop> {
@@ -438,6 +476,8 @@ impl Command for MovePost {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
@@ -448,6 +488,10 @@ impl Command for MovePost {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_post(&self.post_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostInfo, Stop> {
@@ -481,6 +525,8 @@ impl Command for CancelPost {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
@@ -490,6 +536,10 @@ impl Command for CancelPost {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_post(&self.post_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostInfo, Stop> {
@@ -517,6 +567,8 @@ impl Command for MarkPosted {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
@@ -527,6 +579,10 @@ impl Command for MarkPosted {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_post(&self.post_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PostInfo, Stop> {

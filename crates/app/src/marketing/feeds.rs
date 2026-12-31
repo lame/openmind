@@ -13,6 +13,7 @@ use openmind_core::feed::{MOST_SHOWN, has_hashtag, read_hashtag};
 use openmind_core::id::{Id, MediaItem, SocialFeed};
 use openmind_core::social::{PeopleShown, PostKind};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::feeds::FeedRow;
 use openmind_ports::repos::marketing::{ChannelRow, Kept, PostRow};
 use openmind_ports::repos::media::{FileRow, MediaRow};
@@ -21,8 +22,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::media::info;
-use super::{channel, kept, makes, may};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use super::{about_channel, about_feed, channel, kept, makes, may};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::actions::Failed;
 use crate::form::{Form, LONGEST_NAME};
 use crate::run::failed;
@@ -295,6 +296,8 @@ impl Query for ListFeedPosts {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             feed_id: Id::example(1),
@@ -303,6 +306,10 @@ impl Query for ListFeedPosts {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_feed(&self.feed_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FeedChoices, Stop> {
@@ -333,6 +340,8 @@ impl Command for CreateFeed {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             channel_id: Id::example(1),
@@ -345,6 +354,10 @@ impl Command for CreateFeed {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_channel(&self.channel_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FeedCreated, Stop> {
@@ -377,6 +390,8 @@ impl Command for ChangeFeed {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             feed_id: Id::example(1),
@@ -390,6 +405,10 @@ impl Command for ChangeFeed {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_feed(&self.feed_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -420,6 +439,8 @@ impl Command for HideFeedPost {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             feed_id: Id::example(1),
@@ -430,6 +451,10 @@ impl Command for HideFeedPost {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_feed(&self.feed_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -458,6 +483,8 @@ impl Command for RemoveFeed {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             feed_id: Id::example(1),
@@ -466,6 +493,10 @@ impl Command for RemoveFeed {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_feed(&self.feed_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

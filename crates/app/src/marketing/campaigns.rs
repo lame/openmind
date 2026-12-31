@@ -15,13 +15,14 @@ use openmind_core::campaign::{CampaignState, CampaignStep};
 use openmind_core::id::{Campaign, Id, Merchant, Service, Studio, Tag};
 use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
+use openmind_ports::decide::About;
 use openmind_ports::repos::campaigns::{CampaignRow, Moment};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{check_plan, kept, makes, sending};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use super::{about_audience, about_campaign, check_plan, kept, makes, sending};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_NAME};
 use crate::passes::worth::earliest_today;
 
@@ -256,6 +257,8 @@ impl Query for CountAudience {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             campaign_id: Id::example(1),
@@ -264,6 +267,10 @@ impl Query for CountAudience {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_campaign(&self.campaign_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AudienceCounts, Stop> {
@@ -285,6 +292,8 @@ impl Command for CreateCampaign {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -300,6 +309,16 @@ impl Command for CreateCampaign {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let studios = repos.places().studios()?;
+        let is_there = studios.iter().any(|studio| studio.id == self.studio_id);
+        Ok(if is_there {
+            about_audience(&self.studio_id, self.audience.of)
+        } else {
+            About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CampaignCreated, Stop> {
@@ -346,6 +365,8 @@ impl Command for ChangeCampaign {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             campaign_id: Id::example(1),
@@ -359,6 +380,15 @@ impl Command for ChangeCampaign {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about_each(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        let Some(row) = repos.campaigns().get(&self.campaign_id)? else {
+            return Ok(vec![About::default()]);
+        };
+        let now = about_audience(&row.studio, row.audience.of);
+        let next = about_audience(&row.studio, self.audience.of);
+        Ok(vec![now, next])
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -420,6 +450,8 @@ impl Command for ScheduleCampaign {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             campaign_id: Id::example(1),
@@ -430,6 +462,10 @@ impl Command for ScheduleCampaign {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::MarketingApprove)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_campaign(&self.campaign_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -473,6 +509,8 @@ impl Command for CancelCampaign {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             campaign_id: Id::example(1),
@@ -482,6 +520,10 @@ impl Command for CancelCampaign {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_campaign(&self.campaign_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

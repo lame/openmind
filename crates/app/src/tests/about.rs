@@ -21,6 +21,7 @@ use crate::action::{CalledFrom, Facts, Stop};
 
 mod classes;
 mod clients;
+mod marketing;
 mod money;
 mod people;
 mod teaching;
@@ -141,9 +142,10 @@ struct Scene {
     strength: Strength,
 }
 
-const SCENES: [fn() -> Scene; 7] = [
+const SCENES: [fn() -> Scene; 8] = [
     classes::scene,
     clients::scene,
+    marketing::scene,
     money::scene,
     teaching::scene,
     people::scene,
@@ -165,7 +167,7 @@ fn look_after(desk: &Desk) {
 }
 
 /// Permissions that the named roles hold only together with others.
-const SOME: [&[Permission]; 10] = [
+const SOME: [&[Permission]; 12] = [
     &[Permission::ScheduleView],
     &[Permission::ScheduleEdit],
     &[Permission::ScheduleView, Permission::ScheduleEdit],
@@ -174,6 +176,8 @@ const SOME: [&[Permission]; 10] = [
     &[Permission::TasksEdit],
     &[Permission::TeamView],
     &[Permission::TeamEdit],
+    &[Permission::MarketingEdit],
+    &[Permission::MarketingApprove],
     &[Permission::PayEdit],
     &[Permission::PayEdit, Permission::RolesEdit],
 ];
@@ -242,6 +246,8 @@ struct Asked {
     about: Vec<About>,
     from_elsewhere: bool,
     today: Verdict,
+    /// An agent with every scope, of someone who may. Only a person's own yes is missing.
+    lacks_a_person: bool,
 }
 
 /// Worked out once for all tests, because each whole action takes a while.
@@ -264,14 +270,25 @@ fn ask_all(scene: &Scene) -> Vec<Asked> {
     for case in &scene.cases {
         // No role gives anything of a client's own, so none and all of it are enough there.
         let is_own = groups_of(case.facts.name).contains("of.owner");
+        let mut may_the_person = false;
         for actor in callers(if is_own { &few } else { &every }, scene.strength) {
             let ask = Ask {
                 now: office.now,
                 ..office.studio.ask(&actor)
             };
+            let today = of_whole((case.whole)(store, &ask, &case.input));
+            if matches!(actor, Actor::Person { .. }) {
+                // Their agents come right after them.
+                may_the_person = today == Verdict::Yes;
+            }
+            let has_every_scope = matches!(
+                &actor,
+                Actor::Agent { scopes, .. } if *scopes == ApiScope::ALL
+            );
             all.push(Asked {
                 about: (case.about)(store, &ask, &case.input),
-                today: of_whole((case.whole)(store, &ask, &case.input)),
+                today,
+                lacks_a_person: may_the_person && has_every_scope && today == Verdict::PersonOnly,
                 from_elsewhere: ask.is_from_elsewhere(),
                 case: case.clone(),
                 actor,
@@ -305,7 +322,8 @@ impl Asked {
     fn differs(&self, new: Verdict) -> Option<String> {
         let (case, actor, today) = (&self.case, &self.actor, self.today);
         let (name, input) = (case.facts.name, &case.input);
-        let is_good = is_as_good(case, actor, new, today);
+        let is_told = matches!(new, Verdict::PersonOnly | Verdict::PersonAgrees);
+        let is_good = is_as_good(case, actor, new, today) && (is_told || !self.lacks_a_person);
         (!is_good).then(|| format!("{name} {input}: {new:?}, today {today:?}, {actor:?}"))
     }
 }
@@ -369,5 +387,5 @@ fn each_rule_about_a_thing_is_missed_when_it_is_taken_away() {
             scope.spawn(move || some.iter().for_each(missed));
         }
     });
-    assert_eq!(about.len(), 20);
+    assert_eq!(about.len(), 23);
 }
