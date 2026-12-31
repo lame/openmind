@@ -626,6 +626,12 @@ impl FakeStripe {
         self.signs("refund.failed", &json!({ "payment_intent": payment }))
     }
 
+    /// The same for a payment that a bank took back.
+    pub fn tells_of_dispute(&self, payment: &str) -> (String, String) {
+        let about = json!({ "payment_intent": payment });
+        self.signs("charge.dispute.funds_withdrawn", &about)
+    }
+
     fn signs(&self, kind: &str, object: &Value) -> (String, String) {
         let news = json!({ "type": kind, "data": { "object": object } });
         let (sent, body) = (self.clock.now().as_second().to_string(), news.to_string());

@@ -1,4 +1,5 @@
 /api/instance
+/api/v1/browsers/note
 /api/v1/me/update
 /api/v1/sites/session/start
 /api/v1/sites/session/finish

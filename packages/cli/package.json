@@ -6,7 +6,7 @@
   "license": "Elastic-2.0",
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": "^22.20 || >=24.5"
   },
   "bin": {
     "openmind": "dist/openmind.js"

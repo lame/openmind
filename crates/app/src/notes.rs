@@ -1,5 +1,5 @@
 //! What staff write down about a client. It counts for the whole company, as the list of clients
-//! does, and each reads only what is for them.
+//! does, unless the client never came to the owner of a studio. Each reads only what is for them.
 
 use jiff::SignedDuration;
 use openmind_contract::me::Done;
@@ -14,7 +14,7 @@ use openmind_ports::decide::{About, Writing};
 use openmind_ports::repos::notes::{Author, NoteRow};
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
-use crate::about;
+use crate::about::{self, care_of};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::booking::sees_who_comes;
 use crate::form::Form;
@@ -36,9 +36,9 @@ fn is_program(actor: &Actor) -> bool {
 }
 
 /// How the person who asks stands to a client whom they teach, or not.
-pub fn standing(teaches_them: bool, studio: &Id<Studio>, ask: &Ask<'_>) -> Reader {
+pub fn standing(teaches_them: bool, place: &Scope, ask: &Ask<'_>) -> Reader {
     let may = |permission| {
-        let need = Need::Can(permission, Scope::Studio(studio.clone()));
+        let need = Need::Can(permission, place.clone());
         require(ask.actor, &need).is_ok()
     };
     let work = match (
@@ -67,7 +67,7 @@ pub fn reader(
 ) -> Result<Reader, Stop> {
     let since = ask.now.checked_sub(DAY).unwrap_or(ask.now);
     let teaches_them = repos.forms().teaches(ask.person()?, client, since)?;
-    let reader = standing(teaches_them, studio, ask);
+    let reader = standing(teaches_them, &care_of(client, studio, repos)?, ask);
     let is_theirs = reader.has_to_do_with_them();
     Ok(is_theirs.then_some(reader).ok_or(ProblemCode::NotFound)?)
 }

@@ -359,8 +359,12 @@ fn note_guest(
         repos.live().keep_guest(guest)?;
         guests_changed(&event.id, repos, ask)?;
     }
-    // They read the email, so the mailbox is theirs, and so is the yes.
-    if guest.news.is_some() && guest.person.is_none() {
+    // They read the email, so the mailbox is theirs, and so is the yes. One whom the studio has to let
+    // in first comes in all the same, without a record.
+    if guest.news.is_some()
+        && guest.person.is_none()
+        && !repos.people().waits_for_studio(&guest.email)?
+    {
         gifts::adopt(guest, repos, ask)?;
     }
     Ok(())

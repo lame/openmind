@@ -17,8 +17,6 @@ pub enum Obstacle {
     SameMembership,
     /// A payment or a refund of one of them is not settled, or a card is being saved.
     PaymentUnderWay,
-    /// Each has a saved card at the same merchant.
-    BothHaveCards,
     /// Each is in the same session.
     SameSession,
     SameCourse,

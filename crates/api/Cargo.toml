@@ -29,7 +29,10 @@ worker.workspace = true
 [lints]
 workspace = true
 
+# Built small. `--enable-gc` lets it join functions that are nearly the same, by a
+# call through a reference; Rust makes many of those. `--low-memory-unused`: below 1,024 is only the
+# far end of the stack; the data comes after it, from 1 MiB.
 # Leaves out the names of functions, a tenth of what is sent. A stack trace then shows numbers, but a
 # panic still says its file and line. `strip` in the profile would take more than later tools can miss.
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = ["-O"]
+wasm-opt = ["-Oz", "--low-memory-unused", "--enable-gc"]

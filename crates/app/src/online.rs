@@ -16,13 +16,14 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::id::{Id, LiveEvent, Person, Studio};
 use openmind_core::keys::RootKey;
-use openmind_core::online::{LinkOf, LiveLink};
+use openmind_core::online::{LinkOf, LiveLink, LiveRole};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::online::LiveEventRow;
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Stop};
+use crate::older_browsers::check_works_here;
 use crate::sign_in::may_sign_in;
 
 /// Whoever makes the schedule of a studio plans its webinars too.
@@ -93,7 +94,7 @@ fn opened(
     link: &str,
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<Option<(LiveLink, LiveEventRow)>, DbFault> {
+) -> Result<Option<(LiveLink, LiveEventRow)>, Stop> {
     let Some(mut link) = LiveLink::read(&ask.secrets.root, link) else {
         return Ok(None);
     };
@@ -108,6 +109,8 @@ fn opened(
         LinkOf::Host(person) | LinkOf::Helper(person) => runs_it(person, &event, repos)?,
         LinkOf::Guest(_) | LinkOf::Invited => true,
     };
+    // Whoever runs it works here, also when they come by their link and are not signed in.
+    check_works_here(may && link.role() != LiveRole::Guest, ask)?;
     Ok(may.then_some((link, event)))
 }
 

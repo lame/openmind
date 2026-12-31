@@ -8,7 +8,7 @@ use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::{Ending, Store};
 
 use super::follow::look_once;
-use super::give_back;
+use super::{balance, give_back};
 use crate::action::Ask;
 use crate::card_accounts::open;
 
@@ -46,16 +46,25 @@ pub fn hear_news(
     let Some(account) = open(&row, &ask.secrets.root, accounts)? else {
         return Ok(News::NobodyHere);
     };
-    let payment = match account.read_notice(signature, body, ask.now) {
+    let notice = account.read_notice(signature, body, ask.now);
+    let is_dispute = matches!(notice, Ok(PaymentNotice::Dispute(_)));
+    let payment = match notice {
         Err(_) => return Ok(News::NotGenuine),
         Ok(PaymentNotice::Other) => return Ok(News::Taken),
-        Ok(PaymentNotice::Payment(payment) | PaymentNotice::Reversal(payment)) => payment,
+        Ok(
+            PaymentNotice::Payment(payment)
+            | PaymentNotice::Reversal(payment)
+            | PaymentNotice::Dispute(payment),
+        ) => payment,
     };
     store.change(&mut |repos| {
         let payment = repos.card_payments().by_provider(&row.merchant, &payment)?;
         if let Some(payment) = payment {
             look_once(&payment, repos, ask)?;
             give_back::look_at_all(&payment, repos, ask)?;
+            if is_dispute {
+                balance::read_soon(&id, repos, ask)?;
+            }
         }
         Ok(Ending::Keep)
     })?;

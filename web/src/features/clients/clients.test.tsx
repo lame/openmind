@@ -36,12 +36,14 @@ const dee: Schemas['PersonRecord'] = {
       address: { type: 'email', email: 'dee@example.com' },
       main: true,
       signs_in: true,
+      kept_closed: false,
     },
     {
       contact_point_id: 'con_2',
       address: { type: 'email', email: 'moss@example.com' },
       main: false,
       signs_in: false,
+      kept_closed: false,
     },
   ],
   guardians: [],
@@ -252,4 +254,36 @@ it('writes down what a client said about news by email, but not over their own n
     { person_id, marketing_email: true },
     { person_id, marketing_email: false },
   ]);
+});
+
+it('says which email does not open the account, and lets a manager let them in with it', async () => {
+  const [first, second] = dee.contacts;
+  const late = { ...second, kept_closed: true };
+  const manager = { ...desk, permissions: [...desk.permissions, { permission: 'passes.adjust' }] };
+  const record = (contacts: unknown[]) => ({ '/api/v1/people/one': { ...dee, contacts } });
+  const letIn = 'Let them sign in with it';
+
+  // With one that works, they confirm the other themselves.
+  open('/clients/per_5', { ...answers, ...record([first, late]), '/api/v1/me': manager });
+  expect(await screen.findAllByText(/until they confirm it/)).toHaveLength(1);
+  expect(screen.getByText(/remove it first/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: letIn })).toBeNull();
+  cleanup();
+
+  open('/clients/per_5', { ...answers, ...record([late]) });
+  expect(await screen.findByText(/until they confirm it/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: letIn })).toBeNull();
+  cleanup();
+
+  const sent = open('/clients/per_5', {
+    ...answers,
+    ...record([late]),
+    '/api/v1/me': manager,
+    '/api/v1/people/contacts/let-in': {},
+  });
+  await press(letIn);
+  expect(await screen.findByText(/Make sure first that it is them/)).toBeTruthy();
+  await press('Let them in');
+  await isClosed();
+  expect(inputs(sent)).toEqual([{ person_id: 'per_5', contact_point_id: 'con_2' }]);
 });

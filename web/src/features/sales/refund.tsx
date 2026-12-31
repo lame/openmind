@@ -7,6 +7,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
+import { can, useMe } from '../../parts/me.ts';
 import { Select } from '../../ui/field.tsx';
 import { useLineName } from '../../parts/order-lines.tsx';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
@@ -28,7 +29,8 @@ interface Part {
 
 const CAN_END: readonly Gives[] = ['pass', 'membership', 'course'];
 
-const leftOf = ({ amount, refunded }: Payment): number => amount - refunded;
+const leftOf = ({ amount, refunded, taken_back }: Payment): number =>
+  amount - refunded - taken_back;
 
 const isPayable = ({ gift_card }: Order['lines'][number]): boolean =>
   gift_card == null || gift_card.state === 'active' || gift_card.state === 'void';
@@ -102,6 +104,15 @@ function PaidBack({ order }: { order: Order }) {
 
 const WAYS_BACK = ['original', 'cash', 'credit'] as const;
 type Way = (typeof WAYS_BACK)[number];
+const wasCredit = ({ with: way }: Payment): boolean => way === 'credit' || way === 'gift_card';
+const wasNoted = ({ with: way }: Payment): boolean => way === 'check' || way === 'external';
+/** Credit never becomes money again, and what was only noted takes an owner or an admin. */
+const waysOf = (payment: Payment, order: Order, isAdmin: boolean): Way[] =>
+  WAYS_BACK.filter((way) =>
+    way === 'cash'
+      ? !wasCredit(payment) && (isAdmin || !wasNoted(payment))
+      : way !== 'credit' || order.buyer_id != null,
+  );
 const wayOf = (text: string): Way => WAYS_BACK.find((way) => way === text) ?? 'original';
 
 /** What staff have to do. Whoever hands over money that became credit as well has paid twice. */
@@ -132,6 +143,7 @@ function PayBack({
   first: Payment;
 }) {
   const messages = useMessages();
+  const me = useMe();
   const texts = messages.salesPage;
   const language = useLanguage();
   const { order_id, currency } = order;
@@ -176,6 +188,7 @@ function PayBack({
             ])}
             onPick={(id) => {
               setPicked(payments.find(({ payment_id }) => payment_id === id) ?? first);
+              setWay('original');
             }}
           />
           <TextField
@@ -194,9 +207,10 @@ function PayBack({
             onPick={(one) => {
               setWay(wayOf(one));
             }}
-            choices={WAYS_BACK.filter((way) => way !== 'credit' || order.buyer_id != null).map(
-              (way) => [way, texts.ways[way]],
-            )}
+            choices={waysOf(picked, order, can(me, 'roles.edit')).map((one) => [
+              one,
+              texts.ways[one],
+            ])}
           />
           {part.canEnd && (
             <ChoicesField

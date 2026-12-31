@@ -93,6 +93,9 @@ pub struct Contact {
     pub main: bool,
     /// They sign in with it.
     pub signs_in: bool,
+    /// It was written down later, and does not open an account that keeps a card or answers to forms.
+    /// They sign in as before and prove it, or a manager lets them in with it.
+    pub kept_closed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -178,6 +181,14 @@ pub struct ContactAdded {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RemoveContact {
+    pub person_id: Id<Person>,
+    pub contact_point_id: Id<ContactPoint>,
+}
+
+/// Lets someone sign in with an email that was written down later. It forgets their saved cards.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LetClientIn {
     pub person_id: Id<Person>,
     pub contact_point_id: Id<ContactPoint>,
 }

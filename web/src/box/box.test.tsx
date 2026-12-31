@@ -45,6 +45,7 @@ const shown: Schemas['BoxShown'] = {
     studio_id: 'stu_1',
     time_zone: 'America/New_York',
     tip_refunded: 0,
+    still_booked: 0,
     refunds: [],
   },
   studio: 'Harbour Yoga',

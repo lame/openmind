@@ -28,6 +28,8 @@ entity Thing = {
   guardians: Set<Person>,
   // Who pays for it.
   payers: Set<Person>,
+  // Who would get money or credit by it, and who may book for them.
+  gains: Set<Person>,
   // Who teaches it.
   leads: Set<Person>,
   // What someone wrote down about a client, and for whom: all_staff, instructors or managers.

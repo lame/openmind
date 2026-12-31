@@ -479,6 +479,12 @@
       "means": "The studio has moved to another address, in `address`.",
       "next": "go_to_instance",
       "status": 410
+    },
+    {
+      "code": "old_connection",
+      "means": "This browser made a connection that a quantum computer could open later, so it has to be\nupdated. The studio's own pages say how.",
+      "next": "give_up",
+      "status": 403
     }
   ],
   "next": [

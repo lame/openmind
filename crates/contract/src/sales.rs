@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::Tender;
+use openmind_core::desk::DeskPolicy;
 use openmind_core::id::{
     Id, Order, OrderLine, Pass, Payment, Person, Product, Refund, Site, Studio,
 };
@@ -142,6 +143,39 @@ pub struct Refunded {
     pub order: OrderInfo,
 }
 
+/// Lets what a payment paid for count again, although the bank of the client took it back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SettleDispute {
+    pub order_id: Id<Order>,
+    pub payment_id: Id<Payment>,
+    /// How it was settled, for staff.
+    #[schemars(length(min = 1, max = 300))]
+    pub reason: String,
+}
+
+/// What the desk of a studio may do without a manager.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetDeskRules {
+    pub studio_id: Id<Studio>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DeskRules {
+    pub rules: DeskPolicy,
+    /// To send with the next change. That of the studio.
+    pub version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetDeskRules {
+    pub studio_id: Id<Studio>,
+    pub rules: DeskPolicy,
+    pub version: u32,
+}
+
 /// The sales of a studio, the newest first.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -239,6 +273,9 @@ pub struct OrderInfo {
     pub brought_by: Option<BroughtBy>,
     pub lines: Vec<OrderLineInfo>,
     pub payments: Vec<PaymentInfo>,
+    /// How many visits to come use what a payment paid for that a bank took back. They stay until
+    /// someone cancels them.
+    pub still_booked: u32,
     pub refunds: Vec<RefundInfo>,
     /// Set when it began on a website of the studio.
     pub site: Option<OrderSite>,
@@ -290,6 +327,11 @@ pub struct PaymentInfo {
     pub amount: Cents,
     /// Also what is still on its way back.
     pub refunded: Cents,
+    /// What the bank of the client took back. It cannot be paid back once more.
+    pub taken_back: Cents,
+    /// What it paid for and is not used stands still, until the bank gives the money back or staff
+    /// settle it.
+    pub stopped: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

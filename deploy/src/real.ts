@@ -19,6 +19,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { isFields, isList, parseJson } from './json.ts';
+import { keyExchangeOf, knowsHybrid } from './key-exchange.ts';
 import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
 import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts';
@@ -457,6 +458,8 @@ export const realWorld: World = {
   wrangler: runWrangler,
   ask: askRequest,
   download: downloadFile,
+  knows_hybrid: () => knowsHybrid(),
+  key_exchange: async (address) => await keyExchangeOf(address),
   read: readBytes,
   write: writeBytes,
   read_folder: readFolder,

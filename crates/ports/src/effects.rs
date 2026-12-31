@@ -327,6 +327,20 @@ pub enum Notice {
     EmailRemoved,
     /// Staff chose another one for all that is sent.
     MainEmailChanged,
+    /// Staff made one record of two.
+    RecordsJoined,
+    /// Staff let them sign in with a new address, and their cards were forgotten.
+    LetIn,
+    /// They got their first role or became an owner, and only the address that was named with it opens the account.
+    WorksHere,
+    /// Staff let someone book or pay for them.
+    GuardianSet,
+    /// Staff let one more person look after someone whom they look after.
+    GuardianAdded,
+    /// Staff let them book or pay for someone.
+    LooksAfter,
+    /// Staff ended it, or their role ended, and this with it.
+    LooksAfterNoMore,
     /// Staff took all of them away, for someone who had lost them.
     SecondFactorReset,
     /// By the person, and proven.

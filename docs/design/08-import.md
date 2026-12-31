@@ -122,7 +122,7 @@ First-visit, last-visit and visit counts look at both, so "new client" offers ar
 
 ## Matching
 
-- The number of the old system is the first test: a record seen before is updated, never doubled. A file without numbers gets a name made of what does not change about the row, so the same row read again is found again. Two equal rows are one, but for passes and past sales, where someone can have two of the same. More than 200 of them are a mistake for a person to look at. A gift card is called by a hash of its code, because the code is money.
+- The number of the old system is the first test: a record seen before is updated, never doubled. A file without numbers gets a name made of what does not change about the row, so the same row read again is found again. Two equal rows are one, but for passes and past sales, where someone can have two of the same. More than 200 of them are a mistake for a person to look at. A gift card is called by a mark of its code, made with our own key, because the code is money.
 - A new person is linked to an existing one only on a verified same email **and** a matching name. Same email with another name is usually a family, so it becomes a second person who shares the address. The one with the most recent visit gets the sign-in: each is added a moment after the one before, in that order. Staff can change it. A past visit that names only the shared address goes to nobody.
 - Someone who may be the same but has another email is never joined automatically.
 - Old staff names map to people, old pricing options to products, and old class types to services in `import_names`. We suggest matches by name. A person decides each one.

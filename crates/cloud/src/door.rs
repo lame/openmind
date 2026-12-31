@@ -24,6 +24,8 @@ const MEDIA_FILE: &str = "/api/v1/marketing/media/file";
 const MOVES: &str = "/api/v1/moves";
 const MOVE_TICKET: &str = "/api/v1/moves/ticket";
 const MOVE_END: &str = "/api/v1/moves/end";
+/// How many browsers are too old is counted as ever.
+const BROWSERS: &str = "/api/v1/browsers/note";
 /// What was begun before, or is owed, can still be paid. Nothing new is sold.
 const BOX: &str = "/api/v1/checkout/box/";
 pub(crate) const STOP_AT_ONCE: &str = "/u/";
@@ -118,6 +120,7 @@ fn is_always_read_only(path: &str) -> bool {
         || path == ME
         || path.starts_with("/api/v1/me/")
         || path == EVALUATE
+        || path == BROWSERS
         || COUNTS.contains(&path)
 }
 
@@ -182,6 +185,7 @@ mod tests {
     use openmind_contract::courses::LeaveCourse;
     use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
     use openmind_contract::me::{SignOut, UpdateMe};
+    use openmind_contract::older_browsers::NoteBrowser;
     use openmind_contract::online::{
         ClaimLiveGift, EnterLive, LeaveWebinar, ReportLiveTrouble, SayHostIsHere, SignUpForWebinar,
     };
@@ -276,6 +280,7 @@ mod tests {
             (Door::ReadOnly, "POST", COUNTS[0], true),
             (Door::ReadOnly, "POST", COUNTS[1], true),
             (Door::ReadOnly, "POST", COUNTS[2], true),
+            (Door::ReadOnly, "POST", command::<NoteBrowser>(), true),
             (Door::ReadOnly, "POST", "/u/token", true),
             (Door::ReadOnly, "POST", command::<PayMyBill>(), true),
             (Door::ReadOnly, "POST", command::<PayInBox>(), true),

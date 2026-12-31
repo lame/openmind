@@ -69,6 +69,8 @@ fn payment(row: PaymentRow) -> PaymentInfo {
         with: row.tender,
         amount: row.amount,
         refunded: row.refunded,
+        taken_back: row.taken_back,
+        stopped: row.stopped,
     }
 }
 
@@ -109,6 +111,11 @@ pub fn info(order: OrderRow, repos: &dyn Repos, now: Timestamp) -> Result<OrderI
     let lines = repos.orders().lines(&order.id)?.into_iter();
     let lines = lines.map(|one| line(one, repos, now));
     let payments = repos.orders().payments(&order.id)?;
+    let still_booked = if payments.iter().any(|one| one.stopped) {
+        repos.orders().still_booked(&order.id, now)?
+    } else {
+        0
+    };
     let refunds = repos.orders().refunds(&order.id)?;
     let name = match &order.buyer {
         Some(buyer) => name_of(buyer, repos)?,
@@ -146,6 +153,7 @@ pub fn info(order: OrderRow, repos: &dyn Repos, now: Timestamp) -> Result<OrderI
         brought_by: None,
         lines: lines.collect::<Result<_, _>>()?,
         payments: payments.into_iter().map(payment).collect(),
+        still_booked,
         refunds: refunds.into_iter().map(refund).collect(),
     })
 }

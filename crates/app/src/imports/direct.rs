@@ -1029,7 +1029,7 @@ fn keep(rows: &[ToldRow], from: &FromOld<'_>, round: &Round<'_>) -> Result<(), D
             add_said_before(&mut said, (row.part, &columns), round)?;
         }
         let notice = notice_booked_at(&mut said, row.part, round)?;
-        let new = read_row(row.part, said);
+        let new = read_row(row.part, said, &round.ask.secrets.root);
         let outside_id = new.outside_id.clone();
         let kept = round.repos.imports().keep(&import.id, &new, import.round)?;
         keep_notice_time(

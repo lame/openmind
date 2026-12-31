@@ -36,6 +36,7 @@ const pass: Schemas['PassInfo'] = {
   until: '2027-03-01',
   of_membership: false,
   followed: false,
+  stopped: false,
 };
 const membership: Schemas['MembershipInfo'] = {
   membership_id: 'mem_1',
@@ -83,6 +84,29 @@ it('shows what a client has to someone who may not change it', async () => {
   expect(link.getAttribute('href')).toBe('/sell?person=per_5');
   // Whoever is at the desk may take a gift card.
   expect(buttons()).toEqual(['Use a gift card']);
+});
+
+it('says which pass and credit stand still because a bank took the money back', async () => {
+  const credit = {
+    merchant_id: 'mer_1',
+    merchant_name: 'Harbour',
+    studio_ids: ['stu_1'],
+    currency: 'USD',
+    time_zone: 'America/New_York',
+    left: 1_000,
+    stopped: 4_000,
+    followed: false,
+    moves: [],
+  };
+  open(AT, {
+    ...answers,
+    [PASSES]: { items: [{ ...pass, state: 'paused', stopped: true }] },
+    '/api/v1/people/credit': { items: [credit] },
+  });
+  expect(await screen.findByText(/On hold, because a bank took the money/)).toBeTruthy();
+  expect(await screen.findByText(/\$40.00 stands still/)).toBeTruthy();
+  // It goes on once that is settled, and not by itself.
+  expect(buttons()).not.toContain('Let it go on');
 });
 
 it('changes the visits and the last day of a pass, and takes it away', async () => {

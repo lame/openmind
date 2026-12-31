@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import type { Moving } from './door.ts';
 import type { MoveNewState } from './move-door.ts';
 import { isFields, isList, parseJson, type Fields, type Json } from './json.ts';
+import type { KeyExchange } from './key-exchange.ts';
 import { httpBase, readHosted, type Hosted } from './settings.ts';
 import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
@@ -162,6 +163,8 @@ interface FakeState {
   readonly login_succeeds: boolean;
   readonly r2_on: boolean;
   reach: Reach;
+  knows_hybrid: boolean;
+  key_exchange: KeyExchange;
   readonly buckets: Set<string>;
   readonly objects: Map<string, string>;
   readonly object_times: Map<string, number>;
@@ -210,6 +213,10 @@ export interface FakeCloudflare extends World {
   setBackup(name: string, setup: BackupSetup): void;
   /** Says who reaches the bucket. */
   setReach(reach: Reach): void;
+  /** Makes this computer one with an older Node. */
+  forgetHybrid(): void;
+  /** Says how the instance agrees on the key of a connection. */
+  setKeyExchange(seen: KeyExchange): void;
   silenceRelease(version: string): void;
   rootKeyName(root: string): string;
   setOldMove(setup: OldMoveSetup): void;
@@ -1113,6 +1120,8 @@ function worldMethods(state: FakeState): World {
     wrangler: async (args, more) => await fakeWrangler(state, args, more),
     ask: async (address, request) => await fakeAsk(state, address, request),
     download: async (address) => await fakeDownload(state, address),
+    knows_hybrid: () => state.knows_hybrid,
+    key_exchange: async () => await Promise.resolve(state.key_exchange),
     read: (path) => fakeRead(state, path),
     write: (path, bytes) => {
       fakeWrite(state, path, bytes);
@@ -1329,6 +1338,12 @@ function helperMethods(
     setReach: (reach) => {
       state.reach = reach;
     },
+    forgetHybrid: () => {
+      state.knows_hybrid = false;
+    },
+    setKeyExchange: (seen) => {
+      state.key_exchange = seen;
+    },
     setBackup: (name, setup) => {
       setBackup(state, name, setup);
     },
@@ -1459,6 +1474,8 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     login_succeeds: flags.login_succeeds,
     r2_on: flags.r2_on,
     reach: 'nobody',
+    knows_hybrid: true,
+    key_exchange: 'post-quantum',
     buckets: new Set(flags.buckets),
     objects: new Map(),
     object_times: new Map(),

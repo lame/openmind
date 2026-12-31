@@ -3,6 +3,7 @@
 use jiff::Timestamp;
 use openmind_contract::places::Address;
 use openmind_core::booking::policy::BookingPolicy;
+use openmind_core::desk::DeskPolicy;
 use openmind_core::id::{Id, Location, Merchant, Room, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::slug::Slug;
@@ -31,6 +32,7 @@ pub struct StudioRules {
     pub merchant: Id<Merchant>,
     pub booking: BookingPolicy,
     pub substitutes: SubstitutePolicy,
+    pub desk: DeskPolicy,
     /// That of the studio.
     pub version: u32,
 }
@@ -76,6 +78,13 @@ pub trait PlaceRepo {
         &self,
         studio: &Id<Studio>,
         policy: SubstitutePolicy,
+        version: u32,
+    ) -> Result<Saved, DbFault>;
+    /// The same for what the desk may do without a manager.
+    fn set_desk_policy(
+        &self,
+        studio: &Id<Studio>,
+        policy: DeskPolicy,
         version: u32,
     ) -> Result<Saved, DbFault>;
     fn set_state(&self, studio: &Id<Studio>, state: StudioState) -> Result<(), DbFault>;

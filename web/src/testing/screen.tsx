@@ -25,6 +25,8 @@ export const refused = (
   params: Record<string, string | number> = {},
 ) => Response.json({ code, status: 409, reference: 'ref_1', fields, params }, { status: 409 });
 
+const COUNTS = '/api/v1/browsers/note';
+
 /** The connection is lost. */
 export const LOST = Symbol('lost');
 /** The answer does not come. */
@@ -36,6 +38,7 @@ export const harbour: Schemas['Instance'] = {
   languages: ['en', 'es'],
   sign_in_with: [],
   api: { oldest: 1, newest: 1 },
+  connection: 'post_quantum',
   features: [],
 };
 
@@ -127,7 +130,8 @@ export function server(all: Answers): { readonly send: typeof fetch; readonly se
   const sent: Sent[] = [];
   const send = (path: RequestInfo | URL, request?: RequestInit): Promise<Response> => {
     const at = typeof path === 'string' ? path : '';
-    if (request?.method === 'POST') {
+    // Every page counts its browser by itself. Only the test of that asks about it.
+    if (request?.method === 'POST' && (at !== COUNTS || COUNTS in all)) {
       const input: unknown = JSON.parse(typeof request.body === 'string' ? request.body : 'null');
       sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
     }
@@ -159,6 +163,7 @@ export function open(
       blocked: null,
       may_change: true,
     },
+    '/api/v1/browsers': { clients: 'warn', items: [] },
     '/api/v1/change-sets': { items: [] },
     '/api/v1/me/bills': { items: [] },
     '/api/v1/me/memberships': { items: [] },

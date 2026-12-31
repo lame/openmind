@@ -116,6 +116,9 @@ pub struct PassFacts {
     pub covers: Vec<Coverage>,
     /// The days of a freeze that its membership has or will have.
     pub away: Option<Days>,
+    /// A bank took back the money that it was bought with. Until that is settled it pays for
+    /// nothing, though it runs out as always.
+    pub stopped: bool,
     pub created_at: Timestamp,
 }
 
@@ -153,6 +156,9 @@ impl PassFacts {
         if self.state != PassState::Active {
             return Err(PassProblem::NotActive(self.state));
         }
+        if self.stopped {
+            return Err(PassProblem::NotActive(PassState::Paused));
+        }
         let is_away = |days: Days| days.from <= session.local_on && session.local_on < days.until;
         if self.away.is_some_and(is_away) {
             return Err(PassProblem::NotActive(PassState::Paused));
@@ -179,6 +185,7 @@ impl PassFacts {
             Window::FromFirstUse { .. } => true,
         };
         self.state == PassState::Active
+            && !self.stopped
             && self.left != UsesLeft::Count(0)
             && !self.away.is_some_and(is_away)
             && has_begun

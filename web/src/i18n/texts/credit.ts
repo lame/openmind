@@ -7,6 +7,8 @@ export const credit = both(
     left: (price: string) => `${price} to spend`,
     notHereYet: 'It is still used in the old system, and cannot be spent here yet.',
     leftAt: (price: string, seller: string) => `${price} to spend at ${seller}`,
+    stopped: (price: string) =>
+      `${price} stands still, because a bank took back the money it came from.`,
     none: 'They have no credit.',
     history: 'What came and went',
     reasons: {
@@ -39,6 +41,7 @@ export const credit = both(
     showCodeWhy:
       'Give this code to someone. Whoever has it can use the card once, so keep it to yourself until then.',
     until: (day: string) => `can be used until ${day}`,
+    cardStopped: 'on hold, because a bank took the money for it back',
     states: { active: '', used: 'used', void: 'paid back', expired: 'ran out' },
     worth: (currency: string) => `What it is worth, in ${currency}`,
     choices: (prices: string) => `You can choose ${prices}.`,
@@ -59,6 +62,7 @@ export const credit = both(
     left: (price) => `${price} para gastar`,
     notHereYet: 'Todavía se usa en el sistema anterior, y aquí aún no se puede gastar.',
     leftAt: (price, seller) => `${price} para gastar en ${seller}`,
+    stopped: (price) => `${price} en pausa, porque un banco recuperó el dinero del que salió.`,
     none: 'No tiene crédito.',
     history: 'Lo que entró y salió',
     reasons: {
@@ -91,6 +95,7 @@ export const credit = both(
     showCodeWhy:
       'Dale este código a alguien. Quien lo tenga puede usar la tarjeta una vez, así que no lo muestres antes.',
     until: (day) => `se puede usar hasta el ${day}`,
+    cardStopped: 'en pausa, porque un banco recuperó el dinero con que se pagó',
     states: { active: '', used: 'usada', void: 'devuelta', expired: 'vencida' },
     worth: (currency) => `Cuánto vale, en ${currency}`,
     choices: (prices) => `Puedes elegir ${prices}.`,

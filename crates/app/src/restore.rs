@@ -219,6 +219,9 @@ pub async fn restore(
     if needs_fresh && !is_backed_up(tools, clock.now())? {
         return Ok(refused(RestoreRefusal::NoFreshBackup));
     }
+    if needs_fresh && look(tools.store, |repos| repos.backups().is_too_early(id))? {
+        return Ok(refused(RestoreRefusal::NewestFirst));
+    }
     if !restores(tools, root, &manifest).await? {
         return Ok(refused(RestoreRefusal::Different));
     }
