@@ -1100,6 +1100,86 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/videos": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Videos to watch
+         * @description The studio's videos that the caller can watch, and those that a membership or a pass would open. Someone who has not signed in sees only those for everyone.
+         */
+        readonly get: operations["list_videos"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/videos/watch": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Watch a video
+         * @description The address of a player that shows this one video to the caller for a while. Ask when they press play, and show it in a frame.
+         */
+        readonly get: operations["watch_video"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/webinars": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Webinars to come
+         * @description The studio's webinars that someone can sign up for, the next one first, each in all languages it is described in.
+         */
+        readonly get: operations["list_webinars"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/webinars/sign-up": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign up for a webinar
+         * @description Takes a seat for someone, who gets their own link to the live room by email, and reminders before it starts. The answer never says whether the address had signed up before.
+         */
+        readonly post: operations["sign_up_for_webinar"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1121,6 +1201,7 @@ export interface components {
              */
             readonly version: number;
         };
+        readonly Access: "everyone" | "chosen";
         readonly Address: {
             readonly city: string;
             /** @description Two letters, such as `US`. */
@@ -1466,6 +1547,14 @@ export interface components {
             /** Format: uint8 */
             readonly minutes: number;
         };
+        /** @description A membership or a pass. */
+        readonly ComesWith: {
+            /** @description By language. */
+            readonly name: {
+                readonly [key: string]: string;
+            };
+            readonly product_id: string;
+        };
         readonly Courses: {
             readonly items: readonly components["schemas"]["PublicCourse"][];
             /** @description The studio's clock, which `day` and `time` are of. */
@@ -1777,6 +1866,32 @@ export interface components {
             /** @description The last day it counts, if there is one. */
             readonly last_day?: string | null;
             readonly name: string;
+        };
+        readonly LiveCopy: {
+            /**
+             * @description Several lines, or empty.
+             * @default
+             */
+            readonly description?: string;
+            /**
+             * @description An `https` address of something to read, which the guests of a webinar get afterwards.
+             * @default null
+             */
+            readonly handout?: string | null;
+            readonly title: string;
+        };
+        /** @description What a guest of a webinar can get who stays long enough: a pass, once in a lifetime. */
+        readonly LiveGift: {
+            /** @description Only for whoever agrees to news by email. */
+            readonly needs_news: boolean;
+            /** @description Only for whoever never booked or bought anything here. */
+            readonly only_new: boolean;
+            readonly product_id: string;
+            /**
+             * Format: uint32
+             * @description Minutes, counted from the planned start.
+             */
+            readonly stays_for: number;
         };
         readonly LocationInfo: {
             readonly address: components["schemas"]["Address"];
@@ -2179,7 +2294,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -2690,6 +2805,27 @@ export interface components {
             /** @description To send as `Authorization: Bearer`. Keep it in `sessionStorage`, never in an address. */
             readonly token: string;
         };
+        /** @description It never says whether the address was there before. */
+        readonly SignedUpForWebinar: {
+            readonly state: components["schemas"]["SignUpState"];
+        };
+        /** @description Signs a guest up. The link comes by email, and never in the answer: anyone can type an address. */
+        readonly SignUpForWebinar: {
+            readonly email: string;
+            /** @default  */
+            readonly family_name?: string;
+            readonly given_name: string;
+            /** @description For the emails. */
+            readonly language: string;
+            readonly live_event_id: string;
+            /**
+             * @description The very words they agreed to, if they ticked a box to get news by email. The box starts empty.
+             * @default null
+             */
+            readonly news_words?: string | null;
+        };
+        /** @enum {string} */
+        readonly SignUpState: "in" | "full" | "over";
         /** @description What the studio lets visitors do on the website itself. The rest happens on our pages. */
         readonly SiteAllows: {
             /** @description Buy there. It needs the sign-in. */
@@ -2940,6 +3076,43 @@ export interface components {
             /** @default  */
             readonly text?: string;
         };
+        /** @description Where a video plays, for whoever asked, for a while. */
+        readonly VideoAddress: {
+            /** @description The moment it stops working. */
+            readonly until: string;
+            /**
+             * @description The page of a player, to show in a frame. Whoever has this address can watch, so it is not to
+             *     be kept or passed on.
+             */
+            readonly url: string;
+        };
+        readonly VideoCopy: {
+            /**
+             * @description Several lines, or empty.
+             * @default
+             */
+            readonly description?: string;
+            readonly title: string;
+        };
+        /** @description What someone can watch, and what they could. */
+        readonly Videos: {
+            /** @description The newest first. */
+            readonly items: readonly components["schemas"]["VideoShown"][];
+        };
+        readonly VideoShown: {
+            readonly access: components["schemas"]["Access"];
+            /** @description What opens it, of what is for sale. Only said where the caller cannot watch. */
+            readonly comes_with: readonly components["schemas"]["ComesWith"][];
+            /** @description By language. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["VideoCopy"];
+            };
+            /** @description Whether the caller can watch it now. */
+            readonly may_watch: boolean;
+            /** Format: uint32 */
+            readonly seconds?: number | null;
+            readonly video_id: string;
+        };
         readonly Visit: {
             /** @description Set for a private session. */
             readonly appointment_option_id?: string | null;
@@ -2974,6 +3147,29 @@ export interface components {
         readonly WaitlistRule: "off" | "book_them" | "ask_them";
         /** @description How a client gets a time. */
         readonly Way: "at_once" | "ask_first" | "staff_only";
+        /** @description Webinars that someone can still sign up for, the next one first. */
+        readonly Webinars: {
+            readonly items: readonly components["schemas"]["WebinarShown"][];
+        };
+        readonly WebinarShown: {
+            /** @description By language. Without the handout, which only guests get. */
+            readonly copy: {
+                readonly [key: string]: components["schemas"]["LiveCopy"];
+            };
+            readonly ends_at: string;
+            readonly gift?: components["schemas"]["LiveGift"] | null;
+            /** @description The name of the pass, by language. */
+            readonly gift_name: {
+                readonly [key: string]: string;
+            };
+            readonly is_full: boolean;
+            /** @description The one that is spoken. */
+            readonly language: string;
+            readonly live_event_id: string;
+            readonly starts_at: string;
+            readonly studio_id: string;
+            readonly time_zone: string;
+        };
         readonly When: {
             readonly day: string;
             readonly ends_at: string;
@@ -4972,6 +5168,141 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingRules"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_videos: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Videos"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly watch_video: {
+        readonly parameters: {
+            readonly query: {
+                readonly video_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["VideoAddress"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_webinars: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Webinars"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly sign_up_for_webinar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "email": "eve@example.com",
+                 *       "family_name": "Hill",
+                 *       "given_name": "Eve",
+                 *       "language": "en",
+                 *       "live_event_id": "liv_00000000010000000000000000",
+                 *       "news_words": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SignUpForWebinar"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignedUpForWebinar"];
                 };
             };
             /** @description A problem */

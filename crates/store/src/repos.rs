@@ -48,6 +48,7 @@ use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
 use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::notes::NoteRepo;
+use openmind_ports::repos::online::LiveRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
@@ -76,6 +77,7 @@ use openmind_ports::repos::texts::TextRepo;
 use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::try_out::TryOutRepo;
 use openmind_ports::repos::variables::VariableRepo;
+use openmind_ports::repos::videos::VideoRepo;
 use openmind_ports::repos::webhooks::WebhookRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
@@ -130,6 +132,7 @@ mod media;
 mod memberships;
 mod news;
 mod notes;
+mod online;
 mod orders;
 mod outside;
 mod passes;
@@ -161,6 +164,7 @@ mod texts;
 mod time_cards;
 mod try_out;
 mod variables;
+mod videos;
 mod webhooks;
 mod words;
 
@@ -234,6 +238,13 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn texts(&self) -> &dyn TextRepo {
+        self
+    }
+    fn live(&self) -> &dyn LiveRepo {
+        self
+    }
+
+    fn videos(&self) -> &dyn VideoRepo {
         self
     }
 

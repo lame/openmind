@@ -15,7 +15,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | Class and instructor scheduling, management | [2](02-domain.md), [6](06-api.md) |
 | Communication, tagging, tracking, basic analytics | [2](02-domain.md), [3](03-data-model.md), [5](05-integrations.md) |
 | Financial statement tracking | [2](02-domain.md), M3 and M7 in [12](12-build-plan.md) |
-| Own video hosting and streaming, social media | [5](05-integrations.md) |
+| Own video hosting and streaming, social media | [26](26-video-live.md), [5](05-integrations.md) |
 | What Buffer does, an Instagram feed, A/B tests, one marketing hub | [14](14-marketing-hub.md) |
 | All of LaunchDarkly's functionality in the A/B tests | [21](21-flags.md) |
 | Full API and MCP server; agents create and manage sites | [15](15-agents-api-mcp.md), [6](06-api.md) |
@@ -32,6 +32,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | A page for variables and secrets, for each environment and each deployment | [22](22-variables.md) |
 | What studios count on in other software: reports, fees, texts, leads, a front desk that answers | [24](24-everyday-needs.md) |
 | A command line tool that signs in to any instance, hosted or self-hosted, and that agents use well | [25](25-command-line.md) |
+| Videos, webinars and online meetings on the studio's own pages | [26](26-video-live.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
 
 Also: [security and privacy](10-security-privacy.md).

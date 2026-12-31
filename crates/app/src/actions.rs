@@ -103,6 +103,10 @@ use openmind_contract::memberships::{
     UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
 };
 use openmind_contract::notes::{ChangeNote, ListNotes, RemoveNote, WriteNote};
+use openmind_contract::online::{
+    ChangeLive, ClaimLiveGift, EnterLive, InviteToMeeting, LeaveWebinar, PlanLive,
+    ReportLiveTrouble, SayHostIsHere, SignUpForWebinar, StopLive,
+};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -180,6 +184,9 @@ use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_contract::variables::{
     ForgetDeployment, MakeTestKey, ReadTestVariables, RemoveTestKey, RemoveVariable, SaveVariable,
 };
+use openmind_contract::videos::{
+    BringInVideos, ChangeVideo, CheckVideos, RemoveVideo, SetUsualAccess, StartVideo,
+};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
@@ -227,6 +234,8 @@ use crate::marketing::plans::ListMarketingPlans;
 use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::me::{GetMe, ListSessions};
 use crate::month::GetMonthReport;
+use crate::online::guests::ListWebinars;
+use crate::online::office::{GetLiveGuests, ListOfficeLive};
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
@@ -244,6 +253,7 @@ use crate::team::{ListRoles, ListTeam};
 use crate::texts::accounts::ListTextAccounts;
 use crate::texts::mine::GetMyTexts;
 use crate::variables::ListVariables;
+use crate::videos::{ListOfficeVideos, ListVideos, WatchVideo};
 use crate::webhooks::ListWebhooks;
 use openmind_contract::flags::NoteFlagsShown;
 use openmind_contract::snapshot::GetSnapshot;
@@ -263,6 +273,8 @@ pub fn visit(visitor: &mut impl Visit) {
     websites(visitor);
     roles(visitor);
     offer(visitor);
+    videos(visitor);
+    online(visitor);
     people(visitor);
     visit_marketing(visitor);
     board(visitor);
@@ -292,6 +304,34 @@ fn upkeep(visitor: &mut impl Visit) {
     visitor.command::<MakeTestKey>();
     visitor.command::<RemoveTestKey>();
     visitor.command::<ReadTestVariables>();
+}
+
+fn videos(visitor: &mut impl Visit) {
+    visitor.query::<ListVideos>();
+    visitor.query::<WatchVideo>();
+    visitor.query::<ListOfficeVideos>();
+    visitor.command::<StartVideo>();
+    visitor.command::<CheckVideos>();
+    visitor.command::<ChangeVideo>();
+    visitor.command::<SetUsualAccess>();
+    visitor.command::<BringInVideos>();
+    visitor.command::<RemoveVideo>();
+}
+
+fn online(visitor: &mut impl Visit) {
+    visitor.query::<ListWebinars>();
+    visitor.command::<SignUpForWebinar>();
+    visitor.command::<EnterLive>();
+    visitor.command::<SayHostIsHere>();
+    visitor.command::<LeaveWebinar>();
+    visitor.command::<ClaimLiveGift>();
+    visitor.command::<InviteToMeeting>();
+    visitor.command::<ReportLiveTrouble>();
+    visitor.query::<ListOfficeLive>();
+    visitor.query::<GetLiveGuests>();
+    visitor.command::<PlanLive>();
+    visitor.command::<ChangeLive>();
+    visitor.command::<StopLive>();
 }
 
 fn agents(visitor: &mut impl Visit) {

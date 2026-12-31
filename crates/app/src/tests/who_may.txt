@@ -277,6 +277,7 @@ agents: proposes with BookForPeople
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
 agents: with ReadPeople
+  get_live_guests *
   list_course_people *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
@@ -452,6 +453,7 @@ agents: with ReadPeople
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
 agents: never
+  list_office_live
   turn_auto_email
   approve_week
   give_back_week
@@ -468,6 +470,9 @@ agents: proposes with EditOffer
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
 agents: proposes with EditSchedule
+  plan_live
+  change_live *
+  stop_live *
   create_session
   change_session *
   open_session *
@@ -506,6 +511,14 @@ agents: with ReadPeople
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
+agents: never
+  start_video
+  check_videos
+  bring_in_videos
+  remove_video *
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
 agents: proposes with EditOffer
   change_service *
   archive_service *
@@ -519,6 +532,7 @@ agents: proposes with EditOffer
   end_price *
   create_discount
   change_discount *
+  change_video *
   set_referral_offer
   set_instructor
   create_appointment_option
@@ -536,7 +550,13 @@ agents: with EditOffer
   create_service
   create_form
   change_form *
+  set_usual_video_access
   set_service_teachers *
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadPeople
+  list_office_videos
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -677,6 +697,14 @@ agents: never
   end_site_session
   get_site_here
   get_site_sign_in_asked
+  watch_video
+  sign_up_for_webinar *
+  enter_live
+  say_host_is_here *
+  leave_webinar *
+  claim_live_gift *
+  invite_to_meeting *
+  report_live_trouble *
   stop_marketing *
   pause_we_miss_you *
   look_at_letter *
@@ -698,6 +726,8 @@ agents: with ReadPublic
   list_studios
   list_services
   list_for_sale
+  list_videos
+  list_webinars
   show_feed *
   choose_version
   evaluate_flags

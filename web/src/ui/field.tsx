@@ -167,11 +167,25 @@ export function TextArea({
   );
 }
 
-export function FileInput({ accept, ...facts }: FieldFacts & { readonly accept: string }) {
+export function FileInput({
+  accept,
+  onPick,
+  ...facts
+}: FieldFacts & {
+  readonly accept: string;
+  readonly onPick?: (file: File | undefined) => void;
+}) {
   return (
     <Field facts={facts}>
       {(ids) => (
-        <input {...ids} className={style['input']} name={facts.name} type="file" accept={accept} />
+        <input
+          {...ids}
+          className={style['input']}
+          name={facts.name}
+          type="file"
+          accept={accept}
+          onChange={(event) => onPick?.(event.target.files?.[0])}
+        />
       )}
     </Field>
   );

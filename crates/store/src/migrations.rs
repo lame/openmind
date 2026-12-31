@@ -327,13 +327,21 @@ pub const ALL: &[Migration] = &[
         name: "webhook_targets",
         sql: include_str!("../migrations/0132_webhook_targets.sql"),
     },
+    Migration {
+        name: "videos",
+        sql: include_str!("../migrations/0140_videos.sql"),
+    },
+    Migration {
+        name: "live",
+        sql: include_str!("../migrations/0141_live.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
 /// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
 /// it only when a step takes away or changes something an older release reads, which comes at least
 /// one release after the last code that read it.
-pub const READABLE_FROM: i64 = 78;
+pub const READABLE_FROM: i64 = 80;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (

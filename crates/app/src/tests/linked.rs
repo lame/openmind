@@ -26,8 +26,10 @@ use openmind_testkit::google::FakeGoogle;
 use openmind_testkit::http::Reply;
 use openmind_testkit::mailchimp::FakeMailchimp;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::stripe::Mishap;
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 
 use super::cards::{Nobody, apps_through, no_cards, no_old_systems};
 use super::office::{ANA, BO};
@@ -218,6 +220,8 @@ impl Rig {
         };
         let services = Services {
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &no_cards(),
@@ -282,6 +286,8 @@ impl Rig {
         let studio = &self.classes.office.studio;
         let outside = Outside {
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
             store: &studio.store,
             clock: &*self.clock,
             secrets: &studio.secrets,

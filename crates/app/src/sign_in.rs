@@ -42,7 +42,7 @@ pub use set_up::{EXAMPLE_SET_UP_CODE, SHORTEST_SET_UP_CODE};
 /// After that, news of a changed password is old.
 const NOTICE_HELPS: SignedDuration = SignedDuration::from_hours(48);
 
-fn add_person(
+pub(crate) fn add_person(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     name: PersonName,

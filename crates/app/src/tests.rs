@@ -64,6 +64,7 @@ mod media;
 mod notes;
 mod office;
 mod on_site;
+mod online;
 mod outside;
 mod passes;
 mod passkeys;
@@ -95,6 +96,7 @@ mod time_cards;
 mod try_out;
 mod upkeep;
 mod variables;
+mod videos;
 mod webhooks;
 
 const KEY: &str = "a-key-of-one-press";
@@ -430,6 +432,24 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
+    // Only an email has a link that opens something.
+    ("sign_up_for_webinar", ProblemCode::NotFound),
+    ("say_host_is_here", ProblemCode::NotFound),
+    ("leave_webinar", ProblemCode::NotFound),
+    ("claim_live_gift", ProblemCode::NotFound),
+    ("invite_to_meeting", ProblemCode::NotFound),
+    ("report_live_trouble", ProblemCode::NotFound),
+    ("plan_live", ProblemCode::NotFound),
+    ("change_live", ProblemCode::NotFound),
+    ("stop_live", ProblemCode::NotFound),
+    ("get_live_guests", ProblemCode::NotFound),
+    // What the service with the videos says comes from outside.
+    ("watch_video", ProblemCode::ServiceUnavailable),
+    ("start_video", ProblemCode::ServiceUnavailable),
+    ("check_videos", ProblemCode::ServiceUnavailable),
+    ("bring_in_videos", ProblemCode::ServiceUnavailable),
+    ("change_video", ProblemCode::NotFound),
+    ("remove_video", ProblemCode::NotFound),
     ("stop_marketing", ProblemCode::NotFound),
     ("pause_we_miss_you", ProblemCode::NotFound),
     ("look_at_letter", ProblemCode::NotFound),

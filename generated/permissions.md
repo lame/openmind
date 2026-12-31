@@ -129,6 +129,28 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_payouts` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `get_cash_drawer` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `count_cash` | Money | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `list_videos` | Reads | `Public` | ReadPublic | StudioSites |
+| `watch_video` | Reads | `Public` | only a person | StudioSites |
+| `list_office_videos` | Reads | `Can(OfferEdit, Company)` | ReadPeople | OwnPages |
+| `start_video` | Change | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `check_videos` | Draft | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `change_video` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `set_usual_video_access` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `bring_in_videos` | Access | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `remove_video` | Access | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `list_webinars` | Reads | `Public` | ReadPublic | StudioSites |
+| `sign_up_for_webinar` | ReachesPeople | `Public` | only a person | StudioSites |
+| `enter_live` | Change | `Public` | only a person | OwnPages |
+| `say_host_is_here` | Change | `Public` | only a person | OwnPages |
+| `leave_webinar` | Change | `Public` | only a person | OwnPages |
+| `claim_live_gift` | ReachesPeople | `Public` | only a person | OwnPages |
+| `invite_to_meeting` | ReachesPeople | `Public` | only a person | OwnPages |
+| `report_live_trouble` | Change | `Public` | only a person | OwnPages |
+| `list_office_live` | Reads | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `get_live_guests` | Reads | `Can(PeopleView, Studio(stu_00000000010000000000000000))` | ReadPeople | OwnPages |
+| `plan_live` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `change_live` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `stop_live` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `list_people` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `get_person` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `create_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |

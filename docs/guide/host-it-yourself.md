@@ -47,6 +47,16 @@ Openmind sends codes to sign in, confirmations and receipts. It cannot do that u
 
 The plan includes 3,000 emails a month. After that Cloudflare charges for each thousand ([prices](https://developers.cloudflare.com/email-service/platform/pricing/)).
 
+## Videos and webinars
+
+Both need more of your Cloudflare account, and are paid by use there. Leave this out if you want neither.
+
+1. At Cloudflare, turn on **Stream** for videos, and **Realtime** for webinars and online meetings.
+2. Under **My Profile**, then **API Tokens**, make one key that may edit Stream and nothing else, and one that may edit Realtime and nothing else.
+3. In Openmind, open **Settings**, then **Variables and secrets**, and set `CLOUDFLARE_ACCOUNT_ID`, `STREAM_TOKEN` and `REALTIME_TOKEN`.
+
+If your domain uses Cloudflare's **Google tag gateway**, leave it off for the address of Openmind. It would put Google's program into the pages, also into the live room.
+
 ## See whether all is well
 
 ```

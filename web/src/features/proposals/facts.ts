@@ -91,6 +91,8 @@ function word(
     proposalsPage,
     schedulePage,
     settingsPage,
+    onlinePage,
+    videosOfficePage,
   }: Messages,
 ): string {
   const lists: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -108,10 +110,12 @@ function word(
     days: schedulePage.weekdays,
     kind: {
       ...settingsPage.kinds,
+      ...onlinePage.kinds,
       ...proposalsPage.formKinds,
       ...flagsPage.proposed.words.kind,
     },
     sign_again: proposalsPage.signAgain,
+    access: videosOfficePage.access,
     delivery: settingsPage.deliveries,
     starts: proposalsPage.starts,
     digital: proposalsPage.digital,

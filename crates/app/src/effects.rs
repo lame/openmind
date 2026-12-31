@@ -17,8 +17,10 @@ use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
+use openmind_ports::rooms::RoomHosts;
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use openmind_ports::texts::Texting;
+use openmind_ports::videos::VideoHosts;
 use openmind_ports::websites::Websites;
 
 use crate::action::Secrets;
@@ -30,11 +32,13 @@ use crate::marketing::auto_sending;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
+use crate::online;
 use crate::saved_cards;
 use crate::sites::builds;
 use crate::telling::{self, sending};
 use crate::texts::planning::Beside;
 use crate::texts::sending::{self as sending_texts, Wanted};
+use crate::videos;
 use crate::webhooks::sending as sending_news;
 use crate::words;
 
@@ -59,6 +63,8 @@ pub struct Outside<'a> {
     pub accounts: &'a dyn PaymentAccounts,
     pub apps: &'a dyn OutsideApps,
     pub texting: &'a dyn Texting,
+    pub videos: &'a dyn VideoHosts,
+    pub rooms: &'a dyn RoomHosts,
     pub entropy: &'a dyn Entropy,
     pub websites: &'a dyn Websites,
 }
@@ -294,8 +300,12 @@ fn write(
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
         | Effect::TellServer(_)
+        | Effect::FollowVideo { .. }
+        | Effect::RemoveVideo(_)
+        | Effect::TendLiveRoom { .. }
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. } => Ok(None),
+        Effect::SendLive(mail) => online::letters::write(repos, &outside.secrets.root, now, mail),
     }
 }
 
@@ -348,6 +358,11 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. }
         | Effect::TellServer(_)
+        | Effect::FollowVideo { .. }
+        | Effect::RemoveVideo(_)
+        | Effect::TendLiveRoom { .. }
+        // Each looks itself at how late it is.
+        | Effect::SendLive(_)
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
@@ -389,6 +404,9 @@ async fn act_outside(
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
         Effect::RebuildSite(_)
+        | Effect::FollowVideo { .. }
+        | Effect::RemoveVideo(_)
+        | Effect::TendLiveRoom { .. }
         | Effect::TellServer(_)
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. } => call_theirs(outside, &claimed.effect).await?,
@@ -410,11 +428,13 @@ async fn act_outside(
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
+        | Effect::SendLive(_)
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
 }
 
-/// What goes to a website of the studio's own or to an app it uses.
+/// What goes to a website of the studio's own, to an app it uses, or to where its videos and its live
+/// rooms are.
 async fn call_theirs(
     outside: Outside<'_>,
     effect: &Effect,
@@ -424,6 +444,15 @@ async fn call_theirs(
     }
     if let Effect::TellServer(target) = effect {
         return sending_news::tell(outside, target).await;
+    }
+    if let Effect::FollowVideo { video, asked } = effect {
+        return videos::following::follow(outside, video, *asked).await;
+    }
+    if let Effect::RemoveVideo(video) = effect {
+        return videos::following::remove(outside, video).await;
+    }
+    if let Effect::TendLiveRoom { event, work } = effect {
+        return online::rooms::carry_out(outside, event, work.clone()).await;
     }
     linked::carry_out(outside, effect).await
 }

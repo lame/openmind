@@ -10,14 +10,16 @@ mod trial_restore;
 mod upkeep;
 mod variables;
 
-use openmind_app::action::Query;
+use openmind_app::action::{Command, Query};
 use openmind_app::checkout::{box_page, news};
 use openmind_app::flags::counting::COUNTS;
 use openmind_app::flags::rules::GetFlagRules;
 use openmind_app::flags::triggers::PULLED_AT;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
+use openmind_app::online::guests::ListWebinars;
 use openmind_app::variables::FOR_TEST;
+use openmind_contract::online::SignUpForWebinar;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
 use openmind_core::keys::token_hash;
@@ -223,6 +225,10 @@ const FLAGS: &str = "/api/v1/flags/evaluate";
 /// Each view of the page to sign in asks this.
 const PASSKEY_START: &str = "/api/v1/auth/passkey/start";
 
+/// Whoever waits at the door of a live room asks again and again, without signing in.
+const LIVE: &str = "/api/v1/live/";
+const VIDEOS: &str = "/api/v1/videos";
+
 /// For whoever may be guessing.
 const GUESSES: &str = "SIGN_IN_LIMIT";
 
@@ -247,6 +253,10 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
         upkeep::FOLDER,
         PASSKEY_START,
         box_page::PAGE,
+        ListWebinars::FACTS.path,
+        // Each address to watch one can cost a call to Cloudflare.
+        VIDEOS,
+        LIVE,
     ]
     .iter()
     .chain(&COUNTS)
@@ -265,7 +275,9 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
 /// guess either, and the page to sign in does it by itself.
 fn guesses(path: &str, method: &Method) -> bool {
     const ASKS: [&str; 2] = ["/api/v1/agents/asked", "/api/v1/agents/allow"];
-    const TRIES: [&str; 7] = [
+    const TRIES: [&str; 8] = [
+        // Each writes to an address that somebody typed.
+        SignUpForWebinar::FACTS.path,
         "/api/v1/checkout/box/pay",
         "/api/v1/sites/session/start",
         "/api/v1/sites/session/finish",

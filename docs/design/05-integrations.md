@@ -187,18 +187,21 @@ Planning, approval, the queue, the feed and the inbox are in [section 14](14-mar
 
 ## Video → `VideoHost` (Cloudflare Stream)
 
-1. The browser or phone sends the file in parts of about 20 MB to the instance Worker, which writes them to R2 as a multipart upload. A lost part is sent again; an upload can go on after the app was closed. One way in for every client and size, and it needs no extra keys.
-2. `IngestVideo` gives Stream a signed link to the master, using the Stream binding. The binding is not in the Rust crate, so a small typed wrapper is written, or the REST API is used.
-3. `VideoPlayback` checks access (public, members, a pass that includes video, staff), then returns a signed playback token for 2 hours. Videos need signed addresses from the start.
-4. Progress is saved every 15 seconds and at pause.
+Built, described in [section 26](26-video-live.md). In short:
 
-**The master stays in R2.** So a company can change video host or hosting mode without losing its library. It costs extra storage, shown on the settings page.
+1. The Worker asks Stream for a place for one file. The browser sends the file there itself, in parts, and goes on after a lost connection or a closed page. No key leaves the Worker, and no byte of the video goes through it.
+2. An effect, `FollowVideo`, asks how it is doing until it is ready.
+3. Every video needs a signed pass to play. The Worker asks Stream for one after it has checked who may watch.
 
-## Live classes → `LiveRooms` and `VideoHost`
+It uses the REST API with a key of its own, because the `worker` crate has no binding for Stream.
 
-- **Interactive** (people see each other): Cloudflare RealtimeKit. Everyone gets a personal pass, issued only to a booked person, shortly before the start. Visits are read afterwards and mark attendance.
-- **Broadcast** (one teacher, many viewers): a Stream live input. Its recording becomes a draft video.
-- After `retention`, `forget` removes the guests' details at the provider, and only counts remain.
+**Later: the original file in R2 too,** so that a company can change video host or hosting mode without asking Stream for each file. It costs extra storage. How far someone watched comes later as well.
+
+## Live rooms → `RoomHost` (Cloudflare RealtimeKit)
+
+- **Webinars and meetings** are built ([section 26](26-video-live.md)). Everyone gets a pass of their own when they come in, never before. The record of the room is read afterwards.
+- 90 days later `forget` removes the guests at the provider, and only counts remain.
+- **Classes of the schedule online, and a broadcast** (one teacher, very many viewers, a Stream live input) come later. A pass is then given only to who booked, and being there marks attendance.
 
 ## Newsletter tool → `Audience` (Mailchimp)
 

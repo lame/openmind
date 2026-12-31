@@ -210,7 +210,7 @@ The site stays as it is, static or dynamic, and Openmind replaces Mindbody behin
 | Prices and class cards kept by hand | From the snapshot at build time |
 | Next class times and places left | One call from the browser |
 | Sign-in and an account page | Site session, and the instance's account page |
-| Videos and live classes | Links to the instance's pages at first (M10) |
+| Videos and webinars | Links to the instance's pages `/videos` and `/webinars` |
 | Instagram grid from a feed service | The feed's data, drawn by the site |
 | A/B test of a page | `@openmind/edge` and the hub |
 | Enquiry forms | The site's own form, sent to `inquiries` |

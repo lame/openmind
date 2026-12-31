@@ -5,7 +5,7 @@ import { report } from './files.ts';
 
 // Our own limit. Cloudflare has had none after compression since 2026-09-04, and takes 64 MiB before
 // it on every plan. A small program starts fast, and a jump in size should be a decision.
-const LIMIT_KB = 3_300;
+const LIMIT_KB = 3_500;
 const BUILT = 'crates/api/build';
 
 const bytes = readdirSync(BUILT)

@@ -31,6 +31,8 @@ import { practice } from './texts/practice.ts';
 import { readers } from './texts/readers.ts';
 import { reports } from './texts/reports.ts';
 import { staffPay } from './texts/staff-pay.ts';
+import { online } from './texts/online.ts';
+import { videosOffice } from './texts/videos-office.ts';
 import type { AppLanguage } from './language.ts';
 
 /** What only the staff read. It is loaded once one of their screens, or their menu, asks for it. */
@@ -68,4 +70,6 @@ export const staff = (language: AppLanguage) => ({
   readerPage: readers[language],
   reportsPage: reports[language],
   staffPayPage: staffPay[language],
+  videosOfficePage: videosOffice[language],
+  onlinePage: online[language],
 });

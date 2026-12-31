@@ -84,6 +84,10 @@ pub enum Purpose {
     IncomingTexts,
     /// Signs what we tell a server of the studio's.
     Webhook,
+    /// Shows that a link to a webinar or a meeting is ours.
+    LiveLink,
+    /// Seals the address of someone whom the host of a meeting invites.
+    LiveInvite,
 }
 
 impl Purpose {
@@ -97,6 +101,8 @@ impl Purpose {
             Self::AuthenticatorSecret => "authenticator secret",
             Self::Request => "request",
             Self::Preview => "preview",
+            Self::LiveLink => "live link",
+            Self::LiveInvite => "live invite",
             Self::ServiceSecret => "service secret",
             Self::Variable => "variable",
             Self::OutsideNonce => "outside nonce",

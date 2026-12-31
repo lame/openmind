@@ -12,7 +12,7 @@ An app gets a place on the page only when connecting it does something at once. 
 | Mailchimp | The people who agreed to news, in one audience; who leaves there has left here too | 2 |
 | Google Drive | A folder with the money report of each month that is over | 3 |
 | QuickBooks Online | Each closed month as one journal entry, for the accountant | 4 |
-| Zoom | A meeting for each online class, for studios that stay with Zoom | 5, when live classes are built (M10) |
+| Zoom | A meeting for each online class, for studios that stay with Zoom | 5, when classes of the schedule can take place online (M10). A webinar can lead to a Zoom address today, typed in by hand |
 | Google Maps, "Book now" | People book a class from the studio's place on Maps | After the website interface (M6), if Google takes us: see below |
 | Wellhub | Members of Wellhub book and check in, and each visit is reported | After Google Maps, if Wellhub takes us: see below |
 | Stripe | Cards. It has a form of its own under Payments, and the page leads there | There already |

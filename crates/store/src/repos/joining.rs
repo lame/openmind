@@ -128,6 +128,13 @@ pub(super) const MOVES: &[&str] = &[
     "UPDATE passkeys SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE outside_identities SET person_id = ?1 WHERE person_id = ?2",
     "DELETE FROM site_challenges WHERE person_id = ?2",
+    "INSERT INTO video_people (video_id, person_id)
+     SELECT video_id, ?1 FROM video_people WHERE person_id = ?2 ON CONFLICT DO NOTHING",
+    "DELETE FROM video_people WHERE person_id = ?2",
+    "UPDATE live_guests SET person_id = ?1 WHERE person_id = ?2",
+    "INSERT INTO live_gifts (person_id, mailbox_hash, given_at)
+     SELECT ?1, mailbox_hash, given_at FROM live_gifts WHERE person_id = ?2 ON CONFLICT DO NOTHING",
+    "DELETE FROM live_gifts WHERE person_id = ?2",
     // An address that both have stands once: the row that signs in, or else the one that stays. The
     // main address stays the main one.
     "DELETE FROM contact_points AS theirs WHERE person_id = ?2 AND sign_in = 0 AND EXISTS (
@@ -373,7 +380,7 @@ mod tests {
         change_sets.person_id connections.person_id credit_moves.by_person_id
         entitlement_uses.actor_id expenses.added_by expenses.removed_by exports.by_person_id flag_plans.decided_by flag_plans.made_by
         flag_settings.changed_by flag_triggers.made_by flags.keeper_id form_answers.noted_by
-        hour_limits.person_id ideas.author_id import_names.decided_by imports.started_by
+        hour_limits.person_id live_events.host_id live_events.made_by ideas.author_id import_names.decided_by imports.started_by
         notes.author_id orders.sold_by pay_agreements.agreed_by pay_agreements.person_id
         pay_extras.added_by pay_extras.person_id pay_extras.removed_by pay_holds.held_by
         pay_holds.person_id pay_statements.paid_by pay_statements.person_id

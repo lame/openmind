@@ -14,7 +14,9 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 
 use super::cards::{no_apps, no_cards};
 use super::office::{ANA, Office, wrong};
@@ -255,6 +257,8 @@ fn works_at(office: &mut Office, now: &str, websites: &SomeWebsites) {
         accounts: &no_cards(),
         apps: &no_apps(),
         texting: &Phones::default(),
+        videos: &VideoShelf::default(),
+        rooms: &LiveHouse::default(),
         entropy: &CountedBytes::default(),
         websites,
     };

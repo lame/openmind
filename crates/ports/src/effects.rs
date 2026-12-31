@@ -5,10 +5,11 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{
     AppointmentRequest, AutoEmail, Booking, Campaign, Challenge, Connection, EffectRow, Experiment,
-    FlagTest, Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost,
-    StoredFile, Substitution, WebhookTarget,
+    FlagTest, Id, LiveEvent, LiveGuest, Merchant, Order, Payment, PaymentMethod, Person, Refund,
+    Site, SocialPost, StoredFile, Substitution, Video, WebhookTarget,
 };
 use openmind_core::linked::AppProvider;
+use openmind_core::online::LiveLetter;
 use openmind_core::texting::TextKind;
 use serde::{Deserialize, Serialize};
 
@@ -146,6 +147,20 @@ pub enum Effect {
     RemoveCard(Id<PaymentMethod>),
     /// Starts the build of a website, because something changed that it shows.
     RebuildSite(Id<Site>),
+    /// Asks how a video is doing, and sees that it plays only for whoever may watch.
+    FollowVideo {
+        video: Id<Video>,
+        asked: u32,
+    },
+    /// Deletes one at the service that keeps it.
+    RemoveVideo(Id<Video>),
+    /// What the room of a webinar or a meeting needs.
+    TendLiveRoom {
+        event: Id<LiveEvent>,
+        work: RoomWork,
+    },
+    /// An email about one of these.
+    SendLive(LiveMail),
     /// Tells a server of the studio's what it has not heard yet.
     TellServer(Id<WebhookTarget>),
     /// Asks the provider to pay money back, and then what became of it, in the same way.
@@ -174,6 +189,54 @@ pub enum TextAbout {
     Substitute {
         substitution: Id<Substitution>,
         version: u32,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoomWork {
+    Make,
+    /// Sends home whoever is still in it, if it is over.
+    Close,
+    /// Reads who came, and settles who gets what was promised.
+    Count {
+        asked: u32,
+    },
+    /// Forgets who the guests were, some of them at a time.
+    Forget {
+        asked: u32,
+    },
+    /// Closes a room that is not that of the event any more.
+    Leave {
+        place: String,
+        room: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LiveMail {
+    /// To a guest of a webinar, if it is still so.
+    Letter {
+        guest: Id<LiveGuest>,
+        letter: LiveLetter,
+        /// When the webinar starts. If that is another time by now, there is another email.
+        starts_at: Timestamp,
+    },
+    /// Tells someone from the team how many come, or came.
+    Note {
+        event: Id<LiveEvent>,
+        person: Id<Person>,
+        starts_at: Timestamp,
+        is_over: bool,
+    },
+    /// The link of a meeting, to someone whom its host invited.
+    Invite {
+        event: Id<LiveEvent>,
+        /// Theirs, sealed. It stands nowhere else.
+        address: String,
+        /// Of the letter.
+        language: String,
     },
 }
 
@@ -266,6 +329,10 @@ impl Effect {
             Self::CatchUpApp(_) => "CatchUpApp",
             Self::GiveBackAccess { .. } => "GiveBackAccess",
             Self::TellServer(_) => "TellServer",
+            Self::FollowVideo { .. } => "FollowVideo",
+            Self::RemoveVideo(_) => "RemoveVideo",
+            Self::TendLiveRoom { .. } => "TendLiveRoom",
+            Self::SendLive(_) => "SendLive",
         }
     }
 }

@@ -1,11 +1,18 @@
 import { createContext, useContext } from 'react';
 import type { Schemas } from '../api/client.ts';
+import type { Lasting } from '../api/send-video.ts';
 
 /** What differs by device, and what a test must be able to replace. */
 export interface Platform {
   readonly passkeys: Passkeys;
   /** For one thing that must outlast a visit to another site, in this tab alone. */
   readonly kept: Kept;
+  /** For what someone goes on with later, on this device. */
+  readonly lasting: Lasting;
+  /** How many seconds a video lasts. `null` if this browser cannot play it. */
+  readonly lengthOf: (video: Blob) => Promise<number | null>;
+  /** Has the browser ask before the page is closed, until the answer is called. */
+  readonly holdPage: () => () => void;
   /** Where this instance lives, such as `https://studio.example`. */
   readonly origin: string;
   /** Goes to a page of another site, or loads one of ours anew. */
