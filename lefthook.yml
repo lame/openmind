@@ -48,7 +48,7 @@ pre-commit:
             run: cargo clippy --locked --workspace --all-targets -- -D warnings
           - name: clippy for wasm
             glob: ["**/*.{rs,toml}", "Cargo.lock"]
-            run: cargo clippy --locked -p openmind-api --target wasm32-unknown-unknown -- -D warnings
+            run: cargo clippy --locked -p openmind-api -p openmind-front -p openmind-control --target wasm32-unknown-unknown -- -D warnings
           - name: generated files
             run: node tools/gates/generate.ts --check
           - name: tests rust

@@ -31,3 +31,9 @@ node_modules
 /tests/worker/build
 /web/dist
 /packages/*/dist
+
+# What the test of the offline key fetches (docs/offline-key.md). It names companies, or holds their data.
+sealed-keys*.json
+bak_*/
+everything.jsonl
+openmind-offline-key*.txt

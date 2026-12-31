@@ -48,7 +48,11 @@ impl ProblemCode {
             | Self::TooManyAddresses
             | Self::AddressTaken => Next::AskAgain,
             Self::NoUsablePass | Self::AskFirst | Self::CourseOnly => Next::OtherWay,
-            Self::TooManyRequests | Self::Unavailable | Self::ServiceUnavailable => Next::Wait,
+            Self::TooManyRequests
+            | Self::Unavailable
+            | Self::ServiceUnavailable
+            | Self::StudioReadOnly
+            | Self::StudioClosed => Next::Wait,
             Self::WrongFields
             | Self::WrongCode
             | Self::DoesNotFit
@@ -64,6 +68,7 @@ impl ProblemCode {
             Self::OriginNotListed
             | Self::SiteKeyOver
             | Self::TurnedOffHere
+            | Self::NotInTryOut
             | Self::NeedsIdempotencyKey
             | Self::KeyUsedBefore
             | Self::TooLarge

@@ -16,8 +16,14 @@ batch, by feature where that is possible, and only the batch is marked ready.
 - **Join by hand what git can't see:** the order of the migrations (those on `main` stay first), lists that count
   their lines, and rules that one branch added and another does not know. Generated files are never joined by
   hand: take either side, then `npm run gen`.
+- **What has bitten us:** `READABLE_FROM` in `crates/store/src/migrations.rs` is the number of steps. Lists with a count, or
+  that need a line for each new thing: `repos/jobs.rs`, `Variable::ALL`, `CARRIES` in `replace/today.rs`, `LATER` in
+  `tools/gen/src/policy.rs` with its count in `crates/app/src/tests/rules.rs`, and `MOVES` and `STAY` in `repos/joining.rs`.
+  An effect that sends is named Send…, Tell… or Remind…. What works without a session has to ask `sign_in::may_sign_in`,
+  because someone who is kept out keeps their role. The limit for the size of the Worker is in `tools/gates/check-size.ts`.
 - **The fresh review of the batch** covers how the parts were joined. The parts had theirs.
 - **Run everything locally first.** If a check fails on GitHub, find all that is wrong locally before the next run.
+- **Bring [plan.md](plan.md) up to date** in the batch: what is done now, and its issues closed.
 - When the batch is merged, GitHub closes the pull requests in it as merged by itself.
 
 A change that can't wait may still go alone. The steps below hold for a batch, and for such a change.

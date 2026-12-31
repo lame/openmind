@@ -19,6 +19,9 @@ pub trait TryOutRepo {
     fn begin(&self, at: Timestamp) -> Result<(), DbFault>;
     /// Keeps the newest `most`, and lets the others go.
     fn keep_mail(&self, mail: &TryOutMail, most: u16) -> Result<(), DbFault>;
+    /// What its made-up provider of cards knows.
+    fn cards(&self) -> Result<Option<String>, DbFault>;
+    fn keep_cards(&self, known: &str) -> Result<(), DbFault>;
     /// The newest first.
     fn mails(&self, to: &str, most: u16) -> Result<Vec<TryOutMail>, DbFault>;
 }

@@ -1,0 +1,93 @@
+//! The provider of cards of a try-out studio. It is made up, and the studio's own database keeps what
+//! it knows, so a payment is still there when the platform moves the studio elsewhere.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use async_trait::async_trait;
+use openmind_made_up::stripe::{FakeStripe, Fields};
+use openmind_platform::ambient::WorkerClock;
+use openmind_platform::database::DurableDatabase;
+use openmind_ports::database::DbFault;
+use openmind_ports::http::{Answer, Http, Limits, NoAnswer, Request};
+use openmind_ports::repos::{Ending, Store as _};
+use openmind_store::repos::SqlStore;
+use worker::State;
+
+/// So many payments, refunds and lines of the balance fit well into one value of the database.
+const MOST: usize = 500;
+
+/// What the box types for the card whose payment goes well, but whose answer gets lost.
+const LATE: &str = "ctoken_late";
+
+#[derive(Debug)]
+pub struct MadeUpCards {
+    stripe: FakeStripe,
+    store: SqlStore<DurableDatabase>,
+    /// What the database has.
+    kept: RefCell<Option<String>>,
+}
+
+impl MadeUpCards {
+    /// The database has the shape of this release by now.
+    pub fn of(state: &State) -> Result<Self, DbFault> {
+        let store = SqlStore(DurableDatabase::of(state));
+        let stripe = FakeStripe::new(Rc::new(WorkerClock), []).with_someone();
+        let mut known = None;
+        store.look(&mut |repos| {
+            known = repos.try_out().cards()?;
+            Ok(())
+        })?;
+        let fits = known.as_deref().is_none_or(|known| stripe.recall(known));
+        let column = "known_json";
+        let kept = RefCell::new(known);
+        fits.then_some(Self {
+            stripe,
+            store,
+            kept,
+        })
+        .ok_or(DbFault::Corrupt { column })
+    }
+
+    fn keep(&self) -> Result<(), DbFault> {
+        self.stripe.forgets_old(MOST);
+        let known = self.stripe.known().ok_or(DbFault::TooLarge)?;
+        if self.kept.borrow().as_ref() == Some(&known) {
+            return Ok(());
+        }
+        self.store.change(&mut |repos| {
+            repos.try_out().keep_cards(&known)?;
+            Ok(Ending::Keep)
+        })?;
+        self.kept.replace(Some(known));
+        Ok(())
+    }
+
+    /// The person answers their bank. The secret is the one that the box got.
+    pub fn bank_checks(&self, secret: &str, is_good: bool) -> Result<(), DbFault> {
+        let payment = secret.strip_suffix("_secret").unwrap_or(secret);
+        self.stripe.bank_checks(payment, is_good);
+        self.keep()
+    }
+}
+
+fn is_late(request: &Request) -> bool {
+    let body = request.body.as_ref();
+    let form = body.and_then(|body| Fields::read(std::str::from_utf8(&body.bytes).ok()?));
+    form.is_some_and(|form| form.get("confirmation_token").as_deref() == Some(LATE))
+}
+
+#[async_trait(?Send)]
+impl Http for MadeUpCards {
+    async fn send(&self, request: &Request, _: Limits) -> Result<Answer, NoAnswer> {
+        let answer = self.stripe.hears(request);
+        if let Err(fault) = self.keep() {
+            worker::console_error!("made-up cards: {fault}");
+            return Err(NoAnswer::ConnectionLost);
+        }
+        if is_late(request) {
+            return Err(NoAnswer::ConnectionLost);
+        }
+        answer
+    }
+}

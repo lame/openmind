@@ -26,7 +26,7 @@ pub async fn call(request: &worker::Request) -> Result<Response> {
     if asked("method").as_deref() == Some("POST") {
         call.method = Method::Post;
         call.body = Some(Body {
-            content_type: "text/plain",
+            content_type: "text/plain".into(),
             bytes: b"hello".to_vec(),
         });
     }

@@ -5,8 +5,11 @@ import { loadStripe } from '@stripe/stripe-js/pure';
 export interface BoxStripe {
   /** Puts the form in the page. `null` if it cannot be shown. */
   readonly form: (asked: BoxFormAsk) => Promise<BoxForm | null>;
-  /** The bank asks the person something. Answers whether that could be shown. */
-  readonly bankCheck: (secret: string) => Promise<boolean>;
+  /**
+   * The bank asks the person something. Answers whether that could be shown. Once `gone` says that
+   * nobody waits for it any more, a question of our own is taken away.
+   */
+  readonly bankCheck: (secret: string, gone: AbortSignal) => Promise<boolean>;
 }
 
 export interface BoxFormAsk {

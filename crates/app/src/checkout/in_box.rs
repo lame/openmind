@@ -345,6 +345,7 @@ impl Query for ShowBox {
             keeps_card: keeps_card(&order.id, repos)?,
             repeats: repeats(&order, repos, ask.now)?,
             has_saved_card: !cards_for(&order, repos)?.is_empty(),
+            is_try_out: repos.try_out().is_one()?,
             public_key: account.map(|account| account.public.as_str().to_owned()),
             ends_at: order.expires_at,
             now: stands(&order, repos, ask)?,

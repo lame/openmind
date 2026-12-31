@@ -3628,6 +3628,10 @@
             "description": "The buyer keeps a card here, and can pay with it after a code by email.",
             "type": "boolean"
           },
+          "is_try_out": {
+            "description": "Nothing here is real, also not the cards.",
+            "type": "boolean"
+          },
           "keeps_card": {
             "description": "The card is kept, and memberships are charged to it from now on. Then the email address has\nto be typed.",
             "type": "boolean"
@@ -3673,6 +3677,7 @@
           "buyer",
           "keeps_card",
           "has_saved_card",
+          "is_try_out",
           "now"
         ],
         "type": "object"
@@ -23912,6 +23917,11 @@
             "type": "string"
           },
           {
+            "const": "not_in_try_out",
+            "description": "A try-out studio has its own made-up service for this, and no other.",
+            "type": "string"
+          },
+          {
             "const": "wrong_code",
             "description": "The code is not the right one. It can be tried again.",
             "type": "string"
@@ -24184,6 +24194,16 @@
           {
             "const": "no_room_for_video",
             "description": "The video is longer than what still fits. `minutes` says how many do.",
+            "type": "string"
+          },
+          {
+            "const": "studio_read_only",
+            "description": "The studio's pages can only be read for now.",
+            "type": "string"
+          },
+          {
+            "const": "studio_closed",
+            "description": "This studio is closed for now.",
             "type": "string"
           }
         ]

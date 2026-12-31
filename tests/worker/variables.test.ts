@@ -1,4 +1,4 @@
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, expect, it, vi } from 'vitest';
 import { createTestHarness } from 'wrangler';
 import { built, ROOT_SECRET, SETUP_CODE } from './server.ts';
 import { openStudio, type Reachable, textAt } from './studio.ts';
@@ -47,6 +47,11 @@ it('a test deployment gets the values for tests and its own, never one that is l
     listen: () => Promise.resolve({ url: new URL(TESTS) }),
     fetch: (path, asked) => server.getWorker(NAME).fetch(`${TESTS}${path}`, asked),
   };
+  // On a busy computer the runtime closes connections while it still changes over. The live one has
+  // to be up first, because the other asks it for its values.
+  const isUp = { timeout: 20_000, interval: 200 };
+  await vi.waitFor(() => live.get('/api/v1/variables'), isUp);
+  await vi.waitFor(() => preview.fetch('/'), isUp);
   const tester = await openStudio(preview);
   const got = valuesOf(await tester.get('/api/v1/variables'));
   expect(got).toContain('"is_test":true');

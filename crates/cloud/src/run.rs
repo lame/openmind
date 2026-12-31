@@ -3,11 +3,15 @@
 
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use jiff::SignedDuration;
+use jiff::{SignedDuration, Timestamp};
+use openmind_core::keys::RootKey;
+use openmind_core::offline::{SealingKey, Zeroizing};
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Entropy;
+use serde::{Deserialize, Serialize};
 
 use crate::operation::{Kind, Operation, Release, State, Step, next};
+use crate::words::words;
 
 /// Between two looks at an instance that is not ready.
 const BETWEEN: SignedDuration = SignedDuration::from_secs(15);
@@ -18,15 +22,26 @@ const LOOKS_FOR_A_BACKUP: u32 = 80;
 const TRIES: u32 = 10;
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_mins(30);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Door {
     /// The front door lets nobody in but an owner who exports the data.
     Closed,
+    /// Staff can look and export, and clients keep all they have.
+    ReadOnly,
     Open,
 }
 
+words! {
+    Door {
+        Closed = "closed",
+        ReadOnly = "read_only",
+        Open = "open",
+    }; read
+}
+
 /// What the control database knows of an instance.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Instance {
     pub script: String,
     pub bucket: String,
@@ -34,6 +49,7 @@ pub struct Instance {
     /// The one that works. While another is tried, still the one before.
     pub release: Option<Release>,
     pub door: Door,
+    pub number: u32,
 }
 
 /// How an instance says it is, through its upkeep door.
@@ -44,7 +60,11 @@ pub struct Health {
     /// `None` if the database was refused.
     pub is_set_up: Option<bool>,
     pub has_root_key: bool,
+    /// The name of its root key, when it gives one.
+    pub root_key: Option<String>,
     pub has_set_up_code: bool,
+    /// When the newest good backup began, if there is one.
+    pub newest_good_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +72,29 @@ pub enum HostFault {
     /// No answer, or too many calls. Another try may do.
     Later,
     /// A clear no. Another try would not change it.
-    No,
+    No {
+        status: Option<u16>,
+        code: Option<i64>,
+    },
+}
+
+impl HostFault {
+    pub const NO: Self = Self::No {
+        status: None,
+        code: None,
+    };
+
+    /// A short word for the record, without any text from outside.
+    pub fn word(self) -> String {
+        match self {
+            Self::Later => "later".to_owned(),
+            Self::No { status, code } => match (status, code) {
+                (Some(status), Some(code)) => format!("no:{status}:{code}"),
+                (Some(status), None) => format!("no:{status}"),
+                (None, _) => "no".to_owned(),
+            },
+        }
+    }
 }
 
 pub type Hosted<T> = Result<T, HostFault>;
@@ -64,25 +106,49 @@ pub trait Host {
     async fn ensure_bucket(&self, bucket: &str) -> Hosted<()>;
     async fn put_script(&self, instance: &Instance, release: &Release) -> Hosted<()>;
     async fn put_secret(&self, script: &str, name: &str, value: &Secret) -> Hosted<()>;
-    async fn ensure_hostname(&self, hostname: &str, script: &str) -> Hosted<()>;
+    async fn publish(&self, hostname: &str, script: &str, door: Door) -> Hosted<()>;
     /// `None` if it does not answer.
     async fn probe(&self, instance: &Instance) -> Hosted<Option<Health>>;
-    /// Asks for a backup if none is under way. Whether there is a new one by now.
-    async fn back_up(&self, instance: &Instance) -> Hosted<bool>;
-    async fn remove_hostname(&self, hostname: &str) -> Hosted<()>;
+    /// Asks for a backup if none is under way. Whether there is a new one that began after `since`.
+    async fn back_up(&self, instance: &Instance, since: Timestamp) -> Hosted<bool>;
+    async fn unpublish(&self, hostname: &str) -> Hosted<()>;
     async fn remove_script(&self, script: &str) -> Hosted<()>;
-    async fn remove_bucket(&self, bucket: &str) -> Hosted<()>;
+    /// Whether the bucket is gone.
+    async fn remove_bucket(&self, bucket: &str) -> Hosted<bool>;
 }
 
 /// The control database was not there. Nothing was saved, so the same step comes again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotSaved;
 
+/// A sealed copy of a root key, as the control database keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SealedKey {
+    pub root_key: String,
+    pub offline_key: String,
+    pub sealed: String,
+}
+
+/// What the book says of the copy with a root key's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SealedState {
+    NoCopy,
+    Newest,
+    Older,
+}
+
 /// Where operations are kept.
 #[async_trait(?Send)]
 pub trait Desk {
     /// Both together, or neither.
     async fn keep(&self, instance: &Instance, operation: &Operation) -> Result<(), NotSaved>;
+    /// Keeps a copy of a root key before it is given. Only while the operation still runs at the
+    /// revision it was read with.
+    async fn keep_sealed(&self, copy: &SealedKey) -> Result<(), NotSaved>;
+    /// Whether the newest copy of this instance is younger than two minutes.
+    async fn is_key_on_its_way(&self) -> Result<bool, NotSaved>;
+    /// What the copy with this name is; if there is one, marks it as seen.
+    async fn has_sealed(&self, root_key: &str) -> Result<SealedState, NotSaved>;
 }
 
 #[derive(Clone, Copy)]
@@ -90,6 +156,7 @@ pub struct Tools<'a> {
     pub host: &'a dyn Host,
     pub desk: &'a dyn Desk,
     pub entropy: &'a dyn Entropy,
+    pub sealing: &'a SealingKey,
 }
 
 impl std::fmt::Debug for Tools<'_> {
@@ -102,8 +169,26 @@ enum Went {
     Well,
     /// There is nothing to do but to look again.
     NotYet,
-    /// Only a person can say what is right.
-    Unclear,
+    /// Only a person can say what is right, shown by a short word.
+    Unclear(&'static str),
+}
+
+/// What stopped a step: the platform, or the control database.
+enum StepFault {
+    Host(HostFault),
+    Desk(NotSaved),
+}
+
+impl From<HostFault> for StepFault {
+    fn from(fault: HostFault) -> Self {
+        Self::Host(fault)
+    }
+}
+
+impl From<NotSaved> for StepFault {
+    fn from(fault: NotSaved) -> Self {
+        Self::Desk(fault)
+    }
 }
 
 /// Does the next step and saves what came of it. Answers how long to wait before the one after it,
@@ -117,22 +202,38 @@ pub async fn advance(
         return Ok(None);
     }
     let mut then = (instance.clone(), operation.clone());
+    let release = then.0.release.as_ref();
     let wait = match carry_out(tools, instance, operation).await {
         Ok(Went::Well) => {
             settle(&mut then.0, &mut then.1);
+            then.1.last_fault = None;
             SignedDuration::ZERO
         }
         Ok(Went::NotYet) => {
-            look_again(&mut then.1);
+            look_again(&mut then.1, release);
+            then.1.last_fault = Some("not_well".to_owned());
             BETWEEN
         }
-        Ok(Went::Unclear) | Err(HostFault::No) => {
+        Ok(Went::Unclear(word)) => {
             then.1.state = State::NeedsPerson;
+            then.1.last_fault = Some(word.to_owned());
             SignedDuration::ZERO
         }
-        Err(HostFault::Later) => {
-            try_again(&mut then.1);
-            pause(then.1.faults)
+        Err(StepFault::Desk(NotSaved)) => return Err(NotSaved),
+        Err(StepFault::Host(fault)) => {
+            let word = fault.word();
+            let wait = match fault {
+                HostFault::No { .. } => {
+                    then.1.state = State::NeedsPerson;
+                    SignedDuration::ZERO
+                }
+                HostFault::Later => {
+                    try_again(&mut then.1, release);
+                    pause(then.1.faults)
+                }
+            };
+            then.1.last_fault = Some(word);
+            wait
         }
     };
     tools.desk.keep(&then.0, &then.1).await?;
@@ -147,30 +248,38 @@ fn pause(attempt: u32) -> SignedDuration {
     long.min(LONGEST_WAIT)
 }
 
-fn try_again(operation: &mut Operation) {
+fn try_again(operation: &mut Operation, release: Option<&Release>) {
     operation.faults = operation.faults.saturating_add(1);
     if operation.faults >= TRIES {
-        give_up(operation);
+        give_up(operation, release);
     }
 }
 
-fn look_again(operation: &mut Operation) {
+fn look_again(operation: &mut Operation, release: Option<&Release>) {
     operation.looks = operation.looks.saturating_add(1);
-    let most = if operation.step == Step::BackUp {
+    let takes_a_while = matches!(operation.step, Step::BackUp | Step::RemoveBucket);
+    let most = if takes_a_while {
         LOOKS_FOR_A_BACKUP
     } else {
         LOOKS
     };
     if operation.looks >= most {
-        give_up(operation);
+        give_up(operation, release);
     }
 }
 
-fn give_up(operation: &mut Operation) {
+fn give_up(operation: &mut Operation, release: Option<&Release>) {
     match (&operation.kind, operation.step) {
         // Nothing was changed yet.
         (_, Step::BackUp) => operation.state = State::Failed,
         (Kind::Upgrade { .. }, Step::Look) => operation.go_to(Some(Step::PutBack)),
+        (Kind::RollBack { to }, Step::Look) => {
+            if release == Some(to) {
+                operation.state = State::NeedsPerson;
+            } else {
+                operation.go_to(Some(Step::PutBack));
+            }
+        }
         _ => operation.state = State::NeedsPerson,
     }
 }
@@ -194,46 +303,74 @@ fn settle(instance: &mut Instance, operation: &mut Operation) {
     operation.go_to(step);
 }
 
-async fn carry_out(tools: Tools<'_>, instance: &Instance, operation: &Operation) -> Hosted<Went> {
+async fn carry_out(
+    tools: Tools<'_>,
+    instance: &Instance,
+    operation: &Operation,
+) -> Result<Went, StepFault> {
     let host = tools.host;
     match operation.step {
         Step::MakeBucket => host.ensure_bucket(&instance.bucket).await?,
         Step::GiveAddress => {
             let script = &instance.script;
-            host.ensure_hostname(&instance.hostname, script).await?;
+            let door = instance.door;
+            host.publish(&instance.hostname, script, door).await?;
         }
-        Step::TakeAddress => host.remove_hostname(&instance.hostname).await?,
+        Step::TakeAddress => host.unpublish(&instance.hostname).await?,
         Step::RemoveScript => host.remove_script(&instance.script).await?,
-        Step::RemoveBucket => host.remove_bucket(&instance.bucket).await?,
-        // The front door reads this from the control database.
-        Step::OpenDoor | Step::CloseDoor => {}
+        Step::RemoveBucket => {
+            if !host.remove_bucket(&instance.bucket).await? {
+                return Ok(Went::NotYet);
+            }
+        }
+        Step::OpenDoor => {
+            let script = &instance.script;
+            host.publish(&instance.hostname, script, Door::Open).await?;
+        }
+        Step::CloseDoor => {
+            let script = &instance.script;
+            host.publish(&instance.hostname, script, Door::Closed)
+                .await?;
+        }
         Step::PutScript => {
             let Some(release) = wanted(instance, operation) else {
-                return Ok(Went::Unclear);
+                return Ok(Went::Unclear("no_release"));
             };
             host.put_script(instance, release).await?;
         }
         Step::PutBack => {
             let Some(release) = &instance.release else {
-                return Ok(Went::Unclear);
+                return Ok(Went::Unclear("no_release"));
             };
             host.put_script(instance, release).await?;
         }
         Step::GiveKeys => return give_keys(tools, instance).await,
-        Step::BackUp => return back_up(host, instance).await,
-        Step::Look => return look(host, instance, wanted(instance, operation)).await,
-        Step::LookAgain => return look(host, instance, instance.release.as_ref()).await,
+        Step::BackUp => {
+            return back_up(host, instance, operation.begun_at)
+                .await
+                .map_err(StepFault::from);
+        }
+        Step::Look => {
+            return look(host, instance, wanted(instance, operation))
+                .await
+                .map_err(StepFault::from);
+        }
+        Step::LookAgain => {
+            return look(host, instance, instance.release.as_ref())
+                .await
+                .map_err(StepFault::from);
+        }
     }
     Ok(Went::Well)
 }
 
 /// One that nobody has set up has no data, and makes no backup.
-async fn back_up(host: &dyn Host, instance: &Instance) -> Hosted<Went> {
+async fn back_up(host: &dyn Host, instance: &Instance, since: Timestamp) -> Hosted<Went> {
     let health = host.probe(instance).await?;
     if health.is_some_and(|health| health.is_set_up == Some(false)) {
         return Ok(Went::Well);
     }
-    Ok(done(host.back_up(instance).await?))
+    Ok(done(host.back_up(instance, since).await?))
 }
 
 fn done(is_done: bool) -> Went {
@@ -257,30 +394,101 @@ async fn look(host: &dyn Host, instance: &Instance, wanted: Option<&Release>) ->
 
 /// A second root key would close all that the first one sealed. So it is given only to an instance
 /// that says it has none, and that has no data.
-async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Hosted<Went> {
+enum KeyCover {
+    InForce,
+    Waiting,
+    Unclear(&'static str),
+}
+
+async fn give_keys(tools: Tools<'_>, instance: &Instance) -> Result<Went, StepFault> {
     let Some(health) = tools.host.probe(instance).await? else {
         return Ok(Went::NotYet);
     };
     let script = &instance.script;
-    if !health.has_root_key {
-        if health.is_set_up != Some(false) {
-            return Ok(Went::Unclear);
+    let cover = if health.has_root_key {
+        key_cover(tools, &health).await?
+    } else {
+        match give_root(tools, script, &health).await? {
+            Some(word) => return Ok(Went::Unclear(word)),
+            None => KeyCover::Waiting,
         }
-        let root = new_key(tools.entropy);
-        tools.host.put_secret(script, "ROOT_SECRET", &root).await?;
+    };
+    if let KeyCover::Unclear(word) = cover {
+        return Ok(Went::Unclear(word));
     }
     if !health.has_set_up_code {
         let code = new_key(tools.entropy);
         tools.host.put_secret(script, "SETUP_CODE", &code).await?;
     }
     // A secret takes a moment to arrive, so it goes on only when the instance has both.
-    Ok(done(health.has_root_key && health.has_set_up_code))
+    let is_in_force = matches!(cover, KeyCover::InForce);
+    Ok(done(
+        health.has_root_key && health.has_set_up_code && is_in_force,
+    ))
+}
+
+async fn key_cover(tools: Tools<'_>, health: &Health) -> Result<KeyCover, StepFault> {
+    let Some(name) = health.root_key.as_deref() else {
+        return Ok(KeyCover::Unclear("root_key_not_named"));
+    };
+    match tools.desk.has_sealed(name).await? {
+        SealedState::NoCopy => Ok(KeyCover::Unclear("no_sealed_key")),
+        SealedState::Newest => Ok(KeyCover::InForce),
+        SealedState::Older => {
+            if tools.desk.is_key_on_its_way().await? {
+                Ok(KeyCover::Waiting)
+            } else {
+                Ok(KeyCover::InForce)
+            }
+        }
+    }
+}
+
+async fn give_root(
+    tools: Tools<'_>,
+    script: &str,
+    health: &Health,
+) -> Result<Option<&'static str>, StepFault> {
+    if health.is_set_up != Some(false) {
+        return Ok(Some("no_root_key"));
+    }
+    if tools.desk.is_key_on_its_way().await? {
+        return Ok(None);
+    }
+    let Some(root) = new_root(tools.entropy) else {
+        return Ok(Some("no_root_key"));
+    };
+    let chance = random_bytes::<32>(tools.entropy);
+    let Ok(sealed) = tools.sealing.seal(script, &root, chance) else {
+        return Ok(Some("not_sealed"));
+    };
+    let copy = SealedKey {
+        root_key: root.name(),
+        offline_key: tools.sealing.name(),
+        sealed,
+    };
+    tools.desk.keep_sealed(&copy).await?;
+    let secret = root.text();
+    tools
+        .host
+        .put_secret(script, "ROOT_SECRET", &secret)
+        .await?;
+    Ok(None)
 }
 
 fn new_key(entropy: &dyn Entropy) -> Secret {
-    let mut bytes = [0; 32];
-    entropy.fill(&mut bytes);
-    Secret::new(URL_SAFE_NO_PAD.encode(bytes))
+    Secret::new(URL_SAFE_NO_PAD.encode(random_bytes::<32>(entropy).as_slice()))
+}
+
+fn new_root(entropy: &dyn Entropy) -> Option<RootKey> {
+    let secret = new_key(entropy);
+    RootKey::read(secret.reveal()).ok()
+}
+
+fn random_bytes<const N: usize>(entropy: &dyn Entropy) -> Zeroizing<[u8; N]> {
+    let mut bytes = Zeroizing::new([0; N]);
+    entropy.fill(&mut *bytes);
+    bytes
 }
 
 #[cfg(test)]
