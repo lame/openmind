@@ -1,6 +1,6 @@
 //! The notices that the old system sends of bookings and cancels.
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use openmind_contract::imports::{
     ConnectOldSystem, DisconnectOldSystem, GetPractice, HearOldSystem, OldNotices, Practice,
 };
@@ -39,6 +39,26 @@ fn notice(kind: NoticeKind, at: Timestamp, booking: &str) -> Notice {
         places: Some(12),
         taken: Some(5),
     }
+}
+
+/// Keeps a booked notice of this class and client, heard at that moment.
+pub(super) fn keep_for(moving: &Moving, class: &str, person: &str, now: Timestamp) -> bool {
+    let notice = Notice {
+        kind: NoticeKind::Booked,
+        class: Some(class.to_owned()),
+        person: Some(person.to_owned()),
+        booking: Some("b-answer".to_owned()),
+        at: now,
+        late: None,
+        places: None,
+        taken: None,
+    };
+    job::change(&moving.office.studio.store, |repos| {
+        repos
+            .old_notices()
+            .keep(&moving.import, ("m-answer", &notice), now)
+    })
+    .unwrap()
 }
 
 fn keep(moving: &Moving, message: &str, notice: &Notice, now: &str) -> bool {
@@ -560,6 +580,72 @@ fn a_booking_without_a_notice_is_counted_and_quiet_after_two_days() {
 }
 
 #[test]
+fn a_class_that_is_over_asks_no_booking_without_a_notice() {
+    let mut moving = Moving::brought();
+    add_guest(&moving, "103", "Hal", 9);
+    moving.after_hours(1);
+    put_key(&moving, NEWS_KEY);
+    for _ in 0..10 {
+        moving.after_hours(24);
+        moving.works();
+    }
+    let heard = notices_of(&moving);
+    assert_eq!((heard.unheard, heard.is_quiet), (0, false));
+}
+
+#[test]
+fn a_cancel_after_a_rebooking_is_the_one_that_counts() {
+    let mut moving = Moving::brought();
+    put_key(&moving, NEWS_KEY);
+    let name = connection(&moving);
+    add_guest(&moving, "103", "Hal", 9);
+    let booked_at = moving.office.now.to_string();
+    let booked = created("m-booked", &booked_at, 8, 9, "103");
+    assert_eq!(deliver(&moving, &name, &booked), News::Taken);
+    moving.after_hours(24);
+    moving.works();
+    // Cancelled in time, and booked again, before the next reading.
+    let early = status(
+        "m-early",
+        "2027-01-06T15:00:00Z",
+        "EarlyCancelled",
+        (8, 9, "103"),
+    );
+    let again = created("m-again", "2027-01-06T16:00:00Z", 8, 9, "103");
+    assert_eq!(deliver(&moving, &name, &early), News::Taken);
+    assert_eq!(deliver(&moving, &name, &again), News::Taken);
+    moving.after_hours(24);
+    moving.works();
+    moving.lets(|studio| {
+        let visit = studio
+            .visits
+            .iter_mut()
+            .find(|one| one["Id"] == json!(9))
+            .unwrap();
+        visit["LateCancelled"] = json!(true);
+    });
+    let late = status(
+        "m-late",
+        "2027-01-08T10:00:00Z",
+        "LateCancelled",
+        (8, 9, "103"),
+    );
+    assert_eq!(deliver(&moving, &name, &late), News::Taken);
+    moving.after_hours(24);
+    moving.works();
+    let found = practice(&moving);
+    let cancel = found
+        .differences
+        .iter()
+        .find(|one| one.question == PracticeQuestion::Cancel)
+        .unwrap();
+    assert_eq!(
+        (&cancel.theirs, cancel.at),
+        (&PracticeAnswer::CancelledLate, at("2027-01-08T10:00:00Z"))
+    );
+}
+
+#[test]
 fn a_key_pasted_after_the_last_reading_does_not_count_unheard() {
     let mut moving = Moving::brought();
     moving.after_hours(1);
@@ -728,13 +814,50 @@ fn reconnecting_keeps_the_key_and_disconnecting_forgets_it() {
 
 #[test]
 fn undoing_the_import_leaves_no_notice_behind() {
-    let moving = Moving::brought();
+    let mut moving = Moving::brought();
     put_key(&moving, NEWS_KEY);
     let name = connection(&moving);
     let message = created("m-undo", "2027-01-05T13:00:00Z", 7, 3, "100");
     assert_eq!(deliver(&moving, &name, &message), News::Taken);
     assert_eq!(kept_notices(&moving), 1);
+    add_guest(&moving, "103", "Hal", 9);
+    moving.after_hours(24);
+    moving.works();
+    let all = moving.all();
+    assert_eq!(all.get("unheard_bookings").map_or(0, Vec::len), 1);
     assert!(moving.does_undo());
+    let all = moving.all();
+    assert_eq!(all.get("old_notices").map_or(0, Vec::len), 0);
+    assert_eq!(all.get("unheard_bookings").map_or(0, Vec::len), 0);
+}
+
+#[test]
+fn what_was_heard_is_forgotten_sixty_days_after_the_move() {
+    let mut moving = Moving::brought();
+    put_key(&moving, NEWS_KEY);
+    let name = connection(&moving);
+    let at = moving.office.now.to_string();
+    let message = created("m-old", &at, 7, 3, "100");
+    assert_eq!(deliver(&moving, &name, &message), News::Taken);
+    add_guest(&moving, "103", "Hal", 9);
+    moving.after_hours(24);
+    moving.works();
+    let all = moving.all();
+    assert_eq!(all.get("old_notices").map_or(0, Vec::len), 1);
+    assert_eq!(all.get("unheard_bookings").map_or(0, Vec::len), 1);
+    moving.moves("Gus pays.");
+    let moved_at = job::change(&moving.office.studio.store, |repos| {
+        Ok(repos
+            .imports()
+            .get(&moving.import)?
+            .and_then(|row| row.moved_at))
+    })
+    .unwrap()
+    .unwrap();
+    let later = moved_at
+        .checked_add(SignedDuration::from_hours(60 * 24 + 1))
+        .unwrap();
+    moving.at(&later.to_string());
     let all = moving.all();
     assert_eq!(all.get("old_notices").map_or(0, Vec::len), 0);
     assert_eq!(all.get("unheard_bookings").map_or(0, Vec::len), 0);

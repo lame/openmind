@@ -544,6 +544,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `connect_old_system` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `disconnect_old_system` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `hear_old_system` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `make_answer_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `end_answer_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `start_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `set_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `decide_import_names` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |

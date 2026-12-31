@@ -1,6 +1,7 @@
 //! From a request to an action of `openmind-app`, and back.
 
 use crate::caller::cookie;
+use crate::made_up_cards::MadeUpCards;
 use crate::settings;
 use openmind_adapters::amazon::{self, news::Heard};
 use openmind_adapters::resend;
@@ -12,6 +13,7 @@ use openmind_app::checkout::box_page;
 use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
 use openmind_app::flags::triggers;
+use openmind_app::imports::answers::{self, News as AnswerNews};
 use openmind_app::imports::files;
 use openmind_app::imports::heard;
 use openmind_app::marketing::{clips, feeds, links, media, returned, small};
@@ -22,10 +24,11 @@ use openmind_app::texts::mine::hear_answer;
 use openmind_app::try_out;
 use openmind_app::try_out::fill::{NotFilled, fill};
 use openmind_contract::problem::{Param, Problem, ProblemCode};
+use openmind_contract::try_out::BankAnswer;
 use openmind_core::access::Actor;
 use openmind_core::variable::Variable;
-use openmind_platform::ambient::{IDS, WorkerClock};
-use openmind_ports::ambient::{Clock as _, IdSource};
+use openmind_platform::ambient::IDS;
+use openmind_ports::ambient::IdSource;
 use openmind_ports::database::DbFault;
 use openmind_ports::messages::{MailNews, SignedNews};
 use openmind_ports::old_system::OldSystems;
@@ -389,6 +392,32 @@ pub async fn news(
     }
 }
 
+/// Hears what the server of a website passed on from an old system, after its key was checked.
+pub async fn old_answers(
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (name, mut request): (&str, Request),
+) -> Result<Response> {
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let key = request.headers().get("Openmind-Answer-Key")?;
+    let body = request.bytes().await?;
+    if body.len() > answers::LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let said = answers::hear(store, ask, name, (key.as_deref(), body.as_slice()));
+    match said {
+        Ok(AnswerNews::Taken) => Response::empty(),
+        Ok(AnswerNews::NotAllowed) => problem(ProblemCode::NotAllowed),
+        Ok(AnswerNews::Unreadable) => problem(ProblemCode::UnreadableRequest),
+        Err(fault) => {
+            worker::console_error!("old answers: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
 /// Hears what an old system tells by itself, after its signature was checked.
 pub async fn old_news(
     store: &dyn Store,
@@ -583,14 +612,35 @@ pub(crate) fn json(status: u16, body: String) -> Result<Response> {
 }
 
 /// What only a try-out studio has. For a real one `store` is `None`.
-pub async fn of_try_out<S: Store>(store: Option<&S>, request: Request) -> Result<Response> {
-    let path = request.path();
-    match store {
-        Some(store) if path == try_out::MAIL => try_out_mail(store, &request),
-        Some(store) if path == try_out::FILL && request.method() == Method::Post => {
-            fill_try_out(store, request).await
-        }
+pub async fn of_try_out(
+    store: &impl Store,
+    cards: Option<&MadeUpCards>,
+    ask: &Ask<'_>,
+    request: Request,
+) -> Result<Response> {
+    // Only a try-out studio has them.
+    let Some(cards) = cards else {
+        return problem(ProblemCode::NotFound);
+    };
+    match (request.method(), request.path().as_str()) {
+        (Method::Get, try_out::MAIL) => try_out_mail(store, &request),
+        (Method::Post, try_out::FILL) => fill_try_out(store, ask, request).await,
+        (Method::Post, try_out::BANK) => answer_bank(cards, request).await,
         _ => problem(ProblemCode::NotFound),
+    }
+}
+
+/// What the person tells the made-up bank.
+async fn answer_bank(cards: &MadeUpCards, mut request: Request) -> Result<Response> {
+    let Ok(BankAnswer { secret, good }) = serde_json::from_str(&request.text().await?) else {
+        return problem(ProblemCode::UnreadableRequest);
+    };
+    match cards.bank_checks(&secret, good) {
+        Ok(()) => json(200, "{}".to_owned()),
+        Err(fault) => {
+            worker::console_error!("the bank of a try-out: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
     }
 }
 
@@ -616,11 +666,11 @@ fn try_out_mail(store: &impl Store, request: &Request) -> Result<Response> {
 }
 
 /// Copies what anyone can read at a real studio into an empty try-out studio.
-async fn fill_try_out(store: &impl Store, mut request: Request) -> Result<Response> {
+async fn fill_try_out(store: &impl Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
     let Ok(from) = serde_json::from_str(&request.text().await?) else {
         return problem(ProblemCode::UnreadableRequest);
     };
-    match fill(store, &from, &IDS, WorkerClock.now()) {
+    match fill(store, &from, ask) {
         Ok(()) => json(200, "{}".to_owned()),
         Err(NotFilled::NotEmpty) => problem(ProblemCode::AlreadySetUp),
         Err(NotFilled::Unreadable) => problem(ProblemCode::UnreadableRequest),

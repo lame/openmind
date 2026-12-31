@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::imports::{
     ConnectOldSystem, DirectWay, DisconnectOldSystem, HearOldSystem, OldAccount, OldNotices,
 };
@@ -13,16 +14,20 @@ use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
 use openmind_core::id::{Connection, Id, Merchant};
 use openmind_core::import::columns::{Columns, Field};
-use openmind_core::import::fetch::{Errand, Fetch, Want, Whom, is_due, loses_too_much};
+use openmind_core::import::fetch::{
+    Errand, Fetch, FetchKind, SOON, SOON_A_DAY, Want, Whom, around_today, classes_to_ask, is_due,
+    is_too_old, loses_too_much,
+};
 use openmind_core::import::notice::{booked_at, is_quiet};
-use openmind_core::import::plan::{Fetched, ImportState, Step};
+use openmind_core::import::plan::{Fetched, ImportState, Soon, Step};
 use openmind_core::import::read::{DayOrder, DecimalSign, Writing};
-use openmind_core::import::record::OutsideBooking;
+use openmind_core::import::record::{OutsideBooking, Record};
 use openmind_core::import::translate::{Reading, Translated, is_over, is_used_up, translate};
 use openmind_core::import::{ImportPart, ImportSource, Verdict};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::linked::LinkState;
 use openmind_core::secret::Secret;
+use openmind_core::sign_in::after;
 use openmind_core::variable::Variable;
 use openmind_ports::database::DbFault;
 use openmind_ports::old_system::{self, OldDoor, OldSystem, OldSystems, Page, ToldRow};
@@ -35,7 +40,7 @@ use serde::{Deserialize, Serialize};
 
 use super::job::{Went, change, in_step};
 use super::reading::{add_said_before, read_row};
-use super::round::Round;
+use super::round::{Not, Round};
 use super::{begin, found, is_waiting, note, runs_it, waiting};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Said, Stop};
 use crate::form::Form;
@@ -143,6 +148,19 @@ pub(super) fn account(
             is_quiet: quiet,
         },
     }))
+}
+
+/// Whether the key with which the old system signs its notices is set.
+pub(super) fn hears_notices(
+    import: &ImportRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<bool, DbFault> {
+    let Some(row) = repos.connections().old_account(&import.merchant)? else {
+        return Ok(false);
+    };
+    let kept = unseal(&row, &ask.secrets.root);
+    Ok(kept.is_some_and(|kept| kept.notices.is_some()))
 }
 
 /// Tries the sign-in there, for someone who may connect it.
@@ -428,48 +446,239 @@ pub(super) fn begin_reading(
     )
 }
 
-/// Once a day it is read again by itself, for as long as the studio runs there. Answers whether a
-/// reading began.
+/// Whether a reading began, and when the next class waits to be asked for.
+pub(super) struct Begun {
+    pub(super) began: bool,
+    pub(super) due: Option<Timestamp>,
+}
+
+fn none() -> Begun {
+    Begun {
+        began: false,
+        due: None,
+    }
+}
+
+fn stopped_by_fault(import: &ImportRow) -> bool {
+    let is_stopped = [NOT_ALLOWED, NOT_UNDERSTOOD, GONE_MUCH];
+    import
+        .fault
+        .as_deref()
+        .is_some_and(|it| is_stopped.contains(&it))
+}
+
+/// The account that we may read, while the way is open.
+fn working_account(
+    import: &ImportRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<OldAccountRow>, DbFault> {
+    let account = repos.connections().old_account(&import.merchant)?;
+    let is_open = account
+        .as_ref()
+        .is_some_and(|row| row.state == LinkState::Working);
+    let is_readable = is_open && way(import.source, ask) == DirectWay::Open;
+    Ok(account.filter(|_| is_readable))
+}
+
+/// Once a day it is read again by itself, and between those, soon after notices. Answers whether a
+/// reading began, and when the next quick one is due.
 pub(super) fn begin_due(
     all: &[ImportRow],
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<bool, DbFault> {
+) -> Result<Begun, DbFault> {
+    let mut due: Option<Timestamp> = None;
     for import in all {
-        let is_there = matches!(import.state, ImportState::Open | ImportState::Applied);
-        let is_stopped = [NOT_ALLOWED, NOT_UNDERSTOOD, GONE_MUCH];
-        let is_stopped = import
-            .fault
-            .as_deref()
-            .is_some_and(|it| is_stopped.contains(&it));
-        let last = import
-            .fetched
-            .as_ref()
-            .filter(|last| is_due(last.at, ask.now));
-        if !is_there || is_stopped || last.is_none() {
-            continue;
+        let begun = begin_one(import, repos, ask)?;
+        if begun.began {
+            return Ok(begun);
         }
-        let account = repos.connections().old_account(&import.merchant)?;
-        let is_open = account.is_some_and(|row| row.state == LinkState::Working);
-        if !is_open || way(import.source, ask) != DirectWay::Open {
-            continue;
+        if let Some(at) = begun.due {
+            due = Some(due.map_or(at, |earlier| earlier.min(at)));
         }
-        let Ok(mut fetch) = questions(import, repos, ask) else {
-            continue;
-        };
-        // What waits for a person already must not come over with it.
-        let counts = repos.imports().counts(&import.id)?;
-        fetch.by_itself = !counts.iter().any(|count| is_waiting(count.verdict));
-        repos.imports().change(&ImportRow {
-            round: import.round.saturating_add(1),
-            step: Some(Step::Fetch(fetch)),
-            fault: None,
-            ..import.clone()
-        })?;
-        note(&import.id, repos, ask)?;
-        return Ok(true);
     }
-    Ok(false)
+    Ok(Begun { began: false, due })
+}
+
+fn begin_one(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Begun, DbFault> {
+    let is_there = matches!(import.state, ImportState::Open | ImportState::Applied);
+    if !is_there || stopped_by_fault(import) {
+        return Ok(none());
+    }
+    let Some(account) = working_account(import, repos, ask)? else {
+        return Ok(none());
+    };
+    let is_daily = import
+        .fetched
+        .as_ref()
+        .is_some_and(|last| is_due(last.at, ask.now));
+    if is_daily {
+        return daily_begun(import, repos, ask);
+    }
+    begin_soon(import, &account, repos, ask)
+}
+
+fn daily_begun(import: &ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Begun, DbFault> {
+    let Ok(mut fetch) = questions(import, repos, ask) else {
+        return Ok(none());
+    };
+    // What waits for a person already must not come over with it.
+    let counts = repos.imports().counts(&import.id)?;
+    fetch.by_itself = !counts.iter().any(|count| is_waiting(count.verdict));
+    repos.imports().change(&ImportRow {
+        round: import.round.saturating_add(1),
+        step: Some(Step::Fetch(fetch)),
+        fault: None,
+        ..import.clone()
+    })?;
+    note(&import.id, repos, ask)?;
+    Ok(Begun {
+        began: true,
+        due: None,
+    })
+}
+
+fn begin_soon(
+    import: &ImportRow,
+    account: &OldAccountRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Begun, DbFault> {
+    let Some(kept) = unseal(account, &ask.secrets.root) else {
+        return Ok(none());
+    };
+    if import.state != ImportState::Applied || kept.notices.is_none() {
+        return Ok(none());
+    }
+    let counts = repos.imports().counts(&import.id)?;
+    if counts.iter().any(|count| is_waiting(count.verdict)) {
+        return Ok(none());
+    }
+    let Some(fetched) = import.fetched.as_ref() else {
+        return Ok(none());
+    };
+    let round = Round::new(import, repos, ask)?;
+    let today = round.studio.time_zone.day(ask.now);
+    let since = since_for_soon(fetched);
+    let heard = repos
+        .old_notices()
+        .classes_since(&import.id, since, SOON_A_DAY)?;
+    let waiting = waiting_heard(fetched, &heard);
+    let waiting = known_classes(&round, waiting, today)?;
+    let allowed = classes_to_ask(fetched.soon.as_ref(), today);
+    if allowed == 0 {
+        return Ok(none());
+    }
+    let Some((_, oldest)) = waiting.first() else {
+        return Ok(none());
+    };
+    let ready_at = after(*oldest, SOON);
+    if ready_at > ask.now {
+        return Ok(Begun {
+            began: false,
+            due: Some(ready_at),
+        });
+    }
+    start_soon(&round, (fetched, waiting, allowed), repos, ask)
+}
+
+fn since_for_soon(fetched: &Fetched) -> Timestamp {
+    let base = fetched.began_at.unwrap_or(fetched.at);
+    fetched
+        .soon
+        .as_ref()
+        .map_or(base, |soon| base.max(soon.began_at))
+}
+
+/// What waits for a quick reading: the classes left out before and those heard since it began,
+/// each once with the older moment, oldest first. A class that a daily reading saw is dropped.
+fn waiting_heard(fetched: &Fetched, heard: &[(String, Timestamp)]) -> Vec<(String, Timestamp)> {
+    let daily_from = fetched.began_at.unwrap_or(fetched.at);
+    let left = fetched
+        .soon
+        .as_ref()
+        .map_or(&[][..], |soon| soon.left.as_slice());
+    let mut moments: BTreeMap<String, Timestamp> = BTreeMap::new();
+    for (id, at) in left.iter().chain(heard.iter()) {
+        if *at < daily_from {
+            continue;
+        }
+        let older = moments.get(id).map_or(*at, |was| (*was).min(*at));
+        moments.insert(id.clone(), older);
+    }
+    let mut waiting: Vec<(String, Timestamp)> = moments.into_iter().collect();
+    waiting.sort_by_key(|(_, at)| *at);
+    waiting
+}
+
+fn known_classes(
+    round: &Round<'_>,
+    heard: Vec<(String, Timestamp)>,
+    today: Date,
+) -> Result<Vec<(String, Timestamp)>, DbFault> {
+    let mut waiting = Vec::new();
+    for (id, heard_at) in heard {
+        let row = round.row(ImportPart::Sessions, (Some(&id), None), Field::SessionId);
+        let day = match row {
+            Ok(row) => row.record.day(Field::Day),
+            Err(Not::Db(fault)) => return Err(fault),
+            Err(Not::Because(_) | Not::Now(_)) => None,
+        };
+        if day.is_some_and(|day| !is_too_old(day, today)) {
+            waiting.push((id, heard_at));
+        }
+    }
+    Ok(waiting)
+}
+
+fn start_soon(
+    round: &Round<'_>,
+    (fetched, waiting, allowed): (&Fetched, Vec<(String, Timestamp)>, usize),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Begun, DbFault> {
+    let import = round.import;
+    let today = round.studio.time_zone.day(ask.now);
+    let (chosen, rest) = waiting.split_at(allowed.min(waiting.len()));
+    let ids: Vec<String> = chosen.iter().map(|(id, _)| id.clone()).collect();
+    let began_at = ask.now;
+    let new_round = import.round.saturating_add(1);
+    let asked = fetched
+        .soon
+        .as_ref()
+        .filter(|soon| soon.day == today)
+        .map_or(0, |soon| soon.asked);
+    let soon = Soon {
+        at: began_at,
+        began_at,
+        round: new_round,
+        classes: ids.clone(),
+        left: rest.to_vec(),
+        goes_on: true,
+        day: today,
+        asked,
+        is_over: false,
+    };
+    let mut fetch = Fetch::classes(ids, around_today(today));
+    fetch.by_itself = true;
+    fetch.began_at = Some(began_at);
+    let fetched = Fetched {
+        soon: Some(soon),
+        ..fetched.clone()
+    };
+    repos.imports().change(&ImportRow {
+        round: new_round,
+        step: Some(Step::Fetch(fetch)),
+        fault: None,
+        fetched: Some(fetched),
+        ..import.clone()
+    })?;
+    note(&import.id, repos, ask)?;
+    Ok(Begun {
+        began: true,
+        due: None,
+    })
 }
 
 /// How one question went.
@@ -651,7 +860,10 @@ pub(super) async fn fetch(
         (Heard::Page(page), Some(from)) => {
             let round = Round::new(import, repos, ask)?;
             keep(&page.rows, from, &round)?;
-            let after = fetch.clone().answered(page.next, page.booked.clone());
+            let named = named_classes(&page.rows);
+            let after = fetch
+                .clone()
+                .answered_named(page.next, &named, page.booked.clone());
             go_on(after, import, repos, ask)
         }
         (Heard::Stop(why), _) => Ok(stopped(import, why)),
@@ -659,12 +871,53 @@ pub(super) async fn fetch(
     })
 }
 
+/// A quick reading that stopped leaves the classes that it did not read to the next one.
+pub(super) fn stopped_soon(import: &ImportRow, fetch: &Fetch) -> Option<Fetched> {
+    if fetch.kind != FetchKind::Classes {
+        return None;
+    }
+    let mut fetched = import.fetched.clone()?;
+    let soon = fetched.soon.as_mut()?;
+    let began_at = soon.began_at;
+    let mut classes = Vec::new();
+    let mut left = soon.left.clone();
+    for id in &soon.classes {
+        if fetch.read.contains(id) {
+            classes.push(id.clone());
+        } else {
+            left.push((id.clone(), began_at));
+        }
+    }
+    soon.classes = classes;
+    soon.left = left;
+    soon.asked = soon.asked.saturating_add(fetch.asked);
+    soon.is_over = true;
+    Some(fetched)
+}
+
+/// What a step that stopped leaves of a quick reading.
+pub(super) fn stopped_fetched(import: &ImportRow) -> Option<Fetched> {
+    let Some(Step::Fetch(fetch)) = import.step.as_ref() else {
+        return import.fetched.clone();
+    };
+    stopped_soon(import, fetch).or_else(|| import.fetched.clone())
+}
+
 fn stopped(import: &ImportRow, why: &str) -> Went {
     Went::from(ImportRow {
         step: None,
         fault: Some(why.to_owned()),
+        fetched: stopped_fetched(import),
         ..import.clone()
     })
+}
+
+/// The classes that a page about classes named.
+fn named_classes(rows: &[ToldRow]) -> Vec<String> {
+    let sessions = rows.iter().filter(|row| row.part == ImportPart::Sessions);
+    sessions
+        .filter_map(|row| row.told.get(&Field::SessionId).cloned())
+        .collect()
 }
 
 /// Finds the next question. When there is none, the rows are looked at as those of files are.
@@ -693,22 +946,50 @@ fn go_on(
                 };
                 fetch.of_client(person)
             }
-            None => {
-                return Ok(Went::from(ImportRow {
-                    step: Some(Step::Sweep),
-                    fault: None,
-                    fetched: Some(Fetched {
-                        at: ask.now,
-                        round: import.round,
-                        covers: fetch.covers().to_vec(),
-                        began_at: fetch.began_at,
-                        goes_on: fetch.by_itself && import.state == ImportState::Applied,
-                    }),
-                    ..import.clone()
-                }));
-            }
+            None => return Ok(Went::from(finished(&fetch, import, ask))),
         };
     }
+}
+
+/// Keeps what the reading came to, and moves on to look at its rows.
+fn finished(fetch: &Fetch, import: &ImportRow, ask: &Ask<'_>) -> ImportRow {
+    let goes_on = fetch.by_itself && import.state == ImportState::Applied;
+    let fetched = match fetch.kind {
+        FetchKind::Classes => finished_soon(fetch, import, goes_on, ask.now),
+        FetchKind::Whole | FetchKind::News => Fetched {
+            at: ask.now,
+            round: import.round,
+            covers: fetch.covers().to_vec(),
+            began_at: fetch.began_at,
+            goes_on,
+            soon: import.fetched.as_ref().and_then(|last| last.soon.clone()),
+        },
+    };
+    ImportRow {
+        step: Some(Step::Sweep),
+        fault: None,
+        fetched: Some(fetched),
+        ..import.clone()
+    }
+}
+
+/// A quick reading leaves the daily one as it was, and only notes what it read.
+fn finished_soon(fetch: &Fetch, import: &ImportRow, goes_on: bool, now: Timestamp) -> Fetched {
+    let mut fetched = import.fetched.clone().unwrap_or(Fetched {
+        at: now,
+        round: import.round,
+        covers: Vec::new(),
+        began_at: fetch.began_at,
+        goes_on,
+        soon: None,
+    });
+    if let Some(soon) = fetched.soon.as_mut() {
+        soon.at = now;
+        soon.goes_on = goes_on;
+        soon.classes.clone_from(&fetch.read);
+        soon.asked = soon.asked.saturating_add(fetch.asked);
+    }
+    fetched
 }
 
 /// The same way as the rows of a file go. A row that comes twice is the same thing seen twice,
@@ -742,7 +1023,12 @@ fn keep(rows: &[ToldRow], from: &FromOld<'_>, round: &Round<'_>) -> Result<(), D
         let new = read_row(row.part, said);
         let outside_id = new.outside_id.clone();
         let kept = round.repos.imports().keep(&import.id, &new, import.round)?;
-        keep_notice_time(round, (notice, from.since), (&outside_id, kept))?;
+        keep_notice_time(
+            round,
+            (notice, from.since),
+            (&outside_id, kept),
+            &new.record,
+        )?;
     }
     Ok(())
 }
@@ -781,13 +1067,14 @@ fn keep_notice_time(
     round: &Round<'_>,
     (notice, since): (Option<bool>, Option<Timestamp>),
     (outside_id, kept): (&str, KeptRow),
+    record: &Record,
 ) -> Result<(), DbFault> {
     match notice {
         Some(true) => round
             .repos
             .old_notices()
             .found(&round.import.id, outside_id),
-        Some(false) => miss_notice(round, since, (outside_id, kept)),
+        Some(false) => miss_notice(round, since, (outside_id, kept), record),
         None => Ok(()),
     }
 }
@@ -796,10 +1083,14 @@ fn miss_notice(
     round: &Round<'_>,
     since: Option<Timestamp>,
     (outside_id, kept): (&str, KeptRow),
+    record: &Record,
 ) -> Result<(), DbFault> {
     let Some(since) = since.filter(|_| matches!(kept, KeptRow::New)) else {
         return Ok(());
     };
+    if is_over(ImportPart::Bookings, record, round.today) {
+        return Ok(());
+    }
     let last = round
         .repos
         .practice()
@@ -854,8 +1145,11 @@ pub(super) fn after_check(round: &Round<'_>) -> Result<ImportRow, DbFault> {
         fault: None,
         ..import.clone()
     };
-    let last = import.fetched.as_ref();
-    let goes_on = last.is_some_and(|last| last.goes_on && last.round == import.round);
+    let goes_on = round.soon().is_some_and(|soon| soon.goes_on)
+        || import
+            .fetched
+            .as_ref()
+            .is_some_and(|last| last.goes_on && last.round == import.round);
     if !goes_on {
         return Ok(rests);
     }

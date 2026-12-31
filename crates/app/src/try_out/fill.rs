@@ -26,21 +26,25 @@ use openmind_core::product::{
 };
 use openmind_core::schedule::{Changed, Day, SessionState, Slot};
 use openmind_core::studio::StudioState;
-use openmind_ports::ambient::IdSource;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::people::{NewEmail, NewPerson, PersonName, SignsIn};
 use openmind_ports::repos::places::{LocationRow, StudioRow};
 use openmind_ports::repos::products::{PriceRow, ProductRow};
+use openmind_ports::repos::saved_cards::{CardState, Payer, SavedCardRow};
 use openmind_ports::repos::schedule::{Profile, SessionRow, Staging};
 use openmind_ports::repos::services::ServiceRow;
 use openmind_ports::repos::team::NewGrant;
 use openmind_ports::repos::{Company, Ending, NewCompany, Repos, Store};
 
+use crate::action::Ask;
+use crate::card_accounts::made_up;
+
 /// Private sessions can be had at these hours of each day. The real ones are nobody's business.
 const OPENS: i8 = 9;
 const CLOSES: i8 = 18;
 const OWNER: &str = "owner@example.com";
+const CLIENT: &str = "client@example.com";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotFilled {
@@ -60,23 +64,18 @@ impl From<DbFault> for NotFilled {
 struct Filling<'a> {
     from: &'a Snapshot,
     repos: &'a dyn Repos,
-    ids: &'a dyn IdSource,
+    ask: &'a Ask<'a>,
     now: Timestamp,
 }
 
-pub fn fill(
-    store: &dyn Store,
-    from: &Snapshot,
-    ids: &dyn IdSource,
-    now: Timestamp,
-) -> Result<(), NotFilled> {
+pub fn fill(store: &dyn Store, from: &Snapshot, ask: &Ask<'_>) -> Result<(), NotFilled> {
     let mut filled = Err(NotFilled::Unreadable);
     let done = store.change(&mut |repos| {
         let filling = Filling {
             from,
             repos,
-            ids,
-            now,
+            ask,
+            now: ask.now,
         };
         filled = filling.all();
         Ok(if filled.is_ok() {
@@ -133,7 +132,7 @@ fn names(line: &CoverageLine, option: &AppointmentOptionInfo) -> bool {
 
 impl Filling<'_> {
     fn new_id<K: Kind>(&self) -> Result<Id<K>, NotFilled> {
-        read(&self.ids.next(K::PREFIX))
+        Ok(self.ask.new_id()?)
     }
 
     fn all(&self) -> Result<(), NotFilled> {
@@ -143,6 +142,7 @@ impl Filling<'_> {
         }
         let merchant = self.company()?;
         self.owner()?;
+        self.client(&merchant)?;
         for service in &self.from.facts.services.items {
             self.service(service)?;
         }
@@ -225,12 +225,11 @@ impl Filling<'_> {
         Ok(merchant)
     }
 
-    /// So that someone can look at the office too.
-    fn owner(&self) -> Result<(), NotFilled> {
+    fn person(&self, (given, family): (&str, &str), email: &str) -> Result<Id<Person>, NotFilled> {
         let person: Id<Person> = self.new_id()?;
         let name = PersonName {
-            given: "Olive".to_owned(),
-            family: "Owner".to_owned(),
+            given: given.to_owned(),
+            family: family.to_owned(),
         };
         let new = NewPerson {
             id: person.clone(),
@@ -241,10 +240,40 @@ impl Filling<'_> {
         self.repos.people().add_email(&NewEmail {
             id: self.new_id()?,
             person: person.clone(),
-            email: read(OWNER)?,
+            email: read(email)?,
             signs_in: SignsIn::Yes,
             verified_at: Some(self.now),
         })?;
+        Ok(person)
+    }
+
+    /// Cards are paid at the made-up provider, which knows this client and two cards of theirs.
+    fn client(&self, merchant: &Id<Merchant>) -> Result<(), NotFilled> {
+        made_up(merchant, self.repos, self.ask)?;
+        let payer = Payer {
+            person: self.person(("Cleo", "Client"), CLIENT)?,
+            merchant: merchant.clone(),
+        };
+        let cards = self.repos.saved_cards();
+        cards.keep_customer(&payer, &read("cus_000")?)?;
+        for (known_as, last4, is_default) in [("pm_001", "0005", false), ("pm_000", "4242", true)] {
+            cards.add(&SavedCardRow {
+                id: self.new_id()?,
+                payer: payer.clone(),
+                known_as: read(known_as)?,
+                brand: "visa".to_owned(),
+                last4: last4.to_owned(),
+                expires: Some("2030-12".to_owned()),
+                is_default,
+                state: CardState::Usable,
+            })?;
+        }
+        Ok(())
+    }
+
+    /// So that someone can look at the office too.
+    fn owner(&self) -> Result<(), NotFilled> {
+        let person = self.person(("Olive", "Owner"), OWNER)?;
         let grant = NewGrant {
             id: self.new_id()?,
             person,

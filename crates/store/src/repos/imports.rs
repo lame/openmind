@@ -19,6 +19,16 @@ use crate::columns::{
     as_json, at, chosen, first, json, maybe_at, maybe_json, maybe_time, number, parsed, time, word,
 };
 
+/// At most one row for each part and verdict that waits to be brought over.
+const WAITING: &str = "SELECT 1 AS n FROM import_rows INDEXED BY import_rows_verdict
+    WHERE import_id = ? AND part = ? AND verdict IN ('unchecked','create','link','update','gone')
+    LIMIT 1";
+/// A booking row of this class that a person must look at, found among the few that are so.
+const LOST_BOOKING: &str = "SELECT 1 AS n FROM import_rows INDEXED BY import_rows_verdict
+    WHERE import_id = ?1 AND part = 'bookings' AND verdict IN ('problem', 'left_out')
+      AND json_extract(record_json, '$.session_id') = ?2
+    LIMIT 1";
+
 fn import(row: &dyn Row) -> Result<ImportRow, DbFault> {
     Ok(ImportRow {
         id: parsed(row, "import_id")?,
@@ -413,6 +423,44 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         Ok(!found.is_empty())
     }
 
+    fn has_lost_booking(&self, id: &Id<Import>, class_id: &str) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            LOST_BOOKING,
+            &[id.as_str().into(), class_id.into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
+    fn has_waiting(&self, id: &Id<Import>) -> Result<bool, DbFault> {
+        for part in ImportPart::ALL {
+            let found = self
+                .0
+                .rows(WAITING, &[id.as_str().into(), word(&part)?], |row| {
+                    row.int("n")
+                })?;
+            if !found.is_empty() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn of_client(
+        &self,
+        id: &Id<Import>,
+        part: ImportPart,
+        who: &str,
+    ) -> Result<Vec<StagedRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM import_rows INDEXED BY import_rows_who
+             WHERE import_id = ? AND part = ? AND part NOT IN ('past_visits', 'past_sales')
+               AND who = ? ORDER BY outside_id",
+            &[id.as_str().into(), word(&part)?, who.into()],
+            staged,
+        )
+    }
+
     fn next_client(&self, id: &Id<Import>, after: Option<&str>) -> Result<Option<String>, DbFault> {
         // A name that we made ourselves begins with `~`, and the other system does not know it.
         let found = self.0.rows(
@@ -655,6 +703,43 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
              WHERE import_id = ?1 AND part = ?2 AND outside_id IN (
                SELECT outside_id FROM import_rows INDEXED BY import_rows_round
                WHERE import_id = ?1 AND part = ?2 AND round < ?3 LIMIT ?4)",
+        ];
+        let mut found = false;
+        for sql in statements {
+            found |= self.0.run(sql, &about)? > 0;
+        }
+        Ok(found)
+    }
+
+    fn sweep_classes(
+        &self,
+        id: &Id<Import>,
+        classes: &[String],
+        round: u32,
+        most: u32,
+    ) -> Result<bool, DbFault> {
+        let classes = as_json(classes)?;
+        let about = [
+            id.as_str().into(),
+            i64::from(round).into(),
+            i64::from(most).into(),
+            classes,
+        ];
+        let statements = [
+            "DELETE FROM import_rows WHERE import_id = ?1 AND part = 'bookings'
+               AND outside_id IN (
+                 SELECT outside_id FROM import_rows INDEXED BY import_rows_round
+                 WHERE import_id = ?1 AND part = 'bookings' AND round < ?2 AND our_id IS NULL
+                   AND json_extract(record_json, '$.session_id')
+                     IN (SELECT value FROM json_each(?4))
+                 LIMIT ?3)",
+            "UPDATE import_rows SET verdict = iif(ours_since IS NULL, 'gone', verdict), round = ?2
+             WHERE import_id = ?1 AND part = 'bookings' AND outside_id IN (
+               SELECT outside_id FROM import_rows INDEXED BY import_rows_round
+               WHERE import_id = ?1 AND part = 'bookings' AND round < ?2
+                 AND json_extract(record_json, '$.session_id')
+                   IN (SELECT value FROM json_each(?4))
+               LIMIT ?3)",
         ];
         let mut found = false;
         for sql in statements {
@@ -1091,7 +1176,9 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO entitlements (entitlement_id, person_id, product_id, merchant_id, source,
                source_id, uses_granted, value_cents, starts_on, expires_on, state, created_at)
-             SELECT ?1, person_id, product_id, merchant_id, 'import', 'split/' || ?3,
+             SELECT ?1, person_id, product_id, merchant_id, 'import',
+               CASE WHEN uses_granted IS NULL THEN 'split/unlimited/' || ?3
+                 ELSE 'split/' || ?3 END,
                (SELECT sum(uses) FROM entitlement_uses WHERE entitlement_id = ?2 AND booking_id = ?3),
                (SELECT sum(value_cents) FROM entitlement_uses
                 WHERE entitlement_id = ?2 AND booking_id = ?3),
@@ -1213,5 +1300,32 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
             self.0.run(sql, &[id.as_str().into()])?;
         }
         Ok(dropped)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use openmind_ports::database::{Database as _, Sql as _, SqlValue};
+    use openmind_testkit::sqlite::Sqlite;
+
+    use super::{LOST_BOOKING, WAITING};
+    use crate::migrations::{ALL, migrate};
+
+    fn plan(database: &Sqlite, sql: &'static str, values: &[SqlValue]) -> String {
+        let asks = Box::leak(format!("EXPLAIN QUERY PLAN {sql}").into_boxed_str());
+        let steps = database
+            .look(|tx| tx.rows(asks, values, |row| row.text("detail")))
+            .unwrap();
+        steps.join(" | ")
+    }
+
+    #[test]
+    fn waiting_and_lost_bookings_are_found_by_their_indexes() {
+        let database = Sqlite::new().unwrap();
+        migrate(&database, ALL, jiff::Timestamp::UNIX_EPOCH).unwrap();
+        let waiting = plan(&database, WAITING, &["m".into(), "bookings".into()]);
+        assert!(waiting.contains("import_rows_verdict"), "{}", waiting);
+        let lost = plan(&database, LOST_BOOKING, &["m".into(), "8".into()]);
+        assert!(lost.contains("import_rows_verdict"), "{}", lost);
     }
 }

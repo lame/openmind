@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import type { Shown, Visit } from './check/browser.ts';
 import { COMMANDS } from './commands/index.ts';
 import { EXIT } from './failure.ts';
 import { fieldsOf, textOf } from './json.ts';
@@ -568,4 +569,91 @@ it('takes a switch of its own that is turned off, and --version after --json', a
   expect(await computer.run(...login, '--with-key=false')).toBe(EXIT.waits);
   expect(await computer.run(...login, '--with-key=maybe')).toBe(EXIT.usage);
   expect(await computer.run('--json', '--version')).toBe(EXIT.done);
+});
+
+const WEBSITE = 'https://www.example.com';
+const NOTHING = { spots: [], told: [], fields: [], frames: [], policies: [] };
+
+/** A computer whose browser has seen this page. */
+function looksAt(shown: Partial<Shown>, asked = [`${STUDIO}/sdk/v1.js`]) {
+  const computer = new Computer();
+  let isOpen = true;
+  const visit = (address: string): Promise<Visit> =>
+    Promise.resolve({
+      ...{ address, failed: null, sources: [], asked, refused: [], errors: [] },
+      ...{ came: [], blocked: [], policies: [], unreachable: [] },
+      look: () => Promise.resolve({ ...NOTHING, ...shown }),
+    });
+  const close = () => {
+    isOpen = false;
+    return Promise.resolve();
+  };
+  computer.browser = { visit, close };
+  computer.says = {
+    '/api/v1/public/snapshot': () => ({ facts: {}, schedules: [] }),
+    '/api/v1/public/sites/here': (_, { headers }) => ({ listed: headers?.['Origin'] === WEBSITE }),
+  };
+  return { computer, isOpen: () => isOpen };
+}
+
+it('checks a website without a sign-in, and says by its exit whether anything is left', async () => {
+  const good = looksAt({});
+  expect(await good.computer.run('check-site', 'www.example.com')).toBe(EXIT.done);
+  expect(good.computer.printed).toMatchObject({ openmind: STUDIO, findings: [] });
+  expect(good.isOpen()).toBe(false);
+
+  const bad = looksAt({ fields: [{ where: '#card', about: 'autocomplete=cc-number' }] });
+  const pages = [`${WEBSITE}/`, 'https://preview.example.net/'];
+  expect(await bad.computer.run('check-site', ...pages)).toBe(EXIT.refused);
+  expect(bad.computer.printed).toMatchObject({
+    pages,
+    guide: `${STUDIO}/developers/sites.md`,
+    findings: [{ rule: 'no_card_field', where: '#card' }, { rule: 'website_listed' }],
+  });
+  expect(bad.computer.out.join()).toContain('origin=https%3A%2F%2Fpreview.example.net');
+});
+
+it('needs a page, and a studio that it belongs to', async () => {
+  const { computer, isOpen } = looksAt({}, []);
+  expect(await computer.run('check-site')).toBe(EXIT.usage);
+  expect(await computer.run('check-site', 'ftp://www.example.com')).toBe(EXIT.usage);
+  expect(await computer.run('check-site', WEBSITE)).toBe(EXIT.refused);
+  expect(computer.printed).toMatchObject({ openmind: null, findings: [{ rule: 'uses_openmind' }] });
+  expect(await computer.run('check-site', WEBSITE, '--openmind', STUDIO)).toBe(EXIT.done);
+  computer.says = { '/api/v1/public/snapshot': () => ({ items: [] }) };
+  expect(await computer.run('check-site', WEBSITE, '--openmind', STUDIO)).toBe(EXIT.usage);
+  expect(computer.told['code']).toBe('not_openmind');
+  computer.says = {};
+  expect(await computer.run('check-site', WEBSITE, '--openmind', STUDIO)).toBe(EXIT.unreachable);
+  expect(isOpen()).toBe(false);
+});
+
+it('takes no other service for an Openmind, and goes on after a page that can not be read', async () => {
+  const { computer } = looksAt({}, ['https://forms.example/api/v1/send', `${STUDIO}/sdk/v1.js`]);
+  expect(await computer.run('check-site', WEBSITE)).toBe(EXIT.done);
+  expect(computer.printed).toMatchObject({ openmind: STUDIO });
+  const other = looksAt({}, ['https://forms.example/api/v1/send']).computer;
+  other.says = { '/api/v1/public/snapshot': () => ({ items: [] }) };
+  await other.run('check-site', WEBSITE);
+  expect(other.printed).toMatchObject({ openmind: null, findings: [{ rule: 'uses_openmind' }] });
+
+  const { visit, close } = computer.browser;
+  const odd = async (address: string): Promise<Visit> => ({
+    ...(await visit(address)),
+    ...(address.endsWith('/odd') && { look: () => Promise.reject(new Error('too odd')) }),
+  });
+  computer.browser = { visit: odd, close };
+  await computer.run('check-site', `${WEBSITE}/odd`, 'https://preview.example.net');
+  expect(computer.printed).toMatchObject({
+    findings: [
+      { rule: 'page_loads', where: `${WEBSITE}/odd`, seen: 'too odd' },
+      { rule: 'website_listed', where: 'https://preview.example.net' },
+    ],
+  });
+});
+
+it('does not ask to list a page of this computer', async () => {
+  const { computer } = looksAt({});
+  expect(await computer.run('check-site', 'http://localhost:3000')).toBe(EXIT.done);
+  expect(computer.err.join()).toContain("can't be listed");
 });

@@ -20,6 +20,7 @@ CREATE TABLE old_notices (
 CREATE INDEX old_notices_class ON old_notices (import_id, class_id, who);
 CREATE INDEX old_notices_booking ON old_notices (import_id, booking_id) WHERE booking_id IS NOT NULL;
 CREATE INDEX old_notices_heard ON old_notices (import_id, heard_at);
+CREATE INDEX old_notices_unknown ON old_notices (import_id, heard_at) WHERE kind = 'unknown';
 
 -- A booking that a reading found new, and of which no notice had come.
 CREATE TABLE unheard_bookings (

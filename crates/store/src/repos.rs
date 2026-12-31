@@ -50,6 +50,7 @@ use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
 use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::notes::NoteRepo;
+use openmind_ports::repos::old_answers::OldAnswerRepo;
 use openmind_ports::repos::old_notices::OldNoticeRepo;
 use openmind_ports::repos::online::LiveRepo;
 use openmind_ports::repos::openid::OpenIdRepo;
@@ -138,6 +139,7 @@ mod media;
 mod memberships;
 mod news;
 mod notes;
+mod old_answers;
 mod old_notices;
 mod online;
 mod openid;
@@ -235,6 +237,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn practice(&self) -> &dyn PracticeRepo {
+        self
+    }
+    fn old_answers(&self) -> &dyn OldAnswerRepo {
         self
     }
     fn old_notices(&self) -> &dyn OldNoticeRepo {

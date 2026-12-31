@@ -85,10 +85,21 @@ fn is_called_off(row: &StagedRow, round: &Round<'_>) -> Result<bool, DbFault> {
     Ok(class.verdict == Verdict::Gone && (is_said || is_to_come))
 }
 
+/// When the reading before this one ended. A quick reading has no `note_reading`, so it compares
+/// with the last daily reading instead.
+fn last_reading(part: ImportPart, round: &Round<'_>) -> Result<Option<Timestamp>, DbFault> {
+    let practice = round.repos.practice();
+    if round.soon().is_some() {
+        practice.last_read(&round.import.id, part)
+    } else {
+        practice.read_before(&round.import.id, part)
+    }
+}
+
 /// Whether a booking was made after the last reading of such rows. One that was made before says
 /// nothing new, and how full its class was then is not known. A day is left for how old a file was.
 fn is_since_last(part: ImportPart, at: Timestamp, round: &Round<'_>) -> Result<bool, DbFault> {
-    let last = round.repos.practice().read_before(&round.import.id, part)?;
+    let last = last_reading(part, round)?;
     let day = SignedDuration::from_hours(24);
     Ok(last.is_some_and(|last| last.saturating_sub(day).is_ok_and(|from| at >= from)))
 }
@@ -205,19 +216,21 @@ fn notice_given_up(row: &StagedRow, round: &Round<'_>) -> Result<Option<GivenUp>
     Ok(given_up(&notices, (after, until_cancel(round))))
 }
 
-/// Since when to look for the cancel: when they booked, or when the reading before found them.
+/// Since when to look for the cancel: when they booked, or when the reading before found them, and
+/// no earlier than both.
 fn booked_or_read(row: &StagedRow, round: &Round<'_>) -> Result<Option<Timestamp>, DbFault> {
     let booked = row.record.moment(Field::BookedAt);
-    match booked {
-        Some(at) => Ok(Some(at)),
-        None => round
-            .repos
-            .practice()
-            .read_before(&round.import.id, row.part),
-    }
+    let read = last_reading(row.part, round)?;
+    Ok(match (booked, read) {
+        (Some(booked), Some(read)) => Some(booked.max(read)),
+        (booked, read) => booked.or(read),
+    })
 }
 
 fn until_cancel(round: &Round<'_>) -> Timestamp {
+    if let Some(soon) = round.soon() {
+        return soon.at;
+    }
     let fetched = round.import.fetched.as_ref();
     let this_round = fetched.filter(|one| one.round == round.import.round);
     this_round.map_or(round.ask.now, |one| one.at)

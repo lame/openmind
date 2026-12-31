@@ -200,6 +200,54 @@ fn only_classes_with_someone_in_them_are_asked_about() {
 }
 
 #[test]
+fn a_quick_question_names_the_classes_that_were_asked_for() {
+    let body = r#"{"PaginationResponse":{"TotalResults":2},"Classes":[
+        {"Id":7,"StartDateTime":"2027-01-06T18:00:00","ClassDescription":{"Name":"Flow"}},
+        {"Id":"8","StartDateTime":"2027-01-13T18:00:00","ClassDescription":{"Name":"Flow"}}]}"#;
+    let (http, mindbody) = scene([answer(200, body)]);
+    let (key, access) = (Secret::new("k".to_owned()), Secret::new("t".to_owned()));
+    let door = OldDoor {
+        app_key: &key,
+        site: "-99",
+        access: &access,
+    };
+    let want = Want::Classes {
+        ids: vec!["7".to_owned(), "8".to_owned()],
+        days: DAYS,
+        from: 0,
+    };
+    let page = block_on(mindbody.ask(door, &want, TODAY)).unwrap();
+    assert_eq!(
+        page.booked
+            .iter()
+            .map(|class| class.id.as_str())
+            .collect::<Vec<_>>(),
+        ["7", "8"]
+    );
+    assert_eq!(page.rows.len(), 2);
+    let (request, _) = http.sent().remove(0);
+    let address = "https://api.mindbodyonline.com/public/v6/class/classes\
+        ?request.classIds=7&request.classIds=8\
+        &request.startDateTime=2026-12-29T00%3A00%3A00\
+        &request.endDateTime=2027-01-12T23%3A59%3A59\
+        &request.limit=50&request.offset=0";
+    assert_eq!(request.url.as_str(), address);
+}
+
+#[test]
+fn a_class_in_the_answer_that_was_not_asked_for_is_not_understood() {
+    let body = r#"{"PaginationResponse":{"TotalResults":1},"Classes":[
+        {"Id":9,"StartDateTime":"2027-01-06T18:00:00","ClassDescription":{"Name":"Flow"}}]}"#;
+    let want = Want::Classes {
+        ids: vec!["7".to_owned()],
+        days: DAYS,
+        from: 0,
+    };
+    let fault = hear(&want, body).unwrap_err();
+    assert_eq!(fault.kind, FaultKind::ChangedFormat);
+}
+
+#[test]
 fn a_private_session_gets_its_names() {
     let appointments = r#"{"PaginationResponse":{"TotalResults":3},"Appointments":[
         {"Id":9,"ClientId":"100","Status":"Booked","StartDateTime":"2027-01-06T10:00:00",

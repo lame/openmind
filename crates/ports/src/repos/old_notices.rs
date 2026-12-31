@@ -14,6 +14,13 @@ pub struct OldBooking<'a> {
     pub person: Option<&'a str>,
 }
 
+/// A notice of one client, with the class that it speaks of, if any.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeardNotice {
+    pub class: Option<String>,
+    pub at: Timestamp,
+}
+
 /// What was heard of one import.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HeardSums {
@@ -43,6 +50,28 @@ pub trait OldNoticeRepo {
     ) -> Result<bool, DbFault>;
     fn of(&self, import: &Id<Import>, booking: &OldBooking<'_>) -> Result<Vec<Notice>, DbFault>;
     fn sums(&self, import: &Id<Import>) -> Result<HeardSums, DbFault>;
+    /// When notices of this class were heard after `since`, oldest first.
+    fn heard_of_class(
+        &self,
+        import: &Id<Import>,
+        class_id: &str,
+        since: Timestamp,
+    ) -> Result<Vec<Timestamp>, DbFault>;
+    /// When notices of this client were heard after `since`, each with the class that it speaks of.
+    fn heard_of_client(
+        &self,
+        import: &Id<Import>,
+        client_id: &str,
+        since: Timestamp,
+    ) -> Result<Vec<HeardNotice>, DbFault>;
+    /// The classes of notices heard after `since`, not of an unknown kind, each with its first
+    /// `heard_at`, oldest first.
+    fn classes_since(
+        &self,
+        import: &Id<Import>,
+        since: Timestamp,
+        most: u32,
+    ) -> Result<Vec<(String, Timestamp)>, DbFault>;
     /// A booking that a reading found new, and of which no notice had come.
     fn miss(&self, import: &Id<Import>, outside_id: &str, now: Timestamp) -> Result<(), DbFault>;
     /// It is known by now, so it is not unheard any more.

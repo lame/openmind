@@ -638,6 +638,8 @@ agents: never
   connect_old_system
   disconnect_old_system *
   hear_old_system *
+  make_answer_key *
+  end_answer_key *
   start_import_file *
   set_import_file *
   decide_import_names *

@@ -3,6 +3,7 @@
 //!
 //! A value that cannot be read is a named problem of its row, never a guess and never a blank.
 
+pub mod answers;
 pub mod columns;
 pub mod csv;
 pub mod fetch;

@@ -1,0 +1,126 @@
+# Decisions
+
+What was decided, by whom, and why. The rules themselves are in the [design](design/README.md); this file says which of
+them Ryan chose, and which were chosen while building and **may still be changed**. The twelve decisions that shape
+everything are in the [design's README](design/README.md#twelve-decisions-that-shape-the-rest).
+
+A pull request that decides something adds a line here. A choice that Ryan confirms or turns down moves to the first part.
+
+## Decided by Ryan
+
+| When | What | Why, or where |
+|---|---|---|
+| 2026-12-25 | Rust in the back, one front end for web, iPhone and Android, Cloudflare below it | The goal of the project |
+| 2026-12-25 | One installation for one studio or franchise. Hosting it oneself is easy and free; or we run it, for pay | [1](design/01-architecture.md), [9](design/09-hosting.md) |
+| 2026-12-25 | Nobody else may offer it as a hosted service | [License](../LICENSE). The license itself was proposed by Claude |
+| 2026-12-25 | Sign-in with password, OAuth, authenticator app and passkey. Roles for clients with levels, staff and administrators | [10](design/10-security-privacy.md) |
+| 2026-12-25 | Businesses with only private sessions are served as well as those with classes | [18](design/18-private-sessions.md) |
+| 2026-12-25 | Build without outside accounts for a time | [plan.md](plan.md) |
+| 2026-12-25 | Strict types, at most 10 branches in a function, and commit hooks that enforce it | [11](design/11-quality-gates.md) |
+| 2026-12-26 | All cryptography withstands quantum computers | [10](design/10-security-privacy.md) |
+| 2026-12-26 | No widgets for websites. The studio's own agent builds the page on our API, and choosing and paying stay on the studio's site | Widgets of other systems were too rigid. [19](design/19-site-interface.md) |
+| 2026-12-26 | A saved card may be used on a studio's site, after a fresh code by email each time | [19](design/19-site-interface.md) |
+| 2026-12-26 | The A/B tests can do what LaunchDarkly can | [21](design/21-flags.md), with what is left out and why |
+| 2026-12-26 | Connections to other apps have one common interface, are apart from each other, and have versions | [23](design/23-connections.md) |
+| 2026-12-26 | Text messages are an option, through the studio's own Twilio. The front desk that answers uses the studio's own OpenRouter key | [24](design/24-everyday-needs.md) |
+| 2026-12-26 | A card reader is part of the staff's own screens | [5](design/05-integrations.md) |
+| 2026-12-26 | Managers may approve their own time cards | [20](design/20-board-and-time.md) |
+| 2026-12-26 | A strong command line tool, for hosted and self-hosted installations | [25](design/25-command-line.md) |
+| 2026-12-26 | Work is merged in large batches, and the checks run once for each | They cost minutes. [ci-and-releases.md](ci-and-releases.md) |
+| 2026-12-30 | Checks run at Ubicloud only, never on GitHub's machines | [ci-and-releases.md](ci-and-releases.md) |
+| 2026-12-30 | Cedar, inside Openmind, decides who may do what | [27](design/27-access.md) |
+| 2026-12-30 | Agents have sign-ins of their own, belong to a person, and can be limited and ended | [27](design/27-access.md) |
+| 2026-12-30 | We keep a sealed copy of the root key of each company that we host, for an offline key | [#88](https://github.com/lame/openmind/pull/88) |
+| 2026-12-30 | Plans and the state of the work live in the repository and its issues | So that anyone can go on with it |
+
+## Chosen while building, open to change
+
+Made by Claude. Ryan was told of them and has not confirmed them one by one. Most are settings or single rules, and cheap
+to change **before** the first studio.
+
+### Booking
+
+- The first in line gets a free place at once. When it is too late to cancel for free, they are asked first.
+- Usual rules: free cancelling until 12 hours before, a late cancel or a no-show takes the visit, booking opens 60 days ahead.
+- Going live can't be undone.
+- A pass for "any class" does not pay for a private session.
+- An offered private time is kept for a day.
+- A form that is missing never stops a booking. Sensitive answers are deleted 730 days after the last visit.
+- A course is joined as a whole. Cancelling one pays nothing back by itself.
+- Reminders go 24 hours before, and each person can change it.
+- Instructors that the studio does not show by name are never named to clients.
+- A search for a substitute is for classes, workshops and courses, never for a private session.
+
+### Money
+
+- A declined card is tried again 1, 3, 5 and 7 days after the first try. After 7 unpaid days the passes of a membership pause.
+- Later periods of a membership cost the price of the day of joining, not the price for new clients.
+- A period that was wholly missed is never charged by itself.
+- Unused value of a pass is income two days after its last day. An accountant may want this as a setting.
+- Only restricted Stripe keys are taken. One Stripe account for each merchant.
+- A gift card becomes credit once and whole. It can't be bought with a saved card, credit or another gift card on a website.
+- A bill for a private session comes a day after it. A saved card is not charged for it by itself.
+- A deposit goes back by itself; the kind of session says whether a late cancel or a no-show keeps it.
+- A fee for a late cancel or a no-show is charged to a saved card only after a yes, is at most 500.00, and by default is only for passes without a limit.
+- A sale at the card reader asks for no tip and keeps no card.
+- Saved cards only, no bank accounts at first.
+
+### Clients, imports and data
+
+- Two records are joined by people, never by themselves, and it can't be undone.
+- An import links a client to one that we know only when the email is the same and the name matches.
+- Imported memberships come on hold, and a person lets the first bills go out. What clients owe does not come over.
+- The old system's notices are hints: only a reading changes anything here. Nobody guesses when a booking was made or whether a
+  cancel was late: what nobody said is not compared.
+- A studio's website passes on what the old system answered, after it answered its visitor. We compare it, tell it nothing, and
+  never hold up the change over for it.
+- Openmind writes nothing at the old system, so an owner makes the subscription for the notices there and pastes its key here.
+- If more than a fifth of something is gone at the next reading of an old system, a person has to look first. We only read there.
+- A new client has 30 days to come back, in the reports. Visits with a membership are worth 0 in what an instructor brought in.
+- A bookkeeper sees numbers, not the names of clients behind visits.
+
+### Team
+
+- One board for each studio. A task that needs a look is finished only by an owner, admin or manager.
+- No clock to start and stop. Hours above a person's limit need a reason and are never refused.
+- A pay statement never changes after its release. What changes later comes on the next one.
+- Pay for a class goes to whoever leads it. A share is taken of what visits used from passes, not of what was sold.
+- No overtime rules and no tax forms. The files go to a payroll service.
+- Managers can write bills down.
+
+### Messages and marketing
+
+- News and offers go through another service than codes and confirmations, so a complaint about an offer never stops a code.
+- Someone who markets writes, a manager approves. New words end an approval, a new time does not.
+- Automatic emails are off until a person turns them on. Those after a first visit and before a pass ends go to everyone who has not said no; the others need a yes.
+- An assistant can't say that the people in a picture agreed.
+- The email always goes; a text is an extra. A limit of 1,000 parts a month to begin with.
+- A link counts for 30 days. The plan of a code beats the last link.
+- Bringing a friend counts only for people who are new, and brings credit a day after the friend's first visit.
+- Prices are never tested.
+
+### Websites, agents and connections
+
+- Our own box around Stripe's form, and not Stripe's form in the site. Waivers are signed on our own page.
+- Payments from a website are confirmed only by our server.
+- A program that signs people in with Openmind must accept `HS256`.
+- A website's server that says no for a day gets no more news until someone looks. Messages to it carry ids only.
+- A try-out studio refuses every real Stripe key, test keys too.
+- Joining two records changes the id that a website knows the person by, until step 11 of section 27.
+- Flags have two environments, `live` and `test`. Turning a live flag off needs no approval. An agent sets `test` alone and proposes for `live`.
+- The list of variables is closed in the code. Tests never fall back to a live value.
+- Only public classes go into a connected calendar, never private sessions or names. No list of clients goes to Google Drive.
+- The command line tool goes through `/mcp`, with the same rights and approvals as any agent.
+- No `Cross-Origin-Opener-Policy`: Openmind signs people in for other programs, and their windows would break.
+
+### Video, and hosting
+
+- Nothing is recorded. Guests come in with microphone and camera off. Their names are deleted after 90 days.
+- A new video is for nobody until staff choose, also after a restore.
+- After a restore, messages, timed work and doubtful memberships wait until a person says so.
+- The managed service: read-only after 21 days without payment, closed after 60, and exports always open.
+
+### Tools
+
+- TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
+- A small MCP server of our own, because the crate `rmcp` needs Tokio.

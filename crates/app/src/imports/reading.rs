@@ -326,6 +326,16 @@ fn direct_at(fetched: &[&Fetched], part: ImportPart) -> Option<Timestamp> {
 /// What is not in the files any more is gone. People and what is past stay. Answers whether there
 /// is more to do.
 pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
+    let Some(quick) = round.soon() else {
+        return sweep_all(round);
+    };
+    let classes = &quick.classes;
+    let imports = round.repos.imports();
+    imports.sweep_classes(&round.import.id, classes, round.import.round, SWEPT_AT_ONCE)
+}
+
+/// The sweep of a whole reading: files too, and what other files may change.
+fn sweep_all(round: &Round<'_>) -> Result<bool, DbFault> {
     let mut is_more = false;
     let (import, imports) = (round.import, round.repos.imports());
     let files = imports.files(&import.id)?;

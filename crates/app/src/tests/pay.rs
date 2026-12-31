@@ -289,11 +289,15 @@ fn a_visit_split_off_a_membership_is_still_a_members_visit() {
            '{"type":"membership","every":{"type":"months","count":1},"uses":{"type":"count","count":4},"commitment":null,"freeze":{"type":"never"},"sign_up_fee":0,"rollover":null}',
            'none', NULL, NULL, 1, 1, NULL);
          UPDATE entitlements SET source = 'import',
+           source_id = 'split/unlimited/' || (SELECT booking_id FROM entitlement_uses
+             WHERE entitlement_id = entitlements.entitlement_id),
+           uses_granted = 1, product_id = 'prd_00000000020000000000000000'
+         WHERE entitlement_id = 'pas_00000000010000000000000000';
+         UPDATE entitlements SET source = 'import',
            source_id = 'split/' || (SELECT booking_id FROM entitlement_uses
              WHERE entitlement_id = entitlements.entitlement_id),
            uses_granted = 1, product_id = 'prd_00000000020000000000000000'
-         WHERE entitlement_id IN ('pas_00000000010000000000000000',
-           'pas_00000000010000000000000001');
+         WHERE entitlement_id = 'pas_00000000010000000000000001';
          UPDATE entitlements SET product_id = 'prd_00000000030000000000000000'
          WHERE entitlement_id = 'pas_00000000010000000000000001';
          UPDATE entitlements SET source = 'import',

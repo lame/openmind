@@ -47,7 +47,7 @@ impl CalledWebsites {
             request = request.header("openmind-signature", signature);
         }
         request.body = Some(Body {
-            content_type: "application/json",
+            content_type: "application/json".into(),
             bytes: body.as_bytes().to_vec(),
         });
         match self.0.write::<IgnoredAny>(step, request, again).await {

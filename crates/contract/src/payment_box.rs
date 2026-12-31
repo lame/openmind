@@ -108,6 +108,8 @@ pub struct BoxShown {
     pub repeats: Option<Repeats>,
     /// The buyer keeps a card here, and can pay with it after a code by email.
     pub has_saved_card: bool,
+    /// Nothing here is real, also not the cards.
+    pub is_try_out: bool,
     /// Names the studio's account to Stripe. Missing if there is none any more.
     pub public_key: Option<String>,
     /// Until then the price holds.

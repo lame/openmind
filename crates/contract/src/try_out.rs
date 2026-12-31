@@ -16,3 +16,12 @@ pub struct TryOutMailInfo {
     pub text: String,
     pub sent_at: Timestamp,
 }
+
+/// What someone answers their made-up bank.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BankAnswer {
+    /// The `client_secret` that the payment box got.
+    pub secret: String,
+    pub good: bool,
+}

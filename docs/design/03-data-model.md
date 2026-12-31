@@ -1,6 +1,6 @@
 # 3. Data model
 
-The full tables are in [schema.sql](schema.sql) (the instance) and [control-schema.sql](control-schema.sql) (the managed service only). Both files load in SQLite with every foreign key resolving. This page explains what the SQL cannot.
+The full tables are in [schema.sql](schema.sql) (the instance) and [control-schema.sql](control-schema.sql) (the managed service only, for what is not built yet: it loads after `crates/cloud/migrations`). Both files load in SQLite with every foreign key resolving. This page explains what the SQL cannot.
 
 ## Map
 
@@ -26,7 +26,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log, board_emails, work_hours |
 | Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, report_emails |
-| Import and export | imports, import_files, import_rows, import_names, split_passes, practice, practice_readings, old_notices, unheard_bookings, past_visits, past_sales, exports |
+| Import and export | imports, import_files, import_rows, import_names, split_passes, practice, practice_readings, old_notices, unheard_bookings, old_answers, old_answer_keys, past_visits, past_sales, exports |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps, schema_readers |
 
 ## Choices worth knowing
@@ -90,7 +90,7 @@ Besides that:
 `EraseSubject` runs as a job with steps, each safe to repeat:
 
 1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, arrivals from plans, files about them, consents, wishes about messages, emails that went out to them, returned addresses, places, appointment requests, inquiries, sign-ups for webinars, passes given there, their name on videos, answers of the practice, notices of the old system with their number there, texts, agreements to pay a fee, addresses that reports go to, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals. What was written by hand about their pay, as the name of something extra or the reason to hold it, is replaced.
+2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, arrivals from plans, files about them, consents, wishes about messages, emails that went out to them, returned addresses, places, appointment requests, inquiries, sign-ups for webinars, passes given there, their name on videos, answers of the practice, notices of the old system with their number there, what it answered about them, texts, agreements to pay a fee, addresses that reports go to, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals. What was written by hand about their pay, as the name of something extra or the reason to hold it, is replaced.
 3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
 4. Queue effects to remove them at each connected service that holds a copy.
 5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.

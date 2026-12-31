@@ -469,6 +469,13 @@ impl ClassList {
         self.classes.iter().map(Class::told).collect()
     }
 
+    /// Whether every class in it is one of these.
+    pub fn is_of(&self, ids: &[String]) -> bool {
+        self.classes
+            .iter()
+            .all(|class| ids.iter().any(|id| *id == class.id.text()))
+    }
+
     /// Of a class that is over, also one without bookings can have someone who cancelled late.
     pub fn booked(&self, today: Date) -> Option<Vec<BookedClass>> {
         let mut booked = Vec::new();

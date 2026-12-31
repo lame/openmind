@@ -2,10 +2,12 @@
 
 use jiff::SignedDuration;
 use openmind_contract::imports::{ConnectOldSystem, DirectWay, DisconnectOldSystem, ImportBusy};
+use openmind_core::id::{Id, Pass};
 use openmind_core::import::Verdict;
+use openmind_core::pass::UsesLeft;
 use openmind_core::secret::Secret;
 use openmind_core::variable::{Values, Variable};
-use openmind_ports::repos::imports::ImportRow;
+use openmind_ports::repos::imports::{ImportRow, Outside};
 use openmind_testkit::mindbody::{APP_KEY, PASSWORD, SITE, Studio, USER};
 use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
@@ -15,6 +17,7 @@ use serde_json::{Value, json};
 use super::super::cards::{Nobody, no_apps, no_cards};
 use super::*;
 use crate::before::{Services, before};
+use crate::imports::job;
 
 pub(super) fn client(id: &str, names: (&str, &str), phone: Option<&str>) -> Value {
     let email = format!("{}@example.com", names.0.to_lowercase());
@@ -163,6 +166,30 @@ impl Moving {
     pub(super) fn lets(&self, change: impl FnOnce(&mut Studio)) {
         change(&mut self.old.studio.borrow_mut());
     }
+}
+
+/// The visits left of the pass that an old number stands for, here. `None`: without a limit.
+pub(super) fn pass_left(moving: &Moving, old_id: &str) -> Option<u32> {
+    let old_id = old_id.to_owned();
+    let found: Result<Option<u32>, DbFault> = job::change(&moving.office.studio.store, |repos| {
+        let rows =
+            repos
+                .imports()
+                .find(&moving.import, ImportPart::Passes, Outside::Id(&old_id))?;
+        let row = rows.into_iter().next();
+        let Some(our_id) = row.and_then(|row| row.our_id) else {
+            return Ok(None);
+        };
+        let Ok(pass_id) = our_id.parse::<Id<Pass>>() else {
+            return Ok(None);
+        };
+        let pass = repos.passes().get(&pass_id)?;
+        Ok(pass.and_then(|pass| match pass.facts.left {
+            UsesLeft::Unlimited => None,
+            UsesLeft::Count(n) => Some(n),
+        }))
+    });
+    found.unwrap()
 }
 
 #[test]

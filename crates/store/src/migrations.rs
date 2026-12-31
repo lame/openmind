@@ -360,8 +360,16 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0158_own_calendars.sql"),
     },
     Migration {
+        name: "try_out_cards",
+        sql: include_str!("../migrations/0133_try_out_cards.sql"),
+    },
+    Migration {
         name: "old_notices",
-        sql: include_str!("../migrations/0180_old_notices.sql"),
+        sql: include_str!("../migrations/0185_old_notices.sql"),
+    },
+    Migration {
+        name: "old_answers",
+        sql: include_str!("../migrations/0186_old_answers.sql"),
     },
 ];
 
@@ -369,7 +377,7 @@ pub const ALL: &[Migration] = &[
 /// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
 /// it only when a step takes away or changes something an older release reads, which comes at least
 /// one release after the last code that read it.
-pub const READABLE_FROM: i64 = 86;
+pub const READABLE_FROM: i64 = 89;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (
@@ -435,10 +443,11 @@ pub fn migrate(
     steps: &[Migration],
     now: Timestamp,
 ) -> Result<usize, MigrateFault> {
-    migrate_using(database, steps, now, READABLE_FROM)
+    migrate_from(database, steps, now, READABLE_FROM)
 }
 
-fn migrate_using(
+/// The same, for another list of steps and its own oldest readable step.
+pub fn migrate_from(
     database: &impl Database,
     steps: &[Migration],
     now: Timestamp,
@@ -625,46 +634,46 @@ mod tests {
     #[test]
     fn the_oldest_readable_step_is_kept_beside_the_steps() {
         let database = Sqlite::new().unwrap();
-        migrate_using(&database, &[ONE], NOW, 2).unwrap();
+        migrate_from(&database, &[ONE], NOW, 2).unwrap();
         assert_eq!(stored_oldest(&database), Some(1));
-        migrate_using(&database, &[ONE], NOW, 2).unwrap();
+        migrate_from(&database, &[ONE], NOW, 2).unwrap();
         assert_eq!(stored_oldest(&database), Some(1));
-        migrate_using(&database, &[ONE, TWO], NOW, 2).unwrap();
+        migrate_from(&database, &[ONE, TWO], NOW, 2).unwrap();
         assert_eq!(stored_oldest(&database), Some(2));
-        migrate_using(&database, &[ONE, TWO], NOW, 5).unwrap();
+        migrate_from(&database, &[ONE, TWO], NOW, 5).unwrap();
         assert_eq!(stored_oldest(&database), Some(2));
     }
 
     #[test]
     fn a_database_from_before_the_readers_table_gets_its_row_at_once() {
         let database = Sqlite::new().unwrap();
-        migrate_using(&database, &[ONE, TWO], NOW, 2).unwrap();
+        migrate_from(&database, &[ONE, TWO], NOW, 2).unwrap();
         database
             .transact(|tx| tx.run("DELETE FROM schema_readers", &[]))
             .unwrap();
         assert_eq!(stored_oldest(&database), None);
-        assert_eq!(migrate_using(&database, &[ONE, TWO], NOW, 2), Ok(0));
+        assert_eq!(migrate_from(&database, &[ONE, TWO], NOW, 2), Ok(0));
         assert_eq!(stored_oldest(&database), Some(2));
     }
 
     #[test]
     fn an_older_release_opens_a_newer_database_when_it_may() {
         let database = Sqlite::new().unwrap();
-        migrate_using(&database, &[ONE, TWO], NOW, 1).unwrap();
-        assert_eq!(migrate_using(&database, &[ONE], NOW, 1), Ok(0));
+        migrate_from(&database, &[ONE, TWO], NOW, 1).unwrap();
+        assert_eq!(migrate_from(&database, &[ONE], NOW, 1), Ok(0));
         assert_eq!(stored_oldest(&database), Some(1));
 
         let later = Sqlite::new().unwrap();
-        migrate_using(&later, &[ONE, TWO], NOW, 2).unwrap();
+        migrate_from(&later, &[ONE, TWO], NOW, 2).unwrap();
         assert_eq!(
-            migrate_using(&later, &[ONE], NOW, 2),
+            migrate_from(&later, &[ONE], NOW, 2),
             Err(MigrateFault::NewerDatabase { version: 2 })
         );
         later
             .transact(|tx| tx.run("DELETE FROM schema_readers", &[]))
             .unwrap();
         assert_eq!(
-            migrate_using(&later, &[ONE], NOW, 2),
+            migrate_from(&later, &[ONE], NOW, 2),
             Err(MigrateFault::NewerDatabase { version: 2 })
         );
     }
@@ -672,9 +681,9 @@ mod tests {
     #[test]
     fn a_newer_database_with_a_changed_step_is_still_newer() {
         let database = Sqlite::new().unwrap();
-        migrate_using(&database, &[ONE, TWO], NOW, 1).unwrap();
+        migrate_from(&database, &[ONE, TWO], NOW, 1).unwrap();
         assert_eq!(
-            migrate_using(&database, &[TWO], NOW, 1),
+            migrate_from(&database, &[TWO], NOW, 1),
             Err(MigrateFault::NewerDatabase { version: 2 })
         );
     }

@@ -980,6 +980,22 @@
         ],
         "type": "object"
       },
+      "AnswerKeyMade": {
+        "description": "The key of that server, shown once, and where it sends the answers.",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "address"
+        ],
+        "type": "object"
+      },
       "AnswerLetter": {
         "additionalProperties": false,
         "properties": {
@@ -3628,6 +3644,10 @@
             "description": "The buyer keeps a card here, and can pay with it after a code by email.",
             "type": "boolean"
           },
+          "is_try_out": {
+            "description": "Nothing here is real, also not the cards.",
+            "type": "boolean"
+          },
           "keeps_card": {
             "description": "The card is kept, and memberships are charged to it from now on. Then the email address has\nto be typed.",
             "type": "boolean"
@@ -3673,6 +3693,7 @@
           "buyer",
           "keeps_card",
           "has_saved_card",
+          "is_try_out",
           "now"
         ],
         "type": "object"
@@ -9584,6 +9605,20 @@
           "monday",
           "state",
           "minutes"
+        ],
+        "type": "object"
+      },
+      "EndAnswerKey": {
+        "additionalProperties": false,
+        "description": "Ends the key, so that the server may no longer send answers.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
         ],
         "type": "object"
       },
@@ -16417,6 +16452,20 @@
         },
         "required": [
           "frame"
+        ],
+        "type": "object"
+      },
+      "MakeAnswerKey": {
+        "additionalProperties": false,
+        "description": "Makes the key with which the website's server sends what the old system answered.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
         ],
         "type": "object"
       },
@@ -23537,6 +23586,10 @@
       },
       "Practice": {
         "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/SaidThere",
+            "description": "What the website's server sends of what another system answered."
+          },
           "currency": {
             "type": "string"
           },
@@ -23567,6 +23620,7 @@
         "required": [
           "lines",
           "differences",
+          "answers",
           "time_zone",
           "currency"
         ],
@@ -24001,6 +24055,11 @@
             "type": "string"
           },
           {
+            "const": "not_in_try_out",
+            "description": "A try-out studio has its own made-up service for this, and no other.",
+            "type": "string"
+          },
+          {
             "const": "wrong_code",
             "description": "The code is not the right one. It can be tried again.",
             "type": "string"
@@ -24273,6 +24332,16 @@
           {
             "const": "no_room_for_video",
             "description": "The video is longer than what still fits. `minutes` says how many do.",
+            "type": "string"
+          },
+          {
+            "const": "studio_read_only",
+            "description": "The studio's pages can only be read for now.",
+            "type": "string"
+          },
+          {
+            "const": "studio_closed",
+            "description": "This studio is closed for now.",
             "type": "string"
           }
         ]
@@ -27380,6 +27449,214 @@
             "type": "string"
           }
         ]
+      },
+      "SaidAbout": {
+        "description": "Which class, or which client, a difference is about.",
+        "oneOf": [
+          {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "starts_at": {
+                "type": "string"
+              },
+              "type": {
+                "const": "class",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "starts_at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "person_name": {
+                "type": "string"
+              },
+              "type": {
+                "const": "client",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "person_id",
+              "person_name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SaidDifference": {
+        "description": "Something that the old system answered differently from what we say now.",
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/SaidAbout",
+            "description": "The class with its name and start, or the client as the other differences show them."
+          },
+          "at": {
+            "description": "When the old system answered.",
+            "type": "string"
+          },
+          "ours": {
+            "$ref": "#/components/schemas/SaidSide"
+          },
+          "since": {
+            "description": "Since when it differs without a break.",
+            "type": "string"
+          },
+          "theirs": {
+            "$ref": "#/components/schemas/SaidSide"
+          }
+        },
+        "required": [
+          "about",
+          "at",
+          "since",
+          "theirs",
+          "ours"
+        ],
+        "type": "object"
+      },
+      "SaidPass": {
+        "additionalProperties": false,
+        "description": "One pass in a side of a comparison. `None`: without a limit.",
+        "properties": {
+          "left": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pass_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
+        ],
+        "type": "object"
+      },
+      "SaidSide": {
+        "description": "One side of a comparison.",
+        "oneOf": [
+          {
+            "properties": {
+              "left": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "places",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "left"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "classes": {
+                "description": "The class numbers that are still to come.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "passes": {
+                "items": {
+                  "$ref": "#/components/schemas/SaidPass"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "client",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "classes",
+              "passes"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SaidThere": {
+        "description": "What the website's server said that the old system answered, next to what we would have said.",
+        "properties": {
+          "address": {
+            "description": "Where the server sends what the old system answered.",
+            "type": "string"
+          },
+          "clients": {
+            "$ref": "#/components/schemas/Tally"
+          },
+          "differences": {
+            "description": "The differences, the longest standing first.",
+            "items": {
+              "$ref": "#/components/schemas/SaidDifference"
+            },
+            "type": "array"
+          },
+          "has_key": {
+            "description": "Whether there is a key for it now.",
+            "type": "boolean"
+          },
+          "hears_notices": {
+            "description": "Whether the key with which the old system signs its notices is set.",
+            "type": "boolean"
+          },
+          "last_at": {
+            "description": "When the last answer came.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "places": {
+            "$ref": "#/components/schemas/Tally"
+          },
+          "skipped": {
+            "description": "Answers not compared because a notice still waits for a reading.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unknown": {
+            "description": "Classes that we do not know, or that are over, and clients with a class we do not know.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "address",
+          "has_key",
+          "hears_notices",
+          "places",
+          "clients",
+          "skipped",
+          "unknown",
+          "differences"
+        ],
+        "type": "object"
       },
       "SaleDiscount": {
         "description": "Off the whole sale, before tax that is added.",
@@ -31957,6 +32234,26 @@
         },
         "required": [
           "role_grant_id"
+        ],
+        "type": "object"
+      },
+      "Tally": {
+        "description": "How many were compared, and how many differed.",
+        "properties": {
+          "compared": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "differ": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "compared",
+          "differ"
         ],
         "type": "object"
       },
@@ -45604,6 +45901,118 @@
           }
         },
         "summary": "Use a gift card",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/answer-key": {
+      "post": {
+        "description": "Makes the key with which the studio's website passes on what the old system answered about places and clients. The website sends it in `Openmind-Answer-Key` to the address, and only that. It is shown once, and a new one replaces it at once.",
+        "operationId": "make_answer_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MakeAnswerKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a key for the website's answers",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/answer-key/end": {
+      "post": {
+        "description": "The website's server may no longer pass on what the old system answered.",
+        "operationId": "end_answer_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndAnswerKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End the website's answer key",
         "x-studio-sites": false
       }
     },

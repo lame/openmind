@@ -78,6 +78,8 @@ pub enum ProblemCode {
     SiteKeyOver,
     /// The studio does not let visitors do this on that website. For its builder.
     TurnedOffHere,
+    /// A try-out studio has its own made-up service for this, and no other.
+    NotInTryOut,
     NotFound,
     ChangedMeanwhile,
     /// The code is not the right one. It can be tried again.
@@ -195,6 +197,10 @@ pub enum ProblemCode {
     NotSetUpHere,
     /// The video is longer than what still fits. `minutes` says how many do.
     NoRoomForVideo,
+    /// The studio's pages can only be read for now.
+    StudioReadOnly,
+    /// This studio is closed for now.
+    StudioClosed,
 }
 
 impl ProblemCode {
@@ -212,7 +218,8 @@ impl ProblemCode {
             | Self::OnOurPagesOnly
             | Self::OriginNotListed
             | Self::SiteKeyOver
-            | Self::TurnedOffHere => 403,
+            | Self::TurnedOffHere
+            | Self::NotInTryOut => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
             Self::KeyUsedBefore
@@ -271,7 +278,11 @@ impl ProblemCode {
             | Self::UnknownDiscount
             | Self::CodeOver => 422,
             Self::TooManyRequests => 429,
-            Self::NotSetUp | Self::Unavailable | Self::ServiceUnavailable => 503,
+            Self::NotSetUp
+            | Self::Unavailable
+            | Self::ServiceUnavailable
+            | Self::StudioReadOnly
+            | Self::StudioClosed => 503,
         }
     }
 }

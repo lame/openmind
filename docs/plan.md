@@ -1,0 +1,376 @@
+# Work plan
+
+The epics, the finish line of v0.1, the order, and how to take up work. As of 2026-12-30.
+
+- **Each open piece of work is one [issue](https://github.com/lame/openmind/issues),** and its state is only there: branch,
+  next step, traps, when it is done. This file links to the issues and does not repeat them.
+- **Whoever changes something keeps both true** in the same pull request. The rule is in [CLAUDE.md](../CLAUDE.md).
+- What each part should do is in the [design](design/README.md). Its [build plan](design/12-build-plan.md) says what
+  belongs to which milestone, and this file says how far it is. Who decided what is in [decisions.md](decisions.md).
+
+**In short:** most of what a studio does each day is built and merged. **Nothing has run on a real Cloudflare account,
+with real payments, real emails, a studio's real data or a real phone.** So "built" means here: it passes its tests,
+against stand-ins for every outside service.
+
+## How to start
+
+1. Read [ci-and-releases.md](ci-and-releases.md): drafts, one fresh review, batches, six checks.
+2. Take an open issue from an epic below that is not marked
+   [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22), and mark it. Read the design
+   section that it names.
+3. Branch from `main`, or from the branch that the issue names. Write the branch in the issue. Open a draft pull request
+   early and push often, also what is not finished: nobody can go on with work that they can't see.
+4. Take migration numbers from "Migration numbers" below.
+5. When it is final, say so in the pull request, and name it in the issue. The next batch takes it.
+
+## The finish line for v0.1
+
+**A proposal. Ryan has not agreed to it yet.**
+
+v0.1 is the first release that **one real studio can install in its own Cloudflare account and run its daily work on.**
+It is reached when every line below is answered with yes. "It is built" is not a yes: each line is about something that
+was seen to work for real.
+
+| # | Question | Today | Issue |
+|---|---|---|---|
+| 1 | Has someone who does not write code installed a signed release in a real Cloudflare account, with only [the guide](guide/host-it-yourself.md)? | No. Built, never run there. No release and no signing key exist | [#131](https://github.com/lame/openmind/issues/131), [#130](https://github.com/lame/openmind/issues/130) |
+| 2 | Was that instance upgraded once, and restored once from its own backup, with nothing lost? | No. Built | [#132](https://github.com/lame/openmind/issues/132) |
+| 3 | Did an owner, someone at the desk, an instructor and a client each sign in on their own phone, in Safari and in Chrome, with a code that came by email? | No. Built | [#109](https://github.com/lame/openmind/issues/109) |
+| 4 | Was a whole day played through there: a class and a private session booked, a place given from the waitlist, a cancel, check-in, a waiver, a pass sold for cash, a class called off, and the emails about them? | No. Built | [#109](https://github.com/lame/openmind/issues/109) |
+| 5 | Did a real Stripe account take a card, renew a membership, get a declined card and pay money back, and do the books match Stripe's balance to the cent? | No. Built | [#110](https://github.com/lame/openmind/issues/110) |
+| 6 | Was the first studio's real data brought over in a rehearsal, with every balance right or explained, and did a second run change nothing? | No. Built | [#125](https://github.com/lame/openmind/issues/125) |
+| 7 | Did that studio practise for a week beside its old system, with every difference explained? | No. Built | [#126](https://github.com/lame/openmind/issues/126) |
+| 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Whoever has added one is asked at each sign-in, but nobody has to add one. **To build** | [#116](https://github.com/lame/openmind/issues/116) |
+| 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
+| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
+
+So two things are still to build (8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
+shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
+
+**On the line, and why:**
+
+| Item | Side | Reason |
+|---|---|---|
+| Permissions: steps 3, 4, 6, 7, 9 and 10, the rest of 5 (invitations, who may help whom), and of 11 children, support and lasting identifiers | Later | Today's checks already decide every action, and step 2 compares them with the new rules. The [accepted design](design/27-access.md#order-of-work) wants these before the first studio, so **this changes it, and Ryan has to agree** |
+| Second factor for all staff (part of step 5) | v0.1 | Someone who never added one can work with a code by email alone. Then their mailbox opens the list of clients |
+| Deleting a client's data | v0.1 | A request can come on the first day, and there is no way around it by hand. Laws often give about a month to do it |
+| A studio's own website, with booking and payment in it | Later | Clients can book and pay on Openmind's own pages. What is built may be used. Also a change to the build plan |
+| Card reader at the desk | Later | The desk can take a saved card, cash, or type the amount into the studio's own machine |
+| Emails that send themselves, text messages | Later | Confirmations and reminders by email are enough to run a day. A studio that has such emails now can keep its present tool for them |
+| Shifts, playbooks, guest passes, help pages, "we have moved" | Later | Hours can be written on the time card, and tasks made by hand. One studio can be shown around, and can write to its clients itself. **The [build plan](design/12-build-plan.md) has them before the first studio,** so this changes it too |
+| Accountant's look at the files | Later | Needed before anyone does taxes from them, not to run a day. Also a change to the build plan |
+| Changing over one line of business at a time | Later | v0.1 needs one change over that works. The first studio may still choose this way |
+| Deploy button, moving between hosts, managed service, phone apps, video, posting to networks | Later | Nobody needs them to open the doors in the morning |
+
+"Later" does not mean taken out. What is built stays in the release. Cards, texts, video, news and automatic emails do
+nothing until someone enters a key or turns them on. The guide has to say which of them were never tried for real.
+
+**Only Ryan can decide:**
+
+1. Is this the line, although it leaves out what two accepted designs want before the first studio: most permission steps, and
+   shifts, playbooks, guest passes, help pages, the "we have moved" message and the trial on websites?
+2. Which studio is the first, and does its owner agree to a rehearsal with its real data?
+3. When to open the accounts that v0.1 can't do without: Cloudflare with a domain, and Stripe.
+4. Where the key that signs releases is kept ([how it is made](ci-and-releases.md#the-signed-package)).
+
+## The epics
+
+| # | Epic | Goal | State | v0.1 or later | Issue |
+|---|---|---|---|---|---|
+| 0 | [Foundations](#0-foundations) | Safe ground to build on: the database, the checks, the API. | Built | **v0.1** | [#93](https://github.com/lame/openmind/issues/93) |
+| 1 | [The studio's day](#1-the-studios-day) | Schedule, people, booking, private sessions and the front desk. | Built, not proven | **v0.1** | [#94](https://github.com/lame/openmind/issues/94) |
+| 2 | [Money](#2-money) | Sell, charge, pay back, and keep books that are right. | Built, not proven | **v0.1, without the card reader** | [#95](https://github.com/lame/openmind/issues/95) |
+| 3 | [Access](#3-access) | The right people, and their assistants, may do the right things. | In progress | **v0.1 in part** | [#96](https://github.com/lame/openmind/issues/96) |
+| 4 | [Moving in](#4-moving-in) | Leave Mindbody or Arketa without losing anything. | Built, not proven | **v0.1** | [#97](https://github.com/lame/openmind/issues/97) |
+| 5 | [Hosting it yourself](#5-hosting-it-yourself) | Install, upgrade and restore without writing code. | Built, not proven | **v0.1, without the deploy button** | [#98](https://github.com/lame/openmind/issues/98) |
+| 6 | [Studios' own websites](#6-studios-own-websites) | Book and pay on the studio's own site, built by its agent. | Mostly built | Later | [#99](https://github.com/lame/openmind/issues/99) |
+| 7 | [Team and back office](#7-team-and-back-office) | Tasks, hours, pay, reports, and files for the accountant. | Mostly built | Later. What is built comes along | [#100](https://github.com/lame/openmind/issues/100) |
+| 8 | [Reaching clients](#8-reaching-clients) | Emails, texts, posts, offers and tests. | Half built | Later. Emails about bookings are in epic 1 | [#101](https://github.com/lame/openmind/issues/101) |
+| 9 | [Assistants and connected apps](#9-assistants-and-connected-apps) | Agents, the command line, Google and Mailchimp. | Built, not proven | Later. What is built comes along | [#102](https://github.com/lame/openmind/issues/102) |
+| 10 | [Video and live](#10-video-and-live) | Videos, webinars and online classes. | Partly built | Later | [#103](https://github.com/lame/openmind/issues/103) |
+| 11 | [Managed service](#11-managed-service) | Run Openmind for other companies. | In progress | Later | [#104](https://github.com/lame/openmind/issues/104) |
+| 12 | [Phone apps](#12-phone-apps) | iPhone and Android. | Not started | Later | [#105](https://github.com/lame/openmind/issues/105) |
+| 13 | [After that](#13-after-that) | The front desk that answers, hosted sites, the general release, and what single studios ask for. | Not started | Later | [#106](https://github.com/lame/openmind/issues/106) |
+
+## The order
+
+Points 1 and 3 were decided. The rest is a proposal, like the finish line.
+
+1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
+2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
+3. Beside it, because it was already planned to follow at once: made-up cards on our own pages ([#134](https://github.com/lame/openmind/issues/134)), then
+   open bills in the payment box ([#135](https://github.com/lame/openmind/issues/135)), then the bot check ([#136](https://github.com/lame/openmind/issues/136)).
+4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
+   This waits for accounts.
+5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) and the first signed release ([#130](https://github.com/lame/openmind/issues/130)), then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
+   the practice week ([#126](https://github.com/lame/openmind/issues/126)).
+6. **v0.1.**
+7. The other steps of the permissions, then the open parts of epics 7, 8 and 10 as the first studio needs them.
+   The phone apps ([#162](https://github.com/lame/openmind/issues/162)) can start at any time beside this.
+
+## What is done and what is open
+
+### 0. Foundations
+
+**Done:** Checks on each commit, the database and its migrations, one client for all outside calls, one list of
+actions from which the API, the web types and the agent tools are made ([#2](https://github.com/lame/openmind/pull/2) to [#7](https://github.com/lame/openmind/pull/7), [#21](https://github.com/lame/openmind/pull/21)). Backups and live updates
+([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
+the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)).
+
+**Open:**
+
+- [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
+- [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
+
+**Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
+
+### 1. The studio's day
+
+**Done:** People, families, tags, places and services ([#11](https://github.com/lame/openmind/pull/11), [#14](https://github.com/lame/openmind/pull/14)), the schedule ([#17](https://github.com/lame/openmind/pull/17)), booking, waitlist and check-in
+([#23](https://github.com/lame/openmind/pull/23)), private sessions, requests, standing times and home visits ([#26](https://github.com/lame/openmind/pull/26), [#29](https://github.com/lame/openmind/pull/29), [#31](https://github.com/lame/openmind/pull/31), [#33](https://github.com/lame/openmind/pull/33)), forms and waivers ([#34](https://github.com/lame/openmind/pull/34)),
+courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)).
+
+**For v0.1:**
+
+- [#109](https://github.com/lame/openmind/issues/109) v0.1: play a whole day through on a real installation
+
+**Design:** [2](design/02-domain.md), [18](design/18-private-sessions.md)
+
+### 2. Money
+
+**Done:** The books ([#15](https://github.com/lame/openmind/pull/15)), products and prices ([#22](https://github.com/lame/openmind/pull/22)), passes and desk sales ([#27](https://github.com/lame/openmind/pull/27)), memberships ([#30](https://github.com/lame/openmind/pull/30), [#39](https://github.com/lame/openmind/pull/39)), cards with
+the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
+credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
+booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)).
+
+**For v0.1:**
+
+- [#110](https://github.com/lame/openmind/issues/110) v0.1: prove cards and the books with a real Stripe account
+
+**Later:**
+
+- [#111](https://github.com/lame/openmind/issues/111) Try the card reader at the desk with a real reader
+- [#112](https://github.com/lame/openmind/issues/112) Pay a membership from a bank account
+- [#113](https://github.com/lame/openmind/issues/113) Franchise: hide buttons for passes that another owner sold
+- [#114](https://github.com/lame/openmind/issues/114) One failing job should not stop the others that are due
+
+**Design:** [2](design/02-domain.md), [5](design/05-integrations.md)
+
+### 3. Access
+
+**Done:** Sign-in by code, password, Google, Apple, passkey and authenticator ([#8](https://github.com/lame/openmind/pull/8), [#9](https://github.com/lame/openmind/pull/9), [#10](https://github.com/lame/openmind/pull/10)), roles ([#11](https://github.com/lame/openmind/pull/11)). Websites
+sign people in with Openmind, and staff manage accounts ([#87](https://github.com/lame/openmind/pull/87)). The rules in Cedar beside the present check ([#90](https://github.com/lame/openmind/pull/90)).
+
+**For v0.1:**
+
+- [#116](https://github.com/lame/openmind/issues/116) v0.1: ask every member of staff for a second factor
+- [#117](https://github.com/lame/openmind/issues/117) v0.1: delete a client's data when they ask
+- [#118](https://github.com/lame/openmind/issues/118) v0.1: have sign-in, money and access reviewed as a whole
+
+**Later:**
+
+- [#115](https://github.com/lame/openmind/issues/115) Permissions, step 2: compare every action with the rules
+- [#119](https://github.com/lame/openmind/issues/119) Permissions, step 3: lists show what the caller can reach
+- [#120](https://github.com/lame/openmind/issues/120) Permissions, step 4: Cedar decides
+- [#121](https://github.com/lame/openmind/issues/121) Permissions, rest of step 5: invitations, and who may help whom
+- [#122](https://github.com/lame/openmind/issues/122) Permissions, step 6: limits and allowances
+- [#123](https://github.com/lame/openmind/issues/123) Permissions, step 7: agents with owners and their own sign-ins
+- [#124](https://github.com/lame/openmind/issues/124) Permissions, steps 8 to 11
+
+**Design:** [27](design/27-access.md), [10](design/10-security-privacy.md)
+
+### 4. Moving in
+
+**Done:** The import with mapping, report and undo ([#62](https://github.com/lame/openmind/pull/62)), the full export and large imports ([#70](https://github.com/lame/openmind/pull/70)), changing over one
+line of business at a time and practice beside the old system ([#72](https://github.com/lame/openmind/pull/72)), reading Mindbody directly, notes, joining two
+records ([#80](https://github.com/lame/openmind/pull/80)). The old system's signed notices give the practice the time of each booking and cancel
+([#128](https://github.com/lame/openmind/issues/128)), and a visit split off a membership stays a member's for fees and pay
+([#127](https://github.com/lame/openmind/issues/127)). Both were tried only with made-up data.
+
+**For v0.1:**
+
+- [#125](https://github.com/lame/openmind/issues/125) v0.1: rehearse with a real studio's data
+- [#170](https://github.com/lame/openmind/issues/170) v0.1: compare what the old system and Openmind answer. The notices, the new reading
+  soon after one and the address for a website's answers are built. Open: trying them with a real studio
+- [#126](https://github.com/lame/openmind/issues/126) v0.1: practise for a week beside the old system
+
+**Later:**
+
+- [#129](https://github.com/lame/openmind/issues/129) More ways to read an old system
+
+**Design:** [8](design/08-import.md)
+
+### 5. Hosting it yourself
+
+**Done:** The installer, upgrade, going back, doctor, backup, restore over live data, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
+
+**For v0.1:**
+
+- [#130](https://github.com/lame/openmind/issues/130) v0.1: make the first signed release
+- [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
+- [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
+
+**Later:**
+
+- [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare
+
+**Design:** [9](design/09-hosting.md)
+
+### 6. Studios' own websites
+
+**Done:** Sign-in on websites ([#53](https://github.com/lame/openmind/pull/53)), the payment box ([#58](https://github.com/lame/openmind/pull/58)), saved cards, the SDK and the guide for agents ([#69](https://github.com/lame/openmind/pull/69)), news
+to a site's server, the snapshot and the try-out studio ([#84](https://github.com/lame/openmind/pull/84)), made-up cards in the box and `openmind check-site`
+([#91](https://github.com/lame/openmind/pull/91)).
+
+**Open:**
+
+- [#134](https://github.com/lame/openmind/issues/134) Try-out studio: made-up cards on our own payment pages
+- [#135](https://github.com/lame/openmind/issues/135) Pay an open bill on the studio's own website
+- [#136](https://github.com/lame/openmind/issues/136) Bot check (Turnstile) in the payment box
+- [#137](https://github.com/lame/openmind/issues/137) Hold the trial: agents new to Openmind build a site
+- [#138](https://github.com/lame/openmind/issues/138) Rest of the interface for websites
+
+**Design:** [19](design/19-site-interface.md), [16](design/16-sites.md)
+
+### 7. Team and back office
+
+**Done:** The board, projects and time cards ([#52](https://github.com/lame/openmind/pull/52)), reports ([#67](https://github.com/lame/openmind/pull/67)), staff pay ([#76](https://github.com/lame/openmind/pull/76)), the report of a month, bills and
+files for the accountant ([#79](https://github.com/lame/openmind/pull/79)), planning the week, board emails and times in one's own Google Calendar ([#86](https://github.com/lame/openmind/pull/86)).
+
+**Open:**
+
+- [#139](https://github.com/lame/openmind/issues/139) Shifts at the front desk, and swapping them
+- [#140](https://github.com/lame/openmind/issues/140) Playbooks: sets of tasks, and tasks that repeat
+- [#141](https://github.com/lame/openmind/issues/141) Have an accountant look at the files
+- [#142](https://github.com/lame/openmind/issues/142) Help pages
+- [#143](https://github.com/lame/openmind/issues/143) Let people who do these jobs try it
+- [#144](https://github.com/lame/openmind/issues/144) Small things in pay and bills
+
+**Design:** [20](design/20-board-and-time.md), [2](design/02-domain.md), [17](design/17-journeys.md)
+
+### 8. Reaching clients
+
+**Done:** Posts with plan, approval and reminder ([#13](https://github.com/lame/openmind/pull/13), [#16](https://github.com/lame/openmind/pull/16), [#18](https://github.com/lame/openmind/pull/18), [#19](https://github.com/lame/openmind/pull/19), [#24](https://github.com/lame/openmind/pull/24), [#28](https://github.com/lame/openmind/pull/28), [#37](https://github.com/lame/openmind/pull/37)), results and links ([#32](https://github.com/lame/openmind/pull/32)), the
+feed ([#41](https://github.com/lame/openmind/pull/41)), emails to groups ([#48](https://github.com/lame/openmind/pull/48), [#65](https://github.com/lame/openmind/pull/65)), tags for media ([#51](https://github.com/lame/openmind/pull/51)), codes ([#55](https://github.com/lame/openmind/pull/55)), referrals ([#61](https://github.com/lame/openmind/pull/61)), emails that send
+themselves and Amazon SES ([#81](https://github.com/lame/openmind/pull/81)), texts through the studio's Twilio ([#75](https://github.com/lame/openmind/pull/75)), A/B tests and flags ([#40](https://github.com/lame/openmind/pull/40), [#44](https://github.com/lame/openmind/pull/44), [#57](https://github.com/lame/openmind/pull/57), [#64](https://github.com/lame/openmind/pull/64),
+[#73](https://github.com/lame/openmind/pull/73), [#82](https://github.com/lame/openmind/pull/82)).
+
+**Open:**
+
+- [#145](https://github.com/lame/openmind/issues/145) Pictures in marketing emails, and a test email to oneself
+- [#146](https://github.com/lame/openmind/issues/146) Try news, automatic emails and texts with real accounts
+- [#147](https://github.com/lame/openmind/issues/147) The "we have moved" message
+- [#148](https://github.com/lame/openmind/issues/148) Guest passes for workshops
+- [#149](https://github.com/lame/openmind/issues/149) Publish posts, and answer in one inbox
+- [#150](https://github.com/lame/openmind/issues/150) Leads, the question after a visit, who may be leaving, the weekly summary
+- [#151](https://github.com/lame/openmind/issues/151) Texts of marketing, and quiet hours for emails to groups
+
+**Design:** [14](design/14-marketing-hub.md), [21](design/21-flags.md), [24](design/24-everyday-needs.md)
+
+### 9. Assistants and connected apps
+
+**Done:** Sign-in and tools for agents, and proposals that a person approves ([#7](https://github.com/lame/openmind/pull/7), [#20](https://github.com/lame/openmind/pull/20)), the command line tool ([#71](https://github.com/lame/openmind/pull/71)),
+Google Calendar, Google Drive and Mailchimp ([#60](https://github.com/lame/openmind/pull/60)).
+
+**Open:**
+
+- [#152](https://github.com/lame/openmind/issues/152) Put the command line tool and the SDK on npm
+- [#153](https://github.com/lame/openmind/issues/153) Try Google and Mailchimp with real accounts
+- [#154](https://github.com/lame/openmind/issues/154) More apps: QuickBooks, Zoom, Google Maps, Wellhub
+
+**Design:** [15](design/15-agents-api-mcp.md), [23](design/23-connections.md), [25](design/25-command-line.md)
+
+### 10. Video and live
+
+**Done:** Videos with locked playback, webinars, online meetings and the live room ([#89](https://github.com/lame/openmind/pull/89)).
+
+**Open:**
+
+- [#155](https://github.com/lame/openmind/issues/155) Try videos and the live room for real
+- [#156](https://github.com/lame/openmind/issues/156) Classes of the schedule that take place online
+- [#157](https://github.com/lame/openmind/issues/157) Recordings, watch progress, and the rest of video
+
+**Design:** [26](design/26-video-live.md)
+
+### 11. Managed service
+
+**Done:** The rules ([#83](https://github.com/lame/openmind/pull/83)). The front door, the control plane, the rollout, invoices, and sealed copies of root keys
+([#88](https://github.com/lame/openmind/pull/88)).
+
+**Open:**
+
+- [#158](https://github.com/lame/openmind/issues/158) Move a studio between its own hosting and ours, both ways
+- [#159](https://github.com/lame/openmind/issues/159) Before the first company: make the offline key
+- [#160](https://github.com/lame/openmind/issues/160) The relay: video, email and push for companies that we host
+- [#161](https://github.com/lame/openmind/issues/161) Rest of the managed service
+
+**Design:** [9](design/09-hosting.md)
+
+### 12. Phone apps
+
+**Done:** Nothing yet. The web app works in a phone browser by design, but was never tried on a real phone.
+
+**Open:**
+
+- [#162](https://github.com/lame/openmind/issues/162) The app on iPhone and Android
+- [#163](https://github.com/lame/openmind/issues/163) Push messages, and both stores
+- [#164](https://github.com/lame/openmind/issues/164) What only an app can do well
+
+**Design:** [7](design/07-frontend.md), [12, M9](design/12-build-plan.md)
+
+### 13. After that
+
+**Done:** Nothing yet.
+
+**Open:**
+
+- [#165](https://github.com/lame/openmind/issues/165) The front desk that answers
+- [#166](https://github.com/lame/openmind/issues/166) Websites built in Openmind
+- [#167](https://github.com/lame/openmind/issues/167) The general release
+- [#168](https://github.com/lame/openmind/issues/168) What single studios may ask for
+
+**Design:** [24](design/24-everyday-needs.md), [12, M11 to M13](design/12-build-plan.md)
+
+## Waiting for something
+
+Issues that can't go on yet are marked [waiting](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3Awaiting) or
+[needs a decision](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22needs+a+decision%22). What most of them wait for:
+
+- **Accounts for Openmind** at Cloudflare (with a domain), Stripe, npm, and later Resend or Amazon SES, Twilio, Google,
+  Apple, Mailchimp and Meta. Ryan chose on 2026-12-25 to go on without them for a time. v0.1 can't be reached without
+  the first three.
+- **A studio's real export,** with its owner's yes.
+- **Ryan's decisions,** listed with the finish line above.
+
+## Not proven
+
+[Section 13](design/13-open-points.md) lists each point, and what to do if it is wrong. The largest:
+
+- Anything at Cloudflare itself: start time, backup and restore, upgrades, queues, the speed of permission checks.
+- Every outside service: Stripe, email, Twilio, Mindbody, Arketa, Google, Apple, Mailchimp, Stream, Realtime.
+- Safari, Firefox, screen readers and real phones. Only Chromium was used.
+- Stripe's form inside our box on another site, with Apple Pay and Google Pay, and sites made with Wix.
+- The files for the accountant.
+
+Fixes that came after a fresh review often had no second reader. The pull requests say which.
+
+## Migration numbers
+
+A number is only the name of a file. The order is the list in `crates/store/src/migrations.rs`, and new ones go last.
+Each piece of work takes a range, so that two never use the same number.
+
+| Range | For | Used |
+|---|---|---|
+| 0001 to 0133 | What is merged | Leave the gaps |
+| 0134, 0175 to 0179 | Payment box and try-out studio | |
+| 0135 to 0139 | Hosting | |
+| 0140 to 0149 | Video and live | 0140, 0141 |
+| 0150 to 0154 | Websites that sign in with Openmind | 0150, 0151 |
+| 0155 to 0159 | Board | 0155 to 0158 |
+| 0160 to 0169 | Permissions | |
+| 0170 to 0174 | Marketing emails | |
+| 0180 to 0184 | Deleting a client's data | |
+| 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
+| **From 0190** | **The next work. Write your range here** | |
+
+`READABLE_FROM` in the same file is the number of steps, until the first release.

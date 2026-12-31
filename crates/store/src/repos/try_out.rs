@@ -23,6 +23,24 @@ impl<S: Sql> TryOutRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn cards(&self) -> Result<Option<String>, DbFault> {
+        let found = self
+            .0
+            .rows("SELECT known_json FROM try_out_cards", &[], |row| {
+                row.text("known_json")
+            })?;
+        Ok(found.into_iter().next())
+    }
+
+    fn keep_cards(&self, known: &str) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO try_out_cards (only_one, known_json) VALUES (1, ?)
+             ON CONFLICT (only_one) DO UPDATE SET known_json = excluded.known_json",
+            &[known.into()],
+        )?;
+        Ok(())
+    }
+
     fn keep_mail(&self, mail: &TryOutMail, most: u16) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO try_out_mails (to_email, subject, body, sent_at) VALUES (?, ?, ?, ?)",

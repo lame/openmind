@@ -10,6 +10,7 @@ import { LongTextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
+import { Answers } from './answers.tsx';
 
 type Practised = Schemas['Practice'];
 type Difference = Schemas['PracticeDifference'];
@@ -24,34 +25,37 @@ export function Practice({ importId }: { importId: string }) {
     <Section title={texts.title}>
       <Note>{texts.why}</Note>
       <Shown reading={useRead('/api/v1/imports/practice', about)}>
-        {(known) =>
-          known.lines.length === 0 ? (
-            <Note>{texts.none}</Note>
-          ) : (
-            <>
-              <Lines known={known} />
-              {known.differences.length > 0 && <h3>{texts.differences}</h3>}
-              <List>
-                {known.differences.map((one) => (
-                  <OneDifference
-                    key={`${one.question}-${one.part}-${one.outside_id}`}
-                    {...{ importId, known, one }}
-                  />
-                ))}
-              </List>
-              {known.next != null && (
-                <Button
-                  quiet
-                  onPress={() => {
-                    setBefore(known.next ?? undefined);
-                  }}
-                >
-                  {texts.more}
-                </Button>
-              )}
-            </>
-          )
-        }
+        {(known) => (
+          <>
+            {known.lines.length === 0 ? (
+              <Note>{texts.none}</Note>
+            ) : (
+              <>
+                <Lines known={known} />
+                {known.differences.length > 0 && <h3>{texts.differences}</h3>}
+                <List>
+                  {known.differences.map((one) => (
+                    <OneDifference
+                      key={`${one.question}-${one.part}-${one.outside_id}`}
+                      {...{ importId, known, one }}
+                    />
+                  ))}
+                </List>
+                {known.next != null && (
+                  <Button
+                    quiet
+                    onPress={() => {
+                      setBefore(known.next ?? undefined);
+                    }}
+                  >
+                    {texts.more}
+                  </Button>
+                )}
+              </>
+            )}
+            <Answers importId={importId} answers={known.answers} timeZone={known.time_zone} />
+          </>
+        )}
       </Shown>
     </Section>
   );

@@ -100,10 +100,24 @@ struct List {
 }
 
 const TIMES: &[&str] = &["request.startDateTime", "request.endDateTime"];
+const OF_CLASSES: &[&str] = &[
+    "request.startDateTime",
+    "request.endDateTime",
+    "request.classIds",
+];
 const DAYS: &[&str] = &["request.startDate", "request.endDate"];
 const OF_CLIENT: &[&str] = &["request.startDate", "request.endDate", "request.clientId"];
 const OF_SALES: &[&str] = &["StartSaleDateTime", "EndSaleDateTime"];
 const WITH_PREFIX: (&str, &str) = ("request.limit", "request.offset");
+
+/// Only the classes that were asked for, when any were named.
+fn by_ids(rows: Vec<Value>, ids: &[String]) -> Vec<Value> {
+    if ids.is_empty() {
+        return rows;
+    }
+    let is_asked = |row: &Value| ids.iter().any(|id| *id == text(row, "Id"));
+    rows.into_iter().filter(is_asked).collect()
+}
 
 impl FakeMindbody {
     pub fn new(clock: Rc<SetClock>) -> Self {
@@ -163,9 +177,10 @@ impl FakeMindbody {
         Ok(json!({ "TokenType": "Bearer", "AccessToken": self.token() }))
     }
 
-    fn list(&self, path: &str, has: &dyn Fn(&str) -> String) -> Option<List> {
+    fn list(&self, path: &str, query: &Fields) -> Option<List> {
         let studio = self.studio.borrow();
         let mut page = WITH_PREFIX;
+        let has = |name: &str| query.get(name).unwrap_or_default();
         let of_client = |rows: &[Value], name| {
             let rows = rows.iter();
             let rows = rows.filter(|row| text(row, name) == has("request.clientId"));
@@ -190,7 +205,9 @@ impl FakeMindbody {
             ),
             "class/classes" => {
                 let rows = within(&studio.classes, "StartDateTime", TIMES);
-                ("Classes", rows, TIMES)
+                let ids = query.all("request.classIds");
+                let rows = by_ids(rows, &ids);
+                ("Classes", rows, OF_CLASSES)
             }
             "appointment/staffappointments" => {
                 let rows = within(&studio.appointments, "StartDateTime", DAYS);
@@ -229,7 +246,7 @@ impl FakeMindbody {
         if path == "class/classvisits" {
             return Ok(self.visits_of(&has("request.classID")));
         }
-        let list = self.list(path, &has);
+        let list = self.list(path, &query);
         let list = list.ok_or_else(|| refusal(404, "NotFound"))?;
         // The real one passes over a name that it does not know, and then answers something else.
         let is_known =

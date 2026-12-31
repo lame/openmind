@@ -1,3 +1,4 @@
+import type { Browser } from './check/browser.ts';
 import { cli } from './cli.ts';
 import type { Exit } from './failure.ts';
 import { type Fields, fieldsOf, type Json, parse, textOf } from './json.ts';
@@ -37,6 +38,10 @@ export class Computer {
   /** Nothing can be written. */
   isFull = false;
   time = 1_000_000;
+  browser: Browser = {
+    visit: () => Promise.reject(new Error('no browser here')),
+    close: () => Promise.resolve(),
+  };
   says: Says = {};
   #chance = 0;
 
@@ -101,6 +106,7 @@ export class Computer {
       },
       hash: (text) => `hash of ${text}`,
       browse: () => undefined,
+      openBrowser: () => Promise.resolve(this.browser),
       listen: () => Promise.reject(new Error('no browser here')),
     };
   }

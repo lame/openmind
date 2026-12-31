@@ -115,6 +115,7 @@ fn state(company: &CompanyStore) -> Result<Response> {
     };
     let store = company.store.as_ref().ok();
     let values = values_for(env, store, root.as_ref());
+    let root_key = root.as_ref().map(RootKey::name);
     let state = InstanceState {
         release: settings::said(env, "RELEASE"),
         database,
@@ -124,6 +125,7 @@ fn state(company: &CompanyStore) -> Result<Response> {
         is_set_up,
         keys: Keys {
             has_root_key: root.is_some(),
+            root_key,
             has_set_up_code: settings::set_up_code(env)
                 .is_some_and(|code| code.reveal().len() >= SHORTEST_SET_UP_CODE),
         },

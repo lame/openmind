@@ -43,36 +43,48 @@ The installer is TypeScript in `deploy/`, and strict like the rest. It keeps no 
 
 ## Managed (Openmind Cloud)
 
-**Not running yet.** `crates/cloud` has the rules so far: the steps of an operation and how it goes on after a crash, rings, late payment, and what use comes to. They are tested against a made-up platform. The Workers below, their database, the real `Host` and exports by command are still to be written.
+**Built, and not yet run on Cloudflare.** The front door and the control plane work in Cloudflare's own runtime on one machine, against a made-up Cloudflare (`tests/worker/managed.test.ts`). Setting them up and the operators' calls are in [managed-service.md](../managed-service.md). What is still to be written is listed at the end of this part.
 
 Four Workers, in our account:
 
-| Worker | Job |
-|---|---|
-| **Front door** | Looks up the host name, applies limits, and passes the request to that company's Worker. Holds no studio data |
-| **Control plane** | Customers, plans, billing, releases, operations. Its own D1 database ([control-schema.sql](control-schema.sql)) |
-| **Relay** | Push, broker, directory, email delivery news |
-| **Payment relay** | The only holder of our Stripe platform key (section 5). No public address except Stripe's events |
+| Worker | Job | State |
+|---|---|---|
+| **Front door** (`crates/front`) | Looks up the host name, applies the door, and passes the request to that company's Worker. Holds no studio data | Built |
+| **Control plane** (`crates/control`) | Customers, releases, operations, health, use, invoices. Its own database | Built, without a payment provider |
+| **Relay** | Push, broker, directory, email delivery news | Not yet |
+| **Payment relay** | The only holder of our Stripe platform key (section 5). No public address except Stripe's events | Not yet |
 
-Each company is one Worker with its own Durable Object, bucket and secrets. The first studios run as ordinary Workers. From about 10 on they are in a **Workers for Platforms** namespace. Ordinary Workers stop at 500 per account.
+Each company is one Worker with its own Durable Object, bucket and secrets. All of them are in one **Workers for Platforms** namespace from the first one on, so there is one way to do everything and no limit of 500 Workers to move away from later.
 
 What this gives: a company's Worker can reach only what is bound to it. A bug in one query cannot show another company's clients, because they are not in that database.
 
-Two things we accept: gradual rollout by share of traffic is not offered inside a namespace, so we roll out by rings of companies instead. And `caches.default` is off there. A new instance's object is created with a location hint near the studio.
+What we accept: gradual rollout by share of traffic is not offered inside a namespace, so we roll out by rings of companies instead. `caches.default` and `request.cf` are off there. A company's Worker trusts only the `CF-Connecting-IP` header for where a visitor comes from.
 
-What the control plane asks of the hosting platform is the trait `Host` in `crates/cloud/src/run.rs`. Every call can be repeated safely.
+**The control plane's database** is a SQLite database in one Durable Object, not D1. The reason is the one of section 1: a rule is read, decided in Rust and written in one transaction. It also uses the same `Database` port, and its alarm runs the work that is due. Its tables are the migrations in `crates/cloud/migrations`. [control-schema.sql](control-schema.sql) holds only the tables for what is not built yet.
 
-An operation (create, upgrade, roll back, suspend, export, delete) is a list of named steps saved in `operations`. After a crash it goes on from its step. An upgrade begins with a backup, and a release that does not come up within five minutes is put back by itself. A clear no from the platform, or an instance with data that says it has no root secret, waits for a person: a second root secret would close all that the first one sealed.
+**The front door** reads one entry from KV for each host name: which Worker, and whether its door is open, read-only or closed. It keeps the entry for 60 seconds, so a change takes up to a minute or so. It never asks the control plane, so studios stay open while that is down. Read-only stops what the staff would change. Reading, signing in (also on the studio's websites), exports and what clients do themselves still work, and so do the rooms of what was already planned. Behind a closed door only signing in, exports and the way out of emails are left. Webhooks and our upkeep pass every door (`crates/cloud/src/door.rs`).
+
+**An operation** (create, upgrade, roll back, suspend, resume, delete) is a list of named steps saved in `operations`. After a crash it goes on from its step. What the control plane asks of the hosting platform is the trait `Host` in `crates/cloud/src/run.rs`, and every call of it can be repeated safely. An upgrade begins with a backup, and a release that does not come up within five minutes, up or down, is replaced by the one before by itself. A clear no from the platform, or an instance with data that says it has no root secret, waits for a person: a second root secret would close all that the first one sealed.
+
+**A release** comes to the control plane as the same signed package that self-hosters get. Its ML-DSA-87 signature is checked each time it is opened, not only when it is stored. Going back to a release that does not know the newest Durable Object migration sends no migrations, because Cloudflare refuses a tag it has passed.
+
+**The upkeep door** of an instance (backups before an upgrade, health with counts) opens only for a caller who can write in its bucket. The control plane puts a one-time object there, asks through the namespace, and deletes it. So no instance holds a key of ours, and no key opens two instances.
+
+**Every ten minutes** the control plane repairs the directory from its database, looks at the health of instances that were not looked at for 15 minutes, moves the rollout on, and once a day reads the use and applies late payment. One step that fails does not stop the others.
 
 **Shared services.** Stream, Email and RealtimeKit belong to our account. An instance does not get account-wide keys: it calls the relay through a service binding, and the relay checks which instance is asking and that the video, room or sending domain is its own. So `VideoHost`, `LiveRooms` and `MessageSender` each have a second small adapter, `ViaRelay`, that passes the same contract tests.
 
-**Rollout:** our own test company, then ring 1 (companies that opted in), ring 2, ring 3. The next ring starts after a day with healthy numbers. Going back means deploying the release before, which works because schema changes take two releases.
+**Rollout:** our own test company, then ring 1 (companies that opted in), ring 2, ring 3. The next ring starts after a day with healthy numbers; a security release does not wait. One ill company, or one failed upgrade, in this ring or an earlier one stops the rollout until an operator carries it on, with or without that company, or ends it. A company is ill after two bad looks in a row. One that an operator rolled back is left alone. Going back means deploying the release before, which works because schema changes take two releases.
 
-**Custom domains:** Cloudflare for SaaS. The company adds one DNS record.
+**Custom domains:** Cloudflare for SaaS. The company adds one DNS record. Until that is built, each company has `{name}.{our domain}`.
 
-**Not paying:** reminders, then read-only after 21 days, then suspended after 60, with export open the whole time. Deletion only after 90 more days and three notices. Clients' bookings are never held hostage.
+**Not paying:** reminders, then read-only after 21 days, then suspended after 60, with export open the whole time. Deletion only after 90 more days and three notices, and only by a person. Whoever pays is let in again within ten minutes or so of an operator writing it down. A door that an operator closed is never opened by a payment. Clients' bookings are never held hostage.
 
 **Our access:** operators see health and counts, not client data. To look inside, the owner makes a `support_access` row in their own instance, with an end time. The operator's request is signed by the control plane (ML-DSA-87) and names that row. The instance checks the signature, the row and the end time. The control plane cannot make the row. Everything done under it is logged on the company's own audit page.
+
+**Still to be written:** the relay and `ViaRelay`, the payment relay, support access, own domains, moving between hosts, a payment provider for our own invoices, emails to companies (set-up code, reminders), and pages for operators, who use a signed-in command line until then.
+
+**Who keeps each company's `ROOT_SECRET`.** Cloudflare never gives a secret back, so if a company's Worker were lost, its backups could not be opened. It was decided on 2026-12-31 that the control plane keeps a sealed copy that only an offline key opens. It makes the root key, seals it, saves the copy, and only then gives the key to the Worker. An instance says the name of the key it has, and a company counts as made only when there is a copy of that very key. Each look at its health checks this again. The private half of the offline key is on no server ([how to make, store and test it](../offline-key.md)), so nobody who gets into the control plane's database can open a backup with what is there. A copy is deleted together with the company. Not built yet: a new root key for a company, and new copies when the offline key is lost.
 
 ## Moving between them
 
@@ -88,13 +100,13 @@ Cards do not move, because they are in the company's own Stripe account. Leaving
 Self-hosting is free. What the managed service charges is decided outside this repository. What the code needs:
 
 - **Everything that costs us money has a meter** (`usage_days`), counted per studio. A type of use without a meter and a unit cost cannot be turned on in the managed service. Video is the largest: it is counted by minutes stored and watched. Milestone 1 measures a simulated month.
-- **Prices and unit costs are dated data,** in the control database, never constants in code. Each month a job compares the sum of all meters with the providers' real bills, and a difference opens a task before invoices go out.
+- **Prices and unit costs are dated data,** in the control database, never constants in code. Still to be written: each month a job compares the sum of all meters with the providers' real bills, and a difference opens a task before invoices go out.
 - **Amounts round up** to the next cent.
-- **Large use is paid as it happens.** When a studio's open use passes a limit, or the limit its owner set, it is charged then, not at the end of the month. If that charge fails, new video, live and bulk mail pause. Booking never does.
+- **Large use is paid as it happens** (still to be written, with the payment provider). When a studio's open use passes a limit, or the limit its owner set, it is charged then, not at the end of the month. If that charge fails, new video, live and bulk mail pause. Booking never does.
 - A try-out studio (section 15) has no video. Its mail and payments are made up, no connection can be added, and it ends after 14 days without use. Its kind is fixed when it is made.
-- Whether studios run as ordinary Workers or in a namespace is only a different `Host` adapter. Nothing changes for a studio.
+- **What counts as a month:** an account is billed for a month in which one of its instances lived. An invoice is drafted only when the use of every day was read. A rate cannot change for a month that already has an invoice.
 
-The owner sees the use and the expected invoice on one page, every day.
+The owner is to see the use and the expected invoice on one page, every day.
 
 ## Backups
 

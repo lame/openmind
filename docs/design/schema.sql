@@ -2412,6 +2412,12 @@ CREATE TABLE try_out_mails (
 ) STRICT;
 CREATE INDEX try_out_mails_of ON try_out_mails(to_email, mail_no);
 
+-- What the made-up provider of cards of a try-out studio knows: its payments and its cards.
+CREATE TABLE try_out_cards (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  known_json TEXT NOT NULL
+) STRICT;
+
 -- Of a website's own server. Each says by itself which site it is for and when it ends, so the key is
 -- not kept. It opens nothing: it lets limits count the visitors behind that server.
 CREATE TABLE site_keys (
@@ -2500,13 +2506,6 @@ CREATE TABLE openid_codes (
 CREATE INDEX openid_codes_person ON openid_codes (person_id);
 CREATE UNIQUE INDEX openid_codes_session ON openid_codes (site_session_id) WHERE site_session_id IS NOT NULL;
 CREATE INDEX openid_codes_expiry ON openid_codes (expires_at);
-
--- One row, written when the instance is made, only in a try-out studio (section 19). The program
--- does not start if this and its settings differ.
-CREATE TABLE try_out (
-  one INTEGER PRIMARY KEY CHECK (one = 1),
-  made_at INTEGER NOT NULL
-) STRICT;
 
 -- An order of a site that is paid in the payment box, and what credit pays of it. The rest is for a card.
 CREATE TABLE box_orders (
@@ -3035,6 +3034,7 @@ CREATE TABLE old_notices (
 CREATE INDEX old_notices_class ON old_notices (import_id, class_id, who);
 CREATE INDEX old_notices_booking ON old_notices (import_id, booking_id) WHERE booking_id IS NOT NULL;
 CREATE INDEX old_notices_heard ON old_notices (import_id, heard_at);
+CREATE INDEX old_notices_unknown ON old_notices (import_id, heard_at) WHERE kind = 'unknown';
 
 -- A booking that a reading found new, and of which no notice had come.
 CREATE TABLE unheard_bookings (
@@ -3196,3 +3196,32 @@ CREATE TABLE schema_readers (
   only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
   oldest_step INTEGER NOT NULL CHECK (oldest_step > 0)
 ) STRICT;
+
+-- What the website's server said that the old system answered, next to what we would have said.
+CREATE TABLE old_answers (
+  import_id TEXT NOT NULL REFERENCES imports,
+  about TEXT NOT NULL CHECK (about IN ('places','client')),
+  outside_id TEXT NOT NULL,                 -- the class or client as the old system calls it
+  service_id TEXT,                          -- what the class was, kept because a class that is over goes here too. NULL for a client
+  starts_at INTEGER,                        -- when the class starts. NULL for a client
+  at INTEGER NOT NULL,                      -- when the old system answered
+  theirs_json TEXT NOT NULL,                -- SaidSide
+  ours_json TEXT NOT NULL,                  -- SaidSide
+  differs INTEGER NOT NULL CHECK (differs IN (0,1)),
+  differs_since INTEGER,                    -- since when it differs without a break
+  PRIMARY KEY (import_id, about, outside_id),
+  CHECK ((differs = 1) = (differs_since IS NOT NULL))
+) STRICT, WITHOUT ROWID;
+CREATE INDEX old_answers_differs ON old_answers (import_id, differs_since)
+  WHERE differs = 1;
+
+-- The key with which the website's server sends answers. Only its hash is kept.
+CREATE TABLE old_answer_keys (
+  import_id TEXT PRIMARY KEY REFERENCES imports,
+  key_hash TEXT NOT NULL,
+  made_at INTEGER NOT NULL,
+  made_by TEXT NOT NULL REFERENCES people,
+  last_at INTEGER,                          -- when the last answer came
+  skipped INTEGER NOT NULL DEFAULT 0,
+  unknown INTEGER NOT NULL DEFAULT 0
+) STRICT, WITHOUT ROWID;

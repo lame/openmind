@@ -52,6 +52,12 @@ pub(crate) fn change<T>(
     made
 }
 
+/// What one step left: whether there is more at once, and when the next quick class is due.
+struct Next {
+    more: bool,
+    due: Option<Timestamp>,
+}
+
 /// Does the next step of an import, if one is due. Answers when to come back.
 pub async fn run_due(
     (store, files): (&dyn Store, &dyn Files),
@@ -62,11 +68,15 @@ pub async fn run_due(
     for job in due {
         let went = one_step((store, files), systems, ask).await;
         change(store, |repos| match &went {
-            Ok(is_more) => {
-                let pause = if *is_more { SignedDuration::ZERO } else { HOUR };
-                repos
-                    .jobs()
-                    .went_well(job.name, ask.now, after(ask.now, pause))
+            Ok(next_step) => {
+                let pause = if next_step.more {
+                    SignedDuration::ZERO
+                } else {
+                    HOUR
+                };
+                let at = after(ask.now, pause);
+                let at = next_step.due.map_or(at, |due| at.min(due));
+                repos.jobs().went_well(job.name, ask.now, at)
             }
             Err(fault) => {
                 let pause = after(ask.now, wait(job.faults_in_a_row));
@@ -90,19 +100,29 @@ fn tell_of(fault: &DbFault, repos: &dyn Repos) -> Result<(), DbFault> {
     Ok(())
 }
 
-/// Answers whether there is more to do at once.
+/// Answers whether there is more to do at once, and when a waiting class is due.
 async fn one_step(
     (store, files): (&dyn Store, &dyn Files),
     systems: &dyn OldSystems,
     ask: &Ask<'_>,
-) -> Result<bool, DbFault> {
+) -> Result<Next, DbFault> {
     let all = change(store, |repos| repos.imports().all())?;
     let busy = all
         .iter()
         .find_map(|import| import.step.clone().map(|step| (import, step)));
     let Some((import, step)) = busy else {
         return change(store, |repos| {
-            Ok(clean_up(&all, repos, ask)? || direct::begin_due(&all, repos, ask)?)
+            if clean_up(&all, repos, ask)? {
+                return Ok(Next {
+                    more: true,
+                    due: None,
+                });
+            }
+            let begun = direct::begin_due(&all, repos, ask)?;
+            Ok(Next {
+                more: begun.began,
+                due: begun.due,
+            })
         });
     };
     match &step {
@@ -120,7 +140,10 @@ async fn one_step(
             inside(&step, &Round::new(import, repos, ask)?)
         })?,
     }
-    Ok(true)
+    Ok(Next {
+        more: true,
+        due: None,
+    })
 }
 
 /// Does some work, and notes what comes next with it, so that nothing is ever done twice.
@@ -300,7 +323,10 @@ fn forget_about(import: &Id<Import>, repos: &dyn Repos) -> Result<bool, DbFault>
     if repos.practice().forget(import, PAST_AT_ONCE)? {
         return Ok(true);
     }
-    repos.old_notices().forget(import, PAST_AT_ONCE)
+    if repos.old_notices().forget(import, PAST_AT_ONCE)? {
+        return Ok(true);
+    }
+    repos.old_answers().forget(import, PAST_AT_ONCE)
 }
 
 fn undo_some(round: &Round<'_>) -> Result<Went, DbFault> {

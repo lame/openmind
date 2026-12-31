@@ -87,7 +87,8 @@ const SPLIT_OF_COUNTED: &str = r#"UPDATE products SET kind = 'membership',
 
 /// The pass of Bo's visit, as a split off of the pass that paid for it.
 const SPLIT_OFF: &str = "UPDATE entitlements SET source = 'import',
-  source_id = 'split/' || (SELECT booking_id FROM bookings
+  source_id = CASE WHEN uses_granted IS NULL THEN 'split/unlimited/'
+    ELSE 'split/' END || (SELECT booking_id FROM bookings
     WHERE person_id = 'per_00000000020000000000000000' ORDER BY booking_id LIMIT 1),
   uses_granted = 1
   WHERE person_id = 'per_00000000020000000000000000';";
@@ -284,7 +285,7 @@ fn a_visit_split_off_a_membership_without_a_limit_counts_as_one() {
         (Some(SPLIT_OF_COUNTED), false),
         (None, false),
     ] {
-        let studio = open_with(FeeFor::NoLimit, false);
+        let studio = open_with(FeeFor::NoLimit, is_unlimited);
         let booking = studio.books(None);
         if let Some(product) = product {
             studio.shop.till.office.studio.script(product);

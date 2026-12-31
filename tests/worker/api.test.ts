@@ -96,6 +96,13 @@ it('hears no news from a service that nobody connected', async () => {
   expect((await server.fetch(old, { method: 'HEAD' })).status).toBe(404);
 });
 
+it('takes an answer from a website only with its key', async () => {
+  const answer = '/hooks/answers/imp_00000000010000000000000000';
+  const refused = await server.fetch(answer, { method: 'POST', body: '{}' });
+  expect(await refused.json()).toEqual(problem('not_allowed', 403));
+  expect((await server.fetch(answer, { method: 'GET' })).status).toBe(404);
+});
+
 it('serves the web app, which may load nothing from elsewhere', async () => {
   for (const path of ['/', '/schedule']) {
     const response = await server.fetch(path);
@@ -447,6 +454,8 @@ it("runs every action's example on the platform's database", async () => {
     'connect_old_system failed: ServiceUnavailable',
     'disconnect_old_system failed: NotFound',
     'hear_old_system failed: NotFound',
+    'make_answer_key failed: NotFound',
+    'end_answer_key failed: NotFound',
     'start_import_file failed: NotFound',
     'set_import_file failed: NotFound',
     'decide_import_names failed: NotFound',

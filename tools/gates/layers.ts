@@ -18,12 +18,27 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   sites: ['core'],
   platform: ['core', 'contract', 'ports'],
   policy: ['core', 'ports'],
-  testkit: ['core', 'contract', 'ports'],
-  api: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
+  'made-up': ['core', 'ports'],
+  testkit: ['core', 'contract', 'ports', 'made-up'],
+  api: [
+    'core',
+    'contract',
+    'ports',
+    'store',
+    'adapters',
+    'import',
+    'app',
+    'sites',
+    'platform',
+    'made-up',
+  ],
   cloud: ['core', 'contract', 'ports', 'store', 'adapters', 'import', 'app', 'sites', 'platform'],
+  front: ['core', 'contract', 'cloud', 'platform', 'ports'],
+  control: ['core', 'contract', 'ports', 'store', 'platform', 'cloud'],
   complexity: [],
   gen: ['core', 'contract', 'app'],
   'open-backup': ['core'],
+  'offline-key': ['core'],
   'worker-tests': ['core', 'ports', 'store', 'app', 'platform', 'testkit'],
 };
 
@@ -37,8 +52,8 @@ const TESTS_USE: Readonly<Record<string, readonly string[]>> = {
 
 /** Outside crates that tie code to one place, and who may name them. */
 const ONLY_IN: Readonly<Record<string, readonly string[]>> = {
-  worker: ['api', 'cloud', 'platform', 'worker-tests'],
-  'worker-macros': ['api', 'cloud', 'platform'],
+  worker: ['api', 'front', 'control', 'cloud', 'platform', 'worker-tests'],
+  'worker-macros': ['api', 'front', 'control', 'cloud', 'platform'],
   rusqlite: ['testkit'],
   'cedar-policy': ['policy'],
   'cedar-policy-core': ['policy'],

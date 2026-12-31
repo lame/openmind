@@ -9,7 +9,10 @@ use jiff::{SignedDuration, Span, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use super::columns::Field;
-use super::{ImportPart, Verdict, plan::Count};
+use super::{
+    ImportPart, Verdict,
+    plan::{Count, Soon},
+};
 use crate::sign_in::after;
 
 /// Some studios put down who came only days later.
@@ -23,6 +26,12 @@ const FIRST_DAY: Date = Date::constant(2001, 1, 1);
 const EVERY: SignedDuration = SignedDuration::from_hours(24);
 /// Fewer than this may always go by themselves.
 const FEW: u32 = 20;
+/// How long a notice waits before its class is read by a quick reading.
+pub const SOON: SignedDuration = SignedDuration::from_mins(5);
+/// How many classes one quick reading asks for, at most.
+pub const CLASSES_AT_ONCE: usize = 25;
+/// How many questions quick readings ask in one day of a studio.
+pub const SOON_A_DAY: u32 = 300;
 
 /// What the old system says of one thing, by field, in its own way of writing.
 pub type Told = BTreeMap<Field, String>;
@@ -61,6 +70,12 @@ pub enum Want {
         days: Days,
         from: u32,
     },
+    /// These classes, with their places and state, and then their bookings.
+    Classes {
+        ids: Vec<String>,
+        days: Days,
+        from: u32,
+    },
     Bookings(BookedClass),
     Appointments {
         days: Days,
@@ -89,6 +104,7 @@ impl Want {
         match &mut self {
             Self::People { from }
             | Self::Sessions { from, .. }
+            | Self::Classes { from, .. }
             | Self::Appointments { from, .. }
             | Self::Sales { from, .. }
             | Self::Passes { from, .. }
@@ -138,6 +154,8 @@ pub enum FetchKind {
     Whole,
     /// What may have changed since the last one.
     News,
+    /// Only some classes, for the notices that spoke of them.
+    Classes,
 }
 
 /// How far a reading is.
@@ -151,6 +169,9 @@ pub struct Fetch {
     /// When this reading began. `None` for one kept before it was written down.
     #[serde(default)]
     pub began_at: Option<Timestamp>,
+    /// Of which classes the bookings were answered.
+    #[serde(default)]
+    pub read: Vec<String>,
     /// The next one is the last.
     to_do: Vec<Errand>,
 }
@@ -200,6 +221,7 @@ impl Fetch {
             by_itself: false,
             asked: 0,
             began_at: None,
+            read: Vec::new(),
             to_do,
         }
     }
@@ -220,7 +242,20 @@ impl Fetch {
             by_itself: false,
             asked: 0,
             began_at: None,
+            read: Vec::new(),
             to_do,
+        }
+    }
+
+    /// Only these classes, with their bookings.
+    pub fn classes(ids: Vec<String>, days: Days) -> Self {
+        Self {
+            kind: FetchKind::Classes,
+            by_itself: false,
+            asked: 0,
+            began_at: None,
+            read: Vec::new(),
+            to_do: vec![Errand::Ask(Want::Classes { ids, days, from: 0 })],
         }
     }
 
@@ -247,15 +282,36 @@ impl Fetch {
     #[must_use]
     pub fn answered(mut self, next: Option<u32>, booked: Vec<BookedClass>) -> Self {
         self.asked = self.asked.saturating_add(1);
-        if let Some(Errand::Ask(want)) = self.to_do.pop()
-            && let Some(next) = next
-        {
-            self.to_do.push(Errand::Ask(want.at(next)));
+        if let Some(Errand::Ask(want)) = self.to_do.pop() {
+            if let Want::Bookings(class) = &want {
+                self.read.push(class.id.clone());
+            }
+            if let Some(next) = next {
+                self.to_do.push(Errand::Ask(want.at(next)));
+            }
         }
         let booked = booked.into_iter().rev();
         let booked = booked.map(|class| Errand::Ask(Want::Bookings(class)));
         self.to_do.extend(booked);
         self
+    }
+
+    /// After an answer to `Want::Classes`: every class that the answer named and that has no
+    /// bookings to ask for is answered too.
+    #[must_use]
+    pub fn answered_named(
+        mut self,
+        next: Option<u32>,
+        named: &[String],
+        booked: Vec<BookedClass>,
+    ) -> Self {
+        let is_classes = matches!(self.next(), Some(Errand::Ask(Want::Classes { .. })));
+        if is_classes {
+            for id in named_without_bookings(named, &booked) {
+                push_once(&mut self.read, id);
+            }
+        }
+        self.answered(next, booked)
     }
 
     /// Asks for the next client. `None`: there is no other.
@@ -322,8 +378,51 @@ impl Fetch {
                 P::PastVisits,
                 P::PastSales,
             ],
+            FetchKind::Classes => &[],
         }
     }
+}
+
+/// The days that a reading looks back over, around today.
+pub fn around_today(today: Date) -> Days {
+    around(days_after(today, -BACK), today)
+}
+
+/// Whether a class on this day is older than the days that a daily reading looks back.
+pub fn is_too_old(day: Date, today: Date) -> bool {
+    day < days_after(today, -BACK)
+}
+
+/// How many classes may be asked for now. One question for the list and one for each class must fit
+/// in what is left of the day, and at most `CLASSES_AT_ONCE`. A new day starts at zero.
+pub fn classes_to_ask(soon: Option<&Soon>, today: Date) -> usize {
+    let asked = soon
+        .filter(|soon| soon.day == today)
+        .map_or(0, |soon| soon.asked);
+    let left = SOON_A_DAY.saturating_sub(asked).saturating_sub(1);
+    usize::try_from(left)
+        .unwrap_or(usize::MAX)
+        .min(CLASSES_AT_ONCE)
+}
+
+/// Adds it when it is not there yet.
+fn push_once(read: &mut Vec<String>, id: String) {
+    if !read.contains(&id) {
+        read.push(id);
+    }
+}
+
+/// The classes that a quick answer named and that have no bookings to ask for.
+#[must_use]
+pub fn named_without_bookings(named: &[String], booked: &[BookedClass]) -> Vec<String> {
+    let mut read = Vec::new();
+    for id in named {
+        let is_booked = booked.iter().any(|class| class.id == *id);
+        if !is_booked && !read.contains(id) {
+            read.push(id.clone());
+        }
+    }
+    read
 }
 
 pub fn is_due(last: Timestamp, now: Timestamp) -> bool {
@@ -477,5 +576,90 @@ mod tests {
         assert!(lost(21, 0));
         assert!(!lost(30, 120));
         assert!(lost(30, 100));
+    }
+
+    fn soon(asked: u32, day: Date) -> Soon {
+        Soon {
+            at: Timestamp::UNIX_EPOCH,
+            began_at: Timestamp::UNIX_EPOCH,
+            round: 1,
+            classes: Vec::new(),
+            left: Vec::new(),
+            goes_on: true,
+            day,
+            asked,
+            is_over: false,
+        }
+    }
+
+    #[test]
+    fn a_day_allows_only_so_many_questions_of_classes() {
+        let day = TODAY;
+        assert_eq!(classes_to_ask(None, day), CLASSES_AT_ONCE);
+        assert_eq!(classes_to_ask(Some(&soon(0, day)), day), CLASSES_AT_ONCE);
+        // One question for the list, and one for each class.
+        assert_eq!(classes_to_ask(Some(&soon(298, day)), day), 1);
+        assert_eq!(classes_to_ask(Some(&soon(299, day)), day), 0);
+        assert_eq!(classes_to_ask(Some(&soon(SOON_A_DAY, day)), day), 0);
+    }
+
+    #[test]
+    fn a_new_day_starts_at_zero() {
+        let yesterday = TODAY.yesterday().unwrap();
+        let tomorrow = TODAY.tomorrow().unwrap();
+        let used = soon(SOON_A_DAY, yesterday);
+        assert_eq!(classes_to_ask(Some(&used), TODAY), CLASSES_AT_ONCE);
+        let used = soon(SOON_A_DAY, tomorrow);
+        assert_eq!(classes_to_ask(Some(&used), TODAY), CLASSES_AT_ONCE);
+    }
+
+    #[test]
+    fn a_quick_reading_remembers_the_classes_whose_bookings_came() {
+        let days = days("2027-01-05", "2027-01-06");
+        let ids = vec!["7".to_owned(), "8".to_owned()];
+        let mut fetch = Fetch::classes(ids.clone(), days);
+        assert_eq!(fetch.covers(), []);
+        assert_eq!(
+            ask(&fetch),
+            Want::Classes {
+                ids: ids.clone(),
+                days,
+                from: 0,
+            }
+        );
+        fetch = fetch.answered(None, vec![class("7"), class("8")]);
+        assert_eq!(fetch.read, [""; 0]);
+        assert_eq!(ask(&fetch), Want::Bookings(class("7")));
+        fetch = heard(fetch);
+        assert_eq!(fetch.read, ["7"]);
+        assert_eq!(ask(&fetch), Want::Bookings(class("8")));
+        fetch = heard(fetch);
+        assert_eq!(fetch.read, ["7", "8"]);
+        assert_eq!(fetch.next(), None);
+    }
+
+    #[test]
+    fn a_class_that_the_old_system_did_not_name_is_not_read() {
+        let days = days("2027-01-05", "2027-01-06");
+        let ids = vec!["7".to_owned(), "8".to_owned()];
+        let mut fetch = Fetch::classes(ids, days);
+        fetch = fetch.answered_named(None, &["7".to_owned()], vec![class("7")]);
+        assert_eq!(ask(&fetch), Want::Bookings(class("7")));
+        fetch = heard(fetch);
+        assert_eq!(fetch.read, ["7"]);
+        assert_eq!(fetch.next(), None);
+    }
+
+    #[test]
+    fn a_named_class_without_bookings_is_read_by_the_quick_reading() {
+        let days = days("2027-01-05", "2027-01-06");
+        let named = vec!["7".to_owned(), "8".to_owned()];
+        let mut fetch = Fetch::classes(named.clone(), days);
+        fetch = fetch.answered_named(None, &named, vec![class("8")]);
+        assert_eq!(fetch.read, ["7"]);
+        assert_eq!(ask(&fetch), Want::Bookings(class("8")));
+        fetch = heard(fetch);
+        assert_eq!(fetch.read, ["7", "8"]);
+        assert_eq!(fetch.next(), None);
     }
 }

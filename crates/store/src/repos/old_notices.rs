@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use openmind_core::id::{Id, Import};
 use openmind_core::import::notice::Notice;
 use openmind_ports::database::{DbFault, Row, Sql};
-use openmind_ports::repos::old_notices::{HeardSums, OldBooking, OldNoticeRepo};
+use openmind_ports::repos::old_notices::{HeardNotice, HeardSums, OldBooking, OldNoticeRepo};
 
 use super::SqlRepos;
 use crate::columns::{
@@ -13,6 +13,37 @@ use crate::columns::{
 
 /// How many notices a booking may bring.
 const MOST: u32 = 100;
+
+const UNKNOWN_COUNT: &str = "SELECT count(*) AS n FROM old_notices INDEXED BY old_notices_unknown
+    WHERE import_id = ? AND kind = 'unknown'";
+const UNKNOWN_FIELDS: &str = "SELECT fields_json FROM old_notices INDEXED BY old_notices_unknown
+    WHERE import_id = ? AND kind = 'unknown'
+    ORDER BY heard_at DESC, message_id DESC LIMIT 1";
+const BY_NUMBER: &str = "SELECT * FROM (
+       SELECT kind, class_id, who, booking_id, at, late, places, taken, message_id
+       FROM old_notices INDEXED BY old_notices_booking
+       WHERE import_id = ?1 AND booking_id = ?2 AND kind <> 'unknown'
+         AND (class_id IS NULL OR ?3 IS NULL OR class_id = ?3)
+         AND (who IS NULL OR ?4 IS NULL OR who = ?4)
+       ORDER BY at DESC, message_id DESC LIMIT ?5
+     ) ORDER BY at, message_id";
+const BY_CLASS_PERSON: &str = "SELECT * FROM (
+       SELECT kind, class_id, who, booking_id, at, late, places, taken, message_id
+       FROM old_notices INDEXED BY old_notices_class
+       WHERE import_id = ?1 AND kind <> 'unknown' AND class_id = ?2 AND who = ?3
+         AND NOT EXISTS (
+           SELECT 1 FROM import_rows AS r
+           WHERE r.import_id = ?1 AND r.part = 'bookings' AND r.who = ?3
+             AND r.outside_id = old_notices.booking_id AND r.outside_id <> ?4)
+       ORDER BY at DESC, message_id DESC LIMIT ?5
+     ) ORDER BY at, message_id";
+const HEARD_OF_CLASS: &str = "SELECT heard_at FROM old_notices INDEXED BY old_notices_class
+    WHERE import_id = ?1 AND class_id = ?2 AND heard_at > ?3 AND kind <> 'unknown'
+    ORDER BY heard_at";
+const HEARD_OF_CLIENT: &str = "SELECT class_id, heard_at FROM old_notices
+      INDEXED BY old_notices_heard
+    WHERE import_id = ?1 AND heard_at > ?2 AND who = ?3 AND kind <> 'unknown'
+    ORDER BY heard_at";
 
 fn notice(row: &dyn Row) -> Result<Notice, DbFault> {
     Ok(Notice {
@@ -95,24 +126,22 @@ impl<S: Sql> OldNoticeRepo for SqlRepos<'_, S> {
             &[import.as_str().into()],
             |row| maybe_time(row, "last_at"),
         )?;
-        let unknown = self.0.rows(
-            "SELECT count(*) AS n FROM old_notices WHERE import_id = ? AND kind = 'unknown'",
-            &[import.as_str().into()],
-            |row| number(row, "n"),
-        )?;
+        let unknown = self
+            .0
+            .rows(UNKNOWN_COUNT, &[import.as_str().into()], |row| {
+                number(row, "n")
+            })?;
         let unheard = self.0.rows(
             "SELECT count(*) AS n, max(found_at) AS last_at FROM unheard_bookings
              WHERE import_id = ?",
             &[import.as_str().into()],
             |row| Ok((number::<u32>(row, "n")?, maybe_time(row, "last_at")?)),
         )?;
-        let fields = self.0.rows(
-            "SELECT fields_json FROM old_notices
-             WHERE import_id = ? AND kind = 'unknown'
-             ORDER BY heard_at DESC, message_id DESC LIMIT 1",
-            &[import.as_str().into()],
-            |row| maybe_json::<Vec<String>>(row, "fields_json"),
-        )?;
+        let fields = self
+            .0
+            .rows(UNKNOWN_FIELDS, &[import.as_str().into()], |row| {
+                maybe_json::<Vec<String>>(row, "fields_json")
+            })?;
         let (unheard, last_unheard_at) = first(unheard).unwrap_or((0, None));
         Ok(HeardSums {
             last_at: first(last_at).flatten(),
@@ -121,6 +150,54 @@ impl<S: Sql> OldNoticeRepo for SqlRepos<'_, S> {
             last_unheard_at,
             unknown_fields: first(fields).flatten().unwrap_or_default(),
         })
+    }
+
+    fn classes_since(
+        &self,
+        import: &Id<Import>,
+        since: Timestamp,
+        most: u32,
+    ) -> Result<Vec<(String, Timestamp)>, DbFault> {
+        self.0.rows(
+            "SELECT class_id, min(heard_at) AS heard_at
+             FROM old_notices INDEXED BY old_notices_heard
+             WHERE import_id = ?1 AND heard_at > ?2 AND kind <> 'unknown'
+               AND class_id IS NOT NULL
+             GROUP BY class_id ORDER BY min(heard_at), class_id LIMIT ?3",
+            &[import.as_str().into(), at(since), i64::from(most).into()],
+            |row| Ok((row.text("class_id")?, time(row, "heard_at")?)),
+        )
+    }
+
+    fn heard_of_class(
+        &self,
+        import: &Id<Import>,
+        class_id: &str,
+        since: Timestamp,
+    ) -> Result<Vec<Timestamp>, DbFault> {
+        self.0.rows(
+            HEARD_OF_CLASS,
+            &[import.as_str().into(), class_id.into(), at(since)],
+            |row| time(row, "heard_at"),
+        )
+    }
+
+    fn heard_of_client(
+        &self,
+        import: &Id<Import>,
+        client_id: &str,
+        since: Timestamp,
+    ) -> Result<Vec<HeardNotice>, DbFault> {
+        self.0.rows(
+            HEARD_OF_CLIENT,
+            &[import.as_str().into(), at(since), client_id.into()],
+            |row| {
+                Ok(HeardNotice {
+                    class: row.maybe_text("class_id")?,
+                    at: time(row, "heard_at")?,
+                })
+            },
+        )
     }
 
     fn miss(&self, import: &Id<Import>, outside_id: &str, now: Timestamp) -> Result<(), DbFault> {
@@ -162,14 +239,7 @@ impl<S: Sql> SqlRepos<'_, S> {
         booking: &OldBooking<'_>,
     ) -> Result<Vec<Notice>, DbFault> {
         self.0.rows(
-            "SELECT * FROM (
-               SELECT kind, class_id, who, booking_id, at, late, places, taken, message_id
-               FROM old_notices
-               WHERE import_id = ?1 AND booking_id = ?2 AND kind <> 'unknown'
-                 AND (class_id IS NULL OR ?3 IS NULL OR class_id = ?3)
-                 AND (who IS NULL OR ?4 IS NULL OR who = ?4)
-               ORDER BY at DESC, message_id DESC LIMIT ?5
-             ) ORDER BY at, message_id",
+            BY_NUMBER,
             &[
                 import.as_str().into(),
                 booking.id.into(),
@@ -188,16 +258,7 @@ impl<S: Sql> SqlRepos<'_, S> {
         (class, person): (&str, &str),
     ) -> Result<Vec<Notice>, DbFault> {
         self.0.rows(
-            "SELECT * FROM (
-               SELECT kind, class_id, who, booking_id, at, late, places, taken, message_id
-               FROM old_notices
-               WHERE import_id = ?1 AND kind <> 'unknown' AND class_id = ?2 AND who = ?3
-                 AND NOT EXISTS (
-                   SELECT 1 FROM import_rows AS r
-                   WHERE r.import_id = ?1 AND r.part = 'bookings' AND r.who = ?3
-                     AND r.outside_id = old_notices.booking_id AND r.outside_id <> ?4)
-               ORDER BY at DESC, message_id DESC LIMIT ?5
-             ) ORDER BY at, message_id",
+            BY_CLASS_PERSON,
             &[
                 import.as_str().into(),
                 class.into(),
@@ -207,5 +268,66 @@ impl<S: Sql> SqlRepos<'_, S> {
             ],
             notice,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use openmind_ports::database::{Database as _, Sql as _, SqlValue};
+    use openmind_testkit::sqlite::Sqlite;
+
+    use super::{
+        BY_CLASS_PERSON, BY_NUMBER, HEARD_OF_CLASS, HEARD_OF_CLIENT, UNKNOWN_COUNT, UNKNOWN_FIELDS,
+    };
+    use crate::migrations::{ALL, migrate};
+
+    /// The step of each query that reads notices, and the index that it uses.
+    fn plan(database: &Sqlite, sql: &'static str, values: &[SqlValue]) -> String {
+        let asks = Box::leak(format!("EXPLAIN QUERY PLAN {sql}").into_boxed_str());
+        let steps = database
+            .look(|tx| tx.rows(asks, values, |row| row.text("detail")))
+            .unwrap();
+        steps.join(" | ")
+    }
+
+    #[test]
+    fn the_notices_are_found_by_their_indexes() {
+        let database = Sqlite::new().unwrap();
+        migrate(&database, ALL, jiff::Timestamp::UNIX_EPOCH).unwrap();
+        let found = "m".into();
+        let values = [
+            found,
+            "b".into(),
+            SqlValue::Null,
+            SqlValue::Null,
+            100_i64.into(),
+        ];
+        let by_number = plan(&database, BY_NUMBER, &values);
+        assert!(by_number.contains("old_notices_booking"), "{by_number}");
+        let class_values = [
+            "m".into(),
+            "c".into(),
+            "p".into(),
+            "b".into(),
+            100_i64.into(),
+        ];
+        let by_class = plan(&database, BY_CLASS_PERSON, &class_values);
+        assert!(by_class.contains("old_notices_class"), "{by_class}");
+        let unknown = plan(&database, UNKNOWN_COUNT, &["m".into()]);
+        assert!(unknown.contains("old_notices_unknown"), "{unknown}");
+        let fields = plan(&database, UNKNOWN_FIELDS, &["m".into()]);
+        assert!(fields.contains("old_notices_unknown"), "{fields}");
+        let heard_class = plan(
+            &database,
+            HEARD_OF_CLASS,
+            &["m".into(), "c".into(), 0_i64.into()],
+        );
+        assert!(heard_class.contains("old_notices_class"), "{heard_class}");
+        let heard_client = plan(
+            &database,
+            HEARD_OF_CLIENT,
+            &["m".into(), 0_i64.into(), "p".into()],
+        );
+        assert!(heard_client.contains("old_notices_heard"), "{heard_client}");
     }
 }

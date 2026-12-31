@@ -3820,6 +3820,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/imports/answer-key": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a key for the website's answers
+         * @description Makes the key with which the studio's website passes on what the old system answered about places and clients. The website sends it in `Openmind-Answer-Key` to the address, and only that. It is shown once, and a new one replaces it at once.
+         */
+        readonly post: operations["make_answer_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/answer-key/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End the website's answer key
+         * @description The website's server may no longer pass on what the old system answered.
+         */
+        readonly post: operations["end_answer_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/imports/connect": {
         readonly parameters: {
             readonly query?: never;
@@ -11192,6 +11232,11 @@ export interface components {
             readonly note?: string | null;
             readonly occasion: components["schemas"]["Occasion"];
         };
+        /** @description The key of that server, shown once, and where it sends the answers. */
+        readonly AnswerKeyMade: {
+            readonly address: string;
+            readonly key: string;
+        };
         readonly AnswerLetter: {
             /** @description One of those the page shows, word for word. */
             readonly answer: string;
@@ -12108,6 +12153,8 @@ export interface components {
             readonly ends_at?: string | null;
             /** @description The buyer keeps a card here, and can pay with it after a code by email. */
             readonly has_saved_card: boolean;
+            /** @description Nothing here is real, also not the cards. */
+            readonly is_try_out: boolean;
             /**
              * @description The card is kept, and memberships are charged to it from now on. Then the email address has
              *     to be typed.
@@ -14033,6 +14080,10 @@ export interface components {
             readonly monday: string;
             readonly state: components["schemas"]["WeekState"];
         };
+        /** @description Ends the key, so that the server may no longer send answers. */
+        readonly EndAnswerKey: {
+            readonly import_id: string;
+        };
         readonly EndClientLevel: {
             readonly person_level_id: string;
         };
@@ -15867,6 +15918,10 @@ export interface components {
              * @description The letters of the text that show before one has to tap "more". `None`: all of them.
              */
             readonly letters_shown?: number | null;
+        };
+        /** @description Makes the key with which the website's server sends what the old system answered. */
+        readonly MakeAnswerKey: {
+            readonly import_id: string;
         };
         /** @description Makes a backup now, and not only tonight. */
         readonly MakeBackup: Record<string, never>;
@@ -17808,6 +17863,8 @@ export interface components {
             readonly type: "at";
         };
         readonly Practice: {
+            /** @description What the website's server sends of what another system answered. */
+            readonly answers: components["schemas"]["SaidThere"];
             readonly currency: string;
             /** @description The differences, the newest first. */
             readonly differences: readonly components["schemas"]["PracticeDifference"][];
@@ -17919,7 +17976,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -18922,6 +18979,73 @@ export interface components {
             readonly work: components["schemas"]["ImportWork"];
         };
         readonly RunState: ("open" | "cancelled" | "finished") | "draft";
+        /** @description Which class, or which client, a difference is about. */
+        readonly SaidAbout: {
+            readonly name: string;
+            readonly starts_at: string;
+            /** @constant */
+            readonly type: "class";
+        } | {
+            readonly person_id: string;
+            readonly person_name: string;
+            /** @constant */
+            readonly type: "client";
+        };
+        /** @description Something that the old system answered differently from what we say now. */
+        readonly SaidDifference: {
+            /** @description The class with its name and start, or the client as the other differences show them. */
+            readonly about: components["schemas"]["SaidAbout"];
+            /** @description When the old system answered. */
+            readonly at: string;
+            readonly ours: components["schemas"]["SaidSide"];
+            /** @description Since when it differs without a break. */
+            readonly since: string;
+            readonly theirs: components["schemas"]["SaidSide"];
+        };
+        /** @description One pass in a side of a comparison. `None`: without a limit. */
+        readonly SaidPass: {
+            /** Format: uint32 */
+            readonly left?: number | null;
+            readonly pass_id: string;
+        };
+        /** @description One side of a comparison. */
+        readonly SaidSide: {
+            /** Format: uint32 */
+            readonly left: number;
+            /** @constant */
+            readonly type: "places";
+        } | {
+            /** @description The class numbers that are still to come. */
+            readonly classes: readonly string[];
+            readonly passes: readonly components["schemas"]["SaidPass"][];
+            /** @constant */
+            readonly type: "client";
+        };
+        /** @description What the website's server said that the old system answered, next to what we would have said. */
+        readonly SaidThere: {
+            /** @description Where the server sends what the old system answered. */
+            readonly address: string;
+            readonly clients: components["schemas"]["Tally"];
+            /** @description The differences, the longest standing first. */
+            readonly differences: readonly components["schemas"]["SaidDifference"][];
+            /** @description Whether there is a key for it now. */
+            readonly has_key: boolean;
+            /** @description Whether the key with which the old system signs its notices is set. */
+            readonly hears_notices: boolean;
+            /** @description When the last answer came. */
+            readonly last_at?: string | null;
+            readonly places: components["schemas"]["Tally"];
+            /**
+             * Format: uint32
+             * @description Answers not compared because a notice still waits for a reading.
+             */
+            readonly skipped: number;
+            /**
+             * Format: uint32
+             * @description Classes that we do not know, or that are over, and clients with a class we do not know.
+             */
+            readonly unknown: number;
+        };
         /** @description Off the whole sale, before tax that is added. */
         readonly SaleDiscount: {
             /** Format: uint16 */
@@ -20401,6 +20525,13 @@ export interface components {
         };
         readonly TakeRole: {
             readonly role_grant_id: string;
+        };
+        /** @description How many were compared, and how many differed. */
+        readonly Tally: {
+            /** Format: uint32 */
+            readonly compared: number;
+            /** Format: uint32 */
+            readonly differ: number;
         };
         readonly TaskCreated: {
             readonly task_id: string;
@@ -29000,6 +29131,88 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["GiftCardUsed"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly make_answer_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MakeAnswerKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AnswerKeyMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_answer_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndAnswerKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

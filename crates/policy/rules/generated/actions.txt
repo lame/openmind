@@ -540,6 +540,8 @@ start_import: at.company.edit step.strong pages.ours people.only
 connect_old_system: at.company.edit step.strong pages.ours people.only risk.serious
 disconnect_old_system: at.company.edit step.strong pages.ours people.only
 hear_old_system: at.company.edit step.strong pages.ours people.only risk.serious
+make_answer_key: at.company.edit step.strong pages.ours people.only risk.serious
+end_answer_key: at.company.edit step.strong pages.ours people.only risk.serious
 start_import_file: at.company.edit step.strong pages.ours people.only
 set_import_file: at.company.edit step.strong pages.ours people.only
 decide_import_names: at.company.edit step.strong pages.ours people.only

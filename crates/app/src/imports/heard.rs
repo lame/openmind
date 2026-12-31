@@ -2,14 +2,17 @@
 //! nothing here changes the studio.
 
 use openmind_core::id::{Connection, Id, Import};
+use openmind_core::import::fetch::SOON;
 use openmind_core::import::notice::Notice;
 use openmind_core::import::plan::ImportState;
 use openmind_core::keys::RootKey;
 use openmind_core::linked::LinkState;
+use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::old_system::{NotGenuine, OldNews, OldSystem, OldSystems};
 use openmind_ports::repos::connections::OldAccountRow;
 use openmind_ports::repos::imports::ImportRow;
+use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Repos, Store};
 
 use super::direct;
@@ -121,7 +124,18 @@ fn keep_notice(
     (import, told): (&Id<Import>, (&str, &Notice)),
 ) -> Result<News, DbFault> {
     store.change(&mut |repos| {
-        repos.old_notices().keep(import, told, ask.now)?;
+        let kept = repos.old_notices().keep(import, told, ask.now)?;
+        if kept {
+            let notice = told.1;
+            repos.old_answers().forget_noticed(
+                import,
+                notice.class.as_deref(),
+                notice.person.as_deref(),
+                notice.at,
+            )?;
+            let at = after(ask.now, SOON);
+            repos.jobs().wake(JobName::BringOver, at)?;
+        }
         Ok(Ending::Keep)
     })?;
     Ok(News::Taken)

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "openmind-front",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Without a line for each request, because the host name is all we log.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // Make it once: npx wrangler kv namespace create OPENMIND_DIRECTORY
+  // Then give the same id to the control plane, which writes what the front door reads.
+  "kv_namespaces": [{ "binding": "DIRECTORY", "id": "00000000000000000000000000000000" }],
+  // The Workers for Platforms namespace that holds one Worker for each company.
+  // Make it once: npx wrangler dispatch-namespace create openmind-instances
+  "dispatch_namespaces": [{ "binding": "DISPATCH", "namespace": "openmind-instances" }],
+  "build": {
+    "command": "cargo install -q worker-build@0.10.0 --locked && worker-build --release",
+    "watch_dir": [
+      "src",
+      "../cloud/src",
+      "../contract/src",
+      "../core/src",
+      "../platform/src",
+      "../ports/src"
+    ]
+  }
+}
