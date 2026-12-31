@@ -1,6 +1,6 @@
 # 12. Build plan
 
-What each milestone holds, and when it is done. How far the work is, and the finish line of v0.1, are in [docs/plan.md](../plan.md). The finish line proposes to move some of M6 and M7 behind the first studio.
+What each milestone holds, and when it is done. How far the work is, and the finish line of v0.1, are in [docs/plan.md](../plan.md). The finish line moves some of M6 and M7 behind the first studio.
 
 Each milestone ends with something that works from screen to database, is deployed to a test instance, and passes every gate. Pull requests stay small: one rule set, one port or one screen. No milestone starts before the "done when" list of the one before is met, except where the plan says two can run side by side.
 

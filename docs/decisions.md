@@ -32,6 +32,8 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-30 | Agents have sign-ins of their own, belong to a person, and can be limited and ended | [27](design/27-access.md) |
 | 2026-12-30 | We keep a sealed copy of the root key of each company that we host, for an offline key | [#88](https://github.com/lame/openmind/pull/88) |
 | 2026-12-30 | Plans and the state of the work live in the repository and its issues | So that anyone can go on with it |
+| 2026-12-30 | The finish line of v0.1. Most permission steps, shifts, playbooks, guest passes, help pages, "we have moved" and the trial on websites come after it | [plan.md](plan.md#the-finish-line-for-v01) |
+| 2026-12-30 | At the first studio, requests reach both its old system and Openmind | To compare the answers before anything is switched over. [#170](https://github.com/lame/openmind/issues/170) |
 
 ## Chosen while building, open to change
 

@@ -25,7 +25,7 @@ against stand-ins for every outside service.
 
 ## The finish line for v0.1
 
-**A proposal. Ryan has not agreed to it yet.**
+**Ryan agreed to it on 2026-12-30.** Moving it needs Ryan's yes.
 
 v0.1 is the first release that **one real studio can install in its own Cloudflare account and run its daily work on.**
 It is reached when every line below is answered with yes. "It is built" is not a yes: each line is about something that
@@ -39,39 +39,40 @@ was seen to work for real.
 | 4 | Was a whole day played through there: a class and a private session booked, a place given from the waitlist, a cancel, check-in, a waiver, a pass sold for cash, a class called off, and the emails about them? | No. Built | [#109](https://github.com/lame/openmind/issues/109) |
 | 5 | Did a real Stripe account take a card, renew a membership, get a declined card and pay money back, and do the books match Stripe's balance to the cent? | No. Built | [#110](https://github.com/lame/openmind/issues/110) |
 | 6 | Was the first studio's real data brought over in a rehearsal, with every balance right or explained, and did a second run change nothing? | No. Built | [#125](https://github.com/lame/openmind/issues/125) |
-| 7 | Did that studio practise for a week beside its old system, with every difference explained? | No. Built | [#126](https://github.com/lame/openmind/issues/126) |
+| 7 | Did that studio practise for a week beside its old system, with what its clients do reaching both, and every difference explained? | No. The comparison is built. What brings it the bookings and cancels is **to build** | [#126](https://github.com/lame/openmind/issues/126), [#170](https://github.com/lame/openmind/issues/170) |
 | 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Whoever has added one is asked at each sign-in, but nobody has to add one. **To build** | [#116](https://github.com/lame/openmind/issues/116) |
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
 | 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
 
-So two things are still to build (8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
+So three things are still to build (in 7, 8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
 shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**
 
 | Item | Side | Reason |
 |---|---|---|
-| Permissions: steps 3, 4, 6, 7, 9 and 10, the rest of 5 (invitations, who may help whom), and of 11 children, support and lasting identifiers | Later | Today's checks already decide every action, and step 2 compares them with the new rules. The [accepted design](design/27-access.md#order-of-work) wants these before the first studio, so **this changes it, and Ryan has to agree** |
+| Permissions: steps 3, 4, 6, 7, 9 and 10, the rest of 5 (invitations, who may help whom), and of 11 children, support and lasting identifiers | Later | Today's checks already decide every action, and step 2 compares them with the new rules. The [accepted design](design/27-access.md#order-of-work) wants these before the first studio, so this changes it. Ryan agreed |
 | Second factor for all staff (part of step 5) | v0.1 | Someone who never added one can work with a code by email alone. Then their mailbox opens the list of clients |
 | Deleting a client's data | v0.1 | A request can come on the first day, and there is no way around it by hand. Laws often give about a month to do it |
+| Requests that reach both systems | v0.1 | Ryan wants the first studio to practise this way. The old system stays the real one, and Openmind only works out its own answer ([#170](https://github.com/lame/openmind/issues/170), [#128](https://github.com/lame/openmind/issues/128)) |
 | A studio's own website, with booking and payment in it | Later | Clients can book and pay on Openmind's own pages. What is built may be used. Also a change to the build plan |
 | Card reader at the desk | Later | The desk can take a saved card, cash, or type the amount into the studio's own machine |
 | Emails that send themselves, text messages | Later | Confirmations and reminders by email are enough to run a day. A studio that has such emails now can keep its present tool for them |
 | Shifts, playbooks, guest passes, help pages, "we have moved" | Later | Hours can be written on the time card, and tasks made by hand. One studio can be shown around, and can write to its clients itself. **The [build plan](design/12-build-plan.md) has them before the first studio,** so this changes it too |
 | Accountant's look at the files | Later | Needed before anyone does taxes from them, not to run a day. Also a change to the build plan |
-| Changing over one line of business at a time | Later | v0.1 needs one change over that works. The first studio may still choose this way: then [#127](https://github.com/lame/openmind/issues/127) moves before the line. If it is read directly from Mindbody, so does [#128](https://github.com/lame/openmind/issues/128) |
+| Changing over one line of business at a time | Later | v0.1 needs one change over that works. The first studio may still choose this way: then [#127](https://github.com/lame/openmind/issues/127) has to be done before the line. It is built together with [#170](https://github.com/lame/openmind/issues/170) |
 | Deploy button, moving between hosts, managed service, phone apps, video, posting to networks | Later | Nobody needs them to open the doors in the morning |
 
 "Later" does not mean taken out. What is built stays in the release. Cards, texts, video, news and automatic emails do
 nothing until someone enters a key or turns them on. The guide has to say which of them were never tried for real.
 
+The first studio is chosen.
+
 **Only Ryan can decide:**
 
-1. Is this the line, although it leaves out what two accepted designs want before the first studio: most permission steps, and
-   shifts, playbooks, guest passes, help pages, the "we have moved" message and the trial on websites?
-2. Which studio is the first, and does its owner agree to a rehearsal with its real data?
-3. When to open the accounts that v0.1 can't do without: Cloudflare with a domain, and Stripe.
-4. Where the key that signs releases is kept ([how it is made](ci-and-releases.md#the-signed-package)).
+1. Does the first studio's owner agree to a rehearsal with its real data?
+2. When to open the accounts that v0.1 can't do without: Cloudflare with a domain, and Stripe.
+3. Where the key that signs releases is kept ([how it is made](ci-and-releases.md#the-signed-package)).
 
 ## The epics
 
@@ -96,10 +97,11 @@ nothing until someone enters a key or turns them on. The guide has to say which 
 
 ## The order
 
-Points 1 and 3 were decided. The rest is a proposal, like the finish line.
+Points 1, 3 and 6 were decided. The rest of the order is a proposal.
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22), and merge the third and the fourth batch.
-2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
+2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)),
+   and what brings the practice its bookings and cancels ([#170](https://github.com/lame/openmind/issues/170), with [#128](https://github.com/lame/openmind/issues/128)).
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages ([#134](https://github.com/lame/openmind/issues/134)), then
    open bills in the payment box ([#135](https://github.com/lame/openmind/issues/135)), then the bot check ([#136](https://github.com/lame/openmind/issues/136)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -190,12 +192,13 @@ records ([#80](https://github.com/lame/openmind/pull/80)).
 **For v0.1:**
 
 - [#125](https://github.com/lame/openmind/issues/125) v0.1: rehearse with a real studio's data
+- [#170](https://github.com/lame/openmind/issues/170) v0.1: compare what the old system and Openmind answer, from notices and a website's questions
+- [#128](https://github.com/lame/openmind/issues/128) Practice needs to know when a booking was made in Mindbody
 - [#126](https://github.com/lame/openmind/issues/126) v0.1: practise for a week beside the old system
 
 **Later:**
 
 - [#127](https://github.com/lame/openmind/issues/127) A visit split off an unlimited membership no longer looks unlimited
-- [#128](https://github.com/lame/openmind/issues/128) Practice needs to know when a booking was made in Mindbody
 - [#129](https://github.com/lame/openmind/issues/129) More ways to read an old system
 
 **Design:** [8](design/08-import.md)
@@ -369,7 +372,8 @@ Each piece of work takes a range, so that two never use the same number.
 | 0155 to 0159 | Board | 0155 to 0158 |
 | 0160 to 0169 | Permissions | |
 | 0170 to 0174 | Marketing emails | |
-| 0180 to 0184 | Deleting a client's data | |
-| **From 0185** | **The next work. Write your range here** | |
+| 0180 to 0184 | Comparing with the old system | |
+| 0185 to 0189 | Deleting a client's data | |
+| **From 0190** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

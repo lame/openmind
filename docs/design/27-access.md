@@ -506,6 +506,6 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 | 10 | The access record, and explanations | |
 | 11 | Clients in a franchise, children who grow up, identifiers that last, sign-out that travels, support | |
 
-Before the first studio: all but step 8, and of step 11 children, support and lasting identifiers. Before the first franchise: the rest of step 11.
+Changed on 2026-12-30: the [finish line of v0.1](../plan.md#the-finish-line-for-v01) puts most steps after the first studio. Before that, the plan was: before the first studio, all but step 8, and of step 11 children, support and lasting identifiers. Before the first franchise: the rest of step 11.
 
 The two never decide side by side in a running server. If the switch in step 4 goes wrong, the way back is the release before it.
