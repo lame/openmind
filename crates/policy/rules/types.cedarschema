@@ -14,6 +14,8 @@ entity Person = {
   anywhere: Set<String>,
   // They may give the role that it is about. True where it is about none.
   gives_it: Bool,
+  // Their roles wait for a second factor in this sign-in.
+  held_back: Bool,
 };
 entity Agent = { scopes: Set<String>, person: Person };
 entity Visitor;

@@ -336,7 +336,7 @@ fn nobody_without_the_role_and_a_second_factor_turns_a_service_on() {
     let tried = desk.act(Some(&client), &set);
     assert_eq!(code(tried), Some(ProblemCode::NotAllowed));
     let tried = desk.act(Some(&boss), &set);
-    assert_eq!(code(tried), Some(ProblemCode::NeedsStrongSignIn));
+    assert_eq!(code(tried), Some(ProblemCode::NeedsSecondFactor));
     desk.add_app(&boss);
     assert!(desk.act(Some(&boss), &set).is_ok());
 }

@@ -96,6 +96,8 @@ pub enum Verdict {
     /// Nobody has signed in.
     SignIn,
     NotAllowed,
+    /// Their role would allow it, once this sign-in showed two factors.
+    SecondFactor,
     /// They may not even know that it is there.
     NotFound,
     /// The person could do it, but not through an agent.

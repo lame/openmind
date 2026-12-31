@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_NAME};
-use crate::sign_in::Caller;
+use crate::sign_in::{Caller, recovery};
 
 mod asked;
 pub mod oauth;
@@ -60,7 +60,7 @@ pub(crate) fn caller(
             return Ok(());
         };
         if let Some(grant) = repos.agents().grant(&access.grant, now)? {
-            let roles = repos.people().roles(&grant.person)?;
+            let roles = recovery::roles_in_use(&grant.person, repos)?;
             found = Some((grant, roles));
         }
         Ok(())

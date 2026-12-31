@@ -119,6 +119,7 @@ fn verdict(answer: Result<(), Stop>) -> Verdict {
         (ProblemCode::NeedsPerson, Verdict::PersonOnly),
         (ProblemCode::NeedsFreshSignIn, Verdict::FreshSignIn),
         (ProblemCode::NeedsStrongSignIn, Verdict::StrongSignIn),
+        (ProblemCode::NeedsSecondFactor, Verdict::SecondFactor),
     ];
     let found = known.iter().find(|(one, _)| *one == code);
     found.unwrap_or_else(|| panic!("{code:?}")).1
@@ -217,6 +218,16 @@ fn person(number: u8, roles: Vec<RoleAt>, strength: Strength) -> Actor {
     Actor::Person {
         id: id(number),
         roles,
+        held_back: Vec::new(),
+        strength,
+    }
+}
+
+fn held_back_person(number: u8, held_back: Vec<RoleAt>, strength: Strength) -> Actor {
+    Actor::Person {
+        id: id(number),
+        roles: Vec::new(),
+        held_back,
         strength,
     }
 }
@@ -243,6 +254,22 @@ fn people_with_one_role() -> Vec<Asking> {
             for at in &places() {
                 callers.push((person(CALLER, vec![named(role, at)], strength), false));
             }
+        }
+    }
+    for number in [OWNER, CALLER] {
+        for strength in [Strength::Usual, Strength::Fresh] {
+            callers.extend(held_back_callers(number, strength));
+        }
+    }
+    callers
+}
+
+fn held_back_callers(number: u8, strength: Strength) -> Vec<Asking> {
+    let mut callers = Vec::new();
+    for role in Role::ALL {
+        for at in &places() {
+            let held_back = vec![named(role, at)];
+            callers.push((held_back_person(number, held_back, strength), false));
         }
     }
     callers

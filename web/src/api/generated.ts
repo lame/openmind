@@ -111,7 +111,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Take away someone's second factors
-         * @description For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.
+         * @description For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. What their role allows and the programs that act for them stand still until then. For someone who works here, only who gives roles can do it.
          */
         readonly post: operations["reset_second_factor"];
         readonly delete?: never;
@@ -771,7 +771,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Confirm my authenticator app
-         * @description Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, and every other browser and phone is signed out.
+         * @description Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and programs that act for them are stopped.
          */
         readonly post: operations["confirm_authenticator"];
         readonly delete?: never;
@@ -791,7 +791,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove my authenticator app
-         * @description Turns the authenticator app off. It needs the second factor of the last 10 minutes.
+         * @description Turns the authenticator app off. It needs the second factor of the last 10 minutes. Whoever works here keeps at least one second factor.
          */
         readonly post: operations["remove_authenticator"];
         readonly delete?: never;
@@ -811,7 +811,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Add an authenticator app
-         * @description Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent.
+         * @description Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent. Starting again while an app is on replaces it once the new one is confirmed, and needs the second factor of the last 10 minutes.
          */
         readonly post: operations["start_authenticator"];
         readonly delete?: never;
@@ -1071,7 +1071,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Add a passkey
-         * @description Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, and every other browser and phone is signed out.
+         * @description Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, every other browser and phone is signed out, and programs that act for them are stopped.
          */
         readonly post: operations["finish_passkey"];
         readonly delete?: never;
@@ -1091,7 +1091,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove a passkey
-         * @description Ends the use of one passkey. It needs the second factor of the last 10 minutes.
+         * @description Ends the use of one passkey. It needs the second factor of the last 10 minutes. Whoever works here keeps at least one second factor.
          */
         readonly post: operations["remove_passkey"];
         readonly delete?: never;
@@ -16145,6 +16145,11 @@ export interface components {
             readonly has_password: boolean;
             /** @description As a client. */
             readonly level?: components["schemas"]["LevelNow"] | null;
+            /**
+             * @description They work here, but this sign-in showed only one factor. Until it shows a second one, they are
+             *     only a client, and `roles` and `permissions` are empty.
+             */
+            readonly needs_second_factor: boolean;
             /** @description What the roles let them do. The app shows only that. */
             readonly permissions: readonly components["schemas"]["HeldPermission"][];
             readonly person_id: string;
@@ -18166,7 +18171,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_second_factor" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "last_second_factor" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
         readonly ProductCopy: {
             readonly name: string;
             /**

@@ -55,6 +55,7 @@ impl Desk {
         let actor = Actor::Person {
             id: id(person),
             roles,
+            held_back: Vec::new(),
             strength,
         };
         let ask = Ask {

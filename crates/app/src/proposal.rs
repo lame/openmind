@@ -271,12 +271,23 @@ fn find_texts<'a>(value: &'a Value, texts: &mut Vec<&'a str>) {
 /// it shows what they could do, and nothing of it is kept.
 pub fn at_their_best(actor: &Actor) -> Actor {
     match actor {
-        Actor::Person { id, roles, .. }
-        | Actor::Agent {
+        Actor::Person {
+            id,
+            roles,
+            held_back,
+            ..
+        } => Actor::Person {
+            id: id.clone(),
+            roles: roles.clone(),
+            held_back: held_back.clone(),
+            strength: Strength::Strong,
+        },
+        Actor::Agent {
             person: id, roles, ..
         } => Actor::Person {
             id: id.clone(),
             roles: roles.clone(),
+            held_back: Vec::new(),
             strength: Strength::Strong,
         },
         Actor::Visitor | Actor::OnSite { .. } | Actor::Job(_) => actor.clone(),

@@ -23,7 +23,7 @@ use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, Stop};
-use crate::sign_in::may_sign_in;
+use crate::sign_in::{may_sign_in, recovery};
 
 /// Whoever makes the schedule of a studio plans its webinars too.
 fn manages(studio: &Id<Studio>) -> Need {
@@ -80,7 +80,7 @@ fn runs_it(person: &Id<Person>, event: &LiveEventRow, repos: &dyn Repos) -> Resu
     if !may_sign_in(person, repos)? {
         return Ok(false);
     }
-    let roles = repos.people().roles(person)?;
+    let roles = recovery::roles_in_use(person, repos)?;
     let at = Scope::Studio(event.studio.clone());
     let manages = roles
         .iter()

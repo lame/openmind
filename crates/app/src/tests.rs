@@ -156,6 +156,7 @@ fn owner(number: u8) -> Actor {
     Actor::Person {
         id: id(number),
         roles: owns_all(),
+        held_back: Vec::new(),
         strength: Strength::Strong,
     }
 }

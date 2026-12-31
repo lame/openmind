@@ -86,6 +86,16 @@ to change **before** the first studio.
 - A new client has 30 days to come back, in the reports. Visits with a membership are worth 0 in what an instructor brought in.
 - A bookkeeper sees numbers, not the names of clients behind visits.
 
+### Signing in
+
+- Whoever holds a role is only a client until the sign-in has shown two factors. It holds for everyone who works here, not only
+  for those who handle money.
+- Programs count a person's roles only while that person has a second factor, and the first one ends every program let in before.
+- The last second factor of someone who works here can't be removed, only replaced.
+- After the set-up, the owner has a day to add the first second factor. Without email there is no other way back in.
+- Until there are joining numbers ([#121](https://github.com/lame/openmind/issues/121)), whoever reads the mailbox of a new member
+  of staff can be the first to add a factor. The person is told by email.
+
 ### Team
 
 - One board for each studio. A task that needs a look is finished only by an owner, admin or manager.

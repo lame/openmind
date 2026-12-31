@@ -51,13 +51,15 @@ impl<S: Sql> FactorRepo for SqlRepos<'_, S> {
 
     fn authenticator(&self, person: &Id<Person>) -> Result<Option<Authenticator>, DbFault> {
         let found = self.0.rows(
-            "SELECT secret_sealed, last_step, confirmed_at FROM authenticators WHERE person_id = ?",
+            "SELECT secret_sealed, last_step, confirmed_at, next_sealed
+             FROM authenticators WHERE person_id = ?",
             &[person.as_str().into()],
             |row| {
                 Ok(Authenticator {
                     secret_sealed: row.text("secret_sealed")?,
                     last_step: row.int("last_step")?,
                     confirmed_at: maybe_time(row, "confirmed_at")?,
+                    next_sealed: row.maybe_text("next_sealed")?,
                 })
             },
         )?;
@@ -70,6 +72,30 @@ impl<S: Sql> FactorRepo for SqlRepos<'_, S> {
              ON CONFLICT (person_id) DO UPDATE SET secret_sealed = excluded.secret_sealed,
                last_step = 0 WHERE confirmed_at IS NULL",
             &[person.as_str().into(), sealed.into()],
+        )?;
+        Ok(())
+    }
+
+    fn start_other_authenticator(&self, person: &Id<Person>, sealed: &str) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE authenticators SET next_sealed = ?
+             WHERE person_id = ? AND confirmed_at IS NOT NULL",
+            &[sealed.into(), person.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn take_other_authenticator(
+        &self,
+        person: &Id<Person>,
+        step: i64,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE authenticators SET secret_sealed = next_sealed, last_step = ?, confirmed_at = ?,
+               next_sealed = NULL
+             WHERE person_id = ? AND next_sealed IS NOT NULL",
+            &[step.into(), at(now), person.as_str().into()],
         )?;
         Ok(())
     }

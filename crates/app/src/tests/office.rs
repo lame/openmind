@@ -59,6 +59,7 @@ impl Office {
         Actor::Person {
             id: id(number),
             roles,
+            held_back: Vec::new(),
             strength: Strength::Strong,
         }
     }

@@ -129,7 +129,7 @@ impl Command for FinishSecondStep {
         };
         repos.sign_in().use_up(&challenge.id, ask.now)?;
         match challenge.data.session {
-            None => start_session(repos, ask, person, (self.client, proof)),
+            None => start_session(repos, ask, person, (self.client, proof), STRONG_LASTS),
             Some(session) => {
                 let until = after(ask.now, STRONG_LASTS);
                 repos.sign_in().strengthen(&session, proof, until)?;

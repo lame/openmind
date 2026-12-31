@@ -250,6 +250,7 @@ fn only_who_may_change_the_email_may_test_it() {
     let client = Actor::Person {
         id: id(CY),
         roles: Vec::new(),
+        held_back: Vec::new(),
         strength: Strength::Strong,
     };
     assert_eq!(

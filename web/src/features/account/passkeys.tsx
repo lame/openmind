@@ -78,12 +78,12 @@ function OnePasskey({ passkey }: { passkey: Schemas['PasskeyInfo'] }) {
   );
 }
 
-function AddPasskey({
+export function AddPasskey({
   onCodes,
   onAdding,
 }: {
   onCodes: (codes: readonly string[]) => void;
-  onAdding: (isAdding: boolean) => void;
+  onAdding?: (isAdding: boolean) => void;
 }) {
   const messages = useMessages();
   const texts = messages.accountPage;
@@ -98,10 +98,10 @@ function AddPasskey({
     if (started.type !== 'ok') {
       return;
     }
-    onAdding(true);
+    onAdding?.(true);
     const made = await passkeys.make(started.value);
     if (made === null) {
-      onAdding(false);
+      onAdding?.(false);
       setWasClosed(true);
       return;
     }
@@ -109,9 +109,11 @@ function AddPasskey({
     const outcome = await finishing.act({ challenge_id, label, ...made });
     // After a failure nobody knows whether the server has it, until the page is opened anew.
     if (outcome.type === 'ok') {
-      onAdding(false);
+      onAdding?.(false);
       setAdded((times) => times + 1);
-      onCodes(outcome.value.codes);
+      if (outcome.value.codes.length > 0) {
+        onCodes(outcome.value.codes);
+      }
     }
   };
   const acting = {

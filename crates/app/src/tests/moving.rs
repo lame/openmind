@@ -180,6 +180,7 @@ fn a_ticket_needs_an_owner_a_strong_sign_in_and_a_second_factor() {
             role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }],
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     assert_eq!(
@@ -236,6 +237,7 @@ fn a_ticket_is_refused_in_a_try_out() {
             role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }],
+        held_back: Vec::new(),
         strength: Strength::Strong,
     };
     let ask = Ask {

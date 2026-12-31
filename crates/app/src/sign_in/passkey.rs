@@ -14,7 +14,7 @@ use openmind_core::keys::Purpose;
 use openmind_core::passkey::{
     ALGORITHMS, Expected, Made, NotGood, PublicPasskey, Shown, check_new, check_use, site,
 };
-use openmind_core::sign_in::{Client, Proof};
+use openmind_core::sign_in::{Client, Proof, STRONG_LASTS};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::Repos;
@@ -161,7 +161,13 @@ impl Command for FinishPasskeySignIn {
             return Err(Stop::RefusedAndNoted(ProblemCode::WrongCode.into()));
         };
         repos.sign_in().use_up(&challenge.id, ask.now)?;
-        start_session(repos, ask, person, (self.client, Proof::Passkey))
+        start_session(
+            repos,
+            ask,
+            person,
+            (self.client, Proof::Passkey),
+            STRONG_LASTS,
+        )
     }
 
     fn session(done: &SignedIn) -> SessionChange {
@@ -191,6 +197,7 @@ impl Command for StartPasskey {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PasskeyStarted, Stop> {
         let person = ask.person()?;
+        recovery::check_may_add(person, repos, ask)?;
         let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
         let name = repos.people().name(person)?.ok_or(ProblemCode::NotFound)?;
         let mailbox = repos.people().mailbox(person)?;
@@ -223,7 +230,7 @@ impl Command for FinishPasskey {
         name: "finish_passkey",
         path: "/api/v1/auth/passkeys/finish",
         title: "Add a passkey",
-        description: "Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, and every other browser and phone is signed out.",
+        description: "Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, every other browser and phone is signed out, and programs that act for them are stopped.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -247,6 +254,7 @@ impl Command for FinishPasskey {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RecoveryCodes, Stop> {
         let person = ask.person()?;
+        let before = recovery::check_may_add(person, repos, ask)?;
         let mut form = Form::default();
         let label = form.text("label", &self.label, LONGEST_NAME);
         form.finish()?;
@@ -269,7 +277,13 @@ impl Command for FinishPasskey {
             created_at: ask.now,
             last_used_at: None,
         })?;
-        recovery::added(person, Proof::Passkey, Notice::PasskeyAdded, repos, ask)
+        recovery::added(
+            person,
+            (Proof::Passkey, Notice::PasskeyAdded),
+            before,
+            repos,
+            ask,
+        )
     }
 }
 
@@ -334,7 +348,7 @@ impl Command for RemovePasskey {
         name: "remove_passkey",
         path: "/api/v1/auth/passkeys/remove",
         title: "Remove a passkey",
-        description: "Ends the use of one passkey. It needs the second factor of the last 10 minutes.",
+        description: "Ends the use of one passkey. It needs the second factor of the last 10 minutes. Whoever works here keeps at least one second factor.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

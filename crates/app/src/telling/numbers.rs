@@ -248,6 +248,7 @@ pub(crate) fn letter(
     let actor = Actor::Person {
         id: person.clone(),
         roles: repos.people().roles(person)?,
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     let reader = Reader { actor: &actor, now };

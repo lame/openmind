@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { longPicture } from './picture.ts';
 import { serve, SETUP_CODE } from './server.ts';
-import { codeInMail } from './studio.ts';
+import { codeInMail, codeNow } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
 let origin = '';
@@ -52,7 +52,8 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
   const me = await server.fetch('/api/v1/me', { headers: own });
   expect(await me.json()).toMatchObject({
     given_name: 'Ana',
-    roles: [{ role: { type: 'named', role: 'owner' } }],
+    roles: [],
+    needs_second_factor: true,
   });
 
   const rename = { given_name: 'Anna', family_name: '' };
@@ -62,6 +63,13 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
   expect((await post('/me/update', rename, elsewhere)).status).toBe(401);
   expect((await post('/me/update', rename, { ...own, Origin: origin })).status).toBe(200);
 
+  const early = await server.fetch(`${pictures}?title=Morning%20light`, {
+    method: 'POST',
+    headers: { ...own, Origin: origin },
+    body: new Uint8Array(longPicture()),
+  });
+  expect(early.status).toBe(403);
+  await addsAnApp(own);
   await keepsPictures(own);
   await keepsClips(own);
 
@@ -71,6 +79,22 @@ it('sets a studio up, and signs its owner in with a cookie that only its own pag
 });
 
 const pictures = '/api/v1/marketing/media/file';
+
+/** What the owner's authenticator app holds. */
+let inApp = '';
+
+/** The same cookie counts for more once the app has shown a code. */
+async function addsAnApp(own: { Cookie: string }): Promise<void> {
+  const from = { ...own, Origin: origin };
+  inApp = await textOf(await post('/auth/authenticator/start', {}, from), 'secret');
+  const confirmed = await post('/auth/authenticator/confirm', { code: codeNow(inApp) }, from);
+  expect(confirmed.status).toBe(200);
+  const me = await server.fetch('/api/v1/me', { headers: own });
+  expect(await me.json()).toMatchObject({
+    roles: [{ role: { type: 'named', role: 'owner' } }],
+    needs_second_factor: false,
+  });
+}
 
 async function keepsPictures(own: { Cookie: string }): Promise<void> {
   const send = (body: Buffer, from: Record<string, string>) =>
@@ -133,7 +157,7 @@ async function textOf(response: { json(): Promise<unknown> }, field: string): Pr
   return value;
 }
 
-it('sends the code by email, and the code signs in on a phone', async () => {
+it('sends the code by email, and with the app it signs in on a phone', async () => {
   const since = performance.timeOrigin + performance.now();
   const started = await post('/auth/email/start', {
     email: 'ana@example.com',
@@ -146,8 +170,14 @@ it('sends the code by email, and the code signs in on a phone', async () => {
     code,
     client: 'ios',
   });
-  const token = await textOf(done, 'token');
-  expect(done.headers.get('Set-Cookie')).toBeNull();
+  const second = await post('/auth/second-step/finish', {
+    challenge_id: await textOf(done, 'challenge_id'),
+    // The one of now is used up.
+    proof: { type: 'authenticator', code: codeNow(inApp, 1) },
+    client: 'ios',
+  });
+  const token = await textOf(second, 'token');
+  expect(second.headers.get('Set-Cookie')).toBeNull();
   const me = await server.fetch('/api/v1/me', {
     headers: { Authorization: `Bearer ${token}` },
   });

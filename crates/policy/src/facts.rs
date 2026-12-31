@@ -37,6 +37,7 @@ impl Caller {
     pub fn person(
         id: &Id<Person>,
         roles: &[RoleAt],
+        held_back: bool,
         about: &About,
         names: &Names,
     ) -> Result<Self, Broken> {
@@ -64,6 +65,7 @@ impl Caller {
             ("company".to_owned(), company),
             ("anywhere".to_owned(), anywhere),
             ("gives_it".to_owned(), Value::new_bool(gives(roles, about))),
+            ("held_back".to_owned(), Value::new_bool(held_back)),
         ];
         let facts = Entity::new(id.clone(), facts.into_iter().collect(), HashSet::new());
         let facts = facts.map_err(broken)?;

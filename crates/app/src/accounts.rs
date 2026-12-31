@@ -330,7 +330,7 @@ impl Command for ResetSecondFactor {
         name: "reset_second_factor",
         path: "/api/v1/accounts/reset-second-factor",
         title: "Take away someone's second factors",
-        description: "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
+        description: "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. What their role allows and the programs that act for them stand still until then. For someone who works here, only who gives roles can do it.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

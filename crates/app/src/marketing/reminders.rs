@@ -102,6 +102,7 @@ fn works_on(repos: &dyn Repos, person: &Id<Person>, channel: &ChannelRow) -> Res
     let person = Actor::Person {
         id: person.clone(),
         roles: repos.people().roles(person)?,
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     let need = Need::Can(Permission::MarketingEdit, scope(channel.studio.as_ref()));

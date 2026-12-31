@@ -9,8 +9,12 @@ use openmind_contract::agents::{
     AccessAsked, AccessInfo, AddProgram, AgentAllowed, AllowAgent, ApiKeyMade, CreateApiKey,
     EndGrant, GetAccessAsked, Grants, ProgramInfo, RemoveProgram, ReturnPlace, StopAgents,
 };
-use openmind_contract::sign_in::SetPassword;
+use openmind_contract::instructors::ListStaff;
+use openmind_contract::sign_in::{
+    AuthenticatorStarted, ConfirmAuthenticator, SetPassword, StartAuthenticator,
+};
 use openmind_core::agent::{COMMAND_LINE, Program};
+use openmind_core::totp;
 use openmind_ports::http::Url;
 use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
 use openmind_ports::programs::Programs;
@@ -660,6 +664,53 @@ fn a_stranger_cannot_make_us_call_an_address() {
     let office = Office::open();
     let site = Site(Err(FaultKind::Down));
     assert_eq!(meet(&office, &Actor::Visitor, &site), Ok(None));
+}
+
+fn add_second_factor(office: &Office, person: u8) {
+    let app: AuthenticatorStarted = read(office.act(person, &StartAuthenticator {}));
+    let code = totp::shown(&app.secret.0, office.now).unwrap();
+    let done: openmind_contract::sign_in::RecoveryCodes =
+        read(office.act(person, &ConfirmAuthenticator { code }));
+    assert!(done.codes.len() <= 10);
+}
+
+fn list_staff_as(office: &Office, actor: &Actor) -> Option<ProblemCode> {
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(actor)
+    };
+    let input = serde_json::to_string(&ListStaff { studio_id: id(1) }).unwrap();
+    let sent = Sent {
+        input: Input::Json(&input),
+        idempotency_key: None,
+    };
+    code(answer::<ListStaff>(&office.studio.store, &ask, sent))
+}
+
+#[test]
+fn a_program_gets_nothing_of_a_role_until_its_person_shows_two_factors() {
+    let office = Office::open();
+    let (_, tokens) = office.connected(ANA);
+    let access = field(&tokens, "access_token");
+    let actor = office.whose(&access);
+    assert_eq!(
+        list_staff_as(&office, &actor),
+        Some(ProblemCode::NotAllowed)
+    );
+
+    // The first second factor stops the programs let in before.
+    add_second_factor(&office, ANA);
+    assert_eq!(office.whose(&access), Actor::Visitor);
+
+    let (_, tokens) = office.connected(ANA);
+    let access = field(&tokens, "access_token");
+    let actor = office.whose(&access);
+    assert_eq!(list_staff_as(&office, &actor), None);
+
+    // Another second factor leaves them running.
+    add_second_factor(&office, ANA);
+    let actor = office.whose(&access);
+    assert_eq!(list_staff_as(&office, &actor), None);
 }
 
 #[test]

@@ -84,6 +84,18 @@ The ways to sign in stay as they are. Three things change.
 
 Details that follow from the first rule:
 
+**Built on 2026-12-31** ([#116](https://github.com/lame/openmind/issues/116)): the first rule for the app, agents and websites. The joining number, the reset with it and the recovery sheet come with [#121](https://github.com/lame/openmind/issues/121), the desk tablet later. How it works now:
+
+- **Roles are held back, not refused.** Someone with a role who showed one factor has no roles in that sign-in. The roles are kept beside, only to know when to answer `needs_second_factor`. So a check that nobody thought of sees a client.
+- **What counts as two:** a passkey, or a code from the authenticator app or a recovery code after a first step. The person must also have a factor at that moment. So someone whose factors were reset is held back at once, everywhere.
+- **Work that is one's own**, such as teaching a class or one's own pay, needs both factors too.
+- **Agents, keys and the link of someone who leads a webinar** have the roles of a person only while that person has a second factor. The first second factor ends every program let in before it, because one factor was enough to let it in.
+- **Someone new** signs in with a code, adds a passkey or an authenticator app, sees the recovery codes, and is in. The app leads them there.
+- **The first owner** has a day after the set-up to add a factor without signing in again, since no email can reach them yet. If the day passes, or the browser forgets them, the installation is deleted and made anew: nothing can be in it.
+- **Another factor** needs the one they have. An authenticator app can be replaced by the next one, which counts once it showed a code. So whoever came in with a recovery code can change to a new phone without ever being without a factor.
+
+**What this does not stop yet:** someone who reads the mailbox of a new member of staff, or of one whose factors were just reset, can be the first to add a factor. The person is told by email and sees that they cannot get in. The joining number closes this. And an owner who lost everything has no way back but another owner.
+
 - **The first owner** sets up the company with the set-up code of the installation, which stands in for the joining number. Set-up is only finished when a second factor is added and the recovery sheet is shown.
 - **A further role** for someone who already works with two factors needs no invitation. They are told.
 - **The last second factor** cannot be removed by someone who holds a role. They add another one first.
@@ -514,7 +526,7 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 | 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | **Built** for 153 actions |
 | 3 | Relationships, each defined once. Lists use the caller's reach | |
 | 4 | The engine decides. Today's check goes, and each further check that step 2 compared | |
-| 5 | Two factors for staff, invitations, who may help whom | |
+| 5 | Two factors for staff, invitations, who may help whom | Two factors: **built**. The rest is open |
 | 6 | Limits: uses, allowances, asking another person, Studio owner and `team.hire` | |
 | 7 | Agents with names, owners and their own sign-ins. Serious acts still go to a person | |
 | 8 | Agents alone within limits, and the company's policy for them | |

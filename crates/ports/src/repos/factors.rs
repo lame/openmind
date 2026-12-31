@@ -14,6 +14,8 @@ pub struct Authenticator {
     pub last_step: i64,
     /// `None` until the person has shown that their app works.
     pub confirmed_at: Option<Timestamp>,
+    /// A new app that waits for its first code, while the confirmed one keeps counting.
+    pub next_sealed: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +40,15 @@ pub trait FactorRepo {
     fn authenticator(&self, person: &Id<Person>) -> Result<Option<Authenticator>, DbFault>;
     /// Takes the place of one that was not confirmed.
     fn start_authenticator(&self, person: &Id<Person>, sealed: &str) -> Result<(), DbFault>;
+    /// Keeps a new app beside the confirmed one, until its first code is shown.
+    fn start_other_authenticator(&self, person: &Id<Person>, sealed: &str) -> Result<(), DbFault>;
+    /// Makes the waiting app the one that counts.
+    fn take_other_authenticator(
+        &self,
+        person: &Id<Person>,
+        step: i64,
+        at: Timestamp,
+    ) -> Result<(), DbFault>;
     /// Notes that a code was used, and with the first one, that the app works.
     fn use_authenticator(
         &self,

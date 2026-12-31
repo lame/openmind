@@ -61,6 +61,7 @@ impl DurableObject for Actions {
         let actor = Actor::Person {
             id: Id::example(1),
             roles,
+            held_back: Vec::new(),
             strength: Strength::Strong,
         };
         let secrets = Secrets {

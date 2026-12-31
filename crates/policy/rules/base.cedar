@@ -11,6 +11,22 @@ permit (principal is Person, action in Action::"open.signed_in", resource);
 permit (principal is Person, action in Action::"own", resource)
 when { resource has owner && resource.owner == principal };
 
+@id("own-held-back") @answer("second_factor")
+forbid (principal is Person, action in Action::"own", resource)
+when { principal.held_back };
+
+@id("work-held-back") @answer("second_factor")
+forbid (
+  principal is Person,
+  action in [
+    Action::"get_change_set",
+    Action::"apply_changes",
+    Action::"refuse_changes"
+  ],
+  resource
+)
+when { principal.held_back };
+
 @id("our-pages") @answer("on_our_pages")
 forbid (principal, action in Action::"pages.ours", resource)
 when { context.elsewhere };

@@ -25,11 +25,14 @@ export function Authenticator({ me, onCodes }: { me: Me; onCodes: OnCodes }) {
   return (
     <Section title={texts.authenticator}>
       <Note>{texts.authenticatorWhy}</Note>
-      {isOn && (
+      {isOn && started === null && (
         <Row>
           <span>{texts.isOn}</span>
           <Button quiet busy={removing.busy} onPress={() => void removing.act({})}>
             {messages.remove}
+          </Button>
+          <Button quiet busy={starting.busy} onPress={() => void start()}>
+            {texts.replaceAuthenticator}
           </Button>
         </Row>
       )}
@@ -38,14 +41,19 @@ export function Authenticator({ me, onCodes }: { me: Me; onCodes: OnCodes }) {
           {texts.addAuthenticator}
         </Button>
       )}
-      {!isOn && started !== null && (
-        <Confirming
-          started={started}
-          onDone={(codes) => {
-            setStarted(null);
-            onCodes(codes);
-          }}
-        />
+      {started !== null && (
+        <>
+          {isOn && <Note>{texts.replaceWhy}</Note>}
+          <Confirming
+            started={started}
+            onDone={(codes) => {
+              setStarted(null);
+              if (codes.length > 0) {
+                onCodes(codes);
+              }
+            }}
+          />
+        </>
       )}
       <Failed failure={starting.failure ?? removing.failure} />
     </Section>
@@ -91,6 +99,19 @@ function Confirming({
   );
 }
 
+/** The recovery codes, one after another. */
+export function RecoveryCodes({ codes }: { codes: readonly string[] }) {
+  return (
+    <List>
+      {codes.map((code) => (
+        <Item key={code}>
+          <code>{code}</code>
+        </Item>
+      ))}
+    </List>
+  );
+}
+
 /** Shown once, right after they were made. */
 export function Recovery({
   me,
@@ -117,13 +138,7 @@ export function Recovery({
       {codes.length > 0 && (
         <div role="status">
           <Note>{texts.recoveryWhy}</Note>
-          <List>
-            {codes.map((code) => (
-              <Item key={code}>
-                <code>{code}</code>
-              </Item>
-            ))}
-          </List>
+          <RecoveryCodes codes={codes} />
         </div>
       )}
       <Button quiet busy={renewing.busy} onPress={() => void renew()}>

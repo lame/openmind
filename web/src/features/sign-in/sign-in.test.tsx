@@ -275,6 +275,36 @@ it('tells staff to add a second step when they have none', async () => {
   expect(await alertText()).toContain('You can add one in your account');
 });
 
+it('asks for the second step when an action says a second factor is missing, and keeps the key', async () => {
+  const sent = open('/account', {
+    '/api/v1/me': owner,
+    '/api/v1/auth/password/set': [refused('needs_second_factor'), {}],
+    '/api/v1/auth/second-step/start': { challenge_id: 'cha_6', ways: ['authenticator'] },
+    '/api/v1/auth/second-step/finish': signedIn,
+  });
+  await type('New password', 'a short sentence');
+  await press('Set a password');
+  await type('Code from your authenticator app', '123456');
+  await press('Continue');
+  expect(await screen.findByText('Saved.')).toBeTruthy();
+  const set = sent.filter(({ path }) => path === '/api/v1/auth/password/set');
+  expect(set).toHaveLength(2);
+  expect(set[0]?.key).toBe(set[1]?.key);
+});
+
+it('treats someone held back by a second factor as staff and leads to the staff side', async () => {
+  const held = { ...ana, needs_second_factor: true };
+  open('/account', {
+    '/api/v1/me': held,
+    '/api/v1/auth/password/set': refused('needs_strong_sign_in'),
+    '/api/v1/auth/second-step/start': refused('not_found'),
+  });
+  await press('Set a password');
+  expect(await screen.findByText(/Staff need a second step/)).toBeTruthy();
+  await press('Add one now');
+  expect(await screen.findByRole('heading', { name: 'Staff side' })).toBeTruthy();
+});
+
 it('goes on where someone was before, and never to another site', async () => {
   const here = 'https://studio.example';
   const from = (to: string) => cameFrom(`?${new URLSearchParams({ to }).toString()}`, here);

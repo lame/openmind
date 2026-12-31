@@ -177,6 +177,15 @@ impl Ask<'_> {
         .into()
     }
 
+    /// For what someone who works here sees or does about their work without a permission of its
+    /// own.
+    pub fn check_not_held_back(&self) -> Result<(), Stop> {
+        if self.actor.is_held_back() {
+            return Err(ProblemCode::NeedsSecondFactor.into());
+        }
+        Ok(())
+    }
+
     /// Refuses a website where the studio lets nobody pay.
     pub fn check_may_pay_here(&self) -> Result<(), Stop> {
         let Some(page) = self.page else {

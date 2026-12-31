@@ -20,6 +20,7 @@ import { useLiveUpdates } from './live-updates.ts';
 import { useMoved } from './moved.ts';
 import { MovedPage, MovingPage } from './moved-page.tsx';
 import { useStandingStill } from './standing.ts';
+import { NeedsSecond, useStaffSide } from './staff-side.tsx';
 import style from './shell.module.css';
 
 /** Leads to what someone proposed, while it waits for an answer. */
@@ -232,13 +233,22 @@ function Frame({
 }) {
   const messages = useMessages();
   const navigate = useNavigate();
+  const { pathname, searchStr } = useLocation();
   const instance = instanceOf(outcome);
   return (
     <Branded color={instance?.brand.color}>
       <WordsProvider value={messages.words}>
         <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
-          <AskAgain toAccount={() => void navigate({ to: '/account' })}>
+          <AskAgain
+            toSecond={() => {
+              void navigate({
+                to: '/staff-side',
+                search: { to: `${pathname}${searchStr}` },
+              });
+            }}
+          >
             {instance !== undefined && <Bar instance={instance} />}
+            <NeedsSecond />
             {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
             <Suspense fallback={<p role="status">{messages.loading}</p>}>
               <Outlet />
@@ -254,6 +264,7 @@ function Frame({
 export function Shell() {
   useLiveUpdates();
   useArrival();
+  useStaffSide();
   // It is read again with everything else, so it speaks for all.
   const { outcome, isOld, failure, again } = useRead('/api/instance');
   const moved = useMoved();
