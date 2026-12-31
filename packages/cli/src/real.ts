@@ -7,6 +7,8 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { text } from 'node:stream/consumers';
 import { setTimeout as pause } from 'node:timers/promises';
+import { findChrome, openChrome } from './check/chrome.ts';
+import { EXIT, Failure } from './failure.ts';
 import type { Answer, Asked, Listening, World } from './world.ts';
 
 const { env, platform, stdin, stdout, stderr } = process;
@@ -126,6 +128,20 @@ function browse(address: string): void {
     .unref();
 }
 
+async function openBrowser(named: string | undefined) {
+  const path = findChrome(named);
+  const none = (why: string) =>
+    new Failure(EXIT.usage, 'no_browser', why, {
+      next: ['Install Chrome, Chromium or Edge, or name one with --browser.'],
+    });
+  if (path === null) {
+    throw none(named === undefined ? 'No browser is installed here.' : `${named} is not there.`);
+  }
+  return openChrome(path).catch((failure: unknown) => {
+    throw none(`${path} does not start: ${reason(failure)}.`);
+  });
+}
+
 const DONE = `<!doctype html><meta charset="utf-8"><title>Openmind</title>
 <p>You can close this page and go back to the program.</p>`;
 
@@ -203,5 +219,6 @@ export const real: World = {
   random: () => randomBytes(32).toString('base64url'),
   hash: (words) => createHash('sha256').update(words).digest('base64url'),
   browse,
+  openBrowser,
   listen,
 };

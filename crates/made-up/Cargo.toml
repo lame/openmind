@@ -1,0 +1,18 @@
+[package]
+name = "openmind-made-up"
+description = "Outside services that are made up, for tests and for a try-out studio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+openmind-core.workspace = true
+openmind-ports.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

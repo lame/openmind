@@ -1,3 +1,4 @@
+import type { Browser } from './check/browser.ts';
 import type { Instant } from './time.ts';
 
 export interface Answer {
@@ -48,6 +49,8 @@ export interface World {
   /** A SHA-256 in base64url. */
   readonly hash: (text: string) => string;
   readonly browse: (address: string) => void;
+  /** One without a window, which shows us what it sees. Throws a `Failure` if there is none. */
+  readonly openBrowser: (path: string | undefined) => Promise<Browser>;
   /** Whatever comes without this `state` is not our browser, and is passed over. */
   readonly listen: (state: string, milliseconds: number) => Promise<Listening>;
 }

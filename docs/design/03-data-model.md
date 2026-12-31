@@ -1,6 +1,6 @@
 # 3. Data model
 
-The full tables are in [schema.sql](schema.sql) (the instance) and [control-schema.sql](control-schema.sql) (the managed service only). Both files load in SQLite with every foreign key resolving. This page explains what the SQL cannot.
+The full tables are in [schema.sql](schema.sql) (the instance) and [control-schema.sql](control-schema.sql) (the managed service only, for what is not built yet: it loads after `crates/cloud/migrations`). Both files load in SQLite with every foreign key resolving. This page explains what the SQL cannot.
 
 ## Map
 

@@ -1,9 +1,16 @@
 //! What is done to one company's instance: a list of named steps. Where it is stands in the control
 //! database, so after a crash it goes on from there.
 
+use std::cmp::Ordering;
 use std::fmt;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+use jiff::Timestamp;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::words::{kind_words, words};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Create,
     Upgrade {
@@ -18,16 +25,86 @@ pub enum Kind {
     Delete,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Release(pub String);
-
-impl fmt::Display for Release {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+kind_words! {
+    Kind, Release {
+        Create = "create",
+        Upgrade { to } = "upgrade",
+        RollBack { to } = "roll_back",
+        Suspend = "suspend",
+        Resume = "resume",
+        Delete = "delete",
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Release {
+    text: String,
+    numbers: [u64; 3],
+}
+
+impl Release {
+    /// Only three numbers, with no leading zeros.
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut parts = text.split('.');
+        let major = version_number(parts.next()?)?;
+        let minor = version_number(parts.next()?)?;
+        let patch = version_number(parts.next()?)?;
+        if parts.next().is_some() {
+            return None;
+        }
+        Some(Self {
+            text: text.to_owned(),
+            numbers: [major, minor, patch],
+        })
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+}
+
+fn version_number(part: &str) -> Option<u64> {
+    let is_leading_zero = part.len() > 1 && part.starts_with('0');
+    let is_digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    if is_leading_zero || !is_digits {
+        return None;
+    }
+    part.parse().ok()
+}
+
+impl fmt::Display for Release {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl Ord for Release {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.numbers.cmp(&other.numbers)
+    }
+}
+
+impl PartialOrd for Release {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Serialize for Release {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.text)
+    }
+}
+
+impl<'de> Deserialize<'de> for Release {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).ok_or_else(|| serde::de::Error::custom(format!("not a version: {text}")))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Step {
     MakeBucket,
     PutScript,
@@ -45,6 +122,43 @@ pub enum Step {
     TakeAddress,
     RemoveScript,
     RemoveBucket,
+}
+
+words! {
+    Step {
+        MakeBucket = "make_bucket",
+        PutScript = "put_script",
+        GiveAddress = "give_address",
+        GiveKeys = "give_keys",
+        BackUp = "back_up",
+        Look = "look",
+        PutBack = "put_back",
+        LookAgain = "look_again",
+        CloseDoor = "close_door",
+        OpenDoor = "open_door",
+        TakeAddress = "take_address",
+        RemoveScript = "remove_script",
+        RemoveBucket = "remove_bucket",
+    }; read
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Running,
+    Done,
+    /// It ended, and the instance is as it was before.
+    Failed,
+    NeedsPerson,
+}
+
+words! {
+    State {
+        Running = "running",
+        Done = "done",
+        Failed = "failed",
+        NeedsPerson = "needs_person",
+    }; read
 }
 
 /// The steps when all goes well. `PutBack` and `LookAgain` only come when it does not.
@@ -82,16 +196,7 @@ pub fn next(kind: &Kind, step: Step) -> Option<Step> {
     left.next().copied()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
-    Running,
-    Done,
-    /// It ended, and the instance is as it was before.
-    Failed,
-    NeedsPerson,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Operation {
     pub kind: Kind,
     pub step: Step,
@@ -100,10 +205,13 @@ pub struct Operation {
     pub looks: u32,
     /// And how often the platform did not answer.
     pub faults: u32,
+    pub begun_at: Timestamp,
+    /// Why it last waited, as a short word, or `None` when the last step worked.
+    pub last_fault: Option<String>,
 }
 
 impl Operation {
-    pub fn begin(kind: Kind) -> Self {
+    pub fn begin(kind: Kind, now: Timestamp) -> Self {
         let first = steps(&kind).first().copied();
         Self {
             step: first.unwrap_or(Step::Look),
@@ -111,6 +219,8 @@ impl Operation {
             state: State::Running,
             looks: 0,
             faults: 0,
+            begun_at: now,
+            last_fault: None,
         }
     }
 
@@ -128,9 +238,15 @@ impl Operation {
 mod tests {
     use super::*;
 
+    const NOW: Timestamp = Timestamp::UNIX_EPOCH;
+
+    fn release(text: &str) -> Release {
+        Release::parse(text).unwrap()
+    }
+
     #[test]
     fn every_kind_has_steps_and_ends() {
-        let release = Release("1.0.0".to_owned());
+        let release = release("1.0.0");
         let kinds = [
             Kind::Create,
             Kind::Upgrade {
@@ -142,7 +258,7 @@ mod tests {
             Kind::Delete,
         ];
         for kind in kinds {
-            let mut operation = Operation::begin(kind);
+            let mut operation = Operation::begin(kind, NOW);
             let mut seen = vec![operation.step];
             while let Some(step) = next(&operation.kind, operation.step) {
                 operation.go_to(Some(step));
@@ -155,9 +271,79 @@ mod tests {
     #[test]
     fn a_release_that_was_put_back_is_looked_at_and_then_it_ends() {
         let kind = Kind::Upgrade {
-            to: Release("1.0.0".to_owned()),
+            to: release("1.0.0"),
         };
         assert_eq!(next(&kind, Step::PutBack), Some(Step::LookAgain));
         assert_eq!(next(&kind, Step::LookAgain), None);
+    }
+
+    #[test]
+    fn every_state_word_is_read_back() {
+        for state in [
+            State::Running,
+            State::Done,
+            State::Failed,
+            State::NeedsPerson,
+        ] {
+            assert_eq!(State::read(state.as_str()), Some(state));
+        }
+        assert_eq!(State::read("waiting"), None);
+    }
+
+    #[test]
+    fn every_step_word_is_read_back() {
+        for step in [
+            Step::MakeBucket,
+            Step::PutScript,
+            Step::GiveAddress,
+            Step::GiveKeys,
+            Step::BackUp,
+            Step::Look,
+            Step::PutBack,
+            Step::LookAgain,
+            Step::CloseDoor,
+            Step::OpenDoor,
+            Step::TakeAddress,
+            Step::RemoveScript,
+            Step::RemoveBucket,
+        ] {
+            assert_eq!(Step::read(step.as_str()), Some(step));
+        }
+        assert_eq!(Step::read("wait"), None);
+    }
+
+    #[test]
+    fn every_kind_word_is_read_back() {
+        let release = release("1.2.3");
+        for kind in [
+            Kind::Create,
+            Kind::Upgrade {
+                to: release.clone(),
+            },
+            Kind::RollBack {
+                to: release.clone(),
+            },
+            Kind::Suspend,
+            Kind::Resume,
+            Kind::Delete,
+        ] {
+            let stored = matches!(kind, Kind::Upgrade { .. } | Kind::RollBack { .. });
+            let read = Kind::read(kind.as_str(), stored.then(|| release.clone()));
+            assert_eq!(read, Some(kind));
+        }
+        assert_eq!(Kind::read("upgrade", None), None);
+    }
+
+    #[test]
+    fn releases_compare_by_their_three_numbers() {
+        let order = ["1.0.0", "1.9.0", "1.10.0", "2.0.0"];
+        let parsed: Vec<_> = order.iter().map(|text| release(text)).collect();
+        assert!(parsed.is_sorted_by(|one, next| one < next));
+        assert_eq!(release("1.2.3").to_string(), "1.2.3");
+        for text in [
+            "", "1", "1.2", "1.2.3.4", "01.2.3", "1.02.3", "1.2.03", "a.b.c",
+        ] {
+            assert_eq!(Release::parse(text), None, "{text}");
+        }
     }
 }
