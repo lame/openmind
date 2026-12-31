@@ -11,6 +11,15 @@ use super::SqlRepos;
 use crate::columns::{first, json, number, parsed, word};
 
 impl<S: Sql> CompanyRepo for SqlRepos<'_, S> {
+    fn id(&self) -> Result<String, DbFault> {
+        let found = self.0.rows("SELECT company_id FROM company", &[], |row| {
+            row.text("company_id")
+        })?;
+        first(found).ok_or(DbFault::Corrupt {
+            column: "company_id",
+        })
+    }
+
     fn found(&self, new: &NewCompany, at: Timestamp) -> Result<(), DbFault> {
         let zone = new.time_zone.name();
         self.0.run(

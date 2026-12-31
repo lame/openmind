@@ -7,7 +7,9 @@ use openmind_core::secret::Secret;
 use openmind_core::variable::{Values, Variable};
 use openmind_ports::repos::imports::ImportRow;
 use openmind_testkit::mindbody::{APP_KEY, PASSWORD, SITE, Studio, USER};
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 use serde_json::{Value, json};
 
 use super::super::cards::{Nobody, no_apps, no_cards};
@@ -116,6 +118,8 @@ impl Moving {
             apps: &no_apps(),
             old_systems: &self.systems,
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
         };
         let store = &self.office.studio.store;
         let said = before(

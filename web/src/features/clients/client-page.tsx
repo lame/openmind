@@ -20,6 +20,7 @@ import { DetailFields, readDetails } from './details.tsx';
 import { HistoryOf } from './history.tsx';
 import { Family } from './family.tsx';
 import { JoinWith, type OnJoined } from './joining.tsx';
+import { SignInOf } from './sign-in-of.tsx';
 import { BookingsOf, FormsOf, PastVisitsOf } from './visits.tsx';
 
 type Person = Schemas['PersonRecord'];
@@ -40,6 +41,7 @@ export function ClientPage({ personId, onJoined }: { personId: string; onJoined:
           <>
             <Details person={person} canEdit={canEdit} />
             <Contacts person={person} canEdit={canEdit} />
+            {canEdit && <SignInOf person={person.person_id} />}
             <NotesOf person={person.person_id} />
             <NewsOf person={person.person_id} canEdit={canEdit} />
             <AnswersOf person={person.person_id} />

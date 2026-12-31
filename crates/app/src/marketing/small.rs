@@ -24,7 +24,7 @@ pub const ADDRESS: &str = "/api/v1/marketing/media/small";
 pub const LARGEST: usize = 512 * 1024;
 const LONGEST_SIDE: u32 = 1_600;
 
-const UPLOAD: Facts = Facts {
+pub(crate) const UPLOAD: Facts = Facts {
     name: "upload_small_picture",
     path: ADDRESS,
     title: "Add a small copy of a picture",

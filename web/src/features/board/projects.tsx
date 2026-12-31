@@ -8,12 +8,19 @@ import { SelectField, TextField } from '../../parts/form.tsx';
 import { Button, Item, List, Note } from '../../ui/page.tsx';
 import { choicesOf, peopleOf } from './facts.ts';
 import type { InStudio } from './filters.tsx';
+import { EVERYONE } from './picked.ts';
 import type { BoardInfo, Project } from './place.ts';
 
 type Plan = Schemas['ProjectPlan'];
 
 const STATES = ['open', 'done', 'dropped'] as const satisfies readonly Schemas['ProjectState'][];
-const FRESH: Plan = { name: '', led_by: null, starts_on: null, due_on: null, state: 'open' };
+const FRESH: Plan = {
+  name: '',
+  led_by: null,
+  starts_on: null,
+  due_on: null,
+  state: 'open',
+};
 
 const readPlan = (typed: Typed): Plan => ({
   name: typed.text('name'),
@@ -39,7 +46,12 @@ export function Projects({ studioId, board, go }: InStudio) {
               board={board}
               project={project}
               onTasks={() => {
-                go({ view: 'board', project: project.project_id, person: undefined });
+                go({
+                  view: 'board',
+                  project: project.project_id,
+                  who: EVERYONE,
+                  when: undefined,
+                });
               }}
             />
           ))}
@@ -97,7 +109,11 @@ function OneProject({
       path="/api/v1/projects/change"
       version={version}
       needs={needs}
-      read={(typed, opened) => ({ project_id, version: opened, plan: readPlan(typed) })}
+      read={(typed, opened) => ({
+        project_id,
+        version: opened,
+        plan: readPlan(typed),
+      })}
       onDone={close}
       more={cancel}
     >

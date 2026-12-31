@@ -7,6 +7,9 @@ import { saveCode } from './save-code.ts';
 import { saveText } from './save-file.ts';
 import { shrink } from './shrink.ts';
 
+/** Its length only helps, so a file that says nothing holds nobody up. */
+const LONGEST_LOOK = 10_000;
+
 const known = (ids: readonly string[]): PublicKeyCredentialDescriptor[] =>
   ids.map((id) => ({ type: 'public-key', id: toBytes(id) }));
 
@@ -110,9 +113,15 @@ async function make(started: Schemas['PasskeyStarted']): Promise<NewPasskey | nu
           name: started.account,
           displayName: started.person_name,
         },
-        pubKeyCredParams: started.algorithms.map((alg) => ({ type: 'public-key', alg })),
+        pubKeyCredParams: started.algorithms.map((alg) => ({
+          type: 'public-key',
+          alg,
+        })),
         excludeCredentials: known(started.credential_ids),
-        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        authenticatorSelection: {
+          residentKey: 'required',
+          userVerification: 'required',
+        },
         attestation: 'none',
       },
     }),
@@ -162,10 +171,74 @@ const kept: Kept = {
   },
 };
 
+const lasting: Platform['lasting'] = {
+  read: (name) => {
+    try {
+      return window.localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  put: (name, text) => {
+    try {
+      window.localStorage.setItem(name, text);
+    } catch {
+      // It is not kept.
+    }
+  },
+  drop: (name) => {
+    try {
+      window.localStorage.removeItem(name);
+    } catch {
+      // Then nothing was kept either.
+    }
+  },
+};
+
+const lengthOf = (video: Blob): Promise<number | null> =>
+  new Promise((resolve) => {
+    const player = document.createElement('video');
+    const address = URL.createObjectURL(video);
+    const end = (seconds: number | null) => {
+      clearTimeout(timer);
+      URL.revokeObjectURL(address);
+      resolve(seconds);
+    };
+    const timer = setTimeout(end, LONGEST_LOOK, null);
+    player.preload = 'metadata';
+    player.onloadedmetadata = () => {
+      end(Number.isFinite(player.duration) ? player.duration : null);
+    };
+    player.onerror = () => {
+      end(null);
+    };
+    player.src = address;
+  });
+
+function holdPage(): () => void {
+  const ask = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+  };
+  window.addEventListener('beforeunload', ask);
+  return () => {
+    window.removeEventListener('beforeunload', ask);
+  };
+}
+
 export const browser: Platform = {
+  lasting,
+  lengthOf,
+  holdPage,
   copy,
   cardForm,
-  passkeys: { works: 'PublicKeyCredential' in window, use, make, canOffer, offer, tellKept },
+  passkeys: {
+    works: 'PublicKeyCredential' in window,
+    use,
+    make,
+    canOffer,
+    offer,
+    tellKept,
+  },
   kept,
   origin: window.location.origin,
   leave: (address) => {

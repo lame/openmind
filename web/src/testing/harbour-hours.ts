@@ -21,7 +21,12 @@ export const letter: Schemas['TimeLineInfo'] = {
 
 export const printer: Schemas['TimeLineInfo'] = {
   time_line_id: 'tim_2',
-  plan: { day: '2027-01-05', task_id: null, minutes: 15, note: 'Called the printer' },
+  plan: {
+    day: '2027-01-05',
+    task_id: null,
+    minutes: 15,
+    note: 'Called the printer',
+  },
   task: null,
   written_by: 'Bo Lin',
 };
@@ -39,6 +44,7 @@ export const card: Schemas['TimeCard'] = {
     { task_id: 'tsk_2', title: 'Clean the mats', is_own: false },
   ],
   suggestions: [],
+  earlier: [],
   left_minutes: 0,
   limits: { usual_minutes: null, most_minutes: null },
 };
@@ -80,7 +86,10 @@ export const atWork = (
   shown: Partial<Schemas['TimeCard']> = {},
   permissions: readonly Schemas['Permission'][] = ['tasks.edit'],
 ) => ({
-  '/api/v1/me': { ...ana, permissions: permissions.map((permission) => ({ permission })) },
+  '/api/v1/me': {
+    ...ana,
+    permissions: permissions.map((permission) => ({ permission })),
+  },
   '/api/v1/places': { items: [bay] },
   '/api/v1/time-cards/one': { ...card, ...shown },
   '/api/v1/time-cards': team,

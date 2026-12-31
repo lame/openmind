@@ -4,8 +4,6 @@ use jiff::civil::{Date, Weekday};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// Hours are written down in steps of this many minutes.
-pub const STEP: u16 = 15;
 /// All that a day has.
 pub const DAY: u16 = 24 * 60;
 
@@ -46,7 +44,7 @@ pub fn after(day: Date, days: i32) -> Date {
 
 /// Whether one line can have this length.
 pub fn is_length(minutes: u16) -> bool {
-    (STEP..=DAY).contains(&minutes) && minutes.is_multiple_of(STEP)
+    (1..=DAY).contains(&minutes)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -87,11 +85,11 @@ pub fn stepped(state: WeekState, step: WeekStep) -> Option<WeekState> {
 pub struct HourLimits {
     /// A normal week.
     #[serde(default)]
-    #[schemars(range(min = 15, max = 10080))]
+    #[schemars(range(min = 1, max = 10080))]
     pub usual_minutes: Option<u16>,
     /// More than this needs a reason.
     #[serde(default)]
-    #[schemars(range(min = 15, max = 10080))]
+    #[schemars(range(min = 1, max = 10080))]
     pub most_minutes: Option<u16>,
 }
 
@@ -111,7 +109,7 @@ impl HourLimits {
 /// Whether a week can be this long. Nothing means that nobody said it.
 pub fn is_week(minutes: Option<u16>) -> bool {
     let longest = WEEK.unsigned_abs().saturating_mul(u32::from(DAY));
-    minutes.is_none_or(|minutes| minutes >= STEP && u32::from(minutes) <= longest)
+    minutes.is_none_or(|minutes| minutes > 0 && u32::from(minutes) <= longest)
 }
 
 /// What is left to do of a task: what was planned, without what it took so far.
@@ -168,11 +166,11 @@ mod tests {
     }
 
     #[test]
-    fn a_line_is_a_number_of_quarters_and_at_most_a_day() {
-        for fits in [15, 30, 105, 1440] {
+    fn a_line_is_at_least_a_minute_and_at_most_a_day() {
+        for fits in [1, 20, 105, 1440] {
             assert!(is_length(fits), "{fits}");
         }
-        for not in [0, 10, 20, 1455] {
+        for not in [0, 1441] {
             assert!(!is_length(not), "{not}");
         }
     }

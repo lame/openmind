@@ -21,6 +21,8 @@ export default {
     },
     // A page of its own in a frame. It has none of the screens of the app.
     only('box', ['api', 'domain', 'i18n', 'parts', 'platform', 'testing', 'ui']),
+    // The room of a webinar. It loads neither the screens of the app nor their texts.
+    only('live', ['api', 'domain', 'i18n', 'platform', 'testing', 'ui']),
     only('parts', ['api', 'domain', 'i18n', 'platform', 'ui']),
     {
       name: 'the-kit-for-websites-stands-alone',

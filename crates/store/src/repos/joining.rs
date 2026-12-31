@@ -89,7 +89,10 @@ const OBSTACLES: &str = concat!(
      SELECT 'same_request' WHERE EXISTS (SELECT 1 FROM appointment_requests AS mine
        JOIN appointment_requests AS theirs USING (appointment_option_id, studio_id)
        WHERE mine.person_id = ?1 AND mine.state IN ('new', 'offered')
-         AND theirs.person_id = ?2 AND theirs.state IN ('new', 'offered'))"
+         AND theirs.person_id = ?2 AND theirs.state IN ('new', 'offered'))
+     UNION ALL
+     SELECT 'kept_out' WHERE EXISTS (SELECT 1 FROM sign_in_blocks WHERE person_id IN (?1, ?2))
+       AND EXISTS (SELECT 1 FROM role_grants WHERE person_id = ?1 AND revoked_at IS NULL)"
 );
 
 /// What moves, in this order: ?1 stays, ?2 goes into it. Where only one of the two can stand, it
@@ -128,6 +131,17 @@ pub(super) const MOVES: &[&str] = &[
     "UPDATE passkeys SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE outside_identities SET person_id = ?1 WHERE person_id = ?2",
     "DELETE FROM site_challenges WHERE person_id = ?2",
+    "INSERT INTO video_people (video_id, person_id)
+     SELECT video_id, ?1 FROM video_people WHERE person_id = ?2 ON CONFLICT DO NOTHING",
+    "DELETE FROM video_people WHERE person_id = ?2",
+    "UPDATE live_guests SET person_id = ?1 WHERE person_id = ?2",
+    "INSERT INTO live_gifts (person_id, mailbox_hash, given_at)
+     SELECT ?1, mailbox_hash, given_at FROM live_gifts WHERE person_id = ?2 ON CONFLICT DO NOTHING",
+    "DELETE FROM live_gifts WHERE person_id = ?2",
+    "DELETE FROM openid_codes WHERE person_id = ?2",
+    // Whoever is kept out stays out, whichever record they had it on.
+    "UPDATE OR IGNORE sign_in_blocks SET person_id = ?1 WHERE person_id = ?2",
+    "DELETE FROM sign_in_blocks WHERE person_id = ?2",
     // An address that both have stands once: the row that signs in, or else the one that stays. The
     // main address stays the main one.
     "DELETE FROM contact_points AS theirs WHERE person_id = ?2 AND sign_in = 0 AND EXISTS (
@@ -370,22 +384,23 @@ mod tests {
         appointment_requests.offered_instructor_id appointment_staff.person_id
         auth_sessions.person_id auto_emails.approved_by book_closings.closed_by booking_rules.person_id
         campaigns.approved_by campaigns.author_id cash_counts.counted_by change_sets.decided_by
-        change_sets.person_id connections.person_id credit_moves.by_person_id
+        board_emails.person_id change_sets.person_id connections.person_id credit_moves.by_person_id
         entitlement_uses.actor_id expenses.added_by expenses.removed_by exports.by_person_id flag_plans.decided_by flag_plans.made_by
         flag_settings.changed_by flag_triggers.made_by flags.keeper_id form_answers.noted_by
-        hour_limits.person_id ideas.author_id import_names.decided_by imports.started_by
+        hour_limits.person_id live_events.host_id live_events.made_by ideas.author_id import_names.decided_by imports.started_by
         notes.author_id orders.sold_by pay_agreements.agreed_by pay_agreements.person_id
         pay_extras.added_by pay_extras.person_id pay_extras.removed_by pay_holds.held_by
         pay_holds.person_id pay_statements.paid_by pay_statements.person_id
         pay_statements.released_by people_apart.said_by person_levels.given_by
         person_tags.added_by practice.noted_by projects.led_by refunds.by_person_id report_emails.person_id role_grants.granted_by
         role_grants.person_id series.instructor_id session_staff.person_id session_staff.replaces
-        service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
+        sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
         staff_profiles.person_id standing_appointments.instructor_id
         substitution_noes.person_id substitution_requests.asked_by
         substitution_requests.instructor_id substitution_requests.taken_by task_log.person_id
         tasks.assigned_to time_lines.person_id time_lines.removed_by time_lines.written_by
-        time_weeks.decided_by time_weeks.person_id variables.changed_by webhook_targets.created_by";
+        time_weeks.decided_by time_weeks.person_id variables.changed_by webhook_targets.created_by
+        work_hours.person_id";
 
     /// Whether a step names the table and the column.
     fn moves(table: &str, column: &str) -> bool {

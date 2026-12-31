@@ -19,6 +19,8 @@ export const NEXT: Readonly<Record<string, Next>> = {
   wrong_code: 'correct',
   code_over: 'sign_in',
   already_there: 'ask_again',
+  too_many_addresses: 'ask_again',
+  address_taken: 'ask_again',
   wrong_moment: 'ask_again',
   does_not_fit: 'correct',
   time_taken: 'ask_again',

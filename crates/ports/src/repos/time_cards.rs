@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_contract::time_card::{PayLine, TimeLinePlan, WaitingWeek};
+use openmind_contract::time_card::{EarlierWeek, PayLine, TimeLinePlan, WaitingWeek};
 use openmind_core::id::{Id, Person, Studio, TimeLine};
 use openmind_core::time_card::{HourLimits, PayPeriod, WeekState};
 
@@ -52,6 +52,8 @@ pub struct Written {
 pub trait TimeCardRepo {
     fn week(&self, week: &WeekKey) -> Result<Option<WeekRow>, DbFault>;
     fn weeks(&self, studio: &Id<Studio>, monday: Date) -> Result<Vec<WeekRow>, DbFault>;
+    /// Those of one person before this Monday, the newest first, at most a year of them.
+    fn weeks_before(&self, week: &WeekKey) -> Result<Vec<EarlierWeek>, DbFault>;
     /// Those that were sent and not answered, the oldest first.
     fn waiting(&self, studio: &Id<Studio>) -> Result<Vec<WaitingWeek>, DbFault>;
     /// Writes only if the version is still that of the row, and adds one to it.

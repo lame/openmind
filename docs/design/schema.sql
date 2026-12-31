@@ -210,7 +210,7 @@ CREATE UNIQUE INDEX level_once ON person_levels (person_id, client_level_id) WHE
 CREATE TABLE auth_challenges (
   challenge_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN (
-    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in','connect_app')),
+    'set_up','email_code','password','second_step','passkey_register','passkey_sign_in','outside_sign_in','connect_app','new_address')),
   subject_hash TEXT NOT NULL,
   data_json TEXT,                           -- ChallengeData. The code itself is not stored: it is worked out from the id and the root key
   attempts_left INTEGER NOT NULL,
@@ -218,6 +218,14 @@ CREATE TABLE auth_challenges (
   used_at INTEGER
 ) STRICT;
 CREATE INDEX auth_challenges_expiry ON auth_challenges (expires_at);
+
+-- People whom staff keep out. Whoever stands here signs in nowhere, in no way.
+CREATE TABLE sign_in_blocks (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  reason TEXT NOT NULL,                     -- for colleagues. The person is not told it
+  blocked_by TEXT REFERENCES people,        -- NULL: not known any more, after a restore
+  blocked_at INTEGER NOT NULL
+) STRICT;
 
 CREATE TABLE passwords (
   person_id TEXT PRIMARY KEY REFERENCES people,
@@ -1628,6 +1636,13 @@ CREATE TABLE messages (
 CREATE INDEX messages_person ON messages (person_id, created_at);
 CREATE INDEX messages_provider ON messages (provider_ref) WHERE provider_ref IS NOT NULL;
 
+-- Which emails about the board someone wants. Without a row, all of them.
+CREATE TABLE board_emails (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  own INTEGER NOT NULL CHECK (own IN (0,1)),    -- about their own tasks and hours
+  team INTEGER NOT NULL CHECK (team IN (0,1))   -- about those of everyone, for who leads
+) STRICT;
+
 -- Staff who want the numbers of the reports by email.
 CREATE TABLE report_emails (
   person_id TEXT PRIMARY KEY REFERENCES people,
@@ -1659,16 +1674,104 @@ CREATE INDEX thread_posts_thread ON thread_posts (thread_id, at);
 ---------------------------------------------------------------- video and live
 CREATE TABLE videos (
   video_id TEXT PRIMARY KEY,
+  provider_ref TEXT NOT NULL UNIQUE,        -- its number at the service that keeps and streams it
+  player TEXT,                              -- where that service plays it. NULL: not known yet
   copy_json TEXT NOT NULL,                  -- LocalizedCopy
-  master_file_id TEXT REFERENCES files,     -- our own copy in R2; the stream can always be rebuilt from it
-  provider_ref TEXT,
   state TEXT NOT NULL CHECK (state IN ('uploading','processing','ready','failed','archived')),
-  seconds INTEGER,
-  access TEXT NOT NULL CHECK (access IN ('public','members','entitled','staff')),
-  instructor_id TEXT REFERENCES people,
-  from_session_id TEXT REFERENCES sessions,
-  published_at INTEGER,
-  created_at INTEGER NOT NULL
+  percent INTEGER NOT NULL CHECK (percent BETWEEN 0 AND 100), -- how much of it is made ready
+  seconds INTEGER CHECK (seconds > 0),
+  access TEXT NOT NULL CHECK (access IN ('everyone','chosen')),
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL
+) STRICT;
+
+-- Who may watch one that is not for everyone: whoever has one of these now.
+CREATE TABLE video_products (
+  video_id TEXT NOT NULL REFERENCES videos,
+  product_id TEXT NOT NULL REFERENCES products,
+  PRIMARY KEY (video_id, product_id)
+) STRICT, WITHOUT ROWID;
+
+-- And these people, by name.
+CREATE TABLE video_people (
+  video_id TEXT NOT NULL REFERENCES videos,
+  person_id TEXT NOT NULL REFERENCES people,
+  PRIMARY KEY (video_id, person_id)
+) STRICT, WITHOUT ROWID;
+
+-- What a new video begins with.
+CREATE TABLE video_usual (
+  one INTEGER PRIMARY KEY CHECK (one = 1),
+  access_json TEXT NOT NULL                 -- VideoAccess, without people
+) STRICT;
+
+-- Webinars and meetings, each in a live room on our own page.
+CREATE TABLE live_events (
+  live_event_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  kind TEXT NOT NULL CHECK (kind IN ('webinar','meeting')),
+  copy_json TEXT NOT NULL,                  -- LocalizedCopy
+  language TEXT NOT NULL,                   -- the host speaks it
+  starts_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  at_once INTEGER NOT NULL CHECK (at_once IN (0,1)), -- it began when it was made
+  seats INTEGER CHECK (seats > 0),          -- of a webinar
+  host_id TEXT REFERENCES people,
+  elsewhere TEXT,                           -- every link leads there instead
+  gift_json TEXT,                           -- LiveGift, for guests who stay long enough
+  origin TEXT NOT NULL,                     -- our own address, for the links in emails
+  made_by TEXT NOT NULL REFERENCES people,
+  stopped_at INTEGER,                       -- called off, or ended for everyone
+  place_ref TEXT,                           -- where the room is at the service. NULL: none yet
+  room_ref TEXT,
+  host_seen_at INTEGER,
+  guest_seen_at INTEGER,                    -- when one was let in last
+  closed_at INTEGER,
+  counted_at INTEGER,                       -- who came is known to the end
+  hour_from INTEGER,                        -- entries through the one link of a meeting since then
+  hour_entries INTEGER NOT NULL DEFAULT 0,
+  invites INTEGER NOT NULL DEFAULT 0,
+  troubles_json TEXT NOT NULL DEFAULT '{}', -- how often something went wrong, by its kind
+  totals_json TEXT,                         -- the numbers, which stay when the guests are forgotten
+  forgotten_at INTEGER,
+  created_at INTEGER NOT NULL,
+  version INTEGER NOT NULL,
+  CHECK (ends_at > starts_at),
+  CHECK ((kind = 'webinar') = (seats IS NOT NULL)),
+  CHECK ((place_ref IS NULL) = (room_ref IS NULL))
+) STRICT;
+CREATE INDEX live_events_day ON live_events (studio_id, starts_at);
+
+-- Those who signed up for a webinar. Deleted 90 days after it.
+CREATE TABLE live_guests (
+  live_guest_id TEXT PRIMARY KEY,
+  live_event_id TEXT NOT NULL REFERENCES live_events,
+  person_id TEXT REFERENCES people,         -- once the mailbox turned out to be theirs
+  given_name TEXT NOT NULL,
+  family_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  language TEXT NOT NULL,
+  news_at INTEGER,                          -- a yes to news by email, and the words they agreed to
+  news_words TEXT,
+  signed_up_at INTEGER NOT NULL,
+  link_sent_at INTEGER NOT NULL,
+  links_sent INTEGER NOT NULL,              -- how often, by signing up
+  stopped_at INTEGER,                       -- cannot come: no more emails, and the seat is free
+  opened_at INTEGER,
+  minutes INTEGER,
+  claim TEXT CHECK (claim IN ('asked','given','too_short','not_new','had_one')),
+  claimed_at INTEGER,
+  UNIQUE (live_event_id, email),
+  CHECK ((news_at IS NULL) = (news_words IS NULL))
+) STRICT;
+CREATE INDEX live_guests_person ON live_guests (person_id) WHERE person_id IS NOT NULL;
+
+-- Whoever got something for coming to a webinar, long after the list of its guests is gone.
+CREATE TABLE live_gifts (
+  person_id TEXT NOT NULL REFERENCES people,
+  mailbox_hash TEXT NOT NULL,               -- keyed. Someone with two addresses of one mailbox is one
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (person_id, mailbox_hash)
 ) STRICT;
 
 CREATE TABLE collections (
@@ -1740,6 +1843,10 @@ CREATE UNIQUE INDEX one_old_system ON connections (merchant_id)
 CREATE UNIQUE INDEX one_link ON connections (service)
   WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
 
+-- Each person connects one calendar of their own.
+CREATE UNIQUE INDEX one_own_calendar ON connections (person_id)
+  WHERE service = 'google_calendar' AND person_id IS NOT NULL AND state <> 'removed';
+
 CREATE UNIQUE INDEX one_twilio ON connections (merchant_id) WHERE service = 'twilio' AND state <> 'removed';
 
 -- The studio's own account at Twilio, beside its keys.
@@ -1749,6 +1856,30 @@ CREATE TABLE text_accounts (
   hears INTEGER NOT NULL CHECK (hears IN (0,1)),
   checked_at INTEGER NOT NULL,
   monthly_parts INTEGER NOT NULL CHECK (monthly_parts >= 0)
+) STRICT, WITHOUT ROWID;
+
+-- When someone works on tasks, by the clock of the company. Without a row, as most offices do.
+CREATE TABLE work_hours (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  hours_json TEXT NOT NULL                  -- WorkHours
+) STRICT;
+
+CREATE TABLE own_calendars (
+  connection_id TEXT PRIMARY KEY REFERENCES connections,
+  looked_at INTEGER NOT NULL,               -- when it was last compared with what the person has there
+  seen_hash TEXT NOT NULL                   -- of the tasks, classes and hours that it was compared with
+) STRICT;
+
+-- Times for tasks, in the calendar of a person.
+CREATE TABLE task_blocks (
+  connection_id TEXT NOT NULL REFERENCES connections,
+  outside_event TEXT NOT NULL,
+  task_id TEXT NOT NULL,                    -- no reference: what is there of a task that is gone has to go too
+  title TEXT NOT NULL,                      -- as it was sent
+  starts_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('ours','theirs','gone','leaving')),
+  PRIMARY KEY (connection_id, outside_event)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE calendar_links (
@@ -2369,6 +2500,27 @@ CREATE TABLE site_challenges (
 CREATE INDEX site_challenges_expiry ON site_challenges (expires_at);
 CREATE INDEX site_challenges_order ON site_challenges (order_id) WHERE order_id IS NOT NULL;
 
+-- A person goes from our page to a website with its own server, by OpenID Connect. The code opens
+-- one site_sessions row, and says for as long as that lasts what the website may be told.
+CREATE TABLE openid_codes (
+  code_hash TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites,
+  person_id TEXT NOT NULL REFERENCES people,
+  callback TEXT NOT NULL,                   -- where the person was sent back to
+  scopes_json TEXT NOT NULL,                -- OpenIdScope[]
+  nonce TEXT,                               -- made by the website, and given back in the ID token
+  verifier_challenge TEXT,                  -- PKCE S256
+  signed_in_at INTEGER NOT NULL,            -- when the person last showed us who they are
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,              -- of the code. The row stays as long as what it began
+  used_at INTEGER,
+  site_session_id TEXT REFERENCES site_sessions, -- what it began. NULL: nothing yet, or it was called off
+  CHECK (nonce IS NOT NULL OR verifier_challenge IS NOT NULL)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX openid_codes_person ON openid_codes (person_id);
+CREATE UNIQUE INDEX openid_codes_session ON openid_codes (site_session_id) WHERE site_session_id IS NOT NULL;
+CREATE INDEX openid_codes_expiry ON openid_codes (expires_at);
+
 -- One row, written when the instance is made, only in a try-out studio (section 19). The program
 -- does not start if this and its settings differ.
 CREATE TABLE try_out (
@@ -2692,6 +2844,7 @@ CREATE TABLE tasks (
   created_at INTEGER NOT NULL,
   closed_at INTEGER,                        -- when it was done or cancelled
   version INTEGER NOT NULL,
+  carried_from TEXT,                        -- the Monday of the week it did not fit into, until it is planned anew
   CHECK ((closed_at IS NOT NULL) = (state IN ('done','cancelled')))
 ) STRICT;
 CREATE INDEX tasks_column ON tasks (studio_id, state, place);
@@ -2736,7 +2889,7 @@ CREATE TABLE time_lines (
   person_id TEXT NOT NULL REFERENCES people,
   day TEXT NOT NULL,
   task_id TEXT REFERENCES tasks,            -- NULL: something else, which the note says
-  minutes INTEGER NOT NULL CHECK (minutes BETWEEN 15 AND 1440 AND minutes % 15 = 0),
+  minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
   note TEXT NOT NULL,
   replaces TEXT REFERENCES time_lines,
   written_by TEXT NOT NULL REFERENCES people,

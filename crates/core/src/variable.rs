@@ -53,6 +53,12 @@ pub enum Variable {
     SesRegion,
     /// Stands in the address that Amazon calls when emails came back.
     SesNewsKey,
+    /// The account at Cloudflare that keeps videos and holds live rooms.
+    CloudflareAccountId,
+    /// Lets us keep videos there, with Cloudflare Stream.
+    StreamToken,
+    /// Lets us open live rooms there, with Cloudflare `RealtimeKit`.
+    RealtimeToken,
 }
 
 /// What a value has to look like.
@@ -70,10 +76,12 @@ pub enum ValueForm {
     MadeUpKey,
     /// One of Amazon's places, such as `us-east-1`.
     Region,
+    /// 32 of the digits `0` to `9` and `a` to `f`.
+    Account,
 }
 
 impl Variable {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 16] = [
         Self::EmailFrom,
         Self::MarketingFrom,
         Self::ResendKey,
@@ -87,6 +95,9 @@ impl Variable {
         Self::SesSecretKey,
         Self::SesRegion,
         Self::SesNewsKey,
+        Self::CloudflareAccountId,
+        Self::StreamToken,
+        Self::RealtimeToken,
     ];
 
     /// As it is called at Cloudflare too.
@@ -105,6 +116,9 @@ impl Variable {
             Self::SesSecretKey => "SES_SECRET_KEY",
             Self::SesRegion => "SES_REGION",
             Self::SesNewsKey => "SES_NEWS_KEY",
+            Self::CloudflareAccountId => "CLOUDFLARE_ACCOUNT_ID",
+            Self::StreamToken => "STREAM_TOKEN",
+            Self::RealtimeToken => "REALTIME_TOKEN",
         }
     }
 
@@ -123,11 +137,14 @@ impl Variable {
             Self::GoogleAppSecret
             | Self::MailchimpAppSecret
             | Self::MindbodyAppKey
-            | Self::SesSecretKey => ValueForm::Key(""),
+            | Self::SesSecretKey
+            | Self::StreamToken
+            | Self::RealtimeToken => ValueForm::Key(""),
             Self::ResendNewsKey => ValueForm::Key(NEWS_KEY_START),
             Self::SesKeyId => ValueForm::Key("AKIA"),
             Self::SesRegion => ValueForm::Region,
             Self::SesNewsKey => ValueForm::MadeUpKey,
+            Self::CloudflareAccountId => ValueForm::Account,
         }
     }
 
@@ -170,6 +187,7 @@ impl ValueForm {
             Self::Key(start) => text.strip_prefix(start).is_some_and(is_word),
             Self::MadeUpKey => is_hard_to_guess(text),
             Self::Region => is_region(text),
+            Self::Account => is_account(text),
         }
     }
 }
@@ -178,6 +196,11 @@ impl ValueForm {
 fn is_hard_to_guess(text: &str) -> bool {
     let is_plain = |letter: u8| letter.is_ascii_alphanumeric() || b"-_".contains(&letter);
     text.len() >= SHORTEST_MADE_UP_KEY && text.bytes().all(is_plain)
+}
+
+fn is_account(text: &str) -> bool {
+    let is_digit = |letter: u8| matches!(letter, b'0'..=b'9' | b'a'..=b'f');
+    text.len() == 32 && text.bytes().all(is_digit)
 }
 
 /// Where Amazon SES can send from, but for its regions for governments and in China, which have
@@ -449,6 +472,17 @@ mod tests {
             assert_eq!(variable.read(typed).is_some(), fits, "{typed:?}");
         }
         assert!(Variable::SesNewsKey.is_secret() && !Variable::SesRegion.is_secret());
+    }
+
+    #[test]
+    fn an_account_at_cloudflare_is_32_digits() {
+        let good = "0123456789abcdef".repeat(2);
+        let variable = Variable::CloudflareAccountId;
+        assert!(variable.read(&good).is_some() && !variable.is_secret());
+        for wrong in [&good[1..], "", &good.to_uppercase(), &format!("{good}0")] {
+            assert_eq!(variable.read(wrong), None, "{wrong}");
+        }
+        assert!(Variable::StreamToken.is_secret() && Variable::RealtimeToken.is_secret());
     }
 
     #[test]

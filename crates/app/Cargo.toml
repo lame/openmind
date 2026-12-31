@@ -24,6 +24,7 @@ serde_urlencoded = "0.7"
 [dev-dependencies]
 p256 = { version = "0.14", default-features = false, features = ["alloc", "ecdsa", "pkcs8"] }
 openmind-adapters.workspace = true
+openmind-policy.workspace = true
 openmind-store.workspace = true
 openmind-testkit.workspace = true
 

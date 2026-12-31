@@ -8,7 +8,11 @@ import type { Card } from './place.ts';
 export function Answer({ studioId, card }: { studioId: string; card: Card }) {
   const texts = useMessages().timePage;
   const { state, version } = card.week;
-  const which = { studio_id: studioId, person_id: card.person_id, monday: card.monday };
+  const which = {
+    studio_id: studioId,
+    person_id: card.person_id,
+    monday: card.monday,
+  };
   return state === 'open' ? null : (
     <Row>
       {state === 'sent' && (

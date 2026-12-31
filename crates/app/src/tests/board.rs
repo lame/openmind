@@ -2,10 +2,10 @@
 
 use openmind_contract::board::{
     Board, ChangeProject, ChangeTask, ClosedTasks, CommentOnTask, CreateProject, CreateTask,
-    GetBoard, GetTask, KindPlan, LanePlan, ListClosedTasks, MoveTask, ProjectCreated, ProjectPlan,
-    SetUpBoard, TaskCreated, TaskDetail, TaskInfo, TaskLogKind, TaskPlan,
+    GetBoard, GetTask, KindPlan, LanePlan, ListClosedTasks, MoveTask, PostponeTask, ProjectCreated,
+    ProjectPlan, SetUpBoard, TaskCreated, TaskDays, TaskDetail, TaskInfo, TaskLogKind, TaskPlan,
 };
-use openmind_core::board::{ProjectState, Review, TaskState};
+use openmind_core::board::{PostponeTo, Priority, ProjectState, Review, TaskState};
 use openmind_core::id::{Project, Studio as StudioKind, Task};
 
 use super::office::{ANA, BO, CY, Office, wrong};
@@ -84,7 +84,9 @@ impl Office {
             state,
             task_lane_id: now.plan.task_lane_id,
             before: before.cloned(),
+            comment: String::new(),
             version: now.version,
+            ..MoveTask::example()
         };
         self.act(person, &to)
     }
@@ -542,6 +544,7 @@ fn nobody_undoes_a_change_of_a_task_or_project_that_they_did_not_see() {
         task_lane_id: None,
         before: None,
         version: 1,
+        ..MoveTask::example()
     };
     assert_eq!(code(office.act(CY, &to)), late);
     let elsewhere = MoveTask {
@@ -617,4 +620,199 @@ fn the_log_says_when_a_program_did_it() {
         .map(|line| (line.person.as_str(), line.by_program))
         .collect();
     assert_eq!(by, [("Bo Eng", false), ("Cy Fox", true)]);
+}
+
+fn due(title: &str, day: &str) -> TaskPlan {
+    TaskPlan {
+        starts_on: Some("2026-12-30".parse().unwrap()),
+        due_on: Some(day.parse().unwrap()),
+        ..called(title)
+    }
+}
+
+impl Office {
+    fn brings(&self, task: &Id<Task>, state: TaskState, more: MoveTask) -> Outcome {
+        let to = MoveTask {
+            task_id: task.clone(),
+            state,
+            version: self.task(task).task.version,
+            ..more
+        };
+        self.act(BO, &to)
+    }
+
+    fn has_due(&self, title: &str, day: &str) -> Id<Task> {
+        let new = self.adds(BO, TaskState::Todo, due(title, day));
+        read::<TaskCreated>(new).task_id
+    }
+
+    fn postpones(&self, task: &Id<Task>, to: PostponeTo, reason: &str) -> Outcome {
+        let postpone = PostponeTask {
+            task_id: task.clone(),
+            to,
+            reason: reason.to_owned(),
+            version: self.task(task).task.version,
+        };
+        self.act(BO, &postpone)
+    }
+}
+
+/// The last days of a task, as text, and the week it was left from.
+fn days(info: &TaskInfo) -> [String; 3] {
+    let plan = &info.plan;
+    [plan.starts_on, plan.due_on, info.carried_from]
+        .map(|day| day.map(|day| day.to_string()).unwrap_or_default())
+}
+
+#[test]
+fn what_waits_for_a_look_goes_back_only_with_a_reason() {
+    let office = Office::with_staff();
+    let task = office.has(TaskState::InReview, "Newsletter");
+    let since = office.task(&task).task.review_since;
+    assert!(since.is_some());
+    let silent = office.brings(&task, TaskState::InProgress, MoveTask::example());
+    assert_eq!(wrong(silent), [("comment".to_owned(), FieldCode::Missing)]);
+    let said = MoveTask {
+        comment: " The date is wrong. ".to_owned(),
+        ..MoveTask::example()
+    };
+    assert!(office.brings(&task, TaskState::InProgress, said).is_ok());
+    let found = office.task(&task);
+    assert_eq!((found.task.comments, found.task.review_since), (1, None));
+    let last = found.log.last().unwrap();
+    assert_eq!(last.is_now.as_deref(), Some("The date is wrong."));
+    // Whoever finishes it, or gives it up, needs none.
+    assert!(office.moves(BO, &task, TaskState::InReview, None).is_ok());
+    assert!(office.moves(BO, &task, TaskState::Cancelled, None).is_ok());
+}
+
+#[test]
+fn a_task_in_the_backlog_has_no_days_until_it_is_planned() {
+    let office = Office::with_staff();
+    let fields = wrong(office.adds(BO, TaskState::Backlog, due("Order mats", "2027-01-08")));
+    let fields: Vec<_> = fields.iter().map(|(field, _)| field.as_str()).collect();
+    assert_eq!(fields, ["starts_on", "due_on"]);
+    let new = office.adds(BO, TaskState::Todo, due("Order mats", "2027-01-08"));
+    let task = read::<TaskCreated>(new).task_id;
+    assert!(office.moves(BO, &task, TaskState::Backlog, None).is_ok());
+    assert_eq!(days(&office.task(&task).task), ["", "", ""]);
+    let friday = TaskDays {
+        starts_on: None,
+        due_on: Some("2027-01-15".parse().unwrap()),
+    };
+    let with_days = MoveTask {
+        days: Some(friday),
+        ..MoveTask::example()
+    };
+    let waits = office.brings(&task, TaskState::Backlog, with_days.clone());
+    assert_eq!(wrong(waits)[0].0, "days");
+    let turned = MoveTask {
+        days: Some(TaskDays {
+            starts_on: Some("2027-01-16".parse().unwrap()),
+            ..friday
+        }),
+        ..MoveTask::example()
+    };
+    assert_eq!(
+        wrong(office.brings(&task, TaskState::Todo, turned))[0].0,
+        "days"
+    );
+    assert!(office.brings(&task, TaskState::Todo, with_days).is_ok());
+    assert_eq!(days(&office.task(&task).task), ["", "2027-01-15", ""]);
+}
+
+#[test]
+fn the_backlog_is_sorted_by_priority_with_a_move() {
+    let office = Office::with_staff();
+    let one = office.has(TaskState::Backlog, "one");
+    let two = office.has(TaskState::Backlog, "two");
+    let up = MoveTask {
+        priority: Some(Priority::High),
+        before: Some(one),
+        ..MoveTask::example()
+    };
+    assert!(office.brings(&two, TaskState::Backlog, up).is_ok());
+    assert_eq!(office.column(TaskState::Backlog), ["two", "one"]);
+    let found = office.task(&two);
+    assert_eq!(found.task.plan.priority, Priority::High);
+    assert_eq!(found.log.last().unwrap().what, TaskLogKind::Priority);
+}
+
+#[test]
+fn a_task_that_does_not_fit_its_week_is_postponed_and_can_be_put_back() {
+    let office = Office::with_staff();
+    office.has(TaskState::Backlog, "Paint the door");
+    let task = office.has_due("Order mats", "2027-01-08");
+    assert!(office.postpones(&task, PostponeTo::NextWeek, "").is_ok());
+    let next = office.task(&task).task;
+    assert_eq!(days(&next), ["2026-12-30", "2027-01-15", "2027-01-04"]);
+    assert_eq!((next.state, next.comments), (TaskState::Todo, 0));
+    let why = "Two photo days this week.";
+    assert!(office.postpones(&task, PostponeTo::Backlog, why).is_ok());
+    let waits = office.task(&task).task;
+    assert_eq!(days(&waits), ["", "", "2027-01-04"]);
+    assert_eq!(waits.comments, 1);
+    let backlog = ["Order mats", "Paint the door"];
+    assert_eq!(office.column(TaskState::Backlog), backlog);
+}
+
+#[test]
+fn a_task_that_was_put_off_can_be_put_back() {
+    let office = Office::with_staff();
+    let task = office.has_due("Order mats", "2027-01-08");
+    assert!(office.postpones(&task, PostponeTo::NextWeek, "").is_ok());
+    assert!(office.postpones(&task, PostponeTo::Backlog, "").is_ok());
+    // Its place among those that were left changes nothing about that.
+    assert!(office.moves(BO, &task, TaskState::Backlog, None).is_ok());
+    assert_eq!(days(&office.task(&task).task)[2], "2027-01-04");
+    let back = MoveTask {
+        days: Some(TaskDays {
+            starts_on: None,
+            due_on: Some("2027-01-08".parse().unwrap()),
+        }),
+        ..MoveTask::example()
+    };
+    assert!(office.brings(&task, TaskState::Todo, back).is_ok());
+    assert_eq!(days(&office.task(&task).task), ["", "2027-01-08", ""]);
+}
+
+#[test]
+fn only_what_is_still_to_do_is_postponed() {
+    let office = Office::with_staff();
+    for state in [TaskState::Backlog, TaskState::InReview, TaskState::Done] {
+        let task = office.has(state, "Order mats");
+        let refused = office.postpones(&task, PostponeTo::NextWeek, "");
+        assert_eq!(code(refused), Some(ProblemCode::WrongMoment));
+    }
+    let new = office.adds(BO, TaskState::Todo, due("Letter", "2026-12-31"));
+    let late = read::<TaskCreated>(new).task_id;
+    assert!(office.postpones(&late, PostponeTo::ThisWeek, "").is_ok());
+    let found = office.task(&late).task;
+    assert_eq!(days(&found), ["2026-12-30", "2027-01-07", "2026-12-28"]);
+    // Whoever gives it another day has decided about it.
+    assert!(
+        office
+            .changes(BO, &late, due("Letter", "2027-01-08"))
+            .is_ok()
+    );
+    assert_eq!(days(&office.task(&late).task)[2], "");
+}
+
+#[test]
+fn a_task_for_a_later_week_is_not_brought_nearer() {
+    let office = Office::with_staff();
+    let task = office.has_due("Order mats", "2027-01-19");
+    let refused = office.postpones(&task, PostponeTo::NextWeek, "");
+    assert_eq!(code(refused), Some(ProblemCode::WrongMoment));
+    assert!(office.postpones(&task, PostponeTo::Backlog, "").is_ok());
+    // A priority given in the form decides about it as much as a move does.
+    let with = |priority| TaskPlan {
+        priority,
+        ..called("Order mats")
+    };
+    assert!(office.changes(BO, &task, with(Priority::Medium)).is_ok());
+    let carried = |office: &Office| days(&office.task(&task).task)[2].clone();
+    assert_eq!(carried(&office), "2027-01-04");
+    assert!(office.changes(BO, &task, with(Priority::High)).is_ok());
+    assert_eq!(carried(&office), "");
 }

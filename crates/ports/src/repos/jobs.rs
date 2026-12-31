@@ -46,6 +46,8 @@ pub enum JobName {
     PlanReminders,
     /// Plans the emails with the numbers of the last week or month.
     PlanNumbers,
+    /// Plans the emails about the board.
+    PlanBoardEmails,
     /// Plans to read what moved in the balances at the provider.
     ReadBalances,
     /// Counts what the books should say in another way.
@@ -63,7 +65,7 @@ pub enum JobName {
 }
 
 impl JobName {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -81,6 +83,7 @@ impl JobName {
         Self::ForgetAnswers,
         Self::PlanReminders,
         Self::PlanNumbers,
+        Self::PlanBoardEmails,
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,
@@ -92,7 +95,7 @@ impl JobName {
         Self::BringOver,
     ];
     /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 23] = [
+    pub const INSIDE: [Self; 24] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -110,6 +113,7 @@ impl JobName {
         Self::ForgetAnswers,
         Self::PlanReminders,
         Self::PlanNumbers,
+        Self::PlanBoardEmails,
         Self::ReadBalances,
         Self::CheckBooks,
         Self::ChangeFlags,

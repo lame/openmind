@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
-import { hoursText, hoursTyped, minutesOf } from '../../domain/hours.ts';
+import { hoursTyped, lengthText, minutesOf } from '../../domain/hours.ts';
 import type { Typed } from '../../domain/typed.ts';
-import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { ChoicesField, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import type { Choice } from '../../ui/field.tsx';
@@ -36,11 +36,20 @@ interface Asked {
   readonly cancel: ReactNode;
 }
 
+/** Where a new task can begin. What someone has just done is written down as finished. */
+const BEGINNINGS = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'done',
+] as const satisfies readonly Schemas['TaskState'][];
+
 export function NewTask({
   studioId,
   board,
   state,
   person,
+  lane,
   project,
   onDone,
   cancel,
@@ -48,12 +57,15 @@ export function NewTask({
   studioId: string;
   state: Schemas['TaskState'];
   person: string | null;
+  lane: string | null;
   project: string | null;
 }) {
+  const texts = useMessages().boardPage;
+  const [into, setInto] = useState(state);
   const plan: TaskPlan = {
     title: '',
     notes: '',
-    task_lane_id: null,
+    task_lane_id: lane,
     task_kind_id: null,
     project_id: project,
     person_id: person,
@@ -68,18 +80,35 @@ export function NewTask({
       path="/api/v1/tasks/create"
       needs={needs}
       misfits={misfits}
-      read={(typed) => ({ studio_id: studioId, state, plan: readPlan(typed) })}
+      read={(typed) => ({
+        studio_id: studioId,
+        state: into,
+        plan: readPlan(typed),
+      })}
       onDone={onDone}
       more={cancel}
     >
-      <PlanFields board={board} plan={plan} mayLeaveOutLook />
+      <PlanFields board={board} plan={plan} mayLeaveOutLook hasDays={into !== 'backlog'}>
+        <SelectField
+          name="state"
+          label={texts.beginsIn}
+          value={state}
+          choices={BEGINNINGS.map((one) => [
+            one,
+            one === 'done' ? texts.justDone : texts.states[one],
+          ])}
+          onPick={(picked) => {
+            setInto(BEGINNINGS.find((one) => one === picked) ?? state);
+          }}
+        />
+      </PlanFields>
     </ActForm>
   );
 }
 
 export function ChangeTask({
   board,
-  task: { task_id, version, plan, person },
+  task: { task_id, version, plan, person, state },
   mayApprove,
   onDone,
   cancel,
@@ -90,7 +119,11 @@ export function ChangeTask({
       version={version}
       needs={needs}
       misfits={misfits}
-      read={(typed, opened) => ({ task_id, version: opened, plan: readPlan(typed) })}
+      read={(typed, opened) => ({
+        task_id,
+        version: opened,
+        plan: readPlan(typed),
+      })}
       onDone={onDone}
       more={cancel}
     >
@@ -98,6 +131,7 @@ export function ChangeTask({
         board={board}
         plan={plan}
         person={person}
+        hasDays={state !== 'backlog'}
         mayLeaveOutLook={mayApprove || plan.review === 'not_needed'}
       />
     </ActForm>
@@ -114,11 +148,16 @@ function PlanFields({
   plan,
   person = null,
   mayLeaveOutLook,
+  hasDays,
+  children,
 }: Fields & {
   /** The name of who does it now. */
   person?: string | null | undefined;
   /** Only who may look over the work of others can say that nobody has to. */
   mayLeaveOutLook: boolean;
+  /** In the backlog, a task has none. */
+  hasDays: boolean;
+  children?: ReactNode;
 }) {
   const texts = useMessages().boardPage;
   const { parts } = texts;
@@ -135,13 +174,18 @@ function PlanFields({
         all={peopleOf(board)}
         gone={person}
       />
-      <TextField name="due_on" type="date" label={parts.due_on} value={plan.due_on ?? ''} />
-      <TextField
-        name="starts_on"
-        type="date"
-        label={parts.starts_on}
-        value={plan.starts_on ?? ''}
-      />
+      {children}
+      {hasDays && (
+        <>
+          <TextField name="due_on" type="date" label={parts.due_on} value={plan.due_on ?? ''} />
+          <TextField
+            name="starts_on"
+            type="date"
+            label={parts.starts_on}
+            value={plan.starts_on ?? ''}
+          />
+        </>
+      )}
       <Hours board={board} plan={plan} />
       <Pick name="task_lane_id" part="lane" none={texts.noRow} plan={plan} all={lanesOf(board)} />
       <Pick
@@ -204,7 +248,6 @@ function Pick({
 /** The kind of task, which says what one usually takes, and what this one takes. */
 function Hours({ board, plan }: Fields) {
   const texts = useMessages().boardPage;
-  const language = useLanguage();
   const [kind, setKind] = useState(plan.task_kind_id);
   const usual = board.kinds.find(({ task_kind_id }) => task_kind_id === kind)?.minutes;
   return (
@@ -220,7 +263,7 @@ function Hours({ board, plan }: Fields) {
       <TextField
         name="minutes"
         label={texts.parts.minutes}
-        hint={texts.hoursHint(usual === undefined ? null : hoursText(usual, language))}
+        hint={texts.hoursHint(usual === undefined ? null : lengthText(usual))}
         value={hoursTyped(plan.minutes)}
       />
     </>

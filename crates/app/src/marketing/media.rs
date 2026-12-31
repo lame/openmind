@@ -37,7 +37,7 @@ pub const LARGEST_PICTURE: usize = 10 * 1024 * 1024;
 const LONGEST_ALT_TEXT: usize = 1_000;
 const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
 
-const UPLOAD: Facts = Facts {
+pub(crate) const UPLOAD: Facts = Facts {
     name: "upload_picture",
     path: ADDRESS,
     title: "Add a picture",
@@ -45,7 +45,7 @@ const UPLOAD: Facts = Facts {
     from: CalledFrom::OwnPages,
     scope: Some(ApiScope::Draft),
 };
-const SHOW: Facts = Facts {
+pub(crate) const SHOW: Facts = Facts {
     name: "show_picture",
     path: ADDRESS,
     title: "Show a picture",

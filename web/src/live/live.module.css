@@ -1,0 +1,36 @@
+.left {
+  margin: 0;
+  padding: 1.25rem 0;
+  border-block: 1px solid var(--line);
+}
+
+.left strong {
+  display: block;
+  font-size: clamp(1.5rem, 1rem + 2.5vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.room {
+  height: 100dvh;
+  /* The accent of the app, as the kit wants it: red, green and blue. */
+  --rtk-colors-brand-300: 140 199 191;
+  --rtk-colors-brand-400: 88 150 143;
+  --rtk-colors-brand-500: 43 95 90;
+  --rtk-colors-brand-600: 36 80 76;
+  --rtk-colors-brand-700: 29 65 62;
+}
+
+.room:empty {
+  display: none;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

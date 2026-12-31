@@ -31,6 +31,7 @@ const LEFT_OUT: &[&str] = &[
     "import_files",
     "import_rows",
     "jobs",
+    "openid_codes",
     "passkeys",
     "passwords",
     "recovery_codes",

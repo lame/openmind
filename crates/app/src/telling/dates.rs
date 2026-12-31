@@ -109,7 +109,7 @@ pub(crate) fn moment(at: jiff::Timestamp, zone: &Zone, locale: &Locale) -> Strin
 }
 
 /// "New York", for someone who takes part from elsewhere.
-pub(super) fn city(zone: &Zone) -> String {
+pub(crate) fn city(zone: &Zone) -> String {
     let name = zone.name();
     name.rsplit('/').next().unwrap_or(name).replace('_', " ")
 }

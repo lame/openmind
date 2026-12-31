@@ -53,7 +53,7 @@ const MOST_ASKED: u32 = 10_000;
 const ASKED_EVERY: SignedDuration = SignedDuration::from_hours(24);
 
 /// Whoever brings a company over sees everyone in it and changes everything.
-fn runs_it() -> Need {
+pub(crate) fn runs_it() -> Need {
     Need::Strong(Box::new(sees_it()))
 }
 

@@ -1,0 +1,18 @@
+[package]
+name = "openmind-policy"
+description = "The rules of who may do what, and the engine that reads them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+cedar-policy = { version = "4.16", default-features = false }
+openmind-core.workspace = true
+openmind-ports.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

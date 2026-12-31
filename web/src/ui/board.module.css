@@ -1,11 +1,11 @@
 .around {
   display: grid;
-  gap: calc(var(--gap) * 1.5);
+  gap: var(--gap);
   margin-top: var(--gap);
 }
 
 .row > h2 {
-  margin: 0 0 0.5rem;
+  margin: 0;
   font-size: 1.1rem;
 }
 
@@ -44,16 +44,33 @@
 }
 
 .card {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.closed {
+  composes: card;
+  border-inline-start-color: var(--quiet);
+}
+
+.closed .opens {
+  color: var(--quiet);
+}
+
+.opens {
   display: grid;
   gap: 0.1rem;
   box-sizing: border-box;
   width: 100%;
   min-height: 2.75rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line);
-  border-inline-start: 4px solid var(--accent);
+  border: 0;
   border-radius: 0.5rem;
-  background: var(--paper);
+  background: none;
   color: var(--ink);
   font: inherit;
   text-align: start;
@@ -61,13 +78,72 @@
   cursor: pointer;
 }
 
-.closed {
-  composes: card;
-  border-inline-start-color: var(--quiet);
+.next {
+  min-height: 2.25rem;
+  margin: 0 0.75rem 0.6rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.next[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+@media (pointer: coarse) {
+  .next {
+    min-height: 2.75rem;
+  }
+}
+
+.fold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* A card held over the name stays over the button, not over the words in it. */
+.fold > span {
+  pointer-events: none;
+}
+
+.fold::before {
+  content: "▸";
   color: var(--quiet);
 }
 
-.card:focus-visible {
+.fold[aria-expanded="true"]::before {
+  content: "▾";
+}
+
+/* Read aloud, the arrow says nothing. */
+@supports (content: "*" / "") {
+  .fold::before {
+    content: "▸" / "";
+  }
+
+  .fold[aria-expanded="true"]::before {
+    content: "▾" / "";
+  }
+}
+
+:is(.opens, .next, .fold):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -97,7 +173,7 @@
 
 /* Under each other, empty columns only take space. Nobody drags a card there. */
 @media (max-width: 55.99rem) {
-  .column:not(:has(li)) {
+  .columns > section:not(:has(li)) {
     display: none;
   }
 }

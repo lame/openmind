@@ -12,9 +12,10 @@ web/
     domain/     Small pure helpers: money, days, sorting. No React.
     ui/         Our components and design tokens. No data fetching.
     parts/      What several features share: forms, failures, who is signed in
-    features/   booking, shop, me, desk, schedule, clients, money, pay, inbox, video, marketing, site, team, agents, imports, settings
+    features/   booking, shop, me, desk, schedule, clients, money, pay, inbox, videos, webinars, online, marketing, site, team, agents, imports, settings
     app/        Routes, shells, providers, start-up
     i18n/       Messages by language, typed keys
+    live/       The room of a webinar or a meeting, a page of its own (section 26)
     elements/   The feed for a studio's own website. Taken out in M6 (section 16)
 ```
 ```
@@ -26,6 +27,8 @@ packages/
 Booking is not built twice. Its steps and states are a part of the SDK without a screen (`packages/sdk/src/flow`), so a studio's own site gets them and draws them itself. The React app has its own until it moves onto them (section 19, step 7). A card is always filled in on a page of the instance: `/pay/`, or the payment box that a site shows in a frame (section 16).
 
 A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The payment box, `/pay/box`, is a small page of its own (`web/pay-box.html`, `web/src/box`), which the Worker sends with the list of the websites that may show it. The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
+
+The live room, `/live`, is a small page of its own too (`web/live.html`, `web/src/live`). It is the only one that may use the camera and the microphone. The meeting itself is Cloudflare's kit, which `web/live-kit.ts` puts under a path with its version, and which loads only when someone goes in ([section 26](26-video-live.md)).
 
 `features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
 
@@ -128,7 +131,7 @@ What keeps the first load light:
 - **Texts are loaded in one language, and those of the staff apart.** `i18n/client.ts` has what everyone reads, and `i18n/staff.ts` what only the staff do. A new page puts its texts in one of them. `useMessages()` stays the same: it waits where a text is not there yet. `web/one-language.ts` leaves the other language out when the app is built.
 - **A file that does not come is asked for once.** `ui/not-loaded.tsx` says so in both languages and offers to try again, which starts the page anew. That is also what someone sees whose page is from before a release.
 - **What each page asks for first is asked for with the program** (`web/index.html`), and the week of the start page before its screen is there (`app/read-early.ts`).
-- **`tools/gates/page-weight.test.ts`** builds the app and fails when the first load of the app or of the payment box is over 150 KB with Brotli.
+- **`tools/gates/page-weight.test.ts`** builds the app and fails when the first load of the app, of the payment box or of the live page is over 150 KB with Brotli.
 
 Result of 2026-12-26 in Chromium with the processor four times slower, 1.6 Mbps and 150 ms of delay: the week is there after 1.7 s (2.5 s before), and 187 KB are loaded in place of 286 KB. A real phone was not tried.
 

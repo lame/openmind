@@ -189,7 +189,7 @@ fn a_line_that_cannot_be_is_refused() {
     let field = |plan| wrong(office.act(BO, &save(plan)))[0].0.clone();
     assert_eq!(field(something(TUESDAY.tomorrow().unwrap(), 15)), "day");
     assert_eq!(field(something(Date::constant(26, 1, 5), 15)), "day");
-    assert_eq!(field(something(MONDAY, 20)), "minutes");
+    assert_eq!(field(something(MONDAY, 1441)), "minutes");
     assert_eq!(field(something(MONDAY, 0)), "minutes");
     let silent = TimeLinePlan {
         note: "  ".to_owned(),
@@ -463,7 +463,7 @@ fn the_card_proposes_what_was_finished_and_says_what_is_left() {
     let proposed = &card.suggestions;
     assert_eq!(proposed.len(), 1);
     assert_eq!(proposed[0].title, "Order mats");
-    assert_eq!((proposed[0].day, proposed[0].minutes), (TUESDAY, Some(60)));
+    assert_eq!((proposed[0].day, proposed[0].minutes), (TUESDAY, Some(50)));
     assert_eq!(card.left_minutes, 75);
     let own: Vec<_> = card.tasks.iter().map(|task| task.is_own).collect();
     assert_eq!(own, [true, true, false]);
@@ -621,4 +621,26 @@ fn a_pay_period_has_the_lines_of_its_weeks() {
     assert_eq!(states, [WeekState::Open, WeekState::Approved]);
     let no = Some(ProblemCode::NotAllowed);
     assert_eq!(code(office.asked::<GetPayHours>(BO, &ask)), no);
+}
+
+#[test]
+fn a_card_lists_the_weeks_before_this_one() {
+    let (office, _) = Office::approved();
+    office.logs(something(MONDAY.yesterday().unwrap(), 7));
+    office.logs(something(Date::constant(2026, 12, 20), 61));
+    let earlier = |address: &str| -> Vec<_> {
+        let card: TimeCard = read(office.asked::<GetTimeCard>(BO, address));
+        let weeks = card.earlier.into_iter();
+        weeks
+            .map(|week| (week.monday.to_string(), week.minutes, week.state))
+            .collect()
+    };
+    let here = format!("studio_id={}", id::<StudioKind>(HERE));
+    let before = [
+        ("2026-12-28".to_owned(), 7, WeekState::Open),
+        ("2026-12-14".to_owned(), 61, WeekState::Open),
+    ];
+    assert_eq!(earlier(&here), before);
+    // The same from each week, so that nobody loses the way back.
+    assert_eq!(earlier(&format!("{here}&day=2026-12-15")), before);
 }

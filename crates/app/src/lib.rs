@@ -1,6 +1,7 @@
 //! What people, agents and other software can do. Each action is one type with its facts, its
 //! permission and its work. [`actions`] lists them all, and [`run`] is the one path that runs them.
 
+pub mod accounts;
 pub mod action;
 pub mod actions;
 pub mod agents;
@@ -50,6 +51,7 @@ pub mod me;
 pub mod memberships;
 pub mod month;
 pub mod notes;
+pub mod online;
 mod parts;
 pub mod passes;
 pub mod pay;
@@ -83,6 +85,7 @@ pub mod try_out;
 pub mod upkeep;
 pub mod variables;
 mod version;
+pub mod videos;
 pub mod webhooks;
 mod words;
 

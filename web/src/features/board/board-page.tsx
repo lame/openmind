@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useRead } from '../../api/hooks.ts';
 import type { Schemas } from '../../api/client.ts';
@@ -9,10 +10,14 @@ import { Page, Tabs } from '../../ui/page.tsx';
 import { Backlog } from './backlog.tsx';
 import { ClosedTasks } from './closed-tasks.tsx';
 import { Columns } from './columns.tsx';
+import type { InStudio } from './filters.tsx';
 import { Lists } from './lists.tsx';
 import { type BoardPlace, tidy, type View, VIEWS } from './place.ts';
+import { hasOwn, whoseOf } from './picked.ts';
 import { Projects } from './projects.tsx';
 import { TaskDialog } from './task-dialog.tsx';
+import { Timeline } from './timeline.tsx';
+import { ThisWeek } from './week.tsx';
 
 /** What there is to do in a studio, and how far it is. */
 export function BoardPage({
@@ -49,15 +54,12 @@ function OfStudio({
 }) {
   const texts = useMessages().boardPage;
   const me = useMe();
-  const { view = 'board', task } = place;
+  const { view = 'board' } = place;
   const mayApprove = can(me, 'tasks.approve', studio_id);
   const mayArrange = canFor(me, 'tasks.approve', null);
   const shown = VIEWS.filter((one) => one !== 'lists' || mayArrange);
   const go = (more: BoardPlace) => {
     onGo(tidy({ ...place, studio: studio_id, ...more }));
-  };
-  const openTask = (id: string) => {
-    go({ task: id });
   };
   return (
     <>
@@ -66,7 +68,12 @@ function OfStudio({
           <Link
             key={one}
             to="/board"
-            search={tidy({ ...place, studio: studio_id, view: one, task: undefined })}
+            search={tidy({
+              ...place,
+              studio: studio_id,
+              view: one,
+              task: undefined,
+            })}
             aria-current={one === view ? 'page' : undefined}
             activeProps={{ 'aria-current': one === view ? 'page' : undefined }}
           >
@@ -75,32 +82,70 @@ function OfStudio({
         ))}
       </Tabs>
       <Shown reading={useRead('/api/v1/board', { studio_id })}>
-        {(board) => {
-          const facts = { studioId: studio_id, board, place, go, openTask };
-          return (
-            <>
-              {view === 'board' && <Columns {...facts} />}
-              {view === 'backlog' && <Backlog {...facts} />}
-              {view === 'projects' && <Projects {...facts} />}
-              {view === 'closed' && <ClosedTasks {...facts} />}
-              {view === 'lists' && mayArrange && <Lists board={board} />}
-              {task !== undefined && (
-                <TaskDialog
-                  key={task}
-                  taskId={task}
-                  studioId={studio_id}
-                  zone={time_zone}
-                  board={board}
-                  mayApprove={mayApprove}
-                  onClose={() => {
-                    go({ task: undefined });
-                  }}
-                />
-              )}
-            </>
-          );
-        }}
+        {(board) => (
+          <OfBoard
+            studioId={studio_id}
+            zone={time_zone}
+            board={board}
+            place={place}
+            me={me?.person_id ?? ''}
+            mayApprove={mayApprove}
+            mayArrange={mayArrange}
+            go={go}
+          />
+        )}
       </Shown>
     </>
   );
+}
+
+function OfBoard({
+  mayArrange,
+  ...known
+}: Omit<InStudio, 'whose' | 'openTask'> & { mayArrange: boolean }) {
+  const { board, place, me, go } = known;
+  // As it was when the page opened. It must not turn to other tasks while someone works with it.
+  const [beginsWithOwn] = useState(() => hasOwn(board, me));
+  const { view = 'board', task } = place;
+  const facts = {
+    ...known,
+    whose: whoseOf(place, me, beginsWithOwn),
+    openTask: (id: string) => {
+      go({ task: id });
+    },
+  };
+  return (
+    <>
+      {(view !== 'lists' || mayArrange) && <OneView {...facts} view={view} />}
+      {task !== undefined && (
+        <TaskDialog
+          key={task}
+          {...facts}
+          taskId={task}
+          onClose={() => {
+            go({ task: undefined });
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function OneView({ view, ...facts }: InStudio & { view: View }) {
+  switch (view) {
+    case 'board':
+      return <Columns {...facts} />;
+    case 'week':
+      return <ThisWeek {...facts} />;
+    case 'backlog':
+      return <Backlog {...facts} />;
+    case 'projects':
+      return <Projects {...facts} />;
+    case 'timeline':
+      return <Timeline {...facts} />;
+    case 'closed':
+      return <ClosedTasks {...facts} />;
+    case 'lists':
+      return <Lists board={facts.board} />;
+  }
 }

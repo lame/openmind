@@ -57,6 +57,9 @@ pub struct ContactRow {
     pub reach: Reach,
     pub is_main: bool,
     pub signs_in: bool,
+    /// Someone typed in a code that was sent there. One that signs in may lack that: the first
+    /// owner's, whom whoever set the company up named.
+    pub is_proven: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

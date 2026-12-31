@@ -2,15 +2,19 @@ import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dateText, later, momentText, onClock } from '../../domain/days.ts';
-import { hoursText } from '../../domain/hours.ts';
+import { lengthText } from '../../domain/hours.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { ActButton, ActForm } from '../../parts/act.tsx';
-import { LongTextField, SelectField } from '../../parts/form.tsx';
+import { LongTextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { TimeForm } from '../../parts/time-form.tsx';
 import { Button, Dialog, Item, List, Note, Prose, Row } from '../../ui/page.tsx';
-import { choicesOf, lanesOf, nextOf, useTaskFacts } from './facts.ts';
+import { DayForm } from './day-form.tsx';
+import { moveOf, nextOf, useTaskFacts } from './facts.ts';
+import { type Before, Later, PutBack } from './later-form.tsx';
+import { type Going, MoveTask, SendBack } from './move-form.tsx';
+import { isForNow } from './picked.ts';
 import type { BoardInfo, Task } from './place.ts';
 import { ChangeTask } from './task-fields.tsx';
 
@@ -55,35 +59,46 @@ function Inside({
   onClose: () => void;
 }) {
   const messages = useMessages();
-  const [doing, setDoing] = useState<'look' | 'change' | 'move' | 'time'>('look');
+  const [doing, setDoing] = useState<Doing | null>(null);
+  const [before, setBefore] = useState<Before | null>(null);
   const back = () => {
-    setDoing('look');
+    setDoing(null);
   };
   const cancel = (
     <Button quiet onPress={back}>
       {messages.cancel}
     </Button>
   );
-  const forms = { ...around, task, onDone: back, cancel };
   return (
     <>
-      {doing === 'change' && <ChangeTask {...forms} />}
-      {doing === 'move' && <MoveTask {...forms} />}
-      {doing === 'time' && (
-        <TimeForm
-          studioId={around.studioId}
-          today={around.board.today}
-          taskId={task.task_id}
-          onDone={back}
-          more={cancel}
-        />
-      )}
+      <Steps
+        {...around}
+        doing={doing}
+        task={task}
+        onDone={back}
+        cancel={cancel}
+        onLater={(was) => {
+          setBefore(was);
+          back();
+        }}
+      />
       {/* Only hidden, so that a comment that someone began to write is still there after it. */}
-      <div hidden={doing !== 'look'}>
-        <Facts board={around.board} task={task} />
+      <div hidden={doing !== null}>
+        <Facts {...around} task={task} />
+        {/* Only until something else happens to it. */}
+        {before !== null && task.version === before.task.version + 1 && (
+          <PutBack
+            board={around.board}
+            task={task}
+            before={before}
+            onDone={() => {
+              setBefore(null);
+            }}
+          />
+        )}
         <Row>
           <Next task={task} mayApprove={around.mayApprove} />
-          {(['move', 'change'] as const).map((one) => (
+          {stepsOf(task, around).map((one) => (
             <Button
               key={one}
               quiet
@@ -94,16 +109,6 @@ function Inside({
               {messages.boardPage[one]}
             </Button>
           ))}
-          {takesTime(task, around) && (
-            <Button
-              quiet
-              onPress={() => {
-                setDoing('time');
-              }}
-            >
-              {messages.boardPage.logTime}
-            </Button>
-          )}
           <Button quiet onPress={onClose}>
             {messages.close}
           </Button>
@@ -115,9 +120,72 @@ function Inside({
   );
 }
 
-function Facts({ board, task }: { board: BoardInfo; task: Task }) {
+/** What can be done with a task that needs a form. */
+type Doing = 'sendBack' | 'setDay' | 'planIt' | 'cantFit' | 'move' | 'change' | 'logTime';
+
+function stepsOf(task: Task, around: Around): readonly Doing[] {
+  const { state } = task;
+  const isUnderWay = state === 'todo' || state === 'in_progress';
+  const all: readonly (readonly [Doing, boolean])[] = [
+    ['planIt', state === 'backlog'],
+    ['sendBack', state === 'in_review'],
+    ['setDay', isUnderWay],
+    ['cantFit', isUnderWay && isForNow(task, around.board.today)],
+    ['move', true],
+    ['change', true],
+    ['logTime', takesTime(task, around)],
+  ];
+  return all.filter(([, isThere]) => isThere).map(([one]) => one);
+}
+
+/** Back to who did it. */
+const toWork = ({ plan: { task_lane_id } }: Task): Going => ({
+  state: 'in_progress',
+  task_lane_id,
+  before: null,
+});
+
+function Steps({
+  doing,
+  onLater,
+  ...forms
+}: Around & {
+  doing: Doing | null;
+  task: Task;
+  onDone: () => void;
+  cancel: ReactNode;
+  onLater: (before: Before) => void;
+}) {
+  switch (doing) {
+    case null:
+      return null;
+    case 'sendBack':
+      return <SendBack {...forms} to={toWork(forms.task)} />;
+    case 'setDay':
+    case 'planIt':
+      return <DayForm {...forms} />;
+    case 'cantFit':
+      return <Later {...forms} onDone={onLater} />;
+    case 'move':
+      return <MoveTask {...forms} />;
+    case 'change':
+      return <ChangeTask {...forms} />;
+    case 'logTime':
+      return (
+        <TimeForm
+          studioId={forms.studioId}
+          today={forms.board.today}
+          taskId={forms.task.task_id}
+          onDone={forms.onDone}
+          more={forms.cancel}
+        />
+      );
+  }
+}
+
+function Facts({ board, zone, task }: Around & { task: Task }) {
   const texts = useMessages().boardPage;
-  const { lines, urgent } = useTaskFacts(board)(task);
+  const { lines, urgent } = useTaskFacts(board, zone)(task);
   const lane = board.lanes.find(({ task_lane_id }) => task_lane_id === task.plan.task_lane_id);
   const facts = [texts.states[task.state], lane?.name, urgent, ...lines];
   return (
@@ -131,106 +199,11 @@ function Facts({ board, task }: { board: BoardInfo; task: Task }) {
 function Next({ task, mayApprove }: { task: Task; mayApprove: boolean }) {
   const texts = useMessages().boardPage;
   const next = nextOf(task, mayApprove);
-  return next === null ? null : (
-    <ActButton
-      path="/api/v1/tasks/move"
-      input={{
-        task_id: task.task_id,
-        version: task.version,
-        state: next.to,
-        task_lane_id: task.plan.task_lane_id,
-        before: null,
-      }}
-    >
+  // From the backlog, it asks for a day.
+  return next === null || next.say === 'planIt' ? null : (
+    <ActButton path="/api/v1/tasks/move" input={moveOf(task, { state: next.to })}>
       {texts[next.say]}
     </ActButton>
-  );
-}
-
-const STATES = [
-  'backlog',
-  'todo',
-  'in_progress',
-  'in_review',
-  'done',
-  'cancelled',
-] as const satisfies readonly Schemas['TaskState'][];
-
-/** What else is in a column, and what the task comes before there now. Whoever changes only the row
- * leaves the card where it stands. */
-function columnOf({ tasks }: BoardInfo, { task_id, state }: Task, to: Schemas['TaskState']) {
-  const column = tasks.filter((one) => one.state === to);
-  const at = column.findIndex((one) => one.task_id === task_id);
-  return {
-    others: column.filter((one) => one.task_id !== task_id),
-    after: to === state ? (column[at + 1]?.task_id ?? '') : '',
-  };
-}
-
-/** The same as dragging it, for a keyboard and a phone. */
-function MoveTask({
-  board,
-  task,
-  mayApprove,
-  onDone,
-  cancel,
-}: Around & { task: Task; onDone: () => void; cancel: ReactNode }) {
-  const texts = useMessages().boardPage;
-  const { task_id, version, plan } = task;
-  const [to, setTo] = useState<Schemas['TaskState']>(task.state);
-  const isKept = plan.review === 'needed' && !mayApprove && task.state !== 'done';
-  const { others, after } = columnOf(board, task, to);
-  return (
-    <ActForm
-      path="/api/v1/tasks/move"
-      version={version}
-      submit={texts.move}
-      read={(typed, opened) => ({
-        task_id,
-        version: opened,
-        state: to,
-        task_lane_id: board.lanes.length === 0 ? plan.task_lane_id : typed.maybe('task_lane_id'),
-        before: typed.maybe('before'),
-      })}
-      onDone={onDone}
-      more={cancel}
-    >
-      <SelectField
-        name="state"
-        label={texts.parts.state}
-        value={task.state}
-        choices={STATES.filter((one) => one !== 'done' || !isKept).map((one) => [
-          one,
-          texts.states[one],
-        ])}
-        onPick={(picked) => {
-          setTo(STATES.find((one) => one === picked) ?? to);
-        }}
-      />
-      {board.lanes.length > 0 && (
-        <SelectField
-          name="task_lane_id"
-          label={texts.parts.lane}
-          value={plan.task_lane_id ?? ''}
-          choices={choicesOf(lanesOf(board), plan.task_lane_id, {
-            none: texts.noRow,
-            gone: texts.gone,
-          })}
-        />
-      )}
-      {to !== 'done' && to !== 'cancelled' && others.length > 0 && (
-        <SelectField
-          key={to}
-          name="before"
-          label={texts.place}
-          value={after}
-          choices={[
-            ['', texts.last],
-            ...others.map((one) => [one.task_id, one.plan.title] as const),
-          ]}
-        />
-      )}
-    </ActForm>
   );
 }
 
@@ -238,7 +211,12 @@ type Value = (value: string, texts: Messages['boardPage'], language: string) => 
 
 const inWords: Value = (value, texts) => {
   const { states, priorities, needed, not_needed } = texts;
-  const words: Readonly<Record<string, string>> = { ...states, ...priorities, needed, not_needed };
+  const words: Readonly<Record<string, string>> = {
+    ...states,
+    ...priorities,
+    needed,
+    not_needed,
+  };
   return words[value] ?? value;
 };
 const asDay: Value = (value, _, language) => dateText(value, language);
@@ -253,7 +231,7 @@ const VALUES: Readonly<Partial<Record<Schemas['TaskLogKind'], Value>>> = {
   review: inWords,
   starts_on: asDay,
   due_on: asDay,
-  minutes: (value, texts, language) => texts.hours(hoursText(Number(value), language)),
+  minutes: (value) => lengthText(Number(value)),
 };
 
 function Log({ lines, zone }: { lines: readonly Schemas['TaskLogLine'][]; zone: string }) {
