@@ -3,10 +3,11 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use futures_util::FutureExt;
+use openmind_core::moving::{MoveFault, NewState};
 use openmind_core::offline::{OfflineKey, Zeroizing};
 
 use super::*;
-use crate::fake::{Platform, counted};
+use crate::fake::{Platform, counted, move_standing};
 
 const NOW: Timestamp = Timestamp::UNIX_EPOCH;
 
@@ -19,6 +20,7 @@ struct Book {
     seen_at: RefCell<BTreeMap<String, Timestamp>>,
     clock: Rc<Cell<Timestamp>>,
     refuses_sealed: Cell<bool>,
+    newer: RefCell<Option<Release>>,
 }
 
 #[async_trait(?Send)]
@@ -64,6 +66,11 @@ impl Desk for Book {
             SealedState::Newest
         })
     }
+
+    async fn newer_release(&self, current: &Release) -> Result<Option<Release>, NotSaved> {
+        let wanted = self.newer.borrow().clone();
+        Ok(wanted.filter(|release| release > current))
+    }
 }
 
 struct Counting(Cell<u8>);
@@ -108,6 +115,7 @@ impl Cloud {
                 seen_at: RefCell::new(BTreeMap::new()),
                 clock: Rc::clone(&clock),
                 refuses_sealed: Cell::new(false),
+                newer: RefCell::new(None),
             },
             sealing,
             clock,
@@ -146,6 +154,63 @@ impl Cloud {
             }
             if went == Ok(None) {
                 return operation.state;
+            }
+        }
+        panic!("it never ends");
+    }
+
+    fn start_move_in(&self) {
+        self.clock.set(NOW);
+        self.book.kept.borrow_mut().1 = Operation::begin(Kind::MoveIn, NOW);
+        self.platform.calls.set(0);
+        self.book.saves.set(0);
+    }
+
+    fn go_to(&self, step: Step) {
+        self.book.kept.borrow_mut().1.go_to(Some(step));
+    }
+
+    fn kept_operation(&self) -> Operation {
+        self.book.kept.borrow().1.clone()
+    }
+
+    fn reset_counters(&self) {
+        self.platform.calls.set(0);
+        self.book.saves.set(0);
+    }
+
+    fn step_once(&self) {
+        let entropy = Counting(Cell::new(0));
+        let tools = Tools {
+            host: &self.platform,
+            desk: &self.book,
+            entropy: &entropy,
+            sealing: &self.sealing,
+        };
+        let (mut instance, mut operation) = self.book.kept.borrow().clone();
+        let _ = advance(tools, &mut instance, &mut operation).now_or_never();
+    }
+
+    fn continue_run(&self) -> State {
+        let entropy = Counting(Cell::new(0));
+        let tools = Tools {
+            host: &self.platform,
+            desk: &self.book,
+            entropy: &entropy,
+            sealing: &self.sealing,
+        };
+        for _ in 0..500 {
+            let (mut instance, mut operation) = self.book.kept.borrow().clone();
+            let went = advance(tools, &mut instance, &mut operation).now_or_never();
+            let went = went.unwrap();
+            if let Ok(Some(wait)) = went
+                && wait > SignedDuration::ZERO
+            {
+                let at = self.clock.get().checked_add(wait).unwrap_or(Timestamp::MAX);
+                self.clock.set(at);
+            }
+            if went == Ok(None) {
+                return self.kept_operation().state;
             }
         }
         panic!("it never ends");
@@ -297,6 +362,18 @@ fn it_waits_longer_after_each_failure_and_gives_up_in_the_end() {
     }
     try_again(&mut operation, None);
     assert_eq!(operation.state, State::NeedsPerson);
+}
+
+#[test]
+fn a_release_that_does_not_answer_can_be_rolled_back() {
+    let cloud = Cloud::running();
+    assert_eq!(cloud.run(upgrade()), State::Done);
+    cloud.platform.mute.borrow_mut().insert("2.0.0".to_owned());
+    let back = Kind::RollBack {
+        to: release("1.0.0"),
+    };
+    assert_eq!(cloud.run(back), State::Done);
+    assert_eq!(cloud.runs(), Some(release("1.0.0")));
 }
 
 #[test]
@@ -505,6 +582,317 @@ fn drive_to_end(cloud: &Cloud, tools: Tools<'_>, clock: &mut Timestamp) {
     }
 }
 
+fn at_wait_ticket() -> Cloud {
+    let cloud = Cloud::new();
+    cloud.start_move_in();
+    assert_eq!(cloud.continue_run(), State::Waiting);
+    assert_eq!(cloud.kept_operation().step, Step::WaitForTicket);
+    cloud
+}
+
+fn at_wait_word() -> Cloud {
+    let cloud = at_wait_ticket();
+    cloud.go_to(Step::Look);
+    assert_eq!(cloud.continue_run(), State::Waiting);
+    assert_eq!(cloud.kept_operation().step, Step::WaitForWord);
+    cloud
+}
+
+fn at_wait_word_after_rehearsal() -> Cloud {
+    let cloud = at_wait_word();
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Rehearsed,
+        None,
+        true,
+    ));
+    cloud.go_to(Step::Rehearse);
+    assert_eq!(cloud.continue_run(), State::Waiting);
+    cloud
+}
+
+fn finish_moving_over(cloud: &Cloud) -> State {
+    *cloud.platform.move_standing.borrow_mut() = None;
+    cloud.platform.is_set_up.set(true);
+    *cloud.platform.moving.borrow_mut() = None;
+    cloud.go_to(Step::MoveOver);
+    cloud.continue_run()
+}
+
+#[test]
+fn a_move_in_waits_for_the_ticket_and_the_word_without_its_own_keys() {
+    let cloud = at_wait_ticket();
+    assert_eq!(cloud.platform.roots_given.get(), 0);
+    assert_eq!(cloud.platform.root_attempts.get(), 0);
+    let secrets = cloud.platform.secrets.borrow();
+    assert!(
+        !secrets
+            .get("studio-one")
+            .is_some_and(|map| map.contains_key("ROOT_SECRET"))
+    );
+    assert!(
+        !secrets
+            .get("studio-one")
+            .is_some_and(|map| map.contains_key("SETUP_CODE"))
+    );
+    drop(secrets);
+    let cloud = at_wait_word();
+    assert_eq!(cloud.instance().door, Door::Open);
+    assert_eq!(cloud.platform.roots_given.get(), 0);
+}
+
+#[test]
+fn a_rehearsal_that_found_everything_equal_returns_to_wait_for_the_word() {
+    let cloud = at_wait_word_after_rehearsal();
+    let operation = cloud.kept_operation();
+    assert_eq!(operation.step, Step::WaitForWord);
+    assert_eq!(operation.last_fault, None);
+}
+
+#[test]
+fn a_rehearsal_that_needs_a_newer_release_puts_it_then_asks_again() {
+    let cloud = at_wait_word();
+    *cloud.book.newer.borrow_mut() = Some(release("2.0.0"));
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Ready,
+        Some(MoveFault::NeedsNewerRelease),
+        false,
+    ));
+    cloud.go_to(Step::Rehearse);
+    assert_eq!(cloud.continue_run(), State::Waiting);
+    let operation = cloud.kept_operation();
+    assert_eq!(operation.step, Step::WaitForWord);
+    assert_eq!(operation.last_fault.as_deref(), Some("rehearse_again"));
+    assert_eq!(cloud.instance().release, Some(release("2.0.0")));
+    assert_eq!(cloud.runs(), Some(release("2.0.0")));
+}
+
+#[test]
+fn a_rehearsal_without_a_newer_release_waits_for_a_person() {
+    let cloud = at_wait_word();
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Ready,
+        Some(MoveFault::NeedsNewerRelease),
+        false,
+    ));
+    cloud.go_to(Step::Rehearse);
+    assert_eq!(cloud.continue_run(), State::NeedsPerson);
+    assert_eq!(
+        cloud.kept_operation().last_fault.as_deref(),
+        Some("needs_newer_release")
+    );
+}
+
+#[test]
+fn another_rehearsal_fault_returns_to_the_wait_with_its_word() {
+    let cloud = at_wait_word();
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Ready,
+        Some(MoveFault::TablesDiffer),
+        false,
+    ));
+    cloud.go_to(Step::Rehearse);
+    assert_eq!(cloud.continue_run(), State::Waiting);
+    assert_eq!(
+        cloud.kept_operation().last_fault.as_deref(),
+        Some("tables_differ")
+    );
+    assert_eq!(cloud.kept_operation().step, Step::WaitForWord);
+}
+
+#[test]
+fn a_rehearsal_without_a_move_needs_a_person() {
+    let cloud = at_wait_word();
+    *cloud.platform.move_standing.borrow_mut() = None;
+    cloud.go_to(Step::Rehearse);
+    assert_eq!(cloud.continue_run(), State::NeedsPerson);
+    assert_eq!(
+        cloud.kept_operation().last_fault.as_deref(),
+        Some("no_move")
+    );
+}
+
+#[test]
+fn a_rehearsal_that_never_finishes_looks_at_most_280_times() {
+    let cloud = at_wait_word();
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Rehearsing,
+        None,
+        false,
+    ));
+    cloud.go_to(Step::Rehearse);
+    assert_eq!(cloud.continue_run(), State::NeedsPerson);
+    assert_eq!(cloud.kept_operation().looks, 280);
+}
+
+#[test]
+fn moving_over_waits_for_the_arrival_and_ends_when_set_up_without_a_move() {
+    let cloud = at_wait_word_after_rehearsal();
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Going,
+        None,
+        false,
+    ));
+    cloud.go_to(Step::MoveOver);
+    cloud.step_once();
+    let operation = cloud.kept_operation();
+    assert_eq!(operation.state, State::Running);
+    assert_eq!(operation.looks, 1);
+    assert_eq!(finish_moving_over(&cloud), State::Done);
+}
+
+#[test]
+fn moving_over_that_is_ready_again_returns_to_the_wait_with_its_fault() {
+    let cloud = at_wait_word_after_rehearsal();
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Ready,
+        Some(MoveFault::StopEnded),
+        false,
+    ));
+    cloud.go_to(Step::MoveOver);
+    assert_eq!(cloud.continue_run(), State::Waiting);
+    let operation = cloud.kept_operation();
+    assert_eq!(operation.step, Step::WaitForWord);
+    assert_eq!(operation.last_fault.as_deref(), Some("stop_ended"));
+}
+
+#[test]
+fn moving_over_that_never_finishes_looks_at_most_360_times() {
+    let cloud = at_wait_word_after_rehearsal();
+    *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+        "https://old.example.com",
+        NewState::Copying,
+        None,
+        false,
+    ));
+    cloud.go_to(Step::MoveOver);
+    assert_eq!(cloud.continue_run(), State::NeedsPerson);
+    assert_eq!(cloud.kept_operation().looks, 360);
+}
+
+#[test]
+fn a_move_in_setup_survives_a_lost_save_or_answer_at_each_step() {
+    for at in 0..10_u32 {
+        for is_lost_save in [false, true] {
+            let cloud = Cloud::new();
+            cloud.start_move_in();
+            if is_lost_save {
+                cloud.book.loses.set(Some(at));
+            } else {
+                cloud
+                    .platform
+                    .fails_at
+                    .set(Some((at, false, HostFault::Later)));
+            }
+            assert_eq!(cloud.continue_run(), State::Waiting, "{at}");
+            assert_eq!(cloud.kept_operation().step, Step::WaitForTicket);
+            assert_eq!(cloud.platform.roots_given.get(), 0);
+            assert_eq!(cloud.platform.root_attempts.get(), 0);
+        }
+    }
+}
+
+#[test]
+fn a_rehearsal_survives_a_lost_save_or_answer_at_each_step() {
+    for at in 0..6_u32 {
+        for is_lost_save in [false, true] {
+            let cloud = at_wait_word();
+            *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+                "https://old.example.com",
+                NewState::Rehearsed,
+                None,
+                true,
+            ));
+            cloud.reset_counters();
+            if is_lost_save {
+                cloud.book.loses.set(Some(at));
+            } else {
+                cloud
+                    .platform
+                    .fails_at
+                    .set(Some((at, false, HostFault::Later)));
+            }
+            cloud.go_to(Step::Rehearse);
+            assert_eq!(cloud.continue_run(), State::Waiting, "{at}");
+            assert_eq!(cloud.kept_operation().step, Step::WaitForWord);
+        }
+    }
+}
+
+#[test]
+fn a_newer_release_survives_a_lost_save_or_answer_at_each_step() {
+    for at in 0..10_u32 {
+        for is_lost_save in [false, true] {
+            let cloud = at_wait_word();
+            *cloud.book.newer.borrow_mut() = Some(release("2.0.0"));
+            *cloud.platform.move_standing.borrow_mut() = Some(move_standing(
+                "https://old.example.com",
+                NewState::Ready,
+                Some(MoveFault::NeedsNewerRelease),
+                false,
+            ));
+            cloud.reset_counters();
+            if is_lost_save {
+                cloud.book.loses.set(Some(at));
+            } else {
+                cloud
+                    .platform
+                    .fails_at
+                    .set(Some((at, false, HostFault::Later)));
+            }
+            cloud.go_to(Step::Rehearse);
+            assert_eq!(cloud.continue_run(), State::Waiting, "{at}");
+            let operation = cloud.kept_operation();
+            assert_eq!(operation.step, Step::WaitForWord);
+            assert_eq!(operation.last_fault.as_deref(), Some("rehearse_again"));
+            assert_eq!(cloud.instance().release, Some(release("2.0.0")));
+        }
+    }
+}
+
+#[test]
+fn a_move_in_survives_a_lost_save_or_answer_at_each_step() {
+    for at in 0..16_u32 {
+        for is_lost_save in [false, true] {
+            let cloud = at_wait_ticket();
+            cloud.reset_counters();
+            if is_lost_save {
+                cloud.book.loses.set(Some(at));
+            } else {
+                cloud
+                    .platform
+                    .fails_at
+                    .set(Some((at, false, HostFault::Later)));
+            }
+            cloud.go_to(Step::Look);
+            assert_eq!(cloud.continue_run(), State::Waiting, "{at} {is_lost_save}");
+            cloud.book.loses.set(None);
+            cloud.platform.fails_at.set(None);
+            let cloud = at_wait_word_after_rehearsal();
+            cloud.reset_counters();
+            if is_lost_save {
+                cloud.book.loses.set(Some(at));
+            } else {
+                cloud
+                    .platform
+                    .fails_at
+                    .set(Some((at, false, HostFault::Later)));
+            }
+            assert_eq!(
+                finish_moving_over(&cloud),
+                State::Done,
+                "{at} {is_lost_save}"
+            );
+        }
+    }
+}
+
 #[test]
 fn two_keys_wait_for_the_newer_to_land() {
     let cloud = Cloud::new();
@@ -532,4 +920,31 @@ fn two_keys_wait_for_the_newer_to_land() {
     assert_eq!(root_of(&cloud.platform), root_text);
     assert!(cloud.book.seen_at.borrow().contains_key(&newer_name));
     cloud.assert_sealed_copy_opens_to_the_root_in_force();
+}
+
+#[test]
+fn a_new_side_needs_its_copy_until_it_may_be_deleted() {
+    let owing = Moving {
+        side: MovingSide::New,
+        state: "rehearsed".to_owned(),
+        to: Some("https://old.example.com".to_owned()),
+        may_be_deleted: false,
+    };
+    assert!(owing.is_needed());
+    assert!(owing.refuses_delete(MovingSureness::Normal));
+    assert!(owing.refuses_delete(MovingSureness::Sure));
+    let empty = Moving {
+        may_be_deleted: true,
+        ..owing
+    };
+    assert!(!empty.is_needed());
+    assert!(!empty.refuses_delete(MovingSureness::Normal));
+    let gone = Moving {
+        side: MovingSide::Old,
+        state: "moved".to_owned(),
+        to: Some("https://new.example.com".to_owned()),
+        may_be_deleted: false,
+    };
+    assert!(gone.refuses_delete(MovingSureness::Normal));
+    assert!(!gone.refuses_delete(MovingSureness::Sure));
 }

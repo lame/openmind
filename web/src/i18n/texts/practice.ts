@@ -49,6 +49,49 @@ export const practice = both(
     noteHint: 'Leave it empty to count it as open again.',
     save: 'Save the note',
     more: 'Older ones',
+    answers: {
+      title: 'What your website was told',
+      why: "The website's server can pass on what the old system answered, such as the places left in a class or a client's bookings. We compare it with what we would have said, and tell the website nothing.",
+      makeKey: 'Make a key',
+      address: 'Give it this address',
+      copyAddress: 'Copy the address',
+      copyKey: 'Copy the key',
+      keyOnce: 'Copy the key now. It is shown only this once.',
+      keyHow:
+        'It belongs among the secrets of the server, never in a page. The server sends it in Openmind-Answer-Key, to the address above.',
+      lastAnswer: (when: string) => `Last answer: ${when}`,
+      noAnswer: 'No answer came yet.',
+      noticesFirst:
+        'Set up the notices of the old system above first. Without them, a booking made since the last daily reading shows as a difference.',
+      classesCompared: (compared: number, differ: number) =>
+        `${compared} ${compared === 1 ? 'class' : 'classes'} compared, ${differ} ${
+          differ === 1 ? 'differs' : 'differ'
+        } now.`,
+      clientsCompared: (compared: number, differ: number) =>
+        `${compared} ${compared === 1 ? 'client' : 'clients'} compared, ${differ} ${
+          differ === 1 ? 'differs' : 'differ'
+        } now.`,
+      skipped: (count: number) =>
+        count === 1
+          ? 'One answer was not compared because something was still to be read.'
+          : `${count} answers were not compared because something was still to be read.`,
+      unknown: (count: number) =>
+        count === 1
+          ? 'One answer named a class or client that we do not know.'
+          : `${count} answers named a class or client that we do not know.`,
+      since: (when: string) => `since ${when}`,
+      placesLeft: (places: number) => (places === 1 ? '1 place left' : `${places} places left`),
+      classNumber: (id: string) => `Class ${id}`,
+      passLeft: (id: string, visits: number) =>
+        `Pass ${id}: ${visits} ${visits === 1 ? 'visit' : 'visits'} left`,
+      passWithoutLimit: (id: string) => `Pass ${id}: without a limit`,
+      nothing: 'nothing',
+      makeNew: 'Make a new key',
+      makeNewWhy: 'A new key replaces the old one. The old one stops at once.',
+      endKey: 'End the key',
+      endKeyWhy:
+        'The website may no longer pass on what the old system answered. Answers that came stay.',
+    },
   },
   {
     title: 'Práctica',
@@ -98,5 +141,48 @@ export const practice = both(
     noteHint: 'Déjalo vacío para que vuelva a contar como pendiente.',
     save: 'Guardar la nota',
     more: 'Más antiguas',
+    answers: {
+      title: 'Lo que se le dijo a tu sitio web',
+      why: 'El servidor de tu sitio web puede pasar lo que respondió el sistema anterior, como los lugares que quedan en una clase o las reservas de un cliente. Lo comparamos con lo que habríamos dicho nosotros, y al sitio web no le decimos nada.',
+      makeKey: 'Crear una clave',
+      address: 'Dale esta dirección',
+      copyAddress: 'Copiar la dirección',
+      copyKey: 'Copiar la clave',
+      keyOnce: 'Copia la clave ahora. Se muestra solo esta vez.',
+      keyHow:
+        'Va entre los secretos del servidor, nunca en una página. El servidor la envía en Openmind-Answer-Key, a la dirección de arriba.',
+      lastAnswer: (when: string) => `Última respuesta: ${when}`,
+      noAnswer: 'Todavía no llegó ninguna respuesta.',
+      noticesFirst:
+        'Configura antes los avisos del sistema anterior, más arriba. Sin ellos, una reserva hecha desde la última lectura diaria aparece como diferencia.',
+      classesCompared: (compared: number, differ: number) =>
+        `${compared} ${compared === 1 ? 'clase comparada' : 'clases comparadas'}, ${differ} ${
+          differ === 1 ? 'difiere ahora' : 'difieren ahora'
+        }.`,
+      clientsCompared: (compared: number, differ: number) =>
+        `${compared} ${compared === 1 ? 'cliente comparado' : 'clientes comparados'}, ${differ} ${
+          differ === 1 ? 'difiere ahora' : 'difieren ahora'
+        }.`,
+      skipped: (count: number) =>
+        count === 1
+          ? 'Una respuesta no se comparó porque todavía había algo por leer.'
+          : `${count} respuestas no se compararon porque todavía había algo por leer.`,
+      unknown: (count: number) =>
+        count === 1
+          ? 'Una respuesta nombró una clase o un cliente que no conocemos.'
+          : `${count} respuestas nombraron una clase o un cliente que no conocemos.`,
+      since: (when: string) => `desde ${when}`,
+      placesLeft: (places: number) => (places === 1 ? 'queda 1 lugar' : `quedan ${places} lugares`),
+      classNumber: (id: string) => `Clase ${id}`,
+      passLeft: (id: string, visits: number) =>
+        `Pase ${id}: ${visits === 1 ? 'queda 1 visita' : `quedan ${visits} visitas`}`,
+      passWithoutLimit: (id: string) => `Pase ${id}: sin límite`,
+      nothing: 'nada',
+      makeNew: 'Crear una clave nueva',
+      makeNewWhy: 'Una clave nueva reemplaza a la anterior. La anterior deja de servir al momento.',
+      endKey: 'Terminar la clave',
+      endKeyWhy:
+        'El sitio web ya no puede pasar lo que respondió el sistema anterior. Las respuestas que llegaron se quedan.',
+    },
   },
 );

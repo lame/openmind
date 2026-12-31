@@ -27,15 +27,16 @@ export function numberAt(answer: unknown, ...path: readonly (string | number)[])
   return value;
 }
 
-/** What an authenticator app shows now (RFC 6238). */
-export function codeNow(secret: string): string {
+/** What an authenticator app shows now, or this many codes later (RFC 6238). */
+export function codeNow(secret: string, later = 0): string {
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = Array.from(secret.replace(/\W/g, ''), (letter) =>
     letters.indexOf(letter).toString(2).padStart(5, '0'),
   );
   const bytes = bits.join('').match(/.{8}/g) ?? [];
   const step = Buffer.alloc(8);
-  step.writeBigUInt64BE(BigInt(Math.floor((performance.timeOrigin + performance.now()) / 30_000)));
+  const now = Math.floor((performance.timeOrigin + performance.now()) / 30_000);
+  step.writeBigUInt64BE(BigInt(now + later));
   const key = Buffer.from(bytes.map((byte) => Number.parseInt(byte, 2)));
   const mac = createHmac('sha1', key).update(step).digest();
   const number = mac.readUInt32BE((mac.at(-1) ?? 0) % 16) % 2 ** 31;
@@ -71,6 +72,8 @@ export interface Owner {
   readonly post: (path: string, input: object) => Promise<unknown>;
   readonly secret: string;
   readonly recovery_codes: readonly string[];
+  /** What the owner's authenticator app shows next. The one of now may be used up. */
+  readonly nextCode: () => string;
 }
 
 /** The texts of a list, and nothing where there is none. */
@@ -114,7 +117,8 @@ export async function openStudio(server: Reachable): Promise<Owner> {
     code: codeNow(secret),
   });
   const recovery_codes = texts(at(confirmed, ['codes']));
-  return { origin, cookie: () => cookie, get, post, secret, recovery_codes };
+  const nextCode = (): string => codeNow(secret, 1);
+  return { origin, cookie: () => cookie, get, post, nextCode, secret, recovery_codes };
 }
 
 /** The local runtime writes the text of each email, and what is attached, to files. All of them since `since`. */

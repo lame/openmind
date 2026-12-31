@@ -15,6 +15,7 @@ use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::pass::{PassSource, PassState, PassUse, UsesLeft, Window, first_days};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingRow;
@@ -22,7 +23,8 @@ use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::orders::{BookingPart, OrderLineRow, OrderRow, SoldThrough};
 use openmind_ports::repos::passes::NewPass;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::booking::Place;
 use crate::booking::desk::is_paid;
 use crate::books::{Happened, call_off, keeper, sums, write};
@@ -323,6 +325,8 @@ impl Command for LetBillGo {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -331,6 +335,10 @@ impl Command for LetBillGo {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::PassesAdjust)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

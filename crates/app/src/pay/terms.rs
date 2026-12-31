@@ -8,18 +8,19 @@ use openmind_contract::pay::{
     AgreePay, AgreedPay, EndPayTerms, ListPayTerms, PayAgreed, PersonPayTerms, StudioPayTerms,
 };
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Scope};
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::money::Cents;
 use openmind_core::pay::{Agreed, PayTerms, can_begin};
 use openmind_core::time_card::after;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::pay::{Done as DoneBy, Of};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::{LOOKS_BACK, name, sees_pay};
 use super::{check_is_paid_there, check_may_change, currency, decides_pay, is_near, may_change};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::board::zone;
 use crate::form::Form;
 
@@ -125,6 +126,8 @@ impl Command for AgreePay {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -139,6 +142,13 @@ impl Command for AgreePay {
 
     fn needs(&self) -> Need {
         decides_pay(&self.studio_id)
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About {
+            owner: Some(self.person_id.clone()),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PayAgreed, Stop> {
@@ -191,6 +201,8 @@ impl Command for EndPayTerms {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -201,6 +213,16 @@ impl Command for EndPayTerms {
 
     fn needs(&self) -> Need {
         decides_pay(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let mut all = repos.pay().agreed(&self.studio_id, None)?.into_iter();
+        let found = all.find(|one| one.what.id == self.agreement_id);
+        let person = found.map(|found| found.person);
+        Ok(About {
+            owner: person,
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

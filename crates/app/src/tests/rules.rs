@@ -2,9 +2,9 @@
 //! They must give the same answer, and the same reason for a no.
 //!
 //! Each action is asked with its example, also what takes in or gives out a file. What an action
-//! finds out only once it reads is not compared here, nor what is marked `later` in the list of
-//! groups: those ask for more for one input than for another. No need today asks a visitor or a job
-//! for a better sign-in to something public. There the two would give another reason.
+//! finds out only once it reads, or from what it is given, is compared in `about.rs`. No need today
+//! asks a visitor or a job for a better sign-in to something public. There the two would give
+//! another reason.
 
 use openmind_core::access::{Need, OwnWork};
 use openmind_core::role::Permission;
@@ -75,7 +75,7 @@ impl Visit for All {
     }
 }
 
-fn groups_of(action: &str) -> &'static str {
+pub fn groups_of(action: &str) -> &'static str {
     let mut lines = ACTIONS.lines().filter_map(|line| line.split_once(": "));
     lines.find(|(name, _)| *name == action).unwrap().1
 }
@@ -86,11 +86,9 @@ fn every_action() -> Vec<Known> {
     for (facts, need) in with_files() {
         all.add(facts, None, need);
     }
-    let is_later = |known: &Known| groups_of(known.facts.name) == "later";
-    let count = all.0.len();
-    all.0.retain(|known| !is_later(known));
-    // The list may only get shorter.
-    assert_eq!(count.saturating_sub(all.0.len()), 8);
+    // Those that say what they are about are compared as a whole, in `about`.
+    let by_need = |known: &Known| !groups_of(known.facts.name).contains("by.about");
+    all.0.retain(by_need);
     all.0
 }
 
@@ -188,7 +186,7 @@ fn all_agree(callers: &[Asking]) {
     assert!(allowed > 0 && allowed < asked, "{allowed} of {asked}");
 }
 
-fn places() -> [Scope; 3] {
+pub fn places() -> [Scope; 3] {
     [
         Scope::Company,
         Scope::Studio(id(HERE)),
@@ -196,7 +194,7 @@ fn places() -> [Scope; 3] {
     ]
 }
 
-fn named(role: Role, at: &Scope) -> RoleAt {
+pub fn named(role: Role, at: &Scope) -> RoleAt {
     RoleAt {
         role: HeldRole::Named(role),
         at: at.clone(),
@@ -204,7 +202,7 @@ fn named(role: Role, at: &Scope) -> RoleAt {
 }
 
 /// A role that the company put together. In here also with what it may never hold.
-fn custom(permissions: &[Permission], at: &Scope) -> RoleAt {
+pub fn custom(permissions: &[Permission], at: &Scope) -> RoleAt {
     RoleAt {
         role: HeldRole::Custom {
             id: id(1),
@@ -344,6 +342,19 @@ fn the_rules_agree_for_websites() {
     all_agree(&on_websites());
 }
 
+/// A rule for actions that all look at what they are about. `about` takes those away.
+pub fn asks_what_it_is_about(rule: &str) -> bool {
+    let Some((_, group)) = rule.split_once("action in Action::\"") else {
+        // It names its actions.
+        return rule.contains("@id(");
+    };
+    let group = group.split('"').next();
+    let lines = ACTIONS.lines().filter_map(|line| line.split_once(": "));
+    let mut lines = lines.map(|(_, groups)| groups.split(' ').collect::<Vec<_>>());
+    lines
+        .all(|groups| !groups.iter().any(|one| Some(*one) == group) || groups.contains(&"by.about"))
+}
+
 /// The actions of the group that a rule speaks of.
 fn in_group<'a>(rule: &str, actions: &'a [Known]) -> Vec<&'a Known> {
     let group = rule
@@ -370,7 +381,8 @@ fn each_rule_is_missed_when_it_is_taken_away() {
         .collect();
     let studio = Studio::set_up();
     assert_eq!(rules.len(), RULES.matches("@id(").count());
-    for rule in &rules {
+    // Those that ask what an action is about are taken away in `about`.
+    for rule in rules.iter().filter(|rule| !asks_what_it_is_about(rule)) {
         let others = rules.iter().filter(|other| *other != rule).copied();
         let others = others.collect::<Vec<_>>().join("\n\n");
         let others = Rules::from_text(&others).unwrap();

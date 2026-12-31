@@ -9,12 +9,13 @@ use openmind_contract::team::{
 use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::id::{CustomRole, Id, Studio};
 use openmind_core::role::{CannotGive, may_give};
+use openmind_ports::decide::About;
 use openmind_ports::repos::team::{CustomRoleRow, Grant, NewGrant};
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 
 fn sees() -> Need {
@@ -328,6 +329,8 @@ impl Command for GiveRole {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(1),
@@ -340,6 +343,22 @@ impl Command for GiveRole {
 
     fn needs(&self) -> Need {
         changes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        if !repos.people().is_active(&self.person_id)? {
+            return Ok(About::default());
+        }
+        let role = match chosen(self, repos) {
+            Ok(role) => role,
+            Err(Stop::Db(fault)) => return Err(fault.into()),
+            Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => return Ok(About::default()),
+        };
+        Ok(About {
+            places: vec![Scope::Company],
+            role: Some(role),
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RoleGiven, Stop> {
@@ -385,6 +404,8 @@ impl Command for TakeRole {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             role_grant_id: Id::example(1),
@@ -393,6 +414,19 @@ impl Command for TakeRole {
 
     fn needs(&self) -> Need {
         changes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let grants = repos.team().grants()?;
+        let found = grants.iter().find(|grant| grant.id == self.role_grant_id);
+        let Some(grant) = found else {
+            return Ok(About::default());
+        };
+        Ok(About {
+            places: vec![Scope::Company],
+            role: Some(grant.held.clone()),
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

@@ -16,6 +16,10 @@ use crate::names::Names;
 /// Every rule of this release.
 pub const RULES: &str = concat!(
     include_str!("../rules/base.cedar"),
+    include_str!("../rules/bookings.cedar"),
+    include_str!("../rules/clients.cedar"),
+    include_str!("../rules/people.cedar"),
+    include_str!("../rules/takes.cedar"),
     include_str!("../rules/generated/permissions.cedar")
 );
 pub const ACTIONS: &str = include_str!("../rules/generated/actions.txt");
@@ -33,6 +37,8 @@ pub struct Rules {
     answers: BTreeMap<String, String>,
     /// Each action, with the groups it is in.
     actions: BTreeMap<String, Entity>,
+    /// Those that hide what someone may not have.
+    hidden: BTreeSet<String>,
     names: Names,
     engine: Authorizer,
 }
@@ -62,6 +68,13 @@ fn read_actions(text: &str, names: &Names) -> Result<BTreeMap<String, Entity>, B
     Ok(actions)
 }
 
+/// The names of the actions in a group.
+fn in_group(group: &str) -> impl Iterator<Item = &'static str> {
+    let lines = ACTIONS.lines().filter_map(|line| line.split_once(": "));
+    let inside = lines.filter(move |(_, groups)| groups.split(' ').any(|one| one == group));
+    inside.map(|(name, _)| name)
+}
+
 impl Rules {
     /// The rules of this release.
     pub fn read() -> Result<Self, Broken> {
@@ -78,6 +91,7 @@ impl Rules {
         let names = Names::read()?;
         Ok(Self {
             answers: answers.collect(),
+            hidden: in_group("hidden").map(str::to_owned).collect(),
             actions: read_actions(ACTIONS, &names)?,
             policies,
             names,
@@ -123,7 +137,12 @@ impl Rules {
             Actor::Person { id, roles, .. } => Caller::person(id, roles, about, names),
             // A client there, whatever roles they have.
             Actor::OnSite { person, .. } => Caller::person(person, &[], about, names),
-            Actor::Agent { grant, scopes, .. } => Caller::agent(grant.as_str(), scopes, names),
+            Actor::Agent {
+                grant,
+                person,
+                scopes,
+                ..
+            } => Caller::agent(grant.as_str(), person, scopes, names),
         }
     }
 
@@ -155,10 +174,8 @@ impl Rules {
         if *it.actor == Actor::Visitor && !said.is_yes {
             return Ok(Verdict::SignIn);
         }
-        if !self.may_the_owner(it.actor, it)? {
-            return Ok(Verdict::NotAllowed);
-        }
-        if said.is_yes {
+        let may_the_owner = self.may_the_owner(it.actor, it)?;
+        if said.is_yes && may_the_owner {
             return Ok(Verdict::Yes);
         }
         let best = Now {
@@ -167,13 +184,47 @@ impl Rules {
             ..now
         };
         let best = self.ask(&caller, it, best)?;
-        Ok(if best.has("person_only") {
+        Ok(if may_the_owner {
+            self.missing(it, &said, &best)
+        } else {
+            self.refused(it, &best)
+        })
+    }
+
+    /// What the caller can do about it, by what the rules said now and at best.
+    fn missing(&self, it: &Question<'_>, now: &Said, best: &Said) -> Verdict {
+        if best.has("person_only") && !best.has("not_found") {
             Verdict::PersonOnly
         } else if best.is_yes {
-            missing(&said)
+            missing(now)
+        } else {
+            self.refused(it, best)
+        }
+    }
+
+    fn refused(&self, it: &Question<'_>, best: &Said) -> Verdict {
+        if best.has("not_found") {
+            Verdict::NotFound
+        } else if best.has("person_only") && self.hidden.contains(it.action) {
+            // An agent never does it, whatever is there.
+            Verdict::PersonOnly
+        } else if self.is_hidden_from(it, best.is_yes) {
+            Verdict::NotFound
         } else {
             Verdict::NotAllowed
-        })
+        }
+    }
+
+    /// Whoever has to do with it knows that it is there.
+    /// An agent hears first that it lacks a scope: that says nothing about what is there.
+    fn is_hidden_from(&self, it: &Question<'_>, may_the_agent: bool) -> bool {
+        let is_told = match it.actor {
+            Actor::Person { id, .. } => it.about.names(id),
+            Actor::OnSite { person, .. } => it.about.names(person),
+            Actor::Agent { person, .. } => !may_the_agent || it.about.names(person),
+            Actor::Visitor | Actor::Job(_) => true,
+        };
+        !is_told && self.hidden.contains(it.action)
     }
 }
 

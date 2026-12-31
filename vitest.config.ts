@@ -32,6 +32,8 @@ export default defineConfig({
           include: ['tests/worker/**/*.test.ts'],
           globalSetup: 'tests/worker/build.ts',
           testTimeout: 30_000,
+          // Each file starts a runtime of its own before its first test, and all start at once.
+          hookTimeout: 60_000,
         },
       },
       // Makes real commits in a copy of the repository, so it takes minutes. CI runs it, and some of

@@ -97,9 +97,22 @@ const applied: Partial<Import> = {
   ],
 };
 
+const answers: Schemas['SaidThere'] = {
+  address: 'https://studio.example/hooks/answers/imp_1',
+  has_key: false,
+  hears_notices: true,
+  last_at: null,
+  places: { compared: 0, differ: 0 },
+  clients: { compared: 0, differ: 0 },
+  skipped: 0,
+  unknown: 0,
+  differences: [],
+};
+
 const unpractised: Schemas['Practice'] = {
   lines: [],
   differences: [],
+  answers,
   next: null,
   time_zone: 'America/New_York',
   currency: 'USD',
@@ -130,6 +143,7 @@ const shows = (known: Partial<Import> | null, more = {}, platform = {}) =>
       '/api/v1/imports/run': {},
       '/api/v1/imports/connect': {},
       '/api/v1/imports/disconnect': {},
+      '/api/v1/imports/notices': {},
       '/api/v1/imports/names': {},
       '/api/v1/imports/practice': unpractised,
       '/api/v1/imports/practice/explain': {},
@@ -393,9 +407,21 @@ it('says what is missing before a card can be kept', async () => {
   expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
 });
 
+const notices = {
+  address: 'https://studio.example.com/hooks/old/con_1',
+  has_key: false,
+  last_at: null,
+  compared: 0,
+  differed: 0,
+  unheard: 0,
+  unread: 0,
+  unread_fields: [],
+  is_quiet: false,
+};
+
 const connected: Partial<Import> = {
   direct: 'open',
-  account: { site: '-99', needs_sign_in: false },
+  account: { site: '-99', needs_sign_in: false, notices },
 };
 
 it('connects the old system', async () => {
@@ -443,7 +469,7 @@ it('shows how far a reading is', async () => {
 });
 
 it('says what a person has to do before it goes on', async () => {
-  const account = { site: '-99', needs_sign_in: true };
+  const account = { site: '-99', needs_sign_in: true, notices };
   shows({ direct: 'open', account, fault: 'signed_out_there' });
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toMatch(/does not take our sign-in any more/);
@@ -454,6 +480,80 @@ it('says what a person has to do before it goes on', async () => {
   const enter = await screen.findByRole('link', { name: 'Enter the key' });
   expect(enter.getAttribute('href')).toBe('/settings/variables#MINDBODY_APP_KEY');
   expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+});
+
+const withNotices = (
+  more: Partial<Schemas['OldNotices']>,
+  needsSignIn = false,
+): Partial<Import> => ({
+  direct: 'open',
+  account: { site: '-99', needs_sign_in: needsSignIn, notices: { ...notices, ...more } },
+});
+
+it('shows where notices go, and takes the signature key', async () => {
+  const sent = shows(withNotices({}, true));
+  expect(await screen.findByRole('heading', { name: 'Bookings at once', level: 3 })).toBeTruthy();
+  expect(screen.getByText(notices.address)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy the address' })).toBeTruthy();
+  expect(screen.getByText(/classRosterBooking\.created/)).toBeTruthy();
+  expect(screen.getByText(/classRosterBooking\.cancelled/)).toBeTruthy();
+  expect(screen.getByText(/classRosterBookingStatus\.updated/)).toBeTruthy();
+  expect(screen.getByText(/shown there only once/)).toBeTruthy();
+  await press('Enter the signature key');
+  await type('Signature key', 'a-made-up-signing-key');
+  await pressLast('Enter the signature key');
+  await isSent(sent, 'notices', {
+    import_id: 'imp_1',
+    key: 'a-made-up-signing-key',
+  });
+});
+
+it('shows the last notice, and what was compared', async () => {
+  shows(withNotices({ has_key: true, last_at: '2027-01-05T15:00:00Z', compared: 3, differed: 1 }));
+  expect(await screen.findByText(/^Last notice: /)).toBeTruthy();
+  expect(
+    screen.getByText('3 bookings and cancels compared, one went differently here.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Enter the signature key' })).toBeNull();
+  cleanup();
+  shows(withNotices({ has_key: true, compared: 1 }));
+  expect(await screen.findByText('No notice came yet.')).toBeTruthy();
+  expect(screen.getByText('One booking or cancel compared, 0 went differently here.')).toBeTruthy();
+});
+
+it('changes the key', async () => {
+  const sent = shows(withNotices({ has_key: true }));
+  await press('Change the key');
+  await type('Signature key', 'another-signing-key');
+  await pressLast('Change the key');
+  await isSent(sent, 'notices', { import_id: 'imp_1', key: 'another-signing-key' });
+});
+
+it('says when notices are unheard, unread or quiet', async () => {
+  shows(
+    withNotices({
+      has_key: true,
+      unheard: 2,
+      unread: 1,
+      unread_fields: ['bookingId', 'classId'],
+      is_quiet: true,
+    }),
+  );
+  expect(
+    await screen.findByText('2 new bookings came without a notice, so they are not compared.'),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('One notice could not be read. Fields: bookingId, classId.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toMatch(/No notice came for two days/);
+});
+
+it('stops listening to notices', async () => {
+  const sent = shows(withNotices({ has_key: true }));
+  await press('Stop listening');
+  expect(await screen.findByText(/We forget the key and stop listening/)).toBeTruthy();
+  await pressLast('Stop listening');
+  await isSent(sent, 'notices', { import_id: 'imp_1', key: null });
 });
 
 it('changes over with one line of business, and goes on with the others', async () => {
@@ -539,4 +639,163 @@ it('shows what would have gone differently here, and keeps why that is fine', as
     outside_id: '4711',
     note: 'The front desk booked it',
   });
+});
+
+it('shows what the website was told, and makes a key for it', async () => {
+  const sent = shows(applied, {
+    '/api/v1/imports/answer-key': { key: 'oak.made', address: answers.address },
+  });
+  expect(
+    await screen.findByRole('heading', { name: 'What your website was told', level: 3 }),
+  ).toBeTruthy();
+  expect(screen.getByText(/places left in a class/)).toBeTruthy();
+  await press('Make a key');
+  expect(await screen.findByText('oak.made')).toBeTruthy();
+  expect(screen.getByText(answers.address)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy the address' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy the key' })).toBeTruthy();
+  expect(screen.getByText(/shown only this once/)).toBeTruthy();
+  expect(screen.getByText(/secrets of the server, never in a page/)).toBeTruthy();
+  expect(screen.getByText(/Openmind-Answer-Key/)).toBeTruthy();
+  await isSent(sent, 'answer-key', { import_id: 'imp_1' });
+});
+
+it('shows the last answer, what was compared and what still waits', async () => {
+  shows(applied, {
+    '/api/v1/imports/practice': {
+      ...unpractised,
+      answers: {
+        ...answers,
+        has_key: true,
+        last_at: '2027-01-05T14:30:00Z',
+        places: { compared: 3, differ: 2 },
+        clients: { compared: 1, differ: 1 },
+        skipped: 2,
+        unknown: 1,
+      },
+    },
+  });
+  expect(await screen.findByText(/^Last answer: /)).toBeTruthy();
+  expect(screen.getByText('3 classes compared, 2 differ now.')).toBeTruthy();
+  expect(screen.getByText('1 client compared, 1 differs now.')).toBeTruthy();
+  expect(
+    screen.getByText(/2 answers were not compared because something was still to be read/),
+  ).toBeTruthy();
+  expect(screen.getByText(/One answer named a class or client that we do not know/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Make a new key' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'End the key' })).toBeTruthy();
+  cleanup();
+  shows(applied, {
+    '/api/v1/imports/practice': {
+      ...unpractised,
+      answers: {
+        ...answers,
+        has_key: true,
+        places: { compared: 1, differ: 0 },
+        clients: { compared: 1, differ: 0 },
+      },
+    },
+  });
+  expect(await screen.findByText('No answer came yet.')).toBeTruthy();
+  expect(screen.getByText('1 class compared, 0 differ now.')).toBeTruthy();
+  expect(screen.getByText('1 client compared, 0 differ now.')).toBeTruthy();
+});
+
+it('asks to set up the old notices before trusting the answers', async () => {
+  shows(applied, {
+    '/api/v1/imports/practice': {
+      ...unpractised,
+      answers: {
+        ...answers,
+        has_key: true,
+        hears_notices: false,
+      },
+    },
+  });
+  expect(
+    await screen.findByText(
+      'Set up the notices of the old system above first. Without them, a booking made since the last daily reading shows as a difference.',
+    ),
+  ).toBeTruthy();
+});
+
+const answerDifference = (
+  about: Schemas['SaidAbout'],
+  theirs: Schemas['SaidSide'],
+  ours: Schemas['SaidSide'],
+): Schemas['SaidDifference'] => ({
+  about,
+  at: '2027-01-05T14:00:00Z',
+  since: '2027-01-05T13:15:00Z',
+  theirs,
+  ours,
+});
+
+it('shows differences of places and of clients, saying only what differs', async () => {
+  shows(applied, {
+    '/api/v1/imports/practice': {
+      ...unpractised,
+      answers: {
+        ...answers,
+        has_key: true,
+        differences: [
+          answerDifference(
+            { type: 'class', name: 'Flow', starts_at: '2027-01-06T23:00:00Z' },
+            { type: 'places', left: 5 },
+            { type: 'places', left: 12 },
+          ),
+          answerDifference(
+            { type: 'client', person_id: 'per_5', person_name: 'Eve Hill' },
+            {
+              type: 'client',
+              classes: ['7', '8'],
+              passes: [
+                { pass_id: '55', left: 6 },
+                { pass_id: '56', left: null },
+              ],
+            },
+            {
+              type: 'client',
+              classes: ['7', '9'],
+              passes: [
+                { pass_id: '55', left: 4 },
+                { pass_id: '57', left: null },
+              ],
+            },
+          ),
+        ],
+      },
+    },
+  });
+  expect(await screen.findByText(/Flow, Jan 6, 2027, 6:00.*since Jan 5, 2027, 8:15/)).toBeTruthy();
+  expect(screen.getByText('Old system: 5 places left')).toBeTruthy();
+  expect(screen.getByText('Here: 12 places left')).toBeTruthy();
+  expect(screen.getByText(/Eve Hill · since Jan 5, 2027, 8:15/)).toBeTruthy();
+  expect(
+    screen.getByText(/^Old system: Class 8, Pass 55: 6 visits left, Pass 56: without a limit$/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/^Here: Class 9, Pass 55: 4 visits left, Pass 57: without a limit$/),
+  ).toBeTruthy();
+});
+
+it('makes a new key and ends it, after saying what that does', async () => {
+  const sent = shows(applied, {
+    '/api/v1/imports/practice': {
+      ...unpractised,
+      answers: { ...answers, has_key: true },
+    },
+    '/api/v1/imports/answer-key': { key: 'oak.new', address: answers.address },
+    '/api/v1/imports/answer-key/end': {},
+  });
+  await press('Make a new key');
+  expect(await screen.findByText(/The old one stops at once/)).toBeTruthy();
+  await pressLast('Make a new key');
+  await isSent(sent, 'answer-key', { import_id: 'imp_1' });
+  expect(await screen.findByText('oak.new')).toBeTruthy();
+  await press('End the key');
+  expect(await screen.findByText(/may no longer pass on/)).toBeTruthy();
+  await pressLast('End the key');
+  await isSent(sent, 'answer-key/end', { import_id: 'imp_1' });
+  expect(await screen.findByRole('button', { name: 'Make a key' })).toBeTruthy();
 });

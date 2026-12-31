@@ -5,7 +5,7 @@ use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 
 use super::{Channel, InstanceState, OperationRow};
 use crate::operation::{Kind, Operation, Release, State, Step};
-use crate::run::Door;
+use crate::run::{Door, Moving, MovingSide};
 
 pub fn text(value: &str) -> SqlValue {
     SqlValue::Text(value.to_owned())
@@ -65,6 +65,32 @@ pub fn door(row: &dyn Row, column: &'static str) -> Result<Door, DbFault> {
 pub fn channel(row: &dyn Row, column: &'static str) -> Result<Channel, DbFault> {
     let word = row.text(column)?;
     Channel::read(&word).ok_or(DbFault::Corrupt { column })
+}
+
+pub fn moving(
+    row: &dyn Row,
+    side_column: &'static str,
+    state_column: &'static str,
+    to_column: &'static str,
+    may_column: &'static str,
+) -> Result<Option<Moving>, DbFault> {
+    let Some(side_word) = row.maybe_text(side_column)? else {
+        return Ok(None);
+    };
+    let Some(side) = MovingSide::read(&side_word) else {
+        return Ok(None);
+    };
+    let Some(state) = row.maybe_text(state_column)? else {
+        return Ok(None);
+    };
+    let to = row.maybe_text(to_column)?;
+    let may_be_deleted = row.maybe_int(may_column)?.unwrap_or(0) != 0;
+    Ok(Some(Moving {
+        side,
+        state,
+        to,
+        may_be_deleted,
+    }))
 }
 
 pub fn instance_state(row: &dyn Row, column: &'static str) -> Result<InstanceState, DbFault> {

@@ -44,7 +44,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_card_readers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `place_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `remove_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
-| `start_connection` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `start_connection` | Access | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
 | `finish_connection` | Access | `AnyOf([Can(ConnectionsEdit, Company), CanSomewhere(TasksEdit)])` | only a person | OwnPages |
 | `connect_with_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `get_my_calendar` | Reads | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
@@ -246,8 +246,10 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `change_campaign` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `schedule_campaign` | ReachesPeople | `CanSomewhere(MarketingApprove)` | SendMessages | OwnPages |
 | `cancel_campaign` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
+| `test_campaign` | Change | `CanSomewhere(MarketingEdit)` | only a person | OwnPages |
 | `change_auto_email` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `turn_auto_email` | ReachesPeople | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
+| `test_auto_email` | Change | `CanSomewhere(MarketingEdit)` | only a person | OwnPages |
 | `list_media` | Reads | `CanSomewhere(MarketingEdit)` | ReadStudio | OwnPages |
 | `change_media` | Draft | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
 | `remove_media` | Change | `CanSomewhere(MarketingEdit)` | Draft | OwnPages |
@@ -543,8 +545,14 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `start_import` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `connect_old_system` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `disconnect_old_system` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `hear_old_system` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `make_answer_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `end_answer_key` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `start_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `set_import_file` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `decide_import_names` | Change | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `run_import` | Money | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `cut_over` | Money | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `make_move_ticket` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `get_move` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `end_move` | Access | `Can(CompanyEdit, Company)` | only a person | OwnPages |

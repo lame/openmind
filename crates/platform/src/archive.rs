@@ -1,8 +1,10 @@
 //! [`Archive`] in an R2 bucket.
 
 use async_trait::async_trait;
-use openmind_ports::backups::Archive;
+use futures_util::StreamExt;
+use openmind_ports::backups::{Archive, BucketEntry, BucketObject, BucketObjects, BucketPage};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
+use std::pin::Pin;
 use worker::{Bucket, Error};
 
 /// `None`: the instance has no bucket, so it makes no backups.
@@ -43,6 +45,9 @@ const PUT: Step = Step("archive.put");
 const GET: Step = Step("archive.get");
 const LIST: Step = Step("archive.list");
 const REMOVE: Step = Step("archive.remove");
+const DELETE: Step = Step("archive.delete");
+const PAGE: Step = Step("archive.page");
+const OBJECT: Step = Step("archive.object");
 
 #[async_trait(?Send)]
 impl Archive for BucketArchive {
@@ -79,6 +84,12 @@ impl Archive for BucketArchive {
         }
     }
 
+    async fn remove(&self, name: &str) -> Result<(), ServiceFault> {
+        let bucket = self.bucket(DELETE)?;
+        let deleted = bucket.delete(name).await;
+        deleted.map_err(down(DELETE))
+    }
+
     async fn remove_all(&self, start: &str) -> Result<(), ServiceFault> {
         let bucket = self.bucket(REMOVE)?;
         loop {
@@ -91,5 +102,47 @@ impl Archive for BucketArchive {
             let removed = bucket.delete_multiple(names).await;
             removed.map_err(down(REMOVE))?;
         }
+    }
+}
+
+#[async_trait(?Send)]
+impl BucketObjects for BucketArchive {
+    async fn page(&self, cursor: Option<&str>, at_most: u32) -> Result<BucketPage, ServiceFault> {
+        let bucket = self.bucket(PAGE)?;
+        let mut list = bucket.list().limit(at_most);
+        if let Some(cursor) = cursor {
+            list = list.cursor(cursor);
+        }
+        let found = list.execute().await.map_err(down(PAGE))?;
+        let items = found
+            .objects()
+            .into_iter()
+            .map(|object| BucketEntry {
+                etag: object.etag(),
+                size_bytes: object.size(),
+                name: object.key(),
+            })
+            .collect();
+        let cursor = found.cursor().filter(|_| found.truncated());
+        Ok(BucketPage { items, cursor })
+    }
+
+    async fn object(&self, name: &str) -> Result<Option<BucketObject>, ServiceFault> {
+        let bucket = self.bucket(OBJECT)?;
+        let found = bucket.get(name).execute().await.map_err(down(OBJECT))?;
+        let Some(object) = found else {
+            return Ok(None);
+        };
+        let (etag, size_bytes) = (object.etag(), object.size());
+        let body = object
+            .body()
+            .ok_or_else(|| fault(OBJECT, FaultKind::ChangedFormat))?;
+        let stream = body.stream().map_err(down(OBJECT))?;
+        let bytes = stream.map(|chunk| chunk.map_err(down(OBJECT)));
+        Ok(Some(BucketObject {
+            etag,
+            size_bytes,
+            bytes: Pin::from(Box::new(bytes)),
+        }))
     }
 }

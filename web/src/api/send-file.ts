@@ -1,4 +1,4 @@
-import { type Api, isPassing, type Outcome, type Schemas } from './client.ts';
+import { type Api, isMoving, isPassing, type Outcome, type Schemas } from './client.ts';
 
 type Media = Schemas['MediaInfo'];
 type Started = Schemas['ClipStarted'];
@@ -106,4 +106,5 @@ export async function often<T>(
 
 /** `wrong_moment`: the server still works on the try whose answer was lost. */
 const isWorthAnotherTry = (outcome: Outcome<unknown>): boolean =>
-  isPassing(outcome) || (outcome.type === 'problem' && outcome.problem.code === 'wrong_moment');
+  (isPassing(outcome) && !isMoving(outcome)) ||
+  (outcome.type === 'problem' && outcome.problem.code === 'wrong_moment');

@@ -1,0 +1,167 @@
+import { type WorkerNow, type WorkerRef } from '../cloudflare.ts';
+import type { Door, InstanceState } from '../door.ts';
+import { loadRelease, loadVersion } from '../release-source.ts';
+import type { Release } from '../release.ts';
+import { httpBase, type Hosted } from '../settings.ts';
+import { Stopped } from '../stopped.ts';
+import type { World } from '../world.ts';
+import { notOpenmind, stateNow, type OpenmindNow } from './common.ts';
+import { deployRelease } from './deploy-release.ts';
+
+/** A new address needs a certificate before it answers. */
+export const FIRST_ANSWER_MS = 300_000;
+
+/** Options that install a release. */
+export interface InstallOptions {
+  readonly name: string;
+  readonly account: string | undefined;
+  readonly domain: string | undefined;
+  readonly release: string | undefined;
+  readonly trust: readonly string[];
+}
+
+export interface InstallContext {
+  readonly world: World;
+  readonly ref: WorkerRef;
+  readonly options: InstallOptions;
+  /** The file of --release, already checked. */
+  readonly given: Release | null;
+  /** The root secret of --root-secret, already checked. */
+  readonly root: string | null;
+}
+
+export interface Installed {
+  readonly hosted: Hosted;
+  readonly release: string;
+  readonly was_deployed: boolean;
+}
+
+export function dayOf(world: World): string {
+  return new Date(world.now()).toISOString().slice(0, 10);
+}
+
+export function printRecoverySheet(
+  world: World,
+  address: string,
+  rootSecret: string,
+  extra: readonly string[] = [],
+): void {
+  world.say('--- Recovery sheet: keep this somewhere safe ---');
+  world.say(`Address: ${httpBase(address)}`);
+  world.say(`Root secret: ${rootSecret}`);
+  world.say(`Day: ${dayOf(world)}`);
+  for (const line of extra) {
+    world.say(line);
+  }
+  world.say('Without this root secret, no backup opens. Keep it somewhere safe.');
+  world.say('--- End of recovery sheet ---');
+}
+
+/** Deploys once more when only the first deploy tells the address. */
+export async function deployKnowingAddress(
+  ctx: InstallContext,
+  release: Release,
+  hosted: Hosted,
+): Promise<Installed> {
+  const { world, ref } = ctx;
+  const { version } = release.manifest;
+  const ran = await deployRelease(world, ref, release, hosted);
+  if (hosted.address !== '') {
+    return { hosted, release: version, was_deployed: true };
+  }
+  const address = ran.deployed_to[0] ?? '';
+  if (address === '') {
+    throw new Stopped(
+      'Cloudflare did not say the address of the new Worker. Run npx openmind-host create again to finish it.',
+    );
+  }
+  const known = { ...hosted, address };
+  await deployRelease(world, ref, release, known);
+  return { hosted: known, release: version, was_deployed: true };
+}
+
+/** The release that runs, to install it once more. A newer one needs a backup first: upgrade. */
+export async function sameRelease(ctx: InstallContext, version: string | null): Promise<Release> {
+  if (version === null) {
+    throw new Stopped(
+      'The running release did not say its version, so it cannot be installed again. Run npx openmind-host doctor.',
+    );
+  }
+  if (ctx.given === null) {
+    return await loadVersion(ctx.world, version, ctx.options.trust);
+  }
+  const given = ctx.given.manifest.version;
+  if (given !== version) {
+    throw new Stopped(
+      `Release ${version} runs here and has to be installed again, but the file holds release ${given}. Give the file of release ${version}, or leave --release away.`,
+    );
+  }
+  return ctx.given;
+}
+
+export function withDomain(world: World, hosted: Hosted, domain: string | undefined): Hosted {
+  if (domain === undefined || domain === hosted.domain) {
+    return hosted.domain === null ? hosted : { ...hosted, address: hosted.domain };
+  }
+  if (hosted.previous !== null) {
+    world.say(
+      `The address becomes ${domain}. Release ${hosted.previous.release} only knows the old address, so you cannot go back to it any more.`,
+    );
+  }
+  return { ...hosted, address: domain, domain, previous: null };
+}
+
+export async function installed(ctx: InstallContext, now: WorkerNow): Promise<Installed> {
+  if (now.kind === 'none') {
+    const release = ctx.given ?? (await loadRelease(ctx.world, ctx.options));
+    const domain = ctx.options.domain ?? null;
+    const bucket = bucketOf(ctx, now);
+    return await deployKnowingAddress(ctx, release, {
+      address: domain ?? '',
+      domain,
+      bucket,
+      previous: null,
+    });
+  }
+  if (now.kind === 'foreign') {
+    throw notOpenmind(ctx.ref.name);
+  }
+  const hosted = withDomain(ctx.world, now.hosted, ctx.options.domain);
+  if (hosted.address === '' || hosted.domain !== now.hosted.domain) {
+    return await deployKnowingAddress(ctx, await sameRelease(ctx, now.release), hosted);
+  }
+  return { hosted, release: now.release ?? 'an unknown release', was_deployed: false };
+}
+
+export function bucketOf(ctx: InstallContext, now: WorkerNow): string {
+  return now.kind === 'openmind' ? now.hosted.bucket : `${ctx.options.name}-files`;
+}
+
+export function checkState(state: InstanceState): void {
+  if (state.database !== 'ready') {
+    throw new Stopped(
+      `The database did not open: ${state.fault ?? 'it gave no reason.'} Nothing was changed. Run npx openmind-host go-back to return to the release before, or upgrade to install a newer one.`,
+    );
+  }
+  if (state.is_set_up !== false && !state.has_root_key) {
+    throw new Stopped(
+      'This instance already has data, and only its old root secret opens that data. Put ROOT_SECRET back from your recovery sheet in the Cloudflare dashboard under the Worker settings, then run the command again. Never make a new root secret for an instance with data.',
+    );
+  }
+}
+
+/** Installs what runs once more, if it does not answer. That repairs a lost address or bucket. */
+export async function repaired(
+  ctx: InstallContext,
+  door: Door,
+  now: WorkerNow,
+  done: Installed,
+): Promise<Installed> {
+  if (done.was_deployed || (await stateNow(door)) !== null) {
+    return done;
+  }
+  const running: OpenmindNow | null = now.kind === 'openmind' ? now : null;
+  const release = await sameRelease(ctx, running?.release ?? null);
+  ctx.world.say(`The instance does not answer, so release ${done.release} is installed again.`);
+  return await deployKnowingAddress(ctx, release, done.hosted);
+}

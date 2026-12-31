@@ -114,6 +114,7 @@ impl Office {
             number: now.number,
             link: link.map(str::to_owned),
             letters: now.letters,
+            pictures: now.pictures,
             offer: now.offer,
             version: now.version,
         };
@@ -128,6 +129,7 @@ impl Office {
             number: now.number,
             link: None,
             letters: now.letters,
+            pictures: now.pictures,
             offer,
             version: now.version,
         };
@@ -623,6 +625,7 @@ fn an_email_promises_only_what_is_known() {
         number,
         link: None,
         letters: BTreeMap::from([("en".to_owned(), letter.clone())]),
+        pictures: Vec::new(),
         offer: None,
         version: 0,
     };

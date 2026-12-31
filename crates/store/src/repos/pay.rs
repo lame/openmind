@@ -79,7 +79,11 @@ const TAUGHT: &str = "
          AND (SELECT sum(u.uses) FROM entitlement_uses AS u JOIN entitlements AS e
                 USING (entitlement_id)
               WHERE u.booking_id = b.booking_id
-                AND (e.source = 'membership' OR e.uses_granted IS NULL)) > 0) AS member_visits
+                AND (e.source = 'membership' OR e.uses_granted IS NULL
+                  OR (e.source = 'import' AND e.source_id LIKE 'split/%'
+                    AND (e.source_id LIKE 'split/unlimited/%'
+                      OR EXISTS (SELECT 1 FROM products AS p WHERE p.product_id = e.product_id
+                        AND p.kind = 'membership'))))) > 0) AS member_visits
     FROM sessions AS s JOIN session_staff AS t ON t.session_id = s.session_id AND t.duty = 'lead'
     WHERE s.studio_id = ?1 AND (?2 IS NULL OR t.person_id = ?2) AND s.local_on BETWEEN ?3 AND ?4
       AND (s.state IN ('open', 'finished')
@@ -300,18 +304,23 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn remove_extra(
-        &self,
-        studio: &Id<Studio>,
-        id: &Id<PayExtra>,
-        done: Done<'_>,
-    ) -> Result<Option<Of<Extra>>, DbFault> {
+    fn extra(&self, studio: &Id<Studio>, id: &Id<PayExtra>) -> Result<Option<Of<Extra>>, DbFault> {
         let found = self.0.rows(
             "SELECT * FROM pay_extras
              WHERE pay_extra_id = ? AND studio_id = ? AND removed_at IS NULL",
             &[id.as_str().into(), studio.as_str().into()],
             of(extra),
         )?;
+        Ok(first(found))
+    }
+
+    fn remove_extra(
+        &self,
+        studio: &Id<Studio>,
+        id: &Id<PayExtra>,
+        done: Done<'_>,
+    ) -> Result<Option<Of<Extra>>, DbFault> {
+        let found = self.extra(studio, id)?;
         self.0.run(
             "UPDATE pay_extras SET removed_by = ?, removed_at = ?
              WHERE pay_extra_id = ? AND studio_id = ? AND removed_at IS NULL",
@@ -322,7 +331,7 @@ impl<S: Sql> PayRepo for SqlRepos<'_, S> {
                 studio.as_str().into(),
             ],
         )?;
-        Ok(first(found))
+        Ok(found)
     }
 
     fn holds(&self, studio: &Id<Studio>, from: Date) -> Result<Vec<Of<String>>, DbFault> {

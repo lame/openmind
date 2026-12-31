@@ -3820,6 +3820,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/imports/answer-key": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a key for the website's answers
+         * @description Makes the key with which the studio's website passes on what the old system answered about places and clients. The website sends it in `Openmind-Answer-Key` to the address, and only that. It is shown once, and a new one replaces it at once.
+         */
+        readonly post: operations["make_answer_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/answer-key/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End the website's answer key
+         * @description The website's server may no longer pass on what the old system answered.
+         */
+        readonly post: operations["end_answer_key"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/imports/connect": {
         readonly parameters: {
             readonly query?: never;
@@ -3934,6 +3974,26 @@ export interface paths {
          * @description Says which service, person, room, pass or membership of yours each name of the old system means, whether to make a new one, or to leave its rows out. Then the rows are looked at again.
          */
         readonly post: operations["decide_import_names"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/imports/notices": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Hear of bookings at once
+         * @description Keeps the key that the old system signs its notices of bookings and cancels with, so that we hear of them at once. We only listen, and never write there. It is sealed and never shown again.
+         */
+        readonly post: operations["hear_old_system"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4580,6 +4640,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/marketing/auto-emails/test": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send yourself a test of an email that sends itself
+         * @description Sends a copy of an email that sends itself, as it is now, to the address of the person who asks, and to nobody else.
+         */
+        readonly post: operations["test_auto_email"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/marketing/auto-emails/turn": {
         readonly parameters: {
             readonly query?: never;
@@ -4734,6 +4814,26 @@ export interface paths {
          * @description Approves an email as it is, to go out at once or at a time. It goes to everyone who fits its group then and agreed to marketing email.
          */
         readonly post: operations["schedule_campaign"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/marketing/campaigns/test": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send yourself a test of an email to clients
+         * @description Sends a copy of an email to clients, as it was saved, to the address of the person who asks, and to nobody else.
+         */
+        readonly post: operations["test_campaign"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5351,7 +5451,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Describe a picture or clip
-         * @description Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.
+         * @description Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, that nobody is shown, or change the description of a picture in an email that is approved, where it cannot be emptied.
          */
         readonly post: operations["change_media"];
         readonly delete?: never;
@@ -5391,7 +5491,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove a picture or clip
-         * @description Deletes a picture or clip for good. Not one that a post still needs.
+         * @description Deletes a picture or clip for good. Not one that a post or an email still needs. Emails that went out no longer show it.
          */
         readonly post: operations["remove_media"];
         readonly delete?: never;
@@ -6914,6 +7014,66 @@ export interface paths {
          * @description Says that a payment which came too late went back in another way, at Stripe itself or by hand. It is not sent back again. It does not move any money.
          */
         readonly post: operations["note_money_returned"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/moves": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Where the move stands
+         * @description The ticket, who made it and when, who took it and when, when it ends, and the people who can sign in only with a passkey.
+         */
+        readonly get: operations["get_move"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/moves/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * End the ticket to move the studio
+         * @description Takes back the ticket of a move, until the old instance stops. The claim that was taken with it stops working too.
+         */
+        readonly post: operations["end_move"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/moves/ticket": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a ticket to move the studio
+         * @description Makes the ticket that another instance uses to take this company's root key and data. Shown once. Only an owner with a second factor can make it, and a new ticket ends the one before.
+         */
+        readonly post: operations["make_move_ticket"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -11172,6 +11332,11 @@ export interface components {
             readonly note?: string | null;
             readonly occasion: components["schemas"]["Occasion"];
         };
+        /** @description The key of that server, shown once, and where it sends the answers. */
+        readonly AnswerKeyMade: {
+            readonly address: string;
+            readonly key: string;
+        };
         readonly AnswerLetter: {
             /** @description One of those the page shows, word for word. */
             readonly answer: string;
@@ -11661,6 +11826,8 @@ export interface components {
             readonly occasion: components["schemas"]["Occasion"];
             /** @description What its reader can take on the page behind it. */
             readonly offer?: components["schemas"]["AutoOffer"] | null;
+            /** @description The first stands above the words, the others below, in every language. */
+            readonly pictures: readonly string[];
             /**
              * Format: uint32
              * @description In the last 30 days.
@@ -12182,6 +12349,8 @@ export interface components {
             };
             readonly name: string;
             readonly people: components["schemas"]["CampaignCounts"];
+            /** @description The first stands above the words, the others below, in every language. */
+            readonly pictures: readonly string[];
             readonly plan_id?: string | null;
             readonly send_at?: string | null;
             readonly state: components["schemas"]["CampaignState"];
@@ -12388,6 +12557,12 @@ export interface components {
              * @default null
              */
             readonly offer: components["schemas"]["AutoOffer"] | null;
+            /**
+             * @description The first stands above the words, the others below, in every language. Send those it has as
+             *     well: leaving them out takes them away.
+             * @default []
+             */
+            readonly pictures: readonly string[];
             readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
@@ -12416,6 +12591,12 @@ export interface components {
                 readonly [key: string]: components["schemas"]["CampaignLetter"];
             };
             readonly name: string;
+            /**
+             * @description The first stands above the words, the others below, in every language. Send those it has as
+             *     well: leaving them out takes them away.
+             * @default []
+             */
+            readonly pictures: readonly string[];
             /** @default null */
             readonly plan_id: string | null;
             /** Format: uint32 */
@@ -13417,6 +13598,11 @@ export interface components {
             };
             /** @description Only staff see it. */
             readonly name: string;
+            /**
+             * @description The first stands above the words, the others below, in every language.
+             * @default []
+             */
+            readonly pictures: readonly string[];
             /** @default null */
             readonly plan_id: string | null;
             /** @description The studio it speaks for. */
@@ -14015,6 +14201,10 @@ export interface components {
             readonly monday: string;
             readonly state: components["schemas"]["WeekState"];
         };
+        /** @description Ends the key, so that the server may no longer send answers. */
+        readonly EndAnswerKey: {
+            readonly import_id: string;
+        };
         readonly EndClientLevel: {
             readonly person_level_id: string;
         };
@@ -14026,6 +14216,8 @@ export interface components {
             readonly membership_id: string;
             readonly when: components["schemas"]["LeaveWhen"];
         };
+        /** @description Ends the ticket until the old instance stops. */
+        readonly EndMove: Record<string, never>;
         /** @description Leaves, as agreed: after what is paid for and after the months the member agreed to stay. */
         readonly EndMyMembership: {
             readonly membership_id: string;
@@ -15127,6 +15319,12 @@ export interface components {
             /** @description The other of the two. */
             readonly person_id: string;
         };
+        /** @description Keeps the key that the old system signs its notices with. Without one it is forgotten. */
+        readonly HearOldSystem: {
+            readonly import_id: string;
+            /** @default null */
+            readonly key: string | null;
+        };
         /** @description Where it is held. */
         readonly HeldAt: ("studio" | "online") | "client";
         /** @description A level that staff gave by hand. */
@@ -15844,6 +16042,10 @@ export interface components {
              */
             readonly letters_shown?: number | null;
         };
+        /** @description Makes the key with which the website's server sends what the old system answered. */
+        readonly MakeAnswerKey: {
+            readonly import_id: string;
+        };
         /** @description Makes a backup now, and not only tonight. */
         readonly MakeBackup: Record<string, never>;
         /** @description Messages go to it from now on. */
@@ -15851,6 +16053,8 @@ export interface components {
             readonly contact_point_id: string;
             readonly person_id: string;
         };
+        /** @description Makes a ticket for whoever sets up the new instance. Shown once. */
+        readonly MakeMoveTicket: Record<string, never>;
         /** @description What the studio sends goes there from now on. */
         readonly MakeMyMainEmail: {
             readonly contact_point_id: string;
@@ -15951,6 +16155,8 @@ export interface components {
             readonly alt_text: string;
             /** @description Who took it. May be empty. */
             readonly credit: string;
+            /** @description Whether an email can show it: a picture that is not too large, or has a small copy. */
+            readonly fits_email: boolean;
             /** Format: uint32 */
             readonly height: number;
             readonly media_id: string;
@@ -16203,12 +16409,54 @@ export interface components {
             readonly starts_at: string;
             readonly studio_id: string;
         };
+        readonly MoveBackedUp: {
+            readonly began_at: string;
+            readonly id: string;
+        };
         /** @description Another time for a post that waits for approval or for its time. The approval stays. */
         readonly MovePost: {
             readonly post_id: string;
             /** Format: uint32 */
             readonly version: number;
             readonly when: components["schemas"]["PostWhen"];
+        };
+        readonly MoveState: {
+            /** @description Where emails go from. */
+            readonly email_from?: string | null;
+            /** @description The address of the owner who made the ticket, where emails go to them. */
+            readonly email_to?: string | null;
+            /** @description When the ticket or the claim ends. */
+            readonly ends_at?: string | null;
+            readonly heard_live: boolean;
+            readonly is_backing_up: boolean;
+            /** @description The studio's language, for the test email of a move. */
+            readonly locale?: string | null;
+            readonly made_at?: string | null;
+            /** @description The owner who made the ticket. */
+            readonly made_by?: string | null;
+            /**
+             * Format: uint32
+             * @description The number of migrations the database has seen.
+             */
+            readonly migrations: number;
+            /** @description Only a backup that was checked. */
+            readonly newest_backup?: components["schemas"]["MoveBackedUp"] | null;
+            /** @description Staff who may work here and can sign in only with a passkey. */
+            readonly passkey_only_people: readonly string[];
+            readonly release?: string | null;
+            readonly root_key_name?: string | null;
+            /** @description Names of variables that are set at Cloudflare and not in the app, so they do not travel. */
+            readonly settings_at_cloudflare: readonly string[];
+            readonly state: components["schemas"]["OldState"];
+            readonly stop?: components["schemas"]["MoveStopped"] | null;
+            readonly taken_at?: string | null;
+            /** @description The address that took the ticket. */
+            readonly taken_by?: string | null;
+        };
+        readonly MoveStopped: {
+            readonly number: string;
+            readonly stopped_at?: string | null;
+            readonly until: string;
         };
         /** @description Brings a task to a column, a row and a place there. */
         readonly MoveTask: {
@@ -16241,6 +16489,11 @@ export interface components {
             readonly task_lane_id: string | null;
             /** Format: uint32 */
             readonly version: number;
+        };
+        readonly MoveTicketMade: {
+            readonly ends_at: string;
+            /** @description The text to copy to the new instance. */
+            readonly ticket: string;
         };
         readonly MyCalendar: {
             /** @description Missing if it is not connected. */
@@ -16611,8 +16864,40 @@ export interface components {
         readonly OldAccount: {
             /** @description It refused our sign-in, so a person has to connect it again. */
             readonly needs_sign_in: boolean;
+            readonly notices: components["schemas"]["OldNotices"];
             readonly site: string;
         };
+        /** @description What the old system tells by itself about bookings and cancels. */
+        readonly OldNotices: {
+            /** @description Where it sends them. */
+            readonly address: string;
+            /**
+             * Format: uint32
+             * @description Bookings and cancels that were compared, and how many of them went differently here.
+             */
+            readonly compared: number;
+            /** Format: uint32 */
+            readonly differed: number;
+            /** @description Whether we have the key that it signs with. */
+            readonly has_key: boolean;
+            /** @description None came for two days, and a reading found new bookings meanwhile. */
+            readonly is_quiet: boolean;
+            /** @description When the last one came. */
+            readonly last_at?: string | null;
+            /**
+             * Format: uint32
+             * @description New bookings of which no notice came. They are not compared.
+             */
+            readonly unheard: number;
+            /**
+             * Format: uint32
+             * @description Notices that we could not read, and the names of the fields of the last one.
+             */
+            readonly unread: number;
+            readonly unread_fields: readonly string[];
+        };
+        /** @enum {string} */
+        readonly OldState: "open" | "taken" | "stopping" | "stopped" | "moved";
         /** @description When hours count. */
         readonly OnDays: {
             /** @constant */
@@ -17754,6 +18039,8 @@ export interface components {
             readonly type: "at";
         };
         readonly Practice: {
+            /** @description What the website's server sends of what another system answered. */
+            readonly answers: components["schemas"]["SaidThere"];
             readonly currency: string;
             /** @description The differences, the newest first. */
             readonly differences: readonly components["schemas"]["PracticeDifference"][];
@@ -17865,7 +18152,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -18868,6 +19155,73 @@ export interface components {
             readonly work: components["schemas"]["ImportWork"];
         };
         readonly RunState: ("open" | "cancelled" | "finished") | "draft";
+        /** @description Which class, or which client, a difference is about. */
+        readonly SaidAbout: {
+            readonly name: string;
+            readonly starts_at: string;
+            /** @constant */
+            readonly type: "class";
+        } | {
+            readonly person_id: string;
+            readonly person_name: string;
+            /** @constant */
+            readonly type: "client";
+        };
+        /** @description Something that the old system answered differently from what we say now. */
+        readonly SaidDifference: {
+            /** @description The class with its name and start, or the client as the other differences show them. */
+            readonly about: components["schemas"]["SaidAbout"];
+            /** @description When the old system answered. */
+            readonly at: string;
+            readonly ours: components["schemas"]["SaidSide"];
+            /** @description Since when it differs without a break. */
+            readonly since: string;
+            readonly theirs: components["schemas"]["SaidSide"];
+        };
+        /** @description One pass in a side of a comparison. `None`: without a limit. */
+        readonly SaidPass: {
+            /** Format: uint32 */
+            readonly left?: number | null;
+            readonly pass_id: string;
+        };
+        /** @description One side of a comparison. */
+        readonly SaidSide: {
+            /** Format: uint32 */
+            readonly left: number;
+            /** @constant */
+            readonly type: "places";
+        } | {
+            /** @description The class numbers that are still to come. */
+            readonly classes: readonly string[];
+            readonly passes: readonly components["schemas"]["SaidPass"][];
+            /** @constant */
+            readonly type: "client";
+        };
+        /** @description What the website's server said that the old system answered, next to what we would have said. */
+        readonly SaidThere: {
+            /** @description Where the server sends what the old system answered. */
+            readonly address: string;
+            readonly clients: components["schemas"]["Tally"];
+            /** @description The differences, the longest standing first. */
+            readonly differences: readonly components["schemas"]["SaidDifference"][];
+            /** @description Whether there is a key for it now. */
+            readonly has_key: boolean;
+            /** @description Whether the key with which the old system signs its notices is set. */
+            readonly hears_notices: boolean;
+            /** @description When the last answer came. */
+            readonly last_at?: string | null;
+            readonly places: components["schemas"]["Tally"];
+            /**
+             * Format: uint32
+             * @description Answers not compared because a notice still waits for a reading.
+             */
+            readonly skipped: number;
+            /**
+             * Format: uint32
+             * @description Classes that we do not know, or that are over, and clients with a class we do not know.
+             */
+            readonly unknown: number;
+        };
         /** @description Off the whole sale, before tax that is added. */
         readonly SaleDiscount: {
             /** Format: uint16 */
@@ -20348,6 +20702,13 @@ export interface components {
         readonly TakeRole: {
             readonly role_grant_id: string;
         };
+        /** @description How many were compared, and how many differed. */
+        readonly Tally: {
+            /** Format: uint32 */
+            readonly compared: number;
+            /** Format: uint32 */
+            readonly differ: number;
+        };
         readonly TaskCreated: {
             readonly task_id: string;
         };
@@ -20495,9 +20856,28 @@ export interface components {
             /** @description The rule whose split or gradual change it compares. `null` for that of everyone else. */
             readonly rule?: string | null;
         };
+        /** @description Sends a copy of an email that sends itself, as it is now, to the address of whoever asks. */
+        readonly TestAutoEmail: {
+            /** @description One of those the email is written in, such as `en` or `es-US`. */
+            readonly language: string;
+            readonly occasion: components["schemas"]["Occasion"];
+            readonly studio_id: string;
+        };
+        /** @description Sends a copy of an email to clients, as it was saved, to the address of whoever asks. */
+        readonly TestCampaign: {
+            readonly campaign_id: string;
+            /** @description One of those the email is written in, such as `en` or `es-US`. */
+            readonly language: string;
+        };
         readonly TestKey: {
             /** @description Shown only now. */
             readonly key: string;
+        };
+        /** @description Where a test went, and whether emails there came back before. */
+        readonly TestOnItsWay: {
+            readonly address: string;
+            /** @description Whether emails to that address came back before, so the test may not arrive. */
+            readonly comes_back: boolean;
         };
         readonly TestVariable: {
             /** @description Text, because the one that asks can be of another release and know fewer. */
@@ -25593,7 +25973,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "apps": [
-                 *         "google_calendar"
+                 *         "own_calendar"
                  *       ]
                  *     }
                  */
@@ -28959,6 +29339,88 @@ export interface operations {
             };
         };
     };
+    readonly make_answer_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MakeAnswerKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AnswerKeyMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_answer_key: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndAnswerKey"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly connect_old_system: {
         readonly parameters: {
             readonly query?: never;
@@ -29200,6 +29662,48 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["DecideImportNames"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly hear_old_system: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "key": "a-made-up-signing-key"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["HearOldSystem"];
             };
         };
         readonly responses: {
@@ -30482,6 +30986,7 @@ export interface operations {
                  *       "number": 2,
                  *       "occasion": "first_visit",
                  *       "offer": null,
+                 *       "pictures": [],
                  *       "studio_id": "stu_00000000010000000000000000",
                  *       "version": 0
                  *     }
@@ -30529,6 +31034,49 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["AutoEmailReach"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly test_auto_email: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "language": "en",
+                 *       "occasion": "first_visit",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TestAutoEmail"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TestOnItsWay"];
                 };
             };
             /** @description A problem */
@@ -30756,6 +31304,7 @@ export interface operations {
                  *         }
                  *       },
                  *       "name": "Spring schedule",
+                 *       "pictures": [],
                  *       "plan_id": null,
                  *       "version": 1
                  *     }
@@ -30819,6 +31368,7 @@ export interface operations {
                  *         }
                  *       },
                  *       "name": "Spring schedule",
+                 *       "pictures": [],
                  *       "plan_id": null,
                  *       "studio_id": "stu_00000000010000000000000000"
                  *     }
@@ -30877,6 +31427,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly test_campaign: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "campaign_id": "cmp_00000000010000000000000000",
+                 *       "language": "en"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TestCampaign"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["TestOnItsWay"];
                 };
             };
             /** @description A problem */
@@ -35103,6 +35695,109 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_move: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MoveState"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_move: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["EndMove"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly make_move_ticket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["MakeMoveTicket"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MoveTicketMade"];
                 };
             };
             /** @description A problem */

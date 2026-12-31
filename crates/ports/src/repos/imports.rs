@@ -194,6 +194,20 @@ pub trait ImportRepo {
     ) -> Result<Vec<StagedRow>, DbFault>;
     /// Whether a row of this part is about this client.
     fn has_of(&self, import: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault>;
+    /// The classes of booking rows that could not come over, so their places here are short.
+    fn lost_booking_classes(&self, import: &Id<Import>) -> Result<Vec<String>, DbFault>;
+    /// Whether any row of the import waits to be brought over.
+    fn has_waiting(&self, import: &Id<Import>) -> Result<bool, DbFault>;
+    /// Whether any row waits, apart from the unchecked rows of a quick reading that stopped in this
+    /// round.
+    fn has_waiting_apart(&self, import: &Id<Import>, round: u32) -> Result<bool, DbFault>;
+    /// Rows of a part that are about this client, by their outside id.
+    fn of_client(
+        &self,
+        import: &Id<Import>,
+        part: ImportPart,
+        who: &str,
+    ) -> Result<Vec<StagedRow>, DbFault>;
     /// The next client after this one, by the id there.
     fn next_client(
         &self,
@@ -251,6 +265,14 @@ pub trait ImportRepo {
         &self,
         import: &Id<Import>,
         part: ImportPart,
+        round: u32,
+        most: u32,
+    ) -> Result<bool, DbFault>;
+    /// Like `sweep` for bookings, but only rows whose record names one of these classes.
+    fn sweep_classes(
+        &self,
+        import: &Id<Import>,
+        classes: &[String],
         round: u32,
         most: u32,
     ) -> Result<bool, DbFault>;

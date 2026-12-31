@@ -15,6 +15,7 @@ use openmind_core::order::OrderState;
 use openmind_core::payment::PaymentFailure;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::card_payments::CardPaymentRow;
@@ -23,7 +24,7 @@ use openmind_ports::repos::orders::{OrderRow, SoldThrough};
 use openmind_ports::repos::saved_cards::Payer;
 
 use super::job::hold;
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::card_accounts::account_of;
 use crate::checkout::{With, begin, shown};
 use crate::sales::seller;
@@ -344,6 +345,8 @@ impl Command for PayMyBill {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::Own;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -352,6 +355,10 @@ impl Command for PayMyBill {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        crate::checkout::of_buyer(&self.order_id, &[SoldThrough::Billing], repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {

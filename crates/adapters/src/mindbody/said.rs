@@ -16,13 +16,13 @@ const UNSETTLED_DAYS: i32 = 3;
 /// Ids are numbers in some answers and text in others.
 #[derive(Clone, Deserialize)]
 #[serde(untagged)]
-enum Id {
+pub(super) enum Id {
     Number(i64),
     Text(String),
 }
 
 impl Id {
-    fn text(&self) -> String {
+    pub(super) fn text(&self) -> String {
         match self {
             Self::Number(number) => number.to_string(),
             Self::Text(text) => text.trim().to_owned(),
@@ -467,6 +467,13 @@ impl Class {
 impl ClassList {
     pub fn rows(&self) -> Vec<ToldRow> {
         self.classes.iter().map(Class::told).collect()
+    }
+
+    /// Whether every class in it is one of these.
+    pub fn is_of(&self, ids: &[String]) -> bool {
+        self.classes
+            .iter()
+            .all(|class| ids.iter().any(|id| *id == class.id.text()))
     }
 
     /// Of a class that is over, also one without bookings can have someone who cancelled late.

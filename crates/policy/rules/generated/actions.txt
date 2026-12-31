@@ -40,12 +40,12 @@ disconnect_card_account: at.connections.edit step.strong pages.ours people.only 
 get_card_readers: at.connections.edit pages.ours people.only
 place_card_reader: at.connections.edit pages.ours people.only
 remove_card_reader: at.connections.edit pages.ours people.only
-start_connection: later
+start_connection: by.about takes.anywhere pages.ours people.only
 finish_connection: at.connections.edit any.tasks.edit pages.ours people.only risk.serious
 connect_with_key: at.connections.edit step.strong pages.ours people.only risk.serious
 get_my_calendar: any.tasks.edit pages.ours people.only
 set_my_work_hours: any.tasks.edit pages.ours people.only
-disconnect_app: later
+disconnect_app: by.about hidden pages.ours people.only risk.serious
 set_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
 remove_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
 list_sites: at.company.edit pages.ours scope.read_studio
@@ -80,8 +80,8 @@ list_roles: at.roles.edit pages.ours people.only
 create_role: at.roles.edit step.strong pages.ours people.only risk.serious
 change_role: at.roles.edit step.strong pages.ours people.only risk.serious
 archive_role: at.roles.edit step.strong pages.ours people.only risk.serious
-give_role: at.roles.edit step.strong pages.ours people.only risk.serious
-take_role: at.roles.edit step.strong pages.ours people.only risk.serious
+give_role: at.roles.edit step.strong by.about pages.ours people.only risk.serious
+take_role: at.roles.edit step.strong by.about pages.ours people.only risk.serious
 list_client_levels: any.people.view pages.ours scope.read_people
 create_client_level: at.company.edit pages.ours scope.edit_people
 rename_client_level: at.company.edit pages.ours scope.edit_people
@@ -165,10 +165,10 @@ create_person: any.people.edit pages.ours scope.edit_people
 change_person: any.people.edit pages.ours scope.edit_people
 archive_person: any.people.edit pages.ours scope.edit_people risk.serious
 restore_person: any.people.edit pages.ours scope.edit_people
-add_contact: later
-remove_contact: any.people.edit pages.ours scope.edit_people risk.serious
-make_main_contact: any.people.edit pages.ours scope.edit_people risk.serious
-set_guardian: any.people.edit pages.ours scope.edit_people risk.serious
+add_contact: by.about takes.anywhere pages.ours scope.edit_people
+remove_contact: by.about takes.anywhere pages.ours scope.edit_people
+make_main_contact: by.about takes.anywhere pages.ours scope.edit_people
+set_guardian: by.about takes.anywhere pages.ours scope.edit_people
 remove_guardian: any.people.edit pages.ours scope.edit_people risk.serious
 list_tags: any.people.view pages.ours scope.read_people
 create_tag: any.people.edit pages.ours scope.edit_people
@@ -176,28 +176,28 @@ change_tag: any.people.edit pages.ours scope.edit_people
 archive_tag: any.people.edit pages.ours scope.edit_people
 tag_person: any.people.edit pages.ours scope.edit_people
 get_client_history: any.people.view pages.ours scope.read_people
-list_notes: at.bookings.edit at.schedule.view pages.ours scope.read_people
+list_notes: by.about hidden pages.ours scope.read_people
 list_doubles: any.people.edit pages.ours scope.read_people
 compare_records: any.people.edit pages.ours scope.read_people
-join_records: any.people.edit step.fresh pages.ours scope.edit_people people.only risk.serious
+join_records: step.fresh by.about takes.anywhere pages.ours scope.edit_people people.only
 keep_apart: any.people.edit pages.ours scope.edit_people
-write_note: at.bookings.edit at.schedule.view pages.ours scope.edit_people
-change_note: at.bookings.edit at.schedule.view pages.ours scope.edit_people
-remove_note: at.bookings.edit at.schedule.view pages.ours scope.edit_people
+write_note: by.about hidden pages.ours scope.edit_people
+change_note: by.about hidden pages.ours scope.edit_people
+remove_note: by.about hidden pages.ours scope.edit_people
 untag_person: any.people.edit pages.ours scope.edit_people
 list_accounts: any.people.edit pages.ours people.only
 get_account: any.people.edit pages.ours people.only
-sign_out_person: any.people.edit step.fresh pages.ours people.only risk.serious
-block_sign_in: any.people.edit step.fresh pages.ours people.only risk.serious
-allow_sign_in: any.people.edit step.fresh pages.ours people.only risk.serious
-reset_second_factor: any.people.edit step.strong pages.ours people.only risk.serious
+sign_out_person: step.fresh by.about takes.anywhere pages.ours people.only
+block_sign_in: step.fresh by.about takes.anywhere pages.ours people.only
+allow_sign_in: step.fresh by.about takes.anywhere pages.ours people.only
+reset_second_factor: step.strong by.about takes.anywhere pages.ours people.only
 marketing_calendar: any.marketing.edit pages.ours scope.read_studio
 list_networks: any.marketing.edit pages.ours scope.read_studio
 list_channels: any.marketing.edit pages.ours scope.read_studio
 create_channel: at.marketing.edit pages.ours scope.draft
-change_channel: any.marketing.edit pages.ours scope.draft
-set_posting_times: any.marketing.edit pages.ours scope.draft
-archive_channel: any.marketing.edit pages.ours scope.draft
+change_channel: at.marketing.edit by.about pages.ours scope.draft
+set_posting_times: at.marketing.edit by.about pages.ours scope.draft
+archive_channel: at.marketing.edit by.about pages.ours scope.draft
 list_marketing_plans: any.marketing.edit pages.ours scope.read_studio
 create_marketing_plan: any.marketing.edit pages.ours scope.draft
 change_marketing_plan: any.marketing.edit pages.ours scope.draft
@@ -207,14 +207,14 @@ create_idea: any.marketing.edit pages.ours scope.draft
 change_idea: any.marketing.edit pages.ours scope.draft
 archive_idea: any.marketing.edit pages.ours scope.draft
 list_posts: any.marketing.edit pages.ours scope.read_studio
-create_posts: any.marketing.edit pages.ours scope.draft
-change_post: any.marketing.edit pages.ours scope.draft
-ask_post_approval: any.marketing.edit pages.ours scope.draft
-approve_post: any.marketing.approve pages.ours scope.publish risk.serious
-send_post_back: any.marketing.approve pages.ours scope.draft
-move_post: any.marketing.edit pages.ours scope.publish risk.serious
-cancel_post: any.marketing.edit pages.ours scope.draft
-mark_posted: any.marketing.edit pages.ours scope.draft
+create_posts: at.marketing.edit by.about pages.ours scope.draft
+change_post: at.marketing.edit by.about pages.ours scope.draft
+ask_post_approval: at.marketing.edit by.about pages.ours scope.draft
+approve_post: at.marketing.approve by.about pages.ours scope.publish risk.serious
+send_post_back: at.marketing.approve by.about pages.ours scope.draft
+move_post: at.marketing.edit by.about pages.ours scope.publish risk.serious
+cancel_post: at.marketing.edit by.about pages.ours scope.draft
+mark_posted: at.marketing.edit by.about pages.ours scope.draft
 list_text_accounts: at.connections.edit pages.ours people.only
 connect_texts: at.connections.edit step.strong pages.ours people.only risk.serious
 check_texts: at.connections.edit pages.ours people.only
@@ -235,35 +235,37 @@ set_we_miss_you: open.signed_in pages.ours people.only
 get_person_consents: any.people.view pages.ours scope.read_people
 set_person_consents: any.people.edit pages.ours people.only
 list_auto_emails: any.marketing.edit pages.ours scope.read_studio
-count_auto_email: any.marketing.edit pages.ours scope.read_studio
+count_auto_email: at.marketing.edit by.about pages.ours scope.read_studio
 list_campaigns: any.marketing.edit pages.ours scope.read_studio
-count_audience: any.marketing.edit pages.ours scope.read_studio
-create_campaign: any.marketing.edit pages.ours scope.draft
-change_campaign: any.marketing.edit pages.ours scope.draft
-schedule_campaign: any.marketing.approve pages.ours scope.send_messages risk.serious
-cancel_campaign: any.marketing.edit pages.ours scope.draft
-change_auto_email: any.marketing.edit pages.ours scope.draft
-turn_auto_email: later
+count_audience: at.marketing.edit by.about pages.ours scope.read_studio
+create_campaign: at.marketing.edit by.about pages.ours scope.draft
+change_campaign: at.marketing.edit by.about pages.ours scope.draft
+schedule_campaign: at.marketing.approve by.about pages.ours scope.send_messages risk.serious
+cancel_campaign: at.marketing.edit by.about pages.ours scope.draft
+test_campaign: at.marketing.edit by.about pages.ours people.only
+change_auto_email: at.marketing.edit by.about pages.ours scope.draft
+turn_auto_email: by.about takes.there pages.ours people.only
+test_auto_email: at.marketing.edit by.about pages.ours people.only
 list_media: any.marketing.edit pages.ours scope.read_studio
-change_media: any.marketing.edit pages.ours scope.draft
+change_media: by.about takes.anywhere pages.ours scope.draft
 remove_media: any.marketing.edit pages.ours scope.draft
 start_clip: any.marketing.edit pages.ours scope.draft
 plan_result: any.marketing.edit pages.ours scope.read_money
 note_arrival: open.signed_in people.only
 list_marketing_codes: any.marketing.edit pages.ours scope.read_studio
 code_results: any.marketing.edit pages.ours scope.read_money
-set_plan_of_code: any.marketing.edit pages.ours scope.draft
+set_plan_of_code: by.about hidden pages.ours scope.draft
 referral_results: any.marketing.edit pages.ours scope.read_money
 set_referral_offer: at.offer.edit pages.ours scope.edit_offer risk.serious
 list_short_links: any.marketing.edit pages.ours scope.read_studio
 create_short_link: any.marketing.edit pages.ours scope.draft
 change_short_link: any.marketing.edit pages.ours scope.publish risk.serious
 list_feeds: any.marketing.edit pages.ours scope.read_studio
-list_feed_posts: any.marketing.edit pages.ours scope.read_studio
-create_feed: any.marketing.edit pages.ours scope.draft
-change_feed: any.marketing.edit pages.ours scope.publish risk.serious
-hide_feed_post: any.marketing.edit pages.ours scope.publish risk.serious
-remove_feed: any.marketing.edit pages.ours scope.publish risk.serious
+list_feed_posts: at.marketing.edit by.about pages.ours scope.read_studio
+create_feed: at.marketing.edit by.about pages.ours scope.draft
+change_feed: at.marketing.edit by.about pages.ours scope.publish risk.serious
+hide_feed_post: at.marketing.edit by.about pages.ours scope.publish risk.serious
+remove_feed: at.marketing.edit by.about pages.ours scope.publish risk.serious
 show_feed: open.anyone scope.read_public
 list_experiments: any.marketing.edit pages.ours scope.read_studio
 foresee_experiment: any.marketing.edit pages.ours scope.read_studio
@@ -277,15 +279,15 @@ choose_version: open.anyone scope.read_public
 note_version_seen: open.anyone people.only
 note_goal_reached: open.anyone people.only
 list_flags: any.marketing.edit pages.ours scope.read_studio
-create_flag: later
-change_flag: any.marketing.edit pages.ours scope.edit_site
-set_flag: later
+create_flag: by.about takes.anywhere pages.ours scope.edit_site
+change_flag: by.about takes.anywhere pages.ours scope.edit_site
+set_flag: by.about takes.anywhere pages.ours scope.edit_site
 set_flag_state: any.marketing.approve pages.ours scope.edit_site risk.serious
 get_flag_history: any.marketing.edit pages.ours scope.read_studio
-try_flags: any.marketing.edit pages.ours scope.read_people
+try_flags: by.about takes.anywhere pages.ours scope.read_people
 list_flag_segments: any.marketing.edit pages.ours scope.read_studio
-save_flag_segment: any.marketing.edit pages.ours scope.edit_site risk.serious
-list_in_segment: any.marketing.edit pages.ours scope.edit_site risk.serious
+save_flag_segment: by.about takes.anywhere pages.ours scope.edit_site
+list_in_segment: by.about takes.anywhere pages.ours scope.edit_site
 get_segment_keys: any.marketing.edit pages.ours scope.read_people
 remove_flag_segment: any.marketing.edit pages.ours scope.edit_site risk.serious
 evaluate_flags: open.anyone scope.read_public
@@ -293,7 +295,7 @@ get_flag_rules: open.anyone people.only
 list_flag_plans: any.marketing.edit pages.ours scope.read_studio
 plan_flag_change: any.marketing.edit pages.ours scope.edit_site
 approve_flag_plan: any.marketing.approve pages.ours people.only risk.serious
-cancel_flag_plan: any.marketing.edit pages.ours scope.edit_site
+cancel_flag_plan: by.about takes.anywhere pages.ours scope.edit_site
 list_metrics: any.marketing.edit pages.ours scope.read_studio
 create_metric: any.marketing.edit pages.ours scope.edit_site
 change_metric: any.marketing.edit pages.ours scope.edit_site
@@ -302,57 +304,57 @@ get_flag_test_results: any.marketing.edit pages.ours scope.read_studio
 create_flag_test: any.marketing.edit pages.ours scope.edit_site
 change_flag_test: any.marketing.edit pages.ours scope.edit_site
 start_flag_test: any.marketing.edit pages.ours scope.edit_site
-stop_flag_test: later
+stop_flag_test: by.about takes.anywhere pages.ours scope.edit_site
 note_flag_seen: open.anyone people.only
 track_flag_event: open.anyone people.only
-list_flag_test_visitors: any.people.view pages.ours scope.read_people
+list_flag_test_visitors: by.about takes.anywhere pages.ours scope.read_people
 note_flags_shown: open.anyone people.only
 get_flag_use: any.marketing.edit pages.ours scope.read_studio
 list_flag_triggers: any.marketing.edit pages.ours scope.read_studio
 create_flag_trigger: any.marketing.approve pages.ours people.only risk.serious
 remove_flag_trigger: any.marketing.approve pages.ours people.only risk.serious
 get_board: at.tasks.edit pages.ours scope.read_studio
-get_week_plan: at.tasks.edit at.team.view pages.ours scope.read_studio
+get_week_plan: by.about pages.ours scope.read_studio
 get_my_board_emails: any.tasks.edit pages.ours people.only
-get_task: any.tasks.edit pages.ours scope.read_studio
+get_task: at.tasks.edit by.about pages.ours scope.read_studio
 list_closed_tasks: at.tasks.edit pages.ours scope.read_studio
 create_task: at.tasks.edit pages.ours scope.draft
-change_task: any.tasks.edit pages.ours scope.draft
-move_task: any.tasks.edit pages.ours scope.draft
-postpone_task: any.tasks.edit pages.ours scope.draft
+change_task: at.tasks.edit by.about pages.ours scope.draft
+move_task: at.tasks.edit by.about pages.ours scope.draft
+postpone_task: at.tasks.edit by.about pages.ours scope.draft
 set_my_board_emails: any.tasks.edit pages.ours people.only
-comment_on_task: any.tasks.edit pages.ours scope.draft
+comment_on_task: at.tasks.edit by.about pages.ours scope.draft
 create_project: at.tasks.edit pages.ours scope.draft
-change_project: any.tasks.edit pages.ours scope.draft
+change_project: at.tasks.edit by.about pages.ours scope.draft
 set_up_board: at.tasks.approve pages.ours scope.draft
-get_time_card: at.tasks.edit at.team.view pages.ours scope.read_studio
+get_time_card: by.about pages.ours scope.read_studio
 list_time_cards: at.team.view pages.ours scope.read_money
 get_pay_hours: at.team.view pages.ours scope.read_money
-save_time_line: at.tasks.edit at.team.edit pages.ours scope.draft
-remove_time_line: any.tasks.edit any.team.edit pages.ours scope.draft
-send_week: at.tasks.edit at.team.edit pages.ours scope.draft
+save_time_line: by.about pages.ours scope.draft
+remove_time_line: by.about pages.ours scope.draft
+send_week: by.about pages.ours scope.draft
 approve_week: at.team.edit pages.ours people.only risk.serious
 give_back_week: at.team.edit pages.ours people.only risk.serious
 set_hour_limits: at.team.edit pages.ours people.only risk.serious
 set_pay_period: at.team.edit pages.ours people.only risk.serious
-attendance_report: any.reports.view pages.ours scope.read_studio
-retention_report: any.reports.view pages.ours scope.read_studio
-report_people: any.reports.view pages.ours scope.read_people
-sales_report: any.money.view pages.ours scope.read_money
-report_orders: any.money.view pages.ours scope.read_money
+attendance_report: by.about takes.there pages.ours scope.read_studio
+retention_report: by.about takes.there pages.ours scope.read_studio
+report_people: by.about takes.there pages.ours scope.read_people
+sales_report: by.about takes.there pages.ours scope.read_money
+report_orders: by.about takes.there pages.ours scope.read_money
 get_my_report_email: any.reports.view pages.ours scope.read_studio
-set_my_report_email: any.reports.view pages.ours people.only
+set_my_report_email: by.about takes.there pages.ours people.only
 list_pay: at.pay.view pages.ours scope.read_money
 get_pay_statement: at.pay.view pages.ours scope.read_money
 get_my_pay: open.signed_in pages.ours scope.read_money
 list_pay_terms: at.pay.view pages.ours scope.read_money
-agree_pay: at.pay.edit step.strong pages.ours people.only risk.serious
-end_pay_terms: at.pay.edit step.strong pages.ours people.only risk.serious
-add_pay_extra: at.pay.edit step.strong pages.ours people.only risk.serious
-remove_pay_extra: at.pay.edit step.strong pages.ours people.only risk.serious
-hold_pay: at.pay.edit pages.ours people.only risk.serious
-release_pay: at.pay.edit step.strong pages.ours people.only risk.serious
-mark_pay_paid: at.pay.edit step.strong pages.ours people.only risk.serious
+agree_pay: step.strong by.about pages.ours people.only risk.serious
+end_pay_terms: step.strong by.about pages.ours people.only risk.serious
+add_pay_extra: step.strong by.about pages.ours people.only risk.serious
+remove_pay_extra: step.strong by.about pages.ours people.only risk.serious
+hold_pay: by.about pages.ours people.only risk.serious
+release_pay: step.strong by.about pages.ours people.only risk.serious
+mark_pay_paid: step.strong by.about pages.ours people.only risk.serious
 list_instructors: open.anyone scope.read_public
 list_staff: at.schedule.view pages.ours scope.read_studio
 set_instructor: at.offer.edit pages.ours scope.edit_offer risk.serious
@@ -363,10 +365,10 @@ change_session: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 open_session: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 cancel_session: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 list_substitutions: at.bookings.edit at.schedule.view pages.ours scope.read_studio
-ask_for_substitute: at.bookings.edit at.schedule.view pages.ours scope.edit_schedule risk.serious
-answer_substitute: at.schedule.view pages.ours people.only risk.serious
+ask_for_substitute: by.about pages.ours scope.edit_schedule risk.serious
+answer_substitute: by.about pages.ours people.only risk.serious
 decide_substitute: at.schedule.edit pages.ours scope.edit_schedule risk.serious
-stop_substitute: at.bookings.edit at.schedule.view pages.ours scope.edit_schedule risk.serious
+stop_substitute: by.about pages.ours scope.edit_schedule risk.serious
 get_substitute_rules: at.schedule.view pages.ours scope.read_studio
 set_substitute_rules: at.offer.edit pages.ours scope.edit_offer
 list_teachers: any.schedule.view pages.ours scope.read_studio
@@ -384,92 +386,92 @@ list_series: at.schedule.view pages.ours scope.read_studio
 create_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 change_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 end_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
-get_booking_options: open.signed_in scope.my_schedule
-get_fee_terms: open.signed_in scope.my_schedule
-book_session: open.signed_in scope.book_for_me
-cancel_booking: open.signed_in scope.book_for_me
+get_booking_options: by.about of.owner of.family hidden scope.my_schedule
+get_fee_terms: by.about of.owner of.family hidden scope.my_schedule
+book_session: by.about of.owner of.family hidden scope.book_for_me
+cancel_booking: by.about of.owner of.family hidden scope.book_for_me
 get_my_family: open.signed_in scope.my_schedule
-get_my_reminders: open.signed_in scope.my_schedule
-set_my_reminders: open.signed_in people.only
-list_my_bookings: open.signed_in scope.my_schedule
-list_my_passes: open.signed_in scope.my_schedule
-get_roster: at.bookings.edit at.schedule.view pages.ours scope.read_people
+get_my_reminders: by.about of.owner of.family hidden scope.my_schedule
+set_my_reminders: by.about of.owner of.family hidden people.only
+list_my_bookings: by.about of.owner of.family hidden scope.my_schedule
+list_my_passes: by.about of.owner of.family hidden scope.my_schedule
+get_roster: by.about pages.ours scope.read_people
 book_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 cancel_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
-check_in: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
-undo_check_in: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
-mark_no_show: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
+check_in: by.about pages.ours scope.book_for_people
+undo_check_in: by.about pages.ours scope.book_for_people
+mark_no_show: by.about pages.ours scope.book_for_people
 forgive_booking: at.bookings.edit pages.ours scope.book_for_people risk.serious
 use_pass: at.bookings.edit pages.ours scope.book_for_people risk.serious
 list_client_bookings: any.people.view pages.ours scope.read_people
 list_client_passes: any.people.view pages.ours scope.read_people
-give_pass: any.passes.adjust pages.ours scope.edit_people risk.serious
-change_pass_visits: any.passes.adjust pages.ours scope.edit_people risk.serious
-set_pass_end: any.passes.adjust pages.ours scope.edit_people risk.serious
-freeze_pass: any.passes.adjust pages.ours scope.edit_people risk.serious
-unfreeze_pass: any.passes.adjust pages.ours scope.edit_people risk.serious
-end_pass: any.passes.adjust pages.ours scope.edit_people risk.serious
-list_my_orders: open.signed_in people.only
+give_pass: at.passes.adjust by.about pages.ours scope.edit_people risk.serious
+change_pass_visits: at.passes.adjust by.about pages.ours scope.edit_people risk.serious
+set_pass_end: at.passes.adjust by.about pages.ours scope.edit_people risk.serious
+freeze_pass: at.passes.adjust by.about pages.ours scope.edit_people risk.serious
+unfreeze_pass: at.passes.adjust by.about pages.ours scope.edit_people risk.serious
+end_pass: at.passes.adjust by.about pages.ours scope.edit_people risk.serious
+list_my_orders: by.about of.owner of.family hidden people.only
 list_my_credit: open.signed_in people.only
 my_referrals: open.signed_in people.only
 start_referring: open.signed_in people.only
 list_sales: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
-get_order: any.sales.create any.money.view any.money.refund pages.ours scope.read_money
+get_order: at.sales.create at.money.view at.money.refund by.about pages.ours scope.read_money
 list_client_orders: any.sales.create any.money.view any.money.refund pages.ours scope.read_money
 list_client_credit: any.sales.create any.money.view any.money.refund pages.ours scope.read_money
 list_owed: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
 list_my_bills: open.signed_in people.only
 list_client_memberships: any.people.view pages.ours scope.read_money
-list_my_memberships: open.signed_in people.only
+list_my_memberships: by.about of.owner of.family hidden people.only
 start_sale: at.sales.create pages.ours people.only
-pay_sale: any.sales.create pages.ours people.only risk.serious
-start_checkout: open.signed_in people.only risk.serious
-get_card_form: open.signed_in pages.ours people.only
+pay_sale: at.sales.create by.about pages.ours people.only risk.serious
+start_checkout: by.about of.owner of.family hidden people.only risk.serious
+get_card_form: by.about of.owner hidden pages.ours people.only
 show_payment_box: open.anyone pages.ours people.only
 start_saved_card: open.anyone pages.ours people.only risk.serious
 open_saved_cards: open.anyone pages.ours people.only
 pay_in_box: open.anyone pages.ours people.only risk.serious
 go_on_in_box: open.anyone pages.ours people.only
-check_checkout: open.signed_in people.only
-leave_checkout: open.signed_in people.only
+check_checkout: by.about of.owner hidden people.only
+leave_checkout: by.about of.owner hidden people.only
 list_my_cards: open.signed_in pages.ours people.only
 get_save_card_form: open.signed_in pages.ours people.only
 check_my_cards: open.signed_in pages.ours people.only risk.serious
-use_my_card: open.signed_in pages.ours people.only risk.serious
-remove_my_card: open.signed_in pages.ours people.only risk.serious
-pay_my_bill: open.signed_in people.only risk.serious
-drop_sale: any.sales.create pages.ours people.only
+use_my_card: by.about of.owner hidden pages.ours people.only risk.serious
+remove_my_card: by.about of.owner hidden pages.ours people.only risk.serious
+pay_my_bill: by.about of.owner hidden people.only risk.serious
+drop_sale: at.sales.create by.about pages.ours people.only
 list_desk_readers: at.sales.create pages.ours people.only
-pay_at_reader: any.sales.create pages.ours people.only risk.serious
-check_reader: any.sales.create pages.ours people.only
-stop_reader: any.sales.create pages.ours people.only
-refund_order: any.money.refund step.strong pages.ours people.only risk.serious
+pay_at_reader: at.sales.create by.about pages.ours people.only risk.serious
+check_reader: at.sales.create by.about pages.ours people.only
+stop_reader: at.sales.create by.about pages.ours people.only
+refund_order: at.money.refund step.strong by.about pages.ours people.only risk.serious
 change_credit: at.money.refund step.strong pages.ours people.only risk.serious
-get_gift_card_code: open.signed_in pages.ours people.only
+get_gift_card_code: by.about hidden pages.ours people.only
 use_gift_card: open.signed_in pages.ours people.only risk.serious
 use_gift_card_for_client: at.sales.create pages.ours people.only risk.serious
 list_unused_money: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
-note_money_returned: any.money.refund step.strong pages.ours people.only risk.serious
-freeze_membership: any.passes.adjust pages.ours people.only risk.serious
-freeze_my_membership: open.signed_in pages.ours people.only risk.serious
-unfreeze_membership: any.passes.adjust pages.ours people.only risk.serious
-unfreeze_my_membership: open.signed_in pages.ours people.only risk.serious
-end_membership: any.passes.adjust pages.ours people.only risk.serious
-end_my_membership: open.signed_in pages.ours people.only risk.serious
-keep_membership: any.passes.adjust pages.ours people.only risk.serious
-keep_my_membership: open.signed_in pages.ours people.only risk.serious
-resume_billing: any.passes.adjust pages.ours people.only risk.serious
-waive_period: any.passes.adjust pages.ours people.only risk.serious
-let_bill_go: any.passes.adjust pages.ours people.only risk.serious
+note_money_returned: at.money.refund step.strong by.about pages.ours people.only risk.serious
+freeze_membership: at.passes.adjust by.about pages.ours people.only risk.serious
+freeze_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
+unfreeze_membership: at.passes.adjust by.about pages.ours people.only risk.serious
+unfreeze_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
+end_membership: at.passes.adjust by.about pages.ours people.only risk.serious
+end_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
+keep_membership: at.passes.adjust by.about pages.ours people.only risk.serious
+keep_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
+resume_billing: at.passes.adjust by.about pages.ours people.only risk.serious
+waive_period: at.passes.adjust by.about pages.ours people.only risk.serious
+let_bill_go: at.passes.adjust by.about pages.ours people.only risk.serious
 get_booking_rules: open.anyone scope.read_public
 set_booking_rules: at.offer.edit pages.ours scope.edit_offer risk.serious
 go_live: at.company.edit step.strong pages.ours people.only risk.serious
 list_appointment_options: open.anyone scope.read_public
-list_free_times: open.anyone scope.read_public
-book_appointment: open.signed_in scope.book_for_me
-move_appointment: open.signed_in scope.book_for_me
+list_free_times: by.about of.owner of.family hidden scope.read_public
+book_appointment: by.about of.owner of.family hidden scope.book_for_me
+move_appointment: by.about of.owner of.family hidden scope.book_for_me
 book_appointment_for_client: at.bookings.edit own pages.ours scope.book_for_people risk.serious
-move_appointment_for_client: at.bookings.edit at.schedule.view pages.ours scope.book_for_people risk.serious
+move_appointment_for_client: by.about pages.ours scope.book_for_people risk.serious
 list_office_options: any.schedule.view pages.ours scope.read_studio
 create_appointment_option: at.offer.edit pages.ours scope.edit_offer risk.serious
 change_appointment_option: at.offer.edit pages.ours scope.edit_offer risk.serious
@@ -477,41 +479,41 @@ archive_appointment_option: at.offer.edit pages.ours scope.edit_offer risk.serio
 get_bookable_hours: at.schedule.view pages.ours scope.read_studio
 set_bookable_hours: at.schedule.edit own pages.ours scope.edit_schedule risk.serious
 set_time_rules: at.schedule.edit own pages.ours scope.edit_schedule risk.serious
-request_appointment: open.signed_in scope.book_for_me
-list_my_requests: open.signed_in scope.my_schedule
-accept_offer: open.signed_in scope.book_for_me
-withdraw_request: open.signed_in scope.book_for_me
+request_appointment: by.about of.owner of.family hidden scope.book_for_me
+list_my_requests: by.about of.owner of.family hidden scope.my_schedule
+accept_offer: by.about of.owner of.family hidden scope.book_for_me
+withdraw_request: by.about of.owner of.family hidden scope.book_for_me
 list_open_requests: at.bookings.edit at.schedule.view pages.ours scope.read_people
-answer_request: at.bookings.edit at.schedule.view pages.ours scope.book_for_people risk.serious
-list_my_standing_times: open.signed_in scope.my_schedule
+answer_request: by.about hidden pages.ours scope.book_for_people risk.serious
+list_my_standing_times: by.about of.owner of.family hidden scope.my_schedule
 list_standing_times: at.bookings.edit at.schedule.view pages.ours scope.read_people
 start_standing_time: at.bookings.edit own pages.ours scope.book_for_people risk.serious
-end_standing_time: at.bookings.edit at.schedule.view pages.ours scope.book_for_people risk.serious
-list_my_places: open.signed_in pages.ours people.only
-add_my_place: open.signed_in pages.ours people.only
-remove_my_place: open.signed_in pages.ours people.only
-list_client_places: at.bookings.edit at.schedule.view pages.ours scope.read_people
+end_standing_time: by.about hidden pages.ours scope.book_for_people risk.serious
+list_my_places: by.about of.owner of.family hidden pages.ours people.only
+add_my_place: by.about of.owner of.family hidden pages.ours people.only
+remove_my_place: by.about of.owner of.family hidden pages.ours people.only
+list_client_places: by.about hidden pages.ours scope.read_people
 add_client_place: at.bookings.edit pages.ours people.only
 remove_client_place: at.bookings.edit pages.ours people.only
-set_travel_time: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
-get_visit_address: at.bookings.edit at.schedule.view pages.ours people.only
-list_my_forms: open.signed_in pages.ours people.only
-get_my_form: open.signed_in pages.ours people.only
-sign_form: open.signed_in pages.ours people.only
-list_client_forms: at.bookings.edit at.schedule.view pages.ours people.only
-get_client_form: at.bookings.edit at.schedule.view pages.ours people.only
+set_travel_time: by.about hidden pages.ours scope.book_for_people
+get_visit_address: by.about pages.ours people.only
+list_my_forms: by.about of.owner of.family hidden pages.ours people.only
+get_my_form: by.about of.owner of.family hidden pages.ours people.only
+sign_form: by.about of.owner of.family hidden pages.ours people.only
+list_client_forms: by.about hidden pages.ours people.only
+get_client_form: by.about hidden pages.ours people.only
 note_paper_form: at.bookings.edit pages.ours people.only
 propose_changes: open.signed_in pages.ours scope.draft
 preview_changes: open.signed_in pages.ours scope.draft
 list_change_sets: open.signed_in pages.ours scope.draft
-get_change_set: open.signed_in pages.ours scope.draft
-apply_changes: open.signed_in pages.ours scope.draft
-refuse_changes: open.signed_in pages.ours scope.draft
+get_change_set: by.about hidden pages.ours scope.draft
+apply_changes: by.about hidden pages.ours scope.draft
+refuse_changes: by.about hidden pages.ours scope.draft
 get_access_asked: open.signed_in pages.ours people.only
 allow_agent: open.signed_in step.fresh pages.ours people.only risk.serious
-list_grants: later
-end_grant: open.signed_in pages.ours people.only risk.serious
-stop_agents: open.signed_in pages.ours people.only risk.serious
+list_grants: open.signed_in pages.ours people.only
+end_grant: by.about hidden pages.ours people.only risk.serious
+stop_agents: by.about takes.anywhere pages.ours people.only
 create_api_key: at.company.edit step.strong pages.ours people.only risk.serious
 list_programs: at.company.edit pages.ours people.only
 add_program: at.company.edit step.strong pages.ours people.only risk.serious
@@ -539,11 +541,17 @@ list_past_visits: any.people.view pages.ours scope.read_people
 start_import: at.company.edit step.strong pages.ours people.only
 connect_old_system: at.company.edit step.strong pages.ours people.only risk.serious
 disconnect_old_system: at.company.edit step.strong pages.ours people.only
+hear_old_system: at.company.edit step.strong pages.ours people.only risk.serious
+make_answer_key: at.company.edit step.strong pages.ours people.only risk.serious
+end_answer_key: at.company.edit step.strong pages.ours people.only risk.serious
 start_import_file: at.company.edit step.strong pages.ours people.only
 set_import_file: at.company.edit step.strong pages.ours people.only
 decide_import_names: at.company.edit step.strong pages.ours people.only
 run_import: at.company.edit step.strong pages.ours people.only risk.serious
 cut_over: at.company.edit step.strong pages.ours people.only risk.serious
+make_move_ticket: at.company.edit step.strong by.about pages.ours people.only risk.serious
+get_move: at.company.edit by.about pages.ours people.only
+end_move: at.company.edit by.about pages.ours people.only risk.serious
 send_import_part: at.company.edit step.strong pages.ours people.only
 upload_picture: any.marketing.edit pages.ours scope.draft
 show_picture: any.marketing.edit pages.ours scope.read_studio

@@ -5,11 +5,12 @@ use openmind_contract::problem::FieldCode;
 use openmind_contract::reports::{ListReportPeople, ReportPeople, ReportPerson};
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::report::PeopleBehind;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::{Behind, BehindRow};
 
-use super::{Reader, Wanted, sees_reports};
-use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
+use super::{Reader, Wanted, about_report, sees_reports};
+use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Risk, RuledBy, Stop};
 
 const PAGE: u32 = 100;
 
@@ -73,6 +74,8 @@ impl Query for ListReportPeople {
         scope: Some(ApiScope::ReadPeople),
     };
 
+    const RULED_BY: RuledBy = RuledBy::TakesThere;
+
     fn example() -> Self {
         Self {
             number: PeopleBehind::DidNotComeBack,
@@ -88,6 +91,11 @@ impl Query for ListReportPeople {
 
     fn needs(&self) -> Need {
         sees_reports()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let needed = [Permission::ReportsView, Permission::PeopleView];
+        about_report(self.studio_id.as_ref(), &needed, Risk::Draft, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ReportPeople, Stop> {

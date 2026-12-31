@@ -101,8 +101,12 @@ fn read_operations(tx: &impl Sql, instance_id: &str) -> Result<Vec<OperationEnd>
 }
 
 fn is_busy(rows: &[OperationEnd]) -> bool {
-    rows.iter()
-        .any(|(operation, _)| matches!(operation.state, State::Running | State::NeedsPerson))
+    rows.iter().any(|(operation, _)| {
+        matches!(
+            operation.state,
+            State::Running | State::NeedsPerson | State::Waiting
+        )
+    })
 }
 
 fn upgrade_end(rows: &[OperationEnd], current: Option<&Release>) -> Option<Timestamp> {
@@ -121,7 +125,7 @@ fn upgrade_end(rows: &[OperationEnd], current: Option<&Release>) -> Option<Times
 fn create_end(rows: &[OperationEnd]) -> Option<Timestamp> {
     rows.iter()
         .filter(|(operation, _)| matches!(operation.state, State::Done))
-        .filter(|(operation, _)| matches!(operation.kind, Kind::Create))
+        .filter(|(operation, _)| matches!(operation.kind, Kind::Create | Kind::MoveIn))
         .filter_map(|(_, ended_at)| *ended_at)
         .max()
 }
@@ -150,7 +154,7 @@ fn summarise_exchange(rows: &[OperationEnd], current: Option<&Release>) -> Excha
 fn operation_release(kind: &Kind) -> Option<&Release> {
     match kind {
         Kind::Upgrade { to } | Kind::RollBack { to } => Some(to),
-        Kind::Create | Kind::Suspend | Kind::Resume | Kind::Delete => None,
+        Kind::Create | Kind::Suspend | Kind::Resume | Kind::Delete | Kind::MoveIn => None,
     }
 }
 
@@ -199,6 +203,22 @@ fn read_health_view(tx: &impl Sql, instance_id: &str) -> Result<Option<HealthVie
     Ok(first(found))
 }
 
+fn read_is_stopping(tx: &impl Sql, instance_id: &str) -> Result<bool, DbFault> {
+    let found = tx.rows(
+        "SELECT moving_side, moving_state FROM health WHERE instance_id = ?",
+        &[text(instance_id)],
+        |row| {
+            Ok((
+                row.maybe_text("moving_side")?,
+                row.maybe_text("moving_state")?,
+            ))
+        },
+    )?;
+    Ok(first(found).is_some_and(|(side, state)| {
+        side.as_deref() == Some("old") && matches!(state.as_deref(), Some("stopping" | "stopped"))
+    }))
+}
+
 fn read_left_out(tx: &impl Sql, release: &Release) -> Result<BTreeSet<String>, DbFault> {
     let found = tx.rows(
         "SELECT instance_id FROM rollout_left_out WHERE release = ?",
@@ -210,7 +230,7 @@ fn read_left_out(tx: &impl Sql, release: &Release) -> Result<BTreeSet<String>, D
 
 fn read_companies(tx: &impl Sql, rollout: &Rollout) -> Result<Vec<Company>, DbFault> {
     let ids = tx.rows(
-        "SELECT instance_id FROM instances ORDER BY number",
+        "SELECT instance_id FROM instances WHERE moved_at IS NULL ORDER BY number",
         &[],
         |row| row.text("instance_id"),
     )?;
@@ -223,6 +243,7 @@ fn read_companies(tx: &impl Sql, rollout: &Rollout) -> Result<Vec<Company>, DbFa
         let operations = read_operations(tx, &instance_id)?;
         let exchange = summarise_exchange(&operations, facts.release.as_ref());
         let health = read_health_view(tx, &instance_id)?;
+        let is_stopping = read_is_stopping(tx, &instance_id)?;
         let failed_to_release =
             has_failed_since(&operations, &rollout.release, rollout.counts_from);
         let is_rolled_back = is_rolled_back(&operations, rollout, facts.release.as_ref());
@@ -246,6 +267,7 @@ fn read_companies(tx: &impl Sql, rollout: &Rollout) -> Result<Vec<Company>, DbFa
             origin: exchange.origin,
             failed_to_release,
             holding,
+            is_stopping,
         });
     }
     Ok(companies)

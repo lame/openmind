@@ -13,6 +13,7 @@ use openmind_core::id::{Id, Person};
 use openmind_core::locale::Locale;
 use openmind_core::search::starts;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::directory::{
     ContactRow, Details, DirectoryLine, DirectoryRow, GuardianRow, Page, Presence, Reach,
 };
@@ -20,6 +21,7 @@ use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::schedule::UsedBy;
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
+use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
 use crate::memberships::is_member;
@@ -44,6 +46,23 @@ pub fn check_reach(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Res
     }
     let gives_roles = Need::Can(Permission::RolesEdit, Scope::Company);
     require(ask.actor, &Need::Strong(Box::new(gives_roles)))
+}
+
+/// Someone whose way to be reached is changed.
+pub fn reached(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<About, Stop> {
+    if repos.directory().get(person)?.is_none() {
+        return Ok(About::default());
+    }
+    let is_of_staff = !repos.people().roles(person)?.is_empty();
+    // Whoever can change how a colleague is reached can soon sign in as them.
+    let takes_company = is_of_staff.then_some(Permission::RolesEdit);
+    Ok(About {
+        owner: Some(person.clone()),
+        takes_company: takes_company.into_iter().collect(),
+        needs_strong: is_of_staff,
+        needs_person: is_of_staff,
+        ..about::takes(vec![Permission::PeopleEdit], risk)
+    })
 }
 
 pub(crate) fn line(row: DirectoryLine) -> PersonLine {

@@ -8,6 +8,7 @@ mod policy;
 mod problems;
 mod tools;
 
+use openmind_app::action::RuledBy;
 use openmind_app::actions::{visit, with_files};
 use serde_json::{Value, json};
 
@@ -31,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut groups = policy::Groups::default();
     visit(&mut groups);
     for (facts, need) in with_files() {
-        groups.add(&facts, false, &need);
+        groups.add(&facts, false, &need, RuledBy::Needs);
     }
     let files = json!({
         "generated/openapi.json": pretty(&document.finish())?,

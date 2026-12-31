@@ -68,6 +68,27 @@ pub fn sign_in_code(
     }
 }
 
+/// The test email of a rehearsal: a short code that proves emails can arrive at a studio's people.
+pub fn move_test_email(locale: &Locale, code: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{code} is your code to move your studio"),
+            text: format!(
+                "This is the test email of your studio's move. Type this code to confirm that \
+                 emails arrive: {code}\n\nIf you did not ask for it, you can ignore this email.\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{code} es tu código para mudar tu estudio"),
+            text: format!(
+                "Este es el correo de prueba de la mudanza de tu estudio. Escribe este código \
+                 para confirmar que los correos llegan: {code}\n\nSi no lo pediste, puedes \
+                 ignorar este correo.\n"
+            ),
+        },
+    }
+}
+
 /// The code for a new address of someone who has an account. It says so, because whoever gets it
 /// unasked would let a stranger use their address.
 pub fn address_code(locale: &Locale, company: &str, code: &str) -> Letter {
@@ -123,11 +144,57 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::EmailAdded => ways_changed(locale, company, Change::EmailAdded),
         Notice::EmailRemoved => ways_changed(locale, company, Change::EmailRemoved),
         Notice::MainEmailChanged => ways_changed(locale, company, Change::MainEmailChanged),
+        Notice::MoveTicketMade => move_ticket_made(locale, company),
+        Notice::MoveTicketTaken { address } => move_ticket_taken(locale, company, &address),
         Notice::SecondFactorReset => ways_changed(locale, company, Change::FactorsReset),
         Notice::OwnEmailAdded => ways_changed(locale, company, Change::OwnEmailAdded),
         Notice::OwnEmailRemoved => ways_changed(locale, company, Change::OwnEmailRemoved),
         Notice::OwnMainEmailChanged => ways_changed(locale, company, Change::OwnMainEmailChanged),
         Notice::ServiceRemoved => ways_changed(locale, company, Change::ServiceRemoved),
+    }
+}
+
+fn move_ticket_made(locale: &Locale, company: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{company}: a ticket to move the studio was made"),
+            text: format!(
+                "Someone made a ticket to move {company} to another host. Whoever has it can \
+                 take the studio's data to an instance of their own, so keep it safe. If you did \
+                 not make it, sign in and stop the move. It ends in seven days if nobody takes it.\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{company}: se creó un código para mudar el estudio"),
+            text: format!(
+                "Alguien creó un código para mudar {company} a otro servidor. Quien lo tenga puede \
+                 llevarse los datos del estudio a una instancia propia, así que guárdalo bien. Si \
+                 no lo creaste tú, entra y detén la mudanza. Termina en siete días si nadie lo usa.\n"
+            ),
+        },
+    }
+}
+
+fn move_ticket_taken(locale: &Locale, company: &str, address: &str) -> Letter {
+    match language(locale) {
+        Language::English => Letter {
+            subject: format!("{company}: the ticket to move the studio was taken"),
+            text: format!(
+                "The ticket to move {company} was taken by {address}. If that was you, there is \
+                 nothing to do. If it was not, sign in and stop the move. Stopping it keeps them \
+                 from the data here, but they already have the root key, and it cannot be changed \
+                 yet: they could open any backup that they get hold of.\n"
+            ),
+        },
+        Language::Spanish => Letter {
+            subject: format!("{company}: alguien usó el código para mudar el estudio"),
+            text: format!(
+                "El código para mudar {company} lo usó {address}. Si fuiste tú, no tienes que \
+                 hacer nada. Si no, entra y detén la mudanza. Detenerla les cierra los datos de \
+                 aquí, pero ya tienen la clave raíz, y todavía no se puede cambiar: podrían abrir \
+                 cualquier copia de seguridad que consigan.\n"
+            ),
+        },
     }
 }
 
@@ -593,6 +660,32 @@ pub fn more_days_here(locale: &Locale, days: u16) -> String {
         (Language::Spanish, days) => {
             format!("¿Necesitas más tiempo? Agrega {days} días a tu pase")
         }
+    }
+}
+
+/// Above a test that someone sent themselves.
+pub fn test_note(locale: &Locale, is_automatic: bool) -> &'static str {
+    match (language(locale), is_automatic) {
+        (Language::English, false) => {
+            "This is a test that you sent yourself. Nobody else got it. The link to stop these emails is your own and works."
+        }
+        (Language::English, true) => {
+            "This is a test that you sent yourself. Nobody else got it. The link to stop these emails is your own and works. The page for answers, offers and languages opens only from a real one."
+        }
+        (Language::Spanish, false) => {
+            "Esta es una prueba que pediste para ti. Nadie más la recibió. El enlace para dejar de recibir estos correos es el tuyo y funciona."
+        }
+        (Language::Spanish, true) => {
+            "Esta es una prueba que pediste para ti. Nadie más la recibió. El enlace para dejar de recibir estos correos es el tuyo y funciona. La página para respuestas, ofertas e idiomas solo se abre desde un correo de verdad."
+        }
+    }
+}
+
+/// The subject of a test, so whoever gets it knows that it is not the real one.
+pub fn test_subject(locale: &Locale, subject: &str) -> String {
+    match language(locale) {
+        Language::English => format!("Test: {subject}"),
+        Language::Spanish => format!("Prueba: {subject}"),
     }
 }
 

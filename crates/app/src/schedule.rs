@@ -69,6 +69,7 @@ impl Public {
         if !is_public || !self.planned.contains(&row.service) {
             return None;
         }
+        let left_in_person = places_left(&row, filled);
         let instructor = row.staging.instructor;
         let places = Places {
             in_person: row.staging.capacity,
@@ -84,11 +85,20 @@ impl Public {
             instructor_id: instructor.filter(|person| self.instructors.contains(person)),
             room: room.cloned(),
             online: row.staging.online_capacity > 0,
-            places_left: left.in_person,
+            places_left: left_in_person,
             online_places_left: left.online,
             cancelled: row.state == SessionState::Cancelled,
         })
     }
+}
+
+/// How many places in the room a session has left, as the public page shows it.
+pub(crate) fn places_left(session: &SessionRow, filled: Filled) -> u32 {
+    let places = Places {
+        in_person: session.staging.capacity,
+        online: session.staging.online_capacity,
+    };
+    places.minus(filled.taken).in_person
 }
 
 fn is_wanted<T: PartialEq>(wanted: Option<&T>, has: Option<&T>) -> bool {

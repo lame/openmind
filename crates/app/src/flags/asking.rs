@@ -11,6 +11,7 @@ use openmind_core::flag::{
 use openmind_core::id::{Id, Person};
 use openmind_core::pass::{PassState, UsesLeft};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flag_tests::FlagTestRow;
 use openmind_ports::repos::flags::Audience;
@@ -20,7 +21,8 @@ use serde_json::{Map, Value};
 
 use super::known::Read;
 use super::makes;
-use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::levels::level_now;
 use crate::marketing::choosing::is_staff;
 use crate::passes::worth::{earliest_today, state_shown};
@@ -265,6 +267,8 @@ impl Query for TryFlags {
         scope: Some(ApiScope::ReadPeople),
     };
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             environment: Environment::Test,
@@ -275,6 +279,16 @@ impl Query for TryFlags {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        // Of what cannot be read, nothing is told.
+        let who = read_who(Some(&self.who));
+        let mut permissions = vec![Permission::MarketingEdit];
+        if who.is_ok_and(|who| who.key(PERSON).is_some()) {
+            permissions.push(Permission::PeopleView);
+        }
+        Ok(about::takes(permissions, Risk::Draft))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagsTried, Stop> {

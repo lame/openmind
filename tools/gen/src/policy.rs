@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
-use openmind_app::action::{CalledFrom, Command, Facts, Query, Risk};
+use openmind_app::action::{CalledFrom, Command, Facts, Query, Risk, RuledBy};
 use openmind_app::actions::Visit;
 use openmind_core::access::{ApiScope, Need, Permission};
 use schemars::JsonSchema;
@@ -14,18 +14,6 @@ const ACTIONS: &str = "\
 # Made by `npm run gen`. Do not edit.
 # Each action, and the groups it is in. The rules speak of groups. It is worked out from its example.
 ";
-/// These ask for more, or are more serious, for one input than for another, and the rules do not see
-/// the input yet. Until they do, the rules let nobody do them. The list may only get shorter.
-const LATER: [&str; 8] = [
-    "add_contact",
-    "create_flag",
-    "disconnect_app",
-    "list_grants",
-    "set_flag",
-    "start_connection",
-    "stop_flag_test",
-    "turn_auto_email",
-];
 const RULES: &str = "// Made by `npm run gen`. Do not edit.\n";
 
 #[derive(Default)]
@@ -87,17 +75,61 @@ fn groups(need: &Need, into: &mut Vec<String>) {
     into.push(group);
 }
 
+/// Whether one of several needs asks for a better sign-in than the others. A group cannot say that. An
+/// action with rules of its own says it by what it is about.
+fn is_uneven(need: &Need) -> bool {
+    match need {
+        Need::AnyOf(needs) => needs.iter().any(Need::asks_for_a_sign_in),
+        Need::Fresh(need) | Need::Strong(need) => is_uneven(need),
+        Need::Public | Need::SignedIn | Need::Own(_) | Need::Can(..) | Need::CanSomewhere(_) => {
+            false
+        }
+    }
+}
+
+/// The groups that its needs put it in.
+fn opened_by(need: &Need, ruled_by: RuledBy) -> Vec<String> {
+    let mut found = Vec::new();
+    groups(need, &mut found);
+    match ruled_by {
+        RuledBy::Needs => {}
+        RuledBy::There => {
+            // What is needed somewhere is needed where the thing is.
+            // Only at the start: "at.company.edit" has "any." in it too.
+            for group in &mut found {
+                if let Some(permission) = group.strip_prefix("any.") {
+                    *group = format!("at.{permission}");
+                }
+            }
+        }
+        // Its own rules say who may. What they need to have shown stays, if it is the same for all.
+        RuledBy::TakesThere
+        | RuledBy::TakesAnywhere
+        | RuledBy::About
+        | RuledBy::Hidden
+        | RuledBy::Own
+        | RuledBy::Family => found.retain(|group| group.starts_with("step.") && !is_uneven(need)),
+    }
+    found
+}
+
 impl Groups {
-    pub fn add(&mut self, facts: &Facts, is_serious: bool, need: &Need) {
-        if !has_one_place(need) {
+    pub fn add(&mut self, facts: &Facts, is_serious: bool, need: &Need, ruled_by: RuledBy) {
+        let has_own_rules = !matches!(ruled_by, RuledBy::Needs | RuledBy::There);
+        if !has_one_place(need) || is_uneven(need) && !has_own_rules {
             self.wrong.push(facts.name);
         }
-        if LATER.contains(&facts.name) {
-            writeln!(self.actions, "{}: later", facts.name).ok();
-            return;
-        }
-        let mut found = Vec::new();
-        groups(need, &mut found);
+        let mut found = opened_by(need, ruled_by);
+        let more: &[&str] = match ruled_by {
+            RuledBy::Needs => &[],
+            RuledBy::There | RuledBy::About => &["by.about"],
+            RuledBy::TakesThere => &["by.about", "takes.there"],
+            RuledBy::TakesAnywhere => &["by.about", "takes.anywhere"],
+            RuledBy::Hidden => &["by.about", "hidden"],
+            RuledBy::Own => &["by.about", "of.owner", "hidden"],
+            RuledBy::Family => &["by.about", "of.owner", "of.family", "hidden"],
+        };
+        found.extend(more.iter().map(|group| (*group).to_owned()));
         if facts.from == CalledFrom::OwnPages {
             found.push("pages.ours".to_owned());
         }
@@ -107,7 +139,9 @@ impl Groups {
         if facts.scope.is_none() || need.asks_for_a_sign_in() {
             found.push("people.only".to_owned());
         }
-        if is_serious {
+        // Those that take more for one thing than for another also say whether this one is serious.
+        let says_it_itself = matches!(ruled_by, RuledBy::TakesThere | RuledBy::TakesAnywhere);
+        if is_serious && !says_it_itself {
             found.push("risk.serious".to_owned());
         }
         // Writing to a String cannot fail.
@@ -179,7 +213,7 @@ impl Groups {
 
 impl Visit for Groups {
     fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self) {
-        self.add(&Q::FACTS, false, &Q::example().needs());
+        self.add(&Q::FACTS, false, &Q::example().needs(), Q::RULED_BY);
     }
 
     fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self) {
@@ -188,6 +222,7 @@ impl Visit for Groups {
             &C::FACTS,
             example.risk() >= Risk::ReachesPeople,
             &example.needs(),
+            C::RULED_BY,
         );
     }
 }

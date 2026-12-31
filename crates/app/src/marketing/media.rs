@@ -7,13 +7,14 @@ use jiff::SignedDuration;
 use openmind_contract::me::Done;
 use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{Actor, ApiScope, Need};
+use openmind_core::access::{Actor, ApiScope, Need, Permission};
 use openmind_core::id::{Id, MediaItem};
 use openmind_core::media::{MediaKind, mark, tags};
 use openmind_core::picture::Picture;
 use openmind_core::sign_in::after;
 use openmind_core::social::{PeopleShown, PostMedia};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::repos::marketing::Kept;
@@ -23,8 +24,11 @@ use openmind_ports::service::Written;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{kept, makes, small};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
+use super::{email_pictures, kept, makes, small};
+use crate::about;
+use crate::action::{
+    Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, SessionChange, Stop,
+};
 use crate::actions::{Answer, Failed, Outcome};
 use crate::form::{Form, LONGEST_NAME};
 use crate::parts::Parts;
@@ -33,7 +37,7 @@ use crate::run::{allow, failed};
 /// Where the bytes of a picture come in and go out. They are no JSON, so they are no actions.
 pub const ADDRESS: &str = "/api/v1/marketing/media/file";
 /// More than a phone makes of a photo, and little enough to hold in memory.
-pub const LARGEST_PICTURE: usize = 10 * 1024 * 1024;
+pub const LARGEST_PICTURE: usize = openmind_core::media::LARGEST_FILE_PART;
 const LONGEST_ALT_TEXT: usize = 1_000;
 const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
 
@@ -62,6 +66,7 @@ pub(super) fn note(media: &Id<MediaItem>, repos: &dyn Repos, ask: &Ask<'_>) -> R
 }
 
 pub(super) fn info(row: MediaRow) -> MediaInfo {
+    let fits_email = email_pictures::fits_an_email(&row);
     MediaInfo {
         address: format!("{ADDRESS}?media_id={}", row.id),
         small_address: row
@@ -77,6 +82,7 @@ pub(super) fn info(row: MediaRow) -> MediaInfo {
         seconds: row.file.clip.map(|clip| clip.seconds),
         width: row.width,
         height: row.height,
+        fits_email,
         version: row.version,
     }
 }
@@ -285,17 +291,29 @@ impl Query for ListMedia {
     }
 }
 
+/// Whether the change says who is shown, which only a person may say.
+fn is_word_of_people(people: PeopleShown, row: &MediaRow) -> bool {
+    people != row.people && people != PeopleShown::NotAskedYet
+}
+
+/// Whether the change describes anew what clients get in an email, which only a person may do.
+fn is_word_to_clients(typed: &str, row: &MediaRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    Ok(typed.trim() != row.alt_text && repos.media().goes_out(&row.id)?)
+}
+
 impl Command for ChangeMedia {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "change_media",
         path: "/api/v1/marketing/media/change",
         title: "Describe a picture or clip",
-        description: "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
+        description: "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, that nobody is shown, or change the description of a picture in an email that is approved, where it cannot be emptied.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
     const RISK: Risk = Risk::Draft;
+
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
 
     fn example() -> Self {
         Self {
@@ -313,21 +331,38 @@ impl Command for ChangeMedia {
         makes()
     }
 
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.media().get(&self.media_id)?;
+        let Some(row) = row.filter(|row| row.kept == Kept::Yes) else {
+            return Ok(About::default());
+        };
+        let mut about = about::takes(vec![Permission::MarketingEdit], self.risk());
+        about.needs_person = is_word_of_people(self.people, &row)
+            || is_word_to_clients(&self.alt_text, &row, repos)?;
+        Ok(about)
+    }
+
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = media(&self.media_id, repos)?;
         // Only a person can know that people agreed. It may put a picture back on a website.
-        let is_word_of_people =
-            self.people != row.people && self.people != PeopleShown::NotAskedYet;
+        let is_word_of_people = is_word_of_people(self.people, &row);
         if is_word_of_people && matches!(ask.actor, Actor::Agent { .. }) {
             return Err(ProblemCode::NeedsPerson.into());
         }
         let mut form = Form::default();
         let tags = tags(&self.tags);
         form.check("tags", tags.is_some());
+        let title = form.text("title", &self.title, LONGEST_NAME);
+        let alt_text = form.maybe_text("alt_text", &self.alt_text, LONGEST_ALT_TEXT);
+        let goes_out = is_word_to_clients(&self.alt_text, &row, repos)?;
+        if goes_out && matches!(ask.actor, Actor::Agent { .. }) {
+            return Err(ProblemCode::NeedsPerson.into());
+        }
+        form.check("alt_text", !(goes_out && alt_text.is_empty()));
         let row = MediaRow {
             tags: tags.unwrap_or_default(),
-            title: form.text("title", &self.title, LONGEST_NAME),
-            alt_text: form.maybe_text("alt_text", &self.alt_text, LONGEST_ALT_TEXT),
+            title,
+            alt_text,
             credit: form.maybe_text("credit", &self.credit, LONGEST_NAME),
             people: self.people,
             version: self.version,
@@ -346,7 +381,7 @@ impl Command for RemoveMedia {
         name: "remove_media",
         path: "/api/v1/marketing/media/remove",
         title: "Remove a picture or clip",
-        description: "Deletes a picture or clip for good. Not one that a post still needs.",
+        description: "Deletes a picture or clip for good. Not one that a post or an email still needs. Emails that went out no longer show it.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };

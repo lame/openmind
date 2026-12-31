@@ -104,6 +104,12 @@ impl Agreed {
         (!no).then_some(Self { person })
     }
 
+    /// For a test of an email that this person asked for themselves a moment ago, and that goes to
+    /// nobody else. It says nothing of news and offers.
+    pub fn for_a_test(person: Id<Person>) -> Self {
+        Self { person }
+    }
+
     pub fn person(&self) -> &Id<Person> {
         &self.person
     }

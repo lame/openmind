@@ -16,6 +16,7 @@ use openmind_core::schedule::{Rule, Slot, slot};
 use openmind_core::studio::StudioState;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::homes::HomeRow;
@@ -25,7 +26,8 @@ use openmind_ports::repos::standing::StandingRow;
 
 use super::moving::times_to_move;
 use super::option;
-use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, RuledBy, Stop};
 use crate::family::on_behalf_of;
 use crate::homes::home;
 use crate::instructors::shown_instructors;
@@ -487,6 +489,8 @@ impl Query for ListFreeTimes {
         scope: Some(ApiScope::ReadPublic),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -502,6 +506,13 @@ impl Query for ListFreeTimes {
 
     fn needs(&self) -> Need {
         Need::Public
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        match &self.moving {
+            Some(booking) => about::of_booking(booking, repos),
+            None => about::of_owner(self.person_id.clone(), repos),
+        }
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FreeTimes, Stop> {

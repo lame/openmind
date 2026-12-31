@@ -200,7 +200,7 @@ pub(crate) fn ways_changed(
 ) -> Result<(), Stop> {
     let event = DomainEvent::SignInWaysChanged {
         person: person.clone(),
-        notice,
+        notice: notice.clone(),
     };
     repos.events().add(&event, ask.actor, ask.now)?;
     Ok(tell(person, notice, repos, ask)?)

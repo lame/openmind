@@ -116,6 +116,14 @@ pub trait PracticeRepo {
         import: &Id<Import>,
         part: ImportPart,
     ) -> Result<Option<Timestamp>, DbFault>;
+    /// When this part was last read. While a round is still read, that is the round before.
+    fn last_read(
+        &self,
+        import: &Id<Import>,
+        part: ImportPart,
+    ) -> Result<Option<Timestamp>, DbFault>;
+    /// How many bookings and cancels had both answers, and how many went differently here.
+    fn of_bookings(&self, import: &Id<Import>) -> Result<(u32, u32), DbFault>;
     /// Deletes some of it. Whether there was any.
     fn forget(&self, import: &Id<Import>, most: u32) -> Result<bool, DbFault>;
 }

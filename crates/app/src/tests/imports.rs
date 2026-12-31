@@ -72,12 +72,15 @@ const ALL: &[(ImportPart, &str)] = &[
 ];
 
 mod across;
+mod answers;
 mod direct;
 mod edges;
+mod heard;
 mod joined;
 mod lines;
 mod practice;
 mod saved_cards;
+mod soon;
 
 pub(super) struct Moving {
     pub office: Office,

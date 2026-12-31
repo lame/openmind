@@ -205,6 +205,35 @@ fn a_small_copy_has_the_shape_of_its_picture() {
     }
 }
 
+fn webp(width: u8, height: u8) -> Vec<u8> {
+    let mut body = b"WEBP".to_vec();
+    let head = [
+        0,
+        0,
+        0,
+        0,
+        width.saturating_sub(1),
+        0,
+        0,
+        height.saturating_sub(1),
+        0,
+        0,
+    ];
+    body.extend_from_slice(b"VP8X");
+    body.extend_from_slice(&u32::try_from(head.len()).unwrap().to_le_bytes());
+    body.extend_from_slice(&head);
+    let length = u32::try_from(body.len()).unwrap();
+    [b"RIFF", &length.to_le_bytes()[..], &body].concat()
+}
+
+#[test]
+fn a_webp_is_no_small_copy() {
+    let site = Site::open();
+    let one = site.picture(1);
+    let refused = wrong(site.small(&one, &webp(2, 2)));
+    assert_eq!(refused, wrong(site.small(&one, b"no picture")));
+}
+
 #[test]
 fn a_program_neither_chooses_the_small_copy_nor_says_that_people_agreed() {
     let site = Site::open();

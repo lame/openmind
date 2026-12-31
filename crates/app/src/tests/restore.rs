@@ -16,7 +16,7 @@ use super::backups::Room;
 use super::office::{ANA, Office};
 use super::*;
 use crate::backups::{Tools, run_due};
-use crate::restore::{RestoreFault, kept, preview, restore};
+use crate::restore::{RestoreFault, Restoring, kept, preview, restore};
 
 struct At(Timestamp);
 
@@ -101,7 +101,16 @@ impl Past {
         let store = &self.office.studio.store;
         self.with(|tools, ask| {
             let clock: &dyn Clock = &At(ask.now);
-            restore((tools, store), (&ask.secrets.root, clock), id, needs_fresh).now_or_never()
+            restore(
+                (tools, store),
+                (&ask.secrets.root, clock),
+                id,
+                Restoring {
+                    needs_fresh,
+                    after_move: None,
+                },
+            )
+            .now_or_never()
         })
         .unwrap()
     }
@@ -516,6 +525,10 @@ const SINCE: &str = "
     DELETE FROM passkeys;
     UPDATE role_grants SET revoked_at = 7 WHERE role_grant_id = 'gone';
     UPDATE test_key SET key_hash = 'new';
+    UPDATE old_answer_keys SET key_hash = 'new' WHERE key_hash = 'replaced';
+    DELETE FROM old_answer_keys WHERE key_hash = 'ended';
+    INSERT INTO kept_noes (kind, about, request_json, at)
+    VALUES ('text', '+12025550103', '{}', 7);
     UPDATE memberships SET state = 'ended' WHERE membership_id = 'later';
     UPDATE billing_periods SET state = 'paid' WHERE membership_id = 'retried';
     INSERT INTO billing_periods (membership_id, period_from_on, period_until_on, number,
@@ -531,7 +544,16 @@ const BEFORE: &str = "
     INSERT INTO passkeys VALUES ('stolen', 'per_00000000020000000000000000', '', 0, '', 0, NULL);
     INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
     VALUES ('gone', 'per_00000000020000000000000000', 'bookkeeper', 0);
-    INSERT INTO test_key VALUES (1, 'old', 0);";
+    INSERT INTO test_key VALUES (1, 'old', 0);
+    INSERT INTO imports (import_id, merchant_id, studio_id, source, future_uses, state, round,
+      started_by, started_at)
+    SELECT value, 'mer_00000000010000000000000000', 'stu_00000000010000000000000000', 'mindbody',
+      'already_taken', iif(value = 'one', 'applied', 'undone'), 1,
+      'per_00000000010000000000000000', 0
+    FROM json_each('[\"one\", \"two\"]');
+    INSERT INTO old_answer_keys (import_id, key_hash, made_at, made_by)
+    VALUES ('one', 'replaced', 0, 'per_00000000010000000000000000'),
+      ('two', 'ended', 0, 'per_00000000010000000000000000');";
 
 fn with_a_past() -> (Past, Id<Backup>) {
     let mut past = Past::new();
@@ -560,6 +582,12 @@ fn what_was_sent_and_taken_away_since_stays_so() {
     assert_eq!(past.count(sent), 2);
     let numbers = "SELECT count(*) AS n FROM report_emails WHERE sent_until = '2027-01-04'";
     assert_eq!(past.count(numbers), 1);
+    let keys = "SELECT count(*) AS n FROM old_answer_keys";
+    assert_eq!(past.count(keys), 1);
+    let new = "SELECT count(*) AS n FROM old_answer_keys WHERE key_hash = 'new'";
+    assert_eq!(past.count(new), 1);
+    // Whoever said it was told that it is done.
+    assert_eq!(past.count("SELECT count(*) AS n FROM kept_noes"), 1);
 }
 
 #[test]
