@@ -373,6 +373,8 @@ impl Command for RemoveGuardian {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             guardian_id: Id::example(1),
@@ -384,8 +386,13 @@ impl Command for RemoveGuardian {
         Need::CanSomewhere(Permission::PeopleEdit)
     }
 
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        reached(&self.dependent_id, repos, self.risk())
+    }
+
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let (guardian, dependent) = (&self.guardian_id, &self.dependent_id);
+        check_reach(&known(dependent, repos)?.id, repos, ask)?;
         if repos.directory().remove_guardian(guardian, dependent)? == 0 {
             return Err(ProblemCode::NotFound.into());
         }

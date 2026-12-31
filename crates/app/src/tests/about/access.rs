@@ -6,7 +6,8 @@ use openmind_contract::joining::JoinRecords;
 use openmind_contract::linked::{DisconnectApp, StartConnection};
 use openmind_contract::moving::{EndMove, GetMove, MakeMoveTicket};
 use openmind_contract::people::{
-    AddContact, ContactAddress, LetClientIn, MakeMainContact, RemoveContact, SetGuardian,
+    AddContact, ContactAddress, LetClientIn, MakeMainContact, RemoveContact, RemoveGuardian,
+    SetGuardian,
 };
 use openmind_contract::team::{GiveRole, RoleChoice, TakeRole};
 use openmind_core::access::Role;
@@ -51,6 +52,11 @@ INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in, i
   ('cnt_00000000060000000000000000', 'per_00000000080000000000000000', 'phone', '+12025550108', 0, 1),
   ('cnt_00000000070000000000000000', 'per_00000000010000000000000000', 'email', 'ana@example.com', 0, 1),
   ('cnt_00000000080000000000000000', 'per_00000000010000000000000000', 'phone', '+12025550101', 0, 1);
+INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay) VALUES
+  ('per_00000000070000000000000000', 'per_00000000060000000000000000', 1, 1),
+  ('per_00000000070000000000000000', 'per_00000000090000000000000000', 1, 1),
+  ('per_00000000070000000000000000', 'per_00000000080000000000000000', 1, 1),
+  ('per_00000000070000000000000000', 'per_00000000010000000000000000', 1, 1);
 INSERT INTO authenticators (person_id, secret_sealed, last_step, confirmed_at) VALUES
   ('per_00000000030000000000000000', 'sealed-3', 0, 1),
   ('per_00000000090000000000000000', 'sealed-9', 0, 1),
@@ -135,6 +141,12 @@ fn contacts() -> Vec<Case> {
             can_pay: true,
         }));
     }
+    for person in [6, STAFF, ADMIN, OWNER] {
+        cases.push(staff_command(&RemoveGuardian {
+            guardian_id: id(7),
+            dependent_id: id(person),
+        }));
+    }
     cases.extend(getting_in());
     cases.push(missing(staff_command(&AddContact {
         person_id: id(99),
@@ -145,6 +157,10 @@ fn contacts() -> Vec<Case> {
         dependent_id: id(CLIENT),
         can_book: true,
         can_pay: true,
+    })));
+    cases.push(missing(staff_command(&RemoveGuardian {
+        guardian_id: id(6),
+        dependent_id: id(99),
     })));
     cases.push(missing(staff_command(&SetGuardian {
         guardian_id: id(6),
@@ -231,6 +247,7 @@ fn give_roles() -> Vec<Case> {
             person_id: id(6),
             role,
             studio_id,
+            email: Some("flo@example.com".to_owned()),
         };
         cases.push(staff_command(&give));
     }
@@ -251,6 +268,7 @@ fn give_roles() -> Vec<Case> {
             person_id: id(person),
             role,
             studio_id: studio,
+            email: Some("flo@example.com".to_owned()),
         };
         cases.push(missing(staff_command(&give)));
     }

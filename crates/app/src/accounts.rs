@@ -8,7 +8,7 @@ use openmind_contract::accounts::{
 use openmind_contract::me::{Done, Sessions};
 use openmind_contract::people::ContactAddress;
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
+use openmind_core::access::{Need, Permission};
 use openmind_core::id::{Id, Person};
 use openmind_ports::decide::About;
 use openmind_ports::effects::Notice;
@@ -32,32 +32,10 @@ fn edits() -> Need {
     Need::CanSomewhere(Permission::PeopleEdit)
 }
 
-fn is_owner(roles: &[RoleAt]) -> bool {
-    let mut roles = roles.iter();
-    roles.any(|held| held.role == HeldRole::Named(Role::Owner))
-}
-
-/// Someone whose sign-in is changed, and an owner only for an owner.
-fn reached_about(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<About, Stop> {
-    let mut about = reached(person, repos, risk)?;
-    if is_owner(&repos.people().roles(person)?) {
-        about.role = Some(RoleAt {
-            role: HeldRole::Named(Role::Owner),
-            at: Scope::Company,
-        });
-    }
-    Ok(about)
-}
-
-/// The person, if who asks may change how they sign in. For someone who works here, that is only
-/// for who gives roles, and for an owner only for another owner.
+/// The person, if who asks may change how they sign in.
 fn changeable(id: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Id<Person>, Stop> {
     let person = known(id, repos)?.id;
     check_reach(&person, repos, ask)?;
-    let by_owner = matches!(ask.actor, Actor::Person { roles, .. } if is_owner(roles));
-    if is_owner(&repos.people().roles(&person)?) && !by_owner {
-        return Err(ProblemCode::NotAllowed.into());
-    }
     Ok(person)
 }
 
@@ -223,7 +201,7 @@ impl Command for SignOutPerson {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        reached_about(&self.person_id, repos, self.risk())
+        reached(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -259,7 +237,7 @@ impl Command for BlockSignIn {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        reached_about(&self.person_id, repos, self.risk())
+        reached(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -310,7 +288,7 @@ impl Command for AllowSignIn {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        reached_about(&self.person_id, repos, self.risk())
+        reached(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -349,7 +327,7 @@ impl Command for ResetSecondFactor {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        reached_about(&self.person_id, repos, self.risk())
+        reached(&self.person_id, repos, self.risk())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

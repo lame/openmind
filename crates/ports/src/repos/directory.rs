@@ -129,6 +129,12 @@ pub trait DirectoryRepo {
     fn is_client_of(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<bool, DbFault>;
     /// Someone may sign in with this one, as if it had come with the record.
     fn let_in(&self, person: &Id<Person>, id: &Id<ContactPoint>) -> Result<(), DbFault>;
+    /// No email of theirs signs them in any more or counts as proven, but this one if it did.
+    fn close_emails(
+        &self,
+        person: &Id<Person>,
+        but: Option<&Id<ContactPoint>>,
+    ) -> Result<(), DbFault>;
     fn make_main(&self, person: &Id<Person>, contact: &ContactRow) -> Result<(), DbFault>;
 
     fn guardians(&self, dependent: &Id<Person>) -> Result<Vec<GuardianRow>, DbFault>;

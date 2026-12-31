@@ -602,11 +602,6 @@ agents: with ReadStudio
   list_discounts
 
 people: Owner Admin; of the studio: nobody; of another: nobody
-sign-in: again
-agents: never
-  let_client_in *
-
-people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
 agents: never
   change_company
@@ -662,13 +657,6 @@ agents: never
   cut_over *
 
 people: Owner Admin; of the studio: nobody; of another: nobody
-sign-in: again, with all factors
-agents: proposes with EditPeople
-  add_contact
-  remove_contact *
-  make_main_contact *
-
-people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
   list_sign_in_providers
@@ -717,9 +705,21 @@ agents: with ReadStudio
   list_webhooks
 
 people: Owner; of the studio: nobody; of another: nobody
+sign-in: again
+agents: never
+  let_client_in *
+
+people: Owner; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
 agents: never
   take_role
+
+people: Owner; of the studio: nobody; of another: nobody
+sign-in: again, with all factors
+agents: proposes with EditPeople
+  add_contact
+  remove_contact *
+  make_main_contact *
 
 people: Owner; of the studio: nobody; of another: nobody
 sign-in: usual

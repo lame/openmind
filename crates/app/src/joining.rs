@@ -19,7 +19,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::contacts::{emails, tell_each};
-use crate::letting_in::{require_manager_of, takes_manager_of};
+use crate::letting_in::{end_ways_in, require_manager_of, takes_manager_of};
 use crate::people::{address, check_reach, known, line, reached};
 use crate::saved_cards::forget_all_of;
 use crate::sign_in::end_all;
@@ -168,6 +168,10 @@ impl Command for JoinRecords {
         }
         if !repos.joining().obstacles(&keep.id, &other)?.is_empty() {
             return Err(ProblemCode::CannotJoin.into());
+        }
+        if !repos.people().roles(&keep.id)?.is_empty() {
+            // Nothing that opened the other opens the account of someone who works here.
+            end_ways_in(&other, None, repos, ask)?;
         }
         repos.agents().end_grants(Some(&other), ask.now)?;
         repos

@@ -160,6 +160,13 @@ fn reach(
     let directory = round.repos.directory();
     let contacts = directory.contacts(person)?;
     let has = |reach: &Reach| contacts.iter().find(|one| one.reach == *reach);
+    if !round.repos.people().roles(person)?.is_empty() {
+        // Only who gives roles changes how someone who works here is reached.
+        if new.as_ref().is_some_and(|new| has(new).is_none()) {
+            notes.push(Trouble::of(TroubleKind::ChangedHere, field));
+        }
+        return Ok(());
+    }
     match (old.as_ref(), old.as_ref().and_then(has)) {
         // Whoever signs in with it keeps it.
         (Some(_), Some(one)) if !one.signs_in => directory.remove_contact(person, one)?,

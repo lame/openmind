@@ -170,7 +170,7 @@ remove_contact: by.about takes.anywhere pages.ours scope.edit_people
 let_client_in: step.fresh by.about takes.anywhere pages.ours people.only
 make_main_contact: by.about takes.anywhere pages.ours scope.edit_people
 set_guardian: by.about takes.anywhere pages.ours scope.edit_people
-remove_guardian: any.people.edit pages.ours scope.edit_people risk.serious
+remove_guardian: by.about takes.anywhere pages.ours scope.edit_people
 list_tags: any.people.view pages.ours scope.read_people
 create_tag: any.people.edit pages.ours scope.edit_people
 change_tag: any.people.edit pages.ours scope.edit_people

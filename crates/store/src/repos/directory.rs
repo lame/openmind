@@ -357,6 +357,19 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn close_emails(
+        &self,
+        person: &Id<Person>,
+        but: Option<&Id<ContactPoint>>,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE contact_points SET sign_in = 0, verified_at = NULL, added_later = 1
+             WHERE person_id = ? AND kind = 'email' AND contact_point_id IS NOT ?",
+            &[person.as_str().into(), but.map(Id::as_str).into()],
+        )?;
+        Ok(())
+    }
+
     fn make_main(&self, person: &Id<Person>, contact: &ContactRow) -> Result<(), DbFault> {
         let (kind, _) = parts(&contact.reach);
         // One after the other, because two main ones are refused even for a moment.

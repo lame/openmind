@@ -121,6 +121,7 @@ fn is_by_staff(change: Change) -> bool {
         | Change::MainEmailChanged
         | Change::RecordsJoined
         | Change::LetIn
+        | Change::WorksHere
         | Change::GuardianSet
         | Change::GuardianAdded
         | Change::LooksAfter
@@ -152,6 +153,7 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::MainEmailChanged => ways_changed(locale, company, Change::MainEmailChanged),
         Notice::RecordsJoined => ways_changed(locale, company, Change::RecordsJoined),
         Notice::LetIn => ways_changed(locale, company, Change::LetIn),
+        Notice::WorksHere => ways_changed(locale, company, Change::WorksHere),
         Notice::GuardianSet => ways_changed(locale, company, Change::GuardianSet),
         Notice::GuardianAdded => ways_changed(locale, company, Change::GuardianAdded),
         Notice::LooksAfter => ways_changed(locale, company, Change::LooksAfter),
@@ -343,6 +345,7 @@ enum Change {
     MainEmailChanged,
     RecordsJoined,
     LetIn,
+    WorksHere,
     GuardianSet,
     GuardianAdded,
     LooksAfter,
@@ -367,6 +370,9 @@ fn what_changed(change: Change) -> &'static str {
         Change::RecordsJoined => "The studio joined two records of you into one",
         Change::LetIn => {
             "The studio let another email address sign in to your account, and removed your saved cards"
+        }
+        Change::WorksHere => {
+            "The studio gave you a role, and only the email address it chose now signs you in"
         }
         Change::GuardianSet => "Someone else can now book or pay for you",
         Change::GuardianAdded => "Someone else can now book or pay for someone you look after",
@@ -393,6 +399,9 @@ fn what_changed_in_spanish(change: Change) -> &'static str {
         Change::RecordsJoined => "El estudio unió dos fichas tuyas en una",
         Change::LetIn => {
             "El estudio dejó entrar a tu cuenta con otra dirección de correo y quitó tus tarjetas guardadas"
+        }
+        Change::WorksHere => {
+            "El estudio te dio un rol, y ahora solo entras con la dirección de correo que eligió"
         }
         Change::GuardianSet => "Otra persona ya puede reservar o pagar por ti",
         Change::GuardianAdded => {

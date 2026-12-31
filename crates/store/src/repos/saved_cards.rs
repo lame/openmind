@@ -35,6 +35,18 @@ macro_rules! may_have_card {
 }
 pub(super) use may_have_card;
 
+macro_rules! works_here {
+    ($who:literal) => {
+        concat!(
+            "EXISTS (SELECT 1 FROM role_grants AS works WHERE works.revoked_at IS NULL
+                AND works.person_id = ",
+            $who,
+            ")"
+        )
+    };
+}
+pub(super) use works_here;
+
 /// Whether an address that was written down later does not open the account of `$who`.
 macro_rules! is_shut {
     ($who:literal) => {
@@ -47,7 +59,9 @@ macro_rules! is_shut {
             ") OR EXISTS (SELECT 1 FROM form_answers AS kept WHERE kept.answers_sealed IS NOT NULL
                 AND kept.signed_by = ",
             $who,
-            "))"
+            ") OR ",
+            $crate::repos::saved_cards::works_here!($who),
+            ")"
         )
     };
 }

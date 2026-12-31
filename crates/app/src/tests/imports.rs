@@ -774,6 +774,24 @@ fn what_staff_changed_here_is_not_overwritten() {
     assert_eq!(found(&moving.rows(ImportPart::People)), [changed_here]);
 }
 
+/// An import does not say how someone who works here is reached, and so who signs in as them.
+#[test]
+fn an_import_leaves_the_addresses_of_the_team_alone() {
+    let moving = Moving::applied();
+    let addresses = "SELECT count(*) AS n FROM contact_points WHERE value = 'eva@new.example'";
+    moving.office.studio.script(
+        "INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
+         SELECT 'rol_00000000090000000000000000', person_id, 'manager', 0 FROM people
+         WHERE given_name = 'Eve'",
+    );
+    let text = PEOPLE.replace("eve@example.com", "eva@new.example");
+    assert_ne!(text, PEOPLE);
+    moving.catches_up(ImportPart::People, &text);
+    assert_eq!(moving.counts(addresses), 0);
+    let changed_here = (TroubleKind::ChangedHere, Field::Email);
+    assert_eq!(found(&moving.rows(ImportPart::People)), [changed_here]);
+}
+
 const HELD: &str = "Client ID,Membership,Price,Next Billing Date,Billing Cycle,Status,Suspended Until,End Date\n\
     100,Unlimited,$100.00,1/20/2027,Monthly,Suspended,2/1/2027,\n\
     101,Unlimited,$100.00,1/20/2027,Monthly,Cancelled,,1/20/2027\n\

@@ -331,6 +331,8 @@ pub enum Notice {
     RecordsJoined,
     /// Staff let them sign in with a new address, and their cards were forgotten.
     LetIn,
+    /// They got their first role or became an owner, and only the address that was named with it opens the account.
+    WorksHere,
     /// Staff let someone book or pay for them.
     GuardianSet,
     /// Staff let one more person look after someone whom they look after.

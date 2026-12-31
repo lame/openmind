@@ -7691,7 +7691,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let a client sign in with a new email
-         * @description For someone who can't sign in with their old email any more. An email that staff wrote down later does not open an account that keeps a card or answers to forms, until this is done. It forgets every saved card, so memberships then wait for another one, and tells every email of the client.
+         * @description For someone who can't sign in with their old email any more. An email that staff wrote down later does not open an account that keeps a card or answers to forms, or that of someone who works here, until this is done. It forgets every saved card, so memberships then wait for another one, and tells every email of the client.
          */
         readonly post: operations["let_client_in"];
         readonly delete?: never;
@@ -10191,7 +10191,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Give someone a role
-         * @description Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner.
+         * @description Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner. With their first role, and with that of an owner, goes the one email with which they sign in. Every other way into their account ends, and all of their emails are told.
          */
         readonly post: operations["give_role"];
         readonly delete?: never;
@@ -15295,6 +15295,13 @@ export interface components {
             readonly product_id: string;
         };
         readonly GiveRole: {
+            /**
+             * @description Needed with the first role and with that of an owner, and only then: the email with which they
+             *     sign in, as they told it. It is added if they do not have it yet, and every other way into
+             *     their account ends.
+             * @default null
+             */
+            readonly email: string | null;
             readonly person_id: string;
             readonly role: components["schemas"]["RoleChoice"];
             /**
@@ -42127,6 +42134,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "email": "ana@example.com",
                  *       "person_id": "per_00000000010000000000000000",
                  *       "role": {
                  *         "role": "front_desk",

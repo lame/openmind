@@ -89,6 +89,8 @@ to change **before** the first studio.
 - Joining records that hold something worth money takes a manager. The front desk joins the others alone.
 - Where a company has several merchants, notes and answers to forms are for the staff of those whose client someone is. A second owner is not refused: a booking is enough. Roles for the whole company see all.
 - Only owners and administrators name themselves a guardian. A link made while the guardian works here ends with their last role; one from before stays.
+- A first role, and that of an owner, goes with the email that opens the account, typed by whoever gives the role. All else that opened the account ends, also for a client who becomes staff and has to set a password or a passkey again. That is a small burden on one day, and it is then clear which one address opens the account. Other later roles need no email.
+- Only an owner changes how an owner is reached, joins a record into theirs or lets them in.
 
 ### Team
 

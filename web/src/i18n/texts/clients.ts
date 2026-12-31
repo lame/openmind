@@ -25,7 +25,7 @@ export const clients = both(
     main: 'Messages go here',
     signsIn: 'They sign in with it',
     keptClosed:
-      'It was added later, and this account keeps a card or signed forms. So it does not sign them in until they confirm it in their account.',
+      'It was added later, and this person works here, or the account keeps a card or signed forms. So it does not sign them in until they confirm it in their account.',
     lostOld:
       'If they lost the email they sign in with, remove it first. Then you can let them in with the new one.',
     letIn: 'Let them sign in with it',
@@ -86,7 +86,7 @@ export const clients = both(
     main: 'Los mensajes llegan aquí',
     signsIn: 'Entra con este dato',
     keptClosed:
-      'Se agregó después, y esta cuenta guarda una tarjeta o formularios firmados. Por eso no entra con este dato hasta confirmarlo en su cuenta.',
+      'Se agregó después, y esta persona trabaja aquí, o la cuenta guarda una tarjeta o formularios firmados. Por eso no entra con este dato hasta confirmarlo en su cuenta.',
     lostOld:
       'Si perdió el correo con el que entra, quítalo primero. Después puedes dejar que entre con el nuevo.',
     letIn: 'Dejar que entre con este correo',

@@ -79,6 +79,9 @@ export const settings = both(
     places: 'Usual number of places',
     nothing: 'There is nothing here yet.',
     giveRole: 'Give someone a role',
+    workEmail: 'The email they sign in with',
+    workEmailHint:
+      'Ask them for it. Only this email opens their account from now on. If they had a password or another way in, they set it up again. If the email is new here, saved cards are forgotten. All their emails are told.',
     findPerson: 'Name or email',
     search: 'Search',
     nobody: 'Nobody was found.',
@@ -244,6 +247,9 @@ export const settings = both(
     places: 'Número habitual de lugares',
     nothing: 'Todavía no hay nada aquí.',
     giveRole: 'Dar un rol a alguien',
+    workEmail: 'El correo con el que entra',
+    workEmailHint:
+      'Pregúntaselo. Desde ahora solo este correo abre su cuenta. Si tenía una contraseña u otra forma de entrar, la configura de nuevo. Si el correo es nuevo aquí, se olvidan las tarjetas guardadas. Avisamos a todos sus correos.',
     findPerson: 'Nombre o correo',
     search: 'Buscar',
     nobody: 'No se encontró a nadie.',

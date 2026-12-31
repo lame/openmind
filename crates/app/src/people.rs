@@ -8,7 +8,7 @@ use openmind_contract::people::{
     RestorePerson,
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::access::{Actor, ApiScope, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::id::{Id, Person};
 use openmind_core::locale::Locale;
 use openmind_core::search::starts;
@@ -38,14 +38,25 @@ pub fn known(person: &Id<Person>, repos: &dyn Repos) -> Result<DirectoryRow, Sto
     Ok(row.ok_or(ProblemCode::NotFound)?)
 }
 
+fn is_owner(roles: &[RoleAt]) -> bool {
+    let mut roles = roles.iter();
+    roles.any(|held| held.role == HeldRole::Named(Role::Owner))
+}
+
 /// Whoever can change how someone is reached can soon sign in as them. So for someone who works
-/// here, that is only for who could give them their role.
+/// here, that is only for who could give them their role, and for an owner only for an owner.
 pub fn check_reach(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
-    if repos.people().roles(person)?.is_empty() {
+    let held = repos.people().roles(person)?;
+    if held.is_empty() {
         return Ok(());
     }
     let gives_roles = Need::Can(Permission::RolesEdit, Scope::Company);
-    require(ask.actor, &Need::Strong(Box::new(gives_roles)))
+    require(ask.actor, &Need::Strong(Box::new(gives_roles)))?;
+    let by_owner = matches!(ask.actor, Actor::Person { roles, .. } if is_owner(roles));
+    if is_owner(&held) && !by_owner {
+        return Err(ProblemCode::NotAllowed.into());
+    }
+    Ok(())
 }
 
 /// Someone whose way to be reached is changed.
@@ -53,7 +64,8 @@ pub fn reached(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<Abo
     if repos.directory().get(person)?.is_none() {
         return Ok(About::default());
     }
-    let is_of_staff = !repos.people().roles(person)?.is_empty();
+    let held = repos.people().roles(person)?;
+    let is_of_staff = !held.is_empty();
     // Whoever can change how a colleague is reached can soon sign in as them.
     let takes_company = is_of_staff.then_some(Permission::RolesEdit);
     Ok(About {
@@ -61,6 +73,10 @@ pub fn reached(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<Abo
         takes_company: takes_company.into_iter().collect(),
         needs_strong: is_of_staff,
         needs_person: is_of_staff,
+        role: is_owner(&held).then_some(RoleAt {
+            role: HeldRole::Named(Role::Owner),
+            at: Scope::Company,
+        }),
         ..about::takes(vec![Permission::PeopleEdit], risk)
     })
 }
