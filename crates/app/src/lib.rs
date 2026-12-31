@@ -42,6 +42,7 @@ pub mod instructors;
 pub mod jobs;
 pub mod joining;
 pub mod journal;
+mod letting_in;
 pub mod levels;
 pub mod lines;
 pub mod linked;

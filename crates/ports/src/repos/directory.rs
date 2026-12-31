@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::contact::{Email, Phone};
-use openmind_core::id::{ContactPoint, Id, Person, Tag};
+use openmind_core::id::{ContactPoint, Id, Merchant, Person, Tag};
 use openmind_core::locale::Locale;
 
 use super::Saved;
@@ -52,6 +52,7 @@ pub enum Reach {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a column of its own")]
 pub struct ContactRow {
     pub id: Id<ContactPoint>,
     pub reach: Reach,
@@ -60,6 +61,17 @@ pub struct ContactRow {
     /// Someone typed in a code that was sent there. One that signs in may lack that: the first
     /// owner's, whom whoever set the company up named.
     pub is_proven: bool,
+    /// By staff, or from another record, after the person was here. Such an email opens an account
+    /// that keeps a card or answers only once it is proven.
+    pub was_added_later: bool,
+}
+
+/// When someone's address was written down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
+    /// With the record itself, or read from where the record came from.
+    WithRecord,
+    Later,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,6 +82,8 @@ pub struct GuardianRow {
     pub name: PersonName,
     pub can_book: bool,
     pub can_pay: bool,
+    /// The guardian worked here when it was set, so it ends with their last role.
+    pub with_role: bool,
 }
 
 /// The rest of a list.
@@ -106,14 +120,20 @@ pub trait DirectoryRepo {
         person: &Id<Person>,
         id: &Id<ContactPoint>,
         reach: &Reach,
+        written: Written,
     ) -> Result<(), DbFault>;
     /// Another of its kind becomes the main one, if this was it.
     fn remove_contact(&self, person: &Id<Person>, contact: &ContactRow) -> Result<(), DbFault>;
+    /// Whether they have to do with this merchant: a booking that was not cancelled, a request, a
+    /// pass, a membership, credit or a card, or a visit in the system before this one.
+    fn is_client_of(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<bool, DbFault>;
+    /// Someone may sign in with this one, as if it had come with the record.
+    fn let_in(&self, person: &Id<Person>, id: &Id<ContactPoint>) -> Result<(), DbFault>;
     fn make_main(&self, person: &Id<Person>, contact: &ContactRow) -> Result<(), DbFault>;
 
     fn guardians(&self, dependent: &Id<Person>) -> Result<Vec<GuardianRow>, DbFault>;
     fn dependents(&self, guardian: &Id<Person>) -> Result<Vec<GuardianRow>, DbFault>;
-    /// The name of the row is not looked at.
+    /// The name of the row is not looked at. One that is there keeps its `with_role`.
     fn set_guardian(&self, row: &GuardianRow) -> Result<(), DbFault>;
     /// How many there were.
     fn remove_guardian(

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { type Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
@@ -104,6 +105,9 @@ function Details({ person, canEdit }: About) {
 
 function Contacts({ person, canEdit }: About) {
   const texts = useMessages().clientsPage;
+  const isManager = can(useMe(), 'passes.adjust');
+  const isLockedOut =
+    person.guardians.length === 0 && person.contacts.every(({ signs_in }) => !signs_in);
   const { person_id } = person;
   return (
     <Section title={texts.contacts}>
@@ -115,9 +119,17 @@ function Contacts({ person, canEdit }: About) {
             personId={person_id}
             contact={contact}
             canEdit={canEdit}
-          />
+            isManager={isManager}
+          >
+            {isManager && isLockedOut && contact.kept_closed && (
+              <LetIn input={{ person_id, contact_point_id: contact.contact_point_id }} />
+            )}
+          </OneContact>
         ))}
       </List>
+      {isManager && !isLockedOut && person.contacts.some((one) => one.kept_closed) && (
+        <Note>{texts.lostOld}</Note>
+      )}
       {canEdit && (
         <Row>
           <OpenForm label={texts.addEmail}>
@@ -156,19 +168,45 @@ function Contacts({ person, canEdit }: About) {
   );
 }
 
+/** For someone whose old email is lost. Whoever still has one that works confirms the new one. */
+function LetIn({ input }: { input: Schemas['LetClientIn'] }) {
+  const texts = useMessages().clientsPage;
+  return (
+    <OpenForm label={texts.letIn}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/people/contacts/let-in"
+          submit={texts.letInNow}
+          read={() => input}
+          onDone={close}
+          more={cancel}
+        >
+          <Note>{texts.letInWhy}</Note>
+        </ActForm>
+      )}
+    </OpenForm>
+  );
+}
+
 function OneContact({
   personId,
   contact,
   canEdit,
+  isManager,
+  children,
 }: {
   personId: string;
   contact: Schemas['Contact'];
   canEdit: boolean;
+  isManager: boolean;
+  children: ReactNode;
 }) {
   const messages = useMessages();
   const texts = messages.clientsPage;
-  const { address, main, signs_in, contact_point_id } = contact;
+  const { address, main, signs_in, kept_closed, contact_point_id } = contact;
   const input = { person_id: personId, contact_point_id };
+  // Only a manager takes away what opens the account.
+  const maySayWhoGetsIn = isManager || !signs_in;
   const facts = [main ? texts.main : '', signs_in ? texts.signsIn : ''].filter(Boolean);
   return (
     <Item
@@ -180,15 +218,19 @@ function OneContact({
                 {texts.makeMain}
               </ActButton>
             )}
-            <ActButton path="/api/v1/people/contacts/remove" input={input}>
-              {messages.remove}
-            </ActButton>
+            {maySayWhoGetsIn && (
+              <ActButton path="/api/v1/people/contacts/remove" input={input}>
+                {messages.remove}
+              </ActButton>
+            )}
+            {children}
           </>
         )
       }
     >
       {address.type === 'email' ? address.email : address.phone}
       {facts.length > 0 && <Note>{facts.join(' · ')}</Note>}
+      {kept_closed && <Note>{texts.keptClosed}</Note>}
     </Item>
   );
 }

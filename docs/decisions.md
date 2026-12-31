@@ -85,6 +85,10 @@ to change **before** the first studio.
 - If more than a fifth of something is gone at the next reading of an old system, a person has to look first. We only read there.
 - A new client has 30 days to come back, in the reports. Visits with a membership are worth 0 in what an instructor brought in.
 - A bookkeeper sees numbers, not the names of clients behind visits.
+- A saved card never goes along when two records are joined, and is saved again instead. It is a small burden for the client, and nobody pays with the card of someone else. An address that staff add later opens an account that keeps a card or answers to forms only once it is proven, or once a manager lets the client in with it. Whoever tries it before is sent to the studio, and gets no second account.
+- Joining records that hold something worth money takes a manager. The front desk joins the others alone.
+- Where a company has several merchants, notes and answers to forms are for the staff of those whose client someone is. A second owner is not refused: a booking is enough. Roles for the whole company see all.
+- Only owners and administrators name themselves a guardian. A link made while the guardian works here ends with their last role; one from before stays.
 
 ### Team
 

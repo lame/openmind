@@ -171,6 +171,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `restore_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `add_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `remove_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `let_client_in` | Access | `Fresh(CanSomewhere(PeopleEdit))` | only a person | OwnPages |
 | `make_main_contact` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `set_guardian` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
 | `remove_guardian` | ReachesPeople | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |

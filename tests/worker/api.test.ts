@@ -214,6 +214,7 @@ it("runs every action's example on the platform's database", async () => {
     'change_person failed: ChangedMeanwhile',
     'archive_person failed: InUse',
     'remove_contact failed: NotFound',
+    'let_client_in failed: NotFound',
     'make_main_contact failed: NotFound',
     'set_guardian failed: NotFound',
     'remove_guardian failed: NotFound',

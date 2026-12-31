@@ -51,6 +51,10 @@ pub(crate) fn add_person(
     email: &Email,
     verified_at: Option<Timestamp>,
 ) -> Result<Id<Person>, Stop> {
+    // A second account would only be in the way of the one that this address was written down for.
+    if repos.people().waits_for_studio(email)? {
+        return Err(ProblemCode::SignInBlocked.into());
+    }
     let id: Id<Person> = ask.new_id()?;
     let person = NewPerson {
         id: id.clone(),

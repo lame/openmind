@@ -35,7 +35,10 @@ export function NotesAt({ studio, person }: { studio: string; person: string }) 
   const texts = useMessages().notesPage;
   const about = { studio_id: studio, person_id: person };
   return (
-    <Shown reading={useRead('/api/v1/people/notes', about)}>
+    <Shown
+      reading={useRead('/api/v1/people/notes', about)}
+      missing={<Note>{texts.elsewhere}</Note>}
+    >
       {({ items, some_hidden }) => (
         <>
           {items.length === 0 ? (

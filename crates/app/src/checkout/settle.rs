@@ -201,6 +201,10 @@ pub fn ends(mut row: CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result
     }
     if order.through == SoldThrough::Web {
         moves(&mut order, OrderEvent::GivenUp, repos)?;
+        // The provider got to know them for it. Whether a card came of it, only it can say.
+        if let Some(payer) = kept_for(&row, &order, &repos.orders().lines(&order.id)?) {
+            plan_to_read(&payer, ask.now, repos, ask)?;
+        }
     } else if row.failure == Some(PaymentFailure::SentBack) {
         charge::ask_staff(&order, repos, ask)?;
     } else if row.card.is_some() {

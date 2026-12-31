@@ -129,8 +129,8 @@ use openmind_contract::pay::{
 };
 use openmind_contract::payment_box::{GoOnInBox, OpenSavedCards, PayInBox, StartSavedCard};
 use openmind_contract::people::{
-    AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
-    MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
+    AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, LetClientIn,
+    ListPeople, MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
 };
 use openmind_contract::places::{
     ArchiveLocation, ArchiveRoom, ChangeLocation, ChangeRoom, ChangeStudio, CloseStudio,
@@ -879,6 +879,7 @@ fn people(visitor: &mut impl Visit) {
     visitor.command::<RestorePerson>();
     visitor.command::<AddContact>();
     visitor.command::<RemoveContact>();
+    visitor.command::<LetClientIn>();
     visitor.command::<MakeMainContact>();
     visitor.command::<SetGuardian>();
     visitor.command::<RemoveGuardian>();

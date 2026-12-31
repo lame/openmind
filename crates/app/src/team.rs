@@ -16,6 +16,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::contacts::end_with_role;
 use crate::form::Form;
 
 fn sees() -> Need {
@@ -441,6 +442,9 @@ impl Command for TakeRole {
             return Err(ProblemCode::LastOwner.into());
         }
         repos.team().take(&grant.id, ask.now)?;
+        if repos.people().roles(&grant.person)?.is_empty() {
+            end_with_role(&grant.person, repos, ask)?;
+        }
         let event = DomainEvent::RoleTaken {
             person: grant.person.clone(),
             grant: grant.id.clone(),

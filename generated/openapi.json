@@ -7373,6 +7373,10 @@
             "pattern": "^cnt_[0-9a-z]{26}$",
             "type": "string"
           },
+          "kept_closed": {
+            "description": "It was written down later, and does not open an account that keeps a card or answers to forms.\nThey sign in as before and prove it, or a manager lets them in with it.",
+            "type": "boolean"
+          },
           "main": {
             "description": "The one that messages go to.",
             "type": "boolean"
@@ -7386,7 +7390,8 @@
           "contact_point_id",
           "address",
           "main",
-          "signs_in"
+          "signs_in",
+          "kept_closed"
         ],
         "type": "object"
       },
@@ -15505,6 +15510,25 @@
         ],
         "type": "object"
       },
+      "LetClientIn": {
+        "additionalProperties": false,
+        "description": "Lets someone sign in with an email that was written down later. It forgets their saved cards.",
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "contact_point_id"
+        ],
+        "type": "object"
+      },
       "LetterGives": {
         "oneOf": [
           {
@@ -19049,11 +19073,6 @@
           {
             "const": "payment_under_way",
             "description": "A payment or a refund of one of them is not settled, or a card is being saved.",
-            "type": "string"
-          },
-          {
-            "const": "both_have_cards",
-            "description": "Each has a saved card at the same merchant.",
             "type": "string"
           },
           {
@@ -25757,6 +25776,13 @@
           "given_name": {
             "type": "string"
           },
+          "has_card": {
+            "description": "It does not go along. The one that stays keeps its own only if the other does not sign in.",
+            "type": "boolean"
+          },
+          "has_credit": {
+            "type": "boolean"
+          },
           "memberships": {
             "description": "Memberships that have not ended.",
             "format": "uint32",
@@ -25797,7 +25823,9 @@
           "coming",
           "visits",
           "passes",
-          "memberships"
+          "memberships",
+          "has_credit",
+          "has_card"
         ],
         "type": "object"
       },
@@ -25815,12 +25843,17 @@
           },
           "other": {
             "$ref": "#/components/schemas/RecordSide"
+          },
+          "takes_manager": {
+            "description": "One of them has a card, credit, a pass, a membership, answers to forms or someone to look\nafter. Then it takes `passes.adjust` too.",
+            "type": "boolean"
           }
         },
         "required": [
           "keep",
           "other",
-          "obstacles"
+          "obstacles",
+          "takes_manager"
         ],
         "type": "object"
       },
@@ -56647,6 +56680,63 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/people/contacts/let-in": {
+      "post": {
+        "description": "For someone who can't sign in with their old email any more. An email that staff wrote down later does not open an account that keeps a card or answers to forms, until this is done. It forgets every saved card, so memberships then wait for another one, and tells every email of the client.",
+        "operationId": "let_client_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000",
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LetClientIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let a client sign in with a new email",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/people/contacts/make-main": {
       "post": {
         "description": "Messages go to it from now on.",
@@ -56706,7 +56796,7 @@
     },
     "/api/v1/people/contacts/remove": {
       "post": {
-        "description": "Removes a way to reach someone. If it was the main one, another takes its place.",
+        "description": "Removes a way to reach someone. If it was the main one, another takes its place. For an email that someone signs in with, it takes passes.adjust too.",
         "operationId": "remove_contact",
         "parameters": [
           {
@@ -57171,7 +57261,7 @@
     },
     "/api/v1/people/guardians/set": {
       "post": {
-        "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.",
+        "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone, and all of them are told. Only owners and admins can name themselves. For someone who works here, it ends with their last role.",
         "operationId": "set_guardian",
         "parameters": [
           {
@@ -57284,7 +57374,7 @@
     },
     "/api/v1/people/join": {
       "post": {
-        "description": "Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.",
+        "description": "Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first. A saved card does not go along, and every address of both is told. If one has a card, credit, a pass, a membership, answers to forms or someone to look after, it takes passes.adjust too.",
         "operationId": "join_records",
         "parameters": [
           {

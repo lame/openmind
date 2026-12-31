@@ -7680,6 +7680,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/contacts/let-in": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let a client sign in with a new email
+         * @description For someone who can't sign in with their old email any more. An email that staff wrote down later does not open an account that keeps a card or answers to forms, until this is done. It forgets every saved card, so memberships then wait for another one, and tells every email of the client.
+         */
+        readonly post: operations["let_client_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/contacts/make-main": {
         readonly parameters: {
             readonly query?: never;
@@ -7711,7 +7731,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove an email or a phone number
-         * @description Removes a way to reach someone. If it was the main one, another takes its place.
+         * @description Removes a way to reach someone. If it was the main one, another takes its place. For an email that someone signs in with, it takes passes.adjust too.
          */
         readonly post: operations["remove_contact"];
         readonly delete?: never;
@@ -7891,7 +7911,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let someone look after another
-         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.
+         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone, and all of them are told. Only owners and admins can name themselves. For someone who works here, it ends with their last role.
          */
         readonly post: operations["set_guardian"];
         readonly delete?: never;
@@ -7931,7 +7951,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Join two records of one person
-         * @description Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.
+         * @description Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first. A saved card does not go along, and every address of both is told. If one has a card, credit, a pass, a membership, answers to forms or someone to look after, it takes passes.adjust too.
          */
         readonly post: operations["join_records"];
         readonly delete?: never;
@@ -13430,6 +13450,11 @@ export interface components {
         readonly Contact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly contact_point_id: string;
+            /**
+             * @description It was written down later, and does not open an account that keeps a card or answers to forms.
+             *     They sign in as before and prove it, or a manager lets them in with it.
+             */
+            readonly kept_closed: boolean;
             /** @description The one that messages go to. */
             readonly main: boolean;
             /** @description They sign in with it. */
@@ -15776,6 +15801,11 @@ export interface components {
         readonly LetBillGo: {
             readonly order_id: string;
         };
+        /** @description Lets someone sign in with an email that was written down later. It forgets their saved cards. */
+        readonly LetClientIn: {
+            readonly contact_point_id: string;
+            readonly person_id: string;
+        };
         readonly LetterGives: {
             /** @description What it is called, by language. */
             readonly name: {
@@ -16733,7 +16763,7 @@ export interface components {
             readonly note_id: string;
         };
         /** @description Why two records cannot be joined, or not yet. */
-        readonly Obstacle: "same_course" | "works_here" | "family" | "both_sign_in" | "same_membership" | "payment_under_way" | "both_have_cards" | "same_session" | "same_request" | "kept_out";
+        readonly Obstacle: "same_course" | "works_here" | "family" | "both_sign_in" | "same_membership" | "payment_under_way" | "same_session" | "same_request" | "kept_out";
         readonly Occasion: "first_visit" | "stayed_away" | "free_class" | "pass_ends_soon" | "pass_ends_last" | "bring_friend" | "review";
         /** @description Something in the account that the books cannot tell the whole of. */
         readonly OddMove: {
@@ -18507,6 +18537,11 @@ export interface components {
             /** @description With none, they can be joined. */
             readonly obstacles: readonly components["schemas"]["Obstacle"][];
             readonly other: components["schemas"]["RecordSide"];
+            /**
+             * @description One of them has a card, credit, a pass, a membership, answers to forms or someone to look
+             *     after. Then it takes `passes.adjust` too.
+             */
+            readonly takes_manager: boolean;
         };
         readonly RecordSide: {
             readonly archived: boolean;
@@ -18520,6 +18555,9 @@ export interface components {
             readonly contacts: readonly components["schemas"]["ContactAddress"][];
             readonly family_name: string;
             readonly given_name: string;
+            /** @description It does not go along. The one that stays keeps its own only if the other does not sign in. */
+            readonly has_card: boolean;
+            readonly has_credit: boolean;
             /**
              * Format: uint32
              * @description Memberships that have not ended.
@@ -36999,6 +37037,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ContactAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly let_client_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "contact_point_id": "cnt_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LetClientIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

@@ -20,7 +20,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::me::sessions;
-use crate::people::{check_reach, contact, known, reached};
+use crate::people::{address, check_reach, known, reached};
 use crate::sign_in::second_step::ways;
 use crate::sign_in::{end_all, recovery, tell_at};
 
@@ -145,8 +145,8 @@ impl Query for GetAccount {
             return Ok(untold(person));
         }
         let contacts = repos.directory().contacts(&person)?.into_iter();
-        let proven = contacts.filter(|row| row.signs_in).map(contact);
-        let emails = proven.filter_map(|contact| match contact.address {
+        let proven = contacts.filter(|row| row.signs_in);
+        let emails = proven.filter_map(|row| match address(row.reach) {
             ContactAddress::Email { email } => Some(email),
             ContactAddress::Phone { .. } => None,
         });

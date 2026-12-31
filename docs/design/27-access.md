@@ -63,7 +63,7 @@ A rule asks whether a permission is held at one of the places of an action. So a
 
 **Joining two records.** As today, a record with a role, or one that has taught, never goes. It can only be the one that stays. Passes move over. New: each website keeps the identifier it knows. A table `openid_subjects` (website, identifier, person) holds the old identifiers. If a website knew both, it receives the one of the record that remains and a list of the former ones, once per sign-in.
 
-**Children.** New: a guardian adds a child themself. Today only the desk can. Linking an existing child to another guardian is done by the desk, and every guardian is told. The desk cannot link itself. A record that can sign in, has a role, or belongs to an adult cannot become a child.
+**Children.** New: a guardian adds a child themself. Today only the desk can. Linking an existing child to another guardian is done by the desk, and every guardian is told. The desk cannot link itself (built, and all of them are told; only an owner or administrator can). A link that was made while the guardian worked here ends with their last role (built). A record that can sign in, has a role, or belongs to an adult cannot become a child.
 
 - *May book* means: book and cancel for the child, also with the child's own passes, and see the child's schedule and forms.
 - *May pay* means: buy for the child with one's own card. A saved card is only ever used by the person it belongs to.

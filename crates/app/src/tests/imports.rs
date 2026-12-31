@@ -738,7 +738,9 @@ fn a_row_that_cannot_be_read_is_named_and_the_others_come() {
 fn a_client_we_know_is_linked_and_stays_after_an_undo() {
     let moving = Moving::begin();
     moving.office.studio.script(
-        "INSERT INTO contact_points VALUES ('cnt_00000000090000000000000000',
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+           is_primary, verified_at)
+         VALUES ('cnt_00000000090000000000000000',
            'per_00000000020000000000000000', 'email', 'bo@example.com', 1, 1, 0);",
     );
     let text = "Client ID,First Name,Last Name,Email,Birth Date\n\

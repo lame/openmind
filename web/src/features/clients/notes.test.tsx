@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { office } from '../../testing/harbour-week.ts';
-import { ana, open, press, type } from '../../testing/screen.tsx';
+import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -53,6 +53,11 @@ it('shows what is written about a client, and that there is more', async () => {
   expect(screen.getByText('and a quiet place')).toBeTruthy();
   expect(screen.getByText('There are more notes that are not for your role.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Remove the note: From/ })).toBeNull();
+});
+
+it('says why a studio that they never came to has no notes of them', async () => {
+  open('/clients/per_5', { ...answers, [NOTES]: refused('not_found') });
+  expect(await screen.findByText(/its notes begin with a booking/)).toBeTruthy();
 });
 
 it('shows what happened page by page', async () => {

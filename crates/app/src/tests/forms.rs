@@ -8,7 +8,9 @@ use openmind_contract::forms::{
     FormSigned, Forms, GetClientForm, GetMyForm, ListClientForms, ListMyForms, MyForms,
     NotePaperForm, PublishForm, SetFormServices, SignAgain, SignForm,
 };
-use openmind_contract::people::SetGuardian;
+use openmind_contract::joining::JoinRecords;
+use openmind_contract::notes::{ListNotes, WriteNote};
+use openmind_contract::people::{AddContact, ContactAddress, LetClientIn, SetGuardian};
 use openmind_core::form::{Answer, Answers, FormKind};
 use openmind_core::id::{ClientForm, FormAnswer, Person, Session, Studio as StudioKind};
 
@@ -582,4 +584,167 @@ fn saying_nothing_is_not_the_same_as_having_been_forgotten() {
     let signed: FormSigned = read(asking.desk.act(EVE, &empty));
     let form: FilledForm = read(asking.opens(ANA, &signed.form_answer_id));
     assert_eq!(form.answers, Some(Answers::default()));
+}
+
+/// Another owner in the same company, with a studio of their own that Bo manages, and Cy the desk
+/// of.
+const OTHER_OWNER: &str = "
+INSERT INTO merchants VALUES ('mer_00000000020000000000000000', 'Bay', 'USD', 'America/New_York',
+  'none', 'live', 1, 1);
+INSERT INTO studios VALUES ('stu_00000000020000000000000000', 'both',
+  'mer_00000000020000000000000000', 'y', 'Y', 'America/New_York', 'en', '{}', 'open', 0, 1);
+DELETE FROM role_grants WHERE person_id IN
+  ('per_00000000020000000000000000', 'per_00000000030000000000000000');
+INSERT INTO role_grants (role_grant_id, person_id, role, studio_id, granted_at) VALUES
+  ('rol_00000000910000000000000000', 'per_00000000020000000000000000', 'manager',
+    'stu_00000000020000000000000000', 0),
+  ('rol_00000000920000000000000000', 'per_00000000030000000000000000', 'manager',
+    'stu_00000000010000000000000000', 0);";
+
+/// Each names their own studio.
+#[test]
+fn staff_of_one_owner_read_nothing_of_a_client_of_another() {
+    let asking = Asking::open();
+    let studio = &asking.desk.classes.office.studio;
+    let signed = asking.sign(EVE, 1);
+    let asks = |by, studio| {
+        let studio = id::<StudioKind>(studio);
+        let office = &asking.desk.classes.office;
+        let (one, all) = (
+            format!("studio_id={studio}&form_answer_id={signed}"),
+            format!("studio_id={studio}&person_id={}", id::<Person>(EVE)),
+        );
+        let note = WriteNote {
+            studio_id: studio,
+            person_id: id(EVE),
+            ..WriteNote::example()
+        };
+        [
+            office.ask::<GetClientForm>(by, pairs(&one)),
+            office.ask::<ListClientForms>(by, pairs(&all)),
+            office.ask::<ListNotes>(by, pairs(&all)),
+            office.act(by, &note),
+        ]
+        .map(code)
+    };
+    assert_eq!(asks(ANA, 1), [None; 4]);
+    studio.script(OTHER_OWNER);
+    let hidden = [Some(ProblemCode::NotFound); 4];
+    // She has a pass of the first owner. Nothing ties her to the second.
+    assert_eq!((asks(CY, 1), asks(BO, 2)), ([None; 4], hidden));
+    // The owner of the company is for both.
+    assert_eq!(asks(ANA, 2), [None; 4]);
+
+    // A form noted on paper is no visit, and neither is what was called off.
+    let paper = NotePaperForm {
+        studio_id: id(2),
+        person_id: id(EVE),
+        form_id: asking.form.clone(),
+        edition: 1,
+    };
+    assert!(asking.desk.act(BO, &paper).is_ok());
+    assert!(asking.desk.book(EVE, &asking.class).is_ok());
+    studio.script(
+        "UPDATE sessions SET studio_id = 'stu_00000000020000000000000000';
+         UPDATE bookings SET state = 'cancelled';",
+    );
+    assert_eq!(asks(BO, 2), hidden);
+    studio.script("UPDATE bookings SET state = 'attended'");
+    assert_eq!(asks(BO, 2), [None; 4]);
+}
+
+#[test]
+fn a_pass_or_a_visit_from_before_makes_someone_a_client() {
+    for script in [
+        "UPDATE entitlements SET merchant_id = 'mer_00000000020000000000000000'",
+        "INSERT INTO imports (import_id, merchant_id, studio_id, source, future_uses, state, round,
+           started_by, started_at)
+         VALUES ('imp_1', 'mer_00000000020000000000000000', 'stu_00000000020000000000000000',
+           'csv', 'not_yet', 'moved', 1, 'per_00000000010000000000000000', 0);
+         INSERT INTO past_visits VALUES ('imp_1', '7', 'per_00000000050000000000000000', 'Flow',
+           NULL, '2026-11-02', 'attended');",
+    ] {
+        let asking = Asking::open();
+        let office = &asking.desk.classes.office;
+        office.studio.script(OTHER_OWNER);
+        let asked = format!(
+            "studio_id={}&person_id={}",
+            id::<StudioKind>(2),
+            id::<Person>(EVE)
+        );
+        let look = || code(office.ask::<ListClientForms>(BO, pairs(&asked)));
+        assert_eq!(look(), Some(ProblemCode::NotFound));
+        office.studio.script(script);
+        assert_eq!(look(), None);
+    }
+}
+
+/// Health answers are kept for whoever gave them, also when their address changes.
+#[test]
+fn an_address_from_staff_does_not_open_an_account_with_answers() {
+    let asking = Asking::open();
+    let office = &asking.desk.classes.office;
+    let add = AddContact {
+        person_id: id(EVE),
+        address: ContactAddress::Email {
+            email: "new@example.com".to_owned(),
+        },
+    };
+    assert!(office.act(CY, &add).is_ok());
+    assert_eq!(office.signs_in("new@example.com"), Some(id(EVE)));
+    asking.sign(EVE, 1);
+    assert_eq!(office.signs_in("new@example.com"), None);
+}
+
+/// She is a client of the first owner, so a manager of the second does not decide about her account.
+#[test]
+fn only_a_manager_where_someone_is_a_client_lets_them_in() {
+    let asking = Asking::open();
+    let office = &asking.desk.classes.office;
+    office.studio.script(OTHER_OWNER);
+    office.studio.script(
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, added_later)
+         VALUES ('cnt_00000000090000000000000000', 'per_00000000050000000000000000', 'email',
+           'new@example.com', 1);",
+    );
+    let let_in = LetClientIn {
+        person_id: id(EVE),
+        contact_point_id: id(9),
+    };
+    let join = JoinRecords {
+        keep_id: id(FLO),
+        other_id: id(EVE),
+    };
+    assert_eq!(code(office.act(BO, &let_in)), Some(ProblemCode::NotAllowed));
+    assert_eq!(code(office.act(BO, &join)), Some(ProblemCode::NotAllowed));
+    assert_eq!(code(office.act(CY, &let_in)), None);
+    assert_eq!(code(office.act(CY, &join)), None);
+}
+
+/// A parent is no client anywhere, and signed for a child who is one of the first owner.
+#[test]
+fn a_parent_is_let_in_where_the_child_is_a_client() {
+    let asking = Asking::open();
+    let office = &asking.desk.classes.office;
+    office.studio.script(OTHER_OWNER);
+    office.studio.script(
+        "INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay)
+         VALUES ('per_00000000060000000000000000', 'per_00000000050000000000000000', 1, 1);
+         INSERT INTO contact_points (contact_point_id, person_id, kind, value, added_later)
+         VALUES ('cnt_00000000090000000000000000', 'per_00000000060000000000000000', 'email',
+           'new@example.com', 1);",
+    );
+    assert_eq!(office.signs_in("new@example.com"), Some(id(FLO)));
+    let for_child = SignForm {
+        person_id: Some(id(EVE)),
+        ..asking.signs(1)
+    };
+    assert!(asking.desk.act(FLO, &for_child).is_ok());
+    assert_eq!(office.signs_in("new@example.com"), None);
+    let let_in = LetClientIn {
+        person_id: id(FLO),
+        contact_point_id: id(9),
+    };
+    assert_eq!(code(office.act(BO, &let_in)), Some(ProblemCode::NotAllowed));
+    assert_eq!(code(office.act(CY, &let_in)), None);
 }

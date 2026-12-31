@@ -68,6 +68,12 @@ pub trait PeopleRepo {
     fn add_email(&self, email: &NewEmail) -> Result<(), DbFault>;
     /// Who an address signs in: its owner, or else the first active adult who has it.
     fn who_signs_in(&self, email: &Email) -> Result<Option<Id<Person>>, DbFault>;
+    /// Whether an address that was written down later does not open this account: it keeps a card or
+    /// answers to forms.
+    fn is_shut(&self, person: &Id<Person>) -> Result<bool, DbFault>;
+    /// Whether this address was written down later for someone who has no other way in, and whose
+    /// account it does not open. A manager can let them in with it.
+    fn waits_for_studio(&self, email: &Email) -> Result<bool, DbFault>;
     /// The person proved that the address is theirs, so it signs them in from now on.
     fn confirm_email(
         &self,

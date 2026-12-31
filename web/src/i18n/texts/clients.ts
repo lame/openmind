@@ -24,6 +24,14 @@ export const clients = both(
     contacts: 'How to reach them',
     main: 'Messages go here',
     signsIn: 'They sign in with it',
+    keptClosed:
+      'It was added later, and this account keeps a card or signed forms. So it does not sign them in until they confirm it in their account.',
+    lostOld:
+      'If they lost the email they sign in with, remove it first. Then you can let them in with the new one.',
+    letIn: 'Let them sign in with it',
+    letInNow: 'Let them in',
+    letInWhy:
+      'For someone who lost the email they signed in with. Make sure first that it is them. Saved cards are forgotten, and they can save one again. Every email they have is told.',
     makeMain: 'Send messages here',
     addEmail: 'Add an email',
     addPhone: 'Add a phone number',
@@ -77,6 +85,14 @@ export const clients = both(
     contacts: 'Cómo contactar',
     main: 'Los mensajes llegan aquí',
     signsIn: 'Entra con este dato',
+    keptClosed:
+      'Se agregó después, y esta cuenta guarda una tarjeta o formularios firmados. Por eso no entra con este dato hasta confirmarlo en su cuenta.',
+    lostOld:
+      'Si perdió el correo con el que entra, quítalo primero. Después puedes dejar que entre con el nuevo.',
+    letIn: 'Dejar que entre con este correo',
+    letInNow: 'Dejar entrar',
+    letInWhy:
+      'Para quien perdió el correo con el que entraba. Asegúrate primero de que es esa persona. Se olvidan las tarjetas guardadas, y puede guardar una de nuevo. Avisamos a todos sus correos.',
     makeMain: 'Enviar los mensajes aquí',
     addEmail: 'Agregar un correo',
     addPhone: 'Agregar un teléfono',

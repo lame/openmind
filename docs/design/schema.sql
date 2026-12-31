@@ -122,6 +122,9 @@ CREATE TABLE contact_points (
   sign_in INTEGER NOT NULL DEFAULT 0 CHECK (sign_in IN (0,1)),
   is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0,1)),
   verified_at INTEGER,
+  -- By staff, or from another record, after the person was here. While a card or answers to forms
+  -- are kept, it opens nothing until it is proven, or a manager lets the person in with it.
+  added_later INTEGER NOT NULL DEFAULT 0 CHECK (added_later IN (0,1)),
   UNIQUE (person_id, kind, value)
 ) STRICT;
 CREATE UNIQUE INDEX contact_sign_in ON contact_points (kind, value) WHERE sign_in = 1;
@@ -142,6 +145,8 @@ CREATE TABLE guardianships (
   dependent_id TEXT NOT NULL REFERENCES people,
   can_book INTEGER NOT NULL CHECK (can_book IN (0,1)),
   can_pay INTEGER NOT NULL CHECK (can_pay IN (0,1)),
+  -- The guardian worked here when it was set. It ends with their last role.
+  with_role INTEGER NOT NULL DEFAULT 0 CHECK (with_role IN (0,1)),
   PRIMARY KEY (guardian_id, dependent_id),
   CHECK (guardian_id <> dependent_id)
 ) STRICT, WITHOUT ROWID;
@@ -399,6 +404,7 @@ CREATE TABLE form_answers (
   FOREIGN KEY (form_id, edition) REFERENCES form_editions (form_id, edition)
 ) STRICT;
 CREATE INDEX form_answers_person ON form_answers (person_id, form_id);
+CREATE INDEX form_answers_signer ON form_answers (signed_by) WHERE signed_by IS NOT NULL;
 CREATE INDEX form_answers_old ON form_answers (signed_at) WHERE answers_sealed IS NOT NULL;
 
 CREATE TABLE files (
@@ -1056,6 +1062,7 @@ CREATE TABLE payment_customers (
   person_id TEXT NOT NULL REFERENCES people,
   merchant_id TEXT NOT NULL REFERENCES merchants,
   provider_customer TEXT NOT NULL,
+  read_at INTEGER,                          -- when it said which cards there are; empty: ask again
   PRIMARY KEY (person_id, merchant_id),
   UNIQUE (merchant_id, provider_customer)
 ) STRICT, WITHOUT ROWID;

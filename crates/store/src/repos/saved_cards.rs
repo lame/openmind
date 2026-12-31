@@ -1,12 +1,13 @@
 //! The cards that people let a merchant keep.
 
+use jiff::Timestamp;
 use openmind_core::id::{Id, Merchant, PaymentMethod, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::payments::ProviderCustomer;
 use openmind_ports::repos::saved_cards::{CardState, Payer, SavedCardRepo, SavedCardRow};
 
 use super::SqlRepos;
-use crate::columns::{first, parsed};
+use crate::columns::{at, first, parsed};
 
 macro_rules! cards {
     ($rest:literal) => {
@@ -18,6 +19,39 @@ macro_rules! cards {
         )
     };
 }
+
+/// Whether `$who` has a card that can be used, or is known to the provider and nobody read yet which
+/// cards there are.
+macro_rules! may_have_card {
+    ($who:literal) => {
+        concat!(
+            "(EXISTS (SELECT 1 FROM payment_methods WHERE state = 'usable' AND person_id = ",
+            $who,
+            ") OR EXISTS (SELECT 1 FROM payment_customers AS known WHERE known.person_id = ",
+            $who,
+            " AND known.read_at IS NULL))"
+        )
+    };
+}
+pub(super) use may_have_card;
+
+/// Whether an address that was written down later does not open the account of `$who`.
+macro_rules! is_shut {
+    ($who:literal) => {
+        concat!(
+            "(",
+            $crate::repos::saved_cards::may_have_card!($who),
+            " OR EXISTS (SELECT 1 FROM form_answers AS kept WHERE kept.answers_sealed IS NOT NULL
+                AND kept.person_id = ",
+            $who,
+            ") OR EXISTS (SELECT 1 FROM form_answers AS kept WHERE kept.answers_sealed IS NOT NULL
+                AND kept.signed_by = ",
+            $who,
+            "))"
+        )
+    };
+}
+pub(super) use is_shut;
 
 fn card(row: &dyn Row) -> Result<SavedCardRow, DbFault> {
     Ok(SavedCardRow {
@@ -86,6 +120,34 @@ impl<S: Sql> SavedCardRepo for SqlRepos<'_, S> {
         self.0.run(
             "DELETE FROM payment_customers WHERE person_id = ? AND merchant_id = ?",
             &who,
+        )?;
+        Ok(())
+    }
+
+    fn forget_customers(&self, person: &Id<Person>) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM payment_customers WHERE person_id = ?",
+            &[person.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn note_read(&self, payer: &Payer, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE payment_customers SET read_at = ? WHERE person_id = ? AND merchant_id = ?",
+            &[
+                at(now),
+                payer.person.as_str().into(),
+                payer.merchant.as_str().into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn note_unread(&self, payer: &Payer) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE payment_customers SET read_at = NULL WHERE person_id = ? AND merchant_id = ?",
+            &[payer.person.as_str().into(), payer.merchant.as_str().into()],
         )?;
         Ok(())
     }

@@ -167,6 +167,7 @@ archive_person: any.people.edit pages.ours scope.edit_people risk.serious
 restore_person: any.people.edit pages.ours scope.edit_people
 add_contact: by.about takes.anywhere pages.ours scope.edit_people
 remove_contact: by.about takes.anywhere pages.ours scope.edit_people
+let_client_in: step.fresh by.about takes.anywhere pages.ours people.only
 make_main_contact: by.about takes.anywhere pages.ours scope.edit_people
 set_guardian: by.about takes.anywhere pages.ours scope.edit_people
 remove_guardian: any.people.edit pages.ours scope.edit_people risk.serious

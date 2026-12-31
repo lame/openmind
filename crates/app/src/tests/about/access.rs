@@ -6,7 +6,7 @@ use openmind_contract::joining::JoinRecords;
 use openmind_contract::linked::{DisconnectApp, StartConnection};
 use openmind_contract::moving::{EndMove, GetMove, MakeMoveTicket};
 use openmind_contract::people::{
-    AddContact, ContactAddress, MakeMainContact, RemoveContact, SetGuardian,
+    AddContact, ContactAddress, LetClientIn, MakeMainContact, RemoveContact, SetGuardian,
 };
 use openmind_contract::team::{GiveRole, RoleChoice, TakeRole};
 use openmind_core::access::Role;
@@ -63,6 +63,10 @@ INSERT INTO sign_in_blocks (person_id, reason, blocked_by, blocked_at) VALUES
   ('per_00000000090000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0),
   ('per_00000000080000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0),
   ('per_00000000010000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0);
+INSERT INTO payment_methods (payment_method_id, person_id, merchant_id, provider_ref, kind, brand,
+  last4, expires, is_default, state)
+VALUES ('pmt_00000000010000000000000000', 'per_00000000050000000000000000',
+  'mer_00000000010000000000000000', 'pm_1', 'card', 'visa', '4242', '2030-01', 1, 'usable');
 INSERT INTO api_clients VALUES ('app', 'Helper', 'registered', '[]',
   'per_00000000010000000000000000', 0, NULL);
 INSERT INTO api_grants VALUES
@@ -131,6 +135,7 @@ fn contacts() -> Vec<Case> {
             can_pay: true,
         }));
     }
+    cases.extend(getting_in());
     cases.push(missing(staff_command(&AddContact {
         person_id: id(99),
         address: email,
@@ -150,8 +155,30 @@ fn contacts() -> Vec<Case> {
     cases
 }
 
+fn getting_in() -> Vec<Case> {
+    let let_in = LetClientIn {
+        person_id: id(CLIENT),
+        contact_point_id: id(1),
+    };
+    let mut cases = vec![staff_command(&let_in)];
+    // One of those who ask names themselves.
+    for (guardian, dependent) in [(BO, CLIENT), (EVE, CLIENT), (BO, STAFF)] {
+        cases.push(staff_command(&SetGuardian {
+            guardian_id: id(guardian),
+            dependent_id: id(dependent),
+            can_book: true,
+            can_pay: false,
+        }));
+    }
+    cases
+}
+
 fn joining() -> Vec<Case> {
-    let mut cases = Vec::new();
+    // Eve has a card, so the desk alone does not do it.
+    let mut cases = vec![staff_command(&JoinRecords {
+        keep_id: id(CLIENT),
+        other_id: id(EVE),
+    })];
     for keep in [CLIENT, STAFF, ADMIN, OWNER] {
         cases.push(staff_command(&JoinRecords {
             keep_id: id(keep),

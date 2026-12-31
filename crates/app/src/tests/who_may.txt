@@ -602,6 +602,11 @@ agents: with ReadStudio
   list_discounts
 
 people: Owner Admin; of the studio: nobody; of another: nobody
+sign-in: again
+agents: never
+  let_client_in *
+
+people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
 agents: never
   change_company

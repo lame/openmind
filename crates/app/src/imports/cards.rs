@@ -7,6 +7,7 @@ use openmind_core::import::record::Record;
 use openmind_core::import::{Trouble, TroubleKind};
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::ProviderCustomer;
+use openmind_ports::repos::directory::{ContactRow, Reach};
 use openmind_ports::repos::imports::StagedRow;
 use openmind_ports::repos::saved_cards::Payer;
 
@@ -66,6 +67,12 @@ pub(super) fn same(row: &StagedRow, round: &Round<'_>) -> Looked<Vec<String>> {
 pub(super) fn bring(row: &StagedRow, round: &Round<'_>) -> Looked<String> {
     let new = customer(&row.record)?;
     let payer = payer(round.person(row)?, round);
+    // The card came with the client. Whoever else may get in by now does not get it.
+    let contacts = round.repos.directory().contacts(&payer.person)?;
+    let may_open = |one: &ContactRow| one.was_added_later && matches!(one.reach, Reach::Email(_));
+    if contacts.iter().any(may_open) || round.repos.joining().has_joined(&payer.person)? {
+        return Err(Trouble::of(TroubleKind::ChangedHere, Field::CardCustomer).into());
+    }
     let cards = round.repos.saved_cards();
     cards.keep_customer(&payer, &new)?;
     plan_to_read(&payer, round.ask.now, round.repos, round.ask)?;
