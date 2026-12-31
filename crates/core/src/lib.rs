@@ -43,6 +43,7 @@ pub mod media;
 pub mod membership;
 pub mod merchant;
 pub mod money;
+pub mod moving;
 pub mod network;
 pub mod note;
 pub mod offline;

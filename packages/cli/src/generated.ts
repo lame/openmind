@@ -61,4 +61,6 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   app_not_registered: "No app is registered with that provider for this instance.",
   studio_read_only: "The studio's pages can only be read for now.",
   studio_closed: "This studio is closed for now.",
+  moving: "The studio is moving between hosts and stands still for a short while. Try again later.",
+  moved: "The studio has moved to another address, in `address`.",
 };

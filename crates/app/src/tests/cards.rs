@@ -337,3 +337,39 @@ fn an_account_that_is_gone_is_not_set_up() {
     let dropped = "SELECT count(*) AS n FROM effects WHERE state = 'dropped'";
     assert_eq!(till.office.studio.count(dropped), 1);
 }
+
+#[test]
+fn a_move_asks_for_news_again_only_when_it_says_so() {
+    let till = Till::connected();
+    let id = till.account().unwrap().connection_id;
+    let files = MemoryFiles::default();
+    let apps = no_apps();
+    let texting = Phones::default();
+    let websites = SomeWebsites::default();
+    let outside = Outside {
+        store: &till.office.studio.store,
+        clock: &*till.clock,
+        secrets: &till.office.studio.secrets,
+        ids: &till.office.studio.ids,
+        messages: &till.mail,
+        files: &files,
+        accounts: &till.accounts,
+        apps: &apps,
+        texting: &texting,
+        entropy: &till.office.studio.bytes,
+        websites: &websites,
+    };
+    let address = format!("https://new.example.com/hooks/{id}");
+    let quiet = crate::card_accounts::set_up(outside, (&id, &address), "one", false)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    assert!(quiet.is_none());
+    assert_eq!(till.stripe.webhooks().len(), 1);
+    let asked = crate::card_accounts::set_up(outside, (&id, &address), "two", true)
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+    assert!(asked.is_some());
+    assert_eq!(till.stripe.webhooks().len(), 2);
+}

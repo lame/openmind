@@ -33,6 +33,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | What studios count on in other software: reports, fees, texts, leads, a front desk that answers | [24](24-everyday-needs.md) |
 | A command line tool that signs in to any instance, hosted or self-hosted, and that agents use well | [25](25-command-line.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
+| Moving a studio between self-hosted and managed | [28](28-moving.md) |
 
 Also: [security and privacy](10-security-privacy.md).
 

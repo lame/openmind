@@ -4,8 +4,11 @@
 use async_trait::async_trait;
 use jiff::Timestamp;
 use openmind_core::backup::{Line, Manifest, TableSum};
+use openmind_core::id::{EffectRow, Id};
+use openmind_core::moving::NewSide;
 
 use crate::database::DbFault;
+use crate::repos::moves::KeptNo;
 use crate::service::ServiceFault;
 
 pub trait Copier {
@@ -64,19 +67,59 @@ pub enum HeldGoes {
     Away,
 }
 
+/// How a copy takes the place of what is there now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum How {
+    /// An old backup after a loss. What may have been done since is held.
+    AfterAccident,
+    /// A move from another instance, where nothing happened since the copy.
+    Move(Box<MovedHere>),
+}
+
+/// Where a copy comes from, and where it goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovedHere {
+    pub old_address: String,
+    /// The sealed `EMAIL_FROM` chosen for the new instance, if another was chosen.
+    pub email_from: Option<String>,
+    pub new_side: NewSide,
+}
+
+/// The lines of a copy, and how they take the place of what is there now.
+pub struct Replacement<'a> {
+    pub how: How,
+    pub feed: Feed<'a>,
+}
+
+impl std::fmt::Debug for Replacement<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Replacement(..)")
+    }
+}
+
 /// Puts an old copy in the place of what is there now.
 pub trait Replacer {
-    /// All or nothing, and nobody sees anything in between. What may have been done before is held.
+    /// All or nothing, and nobody sees anything in between. After an accident, what may have been
+    /// done before is held.
     fn replace(
         &self,
         manifest: &Manifest,
         size_bytes: u64,
         now: Timestamp,
-        feed: Feed<'_>,
+        replacement: Replacement<'_>,
     ) -> Result<Replaced, DbFault>;
     fn held(&self) -> Result<Held, DbFault>;
     /// A person has looked. The jobs go on in both cases.
     fn let_go(&self, goes: HeldGoes, now: Timestamp) -> Result<(), DbFault>;
+    /// Starts a move that arrived. Ends the move and carries out what waits.
+    fn start(
+        &self,
+        now: Timestamp,
+        noes: &[KeptNo],
+        new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
+    ) -> Result<(), DbFault>;
+    /// Takes a new side that did not go through back to an empty database, keeping the move.
+    fn throw_away(&self, now: Timestamp) -> Result<(), DbFault>;
 }
 
 /// An empty database of its own, which sends nothing and is wiped afterwards.

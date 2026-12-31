@@ -92,12 +92,7 @@ What we accept: gradual rollout by share of traffic is not offered inside a name
 
 ## Moving between them
 
-1. Create the new instance.
-2. Rehearse: export, load, compare counts and money totals.
-3. Set the old one to read only. Wait until no payment work is running or uncertain; the move does not go on before that. Copy the rest, check again.
-4. Change the address. The old one forwards for 90 days.
-
-Cards do not move, because they are in the company's own Stripe account. Leaving Openmind Cloud means pasting a restricted key of that account and disconnecting our platform; the customers and saved cards stay **[check]**. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.
+A studio can move between self-hosted and managed with all it has, both ways with the same code ([section 28](28-moving.md)). The old instance stops, the new one copies the rest, and the old address forwards until it is deleted. The root key goes along, sealed for the move, so nothing that was signed or sealed before is lost.
 
 ## Use and price
 

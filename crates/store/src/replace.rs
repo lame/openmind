@@ -1,10 +1,17 @@
 //! Puts an old copy in the place of what is there now, and holds back what may have been done since.
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use openmind_core::backup::Manifest;
-use openmind_ports::backups::{Feed, Held, HeldGoes, Replaced, Replacer};
+use openmind_core::id::{Connection, EffectRow, Id};
+use openmind_core::moving::{NewSide, NewState};
+use openmind_core::sign_in::after;
+use openmind_ports::backups::{
+    Feed, Held, HeldGoes, How, MovedHere, Replaced, Replacement, Replacer,
+};
 use openmind_ports::database::{Database, DbFault, Dropped, Sql};
+use openmind_ports::effects::Effect;
 use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::moves::KeptNo;
 
 use crate::backup::{Filling, restore, tables};
 use crate::columns::{as_json, at, first, number, word};
@@ -21,6 +28,10 @@ const RESTORED: &str = "restored";
 const TO_GO_OUT_MS: i64 = 24 * 3_600_000;
 /// More than may have happened since the copy was made, where nobody can tell.
 const UNKNOWN_EVENTS: i64 = 1_000_000_000;
+/// After a move, card accounts that already had a news secret ask again after this long.
+const CARD_NEWS_LATER: SignedDuration = SignedDuration::from_hours(4 * 24);
+/// How long asking for news may go on.
+const CARD_NEWS_ASKS: SignedDuration = SignedDuration::from_hours(12);
 
 fn made_at(manifest: &Manifest) -> Result<i64, DbFault> {
     i64::try_from(manifest.backup_id.made_at_ms()).map_err(|_| DbFault::TooLarge)
@@ -231,44 +242,300 @@ fn drop_messages(tx: &impl Sql) -> Result<(), DbFault> {
     Ok(())
 }
 
+fn side_of(tx: &impl Sql) -> Result<Option<String>, DbFault> {
+    let found = tx.rows("SELECT side FROM moves WHERE only_one = 1", &[], |row| {
+        row.text("side")
+    })?;
+    Ok(first(found))
+}
+
+fn has_company(tx: &impl Sql) -> Result<bool, DbFault> {
+    let found = tx.rows("SELECT EXISTS (SELECT 1 FROM company) AS yes", &[], |row| {
+        Ok(row.int("yes")? == 1)
+    })?;
+    Ok(first(found).unwrap_or_default())
+}
+
+/// A move needs the new side's row before it takes today's company away.
+fn check_move_target(tx: &impl Sql) -> Result<(), DbFault> {
+    let side = side_of(tx)?;
+    if side.as_deref().is_some_and(|side| side != "new") {
+        return Err(DbFault::Corrupt { column: "side" });
+    }
+    if has_company(tx)? && side.is_none() {
+        return Err(DbFault::Corrupt { column: "moves" });
+    }
+    Ok(())
+}
+
+fn rewrite_own_address(tx: &impl Sql, old: &str, new: &str) -> Result<(), DbFault> {
+    tx.run(
+        "UPDATE campaigns SET origin = ?2 WHERE origin = ?1",
+        &[old.into(), new.into()],
+    )?;
+    tx.run(
+        "UPDATE auto_emails SET origin = ?2 WHERE origin = ?1",
+        &[old.into(), new.into()],
+    )?;
+    tx.run(
+        "UPDATE effects SET effect_json = json_set(effect_json, '$.about.address',
+           ?2 || substr(json_extract(effect_json, '$.about.address'), length(?1) + 1))
+         WHERE kind = 'SetUpCardAccount' AND state = 'waiting'
+           AND substr(json_extract(effect_json, '$.about.address'), 1, length(?1)) = ?1",
+        &[old.into(), new.into()],
+    )?;
+    tx.run(
+        "UPDATE effects SET effect_json = json_set(effect_json, '$.about.page',
+           ?2 || substr(json_extract(effect_json, '$.about.page'), length(?1) + 1))
+         WHERE kind = 'RemindOfCard' AND state = 'waiting'
+           AND substr(json_extract(effect_json, '$.about.page'), 1, length(?1)) = ?1",
+        &[old.into(), new.into()],
+    )?;
+    Ok(())
+}
+
+fn changed_by(tx: &impl Sql) -> Result<String, DbFault> {
+    let owner = "SELECT person_id FROM role_grants
+         WHERE role = 'owner' AND revoked_at IS NULL ORDER BY granted_at, person_id LIMIT 1";
+    let anyone = "SELECT person_id FROM people ORDER BY created_at, person_id LIMIT 1";
+    for sql in [owner, anyone] {
+        let found = tx.rows(sql, &[], |row| row.text("person_id"))?;
+        if let Some(id) = first(found) {
+            return Ok(id);
+        }
+    }
+    Err(DbFault::Corrupt { column: "people" })
+}
+
+fn set_email_from(tx: &impl Sql, sealed: &str, now: Timestamp) -> Result<(), DbFault> {
+    let by = changed_by(tx)?;
+    tx.run(
+        "INSERT INTO variables (name, place, value_sealed, changed_by, changed_at)
+         VALUES ('EMAIL_FROM', 'live', ?, ?, ?)
+         ON CONFLICT (name, place) DO UPDATE SET value_sealed = excluded.value_sealed,
+           changed_by = excluded.changed_by, changed_at = excluded.changed_at",
+        &[sealed.into(), by.as_str().into(), at(now)],
+    )?;
+    Ok(())
+}
+
+fn store_arrived(tx: &impl Sql, moved: MovedHere, now: Timestamp) -> Result<(), DbFault> {
+    let mut side = moved.new_side;
+    side.state = NewState::Arrived;
+    side.from = moved.old_address;
+    let json = serde_json::to_string(&side).map_err(|_| DbFault::TooLarge)?;
+    tx.run(
+        "INSERT INTO moves (only_one, side, state, facts_json, changed_at)
+         VALUES (1, 'new', ?, ?, ?)
+         ON CONFLICT (only_one) DO UPDATE SET side = 'new', state = excluded.state,
+           facts_json = excluded.facts_json, changed_at = excluded.changed_at",
+        &[word(&NewState::Arrived)?, json.as_str().into(), at(now)],
+    )?;
+    Ok(())
+}
+
+fn clear_running_jobs(tx: &impl Sql) -> Result<(), DbFault> {
+    tx.run(
+        "UPDATE jobs SET running_until = NULL,
+           faults_in_a_row = max(faults_in_a_row - 1, 0)
+         WHERE running_until IS NOT NULL",
+        &[],
+    )?;
+    Ok(())
+}
+
+fn after_accident(
+    database: &impl Database,
+    tx: &impl Sql,
+    (manifest, size_bytes): (&Manifest, u64),
+    now: Timestamp,
+    feed: Feed<'_>,
+) -> Result<Replaced, DbFault> {
+    let today = Today::read(tx, made_at(manifest)?).ok().flatten();
+    let last = last_event(tx).ok();
+    take_all_away(tx)?;
+    restore(database, (manifest.schema_version, now), feed).map_err(plain)?;
+    migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
+    // The copy of a stopped instance may carry its move. After an accident it is not shut.
+    tx.run("DELETE FROM moves", &[])?;
+    // Opens nothing any more, unless it is the one of today.
+    tx.run("DELETE FROM test_key", &[])?;
+    let knows_today = match &today {
+        Some(today) => today.put_into(tx)?,
+        None => false,
+    };
+    if !knows_today {
+        pass_over_numbers(tx, now)?;
+    }
+    skip_event_numbers(tx, last.filter(|_| knows_today))?;
+    write_own_row(tx, manifest, size_bytes)?;
+    hold_messages(tx, now)?;
+    let memberships_held = hold_bills(tx, now, knows_today)?;
+    end_sessions(tx, now)?;
+    pause_servers(tx, now)?;
+    stop_jobs(tx)?;
+    Ok(Replaced {
+        memberships_held,
+        knows_today,
+    })
+}
+
+fn after_move(
+    database: &impl Database,
+    tx: &impl Sql,
+    (manifest, size_bytes): (&Manifest, u64),
+    now: Timestamp,
+    (moved, feed): (MovedHere, Feed<'_>),
+) -> Result<Replaced, DbFault> {
+    check_move_target(tx)?;
+    take_all_away(tx)?;
+    restore(database, (manifest.schema_version, now), feed).map_err(plain)?;
+    migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
+    tx.run("DELETE FROM test_key", &[])?;
+    end_sessions(tx, now)?;
+    let new_address = moved.new_side.address.clone();
+    rewrite_own_address(tx, &moved.old_address, &new_address)?;
+    write_own_row(tx, manifest, size_bytes)?;
+    tx.run(
+        "DELETE FROM backups WHERE backup_id <> ?",
+        &[manifest.backup_id.as_str().into()],
+    )?;
+    if let Some(sealed) = &moved.email_from {
+        set_email_from(tx, sealed, now)?;
+    }
+    clear_running_jobs(tx)?;
+    store_arrived(tx, moved, now)?;
+    Ok(Replaced {
+        memberships_held: 0,
+        knows_today: true,
+    })
+}
+
+fn keep_noes(tx: &impl Sql, noes: &[KeptNo]) -> Result<(), DbFault> {
+    for no in noes {
+        if !crate::repos::moves::keep_no(tx, no)? {
+            return Err(DbFault::TooLarge);
+        }
+    }
+    Ok(())
+}
+
+fn plan_card_account(
+    tx: &impl Sql,
+    new_address: &str,
+    now: Timestamp,
+    new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
+    (connection, state): (&str, &str),
+) -> Result<(), DbFault> {
+    let has_secret = state != "connecting";
+    let run_after = if has_secret {
+        after(now, CARD_NEWS_LATER)
+    } else {
+        now
+    };
+    let give_up_at = after(run_after, CARD_NEWS_ASKS);
+    let id: Id<Connection> = connection.parse().map_err(|_| DbFault::Corrupt {
+        column: "connection_id",
+    })?;
+    let effect = Effect::SetUpCardAccount {
+        connection: id,
+        address: format!("{new_address}/hooks/{connection}"),
+        also_with_secret: has_secret,
+    };
+    let json = serde_json::to_string(&effect).map_err(|_| DbFault::TooLarge)?;
+    let effect_id = new_id()?;
+    let once = format!(
+        "set-up-cards-after-move:{connection}:{}",
+        now.as_millisecond()
+    );
+    let lane = format!("card-account:{connection}");
+    tx.run(
+        "INSERT INTO effects (effect_id, kind, effect_json, merchant_id, class, once_key,
+           repeat, lane, state, run_after, give_up_at, created_at)
+         VALUES (?, 'SetUpCardAccount', ?, NULL, 'background', ?, 'safe', ?, 'waiting', ?, ?, ?)
+         ON CONFLICT (once_key) DO NOTHING",
+        &[
+            effect_id.as_str().into(),
+            json.as_str().into(),
+            once.as_str().into(),
+            lane.as_str().into(),
+            at(run_after),
+            at(give_up_at),
+            at(now),
+        ],
+    )?;
+    Ok(())
+}
+
+fn plan_card_accounts(
+    tx: &impl Sql,
+    new_address: &str,
+    now: Timestamp,
+    new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
+) -> Result<(), DbFault> {
+    let accounts = tx.rows(
+        "SELECT connection_id, state FROM connections
+         WHERE service = 'stripe' AND state <> 'removed' ORDER BY connection_id",
+        &[],
+        |row| Ok((row.text("connection_id")?, row.text("state")?)),
+    )?;
+    for (connection, state) in accounts {
+        plan_card_account(tx, new_address, now, new_id, (&connection, &state))?;
+    }
+    Ok(())
+}
+
+fn new_side_at(tx: &impl Sql) -> Result<NewSide, DbFault> {
+    let found = tx.rows(
+        "SELECT side, state, facts_json FROM moves WHERE only_one = 1",
+        &[],
+        |row| {
+            Ok((
+                row.text("side")?,
+                row.text("state")?,
+                row.text("facts_json")?,
+            ))
+        },
+    )?;
+    let (side, state, facts) = found
+        .into_iter()
+        .next()
+        .ok_or(DbFault::Corrupt { column: "moves" })?;
+    if side != "new" {
+        return Err(DbFault::Corrupt { column: "side" });
+    }
+    let word: NewState = serde_json::from_value(serde_json::Value::String(state))
+        .map_err(|_| DbFault::Corrupt { column: "state" })?;
+    let side: NewSide = serde_json::from_str(&facts).map_err(|_| DbFault::Corrupt {
+        column: "facts_json",
+    })?;
+    if word != NewState::Arrived || side.state != NewState::Arrived {
+        return Err(DbFault::Corrupt { column: "state" });
+    }
+    Ok(side)
+}
+
 impl<D: Database> Replacer for SqlStore<D> {
     fn replace(
         &self,
         manifest: &Manifest,
         size_bytes: u64,
         now: Timestamp,
-        feed: Feed<'_>,
+        replacement: Replacement<'_>,
     ) -> Result<Replaced, DbFault> {
         let database = &self.0;
+        let Replacement { how, feed } = replacement;
         // Everything in it is one transaction, also what has one of its own inside.
         database.transact(|tx| {
             Filling::check_later(tx)?;
-            // A database that this release cannot read may still tell it.
-            let today = Today::read(tx, made_at(manifest)?).ok().flatten();
-            let last = last_event(tx).ok();
-            take_all_away(tx)?;
-            restore(database, (manifest.schema_version, now), feed).map_err(plain)?;
-            migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
-            // Opens nothing any more, unless it is the one of today.
-            tx.run("DELETE FROM test_key", &[])?;
-            let knows_today = match &today {
-                Some(today) => today.put_into(tx)?,
-                None => false,
-            };
-            if !knows_today {
-                pass_over_numbers(tx, now)?;
+            match how {
+                How::AfterAccident => {
+                    after_accident(database, tx, (manifest, size_bytes), now, feed)
+                }
+                How::Move(moved) => {
+                    after_move(database, tx, (manifest, size_bytes), now, (*moved, feed))
+                }
             }
-            skip_event_numbers(tx, last.filter(|_| knows_today))?;
-            write_own_row(tx, manifest, size_bytes)?;
-            hold_messages(tx, now)?;
-            let memberships_held = hold_bills(tx, now, knows_today)?;
-            end_sessions(tx, now)?;
-            pause_servers(tx, now)?;
-            stop_jobs(tx)?;
-            Ok(Replaced {
-                memberships_held,
-                knows_today,
-            })
         })
     }
 
@@ -312,4 +579,61 @@ impl<D: Database> Replacer for SqlStore<D> {
             Ok(())
         })
     }
+
+    fn start(
+        &self,
+        now: Timestamp,
+        noes: &[KeptNo],
+        new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
+    ) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            let side = new_side_at(tx)?;
+            tx.run("DELETE FROM moves WHERE only_one = 1", &[])?;
+            tx.run(
+                "INSERT INTO moved_from (address, at, is_told) VALUES (?, ?, 0)
+                 ON CONFLICT (address) DO UPDATE SET at = excluded.at, is_told = 0",
+                &[side.from.as_str().into(), at(now)],
+            )?;
+            keep_noes(tx, noes)?;
+            tx.run(
+                "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
+                 ON CONFLICT DO UPDATE SET next_at = ?2 WHERE next_at < ?3",
+                &[word(&JobName::BackUp)?, at(now), STANDS_STILL.into()],
+            )?;
+            plan_card_accounts(tx, &side.address, now, new_id)?;
+            Ok(())
+        })
+    }
+
+    fn throw_away(&self, now: Timestamp) -> Result<(), DbFault> {
+        let database = &self.0;
+        database.transact(|tx| {
+            let found = tx.rows(
+                "SELECT side, state, facts_json FROM moves WHERE only_one = 1",
+                &[],
+                |row| {
+                    Ok((
+                        row.text("side")?,
+                        row.text("state")?,
+                        row.text("facts_json")?,
+                    ))
+                },
+            )?;
+            let (side, state, facts) = first(found).ok_or(DbFault::Corrupt { column: "moves" })?;
+            if side != "new" {
+                return Err(DbFault::Corrupt { column: "side" });
+            }
+            take_all_away(tx)?;
+            migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
+            tx.run(
+                "INSERT INTO moves (only_one, side, state, facts_json, changed_at)
+                 VALUES (1, 'new', ?, ?, ?)",
+                &[state.as_str().into(), facts.as_str().into(), at(now)],
+            )?;
+            Ok(())
+        })
+    }
 }
+
+#[cfg(test)]
+mod tests;

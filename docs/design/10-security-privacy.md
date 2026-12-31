@@ -66,6 +66,7 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 | For | We use | State |
 |---|---|---|
 | Sealing with our own key: backups, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
+| Sealing a root key for a move: the ticket's *wrap* key | ChaCha20-Poly1305 (RFC 8439), 256-bit key, used once with a random nonce | in use for the move ([section 28](28-moving.md)). The installer can open it with Node alone, and its shorter nonce is no risk because the key seals one message ever. XChaCha would need another crate there. The additional data is `openmind-move-1` and the old instance's address |
 | Marks, signed links, keys made from the root | HMAC-SHA-256 and HKDF-SHA-256, 256-bit key | in use |
 | Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
 | Passwords | Argon2id | in use |

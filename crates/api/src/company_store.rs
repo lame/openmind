@@ -42,6 +42,7 @@ use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
+use openmind_ports::backups::How;
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
 use openmind_ports::old_system::OldSystems;
@@ -527,7 +528,14 @@ impl CompanyStore {
             archive: &self.archive,
             trial: &self.trial,
         };
-        let answer = restore((tools, &store), (root, &WorkerClock), id, needs_fresh).await?;
+        let answer = restore(
+            (tools, &store),
+            (root, &WorkerClock),
+            id,
+            needs_fresh,
+            How::AfterAccident,
+        )
+        .await?;
         if matches!(answer, RestoreAnswer::Restored { .. }) {
             self.start_anew().await;
         }

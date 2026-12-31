@@ -21,7 +21,7 @@ pub enum Next {
     Wait,
     /// Say what is wrong beside the field, and let the visitor change it.
     Correct,
-    /// Only our own pages do this. Link to `params.url`.
+    /// Only our own pages do this. Link to `params.url`, or to `params.address` when the studio moved.
     GoToInstance,
     /// The page itself is wrong, or not listed. Write the code to the console.
     TellBuilder,
@@ -50,7 +50,8 @@ impl ProblemCode {
             | Self::Unavailable
             | Self::ServiceUnavailable
             | Self::StudioReadOnly
-            | Self::StudioClosed => Next::Wait,
+            | Self::StudioClosed
+            | Self::Moving => Next::Wait,
             Self::WrongFields
             | Self::WrongCode
             | Self::DoesNotFit
@@ -62,7 +63,7 @@ impl ProblemCode {
             | Self::DiscountNotForThis
             | Self::UnknownGiftCard
             | Self::GiftCardOver => Next::Correct,
-            Self::OnOurPagesOnly => Next::GoToInstance,
+            Self::OnOurPagesOnly | Self::Moved => Next::GoToInstance,
             Self::OriginNotListed
             | Self::SiteKeyOver
             | Self::TurnedOffHere

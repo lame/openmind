@@ -240,6 +240,7 @@ fn ask_for_news(row: &AccountRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
         effect: Effect::SetUpCardAccount {
             connection: row.id.clone(),
             address: format!("{}/hooks/{}", ask.origin, row.id),
+            also_with_secret: false,
         },
         merchant: None,
         run_after: ask.now,
@@ -385,6 +386,7 @@ pub async fn set_up(
     outside: Outside<'_>,
     (id, address): (&Id<Connection>, &str),
     once: &str,
+    also_with_secret: bool,
 ) -> Result<Option<Written<()>>, DbFault> {
     let Some(row) = read_row(outside, id)? else {
         return Ok(None);
@@ -393,8 +395,8 @@ pub async fn set_up(
         return Ok(None);
     };
     // Asked for twice, such as when the keys were saved twice. A second address would sign with a
-    // secret of its own.
-    if access.news_secret.is_some() {
+    // secret of its own, unless a move sends it to the new address after the old key has had its time.
+    if !also_with_secret && access.news_secret.is_some() {
         return Ok(None);
     }
     let account = outside.accounts.open(access);

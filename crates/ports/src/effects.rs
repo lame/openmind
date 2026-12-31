@@ -120,6 +120,9 @@ pub enum Effect {
     SetUpCardAccount {
         connection: Id<Connection>,
         address: String,
+        /// Also when a secret is already kept, as after a move to a new address.
+        #[serde(default)]
+        also_with_secret: bool,
     },
     /// Asks the provider about a payment by card, and does what the answer calls for. One with a
     /// number comes back until the payment is over.
@@ -338,4 +341,38 @@ pub trait EffectRepo {
     fn hurry_lane(&self, lane: &str, now: Timestamp) -> Result<(), DbFault>;
     /// When the next one is due.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
+    /// How many are running with a lease that is not yet over.
+    fn how_many_run(&self, now: Timestamp) -> Result<u64, DbFault>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_old_card_set_up_reads_without_the_new_flag() {
+        let old = r#"{"kind":"SetUpCardAccount","about":{"connection":"con_00000000010000000000000000","address":"https://old.example.com/hooks/con_00000000010000000000000000"}}"#;
+        let effect: Effect = serde_json::from_str(old).unwrap();
+        let Effect::SetUpCardAccount {
+            also_with_secret, ..
+        } = effect
+        else {
+            unreachable!("the old json is a card set-up");
+        };
+        assert!(!also_with_secret);
+        let effect = Effect::SetUpCardAccount {
+            connection: "con_00000000010000000000000000".parse().unwrap(),
+            address: "https://new.example.com/hooks/con_00000000010000000000000000".to_owned(),
+            also_with_secret: true,
+        };
+        let json = serde_json::to_string(&effect).unwrap();
+        let again: Effect = serde_json::from_str(&json).unwrap();
+        let Effect::SetUpCardAccount {
+            also_with_secret, ..
+        } = again
+        else {
+            unreachable!("it is a card set-up");
+        };
+        assert!(also_with_secret);
+    }
 }

@@ -6,7 +6,7 @@ use openmind_core::access::OwnWork;
 use openmind_core::backup::{MANIFEST, Manifest, Seal};
 use openmind_core::id::Backup;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, Replacer};
+use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, How, Replacer};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
@@ -101,7 +101,14 @@ impl Past {
         let store = &self.office.studio.store;
         self.with(|tools, ask| {
             let clock: &dyn Clock = &At(ask.now);
-            restore((tools, store), (&ask.secrets.root, clock), id, needs_fresh).now_or_never()
+            restore(
+                (tools, store),
+                (&ask.secrets.root, clock),
+                id,
+                needs_fresh,
+                How::AfterAccident,
+            )
+            .now_or_never()
         })
         .unwrap()
     }

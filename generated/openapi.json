@@ -22424,6 +22424,16 @@
             "const": "studio_closed",
             "description": "This studio is closed for now.",
             "type": "string"
+          },
+          {
+            "const": "moving",
+            "description": "The studio is moving between hosts and stands still for a short while. Try again later.",
+            "type": "string"
+          },
+          {
+            "const": "moved",
+            "description": "The studio has moved to another address, in `address`.",
+            "type": "string"
           }
         ]
       },

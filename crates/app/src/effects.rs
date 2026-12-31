@@ -369,9 +369,10 @@ async fn act_outside(
         Effect::SetUpCardAccount {
             connection,
             address,
+            also_with_secret,
         } => {
             let once = claimed.id.as_str();
-            card_accounts::set_up(outside, (connection, address), once).await?
+            card_accounts::set_up(outside, (connection, address), once, *also_with_secret).await?
         }
         Effect::FollowPayment { payment, asked } => {
             follow::ask_about(outside, payment, *asked).await?

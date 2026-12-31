@@ -40,6 +40,7 @@ pub mod marketing;
 pub mod me;
 pub mod media;
 pub mod memberships;
+pub mod moving;
 pub mod next;
 pub mod notes;
 pub mod outside;

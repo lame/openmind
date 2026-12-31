@@ -90,6 +90,8 @@ export const problems = both<Texts>(
     app_not_registered: 'Nobody has registered an app with that provider for this studio yet.',
     studio_read_only: "The studio's pages can only be read for now.",
     studio_closed: 'This studio is closed for now.',
+    moving: 'This studio is moving right now. Please try again in a few minutes.',
+    moved: 'This studio has moved to {address}.',
   },
   {
     unreadable_request: roto,
@@ -173,6 +175,8 @@ export const problems = both<Texts>(
     app_not_registered: 'Todavía nadie registró una app con ese proveedor para este estudio.',
     studio_read_only: 'Las páginas del estudio solo se pueden leer por ahora.',
     studio_closed: 'Este estudio está cerrado por ahora.',
+    moving: 'Este estudio se está mudando en este momento. Inténtalo de nuevo en unos minutos.',
+    moved: 'Este estudio se mudó a {address}.',
   },
 );
 

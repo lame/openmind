@@ -86,6 +86,14 @@ pub enum Purpose {
     Webhook,
     /// Tells a root key apart from another, without giving anything of it away.
     RootKeyName,
+    /// Marks a request that another instance passed on.
+    PassedOn,
+    /// Seals the claim of a move on the new side.
+    MoveClaim,
+    /// The code of the test email that a move sends.
+    MoveEmailCode,
+    /// Shows the other side of a move that both have the same root key.
+    MoveOther,
 }
 
 impl Purpose {
@@ -127,6 +135,10 @@ impl Purpose {
             Self::IncomingTexts => "incoming texts",
             Self::Webhook => "webhook",
             Self::RootKeyName => "name of the root key",
+            Self::PassedOn => "passed on",
+            Self::MoveClaim => "move claim",
+            Self::MoveEmailCode => "move email code",
+            Self::MoveOther => "move other",
         }
     }
 }

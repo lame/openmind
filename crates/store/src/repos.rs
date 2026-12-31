@@ -46,6 +46,7 @@ use openmind_ports::repos::linked::{
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
+use openmind_ports::repos::moves::MoveRepo;
 use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::notes::NoteRepo;
 use openmind_ports::repos::orders::OrderRepo;
@@ -128,6 +129,7 @@ mod links;
 mod marketing;
 mod media;
 mod memberships;
+pub(crate) mod moves;
 mod news;
 mod notes;
 mod orders;
@@ -423,6 +425,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn sign_in(&self) -> &dyn SignInRepo {
+        self
+    }
+    fn moves(&self) -> &dyn MoveRepo {
         self
     }
     fn try_out(&self) -> &dyn TryOutRepo {

@@ -11,7 +11,7 @@ use openmind_core::backup::{MANIFEST, Manifest, Seal, Stopped, Unpacker};
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::RootKey;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, Replacer};
+use openmind_ports::backups::{Archive, How, Replacement, Replacer};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 use openmind_ports::service::ServiceFault;
@@ -156,6 +156,7 @@ pub async fn restore(
     (root, clock): (&RootKey, &dyn Clock),
     id: &Id<Backup>,
     needs_fresh: bool,
+    how: How,
 ) -> Result<RestoreAnswer, RestoreFault> {
     let knows = tools.copier.knows_steps();
     let names = tools.archive.names(&place(id)).await?;
@@ -177,13 +178,21 @@ pub async fn restore(
     let size = parts.iter().map(Vec::len).sum::<usize>();
     let size = u64::try_from(size).unwrap_or(u64::MAX);
     // The trial took a while, and what became due meanwhile may have been done too.
-    let done = replacer.replace(&manifest, size, clock.now(), &mut |each| {
-        let mut unpacker = Unpacker::default();
-        for part in &parts {
-            unpacker.add(part, each).map_err(plain)?;
-        }
-        unpacker.finish(each).map_err(plain)
-    })?;
+    let done = replacer.replace(
+        &manifest,
+        size,
+        clock.now(),
+        Replacement {
+            how,
+            feed: &mut |each| {
+                let mut unpacker = Unpacker::default();
+                for part in &parts {
+                    unpacker.add(part, each).map_err(plain)?;
+                }
+                unpacker.finish(each).map_err(plain)
+            },
+        },
+    )?;
     Ok(RestoreAnswer::Restored {
         memberships_held: done.memberships_held,
         knows_today: done.knows_today,
