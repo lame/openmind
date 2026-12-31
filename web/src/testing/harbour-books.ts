@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client.ts';
+import { cents, ZERO } from '../domain/cents.ts';
 
 /** The books of a made-up studio in January. */
 const line = (
@@ -6,14 +7,14 @@ const line = (
   group: Schemas['StatementLine']['group'],
   amount: number,
   other_merchant_id: string | null = null,
-): Schemas['StatementLine'] => ({ account, group, amount, other_merchant_id });
+): Schemas['StatementLine'] => ({ account, group, amount: cents(amount), other_merchant_id });
 export const january: Schemas['MoneyStatement'] = {
   merchant_id: 'mer_1',
   merchant_name: 'Harbour',
   currency: 'USD',
-  income: 50_000,
-  costs: 1_500,
-  result: 48_500,
+  income: cents(50_000),
+  costs: cents(1_500),
+  result: cents(48_500),
   earned: [line('revenue_classes', 'income', 50_000), line('processing_fees', 'cost', 1_500)],
   standing: [
     line('provider_clearing', 'has', 20_000),
@@ -24,7 +25,11 @@ export const january: Schemas['MoneyStatement'] = {
   check: { at: '2027-01-05T09:00:00Z', off: [] },
   merchants: [{ merchant_id: 'mer_1', name: 'Harbour' }],
 };
-const alone = (amount: number): Schemas['Compared'] => ({ amount, before: 0, year_before: 0 });
+const alone = (amount: number): Schemas['Compared'] => ({
+  amount: cents(amount),
+  before: ZERO,
+  year_before: ZERO,
+});
 export const januaryReport: Schemas['MonthReport'] = {
   merchant_id: 'mer_1',
   currency: 'USD',

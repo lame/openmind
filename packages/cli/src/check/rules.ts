@@ -246,14 +246,18 @@ function toldTimes(one: Fields, facts: Facts): readonly Finding[] {
     .map(({ said }) => untrue('time_is_right', one, said));
 }
 
+const NUMBER = /^\s*-?\d+(?:\.\d+)?\s*$/;
+
 function toldPrices(one: Fields, { priced }: Facts): readonly Finding[] {
   const own = priced.filter(({ names }) => names.includes(textOf(one['name'])));
   return within(one['offers']).flatMap((offer) => {
     const currency = textOf(offer['priceCurrency']);
     const same = own.filter((product) => product.currency === currency);
-    const price = Number(offer['price'] ?? Number.NaN);
-    const isRight = same.some(({ amounts }) => amounts.includes(unitsIn(price, currency)));
-    return same.length === 0 || Number.isNaN(price) || isRight
+    const said = offer['price'];
+    const price = typeof said === 'number' ? String(said) : textOf(said);
+    const units = unitsIn(price);
+    const isRight = same.some(({ amounts }) => units !== null && amounts.includes(units));
+    return same.length === 0 || !NUMBER.test(price) || isRight
       ? []
       : [untrue('price_is_right', one, `${price} ${currency}`)];
   });

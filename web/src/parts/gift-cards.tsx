@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Schemas } from '../api/client.ts';
 import type { ActPath } from '../api/client.ts';
 import { type Acting, useRead } from '../api/hooks.ts';
+import type { Cents } from '../domain/cents.ts';
 import { dateText } from '../domain/days.ts';
 import { giftAmount, type GiftAmounts } from '../domain/gift.ts';
 import { amountText, moneyText } from '../domain/money.ts';
@@ -18,7 +19,7 @@ type State = Pick<Acting<ActPath>, 'busy' | 'failure'>;
 function useAmounts({ choices, custom }: GiftAmounts, currency: string): string {
   const texts = useMessages().creditPage;
   const language = useLanguage();
-  const money = (amount: number) => moneyText(amount, currency, language);
+  const money = (amount: Cents) => moneyText(amount, currency, language);
   return [
     choices.length === 0 ? '' : texts.choices(choices.map(money).join(', ')),
     custom == null ? '' : texts.between(money(custom.least), money(custom.most)),
@@ -44,7 +45,7 @@ export function ChooseAmount({
   submit: string;
   acting?: State;
   /** Says whether it is done. */
-  onAmount: (amount: number) => Promise<boolean> | boolean;
+  onAmount: (amount: Cents) => Promise<boolean> | boolean;
 }) {
   const texts = useMessages().creditPage;
   const hint = useAmounts(terms, currency);

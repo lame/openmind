@@ -1,3 +1,4 @@
+import type { Cents } from '../../domain/cents.ts';
 import { dateText } from '../../domain/days.ts';
 import { hoursText } from '../../domain/hours.ts';
 import { moneyText } from '../../domain/money.ts';
@@ -13,7 +14,7 @@ const percent = (bps: number, language: string): string =>
   );
 
 /** Such as "$50.00", in the currency of the studio. */
-export function useMoney(currency: string): (amount: number) => string {
+export function useMoney(currency: string): (amount: Cents) => string {
   const language = useLanguage();
   return (amount) => moneyText(amount, currency, language);
 }
@@ -27,7 +28,7 @@ export function useTermsText(currency: string): (terms: Terms) => string {
   const language = useLanguage();
   const money = useMoney(currency);
   /** Nothing where it would only say zero. */
-  const some = (amount: number, say: (price: string) => string): string =>
+  const some = (amount: Cents, say: (price: string) => string): string =>
     amount === 0 ? '' : say(money(amount));
   const missed = (who: Of<'per_session'>['who']): string =>
     who === 'had_a_place' ? texts.missedToo : '';

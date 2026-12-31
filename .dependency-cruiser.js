@@ -9,7 +9,8 @@ const only = (folder, allowed) => ({
 /** @type {import('dependency-cruiser').IConfiguration} */
 export default {
   forbidden: [
-    only('api', []),
+    // Only for the type of an amount.
+    only('api', ['domain']),
     only('domain', []),
     only('i18n', ['api', 'domain']),
     only('platform', ['api', 'domain']),

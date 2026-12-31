@@ -10,7 +10,7 @@ pub struct Id<K: Kind>(String, PhantomData<K>);   // "per_" and 26 letters that 
 pub trait Kind { const PREFIX: &'static str; }      // "per", "ses", "bkg", ...
 
 pub struct Cents(i64);            // private field; checked add, subtract, negate; bounded to ±2^53 - 1
-pub struct Currency([u8; 3]);
+pub struct Currency([u8; 3]);     // has_cents(): a studio can only have one that is counted in hundredths
 pub struct Money { pub amount: Cents, pub currency: Currency }
 pub struct Bps(u16);              // 0..=10_000; Cents::share(Bps, Rounding::HalfUp)
 pub struct Zone(TimeZone);        // parsed IANA name
@@ -294,6 +294,10 @@ We run the billing calendar ourselves and use the payment provider only to charg
 ### Money and the books
 
 Amounts are integers in the currency's minor unit. One order is in one currency, the merchant's.
+
+**An amount stays whole from the database to the screen.** It is `Cents` in Rust, `INTEGER` in a strict table, and a whole number with `format: "cents"` in the API. From that format come the types in TypeScript, where `Cents` is a type of its own: JavaScript has only one kind of number, so `domain/cents.ts` is the one place that adds, subtracts and multiplies amounts, and throws when the answer is not whole. What someone types, and what is shown, is read and written digit by digit (`domain/exact.ts`). Rates are whole too, `Bps` or millionths. Where a share of an amount has to be rounded, `Cents::share`, `Cents::portion` and `TaxRate` do it, half up; `Cents::allocate` divides without losing a cent. The one share taken inside a query, of what a code or a link brought in, rounds the same way. The gates in section 11 refuse most other ways, not every one: a type can still be hidden from them on purpose. Statistics, such as an average in a report on a test, are no amounts and may have parts. What a website reports to a test (`TrackFlagEvent`) can be cents or milliseconds, so it stays a plain number.
+
+**Only currencies with hundredths.** Emails, exports and imports count 100 cents to one whole, so the set-up refuses the currencies that don't, such as the yen.
 
 Every money event writes a balanced entry through one function per event, in `core::books`:
 

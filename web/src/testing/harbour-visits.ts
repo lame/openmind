@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client.ts';
+import { cents } from '../domain/cents.ts';
 import { bay, office, tuesday } from './harbour-week.ts';
 import { ana } from './screen.tsx';
 
@@ -91,10 +92,10 @@ export const hour: Schemas['AppointmentOptionInfo'] = {
   paid: 'after',
   uses: 1,
   currency: 'USD',
-  price: 12_000,
+  price: cents(12_000),
   adds_tax: false,
   takes_cards: true,
-  instructors: [{ instructor_id: 'per_2', own_price: 15_000 }],
+  instructors: [{ instructor_id: 'per_2', own_price: cents(15_000) }],
 };
 
 export const free = (time: string, way: Schemas['Way'] = 'at_once'): Schemas['FreeTimeInfo'] => ({

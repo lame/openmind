@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { type Cents, cents, ZERO } from '../../domain/cents.ts';
 import { offOf } from '../../domain/discount.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -70,7 +71,7 @@ function Came({ one }: { one: Result }) {
   const texts = useMessages().referralsPage;
   const language = useLanguage();
   const { friends, rewarded, income, given, rewards, currency } = one;
-  const money = (amount: number) => moneyText(amount, currency, language);
+  const money = (amount: Cents) => moneyText(amount, currency, language);
   return [
     texts.friends(friends, friends.toLocaleString(language)),
     texts.income(money(income)),
@@ -100,14 +101,14 @@ function OfferForm({
       needs={() => ['off', 'reward']}
       misfits={(typed) => [
         ...(offOf(typed.text('off'), currency) === null ? ['off'] : []),
-        ...((amountOf(typed.text('reward'), currency) ?? 0) === 0 ? ['reward'] : []),
+        ...((amountOf(typed.text('reward'), currency) ?? ZERO) === 0 ? ['reward'] : []),
       ]}
       read={(typed, version) => ({
         merchant_id,
         version,
         is_on: typed.isOn('is_on'),
         off: offOf(typed.text('off'), currency) ?? { type: 'percent', bps: 0 },
-        reward: amountOf(typed.text('reward'), currency) ?? 0,
+        reward: amountOf(typed.text('reward'), currency) ?? ZERO,
       })}
       onDone={onDone}
       more={cancel}
@@ -116,7 +117,7 @@ function OfferForm({
       <TextField
         name="off"
         label={texts.off(currency)}
-        hint={texts.offHint(amountText(1_000, currency))}
+        hint={texts.offHint(amountText(cents(1_000), currency))}
         value={offer == null ? '' : typedOff(offer.off, currency)}
       />
       <TextField

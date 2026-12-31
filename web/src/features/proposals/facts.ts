@@ -1,7 +1,9 @@
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { dateText, instantText, isDay, isInstant, timeText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import type { AppLanguage, Messages } from '../../i18n/messages.ts';
+import { AMOUNTS } from './generated.ts';
 
 type Change = Schemas['ChangePreview'];
 type Names = Schemas['ChangeSetInfo']['names'];
@@ -14,6 +16,11 @@ export interface Reader {
   readonly currency: string | null;
 }
 
+/** With the fields of this action that hold an amount. */
+interface OfAction extends Reader {
+  readonly amounts: readonly string[];
+}
+
 /** One line of what a change says, such as "Room: Blue room". */
 export type Fact = readonly [label: string, value: string];
 
@@ -22,9 +29,6 @@ const PARTS = new Set(['bps', 'share_bps', 'sure_at_bps']);
 
 /** Of use to the server, not to a person who decides. */
 const LEFT_OUT = new Set(['version', 'flag_version', 'position', 'type']);
-
-/** In the smallest unit of the currency. */
-const MONEY = new Set(['price', 'amount', 'sign_up_fee', 'choices', 'least', 'most']);
 
 /** As every id of ours. */
 const ID = /^[a-z]{3}_[0-9a-z]{26}$/;
@@ -48,8 +52,8 @@ export const actionText = (action: string, { messages }: Reader): string =>
   textIn(messages.proposalsPage.actions, action);
 
 /** What a plain value means to a person. An id is shown as the name of its thing. */
-function plain(value: unknown, field: string, reader: Reader): string {
-  const { messages, language, currency } = reader;
+function plain(value: unknown, field: string, reader: OfAction): string {
+  const { messages, language, currency, amounts } = reader;
   const texts = messages.proposalsPage;
   if (typeof value === 'boolean') {
     return value ? texts.yes : texts.no;
@@ -57,7 +61,7 @@ function plain(value: unknown, field: string, reader: Reader): string {
   if (typeof value === 'number') {
     // Hundredths of a percent are nothing that anyone reads.
     const plainly = PARTS.has(field) ? `${value / 100}%` : String(value);
-    return MONEY.has(field) ? moneyText(value, currency, language) : plainly;
+    return amounts.includes(field) ? moneyText(cents(value), currency, language) : plainly;
   }
   if (typeof value === 'string') {
     return written(value, field, reader);
@@ -141,10 +145,10 @@ function madeText(value: Record<string, unknown>, { messages, names }: Reader): 
 }
 
 /** One value as text. An object is what an earlier change makes. */
-const said = (value: unknown, field: string, reader: Reader): string =>
+const said = (value: unknown, field: string, reader: OfAction): string =>
   (isObject(value) ? madeText(value, reader) : undefined) ?? plain(value, field, reader);
 
-function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] {
+function read(field: string, value: unknown, reader: OfAction, more = ''): Fact[] {
   if (LEFT_OUT.has(field)) {
     return [];
   }
@@ -165,7 +169,7 @@ function read(field: string, value: unknown, reader: Reader, more = ''): Fact[] 
   return [[label, text === '' ? texts.nothing : text]];
 }
 
-const isPart = (value: unknown, reader: Reader): boolean =>
+const isPart = (value: unknown, reader: OfAction): boolean =>
   isObject(value) && madeText(value, reader) === undefined;
 
 /** A group of clients is all that is asked of them, so what is not asked is no fact. */
@@ -173,7 +177,7 @@ const isAsked = ([, value]: [string, unknown]): boolean =>
   value !== null && !(Array.isArray(value) && value.length === 0);
 
 /** The fields of a part. Texts in several languages say which one they are in. */
-function inside(field: string, part: Record<string, unknown>, reader: Reader, more = ''): Fact[] {
+function inside(field: string, part: Record<string, unknown>, reader: OfAction, more = ''): Fact[] {
   const texts = reader.messages.proposalsPage;
   if (part['type'] === 'next_free_time') {
     return [[textIn(texts.fields, field), texts.nextFreeTime]];
@@ -346,7 +350,7 @@ const READERS: Readonly<Record<string, (reader: Reader) => Reader>> = {
 };
 
 export function factsOf({ action, input }: Change, asked: Reader): Fact[] {
-  const reader = READERS[action]?.(asked) ?? asked;
+  const reader = { ...(READERS[action]?.(asked) ?? asked), amounts: AMOUNTS[action] ?? [] };
   const { fields, askedTime } = reader.messages.proposalsPage;
   const facts = inside('', input, reader);
   // Without a time it is the one in the name of the post.

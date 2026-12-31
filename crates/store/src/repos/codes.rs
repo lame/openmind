@@ -44,13 +44,19 @@ macro_rules! is_first {
 
 /// What the sale `o` brought in and left there: without tax, tips, what went back other than as
 /// credit, and the share that was paid with credit or a gift card, because that came in before.
+///
+/// The share is `paid * goods / total`, rounded half up. The product of two large amounts would not
+/// fit, and SQLite would go on with a fraction. So what was paid is multiplied in two pieces.
 macro_rules! income {
     () => {
         "max(0, (o.total_cents - o.tax_cents - o.tip_cents)
-          - coalesce((SELECT sum(p.amount_cents) FROM payments AS p
-              WHERE p.order_id = o.order_id AND p.state = 'succeeded'
-                AND p.tender IN ('credit', 'gift_card'))
-              * (o.total_cents - o.tax_cents - o.tip_cents) / nullif(o.total_cents, 0), 0)
+          - coalesce((SELECT high * goods / total * 1000000
+                + (2 * (high * goods % total * 1000000 + low * goods) + total) / (2 * total)
+              FROM (SELECT sum(p.amount_cents) / 1000000 AS high,
+                  sum(p.amount_cents) % 1000000 AS low, nullif(o.total_cents, 0) AS total,
+                  o.total_cents - o.tax_cents - o.tip_cents AS goods
+                FROM payments AS p WHERE p.order_id = o.order_id AND p.state = 'succeeded'
+                  AND p.tender IN ('credit', 'gift_card'))), 0)
           - coalesce((SELECT sum(t.unearned_cents + t.earned_cents)
               FROM payments AS p JOIN refunds AS r USING (payment_id)
               JOIN refund_parts AS t USING (refund_id)

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
+import { ZERO } from '../../domain/cents.ts';
 import { amountOf, amountText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -31,7 +32,7 @@ export function readPaid(
     deposit:
       paid === 'deposit'
         ? {
-            amount: amountOf(typed.text(DEPOSIT), currency) ?? 0,
+            amount: amountOf(typed.text(DEPOSIT), currency) ?? ZERO,
             kept: KEPT.find((one) => one === typed.text('option.kept')) ?? 'never',
           }
         : null,
@@ -40,7 +41,7 @@ export function readPaid(
 
 /** A deposit is an amount above zero. */
 export const wrongDeposit = (typed: Typed, currency: string): string[] =>
-  paidIn(typed) === 'deposit' && (amountOf(typed.text(DEPOSIT), currency) ?? 0) === 0
+  paidIn(typed) === 'deposit' && (amountOf(typed.text(DEPOSIT), currency) ?? ZERO) === 0
     ? [DEPOSIT]
     : [];
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useRead } from '../../api/hooks.ts';
+import { negated, ZERO } from '../../domain/cents.ts';
 import { amountOf } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -82,13 +83,13 @@ function ExtraForm({
       needs={() => ['label', 'amount', 'day']}
       misfits={(typed) => (amountOf(typed.text('amount'), currency) === null ? ['amount'] : [])}
       read={(typed) => {
-        const amount = amountOf(typed.text('amount'), currency) ?? 0;
+        const amount = amountOf(typed.text('amount'), currency) ?? ZERO;
         return {
           studio_id: studioId,
           person_id: whose(typed),
           day: typed.text('day'),
           label: typed.text('label'),
-          amount: typed.text('way') === 'less' ? -amount : amount,
+          amount: typed.text('way') === 'less' ? negated(amount) : amount,
         };
       }}
       onDone={onDone}

@@ -1,10 +1,11 @@
 //! Tax rates, over the real SQL. Today is January 5, 2027.
 
 use openmind_contract::products::{
-    AddTaxRate, CreateProduct, EndTaxRate, ForSale, TaxRateAdded, TaxRates,
+    AddTaxRate, CreateProduct, EndTaxRate, ForSale, Products, TaxRateAdded, TaxRates,
 };
 use openmind_core::id::{Studio, TaxRate};
 use openmind_core::order::TaxMode;
+use openmind_ports::repos::{Repos, Store};
 
 use super::office::{ANA, BO, Office, wrong};
 use super::products::{on_sale, shop};
@@ -12,7 +13,7 @@ use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
 use crate::prices::ListTaxRates;
-use crate::products::ListForSale;
+use crate::products::{ListForSale, ListProducts};
 
 fn rate(millionths: u32, from: &str) -> AddTaxRate {
     AddTaxRate {
@@ -122,4 +123,45 @@ fn whoever_keeps_the_books_sees_the_rates() {
     assert!(office.act(BO, &rate(80_000, "2020-01-01")).is_ok());
     let rates: TaxRates = read(office.look::<ListTaxRates>(BO));
     assert_eq!(rates.items.len(), 1);
+}
+
+#[test]
+fn a_rate_and_a_price_are_named_to_the_last_digit() {
+    let office = shop();
+    let named = |id: &str| {
+        let mut name = None;
+        let mut ask = |repos: &dyn Repos| {
+            name = repos.change_sets().name_of(id)?;
+            Ok(())
+        };
+        office.studio.store.look(&mut ask).unwrap();
+        name.unwrap()
+    };
+    for (millionths, text) in [
+        (70_000, "7%"),
+        (88_750, "8.875%"),
+        (60_001, "6.0001%"),
+        (0, "0%"),
+    ] {
+        let rate = AddTaxRate {
+            name: text.to_owned(),
+            ..rate(millionths, "2020-01-01")
+        };
+        assert_eq!(
+            named(add(&office, &rate).as_str()),
+            format!("{text} {text}")
+        );
+    }
+    office.sells(&on_sale(1_905));
+    let products: Products = read(office.look::<ListProducts>(ANA));
+    let price = &products.items[0].prices[0];
+    assert!(named(price.price_id.as_str()).contains(": 19.05 USD"));
+    office.studio.script(
+        "INSERT INTO time_lines (time_line_id, studio_id, person_id, day, minutes, note, written_by,
+           written_at)
+         VALUES ('tim_00000000010000000000000000', 'stu_00000000010000000000000000',
+           'per_00000000020000000000000000', '2027-01-04', 65, 'Mats',
+           'per_00000000020000000000000000', 0);",
+    );
+    assert_eq!(named("tim_00000000010000000000000000"), "Mats: 1:05 h");
 }

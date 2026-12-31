@@ -66,7 +66,7 @@ one new agent that gets the branch and what the change is for, and not the autho
 
 | Check | What it runs |
 |---|---|
-| `lint` | `npm run gate` without the tests: format, types, lints, complexity, borders, secrets, private data, cryptography, generated files |
+| `lint` | `npm run gate` without the tests: format, types, lints, complexity, borders, secrets, private data, cryptography, exact money, generated files |
 | `js-tests` | `npm test` |
 | `rust-tests` | `cargo test --locked` |
 | `worker-tests` | `npm run test:worker`: the Worker inside Cloudflare's runtime |

@@ -1,10 +1,13 @@
 import type { Schemas } from '../../api/client.ts';
 import { useAct } from '../../api/hooks.ts';
+import { WITHOUT_CENTS } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ChoicesField, Form, SelectField, TextField } from '../../parts/form.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Note, Page } from '../../ui/page.tsx';
+
+const CURRENCIES = Intl.supportedValuesOf('currency').filter((code) => !WITHOUT_CENTS.has(code));
 
 const STYLES = ['both', 'classes', 'private'] as const;
 
@@ -93,10 +96,7 @@ export function SetUpPage({ onDone }: { onDone: () => void }) {
           name="currency"
           label={texts.currency}
           value="USD"
-          choices={Intl.supportedValuesOf('currency').map((code) => [
-            code,
-            `${code} · ${currencies.of(code) ?? code}`,
-          ])}
+          choices={CURRENCIES.map((code) => [code, `${code} · ${currencies.of(code) ?? code}`])}
         />
       </Form>
     </Page>

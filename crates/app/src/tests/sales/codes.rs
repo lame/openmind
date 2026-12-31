@@ -275,6 +275,33 @@ fn what_a_gift_card_pays_came_in_before() {
     assert_eq!(hub.brought(&hub.plan), [row("instagram", 1, 1, 1_500)]);
 }
 
+/// A tenth of the goods is added as tax. So of 5 cents from a gift card, 4.55 went for the mat. In
+/// some currencies a usual price has many digits, and the last one is still right.
+#[test]
+fn the_share_that_a_gift_card_pays_is_rounded_half_up() {
+    for (price, by_card, income) in [
+        (3_000, 5, 2_995),
+        (3_000, 6, 2_995),
+        (50_000_000_000, 5, 49_999_999_995),
+        (50_000_000_000, 54_999_999_995, 5),
+    ] {
+        let hub = Hub::open();
+        let mat = hub.till.office.sells(&CreateProduct {
+            tax_rate_id: Some(id(1)),
+            ..mat(price)
+        });
+        let order = hub.till.starts(&cart(vec![line(&mat, 1)]));
+        let rest = order.total.get().checked_sub(by_card).unwrap();
+        let paid = vec![cash(rest), cash(by_card)];
+        assert!(hub.till.pays(&order.order_id, paid).is_ok());
+        hub.comes(BO, "instagram");
+        let script = "UPDATE payments SET tender = 'gift_card'
+             WHERE payment_id = (SELECT max(payment_id) FROM payments)";
+        hub.till.office.studio.script(script);
+        assert_eq!(hub.brought(&hub.plan), [row("instagram", 1, 1, income)]);
+    }
+}
+
 #[test]
 fn a_sale_counts_for_the_plan_of_its_code_or_else_of_the_last_link() {
     let hub = Hub::open();

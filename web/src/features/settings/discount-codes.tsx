@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { cents } from '../../domain/cents.ts';
 import { dateText, later, momentOn, onClock } from '../../domain/days.ts';
 import { isCode, offOf } from '../../domain/discount.ts';
 import { amountText } from '../../domain/money.ts';
@@ -248,7 +249,7 @@ function PlanFields({
       <TextField
         {...field('off')}
         label={texts.off(currency)}
-        hint={texts.offHint(amountText(500, currency))}
+        hint={texts.offHint(amountText(cents(500), currency))}
       />
       <TextField {...field('from')} type="date" label={days.from} hint={texts.fromHint} />
       <TextField {...field('until')} type="date" label={days.until} hint={days.untilHint} />

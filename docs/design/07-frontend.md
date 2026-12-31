@@ -30,7 +30,7 @@ A card is filled in under `/pay/`, in a form that Stripe shows inside our page, 
 
 The live room, `/live`, is a small page of its own too (`web/live.html`, `web/src/live`). It is the only one that may use the camera and the microphone. The meeting itself is Cloudflare's kit, which `web/live-kit.ts` puts under a path with its version, and which loads only when someone goes in ([section 26](26-video-live.md)).
 
-`features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing. `dependency-cruiser` checks this in the hooks.
+`features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing, and `api` only `domain`, for the type of an amount. `dependency-cruiser` checks this in the hooks.
 
 ## Seams
 

@@ -61,6 +61,7 @@ to change **before** the first studio.
 - Later periods of a membership cost the price of the day of joining, not the price for new clients.
 - A period that was wholly missed is never charged by itself.
 - Unused value of a pass is income two days after its last day. An accountant may want this as a setting.
+- A studio's currency has to have hundredths. The yen, the Korean won, the Kuwaiti dinar and others like them are refused at the set-up until amounts are written and read in their own unit everywhere.
 - Only restricted Stripe keys are taken. One Stripe account for each merchant.
 - A gift card becomes credit once and whole. It can't be bought with a saved card, credit or another gift card on a website.
 - A bill for a private session comes a day after it. A saved card is not charged for it by itself.

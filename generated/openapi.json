@@ -415,6 +415,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -501,6 +502,7 @@
         "properties": {
           "amount": {
             "description": "Below zero, it is taken off.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -721,6 +723,7 @@
           "late_cancel": {
             "default": null,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -731,6 +734,7 @@
           "no_show": {
             "default": null,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -1311,6 +1315,7 @@
           },
           "price": {
             "description": "What everyone pays now for the whole session.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -2952,6 +2957,7 @@
           },
           "each": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -3272,6 +3278,7 @@
         "properties": {
           "fee": {
             "description": "What they will be asked to pay for it, before tax that is added, unless the desk lets it\npass.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -3638,6 +3645,7 @@
           },
           "by_card": {
             "description": "What is paid here. Credit pays the rest of the order, once this is paid.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -3768,6 +3776,7 @@
           },
           "reward": {
             "description": "The credit that they were promised.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4267,6 +4276,7 @@
         "properties": {
           "by_card": {
             "description": "What is paid by card. Credit pays the rest of the order, once this is paid.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4476,6 +4486,7 @@
           },
           "banked": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4489,12 +4500,14 @@
           },
           "counted": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "expected": {
             "description": "What should have been in it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4523,6 +4536,7 @@
           },
           "expected": {
             "description": "What should be in it now.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4813,6 +4827,7 @@
         "properties": {
           "amount": {
             "description": "Below zero to take some back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -6502,6 +6517,7 @@
         "properties": {
           "brought_in": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -6811,6 +6827,7 @@
             "properties": {
               "amount": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -6841,12 +6858,14 @@
           },
           "given": {
             "description": "What the code took off.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "income": {
             "description": "What came in and stayed, without tax and tips. What went back as credit stayed. What was paid\nfrom a gift card or with credit came in before, so it does not count again.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -7024,18 +7043,21 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "before": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "year_before": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -7496,18 +7518,21 @@
           "banked": {
             "default": 0,
             "description": "What was then taken out for the bank.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "counted": {
             "description": "All the money that was in it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "expected": {
             "description": "What should have been in it when it was counted, as `get_cash_drawer` said. If something was\nsold since, the count is refused.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -8492,6 +8517,7 @@
           "price": {
             "default": null,
             "description": "What everyone pays from now on. A gift card has none.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -8886,6 +8912,7 @@
           },
           "left": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -8933,6 +8960,7 @@
         "properties": {
           "amount": {
             "description": "Below zero when it was spent or taken back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9002,12 +9030,14 @@
         "properties": {
           "least": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "most": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9121,6 +9151,7 @@
           },
           "yearly": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9288,6 +9319,7 @@
         "properties": {
           "amount": {
             "description": "If the session costs less, that is all there is to pay.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9323,6 +9355,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -10043,6 +10076,7 @@
         "properties": {
           "amount": {
             "description": "Below zero, one of a closed month was taken back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -10629,6 +10663,7 @@
           },
           "late_cancel": {
             "description": "With its tax. Nothing if there is no such fee.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -10638,6 +10673,7 @@
           },
           "no_show": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -13454,6 +13490,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -14163,6 +14200,7 @@
           },
           "rate": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -14840,6 +14878,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -15092,6 +15131,7 @@
           },
           "amount": {
             "description": "Above zero it is a debit, and below zero a credit.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -17156,6 +17196,7 @@
           },
           "price": {
             "description": "For each period, before tax that is added. Missing for who may not see it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -17552,6 +17593,7 @@
         "properties": {
           "over": {
             "description": "How much more the books say. A debt counts as below zero.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -17655,6 +17697,7 @@
           },
           "costs": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -17672,6 +17715,7 @@
           },
           "income": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -17692,6 +17736,7 @@
           },
           "result": {
             "description": "Income less costs.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18286,6 +18331,7 @@
         "properties": {
           "carried": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18321,12 +18367,14 @@
           },
           "to_pay": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18414,6 +18462,7 @@
           },
           "rewards": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -19117,6 +19166,7 @@
         "properties": {
           "amount": {
             "description": "Below zero, it left the account.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -19177,6 +19227,7 @@
           },
           "new_client_price": {
             "description": "What someone new pays, where that is less.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -19186,6 +19237,7 @@
           },
           "price": {
             "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy, or only people with some tag.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -19977,6 +20029,7 @@
           },
           "own_price": {
             "description": "What it costs with them, where that differs.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -20198,6 +20251,7 @@
           },
           "discount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20269,12 +20323,14 @@
           },
           "subtotal": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tax": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20285,18 +20341,21 @@
           },
           "tip": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tip_refunded": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20327,6 +20386,7 @@
         "properties": {
           "discount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20383,24 +20443,28 @@
           },
           "refunded": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tax": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "With tax.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "unit": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20496,6 +20560,7 @@
           },
           "to_pay": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20588,6 +20653,7 @@
           },
           "amount": {
             "description": "What this statement pays. Below zero, it was paid too much before.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20604,12 +20670,14 @@
           },
           "paid_before": {
             "description": "What an earlier statement paid for it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "worth": {
             "description": "What it is worth altogether.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20660,6 +20728,7 @@
           },
           "total": {
             "description": "With tax.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -21899,6 +21968,7 @@
         "properties": {
           "carried": {
             "description": "Paid too much before. Below zero, or nothing.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -21958,12 +22028,14 @@
           },
           "to_pay": {
             "description": "Never below zero: what is left of that goes to the next statement.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "The sum of its lines. Until it is released it can change.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -21990,6 +22062,7 @@
             "properties": {
               "base": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22026,12 +22099,14 @@
             "properties": {
               "each": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
               },
               "least": {
                 "description": "At least this much, also when nobody came.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22039,6 +22114,7 @@
               "most": {
                 "default": null,
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": [
@@ -22068,6 +22144,7 @@
             "properties": {
               "rate": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22093,6 +22170,7 @@
             "properties": {
               "costs": {
                 "description": "Taken off after that, such as for materials.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22106,12 +22184,14 @@
               },
               "least": {
                 "description": "At least this much.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
               },
               "member_visit": {
                 "description": "What a visit counts as that somebody made with a membership or another pass without a\nlimit, because no single visit has a price there.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22144,6 +22224,7 @@
             "properties": {
               "rate": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22169,6 +22250,7 @@
               },
               "yearly": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22205,12 +22287,14 @@
           },
           "to_pay": {
             "description": "The same for what it pays, which also follows from the statements before it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "The sum of the lines as it was shown, so that nobody releases what they did not see.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22361,6 +22445,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22371,6 +22456,7 @@
           },
           "refunded": {
             "description": "Also what is still on its way back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22416,6 +22502,7 @@
         "properties": {
           "amount": {
             "description": "Below zero, Stripe took it from the bank.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22425,6 +22512,7 @@
           },
           "elsewhere": {
             "description": "The part of it that was not paid here.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22499,12 +22587,14 @@
           },
           "waiting": {
             "description": "What was in the account then, and is on the way to the bank next.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "waiting_elsewhere": {
             "description": "The part of it that was not paid here.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -24003,6 +24093,7 @@
             "properties": {
               "amount": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -24180,6 +24271,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -24831,6 +24923,7 @@
               },
               "sign_up_fee": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -24878,6 +24971,7 @@
                 "description": "Amounts to choose from.",
                 "items": {
                   "description": "Whole cents: 1999 is 19.99",
+                  "format": "cents",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
@@ -25867,6 +25961,7 @@
           },
           "reward": {
             "description": "The credit that the client gets, once the friend has come.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -25894,6 +25989,7 @@
           },
           "reward": {
             "description": "The credit that the caller gets, once the friend has come.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -25920,12 +26016,14 @@
           },
           "given": {
             "description": "What the friends got off.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "income": {
             "description": "What came in and stayed of the first sales, without tax and tips.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -25956,6 +26054,7 @@
           },
           "rewards": {
             "description": "The credit that clients got.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26012,6 +26111,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26063,6 +26163,7 @@
           },
           "amount": {
             "description": "With tax.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26620,6 +26721,7 @@
           },
           "price": {
             "description": "With tax, as it is today.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26742,6 +26844,7 @@
         "properties": {
           "amount": {
             "description": "What of this order is in the number.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -27610,6 +27713,7 @@
           "late_fee": {
             "default": 0,
             "description": "Where `late_cancel` is `fee`: how much, before tax that is added.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -27620,6 +27724,7 @@
           "no_show_fee": {
             "default": 0,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -27985,6 +28090,7 @@
             "properties": {
               "amount": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -28027,6 +28133,7 @@
           "amount": {
             "default": null,
             "description": "Of a gift card, whose buyer chooses it. Anything else has its price.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -28149,12 +28256,14 @@
         "properties": {
           "discounts": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "gift_cards": {
             "description": "Gift cards sold.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -28167,30 +28276,35 @@
           },
           "refunded": {
             "description": "Given back in these days, also of what was sold before them. Not of gift cards or tips.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "sold": {
             "description": "After discounts. Gift cards are left out, because what is bought with them counts.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tax": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tips": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "visits_worth": {
             "description": "What the visits in these days were worth.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -29837,6 +29951,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -29893,6 +30008,7 @@
           },
           "reward": {
             "description": "More than zero.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -31101,6 +31217,7 @@
           },
           "discounts": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -31114,12 +31231,14 @@
           },
           "refunded": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "sold": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -31694,6 +31813,7 @@
           "tip": {
             "default": 0,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -31851,6 +31971,7 @@
           },
           "amount": {
             "description": "Income and debts are above zero.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -33953,6 +34074,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -35043,6 +35165,7 @@
         "properties": {
           "amount": {
             "description": "Before tax that is added.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -35608,6 +35731,7 @@
           },
           "worth": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { office } from '../../testing/harbour-week.ts';
 import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 import { covers, ratesOn, surelyCovers } from './visit-prices.tsx';
@@ -40,7 +41,7 @@ const visit: Schemas['ProductInfo'] = {
   prices: [
     {
       price_id: 'prc_1',
-      amount: 9_000,
+      amount: cents(9_000),
       from: '2027-01-01T00:00:00Z',
       audience: { type: 'everyone' },
     },
@@ -289,8 +290,8 @@ const rules: Schemas['RuleSet'] = {
   cancel_minutes: 720,
   late_cancel: 'keep_use',
   no_show: 'keep_use',
-  late_fee: 0,
-  no_show_fee: 0,
+  late_fee: cents(0),
+  no_show_fee: cents(0),
   fee_for: 'no_limit',
   waitlist: 'book_them',
   waitlist_most: 20,

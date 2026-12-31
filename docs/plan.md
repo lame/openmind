@@ -152,7 +152,7 @@ courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings
 **Done:** The books ([#15](https://github.com/lame/openmind/pull/15)), products and prices ([#22](https://github.com/lame/openmind/pull/22)), passes and desk sales ([#27](https://github.com/lame/openmind/pull/27)), memberships ([#30](https://github.com/lame/openmind/pull/30), [#39](https://github.com/lame/openmind/pull/39)), cards with
 the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
 credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
-booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)).
+booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#194](https://github.com/lame/openmind/issues/194)).
 
 **For v0.1:**
 

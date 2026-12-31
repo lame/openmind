@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isPassing, type Schemas } from '../api/client.ts';
 import { useAct, useRead } from '../api/hooks.ts';
+import { minus } from '../domain/cents.ts';
 import { moneyText } from '../domain/money.ts';
 import type { Typed as FormTyped } from '../domain/typed.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
@@ -277,7 +278,7 @@ function About({ shown }: { shown: Shown }) {
   const texts = useMessages().creditPage;
   const language = useLanguage();
   const { by_card, order } = shown;
-  const byCredit = order.total - by_card;
+  const byCredit = minus(order.total, by_card);
   return (
     <>
       {byCredit > 0 && <p>{texts.paysPart(moneyText(byCredit, order.currency, language))}</p>}

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { office } from '../../testing/harbour-week.ts';
 import { ana, open, press, pressLast, type } from '../../testing/screen.tsx';
 
@@ -612,8 +613,8 @@ it('shows what would have gone differently here, and keeps why that is fine', as
         part: 'memberships',
         service_name: null,
         starts_at: null,
-        theirs: { type: 'next_bill', on: '2027-02-19', amount: 15_500 },
-        ours: { type: 'next_bill', on: '2027-02-20', amount: 15_500 },
+        theirs: { type: 'next_bill', on: '2027-02-19', amount: cents(15_500) },
+        ours: { type: 'next_bill', on: '2027-02-20', amount: cents(15_500) },
         note: 'They moved the day',
       },
     ],

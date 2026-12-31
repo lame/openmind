@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client.ts';
+import type { Cents } from '../domain/cents.ts';
 import { momentText } from '../domain/days.ts';
 import { moneyText } from '../domain/money.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
@@ -17,7 +18,7 @@ export function CreditList({ items }: { items: readonly Credit[] }) {
   const texts = useMessages().creditPage;
   const language = useLanguage();
   return items.map(({ merchant_id, merchant_name, currency, time_zone, left, followed, moves }) => {
-    const money = (amount: number) => moneyText(amount, currency, language);
+    const money = (amount: Cents) => moneyText(amount, currency, language);
     return (
       <div key={merchant_id}>
         <p>

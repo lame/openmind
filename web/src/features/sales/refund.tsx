@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
+import { type Cents, minus, smaller, ZERO } from '../../domain/cents.ts';
 import { momentText } from '../../domain/days.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -19,7 +20,7 @@ type Gives = Order['lines'][number]['gives']['type'];
 interface Part {
   readonly line: string | null;
   readonly name: string;
-  readonly left: number;
+  readonly left: Cents;
   /** Whether the buyer has something of it that can end. */
   readonly canEnd: boolean;
   /** Whether some of it alone cannot go back. */
@@ -28,7 +29,7 @@ interface Part {
 
 const CAN_END: readonly Gives[] = ['pass', 'membership', 'course'];
 
-const leftOf = ({ amount, refunded }: Payment): number => amount - refunded;
+const leftOf = ({ amount, refunded }: Payment): Cents => minus(amount, refunded);
 
 const isPayable = ({ gift_card }: Order['lines'][number]): boolean =>
   gift_card == null || gift_card.state === 'active' || gift_card.state === 'void';
@@ -41,14 +42,14 @@ function useParts(order: Order): Part[] {
   const lines = order.lines.filter(isPayable).map((line) => ({
     line: line.order_line_id,
     name: nameOf(line),
-    left: line.total - line.refunded,
+    left: minus(line.total, line.refunded),
     canEnd: CAN_END.includes(line.gives.type),
     isWhole: line.gift_card != null,
   }));
   const tip = {
     line: null,
     name: texts.tip,
-    left: order.tip - order.tip_refunded,
+    left: minus(order.tip, order.tip_refunded),
     canEnd: false,
     isWhole: false,
   };
@@ -113,7 +114,7 @@ function hintOf(goesAs: Payment['with'], texts: Messages['salesPage']): string {
 }
 
 const readRefund = (typed: Typed, currency: string) => ({
-  amount: amountOf(typed.text('amount'), currency) ?? 0,
+  amount: amountOf(typed.text('amount'), currency) ?? ZERO,
   payment_id: typed.text('payment_id'),
   back_to: wayOf(typed.text('back_to')),
   after: typed.text('after') === 'ends' ? ('ends' as const) : ('keeps' as const),
@@ -139,12 +140,12 @@ function PayBack({
   const [way, setWay] = useState<Way>('original');
   const goesAs = way === 'original' ? picked.with : way;
   // No more than this thing cost, and no more than came with that payment.
-  const most = Math.min(part.left, leftOf(picked));
-  const money = (amount: number) => moneyText(amount, currency, language);
+  const most = smaller(part.left, leftOf(picked));
+  const money = (amount: Cents) => moneyText(amount, currency, language);
   const { creditPage } = messages;
   const whole =
     part.left > most
-      ? `${creditPage.whole} ${creditPage.wholeMore(money(part.left - most))}`
+      ? `${creditPage.whole} ${creditPage.wholeMore(money(minus(part.left, most)))}`
       : creditPage.whole;
   return (
     <OpenForm label={texts.backOf(part.name)}>
@@ -154,7 +155,7 @@ function PayBack({
           submit={texts.payBack}
           needs={() => ['amount', 'reason', ...(part.canEnd ? ['after'] : [])]}
           misfits={(typed) => {
-            const amount = amountOf(typed.text('amount'), currency) ?? 0;
+            const amount = amountOf(typed.text('amount'), currency) ?? ZERO;
             const fits = part.isWhole ? amount === most : amount > 0 && amount <= most;
             return fits ? [] : ['amount'];
           }}

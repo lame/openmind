@@ -17,6 +17,7 @@ use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
 
 use super::cards::{no_apps, no_cards};
+use super::office::wrong;
 use super::*;
 use crate::action::SessionChange;
 use crate::effects::{Outside, run_due};
@@ -212,6 +213,20 @@ fn without_a_long_set_up_code_nobody_can_set_up() {
         };
         assert_eq!(code(desk.act(None, &typed)), Some(ProblemCode::CodeOver));
     }
+}
+
+#[test]
+fn a_currency_without_cents_is_refused() {
+    let desk = Desk::of(Studio::empty());
+    let of = |currency: &str| SetUp {
+        currency: currency.to_owned(),
+        ..SetUp::example()
+    };
+    for no in ["JPY", "KWD", "usd"] {
+        let refused = wrong(desk.act(None, &of(no)));
+        assert_eq!(refused, [("currency".to_owned(), FieldCode::WrongForm)]);
+    }
+    assert!(desk.act(None, &of("COP")).is_ok());
 }
 
 #[test]

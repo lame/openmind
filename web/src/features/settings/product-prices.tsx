@@ -1,4 +1,5 @@
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { dateText, later, momentOn, onClock } from '../../domain/days.ts';
 import { amountOf, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -107,6 +108,9 @@ export function PricesOf({
   );
 }
 
+/** The server refuses it by name. */
+const NO_PRICE = cents(-1);
+
 function AddPrice({ product, zone }: { product: Product; zone: string }) {
   const texts = useMessages().productsPage;
   const tags = useTags();
@@ -117,7 +121,7 @@ function AddPrice({ product, zone }: { product: Product; zone: string }) {
     const [from, until] = [typed.maybe('from'), typed.maybe('until')];
     return {
       product_id,
-      amount: amountOf(typed.text('amount'), currency) ?? -1,
+      amount: amountOf(typed.text('amount'), currency) ?? NO_PRICE,
       audience: readAudience(typed.text('audience')),
       label: typed.text('label'),
       // Today has begun, and no price begins in the past.
