@@ -293,7 +293,7 @@ impl Command for ChangeMedia {
         name: "change_media",
         path: "/api/v1/marketing/media/change",
         title: "Describe a picture or clip",
-        description: "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
+        description: "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, that nobody is shown, or change the description of a picture in an email that is approved, where it cannot be emptied.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };
@@ -326,10 +326,18 @@ impl Command for ChangeMedia {
         let mut form = Form::default();
         let tags = tags(&self.tags);
         form.check("tags", tags.is_some());
+        let title = form.text("title", &self.title, LONGEST_NAME);
+        let alt_text = form.maybe_text("alt_text", &self.alt_text, LONGEST_ALT_TEXT);
+        let alt_changes = alt_text != row.alt_text;
+        let goes_out = alt_changes && repos.media().goes_out(&row.id)?;
+        if goes_out && matches!(ask.actor, Actor::Agent { .. }) {
+            return Err(ProblemCode::NeedsPerson.into());
+        }
+        form.check("alt_text", !(goes_out && alt_text.is_empty()));
         let row = MediaRow {
             tags: tags.unwrap_or_default(),
-            title: form.text("title", &self.title, LONGEST_NAME),
-            alt_text: form.maybe_text("alt_text", &self.alt_text, LONGEST_ALT_TEXT),
+            title,
+            alt_text,
             credit: form.maybe_text("credit", &self.credit, LONGEST_NAME),
             people: self.people,
             version: self.version,

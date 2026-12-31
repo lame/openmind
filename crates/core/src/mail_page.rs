@@ -137,7 +137,7 @@ fn labelled_line(line: &str) -> Option<String> {
     if label.is_empty() {
         return None;
     }
-    let (end, address) = link_at(rest, 0)?;
+    let (end, address) = labelled_address(rest)?;
     let trailing = rest.get(end..)?;
     if !trailing.chars().all(is_trailing) {
         return None;
@@ -148,6 +148,14 @@ fn labelled_line(line: &str) -> Option<String> {
         escape(label),
         escape(trailing)
     ))
+}
+
+fn labelled_address(rest: &str) -> Option<(usize, &str)> {
+    if !rest.is_empty() && !rest.chars().any(is_end) {
+        let scheme = scheme_of(rest)?;
+        return (rest.len() > scheme).then_some((rest.len(), rest));
+    }
+    link_at(rest, 0)
 }
 
 fn scan_line(line: &str) -> String {
@@ -189,17 +197,25 @@ fn link_at(line: &str, at: usize) -> Option<(usize, &str)> {
         .char_indices()
         .find(|(_, letter)| is_end(*letter))
         .map_or(rest.len(), |(place, _)| place);
-    let mut raw = rest.get(..raw_end)?;
-    while let Some(last) = raw.chars().next_back() {
-        if !is_trailing(last) {
-            break;
-        }
-        raw = raw.strip_suffix(last)?;
-    }
+    let raw = rest.get(..raw_end)?;
+    let raw = without_trailing(raw)?;
     if raw.len() <= scheme {
         return None;
     }
     Some((at.saturating_add(raw.len()), raw))
+}
+
+/// Leaves out what follows an address in a sentence. A closing bracket stays while the address
+/// opened it.
+fn without_trailing(mut raw: &str) -> Option<&str> {
+    while let Some(last) = raw.chars().next_back() {
+        let own_bracket = last == ')' && raw.matches('(').count() >= raw.matches(')').count();
+        if own_bracket || !is_trailing(last) {
+            break;
+        }
+        raw = raw.strip_suffix(last)?;
+    }
+    Some(raw)
 }
 
 fn can_begin(line: &str, at: usize) -> bool {
@@ -326,6 +342,45 @@ mod tests {
              <a href=\"https://example.com/stop\">https://example.com/stop</a></p>"
         ));
         assert!(html.contains("<p><a href=\"https://example.com/end\">Stop these emails</a></p>"));
+    }
+
+    #[test]
+    fn a_labelled_line_takes_the_whole_rest_as_the_address() {
+        let language = english();
+        let pictures = one_picture();
+        let page = MailPage {
+            language: &language,
+            subject: "s",
+            before: "",
+            words: "Words",
+            after: "Stop these emails: https://example.com/Studio_(Town)",
+            pictures: &pictures,
+        };
+        let html = page.html().unwrap();
+        assert!(
+            html.contains("<a href=\"https://example.com/Studio_(Town)\">Stop these emails</a>")
+        );
+    }
+
+    #[test]
+    fn a_link_keeps_the_brackets_that_belong_to_it_and_leaves_the_others_out() {
+        let language = english();
+        let pictures = one_picture();
+        let page = MailPage {
+            language: &language,
+            subject: "s",
+            before: "",
+            words: "See https://example.com/Studio_(Town) and (see https://example.com/a).",
+            after: "",
+            pictures: &pictures,
+        };
+        let html = page.html().unwrap();
+        assert!(html.contains(
+            "<a href=\"https://example.com/Studio_(Town)\">https://example.com/Studio_(Town)</a> and "
+        ));
+        assert!(
+            html.contains("(see <a href=\"https://example.com/a\">https://example.com/a</a>).")
+        );
     }
 
     #[test]

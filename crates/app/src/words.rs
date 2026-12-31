@@ -599,15 +599,17 @@ pub fn more_days_here(locale: &Locale, days: u16) -> String {
 /// Above a test that someone sent themselves.
 pub fn test_note(locale: &Locale, is_automatic: bool) -> &'static str {
     match (language(locale), is_automatic) {
-        (Language::English, false) => "This is a test that you sent yourself. Nobody else got it.",
+        (Language::English, false) => {
+            "This is a test that you sent yourself. Nobody else got it. The link to stop these emails is your own and works."
+        }
         (Language::English, true) => {
-            "This is a test that you sent yourself. Nobody else got it. The page for answers, offers and languages opens only from a real one."
+            "This is a test that you sent yourself. Nobody else got it. The link to stop these emails is your own and works. The page for answers, offers and languages opens only from a real one."
         }
         (Language::Spanish, false) => {
-            "Esta es una prueba que pediste para ti. Nadie más la recibió."
+            "Esta es una prueba que pediste para ti. Nadie más la recibió. El enlace para dejar de recibir estos correos es el tuyo y funciona."
         }
         (Language::Spanish, true) => {
-            "Esta es una prueba que pediste para ti. Nadie más la recibió. La página para respuestas, ofertas e idiomas solo se abre desde un correo de verdad."
+            "Esta es una prueba que pediste para ti. Nadie más la recibió. El enlace para dejar de recibir estos correos es el tuyo y funciona. La página para respuestas, ofertas e idiomas solo se abre desde un correo de verdad."
         }
     }
 }

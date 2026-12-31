@@ -30,7 +30,7 @@ use openmind_core::network::{household, household_of};
 use openmind_core::site_key::read_site_key;
 use openmind_platform::ambient::WorkerClock;
 use openmind_ports::ambient::Clock as _;
-use worker::{Context, Env, Method, Request, Response, Result, event};
+use worker::{Context, Env, Headers, Method, Request, Response, Result, event};
 
 /// The name of a company's one object.
 const COMPANY: &str = "company";
@@ -77,10 +77,23 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     if path == box_page::PAGE {
         return payment_box(request, &env, &origin).await;
     }
-    env.durable_object("COMPANY_STORE")?
+    let response = env
+        .durable_object("COMPANY_STORE")?
         .get_by_name(COMPANY)?
         .fetch_with_request(request)
-        .await
+        .await?;
+    cache_missing_picture(response, is_picture)
+}
+
+/// A picture that is not shown any more may be kept for a short time, as one that is shown is.
+fn cache_missing_picture(response: Response, is_picture: bool) -> Result<Response> {
+    if !is_picture || response.status_code() != 404 {
+        return Ok(response);
+    }
+    // Those of an answer from the one object can't be changed.
+    let headers = Headers::from_iter(response.headers());
+    headers.set("Cache-Control", "public, max-age=60, s-maxage=300")?;
+    Ok(response.with_headers(headers))
 }
 
 /// The page is a file of the web app. The one object knows which websites may show it.

@@ -128,7 +128,7 @@ fn a_test_goes_only_to_who_asked_even_when_the_studio_is_not_live() {
         ("bo@example.com", "Prueba: Para Bo")
     );
     let stop = Agreed::for_a_test(id(BO)).stop_token(&office.studio.secrets.root);
-    let note = "Esta es una prueba que pediste para ti. Nadie más la recibió.";
+    let note = "Esta es una prueba que pediste para ti. Nadie más la recibió. El enlace para dejar de recibir estos correos es el tuyo y funciona.";
     assert_eq!(
         sent[0].text,
         format!(
@@ -199,7 +199,7 @@ fn the_real_email_differs_from_the_test_only_in_the_mark_the_note_and_personal_t
     assert_eq!(
         test.text,
         format!(
-            "This is a test that you sent yourself. Nobody else got it.\n\n{}",
+            "This is a test that you sent yourself. Nobody else got it. The link to stop these emails is your own and works.\n\n{}",
             real.text
         )
     );
@@ -347,7 +347,7 @@ fn a_test_of_an_email_about_a_pass_shows_three_visits_and_the_day() {
 }
 
 fn pass_test_text(office: &Office, text: &str) {
-    let note = "This is a test that you sent yourself. Nobody else got it. The page for answers, offers and languages opens only from a real one.";
+    let note = "This is a test that you sent yourself. Nobody else got it. The link to stop these emails is your own and works. The page for answers, offers and languages opens only from a real one.";
     let opening = format!("{note}\n\nEn español: {ORIGIN}/hello/");
     assert!(text.starts_with(&opening), "{text}");
     let rest = text.strip_prefix(&opening).unwrap();
@@ -435,6 +435,41 @@ fn a_test_that_did_not_get_through_is_tried_again() {
 }
 
 #[test]
+fn a_test_that_waits_longer_than_ten_minutes_goes_out_to_nobody() {
+    let office = scene();
+    with_addresses(&office);
+    let campaign = campaign_in_two_languages(&office);
+    assert!(office.act(BO, &test_of(&campaign, "en")).is_ok());
+    let mail = Mailbox::default();
+    office.post_in(11, &mail);
+    assert!(mail.marketing.borrow().is_empty());
+    let dropped = "SELECT count(*) AS n FROM effects
+                   WHERE kind = 'SendTestEmail' AND state = 'dropped'";
+    assert_eq!(office.studio.count(dropped), 1);
+}
+
+#[test]
+fn a_test_of_an_auto_email_that_is_tried_again_has_the_same_words() {
+    let office = scene();
+    with_addresses(&office);
+    assert!(
+        office
+            .act(BO, &test_auto(Occasion::StayedAway, "en"))
+            .is_ok()
+    );
+    let mail = Mailbox::default();
+    mail.outcomes
+        .borrow_mut()
+        .push_back(Written::Maybe(fault(FaultKind::Down)));
+    office.post_in(0, &mail);
+    office.post_in(1, &mail);
+    let sent = mail.marketing.borrow();
+    assert_eq!(sent.len(), 2);
+    assert!(sent[0].text.contains("/hello/"));
+    assert_eq!(sent[0], sent[1]);
+}
+
+#[test]
 fn a_test_is_given_up_after_ten_minutes() {
     let office = scene();
     with_addresses(&office);
@@ -446,9 +481,9 @@ fn a_test_is_given_up_after_ten_minutes() {
     office.post_in(0, &mail);
     assert_eq!(mail.outcomes.borrow().len(), 29);
     office.post_in(10, &mail);
-    let failed = "SELECT count(*) AS n FROM effects
-                  WHERE kind = 'SendTestEmail' AND state = 'failed'";
-    assert_eq!(office.studio.count(failed), 1);
+    let dropped = "SELECT count(*) AS n FROM effects
+                   WHERE kind = 'SendTestEmail' AND state = 'dropped'";
+    assert_eq!(office.studio.count(dropped), 1);
     let left = mail.outcomes.borrow().len();
     office.post_in(11, &mail);
     assert_eq!(mail.outcomes.borrow().len(), left);

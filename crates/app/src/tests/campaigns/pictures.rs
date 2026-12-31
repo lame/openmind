@@ -2,7 +2,8 @@
 
 use openmind_contract::auto_emails::{AutoEmailInfo, AutoEmails, ChangeAutoEmail, TurnAutoEmail};
 use openmind_contract::campaigns::{CampaignCreated, CreateCampaign};
-use openmind_contract::media::{MediaInfo, RemoveMedia};
+use openmind_contract::media::{ChangeMedia, MediaInfo, RemoveMedia};
+use openmind_core::access::ApiScope;
 use openmind_core::auto_email::Occasion;
 use openmind_core::id::{Campaign, MediaItem};
 use openmind_core::mail_page::{picture_token, read_picture_token};
@@ -124,6 +125,41 @@ fn address(office: &Office, media: &MediaInfo) -> String {
 
 fn token(office: &Office, media: &MediaInfo) -> String {
     picture_token(&office.studio.secrets.root, &media.media_id)
+}
+
+fn agent_of(office: &Office, person: u8) -> Actor {
+    let Actor::Person { id: who, roles, .. } = office.person(person) else {
+        panic!("not a person");
+    };
+    Actor::Agent {
+        person: who,
+        roles,
+        grant: id(1),
+        scopes: vec![ApiScope::Draft],
+    }
+}
+
+fn change_alt(office: &Office, actor: &Actor, media: &MediaInfo, alt_text: &str) -> Outcome {
+    let change = ChangeMedia {
+        media_id: media.media_id.clone(),
+        title: media.title.clone(),
+        alt_text: alt_text.to_owned(),
+        people: media.people,
+        credit: media.credit.clone(),
+        tags: media.tags.clone(),
+        version: media.version,
+    };
+    let input = serde_json::to_string(&change).unwrap();
+    let key = format!("change-alt-{}", office.studio.ids.next("alt"));
+    let sent = Sent {
+        input: Input::Json(&input),
+        idempotency_key: Some(&key),
+    };
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(actor)
+    };
+    execute::<ChangeMedia>(&office.studio.store, &ask, sent)
 }
 
 #[test]
@@ -337,5 +373,69 @@ fn an_email_that_sends_itself_carries_its_pictures_until_changed_without_them() 
     assert_eq!(
         auto_info(&office, Occasion::StayedAway).pictures,
         Vec::new()
+    );
+}
+
+#[test]
+fn a_picture_in_a_draft_campaign_may_be_described_by_an_agent_and_emptied() {
+    let office = scene();
+    let files = MemoryFiles::default();
+    let media = described(&office, &files, 1, "A room", PeopleShown::Nobody);
+    campaign_with(&office, vec![media.media_id.clone()]);
+    let agent = agent_of(&office, BO);
+    let now = latest(&office, &media.media_id);
+    assert!(change_alt(&office, &agent, &now, "A brighter room").is_ok());
+    let now = latest(&office, &media.media_id);
+    assert_eq!(now.alt_text, "A brighter room");
+    assert!(change_alt(&office, &office.person(BO), &now, "").is_ok());
+    assert_eq!(latest(&office, &media.media_id).alt_text, "");
+}
+
+#[test]
+fn a_picture_in_an_approved_campaign_can_only_be_improved_by_a_person() {
+    let office = scene();
+    let files = MemoryFiles::default();
+    let media = described(&office, &files, 1, "A room", PeopleShown::Nobody);
+    campaign_with(&office, vec![media.media_id.clone()]);
+    assert!(office.sends(ANA, None).is_ok());
+    let agent = agent_of(&office, BO);
+    let now = latest(&office, &media.media_id);
+    assert_eq!(
+        code(change_alt(&office, &agent, &now, "A brighter room")),
+        ProblemCode::NeedsPerson
+    );
+    assert_eq!(latest(&office, &media.media_id).alt_text, "A room");
+    let now = latest(&office, &media.media_id);
+    assert!(change_alt(&office, &office.person(BO), &now, "A brighter room").is_ok());
+    let now = latest(&office, &media.media_id);
+    assert_eq!(now.alt_text, "A brighter room");
+    let emptied = change_alt(&office, &office.person(BO), &now, "");
+    assert_eq!(wrong_fields(emptied), ["alt_text"]);
+    assert_eq!(latest(&office, &media.media_id).alt_text, "A brighter room");
+}
+
+#[test]
+fn a_picture_in_an_email_that_sends_itself_may_be_described_until_it_is_on() {
+    let office = scene();
+    let files = MemoryFiles::default();
+    let media = described(&office, &files, 1, "A room", PeopleShown::Nobody);
+    assert!(change_auto(&office, Occasion::StayedAway, vec![media.media_id.clone()]).is_ok());
+    let agent = agent_of(&office, BO);
+    let now = latest(&office, &media.media_id);
+    assert!(change_alt(&office, &agent, &now, "A brighter room").is_ok());
+    let now = latest(&office, &media.media_id);
+    assert!(change_alt(&office, &office.person(BO), &now, "").is_ok());
+    let now = latest(&office, &media.media_id);
+    assert!(change_alt(&office, &office.person(BO), &now, "A room").is_ok());
+    assert!(turns_on(&office, Occasion::StayedAway).is_ok());
+    let now = latest(&office, &media.media_id);
+    assert_eq!(
+        code(change_alt(&office, &agent, &now, "A brighter room")),
+        ProblemCode::NeedsPerson
+    );
+    let now = latest(&office, &media.media_id);
+    assert_eq!(
+        wrong_fields(change_alt(&office, &office.person(BO), &now, "")),
+        ["alt_text"]
     );
 }

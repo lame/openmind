@@ -233,6 +233,23 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
         Ok(!found.is_empty())
     }
 
+    fn goes_out(&self, media: &Id<MediaItem>) -> Result<bool, DbFault> {
+        let sql =
+            "SELECT 1 AS found FROM campaign_pictures AS p JOIN campaigns AS c USING (campaign_id)
+             WHERE p.media_item_id = ? AND c.state IN ('scheduled', 'sending')
+             UNION ALL
+             SELECT 1 FROM auto_email_pictures AS p
+               JOIN auto_emails AS a USING (studio_id, occasion)
+             WHERE p.media_item_id = ? AND a.is_on = 1
+             LIMIT 1";
+        let found = self.0.rows(
+            sql,
+            &[media.as_str().into(), media.as_str().into()],
+            |row| row.int("found"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
     fn remove(&self, media: &Id<MediaItem>, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "UPDATE media_items SET archived_at = ? WHERE media_item_id = ?",

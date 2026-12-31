@@ -53,7 +53,8 @@ pub async fn kept(request: Request, env: Env, ctx: &Context) -> Result<Response>
     }
     let mut response = crate::answer(request, env).await?;
     let says = response.headers().get("Cache-Control")?.unwrap_or_default();
-    if response.status_code() == 200 && says.starts_with("public") {
+    let status = response.status_code();
+    if (status == 200 || status == 404) && says.starts_with("public") {
         let copy = response.cloned()?;
         ctx.wait_until(async move {
             if let Err(fault) = cache.put(address, copy).await {

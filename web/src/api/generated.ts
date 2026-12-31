@@ -5391,7 +5391,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Describe a picture or clip
-         * @description Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.
+         * @description Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, that nobody is shown, or change the description of a picture in an email that is approved, where it cannot be emptied.
          */
         readonly post: operations["change_media"];
         readonly delete?: never;

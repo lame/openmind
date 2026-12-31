@@ -7,7 +7,8 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission};
 use openmind_core::auto_email::{Occasion, days_from, page_token};
 use openmind_core::consent::Agreed;
-use openmind_core::id::{AutoEmail, Campaign, Id, Kind, MediaItem, Person, Studio};
+use openmind_core::id::{AutoEmail, Campaign, EffectRow, Id, Kind, MediaItem, Person, Studio};
+use openmind_core::keys::RootKey;
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
@@ -52,6 +53,7 @@ struct Stamp<'a> {
     language: &'a str,
     given: &'a str,
     token: &'a str,
+    effect: &'a Id<EffectRow>,
     now: Timestamp,
 }
 
@@ -191,6 +193,9 @@ pub(crate) async fn send(
     outside: Outside<'_>,
     claimed: &ClaimedEffect,
 ) -> Result<EffectResult, DbFault> {
+    if claimed.give_up_at <= outside.clock.now() {
+        return Ok(EffectResult::Dropped);
+    }
     let built = work(outside, |work| {
         let claimed = for_whom(claimed, work.repos)?;
         letter_for(&claimed, (work.repos, work.now), outside)
@@ -228,6 +233,7 @@ fn letter_for(
         language,
         given: &name.given,
         token: &token,
+        effect: &claimed.id,
         now,
     };
     let written = match email {
@@ -297,7 +303,7 @@ fn auto_message(
         return Ok(None);
     };
     let root = &outside.secrets.root;
-    let page = fresh_page(stamp.origin, outside)?;
+    let page = fresh_page(stamp.origin, stamp.effect, root)?;
     let others = others(&row, &language, repos)?;
     let pictures = email_pictures::shown(&row.pictures, repos, (stamp.origin, root))?;
     let pass = occasion.is_of_a_pass().then(|| PassValues {
@@ -345,14 +351,22 @@ fn studio_zone(studio: &Id<Studio>, repos: &dyn Repos) -> Result<Option<Zone>, D
 }
 
 /// A link that belongs to no email, so the page behind it finds nothing.
-fn fresh_page(origin: &str, outside: Outside<'_>) -> Result<String, DbFault> {
-    let id: Id<AutoEmail> = outside
-        .ids
-        .next(AutoEmail::PREFIX)
-        .parse()
-        .map_err(|_| DbFault::Corrupt { column: "id" })?;
-    let token = page_token(&outside.secrets.root, &id);
+fn fresh_page(origin: &str, effect: &Id<EffectRow>, root: &RootKey) -> Result<String, DbFault> {
+    let id = page_id(effect)?;
+    let token = page_token(root, &id);
     Ok(format!("{origin}{LETTER_PAGE}{token}"))
+}
+
+/// The same for each try, so a lost answer is asked for with the same words.
+fn page_id(effect: &Id<EffectRow>) -> Result<Id<AutoEmail>, DbFault> {
+    let column = "id";
+    let body = effect
+        .as_str()
+        .strip_prefix(EffectRow::PREFIX)
+        .and_then(|rest| rest.strip_prefix('_'))
+        .ok_or(DbFault::Corrupt { column })?;
+    let text = format!("{}_{body}", AutoEmail::PREFIX);
+    text.parse().map_err(|_| DbFault::Corrupt { column })
 }
 
 fn language(text: &str) -> Result<Locale, DbFault> {
