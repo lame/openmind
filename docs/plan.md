@@ -42,7 +42,7 @@ was seen to work for real.
 | 7 | Did that studio practise for a week beside its old system, with what its clients do reaching both, and every difference explained? | No. Built, also what brings it the bookings and cancels. Not tried with a real studio | [#126](https://github.com/lame/openmind/issues/126), [#170](https://github.com/lame/openmind/issues/170) |
 | 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Whoever has added one is asked at each sign-in, but nobody has to add one. **To build** | [#116](https://github.com/lame/openmind/issues/116) |
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
-| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. The first half is reviewed, and fixes are being made. The half about sign-in waits for #116 | [#118](https://github.com/lame/openmind/issues/118) |
+| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. The first half is reviewed, and fixes are being made. The half about sign-in has started | [#118](https://github.com/lame/openmind/issues/118) |
 
 The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
 They find mistakes early, and they answer none of these lines.
@@ -133,7 +133,6 @@ that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/is
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
-- [#191](https://github.com/lame/openmind/issues/191) Make room in the Worker's size
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
 
@@ -229,6 +228,7 @@ The small repository behind a deploy button, and the page that makes its secrets
 **Later:**
 
 - [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
+- [#193](https://github.com/lame/openmind/issues/193) Keep the records in PostgreSQL hosted elsewhere, for whoever wants that. The design comes first
 
 **Design:** [9](design/09-hosting.md)
 
