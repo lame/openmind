@@ -11,13 +11,14 @@ use openmind_core::import::columns::Field;
 use openmind_core::import::fetch::{BookedClass, Days, Want};
 use openmind_core::secret::Secret;
 use openmind_ports::http::{HeaderText, Method, Request, Url};
-use openmind_ports::old_system::{OldAccount, OldDoor, OldSystem, Page};
+use openmind_ports::old_system::{NotGenuine, OldAccount, OldDoor, OldNews, OldSystem, Page};
 use openmind_ports::service::{FaultKind, Resend, Service, ServiceFault, Step, Written};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::client::{Outside, Profile, ServiceClient};
 
+mod news;
 mod said;
 #[cfg(test)]
 mod tests;
@@ -337,5 +338,13 @@ impl OldSystem for Mindbody {
             Want::Passes { person, from } => self.passes(door, (person, *from), today).await,
             Want::Visits { person, days, from } => self.visits(door, (person, *days, *from)).await,
         }
+    }
+
+    fn signature_header(&self) -> &'static str {
+        news::SIGNATURE_HEADER
+    }
+
+    fn read_news(&self, key: &Secret, signature: &str, body: &[u8]) -> Result<OldNews, NotGenuine> {
+        news::read_news(key, signature, body)
     }
 }

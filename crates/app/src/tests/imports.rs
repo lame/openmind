@@ -74,6 +74,7 @@ const ALL: &[(ImportPart, &str)] = &[
 mod across;
 mod direct;
 mod edges;
+mod heard;
 mod joined;
 mod lines;
 mod practice;

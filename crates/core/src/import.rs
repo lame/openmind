@@ -7,6 +7,7 @@ pub mod columns;
 pub mod csv;
 pub mod fetch;
 pub mod matching;
+pub mod notice;
 pub mod plan;
 pub mod read;
 pub mod record;

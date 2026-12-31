@@ -359,6 +359,10 @@ pub const ALL: &[Migration] = &[
         name: "own_calendars",
         sql: include_str!("../migrations/0158_own_calendars.sql"),
     },
+    Migration {
+        name: "old_notices",
+        sql: include_str!("../migrations/0180_old_notices.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length

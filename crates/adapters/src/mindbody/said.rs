@@ -16,13 +16,13 @@ const UNSETTLED_DAYS: i32 = 3;
 /// Ids are numbers in some answers and text in others.
 #[derive(Clone, Deserialize)]
 #[serde(untagged)]
-enum Id {
+pub(super) enum Id {
     Number(i64),
     Text(String),
 }
 
 impl Id {
-    fn text(&self) -> String {
+    pub(super) fn text(&self) -> String {
         match self {
             Self::Number(number) => number.to_string(),
             Self::Text(text) => text.trim().to_owned(),
