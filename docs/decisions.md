@@ -98,6 +98,7 @@ to change **before** the first studio.
 
 - Our own box around Stripe's form, and not Stripe's form in the site. Waivers are signed on our own page.
 - Payments from a website are confirmed only by our server.
+- A bill in the payment box closes after half an hour or five cards and stays owed. It can be opened again, and only the newest box is good.
 - A program that signs people in with Openmind must accept `HS256`.
 - A website's server that says no for a day gets no more news until someone looks. Messages to it carry ids only.
 - A try-out studio refuses every real Stripe key, test keys too.

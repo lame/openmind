@@ -8,6 +8,7 @@ use openmind_contract::card_readers::{
     AtReader, CheckReader, PayAtReader, PlaceCardReader, ReaderPlace,
 };
 use openmind_contract::checkout::{CheckCheckout, Checkout};
+use openmind_contract::payment_box::BoxNow;
 use openmind_contract::sales::{
     Bills, DeskPayment, DeskTender, LetBillGo, ListMyBills, OrderInfo, PaySale,
 };
@@ -20,8 +21,9 @@ use openmind_ports::messages::OutgoingMessage;
 use openmind_testkit::stripe::GOOD_CARD;
 
 use super::booking::{EVE, FLO, GUS};
+use super::cards::boxed::{Frame, at_box, on_page};
 use super::cards::buying::{Shop, minutes};
-use super::office::{ANA, CY, Office};
+use super::office::{ANA, CY, Office, on_website};
 use super::private::{NINE, Private};
 use super::products::cents;
 use super::schedule::pairs;
@@ -296,6 +298,37 @@ fn a_bill_can_be_paid_by_card() {
     assert_eq!((owed, paid.order.total), ([0, -9_000], cents(9_000)));
     let passes = "SELECT count(*) AS n FROM entitlements";
     assert_eq!(studio.count(passes), 1);
+}
+
+#[test]
+fn a_bill_for_a_session_is_paid_in_the_box_and_keeps_no_card() {
+    let room = Room::booked(FLO, after());
+    room.comes_to(NEXT_DAY);
+    let order_id = room.bills(FLO).remove(0).order_id;
+    let mut office = room.private.desk.classes.office;
+    office.now = LATER.parse().unwrap();
+    office.lists_the_website();
+    let shop = Shop::of(office, id(2));
+    let (actor, page) = on_website(FLO);
+    let pay = PayMyBill {
+        order_id: order_id.clone(),
+    };
+    let begun: Checkout = read(on_page(&shop, (&actor, &page), &pay));
+    let frame = Frame {
+        at_box: at_box(&begun),
+        order: order_id.clone(),
+        shop,
+    };
+    let shown = frame.shows();
+    assert!(shown.is_bill && !shown.keeps_card);
+    assert_eq!((shown.now, shown.repeats), (BoxNow::Ready, None));
+    assert!(frame.pays_with("ctoken_good", None).is_ok());
+    frame.shop.till.works();
+    assert_eq!(frame.now(), BoxNow::Paid);
+    assert_eq!(frame.shop.till.stripe.cards(), 0);
+    let check = CheckCheckout { order_id };
+    let paid: Checkout = read(frame.shop.till.act(FLO, &check));
+    assert_eq!(paid.order.state, OrderState::Paid);
 }
 
 /// A bill whose card the reader on the counter asks for.

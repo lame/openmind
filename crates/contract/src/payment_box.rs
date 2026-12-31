@@ -91,6 +91,10 @@ pub struct Repeats {
 pub struct GoOnInBox {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "a page reads all of them at once"
+)]
 pub struct BoxShown {
     /// Where it is sold.
     pub studio: String,
@@ -112,7 +116,9 @@ pub struct BoxShown {
     pub is_try_out: bool,
     /// Names the studio's account to Stripe. Missing if there is none any more.
     pub public_key: Option<String>,
-    /// Until then the price holds.
+    /// It was owed before, and is still owed when it is not paid here.
+    pub is_bill: bool,
+    /// Until then the price holds. For a bill, until then it can be paid here.
     #[schemars(with = "Option<String>")]
     pub ends_at: Option<Timestamp>,
     pub now: BoxNow,

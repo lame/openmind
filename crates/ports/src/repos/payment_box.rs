@@ -37,11 +37,24 @@ pub struct CardCodeRow {
     pub opened_hash: Option<String>,
 }
 
+/// A bill whose box is open on a website, until its end. The bill itself has no end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BillBox {
+    pub order: Id<Order>,
+    pub place: SitePlace,
+    pub ends_at: Timestamp,
+    /// How many payments of the bill there were before.
+    pub tries_before: u32,
+}
+
 pub trait PaymentBoxRepo {
     /// The order is paid in the box, and credit pays so much of it.
     fn open_box(&self, order: &Id<Order>, credit: Cents) -> Result<(), DbFault>;
     /// `None`: it is not paid in the box.
     fn credit_in_box(&self, order: &Id<Order>) -> Result<Option<Cents>, DbFault>;
+    /// Opens the box for a bill, in place of the one before. What the codes of that one gave is over.
+    fn open_bill(&self, bill: &BillBox, at: Timestamp) -> Result<(), DbFault>;
+    fn bill_box(&self, order: &Id<Order>) -> Result<Option<BillBox>, DbFault>;
     /// The person gave it up, so no other card is tried, whatever becomes of the last one.
     fn note_left(&self, order: &Id<Order>, at: Timestamp) -> Result<(), DbFault>;
     fn was_left(&self, order: &Id<Order>) -> Result<bool, DbFault>;

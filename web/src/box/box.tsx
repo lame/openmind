@@ -281,13 +281,17 @@ function About({ shown }: { shown: Shown }) {
 }
 
 /** Where the payment stands, in words. */
-function Where({ shown: { now } }: { shown: Shown }) {
+function Where({ shown: { now, is_bill: isBill } }: { shown: Shown }) {
   const texts = useMessages().payPage;
   switch (now.type) {
     case 'ready':
       return null;
     case 'declined':
-      return <Alert>{now.try_again ? texts.boxDeclined : texts.boxNoMore}</Alert>;
+      return (
+        <Alert>
+          {now.try_again ? texts.boxDeclined : isBill ? texts.boxStillOwed : texts.boxNoMore}
+        </Alert>
+      );
     case 'working':
       return <p role="status">{texts.working}</p>;
     case 'bank_check':

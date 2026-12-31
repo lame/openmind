@@ -6111,7 +6111,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay a bill
-         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
+         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
          */
         readonly post: operations["pay_my_bill"];
         readonly delete?: never;
@@ -12084,10 +12084,12 @@ export interface components {
             readonly buyer: components["schemas"]["BoxBuyer"];
             /** @description What is paid here. Credit pays the rest of the order, once this is paid. */
             readonly by_card: number;
-            /** @description Until then the price holds. */
+            /** @description Until then the price holds. For a bill, until then it can be paid here. */
             readonly ends_at?: string | null;
             /** @description The buyer keeps a card here, and can pay with it after a code by email. */
             readonly has_saved_card: boolean;
+            /** @description It was owed before, and is still owed when it is not paid here. */
+            readonly is_bill: boolean;
             /** @description Nothing here is real, also not the cards. */
             readonly is_try_out: boolean;
             /**

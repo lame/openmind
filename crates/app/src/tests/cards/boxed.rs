@@ -15,7 +15,7 @@ use super::super::office::on_website;
 use super::super::products::{on_sale, shop};
 use super::buying::{Shop, membership, minutes};
 use super::*;
-use crate::action::AtBox;
+use crate::action::{AtBox, Page};
 use crate::checkout::in_box::ShowBox;
 use crate::checkout::settle::hear;
 
@@ -43,12 +43,17 @@ fn starts(shop: &Shop, wanted: &StartCheckout) -> Checkout {
 
 /// Bo does this on the website, now.
 pub fn on_site<C: Command>(shop: &Shop, command: &C) -> Outcome {
-    let input = serde_json::to_string(command).unwrap();
     let (actor, page) = on_website(BO);
+    on_page(shop, (&actor, &page), command)
+}
+
+/// Someone does this on a page of a website, now.
+pub fn on_page<C: Command>(shop: &Shop, (actor, page): (&Actor, &Page), command: &C) -> Outcome {
+    let input = serde_json::to_string(command).unwrap();
     let ask = Ask {
         now: shop.till.clock.now(),
-        page: Some(&page),
-        ..shop.till.office.studio.ask(&actor)
+        page: Some(page),
+        ..shop.till.office.studio.ask(actor)
     };
     let key = shop.till.office.studio.ids.next("press-of-a-button");
     let sent = Sent {
@@ -125,7 +130,7 @@ impl Frame {
         self.pays_with(token, None)
     }
 
-    fn pays_with(&self, token: &str, email: Option<&str>) -> Outcome {
+    pub fn pays_with(&self, token: &str, email: Option<&str>) -> Outcome {
         self.sends(&PayInBox {
             with: PayWith::NewCard {
                 confirmation_token: token.to_owned(),
@@ -407,7 +412,7 @@ fn an_order_that_was_left_takes_no_other_card() {
 }
 
 /// All goes well before the request with this number. Then nothing arrives any more.
-fn lost_from(number: usize) -> Vec<Mishap> {
+pub fn lost_from(number: usize) -> Vec<Mishap> {
     let mut mishaps = vec![Mishap::None; number];
     mishaps.extend([Mishap::LoseRequest; 30]);
     mishaps

@@ -29,6 +29,7 @@ use openmind_ports::repos::site_sessions::SitePlace;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use super::bill_box::{self, Opening, check_open, check_ticket, is_over, is_told, opening};
 use super::box_cards::{cards_for, choose, is_opened};
 use super::box_page::PAGE;
 use super::follow::look_once;
@@ -56,11 +57,12 @@ pub fn ticket_for(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Option<BoxTicket>, DbFault> {
-    let ends_at = order.expires_at.filter(|until| *until > ask.now);
-    let Some(ends_at) = ends_at.filter(|_| order.state == OrderState::AwaitingPayment) else {
+    let last = repos.card_payments().last_of(&order.id)?;
+    let Some(Opening { ends_at, .. }) = opening(order, repos)? else {
         return Ok(None);
     };
-    if repos.payment_box().credit_in_box(&order.id)?.is_none() {
+    let is_in_box = repos.payment_box().credit_in_box(&order.id)?.is_some();
+    if !is_in_box || is_over(order, last.as_ref(), repos, ask)? {
         return Ok(None);
     }
     let ticket = ticket(&ask.secrets.root, &order.id, ends_at);
@@ -77,7 +79,9 @@ pub fn at_box<'a>(ask: &Ask<'a>) -> Result<&'a AtBox, Stop> {
 
 /// The order of the ticket, to pay it.
 pub fn order_to_pay(repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
-    order_until(ask.now, repos, ask)
+    let order = order_until(ask.now, repos, ask)?;
+    check_open(&order, repos, ask)?;
+    Ok(order)
 }
 
 /// To see what became of it. A card can be asked for the money in the last second, so the box
@@ -89,18 +93,24 @@ pub fn order(repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
 fn order_until(now: Timestamp, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, Stop> {
     let ticket = at_box(ask)?.ticket.reveal();
     let id = read_ticket(&ask.secrets.root, ticket, now).ok_or(ProblemCode::NeedsSignIn)?;
+    check_ticket(&id, ticket, repos, ask)?;
     Ok(repos.orders().get(&id)?.ok_or(ProblemCode::NotFound)?)
 }
 
-/// The address where the order began, if the studio still lets it sell.
+/// The address where the order began, or where the bill was opened, if the studio still lets it sell.
 pub fn place_of_box(order: &Id<Order>, repos: &dyn Repos) -> Result<SitePlace, Stop> {
-    let from = repos.sites().order_from(order)?;
-    let from = from.ok_or(ProblemCode::NotFound)?;
+    let (from, page) = if let Some(bill) = repos.payment_box().bill_box(order)? {
+        (bill.place.site, bill.place.origin.as_str().to_owned())
+    } else {
+        let from = repos.sites().order_from(order)?;
+        let from = from.ok_or(ProblemCode::NotFound)?;
+        (from.site, from.origin)
+    };
     let mut sites = repos.sites().list()?.into_iter();
-    let site = sites.find(|site| site.id == from.site);
+    let site = sites.find(|site| site.id == from);
     let site = site.ok_or(ProblemCode::OriginNotListed)?;
     let mut origins = site.origins.into_iter();
-    let origin = origins.find(|own| own.as_str() == from.origin);
+    let origin = origins.find(|own| own.as_str() == page);
     let origin = origin.ok_or(ProblemCode::OriginNotListed)?;
     if !site.allows.payment {
         return Err(ProblemCode::TurnedOffHere.into());
@@ -141,10 +151,10 @@ pub fn takes_another(
         )
         | None => false,
     };
-    let is_open = row.here.is_some()
-        && was_refused
-        && row.attempt < MOST_TRIES
-        && order.expires_at.is_some_and(|until| until > ask.now);
+    let is_open = opening(order, repos)?.is_some_and(|opening| {
+        let tries = row.attempt.saturating_sub(opening.tries_before);
+        opening.has(row) && was_refused && tries < MOST_TRIES && opening.ends_at > ask.now
+    });
     Ok(is_open && !repos.payment_box().was_left(&order.id)?)
 }
 
@@ -197,13 +207,11 @@ fn now(
     order: &OrderRow,
     payment: Option<&CardPaymentRow>,
     (seen, is_opened): (Option<&PaymentSeen>, bool),
-    ask: &Ask<'_>,
+    is_over: bool,
 ) -> BoxNow {
     if order.paid_at.is_some() {
         return BoxNow::Paid;
     }
-    let is_over = order.state != OrderState::AwaitingPayment
-        || order.expires_at.is_none_or(|until| until <= ask.now);
     match payment {
         Some(row) if row.failure == Some(PaymentFailure::SentBack) => BoxNow::SentBack,
         Some(row) if row.state.is_open() => {
@@ -235,10 +243,15 @@ pub fn forget_old(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
 }
 
 fn stands(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxNow, DbFault> {
-    let payment = repos.card_payments().last_of(&order.id)?;
-    let is_open = payment.as_ref().is_some_and(|row| row.state.is_open());
+    let last = repos.card_payments().last_of(&order.id)?;
+    let opening = opening(order, repos)?;
+    let payment = last.as_ref().filter(|row| is_told(row, opening));
+    let is_open = last.as_ref().is_some_and(|row| row.state.is_open());
+    if is_open && payment.is_none() && order.paid_at.is_none() {
+        return Ok(BoxNow::Working);
+    }
     let goes_back = |row: &CardPaymentRow| row.failure == Some(PaymentFailure::SentBack);
-    let has_money = order.paid_at.is_some() || payment.as_ref().is_some_and(goes_back);
+    let has_money = order.paid_at.is_some() || payment.is_some_and(goes_back);
     if !is_open && !has_money && repos.payment_box().was_left(&order.id)? {
         return Ok(BoxNow::Over);
     }
@@ -247,7 +260,8 @@ fn stands(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxNow, 
         Some(_) | None => None,
     };
     let is_opened = is_opened(order, repos, ask)?;
-    Ok(now(order, payment.as_ref(), (seen, is_opened), ask))
+    let is_over = is_over(order, last.as_ref(), repos, ask)?;
+    Ok(now(order, payment, (seen, is_opened), is_over))
 }
 
 fn keeps_card(order: &Id<Order>, repos: &dyn Repos) -> Result<bool, DbFault> {
@@ -262,6 +276,9 @@ pub fn repeats(
     repos: &dyn Repos,
     ask_at: Timestamp,
 ) -> Result<Option<Repeats>, DbFault> {
+    if order.through == SoldThrough::Billing {
+        return bill_box::repeats(order, repos, ask_at);
+    }
     let lines = repos.orders().lines(&order.id)?;
     let mut lines = lines.iter().map(|one| &one.line);
     let Some(line) = lines.find(|line| line.gives == Fulfilment::Membership) else {
@@ -347,7 +364,8 @@ impl Query for ShowBox {
             has_saved_card: !cards_for(&order, repos)?.is_empty(),
             is_try_out: repos.try_out().is_one()?,
             public_key: account.map(|account| account.public.as_str().to_owned()),
-            ends_at: order.expires_at,
+            ends_at: opening(&order, repos)?.map(|opening| opening.ends_at),
+            is_bill: order.through == SoldThrough::Billing,
             now: stands(&order, repos, ask)?,
             // The box says it shorter, and the website's own words are not for it.
             order: openmind_contract::sales::OrderInfo {

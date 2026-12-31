@@ -127,6 +127,8 @@ export const pay = both(
     boxDeclined: 'This card was not charged. You can try again, or use another one.',
     boxNoMore:
       'This card was not charged, and this order is over. Go back if you want to begin again.',
+    boxStillOwed:
+      'This card was not charged, and the bill is still open. Go back if you want to try again.',
     boxGone:
       'This can not be shown any more. Look in your account before you pay again: if you paid, it is there.',
     boxSavedCard: 'Use a card you saved',
@@ -210,6 +212,8 @@ export const pay = both(
     boxDeclined: 'No se cobró nada a esta tarjeta. Puedes intentarlo de nuevo o usar otra.',
     boxNoMore:
       'No se cobró nada a esta tarjeta, y este pedido terminó. Vuelve atrás si quieres empezar de nuevo.',
+    boxStillOwed:
+      'No se cobró nada a esta tarjeta, y la cuenta sigue abierta. Vuelve atrás si quieres intentarlo de nuevo.',
     boxGone:
       'Esto ya no se puede mostrar. Mira en tu cuenta antes de pagar otra vez: si pagaste, está ahí.',
     boxSavedCard: 'Usar una tarjeta guardada',

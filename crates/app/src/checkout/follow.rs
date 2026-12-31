@@ -217,7 +217,7 @@ struct Facts {
     order: OrderRow,
     from: From,
     account: Rc<dyn Payments>,
-    /// The person gave the order up.
+    /// The person gave the order up in the payment box, where this payment was begun.
     was_left: bool,
 }
 
@@ -232,7 +232,8 @@ fn facts(outside: Outside<'_>, id: &Id<Payment>) -> Result<Option<Facts>, DbFaul
         let Some(order) = repos.orders().get(&row.order)? else {
             return Ok(());
         };
-        was_left = repos.payment_box().was_left(&order.id)?;
+        // A bill that was left there can still be paid in another way.
+        was_left = row.here.is_some() && repos.payment_box().was_left(&order.id)?;
         let from = from(&row, &order, repos)?;
         let account = account_of(&row.merchant, repos)?;
         found = account.map(|account| (row, order, from, account));

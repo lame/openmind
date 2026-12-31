@@ -3618,7 +3618,7 @@
             "type": "integer"
           },
           "ends_at": {
-            "description": "Until then the price holds.",
+            "description": "Until then the price holds. For a bill, until then it can be paid here.",
             "type": [
               "string",
               "null"
@@ -3626,6 +3626,10 @@
           },
           "has_saved_card": {
             "description": "The buyer keeps a card here, and can pay with it after a code by email.",
+            "type": "boolean"
+          },
+          "is_bill": {
+            "description": "It was owed before, and is still owed when it is not paid here.",
             "type": "boolean"
           },
           "is_try_out": {
@@ -3678,6 +3682,7 @@
           "keeps_card",
           "has_saved_card",
           "is_try_out",
+          "is_bill",
           "now"
         ],
         "type": "object"
@@ -51645,7 +51650,7 @@
     },
     "/api/v1/me/memberships/pay": {
       "post": {
-        "description": "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
+        "description": "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
         "operationId": "pay_my_bill",
         "parameters": [
           {

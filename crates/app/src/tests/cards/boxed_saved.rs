@@ -36,31 +36,31 @@ fn with(product: &CreateProduct, amount: Option<Cents>) -> Frame {
 }
 
 impl Frame {
-    fn asks_for_a_code(&self) -> Outcome {
+    pub fn asks_for_a_code(&self) -> Outcome {
         let sent = self.sends(&StartSavedCard {});
         self.shop.till.works();
         sent
     }
 
     /// The last email, without what stands between the digits.
-    fn mail(&self) -> (String, String) {
+    pub fn mail(&self) -> (String, String) {
         let sent = self.shop.till.mail.sent.borrow();
         let last = sent.last().unwrap();
         (last.subject.clone(), last.text.clone())
     }
 
-    fn code(&self) -> String {
+    pub fn code(&self) -> String {
         self.mail().0.chars().take(9).collect()
     }
 
-    fn types(&self, code: &str) -> Outcome {
+    pub fn types(&self, code: &str) -> Outcome {
         self.sends(&OpenSavedCards {
             code: Token(Secret::new(code.to_owned())),
         })
     }
 
     /// All the way to the cards.
-    fn opens(&mut self) -> Id<PaymentMethod> {
+    pub fn opens(&mut self) -> Id<PaymentMethod> {
         let sent: CardCodeSent = read(self.asks_for_a_code());
         assert_eq!(sent.minutes, 10);
         let opened: SavedCardsOpened = read(self.types(&self.code()));
@@ -68,21 +68,21 @@ impl Frame {
         opened.cards.into_iter().next().unwrap().card_id
     }
 
-    fn pays_saved(&self, card: &Id<PaymentMethod>) -> Outcome {
+    pub fn pays_saved(&self, card: &Id<PaymentMethod>) -> Outcome {
         let card_id = card.clone();
         self.sends(&PayInBox {
             with: PayWith::SavedCard { card_id },
         })
     }
 
-    fn tries_saved(&self, card: &Id<PaymentMethod>) -> BoxNow {
+    pub fn tries_saved(&self, card: &Id<PaymentMethod>) -> BoxNow {
         let answer: BoxAnswer = read(self.pays_saved(card));
         assert_eq!(answer.now, BoxNow::Working);
         self.shop.till.works();
         self.now()
     }
 
-    fn paid(&self) -> usize {
+    pub fn paid(&self) -> usize {
         self.shop.till.stripe.paid()
     }
 }

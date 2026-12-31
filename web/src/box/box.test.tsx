@@ -54,6 +54,7 @@ const shown: Schemas['BoxShown'] = {
   repeats: null,
   has_saved_card: false,
   is_try_out: false,
+  is_bill: false,
   public_key: 'pk_test_1',
   now: { type: 'ready' },
   ends_at: null,
@@ -459,6 +460,12 @@ it('says that the time is over when a card came too late', async () => {
     expect(told()).toContainEqual({ v: 1, type: 'over' });
   });
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('says that a bill is still owed when no other card can be tried', async () => {
+  open({ [SHOW]: [{ ...at({ type: 'declined', try_again: false }), is_bill: true }] });
+  says(hello);
+  expect(await alertText()).toContain('the bill is still open');
 });
 
 it('looks again by itself when the time is over', async () => {
