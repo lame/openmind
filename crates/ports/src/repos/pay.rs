@@ -82,6 +82,12 @@ pub trait PayRepo {
         extra: &Of<Extra>,
         done: Done<'_>,
     ) -> Result<(), DbFault>;
+    /// Unless it was taken away, or never was in this studio.
+    fn extra(
+        &self,
+        studio: &Id<Studio>,
+        extra: &Id<PayExtra>,
+    ) -> Result<Option<Of<Extra>>, DbFault>;
     /// What it was. `None`: it is not there any more, or never was in this studio.
     fn remove_extra(
         &self,

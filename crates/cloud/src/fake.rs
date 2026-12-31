@@ -1,16 +1,56 @@
 //! A made-up platform and companies, for tests of the managed service.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use async_trait::async_trait;
 use jiff::Timestamp;
+use openmind_contract::moving::MoveStanding;
 use openmind_core::keys::RootKey;
+use openmind_core::moving::{MoveFault, MoveReport, NewState};
 use openmind_core::offline::{OfflineKey, SealingKey, Zeroizing};
 use openmind_core::secret::Secret;
 
 use crate::operation::Release;
-use crate::run::{Door, Health, Host, HostFault, Hosted, Instance};
+use crate::run::{
+    Door, Health, Host, HostFault, Hosted, Instance, MoveAnswer, MoveAsked, Moving, MovingSide,
+};
+
+/// A made-up report of a rehearsal that found everything equal.
+pub(crate) fn move_report(is_equal: bool) -> MoveReport {
+    MoveReport {
+        tables: Vec::new(),
+        files: 0,
+        bytes: 0,
+        backup_seconds: 0,
+        trial_seconds: 0,
+        settings_not_travelling: Vec::new(),
+        passkey_only_people: 0,
+        is_equal,
+    }
+}
+
+/// A made-up standing of the new side.
+pub(crate) fn move_standing(
+    from: &str,
+    state: NewState,
+    fault: Option<MoveFault>,
+    is_equal: bool,
+) -> MoveStanding {
+    MoveStanding {
+        from: from.to_owned(),
+        state,
+        email_from: None,
+        is_email_confirmed: true,
+        report: (state == NewState::Rehearsed).then(|| move_report(is_equal)),
+        fault,
+        tries: 0,
+        files: 0,
+        bytes: 0,
+        backup: None,
+        last_seen_at: Timestamp::UNIX_EPOCH,
+    }
+}
 
 /// A made-up offline key for tests.
 pub(crate) fn offline_key() -> OfflineKey {
@@ -32,6 +72,8 @@ pub(crate) struct Platform {
     pub(crate) hostnames: RefCell<BTreeMap<String, (String, Door)>>,
     /// Releases that do not come up.
     pub(crate) ill: RefCell<BTreeSet<String>>,
+    /// Releases that do not answer at all.
+    pub(crate) mute: RefCell<BTreeSet<String>>,
     /// Scripts that do not come up, whatever release they run.
     pub(crate) ill_scripts: RefCell<BTreeSet<String>>,
     /// Scripts whose probe does not answer at all.
@@ -53,6 +95,14 @@ pub(crate) struct Platform {
     /// Root secrets are put but arrive only when asked for.
     pub(crate) hold_roots: Cell<bool>,
     pub(crate) held_roots: RefCell<Vec<(String, String)>>,
+    /// What the instance says of a move, when it has one.
+    pub(crate) moving: RefCell<Option<Moving>>,
+    /// What the new side answers to a standing question.
+    pub(crate) move_standing: RefCell<Option<MoveStanding>>,
+    /// What was asked of the new side, in order.
+    pub(crate) move_asks: RefCell<Vec<MoveAsked>>,
+    /// Answers that the new side gives before its usual ones.
+    pub(crate) move_answers: RefCell<VecDeque<Hosted<MoveAnswer>>>,
 }
 
 /// How often it was counted before.
@@ -144,6 +194,9 @@ impl Host for Platform {
             let (script, _) = hostnames.get(&instance.hostname)?;
             let scripts = self.scripts.borrow();
             let release = scripts.get(script)?;
+            if self.mute.borrow().contains(release.as_str()) {
+                return None;
+            }
             let secrets = self.secrets.borrow();
             let for_script = secrets.get(&instance.script);
             let root_name = for_script
@@ -161,6 +214,7 @@ impl Host for Platform {
                 root_key,
                 has_set_up_code: for_script.is_some_and(|map| map.contains_key("SETUP_CODE")),
                 newest_good_at: self.newest_good_at.get(),
+                moving: self.moving.borrow().clone(),
             })
         })
     }
@@ -198,6 +252,66 @@ impl Host for Platform {
             }
             self.buckets.borrow_mut().remove(bucket);
             true
+        })
+    }
+
+    async fn move_door(&self, _instance: &Instance, asked: MoveAsked) -> Hosted<MoveAnswer> {
+        if let Some(answer) = self.move_answers.borrow_mut().pop_front() {
+            return answer;
+        }
+        let logged = asked.clone();
+        self.call(|| {
+            self.move_asks.borrow_mut().push(logged);
+            match asked {
+                MoveAsked::Standing => match self.move_standing.borrow().clone() {
+                    Some(standing) => MoveAnswer::Stands(Box::new(standing)),
+                    None => MoveAnswer::NotThere,
+                },
+                MoveAsked::Begin { from, .. } => {
+                    *self.moving.borrow_mut() = Some(Moving {
+                        side: MovingSide::New,
+                        state: "ready".to_owned(),
+                        to: Some(from.clone()),
+                        may_be_deleted: false,
+                    });
+                    let standing = self
+                        .move_standing
+                        .borrow()
+                        .clone()
+                        .unwrap_or_else(|| move_standing(&from, NewState::Ready, None, false));
+                    MoveAnswer::Stands(Box::new(standing))
+                }
+                MoveAsked::Rehearse { email_from } => {
+                    let Some(standing) = self.move_standing.borrow().clone() else {
+                        return MoveAnswer::NotThere;
+                    };
+                    let mut next = move_standing(&standing.from, NewState::Rehearsing, None, false);
+                    next.email_from = email_from;
+                    *self.move_standing.borrow_mut() = Some(next.clone());
+                    MoveAnswer::Stands(Box::new(next))
+                }
+                MoveAsked::Go { .. } => {
+                    let Some(standing) = self.move_standing.borrow().clone() else {
+                        return MoveAnswer::NotThere;
+                    };
+                    let next = move_standing(&standing.from, NewState::Going, None, false);
+                    *self.move_standing.borrow_mut() = Some(next.clone());
+                    MoveAnswer::Stands(Box::new(next))
+                }
+                MoveAsked::CallOff => {
+                    let Some(standing) = self.move_standing.borrow().clone() else {
+                        return MoveAnswer::NotThere;
+                    };
+                    let next = move_standing(
+                        &standing.from,
+                        NewState::Ready,
+                        Some(MoveFault::CalledOff),
+                        false,
+                    );
+                    *self.move_standing.borrow_mut() = Some(next.clone());
+                    MoveAnswer::Stands(Box::new(next))
+                }
+            }
         })
     }
 }

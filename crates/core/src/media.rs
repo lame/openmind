@@ -10,6 +10,10 @@ use sha2::{Digest, Sha256};
 use crate::clip::ClipKind;
 use crate::picture::PictureKind;
 
+/// The largest part that a file can be kept in: one picture, or a part of a clip. A move reads
+/// one object whole, so this is the most that it takes at once.
+pub const LARGEST_FILE_PART: usize = 10 * 1024 * 1024;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaKind {
     Picture(PictureKind),
@@ -39,6 +43,19 @@ impl MediaKind {
         let mut kinds = Self::ALL.into_iter();
         kinds.find(|kind| kind.media_type() == text)
     }
+}
+
+/// The most bytes an email should ask someone to load for one picture.
+const MOST_EMAIL_BYTES: u32 = 1_000_000;
+
+/// Whether an email can show this file as it is: a JPEG or PNG of at most a million bytes. Some
+/// email programs show no WebP, and nobody should load megabytes.
+pub fn fits_email(kind: MediaKind, bytes: u32) -> bool {
+    let is_supported = matches!(
+        kind,
+        MediaKind::Picture(PictureKind::Jpeg | PictureKind::Png)
+    );
+    is_supported && bytes <= MOST_EMAIL_BYTES
 }
 
 const LONGEST_TAG: usize = 40;
@@ -97,6 +114,19 @@ mod tests {
         let many: Vec<_> = (0..21).map(|number| number.to_string()).collect();
         assert_eq!(tags(&many), None);
         assert!(tags(&many[1..]).is_some());
+    }
+
+    #[test]
+    fn an_email_takes_a_small_jpeg_or_png() {
+        for kind in [
+            MediaKind::Picture(PictureKind::Jpeg),
+            MediaKind::Picture(PictureKind::Png),
+        ] {
+            assert!(fits_email(kind, 1_000_000));
+            assert!(!fits_email(kind, 1_000_001));
+        }
+        assert!(!fits_email(MediaKind::Picture(PictureKind::Webp), 100));
+        assert!(!fits_email(MediaKind::Clip(ClipKind::Mp4), 100));
     }
 
     #[test]

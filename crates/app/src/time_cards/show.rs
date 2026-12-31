@@ -9,12 +9,13 @@ use openmind_contract::time_card::{
     ClassGiven, GetTimeCard, ListTimeCards, TaskToChoose, TimeCard, TimeCardSum, TimeCards,
     TimeLineInfo, TimeSuggestion,
 };
-use openmind_core::access::{Actor, ApiScope, Need};
+use openmind_core::access::{Actor, ApiScope, Need, Scope};
 use openmind_core::board::{TaskState, shown_since};
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::time_card::{DAY, Week, WeekState, left};
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::schedule::SessionRow;
 use openmind_ports::repos::time_cards::{LineRow, WeekKey};
@@ -23,7 +24,7 @@ use super::{
     check_card, class_minutes, classes, sees_all, some_card, taught, unwritten, week, week_info,
     works_there,
 };
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::board::zone;
 
 fn name(person: &Id<Person>, repos: &dyn Repos) -> Result<String, DbFault> {
@@ -139,6 +140,8 @@ impl Query for GetTimeCard {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -150,6 +153,13 @@ impl Query for GetTimeCard {
     fn needs(&self) -> Need {
         let more = sees_all(&self.studio_id);
         some_card(&self.studio_id, more)
+    }
+
+    fn about(&self, _repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About {
+            owner: self.person_id.as_ref().or(ask.person().ok()).cloned(),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TimeCard, Stop> {

@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use crate::book::{Book, BookFault, HealthLook, Look};
 use crate::operation::Release;
-use crate::run::{Health, Host};
+use crate::run::{Door, Health, Host, MovingSide};
 use crate::words::words;
 
 const OLD_AFTER: SignedDuration = SignedDuration::from_hours(72);
@@ -65,6 +65,13 @@ pub fn trouble(
     let Some(health) = health else {
         return Some(Trouble::NoAnswer);
     };
+    let is_moved_old = health
+        .moving
+        .as_ref()
+        .is_some_and(|moving| moving.side == MovingSide::Old && moving.state == "moved");
+    if is_moved_old {
+        return None;
+    }
     if !health.is_database_ready {
         return Some(Trouble::DatabaseRefused);
     }
@@ -128,10 +135,23 @@ async fn look<D: Database>(
         None => false,
     };
     let found = trouble(health.as_ref(), wanted, seen, started, has_sealed_key);
+    let moving = health.as_ref().and_then(|health| health.moving.as_ref());
+    let is_moved =
+        moving.is_some_and(|moving| moving.side == MovingSide::Old && moving.state == "moved");
+    let is_door_published_open = if is_moved && job.instance.door != Door::Open {
+        host.publish(&job.instance.hostname, &job.instance.script, Door::Open)
+            .await
+            .is_ok()
+    } else {
+        false
+    };
     let look = HealthLook {
         release: health.as_ref().and_then(|health| health.release.as_ref()),
         trouble: found,
         set_up_seen_at: seen,
+        has_heard: health.is_some(),
+        moving,
+        is_door_published_open,
     };
     book.record_health(&job.instance_id, started, look)
 }
@@ -155,6 +175,7 @@ mod tests {
             root_key: Some("root-key-made-up".to_owned()),
             has_set_up_code: true,
             newest_good_at: Some(NOW),
+            moving: None,
         }
     }
 

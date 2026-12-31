@@ -66,6 +66,7 @@ impl Told {
             rooms: &LiveHouse::default(),
             entropy: &CountedBytes::default(),
             websites: &self.websites,
+            old_sides: &openmind_ports::moving::NoOldInstances,
         };
         run_apps(outside).now_or_never().unwrap().unwrap()
     }

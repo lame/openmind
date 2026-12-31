@@ -45,4 +45,6 @@ export const NEXT: Readonly<Record<string, Next>> = {
   service_unavailable: 'wait',
   studio_read_only: 'wait',
   studio_closed: 'wait',
+  moving: 'wait',
+  moved: 'go_to_instance',
 };

@@ -99,6 +99,8 @@ export const problems = both<Texts>(
       'This video is longer than what still fits. There is room for {minutes} minutes. Remove some, or buy more room at Cloudflare.',
     studio_read_only: "The studio's pages can only be read for now.",
     studio_closed: 'This studio is closed for now.',
+    moving: 'This studio is moving right now. Please try again in a few minutes.',
+    moved: 'This studio has moved to {address}.',
   },
   {
     unreadable_request: roto,
@@ -191,6 +193,8 @@ export const problems = both<Texts>(
       'Este video dura más de lo que todavía cabe. Hay espacio para {minutes} minutos. Quita algunos, o compra más espacio en Cloudflare.',
     studio_read_only: 'Las páginas del estudio solo se pueden leer por ahora.',
     studio_closed: 'Este estudio está cerrado por ahora.',
+    moving: 'Este estudio se está mudando en este momento. Inténtalo de nuevo en unos minutos.',
+    moved: 'Este estudio se mudó a {address}.',
   },
 );
 

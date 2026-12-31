@@ -5,7 +5,7 @@ use std::rc::Rc;
 use futures_util::stream;
 use openmind_app::action::Ask;
 use openmind_app::imports::files as imports;
-use openmind_app::marketing::{clips, feeds, media, small};
+use openmind_app::marketing::{clips, email_pictures, feeds, media, small};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::media::asked_bytes;
 use openmind_platform::files::BucketFiles;
@@ -23,15 +23,16 @@ const FOR_ALL: &str = "public, max-age=600, s-maxage=3600";
 
 /// Whether this address is about bytes, and not about JSON.
 pub fn is_about_bytes(path: &str) -> bool {
-    [
-        media::ADDRESS,
-        small::ADDRESS,
-        feeds::PICTURE_ADDRESS,
-        clips::PART_ADDRESS,
-        imports::PART_ADDRESS,
-        clips::FINISH_ADDRESS,
-    ]
-    .contains(&path)
+    path.starts_with(email_pictures::ADDRESS)
+        || [
+            media::ADDRESS,
+            small::ADDRESS,
+            feeds::PICTURE_ADDRESS,
+            clips::PART_ADDRESS,
+            imports::PART_ADDRESS,
+            clips::FINISH_ADDRESS,
+        ]
+        .contains(&path)
 }
 
 pub async fn answer(
@@ -40,6 +41,12 @@ pub async fn answer(
     ask: &Ask<'_>,
     mut request: Request,
 ) -> Result<Response> {
+    if request.method() == Method::Get {
+        return get(store, files, ask, request).await;
+    }
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
     let url = request.url()?;
     let said = |name| {
         let mut pairs = url.query_pairs();
@@ -47,29 +54,6 @@ pub async fn answer(
         found.unwrap_or_default()
     };
     let path = request.path();
-    if request.method() == Method::Get {
-        let found = match path.as_str() {
-            media::ADDRESS => media::find_file(store, ask, &said("media_id")),
-            small::ADDRESS => small::find_file(store, ask, &said("media_id")),
-            feeds::PICTURE_ADDRESS => {
-                let which = (&*said("feed_id"), &*said("media_id"));
-                feeds::find_picture(store, ask, which)
-            }
-            _ => return problem(ProblemCode::NotFound),
-        };
-        let keep = if path == feeds::PICTURE_ADDRESS {
-            FOR_ALL
-        } else {
-            ONLY_THEIRS
-        };
-        return match found {
-            Ok(file) => show(files, (file, keep), &request).await,
-            Err(failed) => respond(Err(failed)),
-        };
-    }
-    if request.method() != Method::Post {
-        return problem(ProblemCode::NotFound);
-    }
     let bytes = request.bytes().await?;
     if bytes.len() > longest_body(&path) {
         return problem(ProblemCode::TooLarge);
@@ -89,6 +73,40 @@ pub async fn answer(
         media::ADDRESS => media::upload(kept, ask, &said("title"), &bytes).await,
         _ => return problem(ProblemCode::NotFound),
     })
+}
+
+async fn get(
+    store: &dyn Store,
+    files: &Rc<BucketFiles>,
+    ask: &Ask<'_>,
+    request: Request,
+) -> Result<Response> {
+    let url = request.url()?;
+    let said = |name| {
+        let mut pairs = url.query_pairs();
+        let found = pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()));
+        found.unwrap_or_default()
+    };
+    let path = request.path();
+    let found = if let Some(token) = path.strip_prefix(email_pictures::ADDRESS) {
+        email_pictures::find(store, ask, token)
+    } else {
+        match path.as_str() {
+            media::ADDRESS => media::find_file(store, ask, &said("media_id")),
+            small::ADDRESS => small::find_file(store, ask, &said("media_id")),
+            feeds::PICTURE_ADDRESS => {
+                let which = (&*said("feed_id"), &*said("media_id"));
+                feeds::find_picture(store, ask, which)
+            }
+            _ => return problem(ProblemCode::NotFound),
+        }
+    };
+    let is_public = path == feeds::PICTURE_ADDRESS || path.starts_with(email_pictures::ADDRESS);
+    let keep = if is_public { FOR_ALL } else { ONLY_THEIRS };
+    match found {
+        Ok(file) => show(files, (file, keep), &request).await,
+        Err(failed) => respond(Err(failed)),
+    }
 }
 
 /// A player asks for a clip piece by piece. Whoever saves it asks for the whole.

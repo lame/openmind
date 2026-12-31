@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -141,7 +141,9 @@ const folders = () => readdirSync(tmpdir()).filter((name) => name.startsWith('op
 
 it('says that a browser does not start, and leaves nothing behind', async () => {
   const before = folders();
-  await expect(openChrome('/bin/false')).rejects.toThrow('it ended by itself');
-  await expect(openChrome('/etc/hostname')).rejects.toThrow(/EACCES/);
+  // A Mac has it in another folder, and no file with the name of the computer.
+  const ends = ['/bin/false', '/usr/bin/false'].find((path) => existsSync(path)) ?? '';
+  await expect(openChrome(ends)).rejects.toThrow('it ended by itself');
+  await expect(openChrome('/etc/hosts')).rejects.toThrow(/EACCES/);
   expect(folders()).toEqual(before);
 });

@@ -13,6 +13,13 @@ use super::*;
 const TAKEN: &str = r#"{ "id": "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794" }"#;
 
 fn send(replies: impl IntoIterator<Item = Reply>) -> (Written<()>, Rc<ScriptedHttp>) {
+    send_with(replies, None)
+}
+
+fn send_with(
+    replies: impl IntoIterator<Item = Reply>,
+    html: Option<&str>,
+) -> (Written<()>, Rc<ScriptedHttp>) {
     let clock = Rc::new(SetClock::at("2027-01-05T15:00:00Z".parse().unwrap()));
     let http = Rc::new(ScriptedHttp::new(Rc::clone(&clock), replies));
     let outside = Outside {
@@ -36,6 +43,7 @@ fn send(replies: impl IntoIterator<Item = Reply>) -> (Written<()>, Rc<ScriptedHt
         to: "ana@example.com".parse().unwrap(),
         subject: "News".to_owned(),
         text: "Hi Ana".to_owned(),
+        html: html.map(str::to_owned),
         stop_at: "https://studio.example/u/x".to_owned(),
         once: IdempotencyKey("cmp_1/per_1".to_owned()),
     };
@@ -75,6 +83,17 @@ fn it_carries_the_words_the_key_and_a_way_out() {
         },
     });
     assert_eq!(body, wanted);
+}
+
+#[test]
+fn it_carries_the_page_with_pictures_beside_the_words() {
+    let (written, http) = send_with([answer(200, TAKEN)], Some("<p>Hi Ana</p>"));
+    assert_eq!(written, Written::Done(()));
+    let (request, _) = http.sent().remove(0);
+    let body = request.body.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&body.bytes).unwrap();
+    assert_eq!(body["text"], "Hi Ana");
+    assert_eq!(body["html"], "<p>Hi Ana</p>");
 }
 
 #[test]

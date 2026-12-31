@@ -17,6 +17,10 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 
 **Way 1, in the browser:** a "Deploy to Cloudflare" button on a small public repository that holds the current release and its settings. Cloudflare copies it to the person's GitHub or GitLab account, creates the bucket and object, asks for the settings and deploys. This way needs a public repository. The product's source can be separate from it. Two of the settings are secrets: `ROOT_SECRET` and `SETUP_CODE`. The guide page makes both in the person's browser, with a button to copy them and a recovery sheet to save. An instance without a strong enough value for each answers only with "finish the set-up". Everything else, such as the address of its emails, is set later in the app ([22](22-variables.md)).
 
+**Built:** `deploy/src/repository.ts` writes the small repository from a signed release, including its workflow, README and settings. `deploy/src/repository/workflow.ts` holds the workflow that runs `openmind-host propose` once a day. `deploy/src/commands/propose.ts` writes a newer release into a copy and makes the pull request text. `deploy/page/keys.html` makes both secrets in the person's browser, with copy buttons and a recovery sheet to save or print. `tools/release/button.ts` turns a release into the repository and that page, ready to publish. A copied repository keeps the person's name, account, routes, bucket, own variables and observability settings when it takes a new release. The release key in the copy, or one of the installer's trusted keys, must have signed the release. A proposal with a security release says so in its title. The workflow takes the newest `openmind-host` from npm, which may write to the copy, so whoever could publish that package could propose anything. A fixed version would leave each copy with the checks of the day it was made. We accept it, because nothing goes live before a person merges. When the package is published, npm has to be set so that nobody can publish it with a password alone.
+
+**Still to publish:** the public repository that holds a release, the keys page beside it, a release package that the button can fetch, and a real signing key in `deploy/src/trusted-keys.ts`. Until then there is no public button or page. On GitLab no workflow runs, so the person runs `openmind-host propose --folder .` to take a new release.
+
 **Way 2, in a terminal:**
 
 ```
@@ -82,18 +86,13 @@ What we accept: gradual rollout by share of traffic is not offered inside a name
 
 **Our access:** operators see health and counts, not client data. To look inside, the owner makes a `support_access` row in their own instance, with an end time. The operator's request is signed by the control plane (ML-DSA-87) and names that row. The instance checks the signature, the row and the end time. The control plane cannot make the row. Everything done under it is logged on the company's own audit page.
 
-**Still to be written:** the relay and `ViaRelay`, the payment relay, support access, own domains, moving between hosts, a payment provider for our own invoices, emails to companies (set-up code, reminders), and pages for operators, who use a signed-in command line until then.
+**Still to be written:** the relay and `ViaRelay`, the payment relay, support access, own domains, a payment provider for our own invoices, emails to companies (set-up code, reminders), and pages for operators, who use a signed-in command line until then.
 
 **Who keeps each company's `ROOT_SECRET`.** Cloudflare never gives a secret back, so if a company's Worker were lost, its backups could not be opened. It was decided on 2026-12-31 that the control plane keeps a sealed copy that only an offline key opens. It makes the root key, seals it, saves the copy, and only then gives the key to the Worker. An instance says the name of the key it has, and a company counts as made only when there is a copy of that very key. Each look at its health checks this again. The private half of the offline key is on no server ([how to make, store and test it](../offline-key.md)), so nobody who gets into the control plane's database can open a backup with what is there. A copy is deleted together with the company. Not built yet: a new root key for a company, and new copies when the offline key is lost.
 
 ## Moving between them
 
-1. Create the new instance.
-2. Rehearse: export, load, compare counts and money totals.
-3. Set the old one to read only. Wait until no payment work is running or uncertain; the move does not go on before that. Copy the rest, check again.
-4. Change the address. The old one forwards for 90 days.
-
-Cards do not move, because they are in the company's own Stripe account. Leaving Openmind Cloud means pasting a restricted key of that account and disconnecting our platform; the customers and saved cards stay **[check]**. Videos are ingested again from the masters. Connections are signed in again, because their secrets are sealed with each instance's own key. Phones that added the studio by code follow the directory by themselves; the others get a notice from the old address.
+A studio can move between self-hosted and managed with all it has, both ways with the same code ([section 28](28-moving.md)). The old instance stops, the new one copies the rest, and the old address forwards until it is deleted. The root key goes along, sealed for the move, so nothing that was signed or sealed before is lost.
 
 ## Use and price
 

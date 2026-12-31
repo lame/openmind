@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="openmind-repository" content="">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8QeKsaSfhd/O1qTOLbfLodo7MGY6ZH/flpt+EyAuRG8='; style-src 'sha256-h5G+p5fgxRrgwHguVL8ik4G7g57mRt8F/n3n+MdsNb8='; base-uri 'none'; form-action 'none'">
+<title>Make the Openmind secrets</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --ink: #17202a;
+  --muted: #52606d;
+  --line: #c8d0d9;
+  --field: #f4f6f8;
+  --accent: #0b5cad;
+  --note: #8a4b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #10151b;
+    --ink: #e6edf3;
+    --muted: #aebbc8;
+    --line: #34404c;
+    --field: #1a222b;
+    --accent: #7cb7ff;
+    --note: #ffc66d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+main { max-width: 46rem; margin: 0 auto; padding: 1rem; }
+h1, h2 { line-height: 1.2; }
+section { border-top: 1px solid var(--line); padding: 0.5rem 0 1rem; }
+.row { margin-bottom: 1rem; }
+label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+.value-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+input[type="text"] {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--field);
+  color: var(--ink);
+  font-family: ui-monospace, monospace;
+  font-size: 1rem;
+}
+button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.25rem;
+  background: var(--accent);
+  color: var(--page);
+  font-size: 1rem;
+  cursor: pointer;
+}
+button:disabled { cursor: not-allowed; opacity: 0.6; }
+.hint, .note { color: var(--muted); font-size: 0.95rem; }
+#no-crypto { color: var(--note); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.check { font-weight: 400; }
+#go-on a { font-weight: 600; color: var(--accent); }
+#confirm-new { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.25rem; }
+code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+@media print {
+  body * { visibility: hidden; }
+  #sheet, #sheet * { visibility: visible; }
+  #sheet { position: absolute; left: 0; top: 0; width: 100%; }
+  .no-print { display: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Make the Openmind secrets</h1>
+<p>This page makes the two secrets that Openmind needs in your Cloudflare account. Nothing leaves this page.</p>
+<noscript><p class="note">This page needs JavaScript to make the secrets. Turn JavaScript on, then open this page again.</p></noscript>
+<p id="no-crypto" class="note" hidden>This browser cannot make safe random values, so this page cannot make the secrets. Open this page in a newer browser.</p>
+
+<section aria-labelledby="secrets-title">
+<h2 id="secrets-title">The two secrets</h2>
+<div class="row">
+<label for="root-secret">Root secret</label>
+<div class="value-row">
+<input id="root-secret" type="text" readonly autocomplete="off" spellcheck="false">
+<button type="button" id="copy-root" aria-label="Copy root secret">Copy</button>
+</div>
+<p class="hint">Every backup is locked with this. Never change ROOT_SECRET later, and keep the recovery sheet.</p>
+</div>
+<div class="row">
+<label for="setup-code">Set-up code</label>
+<div class="value-row">
+<input id="setup-code" type="text" readonly autocomplete="off" spellcheck="false">
+<button type="button" id="copy-setup" aria-label="Copy set-up code">Copy</button>
+</div>
+<p class="hint">It opens the first set-up, once.</p>
+</div>
+<p id="copy-status" role="status" aria-live="polite"></p>
+<div class="actions">
+<button type="button" id="make-new">Make new ones</button>
+</div>
+<div id="confirm-new" hidden>
+<p>Make a new root secret and set-up code? The ones on this page will be gone. If you already gave the old ones to Cloudflare, keep them.</p>
+<button type="button" id="yes-new">Yes, make new ones</button>
+<button type="button" id="no-new">No, keep these</button>
+</div>
+</section>
+
+<section id="sheet" aria-labelledby="sheet-title">
+<h2 id="sheet-title">Recovery sheet</h2>
+<p>Keep this sheet somewhere safe. You need it if your Cloudflare account or your Openmind is lost.</p>
+<p>Date: <span id="sheet-date"></span></p>
+<p>Root secret: <code id="sheet-root-secret"></code></p>
+<p>What it is for: every backup of your Openmind is locked with this root secret. Without it, no one can open your backups, and that includes us. Keep it outside Cloudflare and never send it to anyone.</p>
+<div class="actions no-print">
+<button type="button" id="save-sheet">Save as a file</button>
+<button type="button" id="print-sheet">Print</button>
+</div>
+</section>
+
+<section aria-labelledby="save-title">
+<h2 id="save-title">Save the recovery sheet first</h2>
+<label class="check"><input type="checkbox" id="saved-sheet"> I have saved the recovery sheet</label>
+<p id="go-on" hidden></p>
+</section>
+
+<section aria-labelledby="about-title">
+<h2 id="about-title">About this page</h2>
+<p>This page runs only in your browser. Nothing is sent anywhere, and it saves nothing in your browser. You can save this page as a file and open it again without an internet connection.</p>
+<p>If someone changes this page, or gives you another copy of it, the page could keep the secrets it makes and send them to someone else. Get this page from the official Openmind repository, and check the address of the page before you use it.</p>
+</section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+  var CODE_CHARS = 24;
+  var GROUP = 4;
+  var LIMIT = Math.floor(256 / ALPHABET.length) * ALPHABET.length;
+  var rootInput = document.getElementById('root-secret');
+  var setupInput = document.getElementById('setup-code');
+  var sheetRoot = document.getElementById('sheet-root-secret');
+  var sheetDate = document.getElementById('sheet-date');
+  var copyStatus = document.getElementById('copy-status');
+  var saved = document.getElementById('saved-sheet');
+  var goOn = document.getElementById('go-on');
+  var confirmNew = document.getElementById('confirm-new');
+  var noCrypto = document.getElementById('no-crypto');
+  var makeNew = document.getElementById('make-new');
+  var copyRoot = document.getElementById('copy-root');
+  var copySetup = document.getElementById('copy-setup');
+  var hasCrypto = typeof crypto !== 'undefined' && crypto !== null && typeof crypto.getRandomValues === 'function';
+
+  if (!hasCrypto) {
+    noCrypto.hidden = false;
+    [makeNew, copyRoot, copySetup].forEach(function (button) { button.disabled = true; });
+    return;
+  }
+
+  function randomBytes(count) {
+    var bytes = new Uint8Array(count);
+    crypto.getRandomValues(bytes);
+    return bytes;
+  }
+
+  function base64url(bytes) {
+    var binary = '';
+    for (var at = 0; at < bytes.length; at += 1) {
+      binary += String.fromCharCode(bytes[at]);
+    }
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/u, '');
+  }
+
+  function rawCode(count) {
+    var chars = [];
+    var attempts = 0;
+    while (chars.length < count && attempts < 12) {
+      attempts += 1;
+      var bytes = randomBytes(count);
+      for (var at = 0; at < bytes.length && chars.length < count; at += 1) {
+        var byte = bytes[at];
+        if (byte < LIMIT) {
+          chars.push(ALPHABET.charAt(byte % ALPHABET.length));
+        }
+      }
+    }
+    if (chars.length < count) {
+      throw new Error('Not enough random bytes to make a set-up code.');
+    }
+    return chars.join('');
+  }
+
+  function setupCode() {
+    var raw = rawCode(CODE_CHARS);
+    var groups = [];
+    for (var at = 0; at < raw.length; at += GROUP) {
+      groups.push(raw.slice(at, at + GROUP));
+    }
+    return groups.join('-');
+  }
+
+  function localDate() {
+    var now = new Date();
+    var year = String(now.getFullYear());
+    var month = String(now.getMonth() + 1).padStart(2, '0');
+    var day = String(now.getDate()).padStart(2, '0');
+    return year + '-' + month + '-' + day;
+  }
+
+  function repository() {
+    var meta = document.querySelector('meta[name="openmind-repository"]');
+    return meta === null ? '' : (meta.getAttribute('content') || '');
+  }
+
+  function updateGoOn() {
+    var repo = repository();
+    if (!saved.checked || repo === '') {
+      goOn.hidden = true;
+      goOn.replaceChildren();
+      return;
+    }
+    var link = document.createElement('a');
+    link.href = 'https://deploy.workers.cloudflare.com/?url=' + encodeURIComponent(repo);
+    link.textContent = 'Go on to Cloudflare';
+    goOn.replaceChildren(link);
+    goOn.hidden = false;
+  }
+
+  function fill() {
+    var root = base64url(randomBytes(32));
+    var code = setupCode();
+    rootInput.value = root;
+    setupInput.value = code;
+    sheetRoot.textContent = root;
+    sheetDate.textContent = localDate();
+    saved.checked = false;
+    confirmNew.hidden = true;
+    copyStatus.textContent = '';
+    updateGoOn();
+  }
+
+  function sheetText() {
+    return [
+      'Openmind recovery sheet',
+      'Date: ' + sheetDate.textContent,
+      'Root secret: ' + sheetRoot.textContent,
+      '',
+      'What it is for: every backup of your Openmind is locked with this root secret. Without it, no one can open your backups, and that includes us. Keep it outside Cloudflare and never send it to anyone.',
+      '',
+    ].join('\n');
+  }
+
+  function copy(value, status) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(value).then(function () {
+        status.textContent = 'Copied';
+      }, function () {
+        status.textContent = 'Could not copy. Select the value and copy it yourself.';
+      });
+    } else {
+      status.textContent = 'Could not copy. Select the value and copy it yourself.';
+    }
+  }
+
+  function saveSheet() {
+    var blob = new Blob([sheetText()], { type: 'text/plain' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'openmind-recovery-sheet.txt';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  copyRoot.addEventListener('click', function () { copy(rootInput.value, copyStatus); });
+  copySetup.addEventListener('click', function () { copy(setupInput.value, copyStatus); });
+  saved.addEventListener('change', updateGoOn);
+  makeNew.addEventListener('click', function () {
+    confirmNew.hidden = false;
+    document.getElementById('yes-new').focus();
+  });
+  document.getElementById('yes-new').addEventListener('click', fill);
+  document.getElementById('no-new').addEventListener('click', function () {
+    confirmNew.hidden = true;
+    makeNew.focus();
+  });
+  document.getElementById('save-sheet').addEventListener('click', saveSheet);
+  document.getElementById('print-sheet').addEventListener('click', function () { window.print(); });
+
+  fill();
+})();
+</script>
+</body>
+</html>

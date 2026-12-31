@@ -3,6 +3,7 @@
 use jiff::civil::Date;
 use openmind_core::id::{Id, Kind, Person};
 use openmind_core::import::columns::Field;
+use openmind_core::import::plan::Soon;
 use openmind_core::import::record::Record;
 use openmind_core::import::{ImportPart, NameKind, Trouble, TroubleKind, Verdict};
 use openmind_ports::database::DbFault;
@@ -73,6 +74,13 @@ pub(super) struct Round<'a> {
 }
 
 impl<'a> Round<'a> {
+    /// The quick reading of this round, if one runs now.
+    pub fn soon(&self) -> Option<&Soon> {
+        let fetched = self.import.fetched.as_ref()?;
+        let soon = fetched.soon.as_ref()?;
+        (soon.round == self.import.round && !soon.is_over).then_some(soon)
+    }
+
     pub fn new(
         import: &'a ImportRow,
         repos: &'a dyn Repos,

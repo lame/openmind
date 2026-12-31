@@ -33,6 +33,7 @@ pub struct ControlRoom {
     store: std::result::Result<Book<DurableDatabase>, String>,
     is_running: Cell<bool>,
     is_releasing: Cell<bool>,
+    is_ticketing: Cell<bool>,
 }
 
 impl fmt::Debug for ControlRoom {
@@ -57,6 +58,7 @@ impl DurableObject for ControlRoom {
             store,
             is_running: Cell::new(false),
             is_releasing: Cell::new(false),
+            is_ticketing: Cell::new(false),
         }
     }
 
@@ -84,6 +86,17 @@ impl DurableObject for ControlRoom {
         let _releasing = match self.release_turn(&request) {
             ReleaseTurn::Held(held) => held,
             ReleaseTurn::Busy => return reply::refusal("busy"),
+        };
+        let is_ticket = request.method() == Method::Post
+            && request.path().starts_with("/v1/instances/")
+            && request.path().ends_with("/ticket");
+        let _ticketing = if is_ticket {
+            match Held::take(&self.is_ticketing) {
+                Some(held) => Some(held),
+                None => return reply::refusal("busy"),
+            }
+        } else {
+            None
         };
         let (asked, body) = match read_asked(&mut request).await? {
             Ok(parts) => parts,

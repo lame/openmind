@@ -102,3 +102,5 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.cedar-policy-core]
 opt-level = 3
+[profile.dev.package.openmind-policy]
+opt-level = 3

@@ -57,7 +57,7 @@ pub fn give_addresses(office: &Office) {
 }
 
 /// Runs our own jobs and then what is due, at that time.
-fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
+pub(super) fn post(office: &Office, now: Timestamp, mail: &Mailbox) {
     post_and_text(office, now, (mail, &Phones::default()));
 }
 
@@ -83,6 +83,7 @@ pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox,
         rooms: &LiveHouse::default(),
         entropy: &CountedBytes::default(),
         websites: &SomeWebsites::default(),
+        old_sides: &openmind_ports::moving::NoOldInstances,
     };
     effects::run_due(outside).now_or_never().unwrap().unwrap();
 }

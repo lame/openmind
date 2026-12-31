@@ -980,6 +980,22 @@
         ],
         "type": "object"
       },
+      "AnswerKeyMade": {
+        "description": "The key of that server, shown once, and where it sends the answers.",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "address"
+        ],
+        "type": "object"
+      },
       "AnswerLetter": {
         "additionalProperties": false,
         "properties": {
@@ -2308,6 +2324,14 @@
             ],
             "description": "What its reader can take on the page behind it."
           },
+          "pictures": {
+            "description": "The first stands above the words, the others below, in every language.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "sent": {
             "description": "In the last 30 days.",
             "format": "uint32",
@@ -2340,6 +2364,7 @@
           "least",
           "most",
           "letters",
+          "pictures",
           "sent",
           "taken",
           "answered",
@@ -3911,6 +3936,14 @@
           "people": {
             "$ref": "#/components/schemas/CampaignCounts"
           },
+          "pictures": {
+            "description": "The first stands above the words, the others below, in every language.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "plan_id": {
             "pattern": "^mpl_[0-9a-z]{26}$",
             "type": [
@@ -3943,6 +3976,7 @@
           "name",
           "audience",
           "letters",
+          "pictures",
           "state",
           "author_id",
           "people",
@@ -4555,6 +4589,16 @@
             "default": null,
             "description": "A free class only for an email after a long time, and needed there. More days only for one\nabout a pass."
           },
+          "pictures": {
+            "default": [],
+            "description": "The first stands above the words, the others below, in every language. Send those it has as\nwell: leaving them out takes them away.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
@@ -4609,6 +4653,16 @@
             "maxLength": 80,
             "minLength": 1,
             "type": "string"
+          },
+          "pictures": {
+            "default": [],
+            "description": "The first stands above the words, the others below, in every language. Send those it has as\nwell: leaving them out takes them away.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
           },
           "plan_id": {
             "default": null,
@@ -7807,6 +7861,16 @@
             "minLength": 1,
             "type": "string"
           },
+          "pictures": {
+            "default": [],
+            "description": "The first stands above the words, the others below, in every language.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
           "plan_id": {
             "default": null,
             "pattern": "^mpl_[0-9a-z]{26}$",
@@ -9592,6 +9656,20 @@
         ],
         "type": "object"
       },
+      "EndAnswerKey": {
+        "additionalProperties": false,
+        "description": "Ends the key, so that the server may no longer send answers.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
       "EndClientLevel": {
         "additionalProperties": false,
         "properties": {
@@ -9634,6 +9712,11 @@
           "membership_id",
           "when"
         ],
+        "type": "object"
+      },
+      "EndMove": {
+        "additionalProperties": false,
+        "description": "Ends the ticket until the old instance stops.",
         "type": "object"
       },
       "EndMyMembership": {
@@ -13722,6 +13805,27 @@
         ],
         "type": "object"
       },
+      "HearOldSystem": {
+        "additionalProperties": false,
+        "description": "Keeps the key that the old system signs its notices with. Without one it is forgotten.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
       "HeldAt": {
         "description": "Where it is held.",
         "oneOf": [
@@ -16404,6 +16508,20 @@
         ],
         "type": "object"
       },
+      "MakeAnswerKey": {
+        "additionalProperties": false,
+        "description": "Makes the key with which the website's server sends what the old system answered.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
       "MakeBackup": {
         "additionalProperties": false,
         "description": "Makes a backup now, and not only tonight.",
@@ -16426,6 +16544,11 @@
           "person_id",
           "contact_point_id"
         ],
+        "type": "object"
+      },
+      "MakeMoveTicket": {
+        "additionalProperties": false,
+        "description": "Makes a ticket for whoever sets up the new instance. Shown once.",
         "type": "object"
       },
       "MakeMyMainEmail": {
@@ -16802,6 +16925,10 @@
             "description": "Who took it. May be empty.",
             "type": "string"
           },
+          "fits_email": {
+            "description": "Whether an email can show it: a picture that is not too large, or has a small copy.",
+            "type": "boolean"
+          },
           "height": {
             "format": "uint32",
             "minimum": 0,
@@ -16867,6 +16994,7 @@
           "width",
           "height",
           "address",
+          "fits_email",
           "version"
         ],
         "type": "object"
@@ -17765,6 +17893,22 @@
         ],
         "type": "object"
       },
+      "MoveBackedUp": {
+        "properties": {
+          "began_at": {
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^bak_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "began_at"
+        ],
+        "type": "object"
+      },
       "MovePost": {
         "additionalProperties": false,
         "description": "Another time for a post that waits for approval or for its time. The approval stays.",
@@ -17786,6 +17930,157 @@
           "post_id",
           "when",
           "version"
+        ],
+        "type": "object"
+      },
+      "MoveState": {
+        "properties": {
+          "email_from": {
+            "description": "Where emails go from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email_to": {
+            "description": "The address of the owner who made the ticket, where emails go to them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ends_at": {
+            "description": "When the ticket or the claim ends.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heard_live": {
+            "type": "boolean"
+          },
+          "is_backing_up": {
+            "type": "boolean"
+          },
+          "locale": {
+            "description": "The studio's language, for the test email of a move.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "made_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "made_by": {
+            "description": "The owner who made the ticket.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "migrations": {
+            "description": "The number of migrations the database has seen.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "newest_backup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoveBackedUp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only a backup that was checked."
+          },
+          "passkey_only_people": {
+            "description": "Staff who may work here and can sign in only with a passkey.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "release": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "root_key_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settings_at_cloudflare": {
+            "description": "Names of variables that are set at Cloudflare and not in the app, so they do not travel.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OldState"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoveStopped"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taken_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taken_by": {
+            "description": "The address that took the ticket.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "migrations",
+          "is_backing_up",
+          "passkey_only_people",
+          "heard_live",
+          "settings_at_cloudflare"
+        ],
+        "type": "object"
+      },
+      "MoveStopped": {
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "stopped_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "until"
         ],
         "type": "object"
       },
@@ -17858,6 +18153,22 @@
           "task_id",
           "state",
           "version"
+        ],
+        "type": "object"
+      },
+      "MoveTicketMade": {
+        "properties": {
+          "ends_at": {
+            "type": "string"
+          },
+          "ticket": {
+            "description": "The text to copy to the new instance.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "ends_at"
         ],
         "type": "object"
       },
@@ -19235,15 +19546,93 @@
             "description": "It refused our sign-in, so a person has to connect it again.",
             "type": "boolean"
           },
+          "notices": {
+            "$ref": "#/components/schemas/OldNotices"
+          },
           "site": {
             "type": "string"
           }
         },
         "required": [
           "site",
-          "needs_sign_in"
+          "needs_sign_in",
+          "notices"
         ],
         "type": "object"
+      },
+      "OldNotices": {
+        "description": "What the old system tells by itself about bookings and cancels.",
+        "properties": {
+          "address": {
+            "description": "Where it sends them.",
+            "type": "string"
+          },
+          "compared": {
+            "description": "Bookings and cancels that were compared, and how many of them went differently here.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "differed": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "has_key": {
+            "description": "Whether we have the key that it signs with.",
+            "type": "boolean"
+          },
+          "is_quiet": {
+            "description": "None came for two days, and a reading found new bookings meanwhile.",
+            "type": "boolean"
+          },
+          "last_at": {
+            "description": "When the last one came.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unheard": {
+            "description": "New bookings of which no notice came. They are not compared.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "description": "Notices that we could not read, and the names of the fields of the last one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "address",
+          "has_key",
+          "compared",
+          "differed",
+          "unheard",
+          "unread",
+          "unread_fields",
+          "is_quiet"
+        ],
+        "type": "object"
+      },
+      "OldState": {
+        "enum": [
+          "open",
+          "taken",
+          "stopping",
+          "stopped",
+          "moved"
+        ],
+        "type": "string"
       },
       "OnDays": {
         "description": "When hours count.",
@@ -23453,6 +23842,10 @@
       },
       "Practice": {
         "properties": {
+          "answers": {
+            "$ref": "#/components/schemas/SaidThere",
+            "description": "What the website's server sends of what another system answered."
+          },
           "currency": {
             "type": "string"
           },
@@ -23483,6 +23876,7 @@
         "required": [
           "lines",
           "differences",
+          "answers",
           "time_zone",
           "currency"
         ],
@@ -24204,6 +24598,16 @@
           {
             "const": "studio_closed",
             "description": "This studio is closed for now.",
+            "type": "string"
+          },
+          {
+            "const": "moving",
+            "description": "The studio is moving between hosts and stands still for a short while. Try again later.",
+            "type": "string"
+          },
+          {
+            "const": "moved",
+            "description": "The studio has moved to another address, in `address`.",
             "type": "string"
           }
         ]
@@ -27311,6 +27715,214 @@
             "type": "string"
           }
         ]
+      },
+      "SaidAbout": {
+        "description": "Which class, or which client, a difference is about.",
+        "oneOf": [
+          {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "starts_at": {
+                "type": "string"
+              },
+              "type": {
+                "const": "class",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "starts_at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "person_id": {
+                "pattern": "^per_[0-9a-z]{26}$",
+                "type": "string"
+              },
+              "person_name": {
+                "type": "string"
+              },
+              "type": {
+                "const": "client",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "person_id",
+              "person_name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SaidDifference": {
+        "description": "Something that the old system answered differently from what we say now.",
+        "properties": {
+          "about": {
+            "$ref": "#/components/schemas/SaidAbout",
+            "description": "The class with its name and start, or the client as the other differences show them."
+          },
+          "at": {
+            "description": "When the old system answered.",
+            "type": "string"
+          },
+          "ours": {
+            "$ref": "#/components/schemas/SaidSide"
+          },
+          "since": {
+            "description": "Since when it differs without a break.",
+            "type": "string"
+          },
+          "theirs": {
+            "$ref": "#/components/schemas/SaidSide"
+          }
+        },
+        "required": [
+          "about",
+          "at",
+          "since",
+          "theirs",
+          "ours"
+        ],
+        "type": "object"
+      },
+      "SaidPass": {
+        "additionalProperties": false,
+        "description": "One pass in a side of a comparison. `None`: without a limit.",
+        "properties": {
+          "left": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pass_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pass_id"
+        ],
+        "type": "object"
+      },
+      "SaidSide": {
+        "description": "One side of a comparison.",
+        "oneOf": [
+          {
+            "properties": {
+              "left": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "type": {
+                "const": "places",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "left"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "classes": {
+                "description": "The class numbers that are still to come.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "passes": {
+                "items": {
+                  "$ref": "#/components/schemas/SaidPass"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "client",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "classes",
+              "passes"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SaidThere": {
+        "description": "What the website's server said that the old system answered, next to what we would have said.",
+        "properties": {
+          "address": {
+            "description": "Where the server sends what the old system answered.",
+            "type": "string"
+          },
+          "clients": {
+            "$ref": "#/components/schemas/Tally"
+          },
+          "differences": {
+            "description": "The differences, the longest standing first.",
+            "items": {
+              "$ref": "#/components/schemas/SaidDifference"
+            },
+            "type": "array"
+          },
+          "has_key": {
+            "description": "Whether there is a key for it now.",
+            "type": "boolean"
+          },
+          "hears_notices": {
+            "description": "Whether the key with which the old system signs its notices is set.",
+            "type": "boolean"
+          },
+          "last_at": {
+            "description": "When the last answer came.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "places": {
+            "$ref": "#/components/schemas/Tally"
+          },
+          "skipped": {
+            "description": "Answers not compared because a notice still waits for a reading.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unknown": {
+            "description": "Classes that we do not know, or that are over, and clients with a class we do not know.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "address",
+          "has_key",
+          "hears_notices",
+          "places",
+          "clients",
+          "skipped",
+          "unknown",
+          "differences"
+        ],
+        "type": "object"
       },
       "SaleDiscount": {
         "description": "Off the whole sale, before tax that is added.",
@@ -31891,6 +32503,26 @@
         ],
         "type": "object"
       },
+      "Tally": {
+        "description": "How many were compared, and how many differed.",
+        "properties": {
+          "compared": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "differ": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "compared",
+          "differ"
+        ],
+        "type": "object"
+      },
       "TaskCreated": {
         "properties": {
           "task_id": {
@@ -32466,6 +33098,48 @@
         ],
         "type": "object"
       },
+      "TestAutoEmail": {
+        "additionalProperties": false,
+        "description": "Sends a copy of an email that sends itself, as it is now, to the address of whoever asks.",
+        "properties": {
+          "language": {
+            "description": "One of those the email is written in, such as `en` or `es-US`.",
+            "type": "string"
+          },
+          "occasion": {
+            "$ref": "#/components/schemas/Occasion"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "occasion",
+          "language"
+        ],
+        "type": "object"
+      },
+      "TestCampaign": {
+        "additionalProperties": false,
+        "description": "Sends a copy of an email to clients, as it was saved, to the address of whoever asks.",
+        "properties": {
+          "campaign_id": {
+            "pattern": "^cmp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "language": {
+            "description": "One of those the email is written in, such as `en` or `es-US`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "language"
+        ],
+        "type": "object"
+      },
       "TestKey": {
         "properties": {
           "key": {
@@ -32475,6 +33149,23 @@
         },
         "required": [
           "key"
+        ],
+        "type": "object"
+      },
+      "TestOnItsWay": {
+        "description": "Where a test went, and whether emails there came back before.",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "comes_back": {
+            "description": "Whether emails to that address came back before, so the test may not arrive.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "comes_back"
         ],
         "type": "object"
       },
@@ -40956,7 +41647,7 @@
             "application/json": {
               "example": {
                 "apps": [
-                  "google_calendar"
+                  "own_calendar"
                 ]
               },
               "schema": {
@@ -45538,6 +46229,118 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/imports/answer-key": {
+      "post": {
+        "description": "Makes the key with which the studio's website passes on what the old system answered about places and clients. The website sends it in `Openmind-Answer-Key` to the address, and only that. It is shown once, and a new one replaces it at once.",
+        "operationId": "make_answer_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/MakeAnswerKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerKeyMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a key for the website's answers",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/answer-key/end": {
+      "post": {
+        "description": "The website's server may no longer pass on what the old system answered.",
+        "operationId": "end_answer_key",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndAnswerKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End the website's answer key",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/imports/connect": {
       "post": {
         "description": "Keeps the sign-in of someone on the staff at the system that the studio leaves, after it was tried there. We only read with it. It is sealed and never shown again.",
@@ -45889,6 +46692,63 @@
           }
         },
         "summary": "Say what the old names stand for",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/notices": {
+      "post": {
+        "description": "Keeps the key that the old system signs its notices of bookings and cancels with, so that we hear of them at once. We only listen, and never write there. It is sealed and never shown again.",
+        "operationId": "hear_old_system",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000",
+                "key": "a-made-up-signing-key"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HearOldSystem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Hear of bookings at once",
         "x-studio-sites": false
       }
     },
@@ -47589,6 +48449,7 @@
                 "number": 2,
                 "occasion": "first_visit",
                 "offer": null,
+                "pictures": [],
                 "studio_id": "stu_00000000010000000000000000",
                 "version": 0
               },
@@ -47671,6 +48532,64 @@
           }
         },
         "summary": "How many an email that sends itself would have reached",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/marketing/auto-emails/test": {
+      "post": {
+        "description": "Sends a copy of an email that sends itself, as it is now, to the address of the person who asks, and to nobody else.",
+        "operationId": "test_auto_email",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "language": "en",
+                "occasion": "first_visit",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TestAutoEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestOnItsWay"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Send yourself a test of an email that sends itself",
         "x-studio-sites": false
       }
     },
@@ -47954,6 +48873,7 @@
                   }
                 },
                 "name": "Spring schedule",
+                "pictures": [],
                 "plan_id": null,
                 "version": 1
               },
@@ -48032,6 +48952,7 @@
                   }
                 },
                 "name": "Spring schedule",
+                "pictures": [],
                 "plan_id": null,
                 "studio_id": "stu_00000000010000000000000000"
               },
@@ -48123,6 +49044,63 @@
           }
         },
         "summary": "Approve an email to clients and send it",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/marketing/campaigns/test": {
+      "post": {
+        "description": "Sends a copy of an email to clients, as it was saved, to the address of the person who asks, and to nobody else.",
+        "operationId": "test_campaign",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "campaign_id": "cmp_00000000010000000000000000",
+                "language": "en"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TestCampaign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestOnItsWay"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Send yourself a test of an email to clients",
         "x-studio-sites": false
       }
     },
@@ -49722,7 +50700,7 @@
     },
     "/api/v1/marketing/media/change": {
       "post": {
-        "description": "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, or that nobody is shown.",
+        "description": "Replaces the title, the description for screen readers, the credit, the tags, and whether the people in it agreed to be shown. Only a person may say that they agreed, that nobody is shown, or change the description of a picture in an email that is approved, where it cannot be emptied.",
         "operationId": "change_media",
         "parameters": [
           {
@@ -49843,7 +50821,7 @@
     },
     "/api/v1/marketing/media/remove": {
       "post": {
-        "description": "Deletes a picture or clip for good. Not one that a post still needs.",
+        "description": "Deletes a picture or clip for good. Not one that a post or an email still needs. Emails that went out no longer show it.",
         "operationId": "remove_media",
         "parameters": [
           {
@@ -53809,6 +54787,144 @@
           }
         },
         "summary": "Note that money went back",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/moves": {
+      "get": {
+        "description": "The ticket, who made it and when, who took it and when, when it ends, and the people who can sign in only with a passkey.",
+        "operationId": "get_move",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveState"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Where the move stands",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/moves/end": {
+      "post": {
+        "description": "Takes back the ticket of a move, until the old instance stops. The claim that was taken with it stops working too.",
+        "operationId": "end_move",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/EndMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "End the ticket to move the studio",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/moves/ticket": {
+      "post": {
+        "description": "Makes the ticket that another instance uses to take this company's root key and data. Shown once. Only an owner with a second factor can make it, and a new ticket ends the one before.",
+        "operationId": "make_move_ticket",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/MakeMoveTicket"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveTicketMade"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Make a ticket to move the studio",
         "x-studio-sites": false
       }
     },

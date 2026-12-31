@@ -504,6 +504,31 @@ mod tests {
     }
 
     #[test]
+    fn a_membership_keeps_how_many_visits_it_has_in_its_terms() {
+        let terms = |uses| {
+            ProductTerms::Membership(MembershipTerms {
+                every: BillingInterval::Months(NonZeroU8::new(1).unwrap()),
+                uses,
+                commitment: None,
+                freeze: FreezePolicy::Never,
+                sign_up_fee: Cents::ZERO,
+                rollover: None,
+            })
+        };
+        let unlimited = serde_json::to_string(&terms(UsesPerPeriod::Unlimited)).unwrap();
+        assert!(
+            unlimited.contains(r#""uses":{"type":"unlimited"}"#),
+            "{unlimited}"
+        );
+        let counted = terms(UsesPerPeriod::Count(NonZeroU16::new(10).unwrap()));
+        let counted = serde_json::to_string(&counted).unwrap();
+        assert!(
+            counted.contains(r#""uses":{"type":"count","count":10}"#),
+            "{counted}"
+        );
+    }
+
+    #[test]
     fn a_line_is_within_one_that_names_less() {
         let any = Coverage::default();
         let studio = Coverage {

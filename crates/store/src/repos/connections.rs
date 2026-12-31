@@ -44,6 +44,17 @@ impl<S: Sql> ConnectionRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
+    fn old_account_by(&self, id: &Id<Connection>) -> Result<Option<OldAccountRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT connection_id, service, merchant_id, outside_account, credentials_sealed, state
+             FROM connections
+             WHERE connection_id = ? AND service IN ('mindbody','arketa')",
+            &[id.as_str().into()],
+            old_account,
+        )?;
+        Ok(first(found))
+    }
+
     fn keep_old_account(&self, row: &OldAccountRow, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO connections (connection_id, service, merchant_id, outside_account,

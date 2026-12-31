@@ -2,15 +2,20 @@
 
 use std::net::IpAddr;
 
+use jiff::Timestamp;
 use openmind_app::action::{AtBox, SessionChange};
 use openmind_app::sign_in::on_site;
 use openmind_core::id::{Id, Site};
+use openmind_core::keys::RootKey;
+use openmind_core::moving::PassedOn;
 use openmind_core::secret::Secret;
 use openmind_core::site_session::RENEWED_FOR;
 use worker::{Method, Request, Result};
 
 /// `__Host-` makes the browser keep it to this exact address, over HTTPS only.
-const COOKIE: &str = "__Host-openmind";
+pub(crate) const COOKIE: &str = "__Host-openmind";
+/// What another instance writes when it passes a request on.
+pub const PASSED_ON: &str = "Openmind-Passed-On";
 /// The longest a browser allows. When a session really ends is decided by the database.
 const COOKIE_LASTS_SECONDS: i64 = 400 * 24 * 60 * 60;
 
@@ -89,7 +94,7 @@ pub fn visitor(request: &Request) -> Result<Option<IpAddr>> {
 
 /// What our payment box brings. It counts only from our own page, and only at the actions of the
 /// box, which take nothing else.
-pub fn at_box(request: &Request) -> Result<Option<AtBox>> {
+pub fn at_box(request: &Request, root: &RootKey, now: Timestamp) -> Result<Option<AtBox>> {
     let headers = request.headers();
     let own = request.url()?.origin().ascii_serialization();
     if headers.get("Origin")?.is_some_and(|origin| origin != own) {
@@ -98,12 +103,29 @@ pub fn at_box(request: &Request) -> Result<Option<AtBox>> {
     let sent = headers.get("Authorization")?;
     let ticket = sent.and_then(|sent| sent.strip_prefix("Ticket ").map(str::to_owned));
     let opened = headers.get(CARD_SECRET)?.map(Secret::new);
-    let network = headers.get("CF-Connecting-IP")?.unwrap_or_default();
+    let network = network(request, Some(root), now)?;
     Ok(ticket.map(|ticket| AtBox {
         ticket: Secret::new(ticket),
         opened,
         network,
     }))
+}
+
+/// The network of a visitor: the one in a good passed-on mark, or what Cloudflare says.
+pub fn network(request: &Request, root: Option<&RootKey>, now: Timestamp) -> Result<String> {
+    let fallback = request
+        .headers()
+        .get("CF-Connecting-IP")?
+        .unwrap_or_default();
+    let Some(root) = root else {
+        return Ok(fallback);
+    };
+    let Some(mark) = request.headers().get(PASSED_ON)? else {
+        return Ok(fallback);
+    };
+    let method = request.method();
+    let found = PassedOn::read(root, method.as_ref(), &request.path(), &mark, now);
+    Ok(found.map_or(fallback, |mark| mark.network))
 }
 
 fn ours(cookie: &str) -> Option<String> {

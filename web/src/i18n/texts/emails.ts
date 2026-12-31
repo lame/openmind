@@ -16,6 +16,15 @@ export const emailsPage = both(
     text: 'Text',
     textHint: 'Write {name} where the first name of the client should be.',
     otherHint: 'Leave it empty, and everyone gets the first language.',
+    pictures:
+      'Pictures, in the order you pick them. The first stands above the text, the others below.',
+    mostPictures: 'An email can show up to 5.',
+    tooLarge:
+      'Some pictures are not here, because they are too large for an email. Add them again on this site, and a small copy is made.',
+    lacksDescription: (title: string) =>
+      `“${title}” has no description yet. Write one under Pictures and videos.`,
+    peopleNotKnown: (title: string) =>
+      `Nobody said yet whether the people in “${title}” agreed to be shown. Say so under Pictures and videos.`,
     states: {
       draft: 'Draft',
       scheduled: 'Approved',
@@ -31,6 +40,13 @@ export const emailsPage = both(
     send: 'Approve and send',
     move: 'Send at another time',
     stop: 'Cancel it',
+    test: 'Send me a test',
+    testMeans:
+      'You get it at your own email address, and nobody else does. It is sent as it was last saved.',
+    language: 'Language',
+    onItsWay: (address: string) => `On its way to ${address}. It can take a minute.`,
+    testComesBack: 'Emails to this address came back before, so it may not arrive.',
+    sendAnother: 'Send another',
     asksAgain: 'It was approved. After a change it needs a new approval.',
     reach: (people: number, agreed: number, emails: number) =>
       `Clients in this group: ${people}. Of them agreed to news by email: ${agreed}. Emails that would go out now: ${emails}.`,
@@ -83,6 +99,15 @@ export const emailsPage = both(
     text: 'Texto',
     textHint: 'Escribe {name} donde va el nombre del cliente.',
     otherHint: 'Si lo dejas vacío, todos reciben el primer idioma.',
+    pictures:
+      'Imágenes, en el orden en que las eliges. La primera va encima del texto y las demás debajo.',
+    mostPictures: 'Un correo puede mostrar hasta 5.',
+    tooLarge:
+      'Algunas imágenes no están aquí porque son demasiado grandes para un correo. Agrégalas de nuevo en este sitio y se hace una copia pequeña.',
+    lacksDescription: (title) =>
+      `«${title}» todavía no tiene descripción. Escribe una en Imágenes y videos.`,
+    peopleNotKnown: (title) =>
+      `Nadie ha dicho todavía si las personas de «${title}» aceptaron salir. Dilo en Imágenes y videos.`,
     states: {
       draft: 'Borrador',
       scheduled: 'Aprobado',
@@ -98,6 +123,13 @@ export const emailsPage = both(
     send: 'Aprobar y enviar',
     move: 'Enviar a otra hora',
     stop: 'Cancelarlo',
+    test: 'Enviarme una prueba',
+    testMeans:
+      'Te llega a tu propia dirección de correo, y a nadie más. Se envía tal como se guardó por última vez.',
+    language: 'Idioma',
+    onItsWay: (address) => `Va en camino a ${address}. Puede tardar un minuto.`,
+    testComesBack: 'Ya hubo correos a esta dirección que no llegaron, así que puede que no llegue.',
+    sendAnother: 'Enviar otra',
     asksAgain: 'Estaba aprobado. Después de un cambio hay que aprobarlo otra vez.',
     reach: (people, agreed, emails) =>
       `Clientes en este grupo: ${people}. De ellos aceptaron novedades por correo: ${agreed}. Correos que saldrían ahora: ${emails}.`,

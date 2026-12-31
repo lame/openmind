@@ -222,4 +222,4 @@ An option, built after M8: the studio pastes its own key and picks a model. It s
 
 ## Mindbody and Arketa → `OldSystem`
 
-Read only. No write call exists in these adapters, so Openmind cannot change the studio's old system. An adapter signs in, answers one question at a time (`Want`), and gives rows by `Field`, so nothing behind it knows whose words they were. Mindbody is built, against a made-up one. Arketa is read from files. Section 8.
+Read only. No write call exists in these adapters, so Openmind cannot change the studio's old system. An adapter signs in, answers one question at a time (`Want`), and gives rows by `Field`, so nothing behind it knows whose words they were. It also checks and reads the signed notices that the system sends by itself. Mindbody is built, against a made-up one. Arketa is read from files. Section 8.

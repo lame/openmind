@@ -1,10 +1,23 @@
 import { createHash, hkdfSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { Moving } from './door.ts';
+import type { MoveNewState } from './move-door.ts';
 import { isFields, isList, parseJson, type Fields, type Json } from './json.ts';
 import { httpBase, readHosted, type Hosted } from './settings.ts';
+import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
+import {
+  createMoveFake,
+  type MoveFake,
+  type MoveReportSetup,
+  type MoveTarget,
+  type MoveWhat,
+  type OldMoveSetup,
+} from './testing-move.ts';
 import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts';
+
+export type { MoveReportSetup, MoveWhat, OldMoveSetup } from './testing-move.ts';
 
 const START_CLOCK = Date.UTC(2026, 11, 26, 12, 0, 0);
 const STATE_PATH = '/api/upkeep/state';
@@ -27,6 +40,8 @@ export interface FakeOptions {
   readonly login_succeeds?: boolean;
   readonly r2_on?: boolean;
   readonly buckets?: readonly string[];
+  /** What the person types, in order. */
+  readonly typed?: readonly string[];
 }
 
 /** What the fake knows about one release's database steps. */
@@ -44,6 +59,7 @@ export interface InstanceSetup {
   readonly is_set_up?: boolean;
   readonly sends_email?: boolean;
   readonly backup?: BackupSetup;
+  readonly moving?: Moving | null;
 }
 
 /** How the fake answers a backup request. */
@@ -72,14 +88,21 @@ export type FakeEvent =
       readonly account: string | null;
       readonly is_talk: boolean;
     }
-  | { readonly kind: 'ask'; readonly address: string; readonly key: string | null }
+  | {
+      readonly kind: 'ask';
+      readonly address: string;
+      readonly key: string | null;
+      readonly body: string | null;
+    }
   | { readonly kind: 'download'; readonly address: string }
-  | { readonly kind: 'read'; readonly path: string };
+  | { readonly kind: 'read'; readonly path: string }
+  | { readonly kind: 'write'; readonly path: string };
 
 export interface FakeAsk {
   readonly address: string;
   readonly method: string;
   readonly key: string | null;
+  readonly body: string | null;
 }
 
 interface FakeBinding {
@@ -124,6 +147,7 @@ interface FakeWorker {
   addresses: Set<string>;
   is_set_up: boolean;
   sends_email: boolean;
+  moving: Moving | null;
   backup: BackupState;
   db: { steps: number; oldest: number };
   live: readonly LiveVersion[] | null;
@@ -136,15 +160,18 @@ interface FakeState {
   readonly r2_on: boolean;
   readonly buckets: Set<string>;
   readonly objects: Map<string, string>;
+  readonly object_times: Map<string, number>;
   readonly broken: Map<string, string>;
   half_deploys: string | null;
   readonly workers: Map<string, FakeWorker>;
+  readonly move: MoveFake;
   readonly releases: Map<string, ReleaseInfo>;
   readonly files: Map<string, Uint8Array>;
   readonly http: Map<string, AskAnswer | null>;
   readonly downloads: Map<string, Uint8Array | null>;
   readonly silent: Set<string>;
   readonly folders: Map<string, Files>;
+  readonly trees: Map<string, Files>;
   next_folder: number;
   next_version: number;
   next_backup: number;
@@ -156,6 +183,7 @@ interface FakeState {
   readonly events: FakeEvent[];
   readonly wranglerCalls: FakeCall[];
   readonly askCalls: FakeAsk[];
+  readonly typed: string[];
 }
 
 /** The made-up Cloudflare that tests drive without any network or Wrangler. */
@@ -171,10 +199,28 @@ export interface FakeCloudflare extends World {
   addForeignWorker(name: string): void;
   addInstance(name: string, setup: InstanceSetup): string;
   setFile(path: string, content: string | Uint8Array): void;
+  setFolder(path: string, files: Files): void;
+  folder(path: string): Files;
   setHttp(address: string, response: AskAnswer | null): void;
   setDownload(address: string, bytes: Uint8Array | null): void;
   setBackup(name: string, setup: BackupSetup): void;
   silenceRelease(version: string): void;
+  rootKeyName(root: string): string;
+  setOldMove(setup: OldMoveSetup): void;
+  setOldMoved(value: boolean): void;
+  silenceNextMove(what: MoveWhat): void;
+  setRehearsalFault(fault: string | null): void;
+  setGoingFault(fault: string | null): void;
+  setMoveReport(setup: MoveReportSetup): void;
+  setMoveEmailCode(code: string): void;
+  moveCode(name?: string): string | null;
+  moveState(name?: string): string | null;
+  setMoveState(name: string, state: MoveNewState): void;
+  moveBeginCount(): number;
+  moveTakeCount(): number;
+  isSetUp(name: string): boolean;
+  advance(ms: number): void;
+  clearTyped(): void;
   /** Takes away the way to a Worker, as when its route is deleted. */
   loseAddress(name: string): void;
   /** From now on each call that begins so fails with this text. */
@@ -192,6 +238,8 @@ export interface FakeCloudflare extends World {
   versionIds(name: string): readonly string[];
   isForeign(name: string): boolean;
   deployCount(): number;
+  /** The person types these lines, in order. */
+  type(...lines: string[]): void;
 }
 
 function touch(state: FakeState): void {
@@ -273,8 +321,10 @@ function handleObject(state: FakeState, args: readonly string[], stdin: string):
   }
   if (args[2] === 'put') {
     state.objects.set(path, stdin);
+    state.object_times.set(path, state.clock);
   } else {
     state.objects.delete(path);
+    state.object_times.delete(path);
   }
   return ok('');
 }
@@ -514,6 +564,7 @@ function newWorker(name: string): FakeWorker {
     addresses: new Set(),
     is_set_up: false,
     sends_email: false,
+    moving: null,
     backup: {
       newest_good_at: null,
       newest_good_id: null,
@@ -699,6 +750,14 @@ function rootKeyName(root: string | undefined): string | null {
   return Buffer.from(name).toString('base64url');
 }
 
+function keyNameOf(root: string): string {
+  const name = rootKeyName(root);
+  if (name === null) {
+    throw new Error('A root secret is needed for this name.');
+  }
+  return name;
+}
+
 function stateBody(
   state: FakeState,
   worker: FakeWorker,
@@ -721,6 +780,7 @@ function stateBody(
     has_bucket: state.buckets.has(version.hosted.bucket),
     sends_email: worker.sends_email,
     backup: db.database === 'ready' ? backupJson(worker.backup) : null,
+    moving: state.move.movingOf(worker.name) ?? worker.moving,
   };
   return JSON.stringify(body);
 }
@@ -790,10 +850,13 @@ function handleBackupPost(state: FakeState, worker: FakeWorker, version: FakeVer
   return { status: 202, body: JSON.stringify({ asked_at: askedAt }) };
 }
 
-function workerForAddress(
-  state: FakeState,
-  address: string,
-): { readonly worker: FakeWorker; readonly version: FakeVersion } | null {
+interface FoundWorker {
+  readonly worker: FakeWorker;
+  readonly version: FakeVersion;
+  readonly base: string;
+}
+
+function workerForAddress(state: FakeState, address: string): FoundWorker | null {
   for (const worker of state.workers.values()) {
     if (!worker.openmind || worker.current_id === null) {
       continue;
@@ -802,38 +865,79 @@ function workerForAddress(
     if (version === undefined) {
       continue;
     }
-    if ([...worker.addresses].some((base) => address.startsWith(`${base}/api/upkeep/`))) {
-      return { worker, version };
+    const base = [...worker.addresses].find((one) => address.startsWith(`${one}/api/upkeep/`));
+    if (base !== undefined) {
+      return { worker, version, base };
     }
   }
   return null;
 }
+
+const DOOR_KEY_MS = 60 * 60 * 1000;
 
 function keyMatches(state: FakeState, version: FakeVersion, key: string | undefined): boolean {
   if (key?.length !== KEY_LENGTH) {
     return false;
   }
   const hash = createHash('sha256').update(key).digest('base64url');
-  return state.objects.has(`${version.hosted.bucket}/upkeep/door/${hash}`);
+  const path = `${version.hosted.bucket}/upkeep/door/${hash}`;
+  if (!state.objects.has(path)) {
+    return false;
+  }
+  const putAt = state.object_times.get(path);
+  return putAt !== undefined && state.clock - putAt < DOOR_KEY_MS;
+}
+
+function moveTarget(found: FoundWorker, state: FakeState): MoveTarget {
+  return {
+    name: found.worker.name,
+    base: found.base,
+    rootSecret: found.version.secrets.get('ROOT_SECRET'),
+    isSetUp: found.worker.is_set_up,
+    setSetUp: (value) => {
+      found.worker.is_set_up = value;
+    },
+    now: state.clock,
+  };
+}
+
+function routeUpkeep(
+  state: FakeState,
+  found: FoundWorker,
+  path: string,
+  request: AskRequest,
+): AskAnswer | null {
+  if (request.method === 'GET' && path === STATE_PATH) {
+    return handleStateGet(state, found.worker, found.version);
+  }
+  if (request.method === 'POST' && path === BACKUP_PATH) {
+    return handleBackupPost(state, found.worker, found.version);
+  }
+  if (path.startsWith('/api/upkeep/move/')) {
+    const action = path.slice('/api/upkeep/move/'.length);
+    return state.move.handleNew(action, request, moveTarget(found, state));
+  }
+  return { status: 404, body: problem('not_found', 404) };
+}
+
+function isUpkeepPath(path: string): boolean {
+  return path === STATE_PATH || path === BACKUP_PATH || path.startsWith('/api/upkeep/move/');
 }
 
 function handleUpkeepAsk(state: FakeState, address: string, request: AskRequest): AskAnswer | null {
   const found = workerForAddress(state, address);
-  if (found === null || state.silent.has(found.version.release)) {
+  if (found === null) {
     return null;
   }
-  const isState = request.method === 'GET' && address.endsWith(STATE_PATH);
-  const isBackup = request.method === 'POST' && address.endsWith(BACKUP_PATH);
-  if (!isState && !isBackup) {
-    return { status: 404, body: problem('not_found', 404) };
+  if (state.silent.has(found.version.release)) {
+    return null;
   }
-  if (!keyMatches(state, found.version, request.key)) {
-    return { status: 404, body: problem('not_found', 404) };
+  const path = address.slice(found.base.length);
+  const notFound = { status: 404, body: problem('not_found', 404) };
+  if (!isUpkeepPath(path) || !keyMatches(state, found.version, request.key)) {
+    return notFound;
   }
-  if (isState) {
-    return handleStateGet(state, found.worker, found.version);
-  }
-  return handleBackupPost(state, found.worker, found.version);
+  return routeUpkeep(state, found, path, request);
 }
 
 function fakeWrangler(
@@ -859,10 +963,15 @@ function fakeAsk(
   request: AskRequest,
 ): Promise<AskAnswer | null> {
   touch(state);
-  state.askCalls.push({ address, method: request.method, key: request.key ?? null });
-  state.events.push({ kind: 'ask', address, key: request.key ?? null });
+  const body = request.body ?? null;
+  state.askCalls.push({ address, method: request.method, key: request.key ?? null, body });
+  state.events.push({ kind: 'ask', address, key: request.key ?? null, body });
   if (state.http.has(address)) {
     return Promise.resolve(state.http.get(address) ?? null);
+  }
+  const old = state.move.handleOld(address, request);
+  if (old !== undefined) {
+    return Promise.resolve(old);
   }
   return Promise.resolve(handleUpkeepAsk(state, address, request));
 }
@@ -888,6 +997,52 @@ function fakeRead(state: FakeState, path: string): Uint8Array | null {
   } catch {
     return null;
   }
+}
+
+function fakeWrite(state: FakeState, path: string, bytes: Uint8Array): void {
+  state.files.set(path, bytes);
+  state.events.push({ kind: 'write', path });
+}
+
+function isIgnoredFolderPath(path: string): boolean {
+  return path.split('/').some((part) => part === '.git' || part === 'node_modules');
+}
+
+function isSafeFolderPath(path: string): boolean {
+  if (path === '' || path.startsWith('/') || path.includes('\\') || path.includes('\0')) {
+    return false;
+  }
+  return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+}
+
+function fakeReadFolder(state: FakeState, path: string): Files {
+  touch(state);
+  const files = state.trees.get(path);
+  if (files === undefined) {
+    throw new Stopped(`The folder ${path} does not exist. Check the path after --folder.`);
+  }
+  return new Map([...files].filter(([entry]) => !isIgnoredFolderPath(entry)));
+}
+
+function fakeWriteFolder(state: FakeState, path: string, files: Files): void {
+  touch(state);
+  const before = state.trees.get(path) ?? new Map<string, Uint8Array>();
+  const next = new Map<string, Uint8Array>();
+  for (const [entry, bytes] of before) {
+    if (isIgnoredFolderPath(entry)) {
+      next.set(entry, bytes);
+    }
+  }
+  for (const [entry, bytes] of files) {
+    if (isIgnoredFolderPath(entry)) {
+      continue;
+    }
+    if (!isSafeFolderPath(entry)) {
+      throw new Stopped(`The path ${entry} is not a safe path inside the folder.`);
+    }
+    next.set(entry, bytes);
+  }
+  state.trees.set(path, next);
 }
 
 async function fakeUnpacked<T>(
@@ -930,6 +1085,13 @@ function worldMethods(state: FakeState): World {
     ask: async (address, request) => await fakeAsk(state, address, request),
     download: async (address) => await fakeDownload(state, address),
     read: (path) => fakeRead(state, path),
+    write: (path, bytes) => {
+      fakeWrite(state, path, bytes);
+    },
+    read_folder: (path) => fakeReadFolder(state, path),
+    write_folder: (path, files) => {
+      fakeWriteFolder(state, path, files);
+    },
     unpacked: async <T>(files: Files, work: (folder: string) => Promise<T>) => {
       return await fakeUnpacked(state, files, work);
     },
@@ -942,6 +1104,7 @@ function worldMethods(state: FakeState): World {
       state.lines.push(line);
       state.events.push({ kind: 'say', line });
     },
+    read_line: async () => Promise.resolve(state.typed.shift() ?? ''),
   };
 }
 
@@ -1001,6 +1164,7 @@ function addInstance(state: FakeState, name: string, setup: InstanceSetup): stri
   const worker = newWorker(name);
   worker.is_set_up = setup.is_set_up ?? false;
   worker.sends_email = setup.sends_email ?? false;
+  worker.moving = setup.moving ?? null;
   worker.db = initialDb(state, setup.release);
   if (setup.backup !== undefined) {
     applyBackupSetup(worker.backup, setup.backup);
@@ -1073,12 +1237,18 @@ function faultMethods(state: FakeState): Pick<FakeCloudflare, FaultMethods> {
   };
 }
 
-function helperMethods(
-  state: FakeState,
-): Omit<
-  FakeCloudflare,
-  keyof World | FaultMethods | 'lines' | 'events' | 'wranglerCalls' | 'askCalls'
-> {
+type SetupKey =
+  | 'cutOffAfter'
+  | 'externalCalls'
+  | 'setSignedIn'
+  | 'registerRelease'
+  | 'addForeignWorker'
+  | 'addInstance'
+  | 'setFile'
+  | 'setFolder'
+  | 'folder';
+
+function setupMethods(state: FakeState): Pick<FakeCloudflare, SetupKey> {
   return {
     cutOffAfter: (calls) => {
       state.cutoff = calls;
@@ -1099,6 +1269,28 @@ function helperMethods(
       const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
       state.files.set(path, bytes);
     },
+    setFolder: (path, files) => {
+      state.trees.set(path, new Map(files));
+    },
+    folder: (path) => state.trees.get(path) ?? new Map(),
+  };
+}
+
+function helperMethods(
+  state: FakeState,
+): Omit<
+  FakeCloudflare,
+  | keyof World
+  | FaultMethods
+  | MoveMethodKey
+  | SetupKey
+  | 'lines'
+  | 'events'
+  | 'wranglerCalls'
+  | 'askCalls'
+  | 'type'
+> {
+  return {
     setHttp: (address, response) => {
       state.http.set(address, response);
     },
@@ -1127,6 +1319,73 @@ function helperMethods(
       return worker !== null && !worker.openmind;
     },
     deployCount: () => state.wranglerCalls.filter((call) => call.args[0] === 'deploy').length,
+  };
+}
+
+type MoveMethodKey =
+  | 'rootKeyName'
+  | 'setOldMove'
+  | 'setOldMoved'
+  | 'silenceNextMove'
+  | 'setRehearsalFault'
+  | 'setGoingFault'
+  | 'setMoveReport'
+  | 'setMoveEmailCode'
+  | 'moveCode'
+  | 'moveState'
+  | 'setMoveState'
+  | 'moveBeginCount'
+  | 'moveTakeCount'
+  | 'isSetUp'
+  | 'advance'
+  | 'clearTyped';
+
+function moveMethods(state: FakeState): Pick<FakeCloudflare, MoveMethodKey> {
+  return {
+    rootKeyName: (root) => keyNameOf(root),
+    setOldMove: (setup) => {
+      state.move.setOldMove(setup);
+    },
+    setOldMoved: (value) => {
+      state.move.setOldMoved(value);
+    },
+    silenceNextMove: (what) => {
+      state.move.silenceNext(what);
+    },
+    setRehearsalFault: (fault) => {
+      state.move.setRehearsalFault(fault);
+    },
+    setGoingFault: (fault) => {
+      state.move.setGoingFault(fault);
+    },
+    setMoveReport: (setup) => {
+      state.move.setMoveReport(setup);
+    },
+    setMoveEmailCode: (code) => {
+      state.move.setMoveEmailCode(code);
+    },
+    moveCode: (name) => state.move.moveCode(name),
+    moveState: (name) => state.move.moveState(name),
+    setMoveState: (name, moveState) => {
+      state.move.setMoveState(name, moveState);
+    },
+    moveBeginCount: () => state.move.moveBeginCount(),
+    moveTakeCount: () => state.move.moveTakeCount(),
+    isSetUp: (name) => workerNamed(state, name)?.is_set_up ?? false,
+    advance: (ms) => {
+      state.clock += ms;
+    },
+    clearTyped: () => {
+      state.typed.length = 0;
+    },
+  };
+}
+
+function typingMethods(state: FakeState): Pick<FakeCloudflare, 'type'> {
+  return {
+    type: (...lines) => {
+      state.typed.push(...lines);
+    },
   };
 }
 
@@ -1169,15 +1428,18 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     r2_on: flags.r2_on,
     buckets: new Set(flags.buckets),
     objects: new Map(),
+    object_times: new Map(),
     broken: new Map(),
     half_deploys: null,
     workers: new Map(),
+    move: createMoveFake(),
     releases: new Map(),
     files: new Map(),
     http: new Map(),
     downloads: new Map(),
     silent: new Set(),
     folders: new Map(),
+    trees: new Map(),
     next_folder: 1,
     next_version: 1,
     next_backup: 1,
@@ -1189,11 +1451,15 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     events: [],
     wranglerCalls: [],
     askCalls: [],
+    typed: [...(options?.typed ?? [])],
   };
   return {
     ...worldMethods(state),
+    ...setupMethods(state),
     ...helperMethods(state),
+    ...moveMethods(state),
     ...faultMethods(state),
+    ...typingMethods(state),
     lines: state.lines,
     events: state.events,
     wranglerCalls: state.wranglerCalls,

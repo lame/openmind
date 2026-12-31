@@ -15,7 +15,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
 | Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, card_readers, reader_payments, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_extras, pay_holds, pay_statements, pay_lines |
-| Messages | consents, returned_mail, suppressions, message_wishes, templates, campaigns, campaign_people, auto_emails, auto_email_offers, auto_email_people, auto_email_promises, auto_email_answers, messages, threads, thread_posts |
+| Messages | consents, returned_mail, suppressions, message_wishes, templates, campaigns, campaign_people, campaign_pictures, auto_emails, auto_email_offers, auto_email_pictures, auto_email_people, auto_email_promises, auto_email_answers, messages, threads, thread_posts |
 | Video and live | videos, video_products, video_people, video_usual, live_events, live_guests, live_gifts |
 | Connections | variables, test_deployments, test_key, connections, calendar_links, own_calendars, task_blocks, audience_links, audience_reads, folder_files, webhook_receipts |
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, plan_codes, link_codes, recipes, recipe_runs |
@@ -26,7 +26,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log, board_emails, work_hours |
 | Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, report_emails |
-| Import and export | imports, import_files, import_rows, import_names, split_passes, practice, practice_readings, past_visits, past_sales, exports |
+| Import and export | imports, import_files, import_rows, import_names, split_passes, practice, practice_readings, old_notices, unheard_bookings, old_answers, old_answer_keys, past_visits, past_sales, exports |
 | Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps, schema_readers |
 
 ## Choices worth knowing
@@ -90,7 +90,7 @@ Besides that:
 `EraseSubject` runs as a job with steps, each safe to repeat:
 
 1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, arrivals from plans, files about them, consents, wishes about messages, emails that went out to them, returned addresses, places, appointment requests, inquiries, sign-ups for webinars, passes given there, their name on videos, answers of the practice, texts, agreements to pay a fee, addresses that reports go to, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals. What was written by hand about their pay, as the name of something extra or the reason to hold it, is replaced.
+2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, arrivals from plans, files about them, consents, wishes about messages, emails that went out to them, returned addresses, places, appointment requests, inquiries, sign-ups for webinars, passes given there, their name on videos, answers of the practice, notices of the old system with their number there, what it answered about them, texts, agreements to pay a fee, addresses that reports go to, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals. What was written by hand about their pay, as the name of something extra or the reason to hold it, is replaced.
 3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
 4. Queue effects to remove them at each connected service that holds a copy.
 5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.

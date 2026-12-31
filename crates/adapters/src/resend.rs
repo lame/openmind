@@ -40,6 +40,8 @@ struct Email<'a> {
     to: [&'a str; 1],
     subject: &'a str,
     text: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    html: Option<&'a str>,
     headers: Headers<'a>,
 }
 
@@ -105,6 +107,7 @@ impl Resend {
                 to: [message.to.as_str()],
                 subject: &message.subject,
                 text: &message.text,
+                html: message.html.as_deref(),
                 headers: Headers {
                     list: format!("<{}>", message.stop_at),
                     post: "List-Unsubscribe=One-Click",

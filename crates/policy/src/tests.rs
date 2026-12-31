@@ -1,9 +1,11 @@
+use std::collections::BTreeSet;
 use std::fmt::Write;
 
 use cedar_policy::{Entities, PolicySet, Request, Schema, ValidationMode, Validator};
-use openmind_core::access::{Actor, ApiScope, HeldRole, Role, RoleAt, Scope, Strength};
+use openmind_core::access::{Actor, ApiScope, HeldRole, Permission, Role, RoleAt, Scope, Strength};
 use openmind_core::id::Id;
-use openmind_ports::decide::{About, Broken, Decider, Question, Verdict};
+use openmind_core::note::Audience;
+use openmind_ports::decide::{About, Broken, Decider, Question, Verdict, Writing};
 
 use crate::facts::{Caller, Now, context, thing};
 use crate::names::Names;
@@ -41,6 +43,23 @@ fn about() -> About {
     About {
         places: vec![Scope::Company, Scope::Studio(Id::example(1))],
         owner: Some(Id::example(1)),
+        guardians: vec![Id::example(2)],
+        calendar: Some(Id::example(5)),
+        writing: Some(Writing {
+            author: Some(Id::example(6)),
+            audience: Audience::Managers,
+            is_sensitive: true,
+        }),
+        payers: vec![Id::example(4)],
+        leads: vec![Id::example(3)],
+        takes: Some(vec![Permission::PeopleEdit]),
+        takes_company: vec![Permission::RolesEdit],
+        scopes: vec![ApiScope::ReadMoney],
+        role: owner_role().pop(),
+        needs_strong: true,
+        proposed_by: Some(Id::example(7)),
+        needs_person: true,
+        is_serious: true,
     }
 }
 
@@ -105,7 +124,7 @@ fn what_the_rules_get_to_know_fits_the_types() {
     let callers = [
         Caller::person(&Id::example(7), &owner_role(), &about(), &names).unwrap(),
         Caller::person(&Id::example(7), &[], &About::default(), &names).unwrap(),
-        Caller::agent("a", &ApiScope::ALL, &names).unwrap(),
+        Caller::agent("a", &Id::example(7), &ApiScope::ALL, &names).unwrap(),
         Caller::without_facts(&names.visitor),
         Caller::without_facts(&names.job),
     ];
@@ -177,15 +196,16 @@ fn nobody_is_asked_for_a_better_sign_in_and_then_refused() {
 #[test]
 fn every_word_of_a_rule_is_understood() {
     let words = RULES.split("@answer(\"").skip(1);
-    let words: Vec<_> = words.filter_map(|rest| rest.split('"').next()).collect();
+    let words: BTreeSet<_> = words.filter_map(|rest| rest.split('"').next()).collect();
     let known = [
         "on_our_pages",
         "fresh_sign_in",
         "strong_sign_in",
         "person_only",
         "person_agrees",
+        "not_found",
     ];
-    assert_eq!(words, known);
+    assert_eq!(words, BTreeSet::from(known));
 }
 
 #[test]

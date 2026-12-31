@@ -594,6 +594,7 @@ fn the_counts_say_who_is_ahead_and_the_marks_go_after_a_month() {
             rooms: &LiveHouse::default(),
             entropy: &CountedBytes::default(),
             websites: &SomeWebsites::default(),
+            old_sides: &openmind_ports::moving::NoOldInstances,
         };
         run_due(outside).now_or_never().unwrap().unwrap();
         assert_eq!(site.office.studio.count(marks), left);

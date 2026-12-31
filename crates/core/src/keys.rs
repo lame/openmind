@@ -64,6 +64,8 @@ pub enum Purpose {
     OldAddress,
     /// Shows that a link to the page behind an email is ours.
     AutoEmailPage,
+    /// Shows that the address of a picture in an email is ours.
+    EmailPicture,
     /// Shows that a link to stop marketing emails is ours.
     StopMarketing,
     /// What a page of the studio's website sends for a visitor who is signed in there.
@@ -92,6 +94,14 @@ pub enum Purpose {
     OpenIdRefresh,
     /// Tells a root key apart from another, without giving anything of it away.
     RootKeyName,
+    /// Marks a request that another instance passed on.
+    PassedOn,
+    /// Seals the claim of a move on the new side.
+    MoveClaim,
+    /// The code of the test email that a move sends.
+    MoveEmailCode,
+    /// Shows the other side of a move that both have the same root key.
+    MoveOther,
 }
 
 impl Purpose {
@@ -124,6 +134,7 @@ impl Purpose {
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",
             Self::AutoEmailPage => "auto email page",
+            Self::EmailPicture => "email picture",
             Self::StopMarketing => "stop marketing",
             Self::SiteToken => "site token",
             Self::SiteRenewal => "site renewal",
@@ -136,6 +147,10 @@ impl Purpose {
             Self::Webhook => "webhook",
             Self::OpenIdRefresh => "openid refresh",
             Self::RootKeyName => "name of the root key",
+            Self::PassedOn => "passed on",
+            Self::MoveClaim => "move claim",
+            Self::MoveEmailCode => "move email code",
+            Self::MoveOther => "move other",
         }
     }
 }

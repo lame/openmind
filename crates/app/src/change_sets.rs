@@ -11,11 +11,12 @@ use openmind_contract::problem::{Param, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::id::{ChangeSet, Id};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::change_sets::{ChangeSetRow, Decision, NewChangeSet, Whose};
 use openmind_ports::repos::{DomainEvent, Repos};
 use serde_json::Map;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::proposal::{self, Tried, action, at_their_best};
 
@@ -334,6 +335,8 @@ impl Query for GetChangeSet {
         scope: Some(ApiScope::Draft),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             change_set_id: Id::example(1),
@@ -342,6 +345,17 @@ impl Query for GetChangeSet {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let Some(row) = repos.change_sets().change_set(&self.change_set_id)? else {
+            return Ok(About::default());
+        };
+        Ok(About {
+            owner: Some(row.set.person),
+            proposed_by: row.set.grant,
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangeSetInfo, Stop> {
@@ -372,6 +386,8 @@ impl Command for ApplyChanges {
     // Each change asks for its own permission, and an agent is stopped at those that need more.
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             change_set_id: Id::example(1),
@@ -381,6 +397,19 @@ impl Command for ApplyChanges {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let Some(row) = repos.change_sets().change_set(&self.change_set_id)? else {
+            return Ok(About::default());
+        };
+        Ok(About {
+            owner: Some(row.set.person),
+            // Of what a person proposed, an agent does not even learn that much.
+            needs_person: row.set.needs_person && row.set.grant.is_some(),
+            proposed_by: row.set.grant,
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangesApplied, Stop> {
@@ -430,6 +459,8 @@ impl Command for RefuseChanges {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             change_set_id: Id::example(1),
@@ -438,6 +469,17 @@ impl Command for RefuseChanges {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let Some(row) = repos.change_sets().change_set(&self.change_set_id)? else {
+            return Ok(About::default());
+        };
+        Ok(About {
+            owner: Some(row.set.person),
+            proposed_by: row.set.grant,
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

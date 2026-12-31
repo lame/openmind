@@ -179,7 +179,7 @@ fn fail_unput_operations(
         "UPDATE operations SET state = 'failed', due_at = NULL, ended_at = ?,
            revision = revision + 1
          WHERE release = ? AND kind IN ('upgrade','roll_back')
-           AND state IN ('running','needs_person')
+           AND state IN ('running','needs_person','waiting')
            AND step = 'back_up'
            AND release IS NOT (SELECT i.release FROM instances i
                                WHERE i.instance_id = operations.instance_id)",

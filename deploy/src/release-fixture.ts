@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { Fields } from './json.ts';
 import { writeManifest, type Manifest, type ReleaseFile } from './manifest.ts';
 import { packRelease } from './release.ts';
 import { publicKeyOf, sign } from './signature.ts';
@@ -15,6 +16,9 @@ export interface MakeReleaseOptions {
   readonly seed?: Uint8Array;
   /** The last change to the classes that hold the data. */
   readonly migration_tag?: string;
+  readonly notes?: string;
+  readonly worker?: Fields;
+  readonly files?: Files;
 }
 
 export interface BuiltRelease {
@@ -38,6 +42,17 @@ function defaultFiles(): Files {
   ]);
 }
 
+function defaultWorker(options: MakeReleaseOptions): Fields {
+  return {
+    compatibility_date: '2026-12-01',
+    assets: { binding: 'ASSETS', run_worker_first: ['/api/*'] },
+    durable_objects: { bindings: [{ name: 'COMPANY_STORE', class_name: 'CompanyStore' }] },
+    migrations: [{ tag: options.migration_tag ?? 'v1', new_sqlite_classes: ['CompanyStore'] }],
+    r2_buckets: [{ binding: 'FILES' }],
+    send_email: [{ name: 'EMAIL' }],
+  };
+}
+
 function listed(files: Files): readonly ReleaseFile[] {
   return [...files.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -47,26 +62,19 @@ function listed(files: Files): readonly ReleaseFile[] {
 /** Builds a signed release package with made-up files, for tests. */
 export function makeRelease(options: MakeReleaseOptions): BuiltRelease {
   const seed = options.seed ?? GOOD_SEED;
-  const files = defaultFiles();
+  const files = options.files ?? defaultFiles();
   const manifest: Manifest = {
     format: 1,
     version: options.version,
     schema_version: options.schema_version ?? 1,
     upgrades_from: options.upgrades_from ?? options.version,
     is_security: options.is_security ?? false,
-    notes: 'A made-up release for tests.',
+    notes: options.notes ?? 'A made-up release for tests.',
     settings: [
       { name: 'ROOT_SECRET', is_secret: true, description: 'Seals backups.' },
       { name: 'SETUP_CODE', is_secret: true, description: 'Opens the first set-up.' },
     ],
-    worker: {
-      compatibility_date: '2026-12-01',
-      assets: { binding: 'ASSETS', run_worker_first: ['/api/*'] },
-      durable_objects: { bindings: [{ name: 'COMPANY_STORE', class_name: 'CompanyStore' }] },
-      migrations: [{ tag: options.migration_tag ?? 'v1', new_sqlite_classes: ['CompanyStore'] }],
-      r2_buckets: [{ binding: 'FILES' }],
-      send_email: [{ name: 'EMAIL' }],
-    },
+    worker: options.worker ?? defaultWorker(options),
     files: listed(files),
   };
   const manifestBytes = writeManifest(manifest);

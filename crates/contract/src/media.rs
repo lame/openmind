@@ -26,6 +26,8 @@ pub struct MediaInfo {
     pub address: String,
     /// The same for the small copy of a picture, if there is one.
     pub small_address: Option<String>,
+    /// Whether an email can show it: a picture that is not too large, or has a small copy.
+    pub fits_email: bool,
     /// To send with the next change.
     pub version: u32,
 }

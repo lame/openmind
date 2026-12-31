@@ -210,7 +210,7 @@ export const marketing = both(
       'We cannot take this file. It may be another kind, broken, or a video that notes where it was filmed.',
     stillStoring:
       'A part of it is still being stored. Wait ten minutes, then add it again. It goes on from there.',
-    reallyRemove: 'It will be deleted for good.',
+    reallyRemove: 'It will be deleted for good. Emails that went out no longer show it.',
     noFile: 'Please pick a file.',
     describe: 'Describe it',
     altText: 'What it shows, for people who cannot see it',
@@ -420,7 +420,7 @@ export const marketing = both(
       'No podemos aceptar este archivo. Puede ser de otro tipo, estar dañado o ser un video que anota dónde se filmó.',
     stillStoring:
       'Una parte todavía se está guardando. Espera diez minutos y agrégalo de nuevo. Sigue desde ahí.',
-    reallyRemove: 'Se borrará para siempre.',
+    reallyRemove: 'Se borrará para siempre. Los correos que salieron no lo mostrarán.',
     noFile: 'Elige un archivo.',
     describe: 'Describirlo',
     altText: 'Qué muestra, para quien no puede verlo',

@@ -50,7 +50,9 @@ it('describes a picture, and removes one', async () => {
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
   });
   await press('Remove: Stretching');
-  expect(await screen.findByText('It will be deleted for good.')).toBeTruthy();
+  expect(
+    await screen.findByText('It will be deleted for good. Emails that went out no longer show it.'),
+  ).toBeTruthy();
   await press('Remove');
   await waitFor(() => {
     expect(sent.map(({ input }) => input)).toMatchObject([

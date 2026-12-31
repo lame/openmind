@@ -11,11 +11,12 @@ use openmind_contract::standing::{
     EndStandingTime, ListMyStandingTimes, ListStandingTimes, StandingTimeInfo, StandingTimeStarted,
     StandingTimes, StartStandingTime,
 };
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Scope};
 use openmind_core::booking::{AskedBy, PayWish};
 use openmind_core::id::{AppointmentOption, Id};
 use openmind_core::schedule::{Days, Rule, SessionState};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingSource;
 use openmind_ports::repos::directory::Presence;
@@ -29,7 +30,8 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use super::book::{Taken, at_any_time, begin, session};
 use super::option;
 use super::times::{Search, StandingNeeds, room_for_standing, rooms_here};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::booking::{Guest, Place, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
 use crate::form::Form;
@@ -388,6 +390,8 @@ impl Command for EndStandingTime {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -399,6 +403,15 @@ impl Command for EndStandingTime {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.standing().standing(&self.standing_id)?;
+        let row = row.filter(|row| row.studio == self.studio_id);
+        Ok(About {
+            leads: row.map(|row| row.instructor).into_iter().collect(),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -494,12 +507,18 @@ impl Query for ListMyStandingTimes {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<StandingTimes, Stop> {

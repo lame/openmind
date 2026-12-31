@@ -9,12 +9,14 @@ use openmind_core::booking::policy::BookingPolicy;
 use openmind_core::sign_in::after;
 use openmind_core::telling::{EARLIEST_REMINDER_HOURS, JUST_TOLD, remind_at};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::news::RemindBetween;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::family::on_behalf_of;
 
 /// The job looks this far to both sides, so nobody is missed if it runs late once.
@@ -71,12 +73,18 @@ impl Query for GetMyReminders {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Reminders, Stop> {
@@ -99,6 +107,8 @@ impl Command for SetMyReminders {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             person_id: None,
@@ -108,6 +118,10 @@ impl Command for SetMyReminders {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

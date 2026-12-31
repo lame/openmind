@@ -124,6 +124,25 @@ pub fn signed_in_base64<'a>(
     mac.is_some_and(|mac| is_one_of(mac, signatures))
 }
 
+/// The text itself is the key, so an empty one would let anyone sign.
+fn text_key(secret: &Secret) -> Option<&[u8]> {
+    let text = secret.reveal();
+    (!text.is_empty()).then_some(text.as_bytes())
+}
+
+/// Signs as the old system does: HMAC-SHA256 over the message, with the secret text as the key, in
+/// standard base64.
+pub fn sign_text_in_base64(secret: &Secret, message: &[u8]) -> Option<String> {
+    let mac = mac_of(text_key(secret)?, &[message])?;
+    Some(STANDARD.encode(mac.finalize().into_bytes()))
+}
+
+/// Whether another service signed `message` like that, compared in constant time.
+pub fn signed_by_text_in_base64(secret: &Secret, message: &[u8], signature: &str) -> bool {
+    let mac = text_key(secret).and_then(|key| mac_of(key, &[message]));
+    mac.is_some_and(|mac| is_one_of(mac, std::iter::once(STANDARD.decode(signature).ok())))
+}
+
 /// Signs with a key made for this day and purpose: each signature is the key of the next one.
 pub fn sign_in_turn(start: &Secret, texts: &[&str]) -> Option<Vec<u8>> {
     let start = start.reveal().as_bytes().to_vec();
@@ -200,5 +219,24 @@ mod tests {
         assert!(!check(&message, &[]));
         // Nobody sends so many.
         assert!(!check(&message, &["", "", "", "", "", signature]));
+    }
+
+    #[test]
+    fn signs_with_the_secret_text_in_base64() {
+        let secret = Secret::new("the text itself is the key".to_owned());
+        let message = b"the body as it came";
+        let signature = sign_text_in_base64(&secret, message).unwrap();
+        assert!(signed_by_text_in_base64(&secret, message, &signature));
+        assert!(!signed_by_text_in_base64(
+            &secret,
+            b"the body changed",
+            &signature
+        ));
+        assert!(!signed_by_text_in_base64(&secret, message, &signature[1..]));
+        let other = Secret::new("another text".to_owned());
+        assert!(!signed_by_text_in_base64(&other, message, &signature));
+        let empty = Secret::new(String::new());
+        assert_eq!(sign_text_in_base64(&empty, message), None);
+        assert!(!signed_by_text_in_base64(&empty, message, &signature));
     }
 }

@@ -13,7 +13,7 @@ use serde::de::DeserializeOwned;
 
 use crate::operation::Release;
 use crate::package::Package;
-use crate::run::{Door, Health, Host, HostFault, Hosted, Instance};
+use crate::run::{Door, Health, Host, HostFault, Hosted, Instance, MoveAnswer, MoveAsked};
 
 mod door;
 mod multipart;
@@ -231,6 +231,17 @@ impl Cloudflare<'_> {
         })
     }
 
+    /// Sends one request as it is, for a port that has its own answer shapes.
+    pub async fn send_oneshot(
+        &self,
+        request: &Request,
+        limits: Limits,
+    ) -> Result<Answer, NoAnswer> {
+        self.send_to_cloudflare(request, limits)
+            .await
+            .map_err(|_| NoAnswer::ConnectionLost)
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "the Cloudflare API client sends its own calls"
@@ -339,5 +350,9 @@ impl Host for Cloudflare<'_> {
 
     async fn remove_bucket(&self, bucket: &str) -> Hosted<bool> {
         self.delete_bucket(bucket).await
+    }
+
+    async fn move_door(&self, instance: &Instance, asked: MoveAsked) -> Hosted<MoveAnswer> {
+        self.move_door_instance(instance, asked).await
     }
 }

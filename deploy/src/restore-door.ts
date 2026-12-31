@@ -48,7 +48,7 @@ export interface RestoreDoor {
   /** Null when the release that runs is from before restores. */
   backups(): Promise<readonly KeptBackup[] | null>;
   preview(id: string): Promise<RestorePreview>;
-  restore(id: string, withoutBackup: boolean): Promise<RestoreAnswer>;
+  restore(id: string, withoutBackup: boolean, otherSideIsGone: boolean): Promise<RestoreAnswer>;
   letGo(then: HeldThen): Promise<void>;
 }
 
@@ -121,11 +121,12 @@ interface Asked {
   readonly patience_ms?: number;
 }
 
+export const UNKNOWN_ANSWER =
+  'The instance answered in a way this installer does not know. Use the newest installer: npx openmind-host@latest.';
+
 function readable<T>(value: T | null): T {
   if (value === null) {
-    throw new Stopped(
-      'The instance answered in a way this installer does not know. Use the newest installer: npx openmind-host@latest.',
-    );
+    throw new Stopped(UNKNOWN_ANSWER);
   }
   return value;
 }
@@ -135,9 +136,8 @@ export const TOO_OLD =
 
 /** Null when the release that runs does not know this address. */
 async function ifKnown(call: DoorCall, what: Asked): Promise<Json> {
-  const answer = await call.world.ask(`${call.base}${FOLDER}${what.path}`, {
+  const answer = await call.ask(`${FOLDER}${what.path}`, {
     method: what.method,
-    key: call.key,
     ...(what.patience_ms === undefined ? {} : { patience_ms: what.patience_ms }),
   });
   if (answer === null) {
@@ -174,11 +174,12 @@ export function restoreDoor(call: DoorCall): RestoreDoor {
       const path = `restore?backup=${encodeURIComponent(id)}`;
       return readable(previewOf(await asked(call, { method: 'GET', path, silence: NO_ANSWER })));
     },
-    restore: async (id, withoutBackup) => {
+    restore: async (id, withoutBackup, otherSideIsGone) => {
       const consent = withoutBackup ? 'yes' : 'no';
+      const gone = otherSideIsGone ? '&other_side=gone' : '';
       const body = await asked(call, {
         method: 'POST',
-        path: `restore?backup=${encodeURIComponent(id)}&without_backup=${consent}`,
+        path: `restore?backup=${encodeURIComponent(id)}&without_backup=${consent}${gone}`,
         silence:
           'The instance did not say how the restore ended. It may have gone through. Wait 15 minutes and run npx openmind-host held: if something is held, the backup is in place. Do not start it again before that.',
         patience_ms: RESTORE_MS,

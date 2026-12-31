@@ -3,10 +3,14 @@
 mod caller;
 mod company_store;
 mod files;
+mod forward;
 mod made_up_cards;
+mod move_door;
+mod moving;
 mod public;
 mod routes;
 mod settings;
+mod standing;
 mod trial_restore;
 mod upkeep;
 mod variables;
@@ -16,6 +20,7 @@ use openmind_app::checkout::{box_page, news};
 use openmind_app::flags::counting::COUNTS;
 use openmind_app::flags::rules::GetFlagRules;
 use openmind_app::flags::triggers::PULLED_AT;
+use openmind_app::marketing::email_pictures;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_app::online::guests::ListWebinars;
@@ -25,11 +30,12 @@ use openmind_contract::online::SignUpForWebinar;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
 use openmind_core::keys::token_hash;
+use openmind_core::mail_page::read_picture_token;
 use openmind_core::network::{household, household_of};
 use openmind_core::site_key::read_site_key;
 use openmind_platform::ambient::WorkerClock;
 use openmind_ports::ambient::Clock as _;
-use worker::{Context, Env, Method, Request, Response, Result, event};
+use worker::{Context, Env, Headers, Method, Request, Response, Result, event};
 
 /// The name of a company's one object.
 const COMPANY: &str = "company";
@@ -66,7 +72,8 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     if length.is_some_and(|length| length > routes::longest_body(&path)) {
         return public::refused(&request, routes::problem(ProblemCode::TooLarge)?);
     }
-    if let Some(refusal) = stopped(&request, &env, &origin).await? {
+    let is_picture = is_email_picture(&request, &env)?;
+    if !is_picture && let Some(refusal) = stopped(&request, &env, &origin).await? {
         return public::refused(&request, refusal);
     }
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
@@ -75,10 +82,23 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     if path == box_page::PAGE {
         return payment_box(request, &env, &origin).await;
     }
-    env.durable_object("COMPANY_STORE")?
+    let response = env
+        .durable_object("COMPANY_STORE")?
         .get_by_name(COMPANY)?
         .fetch_with_request(request)
-        .await
+        .await?;
+    cache_missing_picture(response, is_picture)
+}
+
+/// A picture that is not shown any more may be kept for a short time, as one that is shown is.
+fn cache_missing_picture(response: Response, is_picture: bool) -> Result<Response> {
+    if !is_picture || response.status_code() != 404 {
+        return Ok(response);
+    }
+    // Those of an answer from the one object can't be changed.
+    let headers = Headers::from_iter(response.headers());
+    headers.set("Cache-Control", "public, max-age=60, s-maxage=300")?;
+    Ok(response.with_headers(headers))
 }
 
 /// The page is a file of the web app. The one object knows which websites may show it.
@@ -94,9 +114,14 @@ async fn payment_box(request: Request, env: &Env, origin: &str) -> Result<Respon
     if rules.status_code() != 200 {
         return Ok(rules);
     }
+    if rules.headers().get("X-Openmind-Box-Rules")?.is_none() {
+        return Ok(rules);
+    }
+    let kept = Headers::from_iter(rules.headers());
+    kept.delete("X-Openmind-Box-Rules")?;
     let page = env.assets("ASSETS")?;
     let page = page.fetch(format!("{origin}/pay-box"), None).await?;
-    Ok(page.with_headers(rules.headers().clone()))
+    Ok(page.with_headers(kept))
 }
 
 /// The button of an email program to stop our emails. A person who opens the same link gets the page
@@ -116,6 +141,24 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
         .get_by_name(COMPANY)?
         .fetch_with_request(request)
         .await
+}
+
+/// Many readers of one email load its pictures from the few addresses of an email service, so the
+/// limit of one network must not count them. Only a picture whose address we made skips it.
+fn is_email_picture(request: &Request, env: &Env) -> Result<bool> {
+    if request.method() != Method::Get {
+        return Ok(false);
+    }
+    let url = request.url()?;
+    if url.query().is_some() || request.headers().get("Range")?.is_some() {
+        return Ok(false);
+    }
+    let path = request.path();
+    let token = path.strip_prefix(email_pictures::ADDRESS);
+    let root = settings::root(env);
+    let is_ours = token
+        .is_some_and(|token| root.is_some_and(|root| read_picture_token(&root, token).is_some()));
+    Ok(is_ours)
 }
 
 /// The rest is the web app, which the platform serves by itself.
@@ -149,7 +192,13 @@ async fn stopped(request: &Request, env: &Env, origin: &str) -> Result<Option<Re
     } else if let Some(limit) = limit_for(&request.method(), &path) {
         over(request, env, limit).await?
     } else if let Some(token) = token {
-        let is_within = within(env, "PROGRAM_LIMIT", token_hash(&token)).await?;
+        // Programs count by their token. A move copies many files, so it counts as a server does.
+        let hash = token_hash(&token);
+        let is_within = if path.starts_with(moving::FOLDER) {
+            within(env, "SERVER_LIMIT", format!("move {hash}")).await?
+        } else {
+            within(env, "PROGRAM_LIMIT", hash).await?
+        };
         (!is_within).then_some(ProblemCode::TooManyRequests)
     } else {
         None
@@ -173,8 +222,9 @@ async fn over(request: &Request, env: &Env, limit: &str) -> Result<Option<Proble
         Server::ForItself { key } => within(env, "SERVER_LIMIT", format!("{key} rules")).await?,
         Server::SaysNoVisitor => return Ok(Some(ProblemCode::UnreadableRequest)),
         Server::IsNot => {
-            let network = request.headers().get("CF-Connecting-IP")?;
-            within(env, limit, household_of(&network.unwrap_or_default())).await?
+            let root = settings::root(env);
+            let network = caller::network(request, root.as_ref(), WorkerClock.now())?;
+            within(env, limit, household_of(&network)).await?
         }
     };
     Ok((!is_within).then_some(ProblemCode::TooManyRequests))
@@ -281,28 +331,30 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
     } else if *method == Method::Options {
         // Only browsers ask first, and each page a few times.
         Some("PUBLIC_LIMIT")
-    } else if [
-        PUBLIC,
-        FOLDER,
-        PULLED_AT,
-        news::FOLDER,
-        STAYS,
-        LEAVES,
-        FLAGS,
-        RULES,
-        FOR_TEST,
-        // Each guess of its key reads the bucket.
-        upkeep::FOLDER,
-        PASSKEY_START,
-        box_page::PAGE,
-        ListWebinars::FACTS.path,
-        // Each address to watch one can cost a call to Cloudflare.
-        VIDEOS,
-        LIVE,
-    ]
-    .iter()
-    .chain(&COUNTS)
-    .any(|start| path.starts_with(start))
+    } else if path == moving::TAKE
+        || path == moving::OTHER
+        || [
+            PUBLIC,
+            FOLDER,
+            PULLED_AT,
+            news::FOLDER,
+            STAYS,
+            LEAVES,
+            FLAGS,
+            RULES,
+            FOR_TEST,
+            // Each guess of its key reads the bucket.
+            upkeep::FOLDER,
+            PASSKEY_START,
+            box_page::PAGE,
+            ListWebinars::FACTS.path,
+            // Each address to watch one can cost a call to Cloudflare.
+            VIDEOS,
+            LIVE,
+        ]
+        .iter()
+        .chain(&COUNTS)
+        .any(|start| path.starts_with(start))
     {
         Some("PUBLIC_LIMIT")
     } else {

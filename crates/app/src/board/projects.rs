@@ -8,11 +8,13 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::board::ProjectState;
 use openmind_core::id::{Id, Project, Studio};
+use openmind_ports::decide::About;
 use openmind_ports::repos::board::ProjectRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::{check_works_in, fits_person, works, works_in, zone};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::places::kept;
 
@@ -126,6 +128,8 @@ impl Command for ChangeProject {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             project_id: Id::example(1),
@@ -136,6 +140,11 @@ impl Command for ChangeProject {
 
     fn needs(&self) -> Need {
         works()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.board().project(&self.project_id)?;
+        Ok(about::in_studio(row.map(|row| row.studio)))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

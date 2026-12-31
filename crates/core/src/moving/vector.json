@@ -1,0 +1,8 @@
+{
+  "secret": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+  "origin": "https://old.example.com",
+  "root": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI",
+  "nonce": "AwMDAwMDAwMDAwMD",
+  "take": "T-4sfnImgAm0XgMkMfU8neX2TcbbStH5oopn0n9o4os",
+  "sealed": "AwMDAwMDAwMDAwMD2QqMkfr8G8ptSy4Hx5_F4W236wbW1YslxcJByWt2HtT_3YPro2IHVslRI1TaVuAD"
+}

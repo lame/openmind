@@ -16,6 +16,8 @@ use openmind_core::money::Cents;
 use openmind_core::pass::{
     PassSource, PassState, Window, can_change_visits, days_after_freeze, first_days,
 };
+use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::passes::{NamedPass, NewPass, UseReason, UseRow};
 use openmind_ports::repos::products::ProductRow;
@@ -23,7 +25,7 @@ use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 
 use super::right_of;
 use super::worth::{bring_up_to_date, earliest_today, state_shown};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::courses::joining::end_with_pass;
 use crate::form::Form;
 use crate::lines;
@@ -33,6 +35,27 @@ use crate::run::require;
 /// Then [`check_seller`] asks whether it is a studio of the one who sold the pass.
 fn looks_after_passes() -> Need {
     Need::CanSomewhere(Permission::PassesAdjust)
+}
+
+/// The company, and each studio that sells for this merchant.
+fn places_of(seller: &Id<Merchant>, repos: &dyn Repos) -> Result<Vec<Scope>, DbFault> {
+    let mut places = vec![Scope::Company];
+    for studio in repos.places().studios()? {
+        let rules = repos.places().rules(&studio.id)?;
+        if rules.is_some_and(|rules| rules.merchant == *seller) {
+            places.push(Scope::Studio(studio.id));
+        }
+    }
+    Ok(places)
+}
+
+/// What was sold by this merchant, for the rules of who may do what.
+pub fn at_seller(seller: Option<&Id<Merchant>>, repos: &dyn Repos) -> Result<About, Stop> {
+    let places = seller.map(|seller| places_of(seller, repos)).transpose()?;
+    Ok(About {
+        places: places.unwrap_or_default(),
+        ..About::default()
+    })
 }
 
 /// In a franchise, staff of one owner leave the passes that another one sold alone.
@@ -45,14 +68,7 @@ pub fn check_seller(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let mut places = vec![Scope::Company];
-    for studio in repos.places().studios()? {
-        let rules = repos.places().rules(&studio.id)?;
-        if rules.is_some_and(|rules| rules.merchant == *seller) {
-            places.push(Scope::Studio(studio.id));
-        }
-    }
-    let needs = places.into_iter();
+    let needs = places_of(seller, repos)?.into_iter();
     let needs = needs.map(|place| Need::Can(Permission::PassesAdjust, place));
     require(ask.actor, &Need::AnyOf(needs.collect()))?;
     let merchants = repos.books().merchants()?;
@@ -106,6 +122,8 @@ impl Command for GivePass {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             person_id: Id::example(1),
@@ -115,6 +133,12 @@ impl Command for GivePass {
 
     fn needs(&self) -> Need {
         looks_after_passes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let mut all = repos.products().all()?.into_iter();
+        let product = all.find(|row| row.id == self.product_id);
+        at_seller(product.map(|product| product.merchant).as_ref(), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PassGiven, Stop> {
@@ -171,6 +195,8 @@ impl Command for ChangeVisits {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             pass_id: Id::example(1),
@@ -180,6 +206,11 @@ impl Command for ChangeVisits {
 
     fn needs(&self) -> Need {
         looks_after_passes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let pass = repos.passes().get(&self.pass_id)?;
+        at_seller(pass.map(|pass| pass.merchant).as_ref(), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -215,6 +246,8 @@ impl Command for SetPassEnd {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             pass_id: Id::example(1),
@@ -224,6 +257,11 @@ impl Command for SetPassEnd {
 
     fn needs(&self) -> Need {
         looks_after_passes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let pass = repos.passes().get(&self.pass_id)?;
+        at_seller(pass.map(|pass| pass.merchant).as_ref(), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -273,6 +311,8 @@ impl Command for FreezePass {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             pass_id: Id::example(1),
@@ -281,6 +321,11 @@ impl Command for FreezePass {
 
     fn needs(&self) -> Need {
         looks_after_passes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let pass = repos.passes().get(&self.pass_id)?;
+        at_seller(pass.map(|pass| pass.merchant).as_ref(), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -310,6 +355,8 @@ impl Command for UnfreezePass {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             pass_id: Id::example(1),
@@ -318,6 +365,11 @@ impl Command for UnfreezePass {
 
     fn needs(&self) -> Need {
         looks_after_passes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let pass = repos.passes().get(&self.pass_id)?;
+        at_seller(pass.map(|pass| pass.merchant).as_ref(), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -349,6 +401,8 @@ impl Command for EndPass {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             pass_id: Id::example(1),
@@ -357,6 +411,11 @@ impl Command for EndPass {
 
     fn needs(&self) -> Need {
         looks_after_passes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let pass = repos.passes().get(&self.pass_id)?;
+        at_seller(pass.map(|pass| pass.merchant).as_ref(), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

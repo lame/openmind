@@ -5,8 +5,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use async_trait::async_trait;
+use openmind_core::secret::Secret;
+use openmind_core::signed::sign_text_in_base64;
 use openmind_ports::http::{Http, Limits, Method, NoAnswer, Request};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::ambient::SetClock;
 use crate::http::{Reply, answer};
@@ -16,6 +18,23 @@ pub const APP_KEY: &str = "0123456789abcdef";
 pub const SITE: &str = "-99";
 pub const USER: &str = "reader@example.com";
 pub const PASSWORD: &str = "a-long-password";
+pub const NEWS_KEY: &str = "made-up-news-signing-key";
+
+/// One signed notice, as the old system sends it, with the signature header value and the body.
+pub fn notice(message: &str, event: &str, at: &str, data: Value) -> (String, Vec<u8>) {
+    let mut body = Map::new();
+    body.insert("messageId".to_owned(), Value::String(message.to_owned()));
+    body.insert("eventId".to_owned(), Value::String(event.to_owned()));
+    body.insert(
+        "eventInstanceOriginationDateTime".to_owned(),
+        Value::String(at.to_owned()),
+    );
+    body.insert("eventData".to_owned(), data);
+    let bytes = serde_json::to_vec(&Value::Object(body)).unwrap_or_default();
+    let key = Secret::new(NEWS_KEY.to_owned());
+    let signature = sign_text_in_base64(&key, &bytes).unwrap_or_default();
+    (format!("sha256={signature}"), bytes)
+}
 const API: &str = "https://api.mindbodyonline.com/public/v6/";
 /// More would be a page that the real one does not give.
 const MOST: usize = 200;
@@ -81,10 +100,24 @@ struct List {
 }
 
 const TIMES: &[&str] = &["request.startDateTime", "request.endDateTime"];
+const OF_CLASSES: &[&str] = &[
+    "request.startDateTime",
+    "request.endDateTime",
+    "request.classIds",
+];
 const DAYS: &[&str] = &["request.startDate", "request.endDate"];
 const OF_CLIENT: &[&str] = &["request.startDate", "request.endDate", "request.clientId"];
 const OF_SALES: &[&str] = &["StartSaleDateTime", "EndSaleDateTime"];
 const WITH_PREFIX: (&str, &str) = ("request.limit", "request.offset");
+
+/// Only the classes that were asked for, when any were named.
+fn by_ids(rows: Vec<Value>, ids: &[String]) -> Vec<Value> {
+    if ids.is_empty() {
+        return rows;
+    }
+    let is_asked = |row: &Value| ids.iter().any(|id| *id == text(row, "Id"));
+    rows.into_iter().filter(is_asked).collect()
+}
 
 impl FakeMindbody {
     pub fn new(clock: Rc<SetClock>) -> Self {
@@ -144,9 +177,10 @@ impl FakeMindbody {
         Ok(json!({ "TokenType": "Bearer", "AccessToken": self.token() }))
     }
 
-    fn list(&self, path: &str, has: &dyn Fn(&str) -> String) -> Option<List> {
+    fn list(&self, path: &str, query: &Fields) -> Option<List> {
         let studio = self.studio.borrow();
         let mut page = WITH_PREFIX;
+        let has = |name: &str| query.get(name).unwrap_or_default();
         let of_client = |rows: &[Value], name| {
             let rows = rows.iter();
             let rows = rows.filter(|row| text(row, name) == has("request.clientId"));
@@ -171,7 +205,9 @@ impl FakeMindbody {
             ),
             "class/classes" => {
                 let rows = within(&studio.classes, "StartDateTime", TIMES);
-                ("Classes", rows, TIMES)
+                let ids = query.all("request.classIds");
+                let rows = by_ids(rows, &ids);
+                ("Classes", rows, OF_CLASSES)
             }
             "appointment/staffappointments" => {
                 let rows = within(&studio.appointments, "StartDateTime", DAYS);
@@ -210,7 +246,7 @@ impl FakeMindbody {
         if path == "class/classvisits" {
             return Ok(self.visits_of(&has("request.classID")));
         }
-        let list = self.list(path, &has);
+        let list = self.list(path, &query);
         let list = list.ok_or_else(|| refusal(404, "NotFound"))?;
         // The real one passes over a name that it does not know, and then answers something else.
         let is_known =

@@ -13,6 +13,7 @@ use openmind_core::booking::{
 };
 use openmind_core::id::{Booking, Id, Studio};
 use openmind_core::pass::{PassUse, Wish, choose};
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource, PaidWith};
 
@@ -22,7 +23,8 @@ use super::settle::is_settled;
 use super::{
     Guest, Place, book, end, later, leads_it, sees_who_comes, step, waitlist, works_the_desk,
 };
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::deposits::{ask_for_the_rest, is_there_after_all, not_there, or_kept};
 use crate::fees::{Cost, end_with_fee, has_fee, no_fee};
 use crate::passes;
@@ -143,6 +145,8 @@ impl Command for CheckIn {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -152,6 +156,10 @@ impl Command for CheckIn {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::in_session_of(&self.booking_id, &self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -190,6 +198,8 @@ impl Command for UndoCheckIn {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -199,6 +209,10 @@ impl Command for UndoCheckIn {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::in_session_of(&self.booking_id, &self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -225,6 +239,8 @@ impl Command for MarkNoShow {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -234,6 +250,10 @@ impl Command for MarkNoShow {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::in_session_of(&self.booking_id, &self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {

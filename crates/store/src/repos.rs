@@ -48,8 +48,11 @@ use openmind_ports::repos::linked::{
 use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
+use openmind_ports::repos::moves::MoveRepo;
 use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::notes::NoteRepo;
+use openmind_ports::repos::old_answers::OldAnswerRepo;
+use openmind_ports::repos::old_notices::OldNoticeRepo;
 use openmind_ports::repos::online::LiveRepo;
 use openmind_ports::repos::openid::OpenIdRepo;
 use openmind_ports::repos::orders::OrderRepo;
@@ -135,8 +138,11 @@ mod links;
 mod marketing;
 mod media;
 mod memberships;
+pub(crate) mod moves;
 mod news;
 mod notes;
+mod old_answers;
+mod old_notices;
 mod online;
 mod openid;
 mod orders;
@@ -207,7 +213,7 @@ impl<D: Database> Store for SqlStore<D> {
     }
 }
 
-struct SqlRepos<'a, S>(&'a S);
+pub(crate) struct SqlRepos<'a, S>(pub(crate) &'a S);
 
 impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn agents(&self) -> &dyn AgentRepo {
@@ -233,6 +239,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn practice(&self) -> &dyn PracticeRepo {
+        self
+    }
+    fn old_answers(&self) -> &dyn OldAnswerRepo {
+        self
+    }
+    fn old_notices(&self) -> &dyn OldNoticeRepo {
         self
     }
     fn imports(&self) -> &dyn ImportRepo {
@@ -449,6 +461,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn sign_in(&self) -> &dyn SignInRepo {
+        self
+    }
+    fn moves(&self) -> &dyn MoveRepo {
         self
     }
     fn try_out(&self) -> &dyn TryOutRepo {

@@ -10,13 +10,15 @@ use openmind_core::access::{Need, Permission};
 use openmind_core::id::{CardReader, Id, Order};
 use openmind_core::money::Cents;
 use openmind_core::order::{OrderEvent, OrderState};
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::card_readers::CardReaderRow;
 use openmind_ports::repos::orders::OrderRow;
 
 use super::{check_no_card, check_people, moves, own, seller, sells_at, till_of};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Said, Stop};
 use crate::card_accounts::takes_cards;
 use crate::checkout::{With, begin, call_off, settle};
 use crate::courses::joining::check_order;
@@ -141,6 +143,8 @@ impl Command for PayAtReader {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -150,6 +154,10 @@ impl Command for PayAtReader {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::SalesCreate)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AtReader, Stop> {
@@ -179,6 +187,8 @@ impl Command for CheckReader {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -187,6 +197,10 @@ impl Command for CheckReader {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::SalesCreate)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AtReader, Stop> {
@@ -211,6 +225,8 @@ impl Command for StopReader {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -219,6 +235,10 @@ impl Command for StopReader {
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::SalesCreate)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_order(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AtReader, Stop> {

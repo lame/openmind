@@ -127,6 +127,20 @@ pub struct InstanceState {
     pub backup: Option<BackupFacts>,
     /// What waits for a person since a restore. `None` if nothing does.
     pub held: Option<HeldBack>,
+    /// Where a move stands, if there is one.
+    pub moving: Option<MovingInfo>,
+}
+
+/// Where a move stands, for whoever looks after the instance.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MovingInfo {
+    /// `old` or `new`.
+    pub side: String,
+    /// The state of that side, in snake case.
+    pub state: String,
+    /// The other side's address, if known.
+    pub other: Option<String>,
+    pub may_be_deleted: bool,
 }
 
 /// What a restore holds back, because it may have been done before.
@@ -211,6 +225,10 @@ pub enum RestoreRefusal {
     Different,
     /// Today's data has no backup from just before.
     NoFreshBackup,
+    /// The instance is an old side that stopped, or moved, for a move.
+    Moving,
+    /// The other side of a move answered and proved that it is there, whatever its state.
+    OtherSideAnswers,
 }
 
 /// What a person decided about what was held back.

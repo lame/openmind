@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { connect } from '../api/client.ts';
+import { placeAt } from '../domain/place-at.ts';
 import { pickLanguage } from '../i18n/language.ts';
 import { browser } from '../platform/browser.ts';
 import { NotLoaded } from '../ui/not-loaded.tsx';
@@ -27,11 +28,22 @@ const forgetStop = () => {
 };
 // A second link in the same tab changes only what follows the `#`.
 window.addEventListener('hashchange', reload);
+let hasMoved = false;
+const follow = (address: string) => {
+  if (hasMoved) {
+    return;
+  }
+  hasMoved = true;
+  const to = placeAt(address, window.location.href);
+  if (to !== null) {
+    browser.leave(to);
+  }
+};
 loadSpoken(language).then(
   (spoken) => {
     root.render(
       <LiveApp
-        api={connect(window.fetch.bind(window))}
+        api={connect(window.fetch.bind(window), follow)}
         page={page}
         platform={browser}
         spoken={spoken}

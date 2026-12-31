@@ -90,6 +90,17 @@ it('hears no news from a service that nobody connected', async () => {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   });
   expect(await answer.json()).toEqual(problem('not_found', 404));
+  const old = '/hooks/old/con_00000000010000000000000000';
+  const told = await server.fetch(old, { method: 'POST', body: '{}' });
+  expect(await told.json()).toEqual(problem('not_found', 404));
+  expect((await server.fetch(old, { method: 'HEAD' })).status).toBe(404);
+});
+
+it('takes an answer from a website only with its key', async () => {
+  const answer = '/hooks/answers/imp_00000000010000000000000000';
+  const refused = await server.fetch(answer, { method: 'POST', body: '{}' });
+  expect(await refused.json()).toEqual(problem('not_allowed', 403));
+  expect((await server.fetch(answer, { method: 'GET' })).status).toBe(404);
 });
 
 it('serves the web app, which may load nothing from elsewhere', async () => {
@@ -252,8 +263,10 @@ it("runs every action's example on the platform's database", async () => {
     'change_campaign failed: NotFound',
     'schedule_campaign failed: NotFound',
     'cancel_campaign failed: NotFound',
+    'test_campaign failed: NotFound',
     'change_auto_email failed: NotFound',
     'turn_auto_email failed: NotFound',
+    'test_auto_email failed: NotFound',
     'change_media failed: NotFound',
     'remove_media failed: NotFound',
     'plan_result failed: NotFound',
@@ -442,10 +455,16 @@ it("runs every action's example on the platform's database", async () => {
     'start_import failed: NotFound',
     'connect_old_system failed: ServiceUnavailable',
     'disconnect_old_system failed: NotFound',
+    'hear_old_system failed: NotFound',
+    'make_answer_key failed: NotFound',
+    'end_answer_key failed: NotFound',
     'start_import_file failed: NotFound',
     'set_import_file failed: NotFound',
     'decide_import_names failed: NotFound',
     'run_import failed: NotFound',
     'cut_over failed: NotFound',
+    'make_move_ticket failed: NeedsStrongSignIn',
+    'get_move failed: NotFound',
+    'end_move failed: NotFound',
   ]);
 });

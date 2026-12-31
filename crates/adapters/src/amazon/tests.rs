@@ -26,6 +26,13 @@ fn world(replies: impl IntoIterator<Item = Reply>) -> (Outside, Rc<ScriptedHttp>
 }
 
 fn send(replies: impl IntoIterator<Item = Reply>) -> (Written<()>, Rc<ScriptedHttp>) {
+    send_with(replies, None)
+}
+
+fn send_with(
+    replies: impl IntoIterator<Item = Reply>,
+    html: Option<&str>,
+) -> (Written<()>, Rc<ScriptedHttp>) {
     let (outside, http) = world(replies);
     let account = AmazonAccount {
         key_id: Secret::new("AKIAMADEUP".to_owned()),
@@ -43,6 +50,7 @@ fn send(replies: impl IntoIterator<Item = Reply>) -> (Written<()>, Rc<ScriptedHt
         to: "ana@example.com".parse().unwrap(),
         subject: "News".to_owned(),
         text: "Hi Ana".to_owned(),
+        html: html.map(str::to_owned),
         stop_at: "https://studio.example/u/x".to_owned(),
         once: IdempotencyKey("cmp_1/per_1".to_owned()),
     };
@@ -83,6 +91,21 @@ fn it_carries_the_words_and_a_way_out_and_is_signed_as_amazon_does_it() {
     let body = request.body.unwrap();
     let body: serde_json::Value = serde_json::from_slice(&body.bytes).unwrap();
     assert_eq!(body, wanted);
+}
+
+#[test]
+fn it_carries_the_page_with_pictures_beside_the_words() {
+    let (written, http) = send_with([answer(200, TAKEN)], Some("<p>Hi Ana</p>"));
+    assert_eq!(written, Written::Done(()));
+    let (request, _) = http.sent().remove(0);
+    let body = request.body.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&body.bytes).unwrap();
+    let words = |data: &str| serde_json::json!({ "Data": data, "Charset": "UTF-8" });
+    assert_eq!(body["Content"]["Simple"]["Body"]["Text"], words("Hi Ana"));
+    assert_eq!(
+        body["Content"]["Simple"]["Body"]["Html"],
+        words("<p>Hi Ana</p>")
+    );
 }
 
 #[test]

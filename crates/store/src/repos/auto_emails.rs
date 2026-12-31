@@ -226,6 +226,7 @@ fn setting(row: &dyn Row) -> Result<AutoEmailRow, DbFault> {
         number: number(row, "number")?,
         link: row.maybe_text("link")?,
         letters: json(row, "letters_json")?,
+        pictures: json(row, "pictures_json")?,
         offer: offer(row)?,
         origin: row.maybe_text("origin")?,
         approved_by: maybe_parsed(row, "approved_by")?,
@@ -259,13 +260,28 @@ impl<S: Sql> SqlRepos<'_, S> {
         }
         Ok(())
     }
+
+    fn set_auto_email_pictures(&self, row: &AutoEmailRow) -> Result<(), DbFault> {
+        let (studio, occasion) = (row.studio.as_str(), word(&row.occasion)?);
+        let gone = "DELETE FROM auto_email_pictures WHERE studio_id = ? AND occasion = ?";
+        self.0.run(gone, &[studio.into(), occasion.clone()])?;
+        let sql = "INSERT INTO auto_email_pictures (studio_id, occasion, place, media_item_id)
+                   SELECT ?, ?, CAST(key AS INTEGER) + 1, value FROM json_each(?)";
+        self.0
+            .run(sql, &[studio.into(), occasion, as_json(&row.pictures)?])?;
+        Ok(())
+    }
 }
 
 impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
     fn settings(&self) -> Result<Vec<AutoEmailRow>, DbFault> {
-        let sql =
-            "SELECT * FROM auto_emails LEFT JOIN auto_email_offers USING (studio_id, occasion)
-             ORDER BY studio_id, occasion";
+        let sql = "SELECT auto_emails.*, auto_email_offers.product_id, auto_email_offers.more_days,
+             (SELECT json_group_array(media_item_id) FROM (
+               SELECT media_item_id FROM auto_email_pictures
+               WHERE studio_id = auto_emails.studio_id AND occasion = auto_emails.occasion
+               ORDER BY place)) AS pictures_json
+           FROM auto_emails LEFT JOIN auto_email_offers USING (studio_id, occasion)
+           ORDER BY studio_id, occasion";
         self.0.rows(sql, &[], setting)
     }
 
@@ -295,6 +311,7 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
         let saved = saved(changed);
         if saved == Saved::Yes {
             self.set_offer(row)?;
+            self.set_auto_email_pictures(row)?;
         }
         Ok(saved)
     }

@@ -1535,6 +1535,15 @@ CREATE TABLE campaign_people (
 CREATE INDEX campaign_people_open ON campaign_people (campaign_id, state DESC, person_id) WHERE state IN ('queued','sending');
 CREATE INDEX campaign_people_person ON campaign_people (person_id);
 
+-- The pictures of an email to a group. The first stands above the words, the others below.
+CREATE TABLE campaign_pictures (
+  campaign_id TEXT NOT NULL REFERENCES campaigns,
+  place INTEGER NOT NULL CHECK (place > 0),
+  media_item_id TEXT NOT NULL REFERENCES media_items,
+  PRIMARY KEY (campaign_id, place)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX campaign_pictures_media ON campaign_pictures (media_item_id);
+
 -- Emails that send themselves: what a studio says at each occasion. No row: as it comes, and off.
 CREATE TABLE auto_emails (
   studio_id TEXT NOT NULL REFERENCES studios,
@@ -1578,6 +1587,17 @@ CREATE TABLE auto_email_offers (
   FOREIGN KEY (studio_id, occasion) REFERENCES auto_emails,
   CHECK ((product_id IS NULL) <> (more_days IS NULL))
 ) STRICT, WITHOUT ROWID;
+
+-- The same for an email that sends itself.
+CREATE TABLE auto_email_pictures (
+  studio_id TEXT NOT NULL,
+  occasion TEXT NOT NULL,
+  place INTEGER NOT NULL CHECK (place > 0),
+  media_item_id TEXT NOT NULL REFERENCES media_items,
+  PRIMARY KEY (studio_id, occasion, place),
+  FOREIGN KEY (studio_id, occasion) REFERENCES auto_emails
+) STRICT, WITHOUT ROWID;
+CREATE INDEX auto_email_pictures_media ON auto_email_pictures (media_item_id);
 
 -- What one email offered when it went out. A later change of the settings takes nothing back.
 CREATE TABLE auto_email_promises (
@@ -3014,6 +3034,36 @@ CREATE TABLE practice_readings (
   PRIMARY KEY (import_id, part)
 ) STRICT, WITHOUT ROWID;
 
+-- What the old system told by itself of bookings and cancels. Never a name or an email.
+CREATE TABLE old_notices (
+  import_id TEXT NOT NULL REFERENCES imports,
+  message_id TEXT NOT NULL,                 -- its own number, so one that comes twice counts once
+  kind TEXT NOT NULL CHECK (kind IN ('booked','cancelled','unknown')),
+  class_id TEXT,                            -- these three as the old system calls them
+  who TEXT,
+  booking_id TEXT,
+  at INTEGER,                               -- when it was done there
+  late INTEGER CHECK (late IN (0,1)),       -- NULL: nobody said
+  places INTEGER,
+  taken INTEGER,
+  fields_json TEXT,                         -- of an unknown shape: the names of its fields, no values
+  heard_at INTEGER NOT NULL,
+  PRIMARY KEY (import_id, message_id),
+  CHECK ((kind = 'unknown') = (at IS NULL))
+) STRICT, WITHOUT ROWID;
+CREATE INDEX old_notices_class ON old_notices (import_id, class_id, who);
+CREATE INDEX old_notices_booking ON old_notices (import_id, booking_id) WHERE booking_id IS NOT NULL;
+CREATE INDEX old_notices_heard ON old_notices (import_id, heard_at);
+CREATE INDEX old_notices_unknown ON old_notices (import_id, heard_at) WHERE kind = 'unknown';
+
+-- A booking that a reading found new, and of which no notice had come.
+CREATE TABLE unheard_bookings (
+  import_id TEXT NOT NULL REFERENCES imports,
+  outside_id TEXT NOT NULL,
+  found_at INTEGER NOT NULL,
+  PRIMARY KEY (import_id, outside_id)
+) STRICT, WITHOUT ROWID;
+
 -- What the names of the old system stand for. A person decides each.
 CREATE TABLE import_names (
   import_id TEXT NOT NULL REFERENCES imports,
@@ -3061,6 +3111,35 @@ CREATE TABLE exports (
   at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX exports_at ON exports (at);
+
+
+-- Where a move stands. There is one row at most: the old side's ticket or the new side's copy.
+CREATE TABLE moves (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  side TEXT NOT NULL CHECK (side IN ('old','new')),
+  state TEXT NOT NULL CHECK (state IN (
+    'open','taken','stopping','stopped','moved',
+    'ready','rehearsing','rehearsed','going','copying','arrived')),
+  facts_json TEXT NOT NULL,                 -- OldSide or NewSide
+  changed_at INTEGER NOT NULL
+) STRICT;
+
+-- What a "no" said while the instance was stopped or moved. One for each person or phone number.
+CREATE TABLE kept_noes (
+  kind TEXT NOT NULL CHECK (kind IN ('email','text')),
+  about TEXT NOT NULL,                      -- what makes it one for each person or phone
+  request_json TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (kind, about)
+) STRICT, WITHOUT ROWID;
+
+-- Addresses that this instance had before it came here.
+CREATE TABLE moved_from (
+  address TEXT PRIMARY KEY,
+  at INTEGER NOT NULL,
+  is_told INTEGER NOT NULL CHECK (is_told IN (0,1)),
+  claim_sealed TEXT                         -- the claim that tells the old side it works, until it heard
+) STRICT;
 
 ---------------------------------------------------------------- engine room
 -- Work for the outside world, written in the same transaction as the change that needs it.
@@ -3166,3 +3245,32 @@ CREATE TABLE schema_readers (
   only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
   oldest_step INTEGER NOT NULL CHECK (oldest_step > 0)
 ) STRICT;
+
+-- What the website's server said that the old system answered, next to what we would have said.
+CREATE TABLE old_answers (
+  import_id TEXT NOT NULL REFERENCES imports,
+  about TEXT NOT NULL CHECK (about IN ('places','client')),
+  outside_id TEXT NOT NULL,                 -- the class or client as the old system calls it
+  service_id TEXT,                          -- what the class was, kept because a class that is over goes here too. NULL for a client
+  starts_at INTEGER,                        -- when the class starts. NULL for a client
+  at INTEGER NOT NULL,                      -- when the old system answered
+  theirs_json TEXT NOT NULL,                -- SaidSide
+  ours_json TEXT NOT NULL,                  -- SaidSide
+  differs INTEGER NOT NULL CHECK (differs IN (0,1)),
+  differs_since INTEGER,                    -- since when it differs without a break
+  PRIMARY KEY (import_id, about, outside_id),
+  CHECK ((differs = 1) = (differs_since IS NOT NULL))
+) STRICT, WITHOUT ROWID;
+CREATE INDEX old_answers_differs ON old_answers (import_id, differs_since)
+  WHERE differs = 1;
+
+-- The key with which the website's server sends answers. Only its hash is kept.
+CREATE TABLE old_answer_keys (
+  import_id TEXT PRIMARY KEY REFERENCES imports,
+  key_hash TEXT NOT NULL,
+  made_at INTEGER NOT NULL,
+  made_by TEXT NOT NULL REFERENCES people,
+  last_at INTEGER,                          -- when the last answer came
+  skipped INTEGER NOT NULL DEFAULT 0,
+  unknown INTEGER NOT NULL DEFAULT 0
+) STRICT, WITHOUT ROWID;

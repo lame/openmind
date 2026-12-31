@@ -3,6 +3,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_core::auto_email::Occasion;
 use openmind_core::id::{
     AppointmentRequest, AutoEmail, Booking, Campaign, Challenge, Connection, EffectRow, Experiment,
     FlagTest, Id, LiveEvent, LiveGuest, Merchant, Order, Payment, PaymentMethod, Person, Refund,
@@ -68,6 +69,14 @@ pub enum Effect {
     },
     /// Sends one of the emails that send themselves, if it is still true.
     SendAutoEmail(Id<AutoEmail>),
+    /// Sends a test of an email, as it was saved, to the person who asked for it and to nobody
+    /// else.
+    SendTestEmail {
+        person: Id<Person>,
+        email: TestedEmail,
+        language: String,
+        origin: String,
+    },
     /// Tells a person all the news about bookings that waits for them.
     TellOfBookings(Id<Person>),
     /// Reminds of a visit, if it still begins then.
@@ -149,6 +158,9 @@ pub enum Effect {
     SetUpCardAccount {
         connection: Id<Connection>,
         address: String,
+        /// Also when a secret is already kept, as after a move to a new address.
+        #[serde(default)]
+        also_with_secret: bool,
     },
     /// Asks the provider about a payment by card, and does what the answer calls for. One with a
     /// number comes back until the payment is over.
@@ -195,6 +207,21 @@ pub enum Effect {
     FollowRefund {
         refund: Id<Refund>,
         asked: Option<u32>,
+    },
+    /// Tells the old side of a move that this one now works, so it may be deleted.
+    TellOldSide {
+        address: String,
+    },
+}
+
+/// Which email a test is of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "about")]
+pub enum TestedEmail {
+    Campaign(Id<Campaign>),
+    Auto {
+        studio: Id<Studio>,
+        occasion: Occasion,
     },
 }
 
@@ -286,7 +313,7 @@ pub enum SubstituteNews {
     NotNeeded,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Notice {
     PasswordChanged,
@@ -308,6 +335,12 @@ pub enum Notice {
     OwnMainEmailChanged,
     ServiceRemoved,
     Card(CardNews),
+    /// An owner made a ticket to move the studio.
+    MoveTicketMade,
+    /// Someone took the ticket, at this address.
+    MoveTicketTaken {
+        address: String,
+    },
 }
 
 /// What someone hears about the card their membership is charged to.
@@ -346,6 +379,7 @@ impl Effect {
             Self::TellOfFlag { .. } => "TellOfFlag",
             Self::SendCampaign { .. } => "SendCampaign",
             Self::SendAutoEmail(_) => "SendAutoEmail",
+            Self::SendTestEmail { .. } => "SendTestEmail",
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
@@ -362,6 +396,7 @@ impl Effect {
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
+            Self::TellOldSide { .. } => "TellOldSide",
             Self::ReadBalance(_) => "ReadBalance",
             Self::ReadCards { .. } => "ReadCards",
             Self::RemoveCard(_) => "RemoveCard",
@@ -445,4 +480,38 @@ pub trait EffectRepo {
     fn hurry_lane(&self, lane: &str, now: Timestamp) -> Result<(), DbFault>;
     /// When the next one is due.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
+    /// How many are running with a lease that is not yet over.
+    fn how_many_run(&self, now: Timestamp) -> Result<u64, DbFault>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_old_card_set_up_reads_without_the_new_flag() {
+        let old = r#"{"kind":"SetUpCardAccount","about":{"connection":"con_00000000010000000000000000","address":"https://old.example.com/hooks/con_00000000010000000000000000"}}"#;
+        let effect: Effect = serde_json::from_str(old).unwrap();
+        let Effect::SetUpCardAccount {
+            also_with_secret, ..
+        } = effect
+        else {
+            unreachable!("the old json is a card set-up");
+        };
+        assert!(!also_with_secret);
+        let effect = Effect::SetUpCardAccount {
+            connection: "con_00000000010000000000000000".parse().unwrap(),
+            address: "https://new.example.com/hooks/con_00000000010000000000000000".to_owned(),
+            also_with_secret: true,
+        };
+        let json = serde_json::to_string(&effect).unwrap();
+        let again: Effect = serde_json::from_str(&json).unwrap();
+        let Effect::SetUpCardAccount {
+            also_with_secret, ..
+        } = again
+        else {
+            unreachable!("it is a card set-up");
+        };
+        assert!(also_with_secret);
+    }
 }

@@ -31,6 +31,8 @@ pub struct MarketingMessage {
     pub subject: String,
     /// With the way to stop these emails at its end.
     pub text: String,
+    /// The same with its pictures. `None` for one that has none.
+    pub html: Option<String>,
     /// Where an email program can stop them with one request (RFC 8058).
     pub stop_at: String,
     /// The same each time this email is handed over, so it is sent once.

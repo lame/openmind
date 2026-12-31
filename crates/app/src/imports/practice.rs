@@ -64,7 +64,7 @@ impl Query for GetPractice {
         sees_it()
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Practice, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Practice, Stop> {
         let import = found(&self.import_id, repos)?;
         if import.state == ImportState::Undone {
             return Err(ProblemCode::NotFound.into());
@@ -98,6 +98,7 @@ impl Query for GetPractice {
                 })
                 .collect(),
             differences: differences.collect::<Result<_, _>>()?,
+            answers: super::answers::there(&import, repos, ask, language)?,
             time_zone: studio
                 .map_or_else(|| seller.zone.name(), |one| one.time_zone.name())
                 .to_owned(),

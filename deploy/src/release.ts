@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { BrokenRelease } from './broken.ts';
 import { readManifest, type Manifest } from './manifest.ts';
-import { signedBy, type TrustedKey } from './signature.ts';
+import { signedKey, type TrustedKey } from './signature.ts';
 import { readTar, writeTar, type Files } from './tar.ts';
 
 export const MANIFEST = 'manifest.json';
@@ -13,6 +13,9 @@ export interface Release {
   readonly manifest: Manifest;
   readonly files: Files;
   readonly signed_by: string;
+  readonly public_key: string;
+  readonly manifest_bytes: Uint8Array;
+  readonly signature: string;
 }
 
 function sha256Hex(bytes: Uint8Array): string {
@@ -80,7 +83,8 @@ export function openRelease(archive: Uint8Array, keys: readonly TrustedKey[]): R
   if (manifestBytes === undefined) {
     throw new BrokenRelease('The package has no manifest.json, so it is not an Openmind release.');
   }
-  const signer = signedBy(manifestBytes, signatureOf(entries), keys);
+  const signature = signatureOf(entries);
+  const signer = signedKey(manifestBytes, signature, keys);
   if (signer === null) {
     throw new BrokenRelease(
       'No trusted key signed this package. Check where it came from, or give the installer the public key you expect.',
@@ -88,7 +92,14 @@ export function openRelease(archive: Uint8Array, keys: readonly TrustedKey[]): R
   }
   const manifest = readManifest(manifestBytes);
   const files = listedFiles(entries, manifest);
-  return { manifest, files, signed_by: signer };
+  return {
+    manifest,
+    files,
+    signed_by: signer.name,
+    public_key: signer.public_key,
+    manifest_bytes: manifestBytes,
+    signature,
+  };
 }
 
 /** Builds a release package from unsigned parts. */

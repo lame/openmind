@@ -12,12 +12,13 @@ use openmind_contract::requests::{
     OfferedTime, OpenRequest, OpenRequests, RequestAnswer, RequestAppointment, RequestInfo,
     Requests, WithdrawRequest,
 };
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Scope};
 use openmind_core::appointment::request::{RequestState, offer_ends, request_ends};
 use openmind_core::appointment::{HeldAt, Way};
 use openmind_core::booking::AskedBy;
 use openmind_core::id::{AppointmentRequest, Id, Person};
 use openmind_core::schedule::Slot;
+use openmind_ports::decide::About;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingSource;
 use openmind_ports::repos::directory::Presence;
@@ -29,7 +30,8 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use super::book::{Taken, at_any_time, begin, example_time, session};
 use super::option;
 use super::times::{Search, check_shown, open_studio, staff_here};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::booking::client::{made, wish};
 use crate::booking::paying;
 use crate::booking::{Guest, sees_who_comes, works_the_desk};
@@ -182,6 +184,8 @@ impl Command for RequestAppointment {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -196,6 +200,10 @@ impl Command for RequestAppointment {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AppointmentRequested, Stop> {
@@ -271,12 +279,18 @@ impl Query for ListMyRequests {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Requests, Stop> {
@@ -308,14 +322,24 @@ fn is_for(row: &RequestRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, St
     let Ok(me) = ask.person() else {
         return Ok(false);
     };
+    Ok(who_answers(row, repos, ask)?.contains(me))
+}
+
+/// The instructors it is for.
+fn who_answers(
+    row: &RequestRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Vec<Id<Person>>, Stop> {
     let offer = row.offer.as_ref();
     let is_offered = row.state.by(ask.now, row.expires_at) == RequestState::Offered;
     let offered = offer.filter(|_| is_offered).map(|offer| &offer.instructor);
     if let Some(instructor) = offered.or(row.instructor.as_ref()) {
-        return Ok(instructor == me);
+        return Ok(vec![instructor.clone()]);
     }
     let option = repos.appointments().option(&row.option)?;
-    Ok(option.is_some_and(|option| option.staff.iter().any(|one| one.person_id == *me)))
+    let staff = option.into_iter().flat_map(|option| option.staff);
+    Ok(staff.map(|one| one.person_id).collect())
 }
 
 impl Query for ListOpenRequests {
@@ -454,6 +478,8 @@ impl Command for AnswerRequest {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -468,6 +494,24 @@ impl Command for AnswerRequest {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.requests().request(&self.request_id)?;
+        let row = row.filter(|row| row.studio == self.studio_id);
+        let calendar = match &self.answer {
+            RequestAnswer::Offer { instructor_id, .. } => Some(instructor_id.clone()),
+            RequestAnswer::Decline => row.as_ref().and_then(|row| row.instructor.clone()),
+        };
+        let leads = match &row {
+            Some(row) => who_answers(row, repos, ask)?,
+            None => Vec::new(),
+        };
+        Ok(About {
+            leads,
+            calendar,
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -555,6 +599,8 @@ impl Command for AcceptOffer {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             request_id: Id::example(1),
@@ -565,6 +611,11 @@ impl Command for AcceptOffer {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.requests().request(&self.request_id)?;
+        about::of_owner(row.map(|row| row.person), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {
@@ -618,6 +669,8 @@ impl Command for WithdrawRequest {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             request_id: Id::example(1),
@@ -626,6 +679,11 @@ impl Command for WithdrawRequest {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.requests().request(&self.request_id)?;
+        about::of_owner(row.map(|row| row.person), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

@@ -289,11 +289,13 @@ it("counts the visitors behind a website's own server, each for themselves", asy
     const { status } = await call(WEBSITE, `${session}/finish`, typed, from);
     return status;
   };
-  const many = [];
-  for (let guess = 0; guess < 31; guess += 1) {
-    many.push(await asks('192.0.2.7'));
+  expect(await asks('192.0.2.7')).toBe(422);
+  // 30 fit in a minute. A new minute may begin on the way, so this goes on for two at most.
+  let last = 0;
+  for (let guess = 0; guess < 61 && last !== 429; guess += 1) {
+    last = await asks('192.0.2.7');
   }
-  expect([many[0], many.at(-1)]).toEqual([422, 429]);
+  expect(last).toBe(429);
   // The next visitor of the same server is not slowed down by that, and a neighbour is the same.
   expect(await asks('2001:db8::7')).toBe(422);
   expect(await asks('::ffff:192.0.2.7')).toBe(429);

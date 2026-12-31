@@ -9,12 +9,13 @@ use openmind_contract::flag_tests::{
 use openmind_contract::flags::FlagState;
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::flag::{By, Environment, PERSON, Serve, Setting, Share, VISITOR};
 use openmind_core::id::{FlagTest, Id};
 use openmind_core::measure::{Correction, Judging, Method};
 use openmind_core::sign_in::after;
 use openmind_core::split::Bps;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flag_tests::FlagTestRow;
 use openmind_ports::repos::jobs::JobName;
@@ -24,8 +25,9 @@ use serde::{Deserialize, Serialize};
 use super::plans::check_alone;
 use super::setting::{change, stepped};
 use super::watching::{LOOKED_AT, MOST_DAYS, end, found, give_everyone, serve_at, tell};
-use super::{approves, kept, makes, setting_of};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use super::{kept, makes, setting_of};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
 
 const MOST_METRICS: usize = 10;
@@ -407,6 +409,15 @@ impl Command for StartFlagTest {
     }
 }
 
+/// What ending it takes.
+fn permission(keep: Option<&str>) -> Permission {
+    if keep.is_some() {
+        Permission::MarketingApprove
+    } else {
+        Permission::MarketingEdit
+    }
+}
+
 impl Command for StopFlagTest {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -419,6 +430,8 @@ impl Command for StopFlagTest {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             flag_test_id: Id::example(1),
@@ -428,11 +441,7 @@ impl Command for StopFlagTest {
     }
 
     fn needs(&self) -> Need {
-        if self.keep.is_some() {
-            approves()
-        } else {
-            makes()
-        }
+        Need::CanSomewhere(permission(self.keep.as_deref()))
     }
 
     fn risk(&self) -> Risk {
@@ -441,6 +450,14 @@ impl Command for StopFlagTest {
         } else {
             Risk::Change
         }
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        if repos.flag_tests().test(&self.flag_test_id)?.is_none() {
+            return Ok(About::default());
+        }
+        let permission = permission(self.keep.as_deref());
+        Ok(about::takes(vec![permission], self.risk()))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
