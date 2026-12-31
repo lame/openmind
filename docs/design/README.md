@@ -44,7 +44,7 @@ Also: [security and privacy](10-security-privacy.md).
 
 1. **One company, one instance**: a Worker, a SQLite Durable Object and an R2 bucket. No tenant column.
 2. **The same signed release** is self-hosted or managed. Managed companies are separate Workers, in Workers for Platforms once there are about 10.
-3. **One Durable Object is the authority**, so a booking is read, decided and written in one step. For very large companies a PostgreSQL elsewhere is designed as a second choice ([29](29-data-store.md)).
+3. **One Durable Object is the authority**, so a booking is read, decided and written in one step. A PostgreSQL elsewhere is designed as a second choice ([29](29-data-store.md)).
 4. **Rules are pure Rust** that take facts and return a plan or a named refusal.
 5. **Every outside write is a row in `effects`**, saved with the change that needs it. A lost answer becomes "maybe" and is settled by reading.
 6. **One client makes every outside call**, behind small ports named for the need.

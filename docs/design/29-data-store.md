@@ -10,7 +10,7 @@ An installation keeps its records in SQLite, inside its Durable Object. This sec
 2. **SQLite is not slow. Booking gets slower with PostgreSQL,** because each statement crosses a network. One booking: about 50 to 140 ms where the database is near, over a second where it is far. When 50 people want the same class at the same moment, the last of them waits 2 to 6 seconds.
 3. **What SQLite does run out of is room and patience.** An object holds 10 GB, and while a long report or a backup reads, everybody else waits. PostgreSQL solves both.
 4. **SQLite stays the standard.** PostgreSQL is a choice for a company that is very large, that must keep its data in a certain place, or that wants to read it with its own tools.
-5. **One thing gets harder with every feature: the SQL.** Each new statement written only for SQLite is one more to write twice. A [small check](#what-gets-harder-with-each-feature) stops that, and we propose it soon. The rest can wait until after v0.1.
+5. **One thing gets harder with every feature: the SQL.** Each new statement written only for SQLite is one more to write twice. A [small check](#what-gets-harder-with-each-feature) stops that, and is the first piece to build. Ryan chose on 2026-12-31 that the rest is built before v0.1 too.
 
 ## What was measured
 
@@ -222,7 +222,7 @@ The same way leads back to SQLite, if the records fit.
 2. **A budget of statements** for the ten commonest actions, in a test. Booking has 42 today and may not get more.
 3. **One name for the database in `api`.** Nearly 70 lines there name the Durable Object's kind directly. They get one common name.
 
-**We propose this as the next piece after the present batch,** before more features are built. It waits for Ryan's word. It is useful also if PostgreSQL never comes: a budget keeps SQLite fast too. Everything else here can wait, because it does not get harder with time.
+**This is the next piece after the present batch,** before more features are built. A budget keeps SQLite fast too.
 
 ## What it costs to have two
 
@@ -231,24 +231,24 @@ The same way leads back to SQLite, if the records fit.
 - Two ways to back up, restore, upgrade and look after an installation, each of which must be practised.
 - Support: "my database is slow" becomes a question that we get.
 
-So PostgreSQL is built only when a real company needs it, or Ryan says so. **We keep both kinds.** Only PostgreSQL would make each small studio rent and look after a database, and end hosting oneself with only a Cloudflare account. Only SQLite would leave the largest without a way on.
+**We keep both kinds.** Only PostgreSQL would make each small studio rent and look after a database, and end hosting oneself with only a Cloudflare account. Only SQLite would leave the largest without a way on.
 
 ## Order of work
 
-After Ryan agrees, each line becomes an issue under epic 5.
+Pieces 1 to 7 come before v0.1. Piece 8 comes with the [managed service](../plan.md#11-managed-service), which is later.
 
-| | Piece | Waits for | Size |
-|---|---|---|---|
-| 1 | The check, the budget and the one name | The present batch | Small |
-| 2 | A trial at Cloudflare: JSPI in a Durable Object, Hyperdrive, the tunnel, times, encryption on the way. Decides A or B | A Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) | Small |
-| 3 | `store` on both kinds: tables, triggers, the 226 statements, tests on both | 1 | Large |
-| 4 | The database over the network: the fence, the queue for each class, running again, the lost commit, numbers of events, the alarm, questions before changes, starting | 2, 3 | Large |
-| 5 | Backup, trial, restore and upgrade | 4 | Medium |
-| 6 | Installer, doctor, guide | 5 | Medium |
-| 7 | Changing from one to the other | 5, and a first real move ([#175](https://github.com/lame/openmind/issues/175)) | Medium |
-| 8 | Companies that we host | 6, and more Hyperdrive settings | Small |
+| | Piece | Waits for | Size | Issue |
+|---|---|---|---|---|
+| 1 | The check, the budget and the one name | The seventh batch | Small | [#199](https://github.com/lame/openmind/issues/199) |
+| 2 | A trial at Cloudflare: JSPI in a Durable Object, Hyperdrive, the tunnel, times, encryption on the way. Decides A or B | A Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) | Small | [#200](https://github.com/lame/openmind/issues/200) |
+| 3 | `store` on both kinds: tables, triggers, the 226 statements, tests on both | 1 | Large | [#201](https://github.com/lame/openmind/issues/201) |
+| 4 | The database over the network: the fence, the queue for each class, running again, the lost commit, numbers of events, the alarm, questions before changes, starting | 2, 3 | Large | [#202](https://github.com/lame/openmind/issues/202) |
+| 5 | Backup, trial, restore and upgrade | 4 | Medium | [#203](https://github.com/lame/openmind/issues/203) |
+| 6 | Installer, doctor, guide | 5 | Medium | [#204](https://github.com/lame/openmind/issues/204) |
+| 7 | Changing from one to the other | 5 | Medium | [#205](https://github.com/lame/openmind/issues/205) |
+| 8 | Companies that we host | 6, and more Hyperdrive settings | Small | |
 
-For everyone, and before 3: the backup in pages (#108), and sums by day once a company needs them.
+For everyone, whichever kind they use: the backup in pages (#108), and sums by day once a company needs them.
 
 ## Not proven yet
 

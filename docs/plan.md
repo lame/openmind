@@ -50,7 +50,8 @@ They find mistakes early, and they answer none of these lines.
 The [progress board](../tools/board) counts the first words of "Today", so keep them exact: "Yes" is proven, "No. Built" is built
 and not proven, and anything else is not built. Being built and being proven each give half of a line.
 
-So two things are still to build (8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
+So two things are still to build (8 and 9), and one to make (a signed release). Beside these lines, support for a PostgreSQL hosted
+elsewhere is to be built before v0.1, as Ryan chose on 2026-12-31. The rest is to try for real and to mend what that
 shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**
@@ -61,6 +62,7 @@ shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/mil
 | Second factor for all staff (part of step 5) | v0.1 | Someone who never added one can work with a code by email alone. Then their mailbox opens the list of clients |
 | Deleting a client's data | v0.1 | A request can come on the first day, and there is no way around it by hand. Laws often give about a month to do it |
 | Requests that reach both systems | v0.1 | Ryan wants the first studio to practise this way. The old system stays the real one, and Openmind only works out its own answer ([#170](https://github.com/lame/openmind/issues/170), [#128](https://github.com/lame/openmind/issues/128)) |
+| Records in a PostgreSQL hosted elsewhere ([#193](https://github.com/lame/openmind/issues/193)) | v0.1 | Ryan chose it on 2026-12-31. It moves v0.1 later. SQLite stays the standard. Companies that we host come later with it |
 | A studio's own website, with booking and payment in it | Later | Clients can book and pay on Openmind's own pages. What is built may be used. Also a change to the build plan |
 | Card reader at the desk | Later | The desk can take a saved card, cash, or type the amount into the studio's own machine |
 | Emails that send themselves, text messages | Later | Confirmations and reminders by email are enough to run a day. A studio that has such emails now can keep its present tool for them |
@@ -90,7 +92,7 @@ Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has
 | 2 | [Money](#2-money) | Sell, charge, pay back, and keep books that are right. | Built, not proven | **v0.1, without the card reader** | [#95](https://github.com/lame/openmind/issues/95) |
 | 3 | [Access](#3-access) | The right people, and their assistants, may do the right things. | In progress | **v0.1 in part** | [#96](https://github.com/lame/openmind/issues/96) |
 | 4 | [Moving in](#4-moving-in) | Leave Mindbody or Arketa without losing anything. | Built, not proven | **v0.1** | [#97](https://github.com/lame/openmind/issues/97) |
-| 5 | [Hosting it yourself](#5-hosting-it-yourself) | Install, upgrade and restore without writing code. | Built, not proven | **v0.1, without the deploy button** | [#98](https://github.com/lame/openmind/issues/98) |
+| 5 | [Hosting it yourself](#5-hosting-it-yourself) | Install, upgrade and restore without writing code. | In progress: PostgreSQL is to be built, the rest is built and not proven | **v0.1, without the deploy button** | [#98](https://github.com/lame/openmind/issues/98) |
 | 6 | [Studios' own websites](#6-studios-own-websites) | Book and pay on the studio's own site, built by its agent. | Mostly built | Later | [#99](https://github.com/lame/openmind/issues/99) |
 | 7 | [Team and back office](#7-team-and-back-office) | Tasks, hours, pay, reports, and files for the accountant. | Mostly built | Later. What is built comes along | [#100](https://github.com/lame/openmind/issues/100) |
 | 8 | [Reaching clients](#8-reaching-clients) | Emails, texts, posts, offers and tests. | Half built | Later. Emails about bookings are in epic 1 | [#101](https://github.com/lame/openmind/issues/101) |
@@ -102,10 +104,13 @@ Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has
 
 ## The order
 
-Points 1, 3 and 6 were decided. The rest of the order is a proposal.
+Points 1, 3 and 6 were decided, and that PostgreSQL comes before v0.1. The rest of the order is a proposal.
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
+   Then a PostgreSQL hosted elsewhere, in this order: the check of new SQL ([#199](https://github.com/lame/openmind/issues/199)), the trial at Cloudflare ([#200](https://github.com/lame/openmind/issues/200), waits for an account),
+   tables and statements ([#201](https://github.com/lame/openmind/issues/201)), the booking promises ([#202](https://github.com/lame/openmind/issues/202)), backup and restore ([#203](https://github.com/lame/openmind/issues/203)), then set-up ([#204](https://github.com/lame/openmind/issues/204)) and
+   moving between the two ([#205](https://github.com/lame/openmind/issues/205)). The check comes before other features, because it gets harder with each.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -223,13 +228,11 @@ The small repository behind a deploy button, and the page that makes its secrets
 - [#130](https://github.com/lame/openmind/issues/130) v0.1: make the first signed release
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
+- [#193](https://github.com/lame/openmind/issues/193) v0.1: keep the records in a PostgreSQL hosted elsewhere. Designed, not built. Its pieces, in order: [#199](https://github.com/lame/openmind/issues/199), [#200](https://github.com/lame/openmind/issues/200), [#201](https://github.com/lame/openmind/issues/201), [#202](https://github.com/lame/openmind/issues/202), [#203](https://github.com/lame/openmind/issues/203), [#204](https://github.com/lame/openmind/issues/204), [#205](https://github.com/lame/openmind/issues/205)
 
 **Later:**
 
 - [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
-- [#193](https://github.com/lame/openmind/issues/193) Keep the records in a PostgreSQL hosted elsewhere: designed, not built. Only its first
-  piece is proposed for soon, before point 7 of the order: a check that both kinds understand new SQL, and a budget of statements. It gets
-  harder with each feature. It waits for Ryan's word
 
 **Design:** [9](design/09-hosting.md), [29](design/29-data-store.md)
 
