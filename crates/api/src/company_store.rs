@@ -22,6 +22,7 @@ use openmind_app::before::Services;
 use openmind_app::checkout::{box_page, news};
 use openmind_app::effects::{self, Outside};
 use openmind_app::flags::triggers::PULLED_AT;
+use openmind_app::imports::heard;
 use openmind_app::imports::job as imports;
 use openmind_app::jobs;
 use openmind_app::live;
@@ -402,6 +403,14 @@ impl CompanyStore {
         with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
+        if let Some(name) = news.0.strip_prefix(heard::OLD) {
+            let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
+            let heard = routes::old_news(store, &self.old_systems, &ask, (name, news.1)).await;
+            if heard.as_ref().is_ok_and(|heard| heard.status_code() < 300) {
+                self.wake_for_next(store, with).await?;
+            }
+            return heard;
+        }
         if returned::is_of_mail(news.0) {
             let ask = with.ask(&Caller::MAIL, WorkerClock.now(), "");
             let heard = routes::mail_news((store, &self.env), &ask, news).await;

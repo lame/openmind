@@ -70,6 +70,9 @@ fn has_no_limit(booking: &Id<Booking>, repos: &dyn Repos) -> Result<bool, DbFaul
     let Some(held) = repos.passes().used_by(booking)? else {
         return Ok(false);
     };
+    if repos.passes().is_split_of_unlimited(&held.pass)? {
+        return Ok(true);
+    }
     let pass = repos.passes().get(&held.pass)?;
     Ok(pass.is_some_and(|pass| pass.facts.left == UsesLeft::Unlimited))
 }

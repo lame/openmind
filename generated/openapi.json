@@ -13717,6 +13717,27 @@
         ],
         "type": "object"
       },
+      "HearOldSystem": {
+        "additionalProperties": false,
+        "description": "Keeps the key that the old system signs its notices with. Without one it is forgotten.",
+        "properties": {
+          "import_id": {
+            "pattern": "^imp_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "key": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "import_id"
+        ],
+        "type": "object"
+      },
       "HeldAt": {
         "description": "Where it is held.",
         "oneOf": [
@@ -19230,13 +19251,81 @@
             "description": "It refused our sign-in, so a person has to connect it again.",
             "type": "boolean"
           },
+          "notices": {
+            "$ref": "#/components/schemas/OldNotices"
+          },
           "site": {
             "type": "string"
           }
         },
         "required": [
           "site",
-          "needs_sign_in"
+          "needs_sign_in",
+          "notices"
+        ],
+        "type": "object"
+      },
+      "OldNotices": {
+        "description": "What the old system tells by itself about bookings and cancels.",
+        "properties": {
+          "address": {
+            "description": "Where it sends them.",
+            "type": "string"
+          },
+          "compared": {
+            "description": "Bookings and cancels that were compared, and how many of them went differently here.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "differed": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "has_key": {
+            "description": "Whether we have the key that it signs with.",
+            "type": "boolean"
+          },
+          "is_quiet": {
+            "description": "None came for two days, and a reading found new bookings meanwhile.",
+            "type": "boolean"
+          },
+          "last_at": {
+            "description": "When the last one came.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unheard": {
+            "description": "New bookings of which no notice came. They are not compared.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread": {
+            "description": "Notices that we could not read, and the names of the fields of the last one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unread_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "address",
+          "has_key",
+          "compared",
+          "differed",
+          "unheard",
+          "unread",
+          "unread_fields",
+          "is_quiet"
         ],
         "type": "object"
       },
@@ -45869,6 +45958,63 @@
           }
         },
         "summary": "Say what the old names stand for",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/imports/notices": {
+      "post": {
+        "description": "Keeps the key that the old system signs its notices of bookings and cancels with, so that we hear of them at once. We only listen, and never write there. It is sealed and never shown again.",
+        "operationId": "hear_old_system",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "import_id": "imp_00000000010000000000000000",
+                "key": "a-made-up-signing-key"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/HearOldSystem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Hear of bookings at once",
         "x-studio-sites": false
       }
     },

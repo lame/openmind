@@ -35,6 +35,8 @@ pub struct OldAccountRow {
 pub trait ConnectionRepo {
     /// The one of a merchant that was not removed.
     fn old_account(&self, merchant: &Id<Merchant>) -> Result<Option<OldAccountRow>, DbFault>;
+    /// Also one that was removed.
+    fn old_account_by(&self, id: &Id<Connection>) -> Result<Option<OldAccountRow>, DbFault>;
     /// Adds it, or keeps its new keys and state.
     fn keep_old_account(&self, row: &OldAccountRow, now: Timestamp) -> Result<(), DbFault>;
     /// Without those that were removed.

@@ -790,6 +790,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cut_over", ProblemCode::NotFound),
     ("connect_old_system", ProblemCode::ServiceUnavailable),
     ("disconnect_old_system", ProblemCode::NotFound),
+    ("hear_old_system", ProblemCode::NotFound),
     ("change_flag", ProblemCode::NotFound),
     ("set_flag_state", ProblemCode::NotFound),
     ("set_flag", ProblemCode::NotFound),

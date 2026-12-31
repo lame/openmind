@@ -269,6 +269,59 @@ fn a_share_is_one_of_what_the_visits_were_worth() {
     assert_eq!(*people, 2);
 }
 
+#[test]
+fn a_visit_split_off_a_membership_is_still_a_members_visit() {
+    let office = Office::pays();
+    office.gave(
+        1,
+        "2026-12-29",
+        &["attended", "attended", "attended", "attended"],
+    );
+    for nth in 0..4 {
+        office.used(1, nth, 1_000, "1");
+    }
+    office.studio.script(
+        r#"INSERT INTO products VALUES
+          ('prd_00000000020000000000000000', 'mer_00000000010000000000000000', 'membership', '{}',
+           '{"type":"membership","every":{"type":"months","count":1},"uses":{"type":"unlimited"},"commitment":null,"freeze":{"type":"never"},"sign_up_fee":0,"rollover":null}',
+           'none', NULL, NULL, 1, 1, NULL),
+          ('prd_00000000030000000000000000', 'mer_00000000010000000000000000', 'membership', '{}',
+           '{"type":"membership","every":{"type":"months","count":1},"uses":{"type":"count","count":4},"commitment":null,"freeze":{"type":"never"},"sign_up_fee":0,"rollover":null}',
+           'none', NULL, NULL, 1, 1, NULL);
+         UPDATE entitlements SET source = 'import',
+           source_id = 'split/' || (SELECT booking_id FROM entitlement_uses
+             WHERE entitlement_id = entitlements.entitlement_id),
+           uses_granted = 1, product_id = 'prd_00000000020000000000000000'
+         WHERE entitlement_id IN ('pas_00000000010000000000000000',
+           'pas_00000000010000000000000001');
+         UPDATE entitlements SET product_id = 'prd_00000000030000000000000000'
+         WHERE entitlement_id = 'pas_00000000010000000000000001';
+         UPDATE entitlements SET source = 'import',
+           source_id = 'split/' || (SELECT booking_id FROM entitlement_uses
+             WHERE entitlement_id = entitlements.entitlement_id),
+           uses_granted = 1
+         WHERE entitlement_id = 'pas_00000000010000000000000002';
+         UPDATE entitlements SET source = 'membership',
+           source_id = 'mem_00000000010000000000000000/1', uses_granted = 1
+         WHERE entitlement_id = 'pas_00000000010000000000000003';"#,
+    );
+    office.studio.is_spoiled.set(true);
+    let share = PayTerms::Share {
+        share: Bps::new(5_000).unwrap(),
+        fees: Bps::default(),
+        costs: Cents::ZERO,
+        member_visit: Cents::ZERO,
+        least: Cents::ZERO,
+    };
+    done(office.act(ANA, &agreed(share)));
+    let shown = office.bos(TUESDAY);
+    let PayBasis::Session { income, people, .. } = &shown.lines[0].basis else {
+        panic!("{:?}", shown.lines);
+    };
+    let income = income.unwrap();
+    assert_eq!((income.member_visits, *people), (3, 4));
+}
+
 /// What is paid after a deposit gives no pass, and is still what the session brought in.
 #[test]
 fn the_rest_after_a_deposit_counts_once_it_is_paid() {

@@ -5,8 +5,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use async_trait::async_trait;
+use openmind_core::secret::Secret;
+use openmind_core::signed::sign_text_in_base64;
 use openmind_ports::http::{Http, Limits, Method, NoAnswer, Request};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::ambient::SetClock;
 use crate::http::{Reply, answer};
@@ -16,6 +18,23 @@ pub const APP_KEY: &str = "0123456789abcdef";
 pub const SITE: &str = "-99";
 pub const USER: &str = "reader@example.com";
 pub const PASSWORD: &str = "a-long-password";
+pub const NEWS_KEY: &str = "made-up-news-signing-key";
+
+/// One signed notice, as the old system sends it, with the signature header value and the body.
+pub fn notice(message: &str, event: &str, at: &str, data: Value) -> (String, Vec<u8>) {
+    let mut body = Map::new();
+    body.insert("messageId".to_owned(), Value::String(message.to_owned()));
+    body.insert("eventId".to_owned(), Value::String(event.to_owned()));
+    body.insert(
+        "eventInstanceOriginationDateTime".to_owned(),
+        Value::String(at.to_owned()),
+    );
+    body.insert("eventData".to_owned(), data);
+    let bytes = serde_json::to_vec(&Value::Object(body)).unwrap_or_default();
+    let key = Secret::new(NEWS_KEY.to_owned());
+    let signature = sign_text_in_base64(&key, &bytes).unwrap_or_default();
+    (format!("sha256={signature}"), bytes)
+}
 const API: &str = "https://api.mindbodyonline.com/public/v6/";
 /// More would be a page that the real one does not give.
 const MOST: usize = 200;

@@ -2,6 +2,7 @@
 //! a studio that is open meanwhile stays quick, and one that was cut short is done again.
 
 use jiff::{SignedDuration, Timestamp};
+use openmind_core::id::{Id, Import};
 use openmind_core::import::plan::{ImportState, Step};
 use openmind_core::import::record::Record;
 use openmind_core::import::{ImportPart, Trouble, TroubleKind, Verdict};
@@ -294,9 +295,17 @@ fn apply(store: &dyn Store, import: &ImportRow, ask: &Ask<'_>) -> Result<(), DbF
     })
 }
 
+/// Forgets what was practised and heard of an import, some at a time.
+fn forget_about(import: &Id<Import>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    if repos.practice().forget(import, PAST_AT_ONCE)? {
+        return Ok(true);
+    }
+    repos.old_notices().forget(import, PAST_AT_ONCE)
+}
+
 fn undo_some(round: &Round<'_>) -> Result<Went, DbFault> {
     let (imports, id) = (round.repos.imports(), &round.import.id);
-    if round.repos.practice().forget(id, PAST_AT_ONCE)? {
+    if forget_about(id, round.repos)? {
         return Ok(Went::On);
     }
     if imports.give_up(id, PAST_AT_ONCE)? {
@@ -340,7 +349,7 @@ fn clean_up(all: &[ImportRow], repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool,
         if files.is_empty() && import.fetched.is_none() {
             continue;
         }
-        if repos.practice().forget(&import.id, PAST_AT_ONCE)? {
+        if forget_about(&import.id, repos)? {
             return Ok(true);
         }
         let left = if import.state == ImportState::Undone {

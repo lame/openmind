@@ -103,6 +103,8 @@ pub trait PassRepo {
     fn of(&self, person: &Id<Person>) -> Result<Vec<NamedPass>, DbFault>;
     fn get(&self, pass: &Id<Pass>) -> Result<Option<NamedPass>, DbFault>;
     fn used_by(&self, booking: &Id<Booking>) -> Result<Option<HeldUse>, DbFault>;
+    /// Whether the pass was split off a membership whose visits have no limit.
+    fn is_split_of_unlimited(&self, pass: &Id<Pass>) -> Result<bool, DbFault>;
     /// The pass a booking used last, also if it gave the use back.
     fn last_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Pass>>, DbFault>;
     /// `false` if it was noted before.

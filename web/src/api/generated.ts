@@ -3940,6 +3940,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/imports/notices": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Hear of bookings at once
+         * @description Keeps the key that the old system signs its notices of bookings and cancels with, so that we hear of them at once. We only listen, and never write there. It is sealed and never shown again.
+         */
+        readonly post: operations["hear_old_system"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/imports/one": {
         readonly parameters: {
             readonly query?: never;
@@ -15125,6 +15145,12 @@ export interface components {
             /** @description The other of the two. */
             readonly person_id: string;
         };
+        /** @description Keeps the key that the old system signs its notices with. Without one it is forgotten. */
+        readonly HearOldSystem: {
+            readonly import_id: string;
+            /** @default null */
+            readonly key: string | null;
+        };
         /** @description Where it is held. */
         readonly HeldAt: ("studio" | "online") | "client";
         /** @description A level that staff gave by hand. */
@@ -16609,7 +16635,37 @@ export interface components {
         readonly OldAccount: {
             /** @description It refused our sign-in, so a person has to connect it again. */
             readonly needs_sign_in: boolean;
+            readonly notices: components["schemas"]["OldNotices"];
             readonly site: string;
+        };
+        /** @description What the old system tells by itself about bookings and cancels. */
+        readonly OldNotices: {
+            /** @description Where it sends them. */
+            readonly address: string;
+            /**
+             * Format: uint32
+             * @description Bookings and cancels that were compared, and how many of them went differently here.
+             */
+            readonly compared: number;
+            /** Format: uint32 */
+            readonly differed: number;
+            /** @description Whether we have the key that it signs with. */
+            readonly has_key: boolean;
+            /** @description None came for two days, and a reading found new bookings meanwhile. */
+            readonly is_quiet: boolean;
+            /** @description When the last one came. */
+            readonly last_at?: string | null;
+            /**
+             * Format: uint32
+             * @description New bookings of which no notice came. They are not compared.
+             */
+            readonly unheard: number;
+            /**
+             * Format: uint32
+             * @description Notices that we could not read, and the names of the fields of the last one.
+             */
+            readonly unread: number;
+            readonly unread_fields: readonly string[];
         };
         /** @description When hours count. */
         readonly OnDays: {
@@ -29198,6 +29254,48 @@ export interface operations {
                  *     }
                  */
                 readonly "application/json": components["schemas"]["DecideImportNames"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly hear_old_system: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "import_id": "imp_00000000010000000000000000",
+                 *       "key": "a-made-up-signing-key"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["HearOldSystem"];
             };
         };
         readonly responses: {

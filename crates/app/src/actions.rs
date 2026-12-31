@@ -85,8 +85,8 @@ use openmind_contract::homes::{
 };
 use openmind_contract::imports::{
     ConnectOldSystem, CutOver, DecideImportNames, DisconnectOldSystem, ExplainDifference,
-    GetImport, GetPractice, ListImportRows, ListPastVisits, RunImport, SetImportFile, StartImport,
-    StartImportFile,
+    GetImport, GetPractice, HearOldSystem, ListImportRows, ListPastVisits, RunImport,
+    SetImportFile, StartImport, StartImportFile,
 };
 use openmind_contract::instructors::{ListStaff, SetInstructor};
 use openmind_contract::joining::{CompareRecords, JoinRecords, KeepApart, ListDoubles};
@@ -850,6 +850,7 @@ fn imports(visitor: &mut impl Visit) {
     visitor.command::<StartImport>();
     visitor.command::<ConnectOldSystem>();
     visitor.command::<DisconnectOldSystem>();
+    visitor.command::<HearOldSystem>();
     visitor.command::<StartImportFile>();
     visitor.command::<SetImportFile>();
     visitor.command::<DecideImportNames>();

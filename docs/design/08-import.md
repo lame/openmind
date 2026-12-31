@@ -33,12 +33,33 @@ An owner opens it at `/settings/import`: the studio's number there, and the sign
 - **One question is one step.** The answer and the next question are kept together, so nothing is asked twice after a restart.
 - **What it does not say, a file still says:** the price and the value left of a pass, the room of a class, and when a booking was made. When visits were used since, the value goes down with them. A value that we cannot read takes nothing away.
 - **Who came is put right for a week.** A visit that nobody put down yet is kept as unknown after three days, and a later reading within the week changes it. After that only a reading of everything does.
-- **When a booking was made or cancelled is not read,** because we know no field for it. So practice before the change compares bookings only from files that say so **[check]**.
+- **When a booking was made or cancelled is not in the answers,** because we know no field for it. The notices below bring it, or a file. A booking whose time nobody told is not compared, and never gets a guessed one.
 - **We only read.** The adapter has no way to change anything there, and a test holds the made-up Mindbody to that.
 
 A row keeps the number it has in Mindbody. A file that has the same rows should name them with the same numbers, or past visits and sales can be there twice **[check]**. Bookings and classes to come are read whole each time, so a booking that only a file had is taken away by the next direct reading.
 
-Not built: hearing of a booking at once, through Mindbody's webhooks. Arketa cannot be read directly yet, because its field names are not known here.
+Arketa cannot be read directly yet, because its field names are not known here.
+
+## Hearing of a booking at once
+
+Mindbody can send a signed notice for each booking and cancel, wherever it was made. It is what lets our rules practise on everything that clients do there (*Practice before the change*, below).
+
+**Setting it up.** With Mindbody connected, `/settings/import` shows an address, `/hooks/old/{connection_id}`. The owner makes a subscription there for `classRosterBooking.created`, `classRosterBooking.cancelled` and `classRosterBookingStatus.updated`, and pastes the signature key. We do not make the subscription ourselves, because we write nothing there. The key is sealed with the sign-in and never shown again. It stays when someone types the sign-in again for the same studio, and goes with another studio number, with "Stop listening" and with "Disconnect".
+
+**A notice is a hint, never a change.** What is here changes only with a reading. Of a notice we keep its number, what happened, when, the numbers of the class, the client and the booking there, whether a cancel was late, and the places if it says them. Names, emails and phone numbers in it are not kept.
+
+| A notice | What becomes of it |
+|---|---|
+| Not signed with the key, or changed on the way | Refused, before anything in it is read |
+| Of another studio, or of another kind | Answered as taken, so that it is not sent again, and not kept |
+| The same one again | Counts once |
+| One whose fields we do not know | Counted, with the names of its fields and no value |
+
+**How it reaches a row.** A booking that a direct reading finds takes the time of its newest notice, by the number of the booking, or else by class and client. A cancel takes its time from the notice too. Notices can come twice and in any order, so only the times in them count. What a file says wins.
+
+- `classRosterBooking.cancelled` never says whether it was late. The notice of the new status does. If neither came, nothing is asked **[check]**.
+- The page says when the last one came, how many bookings and cancels were compared, and how many went differently here. New bookings of which no notice came are counted, and so are notices that we could not read. When none came for two days while a reading found new bookings, it warns.
+- They are deleted with the files of the import, and when it is taken back.
 
 ## The path of a record
 
@@ -97,12 +118,12 @@ A merchant has one import, from before it takes bookings until all of it has cha
 - The day on which the old system stops charging is asked for only when classes are among them, because memberships come with the classes. The first bills wait from then on.
 - With the first part the button to take all of it back is gone. The import is over, and its files are deleted 60 days later, once the last line has moved.
 
-**Practice before the change.** While a line follows, our rules answer the same questions as the old system did, and both answers are kept side by side (`practice`). So a studio sees what would have gone differently here before anything depends on it. It begins with the second reading, because the first only says how things stand. A booking that was made before the last reading of bookings is not asked about.
+**Practice before the change.** While a line follows, our rules answer the same questions as the old system did, and both answers are kept side by side (`practice`). So a studio sees what would have gone differently here before anything depends on it. It begins with the second reading, because the first only says how things stand. A booking that was made before the last reading of bookings is not asked about. For a direct reading, that is the moment at which it began.
 
 | What happened there | What our rules are asked | What a difference is |
 |---|---|---|
-| Someone booked, and the file says when | Would the client have got a place at that moment, by our booking window, places, waitlist and passes? | Another outcome, or another pass. If the old system does not say what paid, only the outcome counts |
-| Someone cancelled, and the file says when | In time, or late? | The other of the two |
+| Someone booked, and a file or a notice says when | Would the client have got a place at that moment, by our booking window, places, waitlist and passes? | Another outcome, or another pass. If the old system does not say what paid, only the outcome counts |
+| Someone cancelled, and a file or a notice says when | In time, or late? | The other of the two |
 | A membership was billed | When is the next bill, and how much is it? | Another day or amount |
 
 - A booking is answered in a transaction that is always rolled back (`aside`), after what came later was taken out again, and places that were given up later count as taken. So the answer is the one of that moment, and nothing is kept but the two answers. Nobody is told anything, no money moves, and nothing is ever sent to the old system.

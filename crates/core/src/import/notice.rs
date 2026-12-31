@@ -2,8 +2,13 @@
 
 use std::fmt;
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
+
+use crate::sign_in::after;
+
+/// Too long without a notice while readings still find new bookings.
+const QUIET_FOR: SignedDuration = SignedDuration::from_hours(48);
 
 /// What the old system told by itself, in our own words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +80,21 @@ fn earliest_cancel(
     let in_window =
         |one: &&Notice| one.kind == NoticeKind::Cancelled && one.at >= after && one.at <= until;
     notices.iter().filter(in_window).map(|one| one.at).min()
+}
+
+/// Whether no notice came for two days while a reading found a booking meanwhile. Only with a key.
+pub fn is_quiet(
+    since: Option<Timestamp>,
+    last_at: Option<Timestamp>,
+    last_unheard_at: Option<Timestamp>,
+    now: Timestamp,
+) -> bool {
+    let Some(since) = since else {
+        return false;
+    };
+    let from = last_at.map_or(since, |last| since.max(last));
+    let is_late = after(from, QUIET_FOR) <= now;
+    is_late && last_unheard_at.is_some_and(|found| found > from)
 }
 
 #[cfg(test)]
@@ -210,6 +230,39 @@ mod tests {
                 late: Some(true)
             })
         );
+    }
+
+    #[test]
+    fn quiet_needs_a_key_two_days_and_a_newer_unheard_booking() {
+        let since = at("2027-01-05T10:00:00Z");
+        let later = at("2027-01-05T12:00:00Z");
+        let found = at("2027-01-05T13:00:00Z");
+        let two_days = at("2027-01-07T10:00:00Z");
+        assert!(is_quiet(Some(since), None, Some(found), two_days));
+        assert!(!is_quiet(None, None, Some(found), two_days));
+        assert!(!is_quiet(Some(since), None, None, two_days));
+        assert!(!is_quiet(
+            Some(since),
+            None,
+            Some(found),
+            at("2027-01-07T09:59:00Z")
+        ));
+        // The last notice starts the wait again.
+        assert!(!is_quiet(Some(since), Some(later), Some(found), two_days));
+        assert!(is_quiet(
+            Some(since),
+            Some(later),
+            Some(found),
+            at("2027-01-07T12:00:00Z")
+        ));
+        // A booking found before the last notice says nothing about that wait.
+        let before_last = at("2027-01-05T11:00:00Z");
+        assert!(!is_quiet(
+            Some(since),
+            Some(later),
+            Some(before_last),
+            at("2027-01-07T12:00:00Z")
+        ));
     }
 
     #[test]

@@ -90,6 +90,10 @@ it('hears no news from a service that nobody connected', async () => {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   });
   expect(await answer.json()).toEqual(problem('not_found', 404));
+  const old = '/hooks/old/con_00000000010000000000000000';
+  const told = await server.fetch(old, { method: 'POST', body: '{}' });
+  expect(await told.json()).toEqual(problem('not_found', 404));
+  expect((await server.fetch(old, { method: 'HEAD' })).status).toBe(404);
 });
 
 it('serves the web app, which may load nothing from elsewhere', async () => {
@@ -442,6 +446,7 @@ it("runs every action's example on the platform's database", async () => {
     'start_import failed: NotFound',
     'connect_old_system failed: ServiceUnavailable',
     'disconnect_old_system failed: NotFound',
+    'hear_old_system failed: NotFound',
     'start_import_file failed: NotFound',
     'set_import_file failed: NotFound',
     'decide_import_names failed: NotFound',

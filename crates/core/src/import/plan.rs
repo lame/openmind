@@ -88,6 +88,9 @@ pub struct Fetched {
     pub round: u32,
     /// What it said everything of.
     pub covers: Vec<ImportPart>,
+    /// When the reading began. `None` for one kept before it was written down.
+    #[serde(default)]
+    pub began_at: Option<Timestamp>,
     /// What it found comes over without a person.
     pub goes_on: bool,
 }

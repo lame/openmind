@@ -109,6 +109,15 @@ pub struct DisconnectOldSystem {
     pub import_id: Id<Import>,
 }
 
+/// Keeps the key that the old system signs its notices with. Without one it is forgotten.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HearOldSystem {
+    pub import_id: Id<Import>,
+    #[serde(default)]
+    pub key: Option<Token>,
+}
+
 /// Whether the old system can be read without files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -125,6 +134,29 @@ pub struct OldAccount {
     pub site: String,
     /// It refused our sign-in, so a person has to connect it again.
     pub needs_sign_in: bool,
+    pub notices: OldNotices,
+}
+
+/// What the old system tells by itself about bookings and cancels.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OldNotices {
+    /// Where it sends them.
+    pub address: String,
+    /// Whether we have the key that it signs with.
+    pub has_key: bool,
+    /// When the last one came.
+    #[schemars(with = "Option<String>")]
+    pub last_at: Option<Timestamp>,
+    /// Bookings and cancels that were compared, and how many of them went differently here.
+    pub compared: u32,
+    pub differed: u32,
+    /// New bookings of which no notice came. They are not compared.
+    pub unheard: u32,
+    /// Notices that we could not read, and the names of the fields of the last one.
+    pub unread: u32,
+    pub unread_fields: Vec<String>,
+    /// None came for two days, and a reading found new bookings meanwhile.
+    pub is_quiet: bool,
 }
 
 /// The next piece of work of an import. It is done in the background.

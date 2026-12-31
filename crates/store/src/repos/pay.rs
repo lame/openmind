@@ -79,7 +79,10 @@ const TAUGHT: &str = "
          AND (SELECT sum(u.uses) FROM entitlement_uses AS u JOIN entitlements AS e
                 USING (entitlement_id)
               WHERE u.booking_id = b.booking_id
-                AND (e.source = 'membership' OR e.uses_granted IS NULL)) > 0) AS member_visits
+                AND (e.source = 'membership' OR e.uses_granted IS NULL
+                  OR (e.source = 'import' AND e.source_id LIKE 'split/%'
+                    AND EXISTS (SELECT 1 FROM products AS p WHERE p.product_id = e.product_id
+                      AND p.kind = 'membership')))) > 0) AS member_visits
     FROM sessions AS s JOIN session_staff AS t ON t.session_id = s.session_id AND t.duty = 'lead'
     WHERE s.studio_id = ?1 AND (?2 IS NULL OR t.person_id = ?2) AND s.local_on BETWEEN ?3 AND ?4
       AND (s.state IN ('open', 'finished')

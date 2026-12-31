@@ -35,6 +35,7 @@ mod cards;
 mod check;
 pub mod direct;
 pub mod files;
+pub mod heard;
 pub mod job;
 mod names;
 mod people;

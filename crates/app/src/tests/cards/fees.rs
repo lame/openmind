@@ -75,6 +75,23 @@ fn open() -> Studio {
     open_with(FeeFor::Everyone, false)
 }
 
+/// A visit split off from a membership whose visits have no limit.
+const SPLIT_OF_UNLIMITED: &str = r#"UPDATE products SET kind = 'membership',
+  terms_json = '{"type":"membership","every":{"type":"months","count":1},"uses":{"type":"unlimited"},"commitment":null,"freeze":{"type":"never"},"sign_up_fee":0,"rollover":null}'
+  WHERE product_id = 'prd_00000000010000000000000000';"#;
+
+/// A visit split off from a membership whose visits are counted.
+const SPLIT_OF_COUNTED: &str = r#"UPDATE products SET kind = 'membership',
+  terms_json = '{"type":"membership","every":{"type":"months","count":1},"uses":{"type":"count","count":10},"commitment":null,"freeze":{"type":"never"},"sign_up_fee":0,"rollover":null}'
+  WHERE product_id = 'prd_00000000010000000000000000';"#;
+
+/// The pass of Bo's visit, as a split off of the pass that paid for it.
+const SPLIT_OFF: &str = "UPDATE entitlements SET source = 'import',
+  source_id = 'split/' || (SELECT booking_id FROM bookings
+    WHERE person_id = 'per_00000000020000000000000000' ORDER BY booking_id LIMIT 1),
+  uses_granted = 1
+  WHERE person_id = 'per_00000000020000000000000000';";
+
 impl Studio {
     fn act<C: Command>(&self, person: u8, command: &C) {
         assert_eq!(code(self.shop.till.act(person, command)), None);
@@ -257,6 +274,28 @@ fn only_a_pass_without_a_limit_costs_a_fee_where_the_studio_wants_that() {
         assert_eq!(studio.visits_used(), used);
         studio.shop.on(SETTLED);
         assert_eq!(studio.owes().len(), usize::from(fee.is_some()));
+    }
+}
+
+#[test]
+fn a_visit_split_off_a_membership_without_a_limit_counts_as_one() {
+    for (product, is_unlimited) in [
+        (Some(SPLIT_OF_UNLIMITED), true),
+        (Some(SPLIT_OF_COUNTED), false),
+        (None, false),
+    ] {
+        let studio = open_with(FeeFor::NoLimit, false);
+        let booking = studio.books(None);
+        if let Some(product) = product {
+            studio.shop.till.office.studio.script(product);
+        }
+        studio.shop.till.office.studio.script(SPLIT_OFF);
+        let ended = studio.is_missing(&booking);
+        let fee = is_unlimited.then_some(cents(2_000));
+        assert_eq!((ended.fee, ended.visit_returned), (fee, is_unlimited));
+        assert_eq!(studio.visits_used(), i64::from(!is_unlimited));
+        studio.shop.on(SETTLED);
+        assert_eq!(studio.owes().len(), usize::from(is_unlimited));
     }
 }
 

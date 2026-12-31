@@ -2,10 +2,11 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
 use openmind_core::id::{Id, StoredFile};
 use openmind_core::import::columns::{Columns, Field, fields_of};
 use openmind_core::import::csv::{Rest, Rows, rows};
-use openmind_core::import::plan::{Head, Layout, Step, value_left};
+use openmind_core::import::plan::{Fetched, Head, Layout, Step, value_left};
 use openmind_core::import::record::Record;
 use openmind_core::import::translate::{Reading, Translated, translate};
 use openmind_core::import::{ImportPart, Trouble, TroubleKind, Verdict};
@@ -316,6 +317,12 @@ fn not_the_same(row: &ReadRow, round: &Round<'_>) -> Result<(), DbFault> {
     Ok(())
 }
 
+/// When the direct reading of this round began for this part, if it covers it.
+fn direct_at(fetched: &[&Fetched], part: ImportPart) -> Option<Timestamp> {
+    let found = fetched.iter().find(|one| one.covers.contains(&part))?;
+    Some(found.began_at.unwrap_or(found.at))
+}
+
 /// What is not in the files any more is gone. People and what is past stay. Answers whether there
 /// is more to do.
 pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
@@ -325,16 +332,27 @@ pub(super) fn sweep(round: &Round<'_>) -> Result<bool, DbFault> {
     let part_of = |file: &ImportFileRow| file.layout.as_ref().map(|layout| layout.part);
     let is_new = |file: &&ImportFileRow| file.read_in == Some(import.round);
     let mut new: BTreeSet<ImportPart> = files.iter().filter(is_new).filter_map(part_of).collect();
-    let fetched = import.fetched.iter();
-    let fetched = fetched.filter(|fetched| fetched.round == import.round);
-    new.extend(fetched.flat_map(|fetched| fetched.covers.iter().copied()));
+    let fetched: Vec<&Fetched> = import
+        .fetched
+        .iter()
+        .filter(|fetched| fetched.round == import.round)
+        .collect();
+    new.extend(
+        fetched
+            .iter()
+            .flat_map(|fetched| fetched.covers.iter().copied()),
+    );
     for part in new.into_iter().filter(|part| !part.is_history()) {
         if part != ImportPart::People {
             is_more |= imports.sweep(&import.id, part, import.round, SWEPT_AT_ONCE)?;
         }
         let came = files.iter().filter(is_new);
         let came = came.filter(|file| part_of(file) == Some(part));
-        if let Some(at) = came.map(|file| file.added_at).max() {
+        let at = came
+            .map(|file| file.added_at)
+            .max()
+            .or_else(|| direct_at(&fetched, part));
+        if let Some(at) = at {
             let read = (import.round, at);
             round
                 .repos

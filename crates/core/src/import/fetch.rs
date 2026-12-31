@@ -148,6 +148,9 @@ pub struct Fetch {
     pub by_itself: bool,
     /// How many questions were asked. The other company may count them too.
     pub asked: u32,
+    /// When this reading began. `None` for one kept before it was written down.
+    #[serde(default)]
+    pub began_at: Option<Timestamp>,
     /// The next one is the last.
     to_do: Vec<Errand>,
 }
@@ -196,6 +199,7 @@ impl Fetch {
             kind: FetchKind::Whole,
             by_itself: false,
             asked: 0,
+            began_at: None,
             to_do,
         }
     }
@@ -215,6 +219,7 @@ impl Fetch {
             kind: FetchKind::News,
             by_itself: false,
             asked: 0,
+            began_at: None,
             to_do,
         }
     }

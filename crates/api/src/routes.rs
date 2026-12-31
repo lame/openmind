@@ -13,6 +13,7 @@ use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
 use openmind_app::flags::triggers;
 use openmind_app::imports::files;
+use openmind_app::imports::heard;
 use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
 use openmind_app::run::{check_page, failed};
@@ -27,6 +28,7 @@ use openmind_platform::ambient::{IDS, WorkerClock};
 use openmind_ports::ambient::{Clock as _, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::messages::{MailNews, SignedNews};
+use openmind_ports::old_system::OldSystems;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::Store;
 use worker::{Env, FormEntry, Headers, Method, Request, Response, Result};
@@ -382,6 +384,44 @@ pub async fn news(
         Ok(News::NobodyHere) => problem(ProblemCode::NotFound),
         Err(fault) => {
             worker::console_error!("news: {fault}");
+            problem(ProblemCode::Unavailable)
+        }
+    }
+}
+
+/// Hears what an old system tells by itself, after its signature was checked.
+pub async fn old_news(
+    store: &dyn Store,
+    systems: &dyn OldSystems,
+    ask: &Ask<'_>,
+    (name, mut request): (&str, Request),
+) -> Result<Response> {
+    if request.method() == Method::Head {
+        return match heard::is_there(store, name) {
+            Ok(true) => Response::empty(),
+            Ok(false) => problem(ProblemCode::NotFound),
+            Err(fault) => {
+                worker::console_error!("old news: {fault}");
+                problem(ProblemCode::Unavailable)
+            }
+        };
+    }
+    if request.method() != Method::Post {
+        return problem(ProblemCode::NotFound);
+    }
+    let headers = request.headers().clone();
+    let body = request.bytes().await?;
+    if body.len() > LONGEST_BODY {
+        return problem(ProblemCode::TooLarge);
+    }
+    let header = |name: &str| headers.get(name).ok().flatten();
+    let signed: (heard::Header<'_>, &[u8]) = (&header, body.as_slice());
+    match heard::hear(store, systems, ask, name, signed) {
+        Ok(News::Taken) => Response::empty(),
+        Ok(News::NotGenuine) => problem(ProblemCode::NotAllowed),
+        Ok(News::NobodyHere) => problem(ProblemCode::NotFound),
+        Err(fault) => {
+            worker::console_error!("old news: {fault}");
             problem(ProblemCode::Unavailable)
         }
     }

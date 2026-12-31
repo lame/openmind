@@ -637,6 +637,7 @@ agents: never
   start_import
   connect_old_system
   disconnect_old_system *
+  hear_old_system *
   start_import_file *
   set_import_file *
   decide_import_names *

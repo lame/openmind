@@ -130,6 +130,7 @@ const shows = (known: Partial<Import> | null, more = {}, platform = {}) =>
       '/api/v1/imports/run': {},
       '/api/v1/imports/connect': {},
       '/api/v1/imports/disconnect': {},
+      '/api/v1/imports/notices': {},
       '/api/v1/imports/names': {},
       '/api/v1/imports/practice': unpractised,
       '/api/v1/imports/practice/explain': {},
@@ -393,9 +394,21 @@ it('says what is missing before a card can be kept', async () => {
   expect(screen.queryByRole('button', { name: 'Ask them for a card' })).toBeNull();
 });
 
+const notices = {
+  address: 'https://studio.example.com/hooks/old/con_1',
+  has_key: false,
+  last_at: null,
+  compared: 0,
+  differed: 0,
+  unheard: 0,
+  unread: 0,
+  unread_fields: [],
+  is_quiet: false,
+};
+
 const connected: Partial<Import> = {
   direct: 'open',
-  account: { site: '-99', needs_sign_in: false },
+  account: { site: '-99', needs_sign_in: false, notices },
 };
 
 it('connects the old system', async () => {
@@ -443,7 +456,7 @@ it('shows how far a reading is', async () => {
 });
 
 it('says what a person has to do before it goes on', async () => {
-  const account = { site: '-99', needs_sign_in: true };
+  const account = { site: '-99', needs_sign_in: true, notices };
   shows({ direct: 'open', account, fault: 'signed_out_there' });
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toMatch(/does not take our sign-in any more/);
@@ -454,6 +467,80 @@ it('says what a person has to do before it goes on', async () => {
   const enter = await screen.findByRole('link', { name: 'Enter the key' });
   expect(enter.getAttribute('href')).toBe('/settings/variables#MINDBODY_APP_KEY');
   expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+});
+
+const withNotices = (
+  more: Partial<Schemas['OldNotices']>,
+  needsSignIn = false,
+): Partial<Import> => ({
+  direct: 'open',
+  account: { site: '-99', needs_sign_in: needsSignIn, notices: { ...notices, ...more } },
+});
+
+it('shows where notices go, and takes the signature key', async () => {
+  const sent = shows(withNotices({}, true));
+  expect(await screen.findByRole('heading', { name: 'Bookings at once', level: 3 })).toBeTruthy();
+  expect(screen.getByText(notices.address)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy the address' })).toBeTruthy();
+  expect(screen.getByText(/classRosterBooking\.created/)).toBeTruthy();
+  expect(screen.getByText(/classRosterBooking\.cancelled/)).toBeTruthy();
+  expect(screen.getByText(/classRosterBookingStatus\.updated/)).toBeTruthy();
+  expect(screen.getByText(/shown there only once/)).toBeTruthy();
+  await press('Enter the signature key');
+  await type('Signature key', 'a-made-up-signing-key');
+  await pressLast('Enter the signature key');
+  await isSent(sent, 'notices', {
+    import_id: 'imp_1',
+    key: 'a-made-up-signing-key',
+  });
+});
+
+it('shows the last notice, and what was compared', async () => {
+  shows(withNotices({ has_key: true, last_at: '2027-01-05T15:00:00Z', compared: 3, differed: 1 }));
+  expect(await screen.findByText(/^Last notice: /)).toBeTruthy();
+  expect(
+    screen.getByText('3 bookings and cancels compared, one went differently here.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Enter the signature key' })).toBeNull();
+  cleanup();
+  shows(withNotices({ has_key: true, compared: 1 }));
+  expect(await screen.findByText('No notice came yet.')).toBeTruthy();
+  expect(screen.getByText('One booking or cancel compared, 0 went differently here.')).toBeTruthy();
+});
+
+it('changes the key', async () => {
+  const sent = shows(withNotices({ has_key: true }));
+  await press('Change the key');
+  await type('Signature key', 'another-signing-key');
+  await pressLast('Change the key');
+  await isSent(sent, 'notices', { import_id: 'imp_1', key: 'another-signing-key' });
+});
+
+it('says when notices are unheard, unread or quiet', async () => {
+  shows(
+    withNotices({
+      has_key: true,
+      unheard: 2,
+      unread: 1,
+      unread_fields: ['bookingId', 'classId'],
+      is_quiet: true,
+    }),
+  );
+  expect(
+    await screen.findByText('2 new bookings came without a notice, so they are not compared.'),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('One notice could not be read. Fields: bookingId, classId.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toMatch(/No notice came for two days/);
+});
+
+it('stops listening to notices', async () => {
+  const sent = shows(withNotices({ has_key: true }));
+  await press('Stop listening');
+  expect(await screen.findByText(/We forget the key and stop listening/)).toBeTruthy();
+  await pressLast('Stop listening');
+  await isSent(sent, 'notices', { import_id: 'imp_1', key: null });
 });
 
 it('changes over with one line of business, and goes on with the others', async () => {

@@ -57,6 +57,36 @@ export const imports = both(
     connectedTo: (site: string) => `Connected to studio ${site}.`,
     signInThere: 'It does not take our sign-in any more. Connect it again.',
     lastRead: (when: string) => `Last read: ${when}`,
+    noticesTitle: 'Bookings at once',
+    noticesWhy:
+      'The old system can tell us of each booking and cancel at once, and with it when it was made. Without that, the practice cannot compare bookings that were read directly. We only listen, and change nothing there.',
+    noticesAddress: 'Give it this address',
+    copyAddress: 'Copy the address',
+    noticesEvents:
+      'Choose these events there: classRosterBooking.created, classRosterBooking.cancelled, classRosterBookingStatus.updated.',
+    noticesKeyOnce: 'The key is shown there only once, when the subscription is made.',
+    enterSignatureKey: 'Enter the signature key',
+    signatureKey: 'Signature key',
+    lastNotice: (when: string) => `Last notice: ${when}`,
+    noNoticeYet: 'No notice came yet.',
+    noticesCompared: (compared: number, differed: number) =>
+      `${compared === 1 ? 'One booking or cancel compared' : `${compared} bookings and cancels compared`}, ${
+        differed === 1 ? 'one went differently here' : `${differed} went differently here`
+      }.`,
+    unheard: (count: number) =>
+      count === 1
+        ? 'One new booking came without a notice, so it is not compared.'
+        : `${count} new bookings came without a notice, so they are not compared.`,
+    unread: (count: number, fields: readonly string[]) => {
+      const head =
+        count === 1 ? 'One notice could not be read' : `${count} notices could not be read`;
+      return fields.length === 0 ? `${head}.` : `${head}. Fields: ${fields.join(', ')}.`;
+    },
+    noticesQuiet:
+      'No notice came for two days although there were new bookings. Look at the subscription there.',
+    changeKey: 'Change the key',
+    stopListening: 'Stop listening',
+    stopListeningWhy: 'We forget the key and stop listening. What was heard stays.',
     asked: (count: number) => (count === 1 ? 'One question asked.' : `${count} questions asked.`),
     needsKey:
       'Whoever runs this instance has to enter the key first that the other company gives to developers.',
@@ -355,6 +385,35 @@ export const imports = both(
     connectedTo: (site) => `Conectado con el estudio ${site}.`,
     signInThere: 'Ya no acepta nuestro acceso. Conéctalo otra vez.',
     lastRead: (when) => `Última lectura: ${when}`,
+    noticesTitle: 'Reservas al momento',
+    noticesWhy:
+      'El sistema anterior puede avisarnos de cada reserva y cancelación al momento, y con eso cuándo se hizo. Sin eso, la práctica no puede comparar las reservas que se leyeron directamente. Solo escuchamos, y no cambiamos nada allí.',
+    noticesAddress: 'Dale esta dirección',
+    copyAddress: 'Copiar la dirección',
+    noticesEvents:
+      'Elige estos eventos allí: classRosterBooking.created, classRosterBooking.cancelled, classRosterBookingStatus.updated.',
+    noticesKeyOnce: 'La clave se muestra allí solo una vez, cuando se hace la suscripción.',
+    enterSignatureKey: 'Poner la clave de firma',
+    signatureKey: 'Clave de firma',
+    lastNotice: (when) => `Último aviso: ${when}`,
+    noNoticeYet: 'Todavía no llegó ningún aviso.',
+    noticesCompared: (compared, differed) =>
+      `${compared === 1 ? 'Una reserva o cancelación comparada' : `${compared} reservas y cancelaciones comparadas`}, ${
+        differed === 1 ? 'una fue distinta aquí' : `${differed} fueron distintas aquí`
+      }.`,
+    unheard: (count) =>
+      count === 1
+        ? 'Una reserva nueva llegó sin aviso, así que no se compara.'
+        : `${count} reservas nuevas llegaron sin aviso, así que no se comparan.`,
+    unread: (count, fields) => {
+      const head = count === 1 ? 'No se pudo leer un aviso' : `No se pudieron leer ${count} avisos`;
+      return fields.length === 0 ? `${head}.` : `${head}. Campos: ${fields.join(', ')}.`;
+    },
+    noticesQuiet:
+      'No llegó ningún aviso en dos días aunque hubo reservas nuevas. Mira la suscripción allí.',
+    changeKey: 'Cambiar la clave',
+    stopListening: 'Dejar de escuchar',
+    stopListeningWhy: 'Olvidamos la clave y dejamos de escuchar. Lo que ya se oyó se queda.',
     asked: (count) => (count === 1 ? 'Se hizo una pregunta.' : `Se hicieron ${count} preguntas.`),
     needsKey:
       'Quien administra esta instalación tiene que poner primero la clave que la otra empresa da a los desarrolladores.',

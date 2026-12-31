@@ -206,6 +206,18 @@ impl<S: Sql> PassRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
+    fn is_split_of_unlimited(&self, pass: &Id<Pass>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT EXISTS (SELECT 1 FROM entitlements AS e JOIN products AS p USING (product_id)
+             WHERE e.entitlement_id = ? AND e.source = 'import'
+               AND e.source_id LIKE 'split/%'
+               AND p.terms_json ->> '$.uses.type' = 'unlimited') AS yes",
+            &[pass.as_str().into()],
+            |row| row.int("yes"),
+        )?;
+        Ok(found.first().is_some_and(|yes| *yes == 1))
+    }
+
     fn last_of(&self, booking: &Id<Booking>) -> Result<Option<Id<Pass>>, DbFault> {
         let found = self.0.rows(
             "SELECT entitlement_id FROM entitlement_uses WHERE booking_id = ?

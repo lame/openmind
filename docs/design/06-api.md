@@ -97,7 +97,7 @@ All need `Authorization: Bearer <key>`, a key of 32 random bytes in base64url th
 | Export | `GET /exports` S company.edit · `GET /exports/rows`, `/exports/tables`, `POST /exports/start` S company.edit! |
 | Upkeep | `GET /upkeep/health`, `/upkeep/effects`, `/upkeep/jobs` S upkeep.view · `POST /upkeep/effects/{id}/settle` S upkeep.act! · `GET /upkeep/backups`, `/upkeep/backups/compare` S upkeep.act · `POST /upkeep/backups/make`, `/upkeep/backups/try` S upkeep.act! |
 | Live updates | `GET /live-updates` (WebSocket) C, S · `POST /live-updates/ticket` C, with the phone apps |
-| Webhooks in | `POST /hooks/{connection_id}` checked by signature, and `POST /hooks/texts/{merchant_id}.{mark}` for answers to texts, known by the mark; both outside `/api/v1` |
+| Webhooks in | `POST /hooks/{connection_id}` checked by signature, `HEAD` and `POST /hooks/old/{connection_id}` for the notices of a system that a studio leaves, checked in the same way, and `POST /hooks/texts/{merchant_id}.{mark}` for answers to texts, known by the mark; both outside `/api/v1` |
 
 ## Roles
 
