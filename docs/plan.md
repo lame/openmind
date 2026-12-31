@@ -1,6 +1,6 @@
 # Work plan
 
-The epics, the finish line of v0.1, the order, and how to take up work. As of 2026-12-30.
+The epics, the finish line of v0.1, the order, and how to take up work. As of 2026-12-31.
 
 - **Each open piece of work is one [issue](https://github.com/lame/openmind/issues),** and its state is only there: branch,
   next step, traps, when it is done. This file links to the issues and does not repeat them.
@@ -42,7 +42,7 @@ was seen to work for real.
 | 7 | Did that studio practise for a week beside its old system, with what its clients do reaching both, and every difference explained? | No. Built, also what brings it the bookings and cancels. Not tried with a real studio | [#126](https://github.com/lame/openmind/issues/126), [#170](https://github.com/lame/openmind/issues/170) |
 | 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Whoever has added one is asked at each sign-in, but nobody has to add one. **To build** | [#116](https://github.com/lame/openmind/issues/116) |
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
-| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
+| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. The first half is reviewed, and fixes are being made. The half about sign-in waits for #116 | [#118](https://github.com/lame/openmind/issues/118) |
 
 The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
 They find mistakes early, and they answer none of these lines.
@@ -74,12 +74,13 @@ nothing until someone enters a key or turns them on. The guide has to say which 
 
 The first studio is chosen.
 
-**Only Ryan can decide:**
+**Only Ryan can do.** The steps are in the issues, to be ticked there:
 
-1. Does the first studio's owner agree to a rehearsal with its real data?
-2. When to open the accounts that v0.1 can't do without: Cloudflare with a domain, and Stripe.
-
-Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has to [make it](ci-and-releases.md#the-key).
+1. Open an account at Cloudflare for a test studio, with a domain ([#131](https://github.com/lame/openmind/issues/131)).
+2. Open a Stripe sandbox and make a restricted key ([#110](https://github.com/lame/openmind/issues/110)).
+3. [Make the key](ci-and-releases.md#the-key) that signs releases ([#130](https://github.com/lame/openmind/issues/130)).
+4. Have two phones and four email addresses at hand for the day that is played through ([#109](https://github.com/lame/openmind/issues/109)).
+5. Get the yes of the first studio's owner to the rehearsal in writing, and the studio's export ([#125](https://github.com/lame/openmind/issues/125)). The owner and Ryan have agreed to it.
 
 ## The epics
 
@@ -132,6 +133,7 @@ that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/is
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
+- [#187](https://github.com/lame/openmind/issues/187) Cryptography that withstands quantum computers: go through what was built since
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
 
@@ -350,8 +352,8 @@ Issues that can't go on yet are marked [waiting](https://github.com/lame/openmin
 - **Accounts for Openmind** at Cloudflare (with a domain), Stripe, npm, and later Resend or Amazon SES, Twilio, Google,
   Apple, Mailchimp and Meta. Ryan chose on 2026-12-25 to go on without them for a time. v0.1 can't be reached without
   the first three.
-- **A studio's real export,** with its owner's yes.
-- **Ryan's decisions,** listed with the finish line above.
+- **A studio's real export,** with its owner's yes in writing.
+- **What only Ryan can do,** listed with the finish line above.
 
 ## Not proven
 
@@ -383,6 +385,8 @@ Each piece of work takes a range, so that two never use the same number.
 | 0180 to 0184 | Deleting a client's data | |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
 | 0190 to 0194 | Securing what holds a client's data | None needed, free again |
-| **From 0195** | **The next work. Write your range here** | |
+| 0195 to 0199 | Second factor for all staff | |
+| 0200 to 0214 | Fixes from the review of the whole, three ranges of five | |
+| **From 0215** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.
