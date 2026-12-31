@@ -52,6 +52,7 @@ use openmind_ports::files::Files;
 use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
+use openmind_ports::robots::RobotChecks;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use worker::js_sys::{self, Function, Reflect};
@@ -106,6 +107,7 @@ pub struct CompanyStore {
     texting: TwilioAccounts,
     videos: StreamHosts,
     rooms: RealtimeHosts,
+    robots: Rc<dyn RobotChecks>,
     archive: BucketArchive,
     pub(crate) old_sides: MoveSide,
     pub(crate) trial: TrialRoom,
@@ -162,6 +164,7 @@ impl DurableObject for CompanyStore {
             texting: settings::text_accounts(&env),
             videos: settings::videos(&env),
             rooms: settings::rooms(&env),
+            robots: settings::robots(&env),
             archive: settings::archive(&env),
             old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
@@ -421,8 +424,16 @@ impl CompanyStore {
         if path.starts_with(try_out::FOLDER) {
             let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
             let cards = self.made_up_cards.as_deref();
+            let is_post = request.method() == Method::Post;
             let answered = routes::of_try_out(store, cards, &ask, request).await;
             self.tell(store);
+            if is_post
+                && answered
+                    .as_ref()
+                    .is_ok_and(|answer| answer.status_code() < 300)
+            {
+                self.wake_for_next(store, with).await?;
+            }
             return answered;
         }
         if let Some(secret) = path.strip_prefix(PULLED_AT) {
@@ -648,6 +659,7 @@ impl CompanyStore {
                 texting: &self.texting,
                 videos: &self.videos,
                 rooms: &self.rooms,
+                robots: self.robots.as_ref(),
             };
             routes::act(store, services, &ask, request).await
         };

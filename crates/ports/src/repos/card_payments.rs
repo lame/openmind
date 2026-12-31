@@ -46,6 +46,8 @@ pub trait CardPaymentRepo {
     fn get(&self, id: &Id<Payment>) -> Result<Option<CardPaymentRow>, DbFault>;
     /// The last try to pay it by card.
     fn last_of(&self, order: &Id<Order>) -> Result<Option<CardPaymentRow>, DbFault>;
+    /// The newest one that was begun in the payment box of a website.
+    fn last_in_box(&self, order: &Id<Order>) -> Result<Option<CardPaymentRow>, DbFault>;
     fn by_provider(
         &self,
         merchant: &Id<Merchant>,

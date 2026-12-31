@@ -109,6 +109,8 @@ pub enum ProblemCode {
     WrongMoment,
     /// What is bought does not pay for the place that is kept, or that place is not the caller's.
     DoesNotFit,
+    /// Many cards were declined, so the box has to show that a person is there first.
+    NeedsRobotCheck,
     /// The network would refuse the post. Its `problems` say why.
     PostNotReady,
     /// The network takes no more posts in 24 hours.
@@ -236,6 +238,7 @@ impl ProblemCode {
             | Self::UseEmailCode
             | Self::LastOwner
             | Self::WrongMoment
+            | Self::NeedsRobotCheck
             | Self::InUse
             | Self::CannotJoin
             | Self::RoomTaken

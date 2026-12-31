@@ -16,6 +16,7 @@ pub mod outside_sign_in;
 pub mod payments;
 pub mod programs;
 pub mod repos;
+pub mod robots;
 pub mod rooms;
 pub mod service;
 pub mod texts;

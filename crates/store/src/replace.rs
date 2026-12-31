@@ -327,6 +327,10 @@ fn rewrite_origins(tx: &impl Sql, values: &[SqlValue]) -> Result<(), DbFault> {
             at_origin!("origin")
         ),
         concat!(
+            "UPDATE box_bills SET origin = ?2 || substr(origin, length(?1) + 1) WHERE ",
+            at_origin!("origin")
+        ),
+        concat!(
             "UPDATE api_clients SET api_client_id = ?2 || substr(api_client_id, length(?1) + 1)
              WHERE ",
             at_origin!("api_client_id")
@@ -530,6 +534,8 @@ fn after_accident(
     tx.run("DELETE FROM moves", &[])?;
     // Opens nothing any more, unless it is the one of today.
     tx.run("DELETE FROM test_key", &[])?;
+    // A bill that stands open in a payment box may have been paid there. It is opened anew.
+    tx.run("DELETE FROM box_bills", &[])?;
     // What the calendars have now is not what the copy knows of them.
     tx.run("DELETE FROM own_calendars", &[])?;
     let knows_today = match &today {

@@ -6,7 +6,11 @@
   "workers_dev": false,
   "preview_urls": false,
   // Without a line for each request, because the host name is all we log.
-  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
   // Make it once: npx wrangler kv namespace create OPENMIND_DIRECTORY
   // Then give the same id to the control plane, which writes what the front door reads.
   "kv_namespaces": [{ "binding": "DIRECTORY", "id": "00000000000000000000000000000000" }],

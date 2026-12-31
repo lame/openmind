@@ -6,6 +6,7 @@ import { LanguageProvider, useMessages } from '../i18n/context.ts';
 import { type AppLanguage, loadTexts, pickLanguage } from '../i18n/messages.ts';
 import { Guard, NotLoaded } from '../ui/not-loaded.tsx';
 import { WordsProvider } from '../ui/words.ts';
+import type { OpenRobotCheck } from '../platform/robot-check.ts';
 import { type OpenStripe, PayBox } from './box.tsx';
 import style from './box.module.css';
 import { type Drawn, draw } from './look.ts';
@@ -19,6 +20,7 @@ export interface Surroundings {
   readonly ticket: string;
   readonly language: AppLanguage;
   readonly stripe: OpenStripe;
+  readonly robots: OpenRobotCheck;
   readonly now: () => Date;
 }
 
@@ -44,7 +46,16 @@ function Worded({ children }: { children: ReactNode }) {
 }
 
 /** The payment box, once the page around it said hello. */
-export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Surroundings) {
+export function BoxApp({
+  window,
+  hear,
+  send,
+  ticket,
+  language,
+  stripe,
+  robots,
+  now,
+}: Surroundings) {
   // Only here, never in the storage of the browser: it is good for one order.
   const [{ api, keepSecret }] = useState(() => {
     const card: { secret?: string } = {};
@@ -109,6 +120,7 @@ export function BoxApp({ window, hear, send, ticket, language, stripe, now }: Su
                     page={page}
                     look={look}
                     stripe={stripe}
+                    robots={robots}
                     time={now}
                     keepSecret={keepSecret}
                     outside={`${window.location.origin}/pay/box#${ticket}`}

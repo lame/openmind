@@ -3,10 +3,10 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { type CardForm, type CardFormAsk, usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Note, Row } from '../../ui/page.tsx';
 
-type Asked = Pick<CardFormAsk, 'publicKey' | 'clientSecret' | 'goal'>;
+type Asked = Pick<CardFormAsk, 'publicKey' | 'clientSecret' | 'goal' | 'isTryOut'>;
 
 /** The form in its place, once it is there. `null` if it cannot be shown. */
-function useCardForm({ publicKey, clientSecret, goal }: Asked, back: string) {
+function useCardForm({ publicKey, clientSecret, goal, isTryOut }: Asked, back: string) {
   const around = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState<CardForm | null | undefined>();
   const language = useLanguage();
@@ -17,7 +17,7 @@ function useCardForm({ publicKey, clientSecret, goal }: Asked, back: string) {
     around.current?.append(place);
     let isGone = false;
     let made: CardForm | null = null;
-    const asked = { publicKey, clientSecret, goal, language, place };
+    const asked = { publicKey, clientSecret, goal, isTryOut, language, place };
     void cardForm({ ...asked, back: `${origin}${back}` }).then((form) => {
       made = form;
       if (isGone) {
@@ -31,7 +31,7 @@ function useCardForm({ publicKey, clientSecret, goal }: Asked, back: string) {
       made?.close();
       place.remove();
     };
-  }, [cardForm, origin, publicKey, clientSecret, goal, language, back]);
+  }, [cardForm, origin, publicKey, clientSecret, goal, isTryOut, language, back]);
   return { around, form };
 }
 

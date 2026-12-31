@@ -8,7 +8,7 @@ use openmind_contract::checkout::{CheckCheckout, GetCardForm};
 use openmind_contract::imports::ConnectOldSystem;
 use openmind_contract::linked::{ConnectWithKey, FinishConnection};
 use openmind_contract::outside::FinishOutsideSignIn;
-use openmind_contract::payment_box::GoOnInBox;
+use openmind_contract::payment_box::{GoOnInBox, PayInBox};
 use openmind_contract::saved_cards::{CheckMyCards, GetSaveCardForm};
 use openmind_contract::texts::{CheckTexts, ConnectTexts};
 use openmind_ports::linked::OutsideApps;
@@ -17,6 +17,7 @@ use openmind_ports::outside_sign_in::OutsideSignIn;
 use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::programs::Programs;
 use openmind_ports::repos::{Repos, Store};
+use openmind_ports::robots::RobotChecks;
 use openmind_ports::rooms::RoomHosts;
 use openmind_ports::texts::Texting;
 use openmind_ports::videos::VideoHosts;
@@ -27,7 +28,7 @@ use crate::agents::describe;
 use crate::card_accounts::try_keys;
 use crate::card_readers::seen;
 use crate::checkout::in_box::{self, ShowBox};
-use crate::checkout::{glimpse, glimpse_of};
+use crate::checkout::{glimpse, glimpse_of, robots};
 use crate::imports::direct;
 use crate::linked;
 use crate::online;
@@ -48,6 +49,7 @@ pub struct Services<'a> {
     pub texting: &'a dyn Texting,
     pub videos: &'a dyn VideoHosts,
     pub rooms: &'a dyn RoomHosts,
+    pub robots: &'a dyn RobotChecks,
 }
 
 impl std::fmt::Debug for Services<'_> {
@@ -141,7 +143,20 @@ async fn said_online(
     }
     match online::entry::said(services.rooms, store, ask, asked).await? {
         Some(said) => Ok(Some(said)),
-        None => said_of_cards(services.accounts, store, ask, asked).await,
+        None => said_in_shop(services, store, ask, asked).await,
+    }
+}
+
+async fn said_in_shop(
+    services: Services<'_>,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    (path, input): (&str, &str),
+) -> Result<Option<Said>, Stop> {
+    if path == PayInBox::FACTS.path {
+        robots::said(services.robots, store, &read(Input::Json(input))?, ask).await
+    } else {
+        said_of_cards(services.accounts, store, ask, (path, input)).await
     }
 }
 

@@ -16,6 +16,7 @@ use openmind_ports::repos::{DomainEvent, NewCompany, Repos};
 
 use super::{add_person, start_session, started};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
+use crate::card_accounts::made_up;
 use crate::form::{Form, LONGEST_NAME};
 
 /// A shorter set-up code could be guessed, so it opens nothing.
@@ -66,6 +67,10 @@ impl Command for SetUp {
         check_set_up_code(&self.code, repos, ask)?;
         let (company, name, email) = checked(self, ask)?;
         repos.company().found(&company, ask.now)?;
+        // Nobody can connect a real account there, so without this one it could never take a card.
+        if repos.try_out().is_one()? {
+            made_up(&company.merchant, repos, ask)?;
+        }
         let event = DomainEvent::CompanyFounded {
             company: company.company,
         };

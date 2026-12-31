@@ -159,6 +159,7 @@ it('sends the payment box only for the websites that may take payment', async ()
     expect(await page.text()).toContain('id="box"');
     const rules = page.headers.get('Content-Security-Policy') ?? '';
     expect(rules).toContain('https://js.stripe.com');
+    expect(rules).toContain('https://challenges.cloudflare.com');
     return /frame-ancestors (.*)$/.exec(rules)?.[1];
   };
   expect(await framedBy()).toBe("'none'");

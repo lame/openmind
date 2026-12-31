@@ -33,6 +33,9 @@ export interface FakeAccount {
   readonly name: string;
 }
 
+/** Who reaches the made-up bucket: nobody, or anyone at an address of its own. */
+export type Reach = 'nobody' | 'shared' | 'domain' | 'closed domain' | 'broken';
+
 /** What the made-up Cloudflare begins with. */
 export interface FakeOptions {
   readonly accounts?: readonly FakeAccount[];
@@ -158,6 +161,7 @@ interface FakeState {
   signed_in: boolean;
   readonly login_succeeds: boolean;
   readonly r2_on: boolean;
+  reach: Reach;
   readonly buckets: Set<string>;
   readonly objects: Map<string, string>;
   readonly object_times: Map<string, number>;
@@ -204,6 +208,8 @@ export interface FakeCloudflare extends World {
   setHttp(address: string, response: AskAnswer | null): void;
   setDownload(address: string, bytes: Uint8Array | null): void;
   setBackup(name: string, setup: BackupSetup): void;
+  /** Says who reaches the bucket. */
+  setReach(reach: Reach): void;
   silenceRelease(version: string): void;
   rootKeyName(root: string): string;
   setOldMove(setup: OldMoveSetup): void;
@@ -329,6 +335,29 @@ function handleObject(state: FakeState, args: readonly string[], stdin: string):
   return ok('');
 }
 
+/** In the words of Wrangler 4.177. */
+function handleReach(state: FakeState, args: readonly string[]): Ran {
+  const action = args.slice(2, 4).join(' ');
+  if (action === 'dev-url get') {
+    return ok(
+      state.reach === 'shared'
+        ? "Public access is enabled at 'https://pub-made-up.r2.dev'."
+        : 'Public access via the r2.dev URL is disabled.',
+    );
+  }
+  if (action === 'domain list') {
+    if (state.reach === 'broken') {
+      return fail(1, 'A made-up fault (code 10000).');
+    }
+    if (state.reach === 'domain' || state.reach === 'closed domain') {
+      const enabled = state.reach === 'domain' ? 'Yes' : 'No';
+      return ok(`domain:            files.example.com\nenabled:           ${enabled}`);
+    }
+    return ok('There are no custom domains connected to this bucket.');
+  }
+  return fail(1, `The fake does not know r2 bucket ${action}.`);
+}
+
 function handleR2(state: FakeState, args: readonly string[], stdin: string): Ran {
   if (!state.r2_on) {
     return fail(1, 'R2 is not enabled for this account (code 10042).');
@@ -351,7 +380,7 @@ function handleR2(state: FakeState, args: readonly string[], stdin: string): Ran
     state.buckets.add(bucket);
     return ok('');
   }
-  return fail(1, `The fake does not know r2 bucket ${action}.`);
+  return handleReach(state, args);
 }
 
 function secretsWith(
@@ -1297,6 +1326,9 @@ function helperMethods(
     setDownload: (address, bytes) => {
       state.downloads.set(address, bytes);
     },
+    setReach: (reach) => {
+      state.reach = reach;
+    },
     setBackup: (name, setup) => {
       setBackup(state, name, setup);
     },
@@ -1426,6 +1458,7 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     signed_in: flags.signed_in,
     login_succeeds: flags.login_succeeds,
     r2_on: flags.r2_on,
+    reach: 'nobody',
     buckets: new Set(flags.buckets),
     objects: new Map(),
     object_times: new Map(),

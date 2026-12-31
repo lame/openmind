@@ -590,6 +590,47 @@ fn what_was_sent_and_taken_away_since_stays_so() {
     assert_eq!(past.count("SELECT count(*) AS n FROM kept_noes"), 1);
 }
 
+/// Four bills are owed when the copy is made. For the last, a card is asked just then.
+const BILLS: &str = "
+    INSERT INTO orders (order_id, number, merchant_id, studio_id, buyer_id, channel, state, currency,
+      subtotal_cents, discount_cents, tax_cents, tip_cents, total_cents, created_at, version)
+    SELECT 'bill' || value, 100 + value, 'mer_00000000010000000000000000',
+      'stu_00000000010000000000000000', 'per_00000000020000000000000000', 'billing',
+      'awaiting_payment', 'USD', 100, 0, 0, 0, 100, 0, 1
+    FROM json_each('[1, 2, 3, 4]');
+    INSERT INTO payments (payment_id, order_id, merchant_id, tender, amount_cents,
+      platform_fee_base_cents, state, attempt, idempotency_key, created_at)
+    VALUES ('asked', 'bill4', 'mer_00000000010000000000000000', 'card', 100, 0, 'processing', 1,
+      'asked', 0);
+    INSERT INTO sites (site_id, name, origins_json, returns_json, allows_json, created_at, version)
+    VALUES ('site', 'Ours', '[]', '[]', '[]', 0, 1);
+    INSERT INTO box_orders (order_id, credit_cents) VALUES ('bill1', 0);
+    INSERT INTO box_bills (order_id, site_id, origin, ends_at, tries_before)
+    VALUES ('bill1', 'site', 'https://example.com', 1, 0);";
+
+#[test]
+fn a_bill_that_was_paid_since_is_not_owed_again() {
+    let mut past = Past::new();
+    past.office.studio.script(BILLS);
+    let old = past.back_up();
+    past.go_to("2027-01-08T14:00:00Z");
+    past.office.studio.script(
+        "UPDATE payments SET state = 'succeeded';
+         UPDATE orders SET state = 'paid', paid_at = 1799416800000 WHERE order_id IN ('bill1', 'bill4');
+         UPDATE orders SET state = 'void' WHERE order_id = 'bill2';",
+    );
+    assert_eq!(past.refusal(&old, false), None);
+    let states = |state| past.office.studio.count(state);
+    let gone =
+        "SELECT count(*) AS n FROM orders WHERE state = 'void' AND order_id IN ('bill1', 'bill2')";
+    assert_eq!(states(gone), 2);
+    // The third is still owed. Stripe says of the fourth that it is paid.
+    let owed = "SELECT count(*) AS n FROM orders WHERE state = 'awaiting_payment' AND order_id IN ('bill3', 'bill4')";
+    assert_eq!(states(owed), 2);
+    let boxes = "SELECT count(*) AS n FROM box_bills";
+    assert_eq!(past.office.studio.count(boxes), 0);
+}
+
 #[test]
 fn a_month_that_was_paid_since_is_not_charged_again() {
     let (past, old) = with_a_past();

@@ -931,6 +931,14 @@ VALUES
    'https://old.example.com/keep', '{}'),
   ('ord_00000000030000000000000000', 'sit_00000000010000000000000000',
    'https://old.example.com.co/keep', '{}');
+INSERT INTO box_orders (order_id, credit_cents)
+VALUES ('ord_00000000020000000000000000', 0), ('ord_00000000030000000000000000', 0);
+INSERT INTO box_bills (order_id, site_id, origin, ends_at, tries_before)
+VALUES
+  ('ord_00000000020000000000000000', 'sit_00000000010000000000000000',
+   'https://old.example.com/keep', 1, 0),
+  ('ord_00000000030000000000000000', 'sit_00000000010000000000000000',
+   'https://old.example.com.co/keep', 1, 0);
 INSERT INTO short_links (code, target, source, medium, created_at)
 VALUES ('lnk1', 'https://old.example.com/landing', 's', 'm', 0),
        ('lnk2', 'https://old.example.com.co/landing', 's', 'm', 0);
@@ -1063,6 +1071,12 @@ fn a_rewrite_stops_at_the_end_of_the_address_in_site_columns() {
         "/keep",
         "SELECT origin AS v FROM site_orders WHERE order_id = 'ord_00000000030000000000000000'",
         "SELECT origin AS v FROM site_orders WHERE order_id = 'ord_00000000020000000000000000'",
+    );
+    neighbour_and_path(
+        &store,
+        "/keep",
+        "SELECT origin AS v FROM box_bills WHERE order_id = 'ord_00000000030000000000000000'",
+        "SELECT origin AS v FROM box_bills WHERE order_id = 'ord_00000000020000000000000000'",
     );
 }
 

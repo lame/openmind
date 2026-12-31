@@ -12,6 +12,7 @@
     "format": "biome format --write . && cargo fmt --all",
     "gen": "node tools/gates/generate.ts",
     "host": "node deploy/src/main.ts",
+    "board": "node tools/board/main.ts",
     "types": "tsc -b",
     "lint": "eslint --max-warnings 0 .",
     "build:web": "vite build web && vite build web --config web/vite.servers.config.ts",

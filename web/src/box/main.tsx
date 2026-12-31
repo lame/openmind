@@ -1,18 +1,27 @@
 import { createRoot } from 'react-dom/client';
 import { loadTexts, pickLanguage } from '../i18n/messages.ts';
 import { boxStripe } from '../platform/box-form.ts';
+import { type OpenRobotCheck, turnstile } from '../platform/robot-check.ts';
 import '../ui/tokens.css';
 import { BoxApp } from './app.tsx';
 import { openEar } from './page-around.ts';
 
 const send = window.fetch.bind(window);
+const madeUp = () => import('./try-out.tsx');
 const stripe = async (publicKey: string, isTryOut: boolean) =>
   isTryOut
-    ? import('./try-out.tsx').then(
+    ? madeUp().then(
         ({ madeUpStripe }) => madeUpStripe(send, document),
         () => null,
       )
     : boxStripe(publicKey);
+const robots: OpenRobotCheck = (asked, isTryOut) =>
+  isTryOut
+    ? madeUp().then(
+        ({ madeUpRobots }) => madeUpRobots(asked),
+        () => null,
+      )
+    : turnstile(asked);
 
 const hear = openEar(window);
 const place = document.getElementById('box');
@@ -33,6 +42,7 @@ createRoot(place).render(
     ticket={ticket}
     language={language}
     stripe={stripe}
+    robots={robots}
     // eslint-disable-next-line no-restricted-syntax -- the one place of the box where the time comes in
     now={() => new Date()}
   />,

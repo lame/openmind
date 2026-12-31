@@ -4,11 +4,11 @@ use jiff::Timestamp;
 use openmind_core::id::{Challenge, Id, Order, Payment, Person};
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql};
-use openmind_ports::repos::payment_box::{CardCodeRow, PaymentBoxRepo};
+use openmind_ports::repos::payment_box::{BillBox, CardCodeRow, PaymentBoxRepo};
 
 use super::SqlRepos;
 use super::site_sessions::{facts, place};
-use crate::columns::{at, cents, first, number, parsed};
+use crate::columns::{at, cents, first, number, parsed, time};
 
 fn card_code(row: &dyn Row) -> Result<CardCodeRow, DbFault> {
     Ok(CardCodeRow {
@@ -35,6 +35,51 @@ impl<S: Sql> PaymentBoxRepo for SqlRepos<'_, S> {
             "SELECT credit_cents FROM box_orders WHERE order_id = ?",
             &[order.as_str().into()],
             |row| cents(row, "credit_cents"),
+        )?;
+        Ok(first(found))
+    }
+
+    fn open_bill(&self, bill: &BillBox, now: Timestamp) -> Result<(), DbFault> {
+        let order = bill.order.as_str();
+        self.0.run(
+            "INSERT INTO box_orders (order_id, credit_cents) VALUES (?, 0)
+             ON CONFLICT (order_id) DO UPDATE SET left_at = NULL",
+            &[order.into()],
+        )?;
+        self.0.run(
+            "INSERT INTO box_bills (order_id, site_id, origin, ends_at, tries_before)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (order_id) DO UPDATE SET site_id = excluded.site_id,
+               origin = excluded.origin, ends_at = excluded.ends_at,
+               tries_before = excluded.tries_before",
+            &[
+                order.into(),
+                bill.place.site.as_str().into(),
+                bill.place.origin.as_str().into(),
+                at(bill.ends_at),
+                i64::from(bill.tries_before).into(),
+            ],
+        )?;
+        self.0.run(
+            "UPDATE site_challenges SET attempts_left = 0, opened_hash = NULL,
+               expires_at = min(expires_at, ?) WHERE order_id = ?",
+            &[at(now), order.into()],
+        )?;
+        Ok(())
+    }
+
+    fn bill_box(&self, order: &Id<Order>) -> Result<Option<BillBox>, DbFault> {
+        let found = self.0.rows(
+            "SELECT * FROM box_bills WHERE order_id = ?",
+            &[order.as_str().into()],
+            |row| {
+                Ok(BillBox {
+                    order: parsed(row, "order_id")?,
+                    place: place(row)?,
+                    ends_at: time(row, "ends_at")?,
+                    tries_before: number(row, "tries_before")?,
+                })
+            },
         )?;
         Ok(first(found))
     }
@@ -78,7 +123,11 @@ impl<S: Sql> PaymentBoxRepo for SqlRepos<'_, S> {
 
     fn declines_of(&self, person: &Id<Person>, since: Timestamp) -> Result<u32, DbFault> {
         let found = self.0.rows(
-            "SELECT count(*) AS n FROM card_declines WHERE person_id = ? AND at > ?",
+            "SELECT (SELECT count(*) FROM card_declines WHERE person_id = ?1 AND at > ?2)
+               + (SELECT count(*) FROM orders JOIN payments USING (order_id)
+                    JOIN box_payments USING (payment_id)
+                  WHERE orders.buyer_id = ?1 AND payments.created_at > ?2 AND payments.state IN
+                    ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain')) AS n",
             &[person.as_str().into(), at(since)],
             |row| number(row, "n"),
         )?;
@@ -87,7 +136,10 @@ impl<S: Sql> PaymentBoxRepo for SqlRepos<'_, S> {
 
     fn declines_from(&self, network: &str, since: Timestamp) -> Result<u32, DbFault> {
         let found = self.0.rows(
-            "SELECT count(*) AS n FROM card_declines WHERE network_hash = ? AND at > ?",
+            "SELECT (SELECT count(*) FROM card_declines WHERE network_hash = ?1 AND at > ?2)
+               + (SELECT count(*) FROM box_payments JOIN payments USING (payment_id)
+                  WHERE network_hash = ?1 AND payments.created_at > ?2 AND payments.state IN
+                    ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain')) AS n",
             &[network.into(), at(since)],
             |row| number(row, "n"),
         )?;

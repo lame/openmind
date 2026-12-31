@@ -2,6 +2,7 @@ import { createBrowserHistory } from '@tanstack/react-router';
 import { createRoot } from 'react-dom/client';
 import { loadTexts, pickLanguage } from '../i18n/messages.ts';
 import { browser } from '../platform/browser.ts';
+import type { Platform } from '../platform/platform.ts';
 import { NotLoaded } from '../ui/not-loaded.tsx';
 import '../ui/tokens.css';
 import { App } from './app.tsx';
@@ -23,11 +24,21 @@ loadTexts(language).catch(() => {
     />,
   );
 });
+const send = window.fetch.bind(window);
+const platform: Platform = {
+  ...browser,
+  cardForm: async (asked) => {
+    if (!asked.isTryOut) {
+      return browser.cardForm(asked);
+    }
+    const load = import('../parts/made-up-form.tsx').then(
+      ({ madeUpForm }) => madeUpForm(send, document),
+      () => null,
+    );
+    const form = await load;
+    return form === null ? null : form(asked);
+  },
+};
 root.render(
-  <App
-    send={window.fetch.bind(window)}
-    language={language}
-    platform={browser}
-    history={createBrowserHistory()}
-  />,
+  <App send={send} language={language} platform={platform} history={createBrowserHistory()} />,
 );

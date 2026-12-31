@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { experimental_readRawConfig } from 'wrangler';
 import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { isFields, isList, parseJson, type Fields } from '../../deploy/src/json.ts';
-import { isInsideRepository, schemaVersion, SETTINGS, sha256Hex, workerSettings } from './parts.ts';
+import {
+  isInsideRepository,
+  refuseUnknownKey,
+  schemaVersion,
+  SETTINGS,
+  sha256Hex,
+  workerSettings,
+} from './parts.ts';
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -110,5 +117,22 @@ describe('release parts', () => {
     expect(sha256Hex(encode(''))).toBe(
       'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     );
+  });
+});
+
+describe('refuseUnknownKey', () => {
+  const trusted = [{ name: 'the first', public_key: 'made-up-key' }];
+
+  it('takes a key that installers trust, and any while they name none', () => {
+    expect(() => {
+      refuseUnknownKey(trusted, 'made-up-key');
+      refuseUnknownKey([], 'another-key');
+    }).not.toThrow();
+  });
+
+  it('names the public half of any other', () => {
+    expect(() => {
+      refuseUnknownKey(trusted, 'another-key');
+    }).toThrow(/public half is another-key/);
   });
 });

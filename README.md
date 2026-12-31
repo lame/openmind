@@ -29,10 +29,11 @@ serve the iPhone and Android apps too.
 | `packages/cli` | The command line tool `openmind`, for people and their assistants. [How to use it](packages/cli/README.md) |
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
-| `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
+| `tests/worker` | Tests inside Cloudflare's runtime, on your own machine. `journeys` follows each role through its work |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
+| `tools/board` | A page with the progress towards v0.1, read from the plan and the issues on GitHub. Only this computer can open it, or with `--address` also one of its networks |
 | `tools/release` | Builds and signs a release: `docs/ci-and-releases.md` |
 | `tools/offline-key` | Makes the offline key that opens the managed companies' root keys, and opens them: [the steps](docs/offline-key.md) |
 | `tools/open-backup` | Opens a downloaded backup with the root key alone |
@@ -52,6 +53,7 @@ npm install
 cargo install worker-build@0.10.0 --locked   # compiles Rust for Cloudflare
 npm run gate                   # everything a commit must pass
 npm run format                 # fix the format
+npm run board                  # the progress towards v0.1, at http://127.0.0.1:8788. It needs `gh`, signed in
 npm run gen                    # after a change to an action: API description, web types, agent tools
 npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes

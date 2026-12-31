@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../api/client.ts';
 import type { BoxFormAsk, BoxStripe, Typed } from '../platform/box-form.ts';
+import type { OpenRobotCheck, RobotAsk, RobotWidget } from '../platform/robot-check.ts';
 import { alertText, press, refused, type } from '../testing/screen.tsx';
 import { BoxApp } from './app.tsx';
 import type { FromBox } from './messages.ts';
@@ -54,7 +55,9 @@ const shown: Schemas['BoxShown'] = {
   repeats: null,
   has_saved_card: false,
   is_try_out: false,
+  is_bill: false,
   public_key: 'pk_test_1',
+  robot_check: null,
   now: { type: 'ready' },
   ends_at: null,
 };
@@ -93,13 +96,14 @@ const told = () =>
 function stripe(typed: Typed = { token: 'ctoken_1' }, canShowBank = true) {
   const asked: BoxFormAsk[] = [];
   const drawn = vi.fn();
+  const read = vi.fn(() => Promise.resolve(typed));
   const bankCheck = vi.fn(() => Promise.resolve(canShowBank));
   const made: BoxStripe = {
     form: (ask) => {
       asked.push(ask);
       ask.place.textContent = 'The form of Stripe';
       return Promise.resolve({
-        read: () => Promise.resolve(typed),
+        read,
         draw: drawn,
         close: () => undefined,
       });
@@ -109,13 +113,20 @@ function stripe(typed: Typed = { token: 'ctoken_1' }, canShowBank = true) {
   return {
     asked,
     drawn,
+    read,
     bankCheck,
     stripe: () => Promise.resolve<BoxStripe | null>(made),
   };
 }
 
 /** What the server says to a path, one answer after another. The last one stays. */
-function open(answers: Record<string, unknown[]>, opened = stripe().stripe) {
+const noRobots: OpenRobotCheck = () => Promise.resolve(null);
+
+function open(
+  answers: Record<string, unknown[]>,
+  opened = stripe().stripe,
+  robots: OpenRobotCheck = noRobots,
+) {
   const sent: { path: string; ticket: string | null; input: unknown; secret?: string }[] = [];
   const send: typeof fetch = (path, request) => {
     const at = typeof path === 'string' ? path : '';
@@ -136,6 +147,7 @@ function open(answers: Record<string, unknown[]>, opened = stripe().stripe) {
       ticket="tkt"
       language="en"
       stripe={opened}
+      robots={robots}
       now={() => new Date('2027-01-05T14:30:00Z')}
     />,
   );
@@ -184,7 +196,10 @@ it('takes a card, and tells the page to look, never that it is paid', async () =
   expect(sent.find(({ path }) => path === PAY)).toEqual({
     path: PAY,
     ticket: 'Ticket tkt',
-    input: { with: { type: 'new_card', confirmation_token: 'ctoken_1', email: null } },
+    input: {
+      with: { type: 'new_card', confirmation_token: 'ctoken_1', email: null },
+      robot_answer: null,
+    },
   });
   expect(told()).toEqual([
     { v: 1, type: 'ready' },
@@ -311,7 +326,7 @@ it('pays with a saved card after a code by email', async () => {
   expect(sent.find(({ path }) => path === OPEN)?.input).toEqual({ code: '1234 5678' });
   expect(sent.find(({ path }) => path === PAY)).toMatchObject({
     secret: 'opened_1',
-    input: { with: { type: 'saved_card', card_id: 'pm_2' } },
+    input: { with: { type: 'saved_card', card_id: 'pm_2' }, robot_answer: null },
   });
 });
 
@@ -461,6 +476,12 @@ it('says that the time is over when a card came too late', async () => {
   expect(screen.queryByRole('button')).toBeNull();
 });
 
+it('says that a bill is still owed when no other card can be tried', async () => {
+  open({ [SHOW]: [{ ...at({ type: 'declined', try_again: false }), is_bill: true }] });
+  says(hello);
+  expect(await alertText()).toContain('the bill is still open');
+});
+
 it('looks again by itself when the time is over', async () => {
   open({
     [SHOW]: [{ ...shown, ends_at: '2027-01-05T14:29:59.1Z' }, at({ type: 'over' })],
@@ -479,4 +500,313 @@ it('is busy for as long as a card is asked', async () => {
   await screen.findByRole('status');
   const busy = told().filter(({ type }) => type === 'busy');
   expect(busy).toEqual([{ v: 1, type: 'busy', busy: true }]);
+});
+
+function robotCheck(canShow = true) {
+  const asked: RobotAsk[] = [];
+  const again = vi.fn();
+  const close = vi.fn();
+  const widget: RobotWidget = { again, close };
+  const robots: OpenRobotCheck = (ask) => {
+    asked.push(ask);
+    return Promise.resolve(canShow ? widget : null);
+  };
+  return { asked, again, close, robots };
+}
+
+const robotShown = { ...shown, robot_check: 'site_1' };
+
+it('opens no robot check when the box asks for none', async () => {
+  const card = stripe();
+  const robot = robotCheck();
+  const sent = open({ [SHOW]: [shown], [PAY]: [{ type: 'paid' }] }, card.stripe, robot.robots);
+  says(hello);
+  await screen.findByRole('button', { name: 'Pay $96.30' });
+  expect(robot.asked).toEqual([]);
+  await press('Pay $96.30');
+  await waitFor(() => {
+    expect(sent.find(({ path }) => path === PAY)).toBeTruthy();
+  });
+  expect(robot.asked).toEqual([]);
+  expect(robot.again).not.toHaveBeenCalled();
+});
+
+it('opens the check with the site key, language and theme of the box', async () => {
+  const card = stripe();
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, card.stripe, robot.robots);
+  says(hello);
+  await screen.findByRole('button', { name: 'Pay $96.30' });
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  expect(robot.asked[0]).toMatchObject({
+    siteKey: 'site_1',
+    language: 'en',
+    isDark: false,
+  });
+  expect(
+    screen.getByText('Some cards were declined. Please show that you are a person.'),
+  ).toBeTruthy();
+});
+
+it('opens the check in the dark when the look is dark', async () => {
+  const card = stripe();
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, card.stripe, robot.robots);
+  const look = {
+    text: '#ffffff',
+    background: '#111111',
+    accent: '#eeeeee',
+    fontSize: 16,
+    corner: 0,
+    font: 'sans',
+    labels: 'above',
+  };
+  act(() => {
+    for (const data of [hello, { v: 1, type: 'look', look }]) {
+      const event = new MessageEvent('message', { data, origin: WEBSITE });
+      Object.defineProperty(event, 'source', { value: around });
+      window.dispatchEvent(event);
+    }
+  });
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  expect(robot.asked[0]?.isDark).toBe(true);
+});
+
+it('does not send a card before the check has an answer', async () => {
+  const card = stripe();
+  const robot = robotCheck();
+  const sent = open({ [SHOW]: [robotShown], [PAY]: [{ type: 'paid' }] }, card.stripe, robot.robots);
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  await press('Pay $96.30');
+  expect(await alertText()).toBe('Please finish the check above first.');
+  expect(sent.map(({ path }) => path)).not.toContain(PAY);
+  expect(card.read).not.toHaveBeenCalled();
+});
+
+it('opens the check anew when the look turns dark', async () => {
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, stripe().stripe, robot.robots);
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  const look = {
+    text: '#ffffff',
+    background: '#111111',
+    accent: '#eeeeee',
+    fontSize: 16,
+    corner: 0,
+    font: 'sans',
+    labels: 'above',
+  };
+  says({ v: 1, type: 'look', look });
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(2);
+  });
+  expect(robot.close).toHaveBeenCalledOnce();
+  expect(robot.asked[1]?.isDark).toBe(true);
+});
+
+it('sends no answer that is over by now, and says so at each press', async () => {
+  const robot = robotCheck();
+  const sent = open({ [SHOW]: [robotShown] }, stripe().stripe, robot.robots);
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  act(() => {
+    robot.asked[0]?.onAnswer('answer_1');
+    robot.asked[0]?.onAnswer(null);
+  });
+  await press('Pay $96.30');
+  const first = await screen.findByText('Please finish the check above first.');
+  await press('Pay $96.30');
+  expect(await screen.findByText('Please finish the check above first.')).not.toBe(first);
+  expect(sent.map(({ path }) => path)).not.toContain(PAY);
+});
+
+it('opens no check beside a form that can not be shown', async () => {
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, () => Promise.resolve(null), robot.robots);
+  says(hello);
+  await screen.findByText('The form can not be shown here.');
+  expect(robot.asked).toEqual([]);
+});
+
+it('sends the answer with a new card, and asks for another after a try', async () => {
+  const card = stripe();
+  const robot = robotCheck();
+  const sent = open(
+    {
+      [SHOW]: [robotShown, at({ type: 'paid' })],
+      [PAY]: [{ type: 'paid' }],
+    },
+    card.stripe,
+    robot.robots,
+  );
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  act(() => {
+    robot.asked[0]?.onAnswer('answer_1');
+  });
+  await press('Pay $96.30');
+  expect(await screen.findByText(/^It is paid/)).toBeTruthy();
+  expect(sent.find(({ path }) => path === PAY)?.input).toMatchObject({
+    robot_answer: 'answer_1',
+  });
+  expect(robot.again).toHaveBeenCalledOnce();
+});
+
+it('asks for another answer after a card was declined', async () => {
+  const card = stripe();
+  const robot = robotCheck();
+  const show: unknown[] = [robotShown];
+  const sent = open(
+    {
+      [SHOW]: show,
+      [PAY]: [{ type: 'declined', try_again: true }],
+    },
+    card.stripe,
+    robot.robots,
+  );
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  act(() => {
+    robot.asked[0]?.onAnswer('answer_1');
+  });
+  show.push(at({ type: 'declined', try_again: true }));
+  await press('Pay $96.30');
+  await waitFor(() => {
+    expect(robot.again).toHaveBeenCalledOnce();
+  });
+  expect(sent.find(({ path }) => path === PAY)?.input).toMatchObject({
+    robot_answer: 'answer_1',
+  });
+});
+
+it('sends the answer with a saved card', async () => {
+  const robot = robotCheck();
+  const show: unknown[] = [{ ...shown, has_saved_card: true, robot_check: 'site_1' }];
+  const sent = open(
+    {
+      [SHOW]: show,
+      [CODE]: [{ minutes: 10 }],
+      [OPEN]: [CARDS],
+      [PAY]: [{ type: 'working' }],
+    },
+    stripe().stripe,
+    robot.robots,
+  );
+  says(hello);
+  await press('Use a card you saved');
+  await press('Send the digits');
+  await type('The 8 digits from the email', '1234 5678');
+  await press('Go on');
+  (await screen.findByLabelText('Mastercard •••• 4444')).click();
+  await waitFor(() => {
+    expect(robot.asked.length).toBeGreaterThanOrEqual(1);
+  });
+  act(() => {
+    robot.asked.at(-1)?.onAnswer('answer_saved');
+  });
+  show.splice(0, 1, at({ type: 'paid' }));
+  await press('Pay $96.30');
+  expect(await screen.findByText(/^It is paid/)).toBeTruthy();
+  expect(sent.find(({ path }) => path === PAY)).toMatchObject({
+    secret: 'opened_1',
+    input: { with: { type: 'saved_card', card_id: 'pm_2' }, robot_answer: 'answer_saved' },
+  });
+  expect(robot.again).toHaveBeenCalled();
+});
+
+it('shows the check after a pay was refused for it, and keeps the form', async () => {
+  const card = stripe();
+  const robot = robotCheck();
+  const show: unknown[] = [shown, robotShown];
+  const sent = open(
+    { [SHOW]: show, [PAY]: [refused('needs_robot_check')] },
+    card.stripe,
+    robot.robots,
+  );
+  says(hello);
+  await screen.findByRole('button', { name: 'Pay $96.30' });
+  expect(robot.asked).toEqual([]);
+  await press('Pay $96.30');
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  expect(robot.asked[0]?.siteKey).toBe('site_1');
+  expect(await alertText()).toBe('Please show that you are a person, then pay again.');
+  expect(sent.find(({ path }) => path === PAY)?.input).toMatchObject({ robot_answer: null });
+  expect(card.asked).toHaveLength(1);
+});
+
+it('says when the check can not be shown', async () => {
+  const robot = robotCheck(false);
+  open({ [SHOW]: [robotShown] }, stripe().stripe, robot.robots);
+  says(hello);
+  expect(
+    await screen.findByText(
+      'The check can not be shown here. Try again later, or pay at the studio.',
+    ),
+  ).toBeTruthy();
+});
+
+it('says when the widget of the check fails', async () => {
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, stripe().stripe, robot.robots);
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  act(() => {
+    robot.asked[0]?.onFailed();
+  });
+  expect(
+    await screen.findByText(
+      'The check can not be shown here. Try again later, or pay at the studio.',
+    ),
+  ).toBeTruthy();
+});
+
+it('closes the check when the box goes away, also if it opens later', async () => {
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, stripe().stripe, robot.robots);
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  cleanup();
+  expect(robot.close).toHaveBeenCalledOnce();
+
+  const asked: RobotAsk[] = [];
+  let finish: (widget: RobotWidget | null) => void = () => undefined;
+  const robots: OpenRobotCheck = (ask) => {
+    asked.push(ask);
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  };
+  open({ [SHOW]: [robotShown] }, stripe().stripe, robots);
+  says(hello);
+  await waitFor(() => {
+    expect(asked).toHaveLength(1);
+  });
+  cleanup();
+  const widget: RobotWidget = { again: vi.fn(), close: vi.fn() };
+  finish(widget);
+  await waitFor(() => {
+    expect(widget.close).toHaveBeenCalledOnce();
+  });
 });

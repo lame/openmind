@@ -44,6 +44,8 @@ export interface CardFormAsk {
   readonly goal: 'pay' | 'save';
   /** Where a bank sends the person back to, if it has to see them. */
   readonly back: string;
+  /** Nothing here is real, also not the cards. */
+  readonly isTryOut: boolean;
 }
 
 export interface CardForm {

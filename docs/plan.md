@@ -44,6 +44,12 @@ was seen to work for real.
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
 | 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
 
+The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
+They find mistakes early, and they answer none of these lines.
+
+The [progress board](../tools/board) counts the first words of "Today", so keep them exact: "Yes" is proven, "No. Built" is built
+and not proven, and anything else is not built. Being built and being proven each give half of a line.
+
 So two things are still to build (8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
 shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
@@ -72,7 +78,8 @@ The first studio is chosen.
 
 1. Does the first studio's owner agree to a rehearsal with its real data?
 2. When to open the accounts that v0.1 can't do without: Cloudflare with a domain, and Stripe.
-3. Where the key that signs releases is kept ([how it is made](ci-and-releases.md#the-signed-package)).
+
+Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has to [make it](ci-and-releases.md#the-key).
 
 ## The epics
 
@@ -99,8 +106,8 @@ Points 1, 3 and 6 were decided. The rest of the order is a proposal.
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
-3. Beside it, because it was already planned to follow at once: made-up cards on our own pages ([#134](https://github.com/lame/openmind/issues/134)), then
-   open bills in the payment box ([#135](https://github.com/lame/openmind/issues/135)), then the bot check ([#136](https://github.com/lame/openmind/issues/136)).
+3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
+   **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
    This waits for accounts.
 5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) and the first signed release ([#130](https://github.com/lame/openmind/issues/130)), then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
@@ -116,11 +123,14 @@ Points 1, 3 and 6 were decided. The rest of the order is a proposal.
 **Done:** Checks on each commit, the database and its migrations, one client for all outside calls, one list of
 actions from which the API, the web types and the agent tools are made ([#2](https://github.com/lame/openmind/pull/2) to [#7](https://github.com/lame/openmind/pull/7), [#21](https://github.com/lame/openmind/pull/21)). Backups and live updates
 ([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
-the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)).
+the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
+([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. A page
+that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)).
 
 **Open:**
 
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
+- [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
@@ -186,11 +196,13 @@ and is compared with the rules ([#174](https://github.com/lame/openmind/pull/174
 line of business at a time and practice beside the old system ([#72](https://github.com/lame/openmind/pull/72)), reading Mindbody directly, notes, joining two
 records ([#80](https://github.com/lame/openmind/pull/80)). The old system's signed notices give the practice the time of each booking and cancel
 ([#128](https://github.com/lame/openmind/issues/128)), and a visit split off a membership stays a member's for fees and pay
-([#127](https://github.com/lame/openmind/issues/127)). Both were tried only with made-up data.
+([#127](https://github.com/lame/openmind/issues/127)). Both were tried only with made-up data. Each place with a
+client's data is written down and what was missing is mended ([#181](https://github.com/lame/openmind/issues/181)); at a real Cloudflare account it is not proven.
 
 **For v0.1:**
 
-- [#125](https://github.com/lame/openmind/issues/125) v0.1: rehearse with a real studio's data
+- [#125](https://github.com/lame/openmind/issues/125) v0.1: rehearse with a real studio's data. Every box of
+  [the checklist](real-data-checklist.md) is ticked before the first real file goes in
 - [#170](https://github.com/lame/openmind/issues/170) v0.1: compare what the old system and Openmind answer. The notices, the new reading
   soon after one and the address for a website's answers are built. Open: trying them with a real studio
 - [#126](https://github.com/lame/openmind/issues/126) v0.1: practise for a week beside the old system
@@ -222,13 +234,11 @@ The small repository behind a deploy button, and the page that makes its secrets
 
 **Done:** Sign-in on websites ([#53](https://github.com/lame/openmind/pull/53)), the payment box ([#58](https://github.com/lame/openmind/pull/58)), saved cards, the SDK and the guide for agents ([#69](https://github.com/lame/openmind/pull/69)), news
 to a site's server, the snapshot and the try-out studio ([#84](https://github.com/lame/openmind/pull/84)), made-up cards in the box and `openmind check-site`
-([#91](https://github.com/lame/openmind/pull/91)).
+([#91](https://github.com/lame/openmind/pull/91)), made-up cards on our own pages, open bills in the box, and a check for robots
+after many declined cards ([#177](https://github.com/lame/openmind/pull/177)).
 
 **Open:**
 
-- [#134](https://github.com/lame/openmind/issues/134) Try-out studio: made-up cards on our own payment pages
-- [#135](https://github.com/lame/openmind/issues/135) Pay an open bill on the studio's own website
-- [#136](https://github.com/lame/openmind/issues/136) Bot check (Turnstile) in the payment box
 - [#137](https://github.com/lame/openmind/issues/137) Hold the trial: agents new to Openmind build a site
 - [#138](https://github.com/lame/openmind/issues/138) Rest of the interface for websites
 
@@ -363,7 +373,7 @@ Each piece of work takes a range, so that two never use the same number.
 | Range | For | Used |
 |---|---|---|
 | 0001 to 0133 | What is merged | Leave the gaps |
-| 0134, 0175 to 0179 | Payment box and try-out studio | |
+| 0134, 0175 to 0179 | Payment box and try-out studio | 0175, 0176 |
 | 0135 to 0139 | Hosting | 0135 |
 | 0140 to 0149 | Video and live | 0140, 0141 |
 | 0150 to 0154 | Websites that sign in with Openmind | 0150, 0151 |
@@ -372,6 +382,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0170 to 0174 | Marketing emails | 0170 |
 | 0180 to 0184 | Deleting a client's data | |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
-| **From 0190** | **The next work. Write your range here** | |
+| 0190 to 0194 | Securing what holds a client's data | None needed, free again |
+| **From 0195** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

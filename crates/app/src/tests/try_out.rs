@@ -1,22 +1,31 @@
 //! What makes a try-out studio one, and keeps every other from being one.
 
+use jiff::SignedDuration;
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::instructors::SetInstructor;
+use openmind_contract::sign_in::SetUp;
 use openmind_contract::site_facts::SiteFacts;
 use openmind_contract::snapshot::{GetSnapshot, Snapshot};
 use openmind_core::access::Actor;
 use openmind_core::card_account::AccountKeys;
+use openmind_core::id::{Id, Merchant, Order, Payment};
+use openmind_core::money::Cents;
+use openmind_core::payment::PaymentState;
+use openmind_core::sign_in::after;
 use openmind_core::site::Origin;
+use openmind_ports::effects::{Effect, Lanes};
+use openmind_ports::repos::card_payments::CardPaymentRow;
 use openmind_ports::repos::try_out::TryOutMail;
 use openmind_ports::repos::{Ending, Repos, Store};
 
 use super::office::{ANA, BO, Office};
 use super::private::Private;
 use super::second_factor::read;
+use super::sign_in::Desk;
 use super::*;
 use crate::action::{Said, Stop};
 use crate::try_out::fill::{NotFilled, fill};
-use crate::try_out::{CannotStart, keep_mail, let_in, mails, settle};
+use crate::try_out::{CannotStart, has_news, keep_mail, let_in, mails, settle};
 
 #[test]
 fn a_studio_is_a_try_out_from_the_start_or_never() {
@@ -185,6 +194,27 @@ fn no_other_account_takes_cards_in_a_try_out() {
 }
 
 #[test]
+fn only_a_try_out_that_is_set_up_by_hand_begins_with_made_up_cards() {
+    for (is_try_out, expected) in [(true, vec!["pk_test_try_out_studio"]), (false, vec![])] {
+        let studio = Studio::empty();
+        let settled = settle(&studio.store, is_try_out, Timestamp::UNIX_EPOCH);
+        assert_eq!(settled, Ok(()));
+        let desk = Desk::of(studio);
+        assert!(desk.act(None, &SetUp::example()).is_ok());
+        let again = desk.act(None, &SetUp::example());
+        assert_eq!(again.unwrap_err().problem.code, ProblemCode::AlreadySetUp);
+        let mut accounts = Vec::new();
+        let looked = desk.studio.store.look(&mut |repos| {
+            accounts = repos.connections().card_accounts()?;
+            Ok(())
+        });
+        assert_eq!(looked, Ok(()));
+        let keys: Vec<_> = accounts.iter().map(|one| one.public.as_str()).collect();
+        assert_eq!(keys, expected);
+    }
+}
+
+#[test]
 fn what_the_made_up_cards_know_is_kept() {
     let copy = Studio::empty();
     let reads = || {
@@ -205,4 +235,66 @@ fn what_the_made_up_cards_know_is_kept() {
         assert_eq!(kept, Ok(()));
         assert_eq!(reads().as_deref(), Some(known));
     }
+}
+
+#[test]
+fn news_of_a_try_out_payment_plans_one_look() {
+    let studio = Studio::set_up();
+    studio.script(
+        "INSERT INTO orders VALUES ('ord_00000000010000000000000000', 1,
+           'mer_00000000010000000000000000', 'stu_00000000110000000000000000', NULL, NULL, 'web',
+           'awaiting_payment', 'USD', 100, 0, 0, 0, 100, NULL, NULL, 0, 0, 1);",
+    );
+    let payment: Id<Payment> = id(1);
+    let row = CardPaymentRow {
+        id: payment.clone(),
+        order: id::<Order>(1),
+        merchant: id::<Merchant>(1),
+        amount: Cents::new(100).unwrap(),
+        goods: Cents::new(100).unwrap(),
+        state: PaymentState::NeedsClient,
+        provider: None,
+        attempt: 1,
+        card: None,
+        here: None,
+        reader: None,
+        failure: None,
+        created_at: Timestamp::UNIX_EPOCH,
+        settled_at: None,
+    };
+    let added = studio.store.change(&mut |repos| {
+        repos.card_payments().add(&row)?;
+        Ok(Ending::Keep)
+    });
+    assert_eq!(added, Ok(()));
+    let ask = studio.ask(&Actor::Visitor);
+    let at = after(ask.now, SignedDuration::from_secs(16));
+    assert_eq!(has_news(&studio.store, payment.as_str(), at, &ask), Ok(()));
+    let mut taken = Vec::new();
+    let claimed = studio.store.change(&mut |repos| {
+        taken = repos.effects().claim_due(at, at, 5, Lanes::AllOthers)?;
+        Ok(Ending::Undo)
+    });
+    assert_eq!(claimed, Ok(()));
+    let wanted = Effect::FollowPayment {
+        payment,
+        asked: None,
+    };
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].effect, wanted);
+
+    let empty = Studio::set_up();
+    let ask = empty.ask(&Actor::Visitor);
+    assert_eq!(has_news(&empty.store, "not-an-id", ask.now, &ask), Ok(()));
+    let unknown = id::<Payment>(9);
+    assert_eq!(
+        has_news(&empty.store, unknown.as_str(), ask.now, &ask),
+        Ok(())
+    );
+    let mut next = None;
+    let looked = empty.store.look(&mut |repos| {
+        next = repos.effects().next_due()?;
+        Ok(())
+    });
+    assert_eq!((looked, next), (Ok(()), None));
 }

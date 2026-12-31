@@ -12,7 +12,8 @@ use openmind_ports::payments::{
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
 use openmind_testkit::stripe::{
-    CAREFUL_BANK, EMPTY_CARD, FakeStripe, GOOD_CARD, Mishap, STOLEN_CARD,
+    CAREFUL_BANK, EMPTY_CARD, FakeStripe, GOOD_CARD, LANDS_AFTER, LATE_CARD, Mishap, STOLEN_CARD,
+    TypedIn,
 };
 
 use super::*;
@@ -259,7 +260,7 @@ fn a_card_is_saved_seen_and_removed() {
     let customer = done(block_on(stripe.customer(&Id::example(1))));
     assert_eq!(done(block_on(stripe.customer(&Id::example(1)))), customer);
     let secret = done(block_on(stripe.save_method(&customer)));
-    assert_eq!(secret.reveal(), "seti_1_secret");
+    assert_eq!(secret.reveal(), "seti_cus_000_secret");
     fake.saves_card(customer.as_str());
     let methods = block_on(stripe.methods(&customer)).unwrap();
     let kind = MethodKind::Card {
@@ -548,6 +549,173 @@ fn what_it_knows_can_be_kept_as_text() {
         .stripe
         .confirm_again(&waiting.0.payment, &waits.payment, now);
     assert_eq!(done(block_on(again)).shown, Shown::Succeeded);
+}
+
+#[test]
+fn a_page_takes_the_four_made_up_cards_for_a_payment() {
+    let ours = Id::<Payment>::example(1);
+    for (card, wanted) in [
+        (GOOD_CARD, TypedIn::Taken),
+        (EMPTY_CARD, TypedIn::Declined),
+        (CAREFUL_BANK, TypedIn::BankAsks),
+        (LATE_CARD, TypedIn::OnItsWay(Some(ours.as_str().to_owned()))),
+    ] {
+        let scene = scene(&[]);
+        let started = done(block_on(scene.stripe.start(&form())));
+        let secret = started.client_secret.unwrap();
+        assert_eq!(scene.fake.types_in(secret.reveal(), card), wanted, "{card}");
+    }
+}
+
+#[test]
+fn a_page_takes_the_four_made_up_cards_to_save_a_card() {
+    for (card, saves, wanted) in [
+        (GOOD_CARD, true, TypedIn::Taken),
+        (LATE_CARD, true, TypedIn::Taken),
+        (EMPTY_CARD, false, TypedIn::Declined),
+        (CAREFUL_BANK, false, TypedIn::BankAsks),
+    ] {
+        let scene = scene(&[]);
+        let customer = done(block_on(scene.stripe.customer(&Id::example(1))));
+        let secret = done(block_on(scene.stripe.save_method(&customer)));
+        assert_eq!(secret.reveal(), "seti_cus_000_secret");
+        assert_eq!(scene.fake.types_in(secret.reveal(), card), wanted, "{card}");
+        assert_eq!(scene.fake.cards() == 1, saves, "{card}");
+    }
+}
+
+#[test]
+fn a_page_closes_the_form_for_a_manual_sale_and_for_one_it_does_not_know() {
+    let scene = scene(&[]);
+    let manual = typed("ctoken_good", None);
+    let made = done(block_on(scene.stripe.start(&manual.0)));
+    let secret = made.client_secret.unwrap();
+    assert_eq!(
+        scene.fake.types_in(secret.reveal(), GOOD_CARD),
+        TypedIn::Closed
+    );
+    for unknown in ["pi_999_secret", "pi_000", "seti_nobody_secret"] {
+        assert_eq!(
+            scene.fake.types_in(unknown, GOOD_CARD),
+            TypedIn::Closed,
+            "{unknown}"
+        );
+    }
+    assert_eq!(scene.fake.paid(), 0);
+}
+
+#[test]
+fn the_late_card_is_on_its_way_and_lands_after_a_quarter_of_a_minute() {
+    let scene = scene(&[]);
+    let started = done(block_on(scene.stripe.start(&form())));
+    let secret = started.client_secret.clone().unwrap();
+    let ours = Id::<Payment>::example(1);
+    let wanted = TypedIn::OnItsWay(Some(ours.as_str().to_owned()));
+    assert_eq!(scene.fake.types_in(secret.reveal(), LATE_CARD), wanted);
+    assert_eq!((scene.fake.open(), scene.fake.paid()), (0, 0));
+    let waiting = block_on(scene.stripe.look(&started.payment)).unwrap();
+    assert_eq!(waiting.shown, Shown::Processing);
+    // It cannot be cancelled while the money is on its way.
+    let closed = done(block_on(scene.stripe.cancel(&started.payment)));
+    assert_eq!(closed.shown, Shown::Processing);
+    scene.clock.pass(SignedDuration::from_secs(LANDS_AFTER));
+    let paid = block_on(scene.stripe.look(&started.payment)).unwrap();
+    assert_eq!(paid.shown, Shown::Succeeded);
+    assert_eq!(scene.fake.paid(), 1);
+    assert_eq!(scene.fake.balance(), 2_500 - 59);
+}
+
+#[test]
+fn the_late_card_lands_also_after_what_it_knows_is_kept() {
+    let before = scene(&[]);
+    let customer = done(block_on(before.stripe.customer(&Id::example(1))));
+    let keep = ask(PayHow::FormAndKeep { customer });
+    let started = done(block_on(before.stripe.start(&keep)));
+    let secret = started.client_secret.clone().unwrap();
+    assert!(matches!(
+        before.fake.types_in(secret.reveal(), LATE_CARD),
+        TypedIn::OnItsWay(Some(_))
+    ));
+    let after = scene(&[]);
+    assert!(after.fake.recall(&before.fake.known().unwrap()));
+    after.clock.pass(SignedDuration::from_secs(LANDS_AFTER));
+    let paid = block_on(after.stripe.look(&started.payment)).unwrap();
+    assert_eq!(paid.shown, Shown::Succeeded);
+    assert_eq!((after.fake.paid(), after.fake.cards()), (1, 1));
+    assert_eq!(after.fake.balance(), 2_500 - 59);
+}
+
+#[test]
+fn text_written_without_the_arrival_is_still_read() {
+    let before = scene(&[]);
+    let started = done(block_on(before.stripe.start(&form())));
+    let secret = started.client_secret.clone().unwrap();
+    assert!(matches!(
+        before.fake.types_in(secret.reveal(), LATE_CARD),
+        TypedIn::OnItsWay(_)
+    ));
+    let known = before.fake.known().unwrap();
+    let mut value: serde_json::Value = serde_json::from_str(&known).unwrap();
+    if let Some(sales) = value
+        .get_mut("sales")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for sale in sales {
+            if let Some(sale) = sale.as_object_mut() {
+                sale.remove("arrives_at");
+            }
+        }
+    }
+    let old = value.to_string();
+    assert!(!old.contains("arrives_at"));
+    let after = scene(&[]);
+    assert!(after.fake.recall(&old));
+    after
+        .clock
+        .pass(SignedDuration::from_secs(LANDS_AFTER.saturating_mul(2)));
+    let waiting = block_on(after.stripe.look(&started.payment)).unwrap();
+    assert_eq!(waiting.shown, Shown::Processing);
+}
+
+#[test]
+fn the_made_up_bank_pays_a_page() {
+    let scene = scene(&[]);
+    let started = done(block_on(scene.stripe.start(&form())));
+    let secret = started.client_secret.clone().unwrap();
+    let careful = scene.fake.types_in(secret.reveal(), CAREFUL_BANK);
+    assert_eq!(careful, TypedIn::BankAsks);
+    scene.fake.bank_checks(started.payment.as_str(), false);
+    assert_eq!(scene.fake.paid(), 0);
+    let showed = block_on(scene.stripe.look(&started.payment)).unwrap();
+    assert_eq!(showed.waits_for, Some(WaitsFor::Card));
+    let again = scene.fake.types_in(secret.reveal(), CAREFUL_BANK);
+    assert_eq!(again, TypedIn::BankAsks);
+    scene.fake.bank_checks(started.payment.as_str(), true);
+    assert_eq!(scene.fake.paid(), 1);
+    let paid = block_on(scene.stripe.look(&started.payment)).unwrap();
+    assert_eq!(paid.shown, Shown::Succeeded);
+}
+
+#[test]
+fn the_made_up_bank_saves_a_card() {
+    let scene = scene(&[]);
+    let customer = done(block_on(scene.stripe.customer(&Id::example(1))));
+    let save = done(block_on(scene.stripe.save_method(&customer)));
+    let careful = scene.fake.types_in(save.reveal(), CAREFUL_BANK);
+    assert_eq!(careful, TypedIn::BankAsks);
+    scene.fake.bank_checks("seti_cus_000", false);
+    assert_eq!(scene.fake.cards(), 0);
+    scene.fake.bank_checks("seti_cus_000", true);
+    assert_eq!(scene.fake.cards(), 1);
+    scene.fake.bank_checks("seti_cus_999", true);
+    assert_eq!(scene.fake.cards(), 1);
+    // Anyone may ask for this, so it has an end.
+    for _ in 0..19 {
+        scene.fake.bank_checks("seti_cus_000", true);
+    }
+    let full = scene.fake.types_in(save.reveal(), GOOD_CARD);
+    scene.fake.bank_checks("seti_cus_000", true);
+    assert_eq!((full, scene.fake.cards()), (TypedIn::Closed, 20));
 }
 
 /// The studio's database takes no text without end.

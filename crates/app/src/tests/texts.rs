@@ -17,6 +17,7 @@ use openmind_ports::effects::Lanes;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, Written};
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::robots::MadeUpRobots;
 use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::{Phones, text_fault};
 use openmind_testkit::videos::VideoShelf;
@@ -99,6 +100,7 @@ impl Studio {
             texting: &self.phones,
             videos: &VideoShelf::default(),
             rooms: &LiveHouse::default(),
+            robots: &MadeUpRobots,
             old_systems: &no_old_systems(),
         };
         let said = before(

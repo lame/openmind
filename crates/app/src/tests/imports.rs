@@ -21,10 +21,11 @@ use openmind_core::import::{
     ImportPart, ImportSource, NameDecision, NameKind, PastOutcome, TroubleKind,
 };
 use openmind_ports::backups::Copier as _;
-use openmind_ports::files::Files;
+use openmind_ports::files::{FilePart, Files};
 use openmind_ports::repos::Store;
+use openmind_ports::service::{FaultKind, Written};
 use openmind_testkit::ambient::SetClock;
-use openmind_testkit::files::MemoryFiles;
+use openmind_testkit::files::{MemoryFiles, faults_in};
 use openmind_testkit::mindbody::FakeMindbody;
 
 use super::cards::world;
@@ -34,6 +35,7 @@ use super::second_factor::read;
 use super::*;
 use crate::imports::files::take_part;
 use crate::imports::job;
+use crate::imports::sealed::Sealed;
 
 /// The clock of the office says 2027-01-05, 09:00 in New York.
 const PEOPLE: &str = "Client ID,First Name,Last Name,Email,Mobile Phone,Birth Date,Tags\n\
@@ -585,6 +587,75 @@ impl Moving {
             layout: layout.cloned(),
         };
         self.office.act(ANA, &set)
+    }
+}
+
+/// Whether these bytes hold a word of a made-up client.
+fn tells(bytes: &[u8]) -> bool {
+    [b"example.com".as_slice(), b"Client ID", b"Eve,Hill"]
+        .iter()
+        .any(|word| bytes.windows(word.len()).any(|piece| piece == *word))
+}
+
+#[test]
+fn the_bucket_alone_tells_nothing_about_the_clients() {
+    let moving = Moving::begin();
+    assert!(tells(PEOPLE.as_bytes()));
+    moving.brings(ImportPart::People, PEOPLE);
+    let kept = moving.files.0.borrow();
+    assert_eq!(kept.len(), 1);
+    assert!(!kept.values().any(|bytes| tells(bytes)));
+}
+
+#[test]
+fn a_file_that_was_changed_in_the_bucket_stops_the_reading_and_says_so() {
+    let moving = Moving::begin();
+    moving.brings(ImportPart::People, PEOPLE);
+    for bytes in moving.files.0.borrow_mut().values_mut() {
+        *bytes.last_mut().unwrap() ^= 1;
+    }
+    assert!(moving.runs(ImportWork::Read).is_ok());
+    moving.works();
+    let view = moving.view();
+    assert_eq!(
+        (view.busy, view.fault.as_deref()),
+        (None, Some("unreadable_file"))
+    );
+    assert_eq!(moving.rows(ImportPart::People).items.len(), 0);
+}
+
+#[test]
+fn a_part_opens_only_as_it_was_kept_and_in_its_place() {
+    let moving = Moving::begin();
+    let actor = moving.office.person(ANA);
+    let ask = &moving.office.studio.ask(&actor);
+    let files = &moving.files;
+    let sealed = Sealed::new(files, ask);
+    assert_eq!(faults_in(&sealed).now_or_never(), Some(String::new()));
+
+    let part = |file, number| FilePart {
+        file: Id::example(file),
+        number,
+    };
+    let text = PEOPLE.as_bytes().to_vec();
+    let put = sealed.put(&part(1, 0), text.clone()).now_or_never();
+    assert_eq!(put, Some(Written::Done(())));
+    let [whole] = &files.0.borrow().values().cloned().collect::<Vec<_>>()[..] else {
+        panic!("one part");
+    };
+    let mut changed = whole.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    // Moved elsewhere, changed, cut short, or written by someone without the key.
+    for (place, bytes) in [
+        (part(1, 1), whole.clone()),
+        (part(2, 0), whole.clone()),
+        (part(1, 0), changed),
+        (part(1, 0), whole[..20].to_vec()),
+        (part(1, 0), text),
+    ] {
+        let _ = files.put(&place, bytes).now_or_never();
+        let read = sealed.get(&place).now_or_never().unwrap();
+        assert_eq!(read.unwrap_err().kind, FaultKind::ChangedFormat);
     }
 }
 

@@ -17,6 +17,10 @@ use crate::sign_in::Token;
 #[serde(deny_unknown_fields)]
 pub struct PayInBox {
     pub with: PayWith,
+    /// What the check for robots gave, where the box shows one. Each is good once.
+    #[serde(default)]
+    #[schemars(length(min = 1, max = 2_048))]
+    pub robot_answer: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -91,6 +95,10 @@ pub struct Repeats {
 pub struct GoOnInBox {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "a page reads all of them at once"
+)]
 pub struct BoxShown {
     /// Where it is sold.
     pub studio: String,
@@ -112,7 +120,12 @@ pub struct BoxShown {
     pub is_try_out: bool,
     /// Names the studio's account to Stripe. Missing if there is none any more.
     pub public_key: Option<String>,
-    /// Until then the price holds.
+    /// It was owed before, and is still owed when it is not paid here.
+    pub is_bill: bool,
+    /// Many cards were declined, so a check for robots has to be passed before each try. This names
+    /// it to Cloudflare Turnstile.
+    pub robot_check: Option<String>,
+    /// Until then the price holds. For a bill, until then it can be paid here.
     #[schemars(with = "Option<String>")]
     pub ends_at: Option<Timestamp>,
     pub now: BoxNow,

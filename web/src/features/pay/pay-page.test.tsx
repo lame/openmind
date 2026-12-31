@@ -39,6 +39,7 @@ const form = {
   keeps_card: false,
   pays_at: 'here',
   by_card: 9_630,
+  is_try_out: false,
 };
 const FORM = '/api/v1/checkout/card-form';
 const CHECK = '/api/v1/checkout/check';
@@ -75,6 +76,7 @@ it('pays in the form of Stripe', async () => {
     goal: 'pay',
     language: 'en',
     back: 'https://studio.example/pay/ord_1',
+    isTryOut: false,
   });
   expect(new Set(asked.map(({ clientSecret }) => clientSecret)).size).toBe(1);
   expect(checks(sent).length).toBeGreaterThan(1);
@@ -228,6 +230,7 @@ it('saves a card without paying', async () => {
   const forms = ['s1', 's2'].map((one) => ({
     public_key: 'pk_test_1',
     client_secret: one,
+    is_try_out: false,
   }));
   const sent = open(
     '/pay/card/stu_1',
@@ -254,7 +257,11 @@ it.each([
   open(`/pay/card/stu_1?setup_intent=seti_1&redirect_status=${status}`, {
     '/api/v1/me': ana,
     '/api/v1/payment-methods/check': found,
-    '/api/v1/payment-methods/form': { public_key: 'pk_test_1', client_secret: 's1' },
+    '/api/v1/payment-methods/form': {
+      public_key: 'pk_test_1',
+      client_secret: 's1',
+      is_try_out: false,
+    },
   });
   expect(await screen.findByText(said)).toBeTruthy();
 });
@@ -267,6 +274,32 @@ it('looks again for a card that was not there', async () => {
   expect(await screen.findByText('The card is not there yet.')).toBeTruthy();
   await press('Try again');
   expect(await screen.findByText('The card is saved.')).toBeTruthy();
+});
+
+it('tells the card form that this is a try-out', async () => {
+  const { asked, cardForm } = stripe();
+  open('/pay/ord_1', { ...buying, [FORM]: { ...form, is_try_out: true } }, { cardForm });
+  await screen.findByRole('button', { name: 'Pay $96.30' });
+  expect(new Set(asked.map(({ isTryOut }) => isTryOut))).toEqual(new Set([true]));
+});
+
+it('tells the saved card form that this is a try-out', async () => {
+  const { asked, cardForm } = stripe();
+  open(
+    '/pay/card/stu_1',
+    {
+      '/api/v1/me': ana,
+      '/api/v1/payment-methods/form': {
+        public_key: 'pk_test_1',
+        client_secret: 's1',
+        is_try_out: true,
+      },
+      '/api/v1/payment-methods/check': { items: [{}] },
+    },
+    { cardForm },
+  );
+  await screen.findByRole('button', { name: 'Save the card' });
+  expect(new Set(asked.map(({ isTryOut }) => isTryOut))).toEqual(new Set([true]));
 });
 
 it('says what credit pays, and asks the card for the rest', async () => {

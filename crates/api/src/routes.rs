@@ -24,9 +24,11 @@ use openmind_app::texts::mine::hear_answer;
 use openmind_app::try_out;
 use openmind_app::try_out::fill::{NotFilled, fill};
 use openmind_contract::problem::{Param, Problem, ProblemCode};
-use openmind_contract::try_out::BankAnswer;
+use openmind_contract::try_out::{BankAnswer, CardTyped, CardTypedIn, TypedInNow};
 use openmind_core::access::Actor;
+use openmind_core::sign_in::after;
 use openmind_core::variable::Variable;
+use openmind_made_up::stripe::{LANDS_AFTER, TypedIn};
 use openmind_platform::ambient::IDS;
 use openmind_ports::ambient::IdSource;
 use openmind_ports::database::DbFault;
@@ -627,6 +629,7 @@ pub async fn of_try_out(
         (Method::Get, try_out::MAIL) => try_out_mail(store, &request),
         (Method::Post, try_out::FILL) => fill_try_out(store, ask, request).await,
         (Method::Post, try_out::BANK) => answer_bank(cards, request).await,
+        (Method::Post, try_out::CARD) => card_typed(store, cards, ask, request).await,
         _ => problem(ProblemCode::NotFound),
     }
 }
@@ -643,6 +646,43 @@ async fn answer_bank(cards: &MadeUpCards, mut request: Request) -> Result<Respon
             problem(ProblemCode::Unavailable)
         }
     }
+}
+
+/// What the person typed into the card form of one of our own pages.
+async fn card_typed(
+    store: &impl Store,
+    cards: &MadeUpCards,
+    ask: &Ask<'_>,
+    mut request: Request,
+) -> Result<Response> {
+    let Ok(CardTyped { secret, card }) = serde_json::from_str(&request.text().await?) else {
+        return problem(ProblemCode::UnreadableRequest);
+    };
+    let typed = match cards.types_in(&secret, card) {
+        Ok(typed) => typed,
+        Err(fault) => {
+            worker::console_error!("a card typed in a try-out: {fault}");
+            return problem(ProblemCode::Unavailable);
+        }
+    };
+    let now = match typed {
+        TypedIn::Taken => TypedInNow::Taken,
+        TypedIn::Declined => TypedInNow::Declined,
+        TypedIn::BankAsks => TypedInNow::BankAsks,
+        TypedIn::OnItsWay(ours) => {
+            if let Some(ours) = ours {
+                let wait = LANDS_AFTER.saturating_add(1);
+                let at = after(ask.now, jiff::SignedDuration::from_secs(wait));
+                if let Err(fault) = try_out::has_news(store, &ours, at, ask) {
+                    worker::console_error!("the news of a try-out: {fault}");
+                    return problem(ProblemCode::Unavailable);
+                }
+            }
+            TypedInNow::Taken
+        }
+        TypedIn::Closed => return problem(ProblemCode::WrongMoment),
+    };
+    json(200, serde_json::to_string(&CardTypedIn { now })?)
 }
 
 /// What a try-out studio would have sent.

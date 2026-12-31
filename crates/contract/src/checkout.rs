@@ -148,6 +148,10 @@ pub enum PaysAt {
 
 /// What a page needs to show the card form of Stripe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "a page reads all of them at once"
+)]
 pub struct CardForm {
     /// What is paid for, so that the page can say how much before the card is filled in.
     pub order: OrderInfo,
@@ -172,4 +176,6 @@ pub struct CardForm {
     pub keeps_card: bool,
     /// The place that the order is for, if there is one.
     pub place: Option<PaidPlace>,
+    /// Nothing here is real, also not the cards.
+    pub is_try_out: bool,
 }

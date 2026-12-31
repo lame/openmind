@@ -202,6 +202,27 @@ export async function bucketState(
   throw failed(`Could not look at the bucket ${bucket}.`, ran);
 }
 
+/** Who can reach a bucket from outside. Anything but a clear answer is `unknown`. */
+export type BucketReach = 'private' | 'public' | 'unknown';
+
+/** Asks whether a bucket has an address of its own, where anyone could read it. */
+export async function bucketReach(
+  world: World,
+  ref: WorkerRef,
+  bucket: string,
+): Promise<BucketReach> {
+  const options = { account: ref.account };
+  const shared = await world.wrangler(['r2', 'bucket', 'dev-url', 'get', bucket], options);
+  const own = await world.wrangler(['r2', 'bucket', 'domain', 'list', bucket], options);
+  if (shared.out.includes('Public access is enabled') || /enabled:\s*Yes/.test(own.out)) {
+    return 'public';
+  }
+  const isShut =
+    shared.out.includes('Public access via the r2.dev URL is disabled') &&
+    (own.out.includes('There are no custom domains') || /enabled:\s*No/.test(own.out));
+  return isShut && shared.code === 0 && own.code === 0 ? 'private' : 'unknown';
+}
+
 /** Makes the bucket when it is not there yet. */
 export async function ensureBucket(world: World, ref: WorkerRef, bucket: string): Promise<boolean> {
   const before = await bucketState(world, ref, bucket);

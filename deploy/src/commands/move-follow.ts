@@ -160,6 +160,7 @@ function sayReport(world: World, report: MoveReport): void {
   sayPasskeys(world, report.passkey_only_people);
   world.say('After the move:');
   world.say('  Sign-in with Google and others must allow the new address.');
+  world.say('  So must the Turnstile widget at Cloudflare, if payments are checked for robots.');
   world.say(
     '  Own websites, phone numbers and flag addresses still work through the old address until it is deleted.',
   );

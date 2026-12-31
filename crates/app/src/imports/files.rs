@@ -19,6 +19,7 @@ use openmind_ports::files::Files;
 use openmind_ports::repos::imports::ImportFileRow;
 use openmind_ports::repos::{Repos, Store};
 
+use super::sealed::Sealed;
 use super::{note, runs_it, waiting};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::actions::Outcome;
@@ -155,7 +156,7 @@ pub async fn take_part(
         };
         // Without a head, the screen says that it is no file we can read.
         let head = (number == 0).then(|| read_head(&bytes, rest).ok());
-        parts.put(files, number, bytes).await?;
+        parts.put(&Sealed::new(files, ask), number, bytes).await?;
         change(store, |repos| {
             let mut file = known(&id, repos)?;
             if file.parts_here == number {
