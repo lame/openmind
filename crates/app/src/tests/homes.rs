@@ -32,7 +32,7 @@ use super::*;
 const STREET: &str = "7 Made Up Lane\nThe red door";
 
 /// Private sessions are now held at the client's place.
-fn at_home() -> Private {
+pub fn at_home() -> Private {
     let private = Private::open();
     let option = OptionPlan {
         held_at: HeldAt::Client,
@@ -55,7 +55,7 @@ fn address() -> Address {
 
 impl Private {
     /// Half an hour away.
-    fn home_of(&self, person: u8) -> Id<ClientPlace> {
+    pub fn home_of(&self, person: u8) -> Id<ClientPlace> {
         let add = AddClientPlace {
             studio_id: id(1),
             person_id: id(person),
@@ -67,7 +67,7 @@ impl Private {
         added.client_place_id
     }
 
-    fn visits(&self, person: u8, starts_at: &str, home: &Id<ClientPlace>) -> Outcome {
+    pub fn visits(&self, person: u8, starts_at: &str, home: &Id<ClientPlace>) -> Outcome {
         let book = BookAppointment {
             client_place_id: Some(home.clone()),
             ..self.asks(starts_at)

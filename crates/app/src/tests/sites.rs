@@ -263,6 +263,7 @@ fn works_at(office: &mut Office, now: &str, websites: &SomeWebsites) {
         rooms: &LiveHouse::default(),
         entropy: &CountedBytes::default(),
         websites,
+        old_sides: &openmind_ports::moving::NoOldInstances,
     };
     run_apps(outside).now_or_never().unwrap().unwrap();
 }

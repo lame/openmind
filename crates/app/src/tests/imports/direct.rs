@@ -2,10 +2,12 @@
 
 use jiff::SignedDuration;
 use openmind_contract::imports::{ConnectOldSystem, DirectWay, DisconnectOldSystem, ImportBusy};
+use openmind_core::id::{Id, Pass};
 use openmind_core::import::Verdict;
+use openmind_core::pass::UsesLeft;
 use openmind_core::secret::Secret;
 use openmind_core::variable::{Values, Variable};
-use openmind_ports::repos::imports::ImportRow;
+use openmind_ports::repos::imports::{ImportRow, Outside};
 use openmind_testkit::mindbody::{APP_KEY, PASSWORD, SITE, Studio, USER};
 use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
@@ -15,8 +17,9 @@ use serde_json::{Value, json};
 use super::super::cards::{Nobody, no_apps, no_cards};
 use super::*;
 use crate::before::{Services, before};
+use crate::imports::job;
 
-fn client(id: &str, names: (&str, &str), phone: Option<&str>) -> Value {
+pub(super) fn client(id: &str, names: (&str, &str), phone: Option<&str>) -> Value {
     let email = format!("{}@example.com", names.0.to_lowercase());
     json!({
         "Id": id, "FirstName": names.0, "LastName": names.1, "Email": email,
@@ -25,7 +28,7 @@ fn client(id: &str, names: (&str, &str), phone: Option<&str>) -> Value {
     })
 }
 
-fn class(id: u32, day: &str, booked: u32) -> Value {
+pub(super) fn class(id: u32, day: &str, booked: u32) -> Value {
     json!({
         "Id": id, "ClassScheduleId": 1, "IsCanceled": false, "MaxCapacity": 12, "TotalBooked": booked,
         "StartDateTime": format!("{day}T18:00:00"), "EndDateTime": format!("{day}T19:00:00"),
@@ -34,7 +37,7 @@ fn class(id: u32, day: &str, booked: u32) -> Value {
     })
 }
 
-fn visit(id: u32, (class, day): (Option<u32>, &str), client: &str, came: bool) -> Value {
+pub(super) fn visit(id: u32, (class, day): (Option<u32>, &str), client: &str, came: bool) -> Value {
     json!({
         "Id": id, "ClassId": class, "ClientId": client, "Name": "Flow",
         "StartDateTime": format!("{day}T18:00:00"), "SignedIn": came,
@@ -42,7 +45,7 @@ fn visit(id: u32, (class, day): (Option<u32>, &str), client: &str, came: bool) -
     })
 }
 
-fn pass(id: u32, client: &str, left: i64) -> Value {
+pub(super) fn pass(id: u32, client: &str, left: i64) -> Value {
     json!({
         "Id": id, "ClientID": client, "ProductId": 9, "Name": "Ten classes", "Count": 10,
         "Remaining": left, "PaymentDate": "2026-12-01T00:00:00", "ActiveDate": "2026-12-01T00:00:00",
@@ -50,7 +53,7 @@ fn pass(id: u32, client: &str, left: i64) -> Value {
     })
 }
 
-fn studio() -> Studio {
+pub(super) fn studio() -> Studio {
     Studio {
         clients: vec![
             client("100", ("Eve", "Hill"), Some("(305) 555-0101")),
@@ -79,7 +82,7 @@ fn studio() -> Studio {
 }
 
 /// An import of a Mindbody studio that can be read directly.
-fn opened() -> Moving {
+pub(super) fn opened() -> Moving {
     let mut moving = Moving::begin();
     let key = (Variable::MindbodyAppKey, Secret::new(APP_KEY.to_owned()));
     moving.office.studio.secrets.variables = Values::from_iter([key]);
@@ -87,14 +90,14 @@ fn opened() -> Moving {
     moving
 }
 
-fn connected() -> Moving {
+pub(super) fn connected() -> Moving {
     let moving = opened();
     moving.connects(PASSWORD).unwrap();
     moving
 }
 
 impl Moving {
-    fn wish(&self, password: &str) -> ConnectOldSystem {
+    pub(super) fn wish(&self, password: &str) -> ConnectOldSystem {
         ConnectOldSystem {
             import_id: self.import.clone(),
             site: SITE.to_owned(),
@@ -104,7 +107,7 @@ impl Moving {
         }
     }
 
-    fn asks_to_connect(&self, by: u8, wish: &ConnectOldSystem) -> Outcome {
+    pub(super) fn asks_to_connect(&self, by: u8, wish: &ConnectOldSystem) -> Outcome {
         let input = serde_json::to_string(wish).unwrap();
         let actor = self.office.person(by);
         let ask = Ask {
@@ -141,17 +144,17 @@ impl Moving {
         execute::<ConnectOldSystem>(store, &ask, sent)
     }
 
-    fn connects(&self, password: &str) -> Outcome {
+    pub(super) fn connects(&self, password: &str) -> Outcome {
         self.asks_to_connect(ANA, &self.wish(password))
     }
 
-    fn after_hours(&mut self, hours: i64) {
+    pub(super) fn after_hours(&mut self, hours: i64) {
         let later = SignedDuration::from_hours(hours);
         self.office.now = self.office.now.checked_add(later).unwrap();
     }
 
     /// All is read, decided and brought over.
-    fn brought() -> Self {
+    pub(super) fn brought() -> Self {
         let moving = connected();
         moving.does(ImportWork::Fetch);
         moving.decides();
@@ -160,9 +163,33 @@ impl Moving {
         moving
     }
 
-    fn lets(&self, change: impl FnOnce(&mut Studio)) {
+    pub(super) fn lets(&self, change: impl FnOnce(&mut Studio)) {
         change(&mut self.old.studio.borrow_mut());
     }
+}
+
+/// The visits left of the pass that an old number stands for, here. `None`: without a limit.
+pub(super) fn pass_left(moving: &Moving, old_id: &str) -> Option<u32> {
+    let old_id = old_id.to_owned();
+    let found: Result<Option<u32>, DbFault> = job::change(&moving.office.studio.store, |repos| {
+        let rows =
+            repos
+                .imports()
+                .find(&moving.import, ImportPart::Passes, Outside::Id(&old_id))?;
+        let row = rows.into_iter().next();
+        let Some(our_id) = row.and_then(|row| row.our_id) else {
+            return Ok(None);
+        };
+        let Ok(pass_id) = our_id.parse::<Id<Pass>>() else {
+            return Ok(None);
+        };
+        let pass = repos.passes().get(&pass_id)?;
+        Ok(pass.and_then(|pass| match pass.facts.left {
+            UsesLeft::Unlimited => None,
+            UsesLeft::Count(n) => Some(n),
+        }))
+    });
+    found.unwrap()
 }
 
 #[test]
@@ -472,7 +499,7 @@ const WITH_VALUE: &str = "Client ID,Pass ID,Pricing Option,Remaining,Count,Purch
     100,55,Ten classes,7,10,12/1/2026,3/1/2027,$200.00,$70.00\n\
     101,56,Ten classes,3,10,12/1/2026,3/1/2027,$200.00,\n";
 
-fn said_of(moving: &Moving, part: ImportPart, name: &'static str) -> Value {
+pub(super) fn said_of(moving: &Moving, part: ImportPart, name: &'static str) -> Value {
     let sql = "SELECT record_json AS it FROM import_rows WHERE part = ? AND outside_id = ?";
     let part = serde_json::to_value(part).unwrap();
     let about = [part.as_str().unwrap().into(), name.into()];

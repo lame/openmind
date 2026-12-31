@@ -5,6 +5,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { TextField } from '../../parts/form.tsx';
 import { Note, Row, Section } from '../../ui/page.tsx';
+import { Notices } from './notices.tsx';
 
 type Import = Schemas['ImportInfo'];
 
@@ -22,6 +23,7 @@ export function Direct({ known }: { known: Import }) {
       {account != null && <Note>{texts.connectedTo(account.site)}</Note>}
       {account?.needs_sign_in === true && <Note>{texts.signInThere}</Note>}
       {last != null && <Note>{texts.lastRead(momentText(last, language))}</Note>}
+      {account != null && <Notices importId={known.import_id} notices={account.notices} />}
       {known.direct === 'needs_key' ? <NeedsKey /> : <Doors known={known} />}
     </Section>
   );

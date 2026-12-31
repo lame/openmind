@@ -14,13 +14,15 @@ use openmind_core::flag::{
 };
 use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::flags::{FlagRow, NewSetting, SettingRow};
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
 
 pub mod asking;
@@ -258,6 +260,8 @@ impl Command for CreateFlag {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             key: "new-heading".to_owned(),
@@ -282,6 +286,15 @@ impl Command for CreateFlag {
         } else {
             Risk::Draft
         }
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let permission = if self.for_sites {
+            Permission::MarketingApprove
+        } else {
+            Permission::MarketingEdit
+        };
+        Ok(about::takes(vec![permission], self.risk()))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagCreated, Stop> {
@@ -403,6 +416,8 @@ impl Command for ChangeFlag {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
+
     fn example() -> Self {
         Self {
             key: "new-heading".to_owned(),
@@ -419,6 +434,18 @@ impl Command for ChangeFlag {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let Some(row) = repos.flags().flag(&self.key)? else {
+            return Ok(About::default());
+        };
+        let mut about = about::takes(vec![Permission::MarketingEdit], self.risk());
+        if row.two_people && self.two_people == Some(false) {
+            about.takes_company = vec![Permission::CompanyEdit];
+            about.needs_person = true;
+        }
+        Ok(about)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

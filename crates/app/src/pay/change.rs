@@ -4,15 +4,16 @@ use jiff::civil::Date;
 use openmind_contract::me::Done;
 use openmind_contract::pay::{AddPayExtra, HoldPay, PayExtraAdded, RemovePayExtra};
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::Need;
+use openmind_core::access::{Need, Scope};
 use openmind_core::id::Id;
 use openmind_core::money::Cents;
 use openmind_core::pay::{Extra, can_be_pay};
+use openmind_ports::decide::About;
 use openmind_ports::repos::pay::{Done as DoneBy, HoldKey, Of};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::{check_is_paid_there, check_may_change, decides_pay, edits_pay, is_near, period};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::board::zone;
 use crate::form::Form;
 
@@ -38,6 +39,8 @@ impl Command for AddPayExtra {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -50,6 +53,13 @@ impl Command for AddPayExtra {
 
     fn needs(&self) -> Need {
         decides_pay(&self.studio_id)
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About {
+            owner: Some(self.person_id.clone()),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PayExtraAdded, Stop> {
@@ -98,6 +108,8 @@ impl Command for RemovePayExtra {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -107,6 +119,15 @@ impl Command for RemovePayExtra {
 
     fn needs(&self) -> Need {
         decides_pay(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let extra = repos.pay().extra(&self.studio_id, &self.pay_extra_id)?;
+        let person = extra.map(|extra| extra.person);
+        Ok(About {
+            owner: person,
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -141,6 +162,8 @@ impl Command for HoldPay {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -152,6 +175,13 @@ impl Command for HoldPay {
 
     fn needs(&self) -> Need {
         edits_pay(&self.studio_id)
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About {
+            owner: Some(self.person_id.clone()),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

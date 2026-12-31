@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { type Failure, isPassing, type Outcome } from './client.ts';
+import { type Failure, isMoving, isPassing, type Outcome } from './client.ts';
 import { Confirmation, needed } from './hooks.ts';
 
 /** One page of something long, and where the next one begins. */
@@ -31,7 +31,7 @@ const pause = (ms: number): Promise<void> =>
 
 async function persist<T>(read: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
   let outcome = await read();
-  for (let tried = 1; tried < TRIES && isPassing(outcome); tried += 1) {
+  for (let tried = 1; tried < TRIES && isPassing(outcome) && !isMoving(outcome); tried += 1) {
     await pause(FIRST_PAUSE_MS * 2 ** (tried - 1));
     outcome = await read();
   }

@@ -6,6 +6,9 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::business::Business;
 use openmind_core::id::{Id, Import, Merchant, Person, StoredFile, Studio};
+pub use openmind_core::import::answers::{
+    OldAnswer, OldPassLeft, OldPlaceLeft, OldSaid, SaidAbout, SaidPass, SaidSide, Tally,
+};
 use openmind_core::import::columns::{Columns, Field, Wanted};
 use openmind_core::import::plan::{Compared, Count, ImportState, Layout};
 use openmind_core::import::{
@@ -109,6 +112,36 @@ pub struct DisconnectOldSystem {
     pub import_id: Id<Import>,
 }
 
+/// Keeps the key that the old system signs its notices with. Without one it is forgotten.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HearOldSystem {
+    pub import_id: Id<Import>,
+    #[serde(default)]
+    pub key: Option<Token>,
+}
+
+/// Makes the key with which the website's server sends what the old system answered.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MakeAnswerKey {
+    pub import_id: Id<Import>,
+}
+
+/// The key of that server, shown once, and where it sends the answers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AnswerKeyMade {
+    pub key: Token,
+    pub address: String,
+}
+
+/// Ends the key, so that the server may no longer send answers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EndAnswerKey {
+    pub import_id: Id<Import>,
+}
+
 /// Whether the old system can be read without files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -125,6 +158,29 @@ pub struct OldAccount {
     pub site: String,
     /// It refused our sign-in, so a person has to connect it again.
     pub needs_sign_in: bool,
+    pub notices: OldNotices,
+}
+
+/// What the old system tells by itself about bookings and cancels.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OldNotices {
+    /// Where it sends them.
+    pub address: String,
+    /// Whether we have the key that it signs with.
+    pub has_key: bool,
+    /// When the last one came.
+    #[schemars(with = "Option<String>")]
+    pub last_at: Option<Timestamp>,
+    /// Bookings and cancels that were compared, and how many of them went differently here.
+    pub compared: u32,
+    pub differed: u32,
+    /// New bookings of which no notice came. They are not compared.
+    pub unheard: u32,
+    /// Notices that we could not read, and the names of the fields of the last one.
+    pub unread: u32,
+    pub unread_fields: Vec<String>,
+    /// None came for two days, and a reading found new bookings meanwhile.
+    pub is_quiet: bool,
 }
 
 /// The next piece of work of an import. It is done in the background.
@@ -357,9 +413,48 @@ pub struct Practice {
     pub lines: Vec<PracticeLine>,
     /// The differences, the newest first.
     pub differences: Vec<PracticeDifference>,
+    /// What the website's server sends of what another system answered.
+    pub answers: SaidThere,
     pub time_zone: String,
     pub currency: String,
     pub next: Option<String>,
+}
+
+/// What the website's server said that the old system answered, next to what we would have said.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SaidThere {
+    /// Where the server sends what the old system answered.
+    pub address: String,
+    /// Whether there is a key for it now.
+    pub has_key: bool,
+    /// Whether the key with which the old system signs its notices is set.
+    pub hears_notices: bool,
+    /// When the last answer came.
+    #[schemars(with = "Option<String>")]
+    pub last_at: Option<Timestamp>,
+    pub places: Tally,
+    pub clients: Tally,
+    /// Answers not compared because a notice still waits for a reading.
+    pub skipped: u32,
+    /// Classes that we do not know, or that are over, and clients with a class we do not know.
+    pub unknown: u32,
+    /// The differences, the longest standing first.
+    pub differences: Vec<SaidDifference>,
+}
+
+/// Something that the old system answered differently from what we say now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SaidDifference {
+    /// The class with its name and start, or the client as the other differences show them.
+    pub about: SaidAbout,
+    /// When the old system answered.
+    #[schemars(with = "String")]
+    pub at: Timestamp,
+    /// Since when it differs without a break.
+    #[schemars(with = "String")]
+    pub since: Timestamp,
+    pub theirs: SaidSide,
+    pub ours: SaidSide,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

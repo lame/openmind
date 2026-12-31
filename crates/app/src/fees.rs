@@ -2,6 +2,7 @@
 //! can let it pass. Then it is a bill, and is charged to the card of who agreed to that.
 
 use std::collections::BTreeMap;
+use std::iter;
 
 use openmind_contract::bookings::{AgreedFees, FeeTerms, GetFeeTerms, WaitingFee};
 use openmind_contract::problem::ProblemCode;
@@ -18,6 +19,7 @@ use openmind_core::pass::UsesLeft;
 use openmind_core::product::{Digital, ProductTerms};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::fees::{AgreementRow, DueFeeRow};
@@ -26,7 +28,8 @@ use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::saved_cards::{Payer, SavedCardRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::bills::{is_open_bill, let_go, merchant_of, note_sale, payer, seller_of};
 use crate::booking::{Over, Place, end};
 use crate::card_accounts::takes_cards;
@@ -70,6 +73,9 @@ fn has_no_limit(booking: &Id<Booking>, repos: &dyn Repos) -> Result<bool, DbFaul
     let Some(held) = repos.passes().used_by(booking)? else {
         return Ok(false);
     };
+    if repos.passes().is_split_of_unlimited(&held.pass)? {
+        return Ok(true);
+    }
     let pass = repos.passes().get(&held.pass)?;
     Ok(pass.is_some_and(|pass| pass.facts.left == UsesLeft::Unlimited))
 }
@@ -422,6 +428,8 @@ impl Query for GetFeeTerms {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -432,6 +440,14 @@ impl Query for GetFeeTerms {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    /// The person, and the booking of theirs that would end.
+    fn about_each(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Vec<About>, Stop> {
+        let person = about::of_person(self.person_id.as_ref(), repos, ask)?;
+        let booking = self.booking_id.as_ref();
+        let booking = booking.map(|booking| about::of_booking(booking, repos));
+        Ok(iter::once(person).chain(booking.transpose()?).collect())
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FeeTerms, Stop> {

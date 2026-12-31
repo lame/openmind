@@ -7,7 +7,7 @@ use openmind_app::upkeep;
 use openmind_app::variables::live_values;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::upkeep::{
-    BackupAsked, DatabaseState, HeldBack, HeldKind, InstanceState, KeptBackups, Keys,
+    BackupAsked, DatabaseState, HeldBack, HeldKind, InstanceState, KeptBackups, Keys, MovingInfo,
 };
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::{RootKey, token_hash};
@@ -44,8 +44,11 @@ pub(crate) async fn answer(company: &CompanyStore, request: Request) -> Result<R
     }
     let path = request.path();
     let what = path.strip_prefix(FOLDER).unwrap_or_default();
+    if let Some(rest) = what.strip_prefix("move/") {
+        return crate::move_door::answer(company, request, rest).await;
+    }
     match (request.method(), what) {
-        (Method::Get, "state") => state(company),
+        (Method::Get, "state") => state(company).await,
         (Method::Post, "backup") => backup(company).await,
         (Method::Get, "backups") => backups(company).await,
         (Method::Get, "restore") => preview(company, &request).await,
@@ -78,7 +81,19 @@ fn trouble(fault: &DbFault) -> Result<Response> {
     routes::problem(ProblemCode::Unavailable)
 }
 
-fn state(company: &CompanyStore) -> Result<Response> {
+/// Where a move stands. An hour that is over asks the other side before anything goes on.
+async fn moving_of(
+    company: &CompanyStore,
+) -> std::result::Result<Option<MovingInfo>, openmind_ports::database::DbFault> {
+    let Ok(store) = &company.store else {
+        return Ok(None);
+    };
+    let now = WorkerClock.now();
+    crate::standing::look(company, store, now).await?;
+    openmind_app::moving::old::upkeep_moving(store, now)
+}
+
+async fn state(company: &CompanyStore) -> Result<Response> {
     let env = &company.env;
     let root = settings::root(env);
     let (database, fault, steps_here, is_set_up, backup, held) = match &company.store {
@@ -115,7 +130,10 @@ fn state(company: &CompanyStore) -> Result<Response> {
     };
     let store = company.store.as_ref().ok();
     let values = values_for(env, store, root.as_ref());
-    let root_key = root.as_ref().map(RootKey::name);
+    let moving = match moving_of(company).await {
+        Ok(moving) => moving,
+        Err(fault) => return trouble(&fault),
+    };
     let state = InstanceState {
         release: settings::said(env, "RELEASE"),
         database,
@@ -123,18 +141,23 @@ fn state(company: &CompanyStore) -> Result<Response> {
         steps_here,
         steps_known: steps_known(),
         is_set_up,
-        keys: Keys {
-            has_root_key: root.is_some(),
-            root_key,
-            has_set_up_code: settings::set_up_code(env)
-                .is_some_and(|code| code.reveal().len() >= SHORTEST_SET_UP_CODE),
-        },
+        keys: keys_of(env, root.as_ref()),
         has_bucket: settings::archive(env).bucket.is_some(),
         sends_email: values.get(Variable::EmailFrom).is_some(),
         backup,
         held,
+        moving,
     };
     routes::json(200, serde_json::to_string(&state)?)
+}
+
+fn keys_of(env: &Env, root: Option<&RootKey>) -> Keys {
+    Keys {
+        has_root_key: root.is_some(),
+        root_key: root.map(RootKey::name),
+        has_set_up_code: settings::set_up_code(env)
+            .is_some_and(|code| code.reveal().len() >= SHORTEST_SET_UP_CODE),
+    }
 }
 
 fn values_for(
@@ -245,7 +268,10 @@ async fn restore(company: &CompanyStore, request: &Request) -> Result<Response> 
         return routes::problem(ProblemCode::NotFound);
     };
     let needs_fresh = said(request, "without_backup")?.as_deref() != Some("yes");
-    let answer = company.restore((&root, &id), needs_fresh).await;
+    let other_side_is_gone = said(request, "other_side")?.as_deref() == Some("gone");
+    let answer = company
+        .restore((&root, &id), needs_fresh, other_side_is_gone)
+        .await;
     match answer {
         Ok(answer) => routes::json(200, serde_json::to_string(&answer)?),
         Err(fault) => stuck(&fault),
@@ -257,6 +283,11 @@ async fn held(company: &CompanyStore, request: &Request) -> Result<Response> {
     let Ok(store) = &company.store else {
         return routes::problem(ProblemCode::Unavailable);
     };
+    match openmind_app::moving::old::is_shut_store(store) {
+        Ok(true) => return routes::problem(ProblemCode::Moving),
+        Ok(false) => {}
+        Err(fault) => return trouble(&fault),
+    }
     let goes = match said(request, "then")?.as_deref() {
         Some("send") => HeldGoes::Out,
         Some("drop") => HeldGoes::Away,

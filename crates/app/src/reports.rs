@@ -10,10 +10,12 @@ use openmind_core::id::{Id, Studio};
 use openmind_core::report::Days;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::Asked;
 
-use crate::action::{Ask, Refusal, Stop};
+use crate::about;
+use crate::action::{Ask, Refusal, Risk, Stop};
 use crate::form::Form;
 
 pub mod attendance;
@@ -106,6 +108,27 @@ impl Wanted {
         let before = self.days.before();
         Ok(before.ok_or_else(|| Refusal::wrong("from"))?)
     }
+}
+
+/// What a report is about: the studio named, or every studio, for those who may see it.
+pub(crate) fn about_report(
+    studio: Option<&Id<Studio>>,
+    needed: &[Permission],
+    risk: Risk,
+    repos: &dyn Repos,
+) -> Result<About, Stop> {
+    let rows = repos.places().studios()?;
+    let places = match studio {
+        Some(named) if rows.iter().any(|row| row.id == *named) => {
+            vec![Scope::Studio(named.clone())]
+        }
+        Some(_) => return Ok(About::default()),
+        None => rows.into_iter().map(|row| Scope::Studio(row.id)).collect(),
+    };
+    Ok(About {
+        places,
+        ..about::takes(needed.to_vec(), risk)
+    })
 }
 
 /// A studio that a report is about, and its clock.

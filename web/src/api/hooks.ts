@@ -23,6 +23,8 @@ export interface Reading<T> {
   readonly outcome: Outcome<T> | undefined;
   /** The last try to read it again did not reach the server. */
   readonly isOld: boolean;
+  /** Why the last try did not reach it, when it did not. */
+  readonly failure: Failure | undefined;
   readonly again: () => void;
 }
 
@@ -83,6 +85,15 @@ function canStay(queries: QueryClient, key: readonly unknown[]): boolean {
   return outcome?.type === 'ok' && !fromBefore.has(outcome);
 }
 
+/** What the server said when it was not reached, for a page that says why it is old. */
+class Passing extends Error {
+  readonly failure: Failure;
+  constructor(failure: Failure) {
+    super('The server was not reached');
+    this.failure = failure;
+  }
+}
+
 /**
  * What was read stays while the server can't be reached. An open form would close otherwise, with
  * all that was typed.
@@ -93,21 +104,26 @@ function useKept<T>(
   isWanted = true,
 ): Reading<T> {
   const queries = useQueryClient();
-  const { data, isError, refetch } = useQuery({
+  const { data, isError, error, refetch } = useQuery({
     queryKey: key,
     enabled: isWanted,
     // Each answer is a new object, so that `fromBefore` knows which came after a sign-in.
     structuralSharing: false,
     queryFn: async () => {
       const outcome = await read();
-      if (isPassing(outcome) && canStay(queries, key)) {
+      if (outcome.type !== 'ok' && isPassing(outcome) && canStay(queries, key)) {
         // A failed query keeps its data, and is read again at the next chance.
-        throw new Error('The server was not reached');
+        throw new Passing(outcome);
       }
       return outcome;
     },
   });
-  return { outcome: data, isOld: isError, again: () => void refetch() };
+  return {
+    outcome: data,
+    isOld: isError,
+    failure: error instanceof Passing ? error.failure : undefined,
+    again: () => void refetch(),
+  };
 }
 
 type Post = Schemas['PostInfo'];

@@ -253,6 +253,9 @@ fn a_reported_release_the_book_does_not_know_is_stored() {
         release: Some(&unknown),
         trouble: None,
         set_up_seen_at: None,
+        has_heard: true,
+        moving: None,
+        is_door_published_open: false,
     };
     book.record_health(&id, clock.now(), look).unwrap();
     let rows = book.health().unwrap();

@@ -268,6 +268,7 @@ impl Studio {
             rooms: &self.house,
             entropy: &CountedBytes::default(),
             websites: &SomeWebsites::default(),
+            old_sides: &openmind_ports::moving::NoOldInstances,
         };
         for _ in 0..4 {
             effects::run_due(outside).now_or_never().unwrap().unwrap();

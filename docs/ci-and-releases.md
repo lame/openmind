@@ -142,3 +142,23 @@ owner can read; `node tools/release/make-key.ts <file>` makes one and prints its
 key yet:** Ryan decides where it is kept. Its public half then goes into `deploy/src/trusted-keys.ts`. Whoever has
 the key can make a package that every installer accepts, so it belongs on no shared computer and in no backup that
 others can read.
+
+### The repository for the button
+
+The small public repository that the "Deploy to Cloudflare" button copies is made from a signed package:
+
+```bash
+npm run release:button -- target/releases/openmind-1.2.0.tar.gz /path/to/new/folder \
+  --trust /path/to/public-key.txt \
+  --repository https://github.com/…/openmind-button \
+  --keys-page https://…/keys.html
+```
+
+The folder must be new and empty. The command checks the signature, writes the release, its settings, the
+workflow that proposes each new release, the README and `keys.html` for the keys page. Publish that folder as a
+public repository, and publish `keys.html` beside it as a web page. The repository address goes in the button link
+and in the README, and the keys page address goes in the two secret descriptions. Both must be plain `https://`
+addresses. `openmind-host propose` later writes new releases into a copy of that repository, and its workflow opens
+a pull request, or an issue where GitHub lets it open none. It never touches the workflow or the key: GitHub lets no
+workflow change workflows, and a release must not exchange the key that it is checked with. On GitLab a person runs the
+same command by hand.

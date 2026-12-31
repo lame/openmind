@@ -461,6 +461,18 @@
       "means": "This studio is closed for now.",
       "next": "wait",
       "status": 503
+    },
+    {
+      "code": "moving",
+      "means": "The studio is moving between hosts and stands still for a short while. Try again later.",
+      "next": "wait",
+      "status": 503
+    },
+    {
+      "code": "moved",
+      "means": "The studio has moved to another address, in `address`.",
+      "next": "go_to_instance",
+      "status": 410
     }
   ],
   "next": [
@@ -485,7 +497,7 @@
       "next": "correct"
     },
     {
-      "do": "Only our own pages do this. Link to `params.url`.",
+      "do": "Only our own pages do this. Link to `params.url`, or to `params.address` when the studio moved.",
       "next": "go_to_instance"
     },
     {

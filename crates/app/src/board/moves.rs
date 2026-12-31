@@ -11,6 +11,7 @@ use openmind_core::board::{
 };
 use openmind_core::id::{Id, Task, TaskLane};
 use openmind_core::time_card::Week;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::board::{BoardLists, TaskMove, TaskRow};
 
@@ -18,7 +19,8 @@ use super::changes::{self, Changed};
 use super::emails;
 use super::tasks::{LONGEST_COMMENT, closed_at, fits_lane, note};
 use super::{reviewer, task, works, zone};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::places::kept;
 
@@ -125,6 +127,8 @@ impl Command for MoveTask {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             task_id: Id::example(1),
@@ -140,6 +144,11 @@ impl Command for MoveTask {
 
     fn needs(&self) -> Need {
         works()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.board().task(&self.task_id)?;
+        Ok(about::in_studio(row.map(|row| row.studio)))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -209,6 +218,8 @@ impl Command for PostponeTask {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             task_id: Id::example(1),
@@ -220,6 +231,11 @@ impl Command for PostponeTask {
 
     fn needs(&self) -> Need {
         works()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.board().task(&self.task_id)?;
+        Ok(about::in_studio(row.map(|row| row.studio)))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

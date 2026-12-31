@@ -8,6 +8,7 @@ use std::time::Duration;
 use futures_util::future::{join, join3};
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
+use openmind_adapters::move_side::MoveSide;
 use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
@@ -22,13 +23,15 @@ use openmind_app::before::Services;
 use openmind_app::checkout::{box_page, news};
 use openmind_app::effects::{self, Outside};
 use openmind_app::flags::triggers::PULLED_AT;
+use openmind_app::imports::answers;
+use openmind_app::imports::heard;
 use openmind_app::imports::job as imports;
 use openmind_app::jobs;
 use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::returned;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
-use openmind_app::restore::{RestoreFault, restore};
+use openmind_app::restore::{RestoreFault, Restoring, restore};
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_app::sites::serves;
@@ -67,7 +70,7 @@ use crate::variables::{InUse, Loaded};
 use crate::{routes, settings};
 
 /// After a failure that has no better time.
-const TRY_AGAIN: Duration = Duration::from_secs(60);
+pub(crate) const TRY_AGAIN: Duration = Duration::from_secs(60);
 /// Between two looks for something to send, while longer work runs.
 const BETWEEN: Duration = Duration::from_secs(1);
 /// Between two steps of an import, for everyone who waits meanwhile.
@@ -78,7 +81,7 @@ const LONGEST_BREATH: Duration = Duration::from_millis(500);
 /// How long an import goes on without starting anew.
 const IMPORTS_FOR: SignedDuration = SignedDuration::from_secs(60);
 /// A code of our own for a closed WebSocket: what this page may hear of has changed.
-const COME_AGAIN: u16 = 4000;
+pub(crate) const COME_AGAIN: u16 = 4000;
 
 /// When to come back.
 type Went = std::result::Result<Timestamp, DbFault>;
@@ -104,7 +107,10 @@ pub struct CompanyStore {
     videos: StreamHosts,
     rooms: RealtimeHosts,
     archive: BucketArchive,
-    trial: TrialRoom,
+    pub(crate) old_sides: MoveSide,
+    pub(crate) trial: TrialRoom,
+    /// What this copy of the object has begun and not finished.
+    pub(crate) running: Cell<u32>,
     /// The last event that the listeners know of. Every change goes through this object, so what
     /// is there when it wakes was told before it slept.
     told: Cell<i64>,
@@ -140,6 +146,7 @@ impl DurableObject for CompanyStore {
         let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
             told,
+            running: Cell::new(0),
             is_try_out,
             in_use: InUse::of(env.clone(), &state),
             state,
@@ -156,6 +163,7 @@ impl DurableObject for CompanyStore {
             videos: settings::videos(&env),
             rooms: settings::rooms(&env),
             archive: settings::archive(&env),
+            old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
             env,
         }
@@ -164,6 +172,9 @@ impl DurableObject for CompanyStore {
     async fn fetch(&self, request: Request) -> Result<Response> {
         if request.path().starts_with(crate::upkeep::FOLDER) {
             return crate::upkeep::answer(self, request).await;
+        }
+        if request.path().starts_with(crate::moving::FOLDER) {
+            return crate::moving::answer(self, request).await;
         }
         let store = match &self.store {
             Ok(store) => store,
@@ -175,14 +186,87 @@ impl DurableObject for CompanyStore {
         if request.path() == "/api/health" {
             return Response::ok("ok");
         }
+        let now = WorkerClock.now();
+        let stance = match crate::standing::look(self, store, now).await {
+            Ok(stance) => stance,
+            Err(fault) => {
+                worker::console_error!("moving: {fault}");
+                return routes::problem(ProblemCode::Unavailable);
+            }
+        };
+        match stance {
+            crate::standing::Standing::New => {
+                return crate::standing::moving_response(&request);
+            }
+            crate::standing::Standing::Shut(_) => {
+                return self.shutting(store, request, now).await;
+            }
+            crate::standing::Standing::Moved(old) => {
+                return self.passing_on(store, &old, request, now).await;
+            }
+            crate::standing::Standing::Run => {}
+        }
+        self.carry_on(store, request, now).await
+    }
+
+    /// Never fails, because the platform gives up on an alarm that fails six times.
+    async fn alarm(&self) -> Result<Response> {
+        let Ok(store) = &self.store else {
+            return self.wake_in(TRY_AGAIN).await;
+        };
+        let now = WorkerClock.now();
+        match crate::standing::look(self, store, now).await {
+            Ok(crate::standing::Standing::New) => self.alarm_new_side(store, now).await,
+            Ok(crate::standing::Standing::Moved(old)) => {
+                crate::standing::alarm_moved(self, store, &old, now).await
+            }
+            Ok(crate::standing::Standing::Shut(old)) => {
+                crate::standing::alarm_shut(self, store, &old, now).await
+            }
+            Ok(crate::standing::Standing::Run) => self.alarm_running(store, now).await,
+            Err(fault) => {
+                worker::console_error!("moving: {fault}");
+                self.wake_in(TRY_AGAIN).await
+            }
+        }
+    }
+
+    /// Nobody has anything to say here. Without this, the platform would log a fault.
+    async fn websocket_message(
+        &self,
+        _socket: WebSocket,
+        _message: WebSocketIncomingMessage,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    async fn websocket_close(
+        &self,
+        _socket: WebSocket,
+        _code: usize,
+        _reason: String,
+        _was_clean: bool,
+    ) -> Result<()> {
+        Ok(())
+    }
+}
+
+impl CompanyStore {
+    async fn carry_on(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        request: Request,
+        now: Timestamp,
+    ) -> Result<Response> {
+        let _running = crate::standing::guard(self);
         if let Some(code) = request.path().strip_prefix(FOLDER) {
-            return routes::follow(store, code, WorkerClock.now(), &request);
+            return routes::follow(store, code, now, &request);
         }
         if request.path() == box_page::PAGE {
             return routes::box_rules(store);
         }
         if let Some(page) = request.headers().get("Origin")?.filter(|_| self.is_try_out)
-            && let Err(fault) = try_out::let_in(store, &page, &IDS, WorkerClock.now())
+            && let Err(fault) = try_out::let_in(store, &page, &IDS, now)
         {
             worker::console_error!("a page of a try-out: {fault}");
         }
@@ -194,18 +278,47 @@ impl DurableObject for CompanyStore {
         self.serve(store, &with, request).await
     }
 
-    /// Never fails, because the platform gives up on an alarm that fails six times.
-    async fn alarm(&self) -> Result<Response> {
-        let Ok(store) = &self.store else {
+    async fn alarm_new_side(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        now: Timestamp,
+    ) -> Result<Response> {
+        let _running = crate::standing::guard(self);
+        let Ok(with) = self.in_use.now(store).await else {
             return self.wake_in(TRY_AGAIN).await;
         };
+        match crate::move_door::run_engine(self, store, &with, now).await {
+            Err(fault) => {
+                worker::console_error!("move: {fault}");
+                self.wake_in(TRY_AGAIN).await
+            }
+            Ok(Some(next)) => self.wake_at(Ok(next)).await,
+            Ok(None) => {
+                if crate::move_door::has_move(store).unwrap_or(true) {
+                    return Response::empty();
+                }
+                self.in_use.changed();
+                self.alarm_running(store, WorkerClock.now()).await
+            }
+        }
+    }
+
+    async fn alarm_running(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        now: Timestamp,
+    ) -> Result<Response> {
         let Ok(with) = self.in_use.now(store).await else {
             return self.wake_in(TRY_AGAIN).await;
         };
         if self.in_use.has_to_wait() {
             return self.wake_in(TRY_AGAIN).await;
         }
-        let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
+        let _running = crate::standing::guard(self);
+        if let Err(fault) = crate::standing::carry_kept_noes(store, now) {
+            worker::console_error!("kept noes: {fault}");
+        }
+        let ask = with.ask(&Caller::JOB, now, "");
         let tools = Tools {
             store,
             copier: store,
@@ -257,27 +370,47 @@ impl DurableObject for CompanyStore {
         self.wake_at(soonest).await
     }
 
-    /// Nobody has anything to say here. Without this, the platform would log a fault.
-    async fn websocket_message(
+    async fn passing_on(
         &self,
-        _socket: WebSocket,
-        _message: WebSocketIncomingMessage,
-    ) -> Result<()> {
-        Ok(())
+        store: &SqlStore<DurableDatabase>,
+        old: &openmind_core::moving::OldSide,
+        request: Request,
+        now: Timestamp,
+    ) -> Result<Response> {
+        let Some(root) = settings::root(&self.env) else {
+            return routes::problem(ProblemCode::Unavailable);
+        };
+        let answered = crate::standing::moved(store, &root, old, request, now).await;
+        // What could not be passed on is tried again. A time that is set stays, or steady visitors
+        // would put it off for ever.
+        if crate::standing::has_kept(store, old.noes_given_at)
+            && self.state.storage().get_alarm().await?.is_none()
+        {
+            self.wake_in(TRY_AGAIN).await?;
+        }
+        answered
     }
 
-    async fn websocket_close(
+    async fn shutting(
         &self,
-        _socket: WebSocket,
-        _code: usize,
-        _reason: String,
-        _was_clean: bool,
-    ) -> Result<()> {
-        Ok(())
+        store: &SqlStore<DurableDatabase>,
+        request: Request,
+        now: Timestamp,
+    ) -> Result<Response> {
+        let Some(root) = settings::root(&self.env) else {
+            return routes::problem(ProblemCode::Unavailable);
+        };
+        let is_no = crate::standing::might_keep_no(request.method().as_ref(), &request.path());
+        if !is_no {
+            return crate::standing::moving_response(&request);
+        }
+        let _running = crate::standing::guard(self);
+        match crate::standing::keep_stopped_no(store, &root, request, now).await? {
+            Some(response) => Ok(response),
+            None => routes::problem(ProblemCode::NotFound),
+        }
     }
-}
 
-impl CompanyStore {
     async fn serve(
         &self,
         store: &SqlStore<DurableDatabase>,
@@ -319,6 +452,10 @@ impl CompanyStore {
     ) -> (Went, Went) {
         let mut with = Rc::clone(with);
         loop {
+            if stopped(store) {
+                let at = after(WorkerClock.now(), SignedDuration::from_mins(1));
+                return (Ok(at), Ok(at));
+            }
             let is_last = still.get() == 0;
             // Jobs first, because what they wish for can then go out at once.
             let jobs = jobs::run_due(store, &with.ask(&Caller::JOB, WorkerClock.now(), ""));
@@ -417,6 +554,18 @@ impl CompanyStore {
         with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
+        if let Some(name) = news.0.strip_prefix(answers::ADDRESS) {
+            let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
+            return routes::old_answers(store, &ask, (name, news.1)).await;
+        }
+        if let Some(name) = news.0.strip_prefix(heard::OLD) {
+            let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
+            let heard = routes::old_news(store, &self.old_systems, &ask, (name, news.1)).await;
+            if heard.as_ref().is_ok_and(|heard| heard.status_code() < 300) {
+                self.wake_for_next(store, with).await?;
+            }
+            return heard;
+        }
         if returned::is_of_mail(news.0) {
             let ask = with.ask(&Caller::MAIL, WorkerClock.now(), "");
             let heard = routes::mail_news((store, &self.env), &ask, news).await;
@@ -532,6 +681,7 @@ impl CompanyStore {
             rooms: &self.rooms,
             entropy: &WorkerEntropy,
             websites: &self.websites,
+            old_sides: &self.old_sides,
         }
     }
 
@@ -544,15 +694,47 @@ impl CompanyStore {
         &self,
         (root, id): (&RootKey, &Id<Backup>),
         needs_fresh: bool,
+        other_side_is_gone: bool,
     ) -> std::result::Result<RestoreAnswer, RestoreFault> {
         let store = SqlStore(DurableDatabase::of(&self.state));
+        let moment = openmind_app::moving::old::restore_moment(&store).map_err(RestoreFault::Db)?;
+        let other_answers = match &moment.place {
+            openmind_app::moving::old::RestorePlace::OtherSide { own, other }
+                if other_side_is_gone =>
+            {
+                crate::standing::other_answers(self, root, own, other).await
+            }
+            openmind_app::moving::old::RestorePlace::Allowed
+            | openmind_app::moving::old::RestorePlace::Moving
+            | openmind_app::moving::old::RestorePlace::OtherSide { .. } => false,
+        };
+        let after_move = match openmind_app::restore::other_side_gone(
+            &moment.place,
+            other_side_is_gone,
+            other_answers,
+            moment.stood,
+        ) {
+            Ok(after) => after,
+            Err(why) => {
+                return Ok(RestoreAnswer::Refused { why });
+            }
+        };
         let tools = Tools {
             store: &store,
             copier: &store,
             archive: &self.archive,
             trial: &self.trial,
         };
-        let answer = restore((tools, &store), (root, &WorkerClock), id, needs_fresh).await?;
+        let answer = restore(
+            (tools, &store),
+            (root, &WorkerClock),
+            id,
+            Restoring {
+                needs_fresh,
+                after_move,
+            },
+        )
+        .await?;
         if matches!(answer, RestoreAnswer::Restored { .. }) {
             self.start_anew().await;
         }
@@ -578,17 +760,61 @@ impl CompanyStore {
         self.wake_in(BETWEEN).await.map(drop)
     }
 
-    async fn wake_at(&self, next: std::result::Result<Timestamp, DbFault>) -> Result<Response> {
+    /// Closes all live connections, so that pages come in again.
+    pub(crate) fn close_sockets(&self) {
+        for socket in self.state.get_websockets() {
+            socket.close(Some(COME_AGAIN), Some("come in again")).ok();
+        }
+    }
+
+    /// The alarm of a stopping instance comes back for a backup or for the hour.
+    pub(crate) async fn wake_for_stop(
+        &self,
+        store: &SqlStore<DurableDatabase>,
+        until: Timestamp,
+    ) -> Result<()> {
+        let now = WorkerClock.now();
+        let next = jobs::next(store, &JobName::BACKUPS, now);
+        self.wake_at(next.map(|at| at.min(until))).await.map(drop)
+    }
+
+    pub(crate) async fn wake_at(
+        &self,
+        next: std::result::Result<Timestamp, DbFault>,
+    ) -> Result<Response> {
+        // A stop that came meanwhile still ends after its hour, whatever else was to be done.
+        let until = self.store.as_ref().ok().and_then(stop_ends);
+        let next = next.map(|next| until.map_or(next, |until| next.min(until)));
         let wait = next.map(|next| next.duration_since(WorkerClock.now()));
         // A time that is already here makes a negative wait, so it is now.
         let wait = wait.map(|wait| Duration::try_from(wait).unwrap_or_default());
         self.wake_in(wait.unwrap_or(TRY_AGAIN)).await
     }
 
-    async fn wake_in(&self, wait: Duration) -> Result<Response> {
+    pub(crate) async fn wake_in(&self, wait: Duration) -> Result<Response> {
         self.state.storage().set_alarm(wait).await?;
         Response::empty()
     }
+}
+
+/// Whether the studio is stopping or has moved, for long work to leave off.
+fn stopped(store: &SqlStore<DurableDatabase>) -> bool {
+    match openmind_app::moving::old::is_shut_store(store) {
+        Ok(stopped) => stopped,
+        Err(fault) => {
+            worker::console_error!("moving: {fault}");
+            false
+        }
+    }
+}
+
+/// When the stop of a move ends by itself, if there is one now.
+fn stop_ends(store: &SqlStore<DurableDatabase>) -> Option<Timestamp> {
+    openmind_app::moving::old::stop_ends(store).unwrap_or_else(|fault| {
+        worker::console_error!("moving: {fault}");
+        // Soon, because nobody knows better.
+        Some(after(WorkerClock.now(), SignedDuration::from_mins(1)))
+    })
 }
 
 /// The timer calls `abort` itself, with none of our code in between: it stops whatever runs where it
@@ -607,6 +833,16 @@ async fn import(kept: (&dyn Store, &dyn Files), systems: &dyn OldSystems, with: 
     let until = after(WorkerClock.now(), IMPORTS_FOR);
     loop {
         let now = WorkerClock.now();
+        let shut = match openmind_app::moving::old::is_shut_store(kept.0) {
+            Ok(shut) => shut,
+            Err(fault) => {
+                worker::console_error!("moving: {fault}");
+                false
+            }
+        };
+        if shut {
+            return Ok(after(now, SignedDuration::from_mins(1)));
+        }
         let next = imports::run_due(kept, systems, &with.ask(&Caller::JOB, now, "")).await?;
         if next > now || now > until {
             return Ok(next);
@@ -660,7 +896,7 @@ fn who_asks(
             Brought::Token(token) => caller(store, Some(&token), (now, origin)),
         },
     };
-    let at_box = caller::at_box(request)?;
+    let at_box = caller::at_box(request, &secrets.root, now)?;
     let who = who.map(|who| Caller { at_box, ..who });
     Ok(who.map_err(|fault| {
         worker::console_error!("sign-in: {fault}");

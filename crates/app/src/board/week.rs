@@ -5,15 +5,16 @@ use std::collections::BTreeMap;
 use jiff::civil::Date;
 use openmind_contract::board::{GetWeekPlan, PlannedWeek, SuggestedDay, TaskInfo, WeekPlan};
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Scope};
 use openmind_core::board::TaskState;
 use openmind_core::id::{Id, Person, Project, Studio};
 use openmind_core::time_card::{Week, after, left};
 use openmind_core::week_plan::{WEEKS, WEEKS_KNOWN, Work, loads, suggest};
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 
 use super::zone;
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::time_cards::show::check_reads_others;
 use crate::time_cards::{check_card, sees_all, some_card, week_facts, works_there};
 
@@ -120,6 +121,8 @@ impl Query for GetWeekPlan {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -129,6 +132,13 @@ impl Query for GetWeekPlan {
 
     fn needs(&self) -> Need {
         some_card(&self.studio_id, sees_all(&self.studio_id))
+    }
+
+    fn about(&self, _repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(About {
+            owner: self.person_id.as_ref().or(ask.person().ok()).cloned(),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<WeekPlan, Stop> {

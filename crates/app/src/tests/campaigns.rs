@@ -35,6 +35,8 @@ use crate::sign_in::Caller;
 
 mod by_themselves;
 mod groups;
+mod pictures;
+mod tests_to_self;
 
 const EVE: u8 = 5;
 const FLO: u8 = 6;
@@ -176,6 +178,7 @@ impl Office {
             rooms: &LiveHouse::default(),
             entropy: &CountedBytes::default(),
             websites: &SomeWebsites::default(),
+            old_sides: &openmind_ports::moving::NoOldInstances,
         };
         run_due(outside).now_or_never().unwrap()
     }

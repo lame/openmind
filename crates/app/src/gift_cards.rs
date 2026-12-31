@@ -6,7 +6,7 @@ use openmind_contract::gift_cards::{
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::sign_in::Token;
-use openmind_core::access::Need;
+use openmind_core::access::{Need, Scope};
 use openmind_core::books::{RefundParts, SoldAs, SourceKind, breakage, gift_card_used};
 use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
@@ -17,12 +17,13 @@ use openmind_core::money::Cents;
 use openmind_core::product::ProductTerms;
 use openmind_core::secret::Secret;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::credit::CreditMoveRow;
 use openmind_ports::repos::gift_cards::GiftCardRow;
 use openmind_ports::repos::orders::{OrderLineRow, OrderRow, SoldLine, SoldThrough};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::books::{Happened, keeper, sums, write};
 use crate::credit;
 use crate::run::require;
@@ -264,6 +265,8 @@ impl Query for GetGiftCardCode {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             gift_card_id: Id::example(1),
@@ -272,6 +275,22 @@ impl Query for GetGiftCardCode {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let Some(sale) = repos.gift_cards().sale_of(&self.gift_card_id)? else {
+            return Ok(About::default());
+        };
+        let places = if sale.through == SoldThrough::Desk {
+            vec![Scope::Studio(sale.studio)]
+        } else {
+            Vec::new()
+        };
+        Ok(About {
+            owner: sale.buyer,
+            places,
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<GiftCardCode, Stop> {

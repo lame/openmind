@@ -12,7 +12,9 @@ It adds about 600 kB to the compressed Worker, and 0.2 to 0.3 ms to a decision i
 
 | File in `crates/policy/rules` | Holds |
 |---|---|
-| `base.cedar` | The rules that people write |
+| `base.cedar` | The rules that people write for groups of actions |
+| `clients.cedar`, `bookings.cedar`, and one more for each area | The rules that people write for single actions, when the answer depends on what an action is about |
+| `takes.cedar` | The rules for actions that take more for one thing, or one input, than for another. The action says what it takes, and the rules check it |
 | `types.cedarschema` | What the rules can ask about |
 | `generated/actions.txt` | Each action, and the groups it is in: which permission opens it, which scope, which sign-in |
 | `generated/permissions.cedar`, `generated/holds.cedarschema` | One rule for each permission and each scope, and their types |
@@ -23,9 +25,23 @@ Three things that a rule cannot see for itself:
 - **An unknown action is a no.** `npm run gen` writes the groups, and a hook refuses a change that forgets it.
 - **What to do about a no** comes from the rule that stops the act: it carries `@answer`. The engine is asked once, and for an agent once more about its owner. After a no it is asked again with the best sign-in the caller could show and as if a person had agreed. Only when that gives a yes is the caller told what is missing.
 
-**How it is tested.** `crates/app/src/tests/rules.rs` asks the rules and today's check about every action, for every role in each place with each sign-in, roles of the company's own, several roles at once, agents with each scope, and websites. Both must give the same answer and the same reason. Each rule is also taken away once, and the comparison has to notice. It covers what an action asks for before it reads anything, with the action's example. What an action finds out from the data comes in step 2. So do eight actions that ask for more, or are more serious, for one input than for another. They stand as `later` in the list of groups, and until then the rules let nobody do them.
+**How it is tested.** `crates/app/src/tests/rules.rs` asks the rules and today's check about every action, for every role in each place with each sign-in, roles of the company's own, several roles at once, agents with each scope, and websites. Both must give the same answer and the same reason. Each rule is also taken away once, and the comparison has to notice. It covers what an action asks for before it reads anything, with the action's example. An action that looks at data before it answers, or asks for more for one input than for another, has `about`. It reads whose the thing is, where it is and what it takes, and `RULED_BY` says which rules use that. `crates/app/src/tests/about.rs` then runs the whole action on made-up studios, for every role in each place, for the person it is about and for their agents, and compares. Each of these rules is taken away once as well.
 
-A rule asks whether a permission is held at one of the places of an action. So an action whose needs name different places cannot be said this way, and `npm run gen` refuses it. It becomes two questions in step 2.
+A rule asks whether a permission is held at one of the places of an action. So an action whose needs name different places cannot be said this way, and `npm run gen` refuses it. An action about several things, such as two channels, asks one question for each, and the first no counts.
+
+**What the actions still check themselves after step 2,** because it is not a question about one act:
+
+- Lists, reports and accounts of colleagues leave out what the caller may not see. Step 3 gives them the caller's reach.
+- `propose_changes` and `preview_changes` look at each change on its own. Each change is an action, and is asked as that action.
+- A sale that gives something away for nothing takes `passes.adjust`. Whether it does is only known once the prices are worked out. That is what step 6 does for all amounts.
+- A short link can bring a discount code with it. A code of another seller is wrong input, as if it did not exist.
+- Who may watch a video, or enter a meeting by a link. That follows from what someone bought or was sent, not from a role.
+- `finish_connection` looks up what the visit to the provider was begun for. The rules decided about that when it began, and only the same sign-in can end it.
+- The second person. A task that waits for a review is only finished by someone who may approve tasks (`move_task`, `change_task`, `create_task`). A live flag that two people change is changed by a plan that another one approves (`approve_flag_plan`, and every action that calls `check_alone`).
+- The state of a thing. The desk cannot drop an unpaid bill that was not made at the desk (`drop_sale`). A membership with an unpaid period is not ended by its owner (`end_my_membership`), and one whose terms allow no break is not frozen (`freeze_my_membership`). A private session that a client may not move themself is moved by staff (`move_appointment`). Some of these say "not allowed" today, though it is about the thing and not about who asks.
+- `allow_openid` asks for a fresh sign-in when the website asks for one. That is in the request, not in what it is about.
+- `get_flag_rules` and `read_test_variables` are opened by a key, not by a person.
+- Some things are only for our own pages, though the action may be called by a studio's website: a visit at the client's home (also in `accept_offer`), a gift card paid with credit, a late cancel by the client, and `pay_my_bill` as a whole. **The rules let these through, so the checks in the actions have to stay.**
 
 ## Identity: who exists
 
@@ -495,7 +511,7 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 |---|---|---|
 | 0 | Website sign-in with OpenID Connect, and accounts of staff | In its own pull request |
 | 1 | `policy` with the engine, behind `Decider`. Only tests use it, beside today's check | **Built** |
-| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | |
+| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | **Built** for 153 actions |
 | 3 | Relationships, each defined once. Lists use the caller's reach | |
 | 4 | The engine decides. Today's check goes, and each further check that step 2 compared | |
 | 5 | Two factors for staff, invitations, who may help whom | |
@@ -506,6 +522,6 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 | 10 | The access record, and explanations | |
 | 11 | Clients in a franchise, children who grow up, identifiers that last, sign-out that travels, support | |
 
-Before the first studio: all but step 8, and of step 11 children, support and lasting identifiers. Before the first franchise: the rest of step 11.
+Changed on 2026-12-30: the [finish line of v0.1](../plan.md#the-finish-line-for-v01) puts most steps after the first studio. Before that, the plan was: before the first studio, all but step 8, and of step 11 children, support and lasting identifiers. Before the first franchise: the rest of step 11.
 
 The two never decide side by side in a running server. If the switch in step 4 goes wrong, the way back is the release before it.

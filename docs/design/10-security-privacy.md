@@ -59,7 +59,7 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 
 Each instance has one 256-bit root secret, made at install and held as a Worker secret. Separate keys come from it by HKDF with a purpose: sealing, signed links, address hashes, backups. Sealed values carry a key number, so a new root can be brought in step by step: seal new values with the new key, reseal the old in a job, then drop the old. A purpose or key number that does not match fails to open. The installer prints a recovery sheet, because without the root secret a backup cannot be read. An owner who lost their email or passkey gets back in with the recovery sheet: for a self-hosted instance by setting a new `SETUP_CODE` in Cloudflare, which opens only the page that names a new owner email, and tells the other owners. For managed companies we keep a copy, sealed to an offline key ([section 9](09-hosting.md)).
 
-The sign-in at the system that a studio leaves ([section 8](08-import.md)) is a real person's password, because Mindbody has no other way in for a server. It is sealed like the other credentials, goes only to that company, is in no answer, log or export, and is forgotten at the change over. The page advises a person made only for this.
+The sign-in at the system that a studio leaves ([section 8](08-import.md)) is a real person's password, because Mindbody has no other way in for a server. It is sealed like the other credentials, goes only to that company, is in no answer, log or export, and is forgotten at the change over. The page advises a person made only for this. The key that its notices are signed with is sealed together with it. A notice is checked over the exact bytes that came, before anything in it is read, and what it says about a person besides their number there is not kept. The key with which the studio's website passes on what that system answered can do only that. We keep its hash, tell the website nothing about anyone, and refuse a body with a field that we did not ask for.
 
 ## Cryptography
 
@@ -70,6 +70,7 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 | For | We use | State |
 |---|---|---|
 | Sealing with our own key: backups, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
+| Sealing a root key for a move: the ticket's *wrap* key | ChaCha20-Poly1305 (RFC 8439), 256-bit key, used once with a random nonce | in use for the move ([section 28](28-moving.md)). The installer can open it with Node alone, and its shorter nonce is no risk because the key seals one message ever. XChaCha would need another crate there. The additional data is `openmind-move-1` and the old instance's address |
 | Marks, signed links, keys made from the root | HMAC-SHA-256 and HKDF-SHA-256, 256-bit key | in use |
 | Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
 | Passwords | Argon2id | in use |

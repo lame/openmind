@@ -363,13 +363,32 @@ pub const ALL: &[Migration] = &[
         name: "try_out_cards",
         sql: include_str!("../migrations/0133_try_out_cards.sql"),
     },
+    Migration {
+        name: "moves",
+        sql: include_str!("../migrations/0135_moves.sql"),
+    },
+    Migration {
+        name: "email_pictures",
+        sql: include_str!("../migrations/0170_email_pictures.sql"),
+    },
+    Migration {
+        name: "old_notices",
+        sql: include_str!("../migrations/0185_old_notices.sql"),
+    },
+    Migration {
+        name: "old_answers",
+        sql: include_str!("../migrations/0186_old_answers.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
 /// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
 /// it only when a step takes away or changes something an older release reads, which comes at least
 /// one release after the last code that read it.
-pub const READABLE_FROM: i64 = 87;
+///
+/// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
+/// must not open this database, or it would wake it.
+pub const READABLE_FROM: i64 = 91;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (

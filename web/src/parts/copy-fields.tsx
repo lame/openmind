@@ -47,6 +47,12 @@ export function untitled(
   });
 }
 
+/** The name of a language, such as "Spanish", in the reader's language. */
+export function useLanguageNames(): (tag: string) => string {
+  const names = new Intl.DisplayNames([useLanguage()], { type: 'language' });
+  return (tag) => names.of(tag) ?? tag;
+}
+
 /** The same fields once for each language. */
 export function InLanguages({
   path,
@@ -57,13 +63,13 @@ export function InLanguages({
   languages: readonly string[];
   children: (one: { tag: string; fields: string; label: (label: string) => string }) => ReactNode;
 }) {
-  const names = new Intl.DisplayNames([useLanguage()], { type: 'language' });
+  const nameOf = useLanguageNames();
   return languages.map((tag, at) => (
     <Fragment key={tag}>
       {children({
         tag,
         fields: fieldsOf(path, tag, at),
-        label: (label) => (languages.length > 1 ? `${label} · ${names.of(tag) ?? tag}` : label),
+        label: (label) => (languages.length > 1 ? `${label} · ${nameOf(tag)}` : label),
       })}
     </Fragment>
   ));

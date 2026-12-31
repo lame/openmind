@@ -14,6 +14,7 @@ use openmind_core::auto_email::{AskedOn, AutoOffer, Occasion, can_fill, is_true,
 use openmind_core::id::{Id, Merchant, Studio};
 use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::auto_emails::{AnsweredAuto, AutoEmailRow, SentAuto};
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::products::ProductRow;
@@ -23,8 +24,9 @@ use serde::{Deserialize, Serialize};
 
 use super::auto_sending::{Asking, near};
 use super::campaigns::{LONGEST_SUBJECT, LONGEST_TEXT, MOST_LANGUAGES};
-use super::{kept, makes, own_studios, scope, sending};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use super::{about_studio, email_pictures, kept, makes, own_studios, scope, sending};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::passes::right_of;
 
@@ -39,7 +41,7 @@ const MOST_ANSWERS: usize = 8;
 const LONGEST_ANSWER: usize = 80;
 
 /// The rules of a studio where the caller may do this, by its merchant.
-fn open(
+pub(super) fn open(
     studio: &Id<Studio>,
     permission: Permission,
     repos: &dyn Repos,
@@ -70,6 +72,7 @@ pub(super) fn setting(
         number: occasion.usual_number(),
         link: None,
         letters: usual::letters(occasion, &company.default_locale),
+        pictures: Vec::new(),
         offer: None,
         origin: None,
         approved_by: None,
@@ -107,6 +110,7 @@ fn info(row: AutoEmailRow, Counts { sent, answered }: &Counts) -> AutoEmailInfo 
         most: *numbers.end(),
         link: row.link,
         letters: row.letters,
+        pictures: row.pictures,
         offer: row.offer,
         taken,
         answered: answers,
@@ -216,6 +220,8 @@ impl Query for CountAutoEmail {
         scope: Some(ApiScope::ReadStudio),
     };
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -225,6 +231,10 @@ impl Query for CountAutoEmail {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_studio(&self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AutoEmailReach, Stop> {
@@ -324,6 +334,7 @@ fn written(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<Written, Stop>
         };
         kept.insert(language.clone(), letter);
     }
+    email_pictures::check(&mut form, &change.pictures, repos)?;
     form.finish()?;
     Ok(Written {
         link,
@@ -343,6 +354,8 @@ impl Command for ChangeAutoEmail {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::There;
+
     fn example() -> Self {
         let letter = AutoLetter {
             subject: "Thank you for coming".to_owned(),
@@ -356,6 +369,7 @@ impl Command for ChangeAutoEmail {
             number: 2,
             link: None,
             letters: BTreeMap::from([("en".to_owned(), letter)]),
+            pictures: Vec::new(),
             offer: None,
             version: 0,
         }
@@ -363,6 +377,10 @@ impl Command for ChangeAutoEmail {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_studio(&self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -375,6 +393,7 @@ impl Command for ChangeAutoEmail {
             number: self.number,
             link,
             letters,
+            pictures: self.pictures.clone(),
             offer: self.offer.clone(),
             origin: None,
             approved_by: None,
@@ -426,6 +445,7 @@ fn check_ready(
         return Err(ProblemCode::WrongMoment.into());
     }
     sending::ending_of(&row.studio, repos)?.ok_or(ProblemCode::NoPostalAddress)?;
+    email_pictures::check_ready(&row.pictures, repos)?;
     let lacks_offer = row.occasion == Occasion::BringFriend && !rewards_friends(merchant, repos)?;
     let lacks_link = row.occasion == Occasion::Review && row.link.is_none();
     let lacks_gift = row.occasion == Occasion::FreeClass && !still_gives(row, repos)?;
@@ -454,6 +474,8 @@ impl Command for TurnAutoEmail {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::TakesThere;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -469,6 +491,28 @@ impl Command for TurnAutoEmail {
         } else {
             makes()
         }
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let place = about_studio(&self.studio_id, repos)?;
+        if place.places.is_empty() {
+            return Ok(About::default());
+        }
+        let rows = repos.auto_emails().settings()?;
+        let row = setting((&self.studio_id, self.occasion), &rows, repos)?;
+        let permission = if self.is_on {
+            Permission::MarketingApprove
+        } else {
+            Permission::MarketingEdit
+        };
+        let mut permissions = vec![permission];
+        if self.is_on && row.offer.is_some() {
+            permissions.push(Permission::PassesAdjust);
+        }
+        Ok(About {
+            places: place.places,
+            ..about::takes(permissions, self.risk())
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

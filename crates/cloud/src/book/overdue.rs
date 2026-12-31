@@ -89,7 +89,7 @@ fn stored_standing(tx: &impl Sql, account_id: &str) -> Result<Option<Standing>, 
 fn read_doors(tx: &impl Sql, account_id: &str) -> Result<Vec<DoorFacts>, DbFault> {
     let rows = tx.rows(
         "SELECT instance_id, door, door_by, door_asked FROM instances
-         WHERE account_id = ? AND state = 'running' ORDER BY number",
+         WHERE account_id = ? AND state = 'running' AND moved_at IS NULL ORDER BY number",
         &[text(account_id)],
         |row| {
             let door_word = row.text("door")?;
@@ -107,7 +107,7 @@ fn read_doors(tx: &impl Sql, account_id: &str) -> Result<Vec<DoorFacts>, DbFault
     for (instance_id, door, door_by, door_asked) in rows {
         let busy = tx.rows(
             "SELECT 1 AS n FROM operations
-             WHERE instance_id = ? AND state IN ('running','needs_person') LIMIT 1",
+             WHERE instance_id = ? AND state IN ('running','needs_person','waiting') LIMIT 1",
             &[text(&instance_id)],
             |row| row.int("n"),
         )?;

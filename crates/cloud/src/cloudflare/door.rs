@@ -2,6 +2,7 @@
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jiff::{SignedDuration, Timestamp};
+use openmind_contract::moving::{MoveBegin, MoveGo, MoveRehearse, MoveStanding};
 use openmind_core::keys::token_hash;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Entropy;
@@ -11,7 +12,7 @@ use serde_json::Value;
 
 use super::{Cloudflare, Reply};
 use crate::operation::Release;
-use crate::run::{Health, HostFault, Hosted, Instance};
+use crate::run::{Health, HostFault, Hosted, Instance, MoveAnswer, MoveAsked, Moving, MovingSide};
 
 const INSIDE_LIMITS: Limits = Limits {
     deadline: SignedDuration::from_secs(60),
@@ -32,6 +33,34 @@ struct UpkeepState {
     has_set_up_code: bool,
     #[serde(default)]
     backup: Option<UpkeepBackup>,
+    /// A move's state, when there is one. Releases before moves say nothing of it.
+    #[serde(default)]
+    moving: Option<UpkeepMoving>,
+}
+
+#[derive(Deserialize)]
+struct UpkeepMoving {
+    #[serde(default)]
+    side: Option<String>,
+    #[serde(default)]
+    state: Option<String>,
+    #[serde(default)]
+    other: Option<String>,
+    #[serde(default)]
+    may_be_deleted: bool,
+}
+
+impl UpkeepMoving {
+    fn moving(&self) -> Option<Moving> {
+        let side = MovingSide::read(self.side.as_deref()?)?;
+        let state = self.state.clone()?;
+        Some(Moving {
+            side,
+            state,
+            to: self.other.clone(),
+            may_be_deleted: self.may_be_deleted,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -66,6 +95,7 @@ impl UpkeepState {
                 .backup
                 .as_ref()
                 .and_then(|backup| backup.newest_good_at),
+            moving: self.moving.as_ref().and_then(UpkeepMoving::moving),
         }
     }
 }
@@ -81,6 +111,65 @@ fn upkeep_url(instance: &Instance, path: &str) -> Hosted<Url> {
     Ok(base.step("api").step("upkeep").step(path))
 }
 
+fn move_url(instance: &Instance, path: &str) -> Hosted<Url> {
+    let base = upkeep_url(instance, "move")?;
+    Ok(base.step(path))
+}
+
+#[derive(Deserialize)]
+struct RefusedProblem {
+    #[serde(default)]
+    code: String,
+    #[serde(default)]
+    params: std::collections::BTreeMap<String, Value>,
+}
+
+fn move_call(asked: MoveAsked) -> Hosted<(Method, &'static str, Option<Value>)> {
+    match asked {
+        MoveAsked::Begin {
+            from,
+            address,
+            claim,
+        } => {
+            let value = serde_json::to_value(MoveBegin {
+                from,
+                address,
+                claim: openmind_contract::sign_in::Token(claim),
+            })
+            .map_err(|_| HostFault::Later)?;
+            Ok((Method::Post, "begin", Some(value)))
+        }
+        MoveAsked::Rehearse { email_from } => {
+            let value =
+                serde_json::to_value(MoveRehearse { email_from }).map_err(|_| HostFault::Later)?;
+            Ok((Method::Post, "rehearse", Some(value)))
+        }
+        MoveAsked::Go { email_code } => {
+            let value =
+                serde_json::to_value(MoveGo { email_code }).map_err(|_| HostFault::Later)?;
+            Ok((Method::Post, "go", Some(value)))
+        }
+        MoveAsked::Standing => Ok((Method::Get, "standing", None)),
+        MoveAsked::CallOff => Ok((Method::Post, "call-off", None)),
+    }
+}
+
+fn refused_of(body: &[u8]) -> Hosted<MoveAnswer> {
+    let Ok(problem) = serde_json::from_slice::<RefusedProblem>(body) else {
+        return Err(HostFault::Later);
+    };
+    let reason = problem
+        .params
+        .get("reason")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    Ok(MoveAnswer::Refused {
+        code: problem.code,
+        reason,
+    })
+}
+
 impl Cloudflare<'_> {
     pub(super) async fn probe_instance(&self, instance: &Instance) -> Hosted<Option<Health>> {
         let key = new_door_key(self.entropy);
@@ -90,6 +179,52 @@ impl Cloudflare<'_> {
         // A key that could not be removed stops working by itself within an hour.
         let _is_closed = self.close_door(instance, &hash).await.is_ok();
         outcome
+    }
+
+    pub(super) async fn move_door_instance(
+        &self,
+        instance: &Instance,
+        asked: MoveAsked,
+    ) -> Hosted<MoveAnswer> {
+        let key = new_door_key(self.entropy);
+        let hash = token_hash(&key);
+        self.open_door(instance, &hash).await?;
+        let outcome = self.move_through(instance, &key, asked).await;
+        let _is_closed = self.close_door(instance, &hash).await.is_ok();
+        outcome
+    }
+
+    async fn move_through(
+        &self,
+        instance: &Instance,
+        key: &str,
+        asked: MoveAsked,
+    ) -> Hosted<MoveAnswer> {
+        let (method, path, value) = move_call(asked)?;
+        let url = move_url(instance, path)?;
+        let request = Request::new(method, url);
+        let request = match value {
+            Some(value) => request.json(&value).map_err(|_| HostFault::Later)?,
+            None => request,
+        };
+        let Ok(answer) = self.ask(instance, key, request).await else {
+            return Err(HostFault::Later);
+        };
+        if answer.status == 200 {
+            let standing = serde_json::from_slice::<MoveStanding>(&answer.body)
+                .map_err(|_| HostFault::Later)?;
+            return Ok(MoveAnswer::Stands(Box::new(standing)));
+        }
+        if answer.status == 404 {
+            return Ok(MoveAnswer::NotThere);
+        }
+        if answer.status == 503 || answer.status == 408 || answer.status >= 500 {
+            return Err(HostFault::Later);
+        }
+        if (400..500).contains(&answer.status) {
+            return refused_of(&answer.body);
+        }
+        Err(HostFault::Later)
     }
 
     pub(super) async fn back_up_instance(

@@ -141,7 +141,7 @@ fn info(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportInf
             taken: takes_cards(&import.merchant, repos)?,
         },
         direct: direct::way(import.source, ask),
-        account: direct::account(&import, repos)?,
+        account: direct::account(&import, repos, ask)?,
         fetched_at: import.fetched.as_ref().map(|fetched| fetched.at),
         asked: match &import.step {
             Some(Step::Fetch(fetch)) => Some(fetch.asked),

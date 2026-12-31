@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use flate2::Compression;
 use flate2::write::{GzDecoder, GzEncoder};
 use jiff::civil::Date;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -28,7 +29,7 @@ pub enum Line<'a> {
 }
 
 /// What a table held.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TableSum {
     pub table: String,
     pub rows: u64,

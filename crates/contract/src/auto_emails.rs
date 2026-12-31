@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::auto_email::{AutoOffer, Occasion};
-use openmind_core::id::{Id, Person, Product, Studio};
+use openmind_core::id::{Id, MediaItem, Person, Product, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -65,6 +65,8 @@ pub struct AutoEmailInfo {
     pub link: Option<String>,
     /// By language, such as `en` or `es-US`.
     pub letters: BTreeMap<String, AutoLetter>,
+    /// The first stands above the words, the others below, in every language.
+    pub pictures: Vec<Id<MediaItem>>,
     /// What its reader can take on the page behind it.
     pub offer: Option<AutoOffer>,
     /// In the last 30 days.
@@ -110,6 +112,11 @@ pub struct ChangeAutoEmail {
     #[serde(default)]
     pub link: Option<String>,
     pub letters: BTreeMap<String, AutoLetter>,
+    /// The first stands above the words, the others below, in every language. Send those it has as
+    /// well: leaving them out takes them away.
+    #[serde(default)]
+    #[schemars(length(max = 5))]
+    pub pictures: Vec<Id<MediaItem>>,
     /// A free class only for an email after a long time, and needed there. More days only for one
     /// about a pass.
     #[serde(default)]
@@ -124,6 +131,16 @@ pub struct TurnAutoEmail {
     pub occasion: Occasion,
     pub is_on: bool,
     pub version: u32,
+}
+
+/// Sends a copy of an email that sends itself, as it is now, to the address of whoever asks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TestAutoEmail {
+    pub studio_id: Id<Studio>,
+    pub occasion: Occasion,
+    /// One of those the email is written in, such as `en` or `es-US`.
+    pub language: String,
 }
 
 /// The page behind one email. It opens without signing in, so it has no name on it.

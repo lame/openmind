@@ -21,6 +21,7 @@ use openmind_core::outside::code_challenge;
 use openmind_core::secret::Secret;
 use openmind_core::variable::Variable;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::Effect;
 use openmind_ports::http::Url;
 use openmind_ports::linked::{AppCode, Granted, OutsideApps};
@@ -32,7 +33,10 @@ use openmind_ports::service::{FaultKind, Written};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Secrets, Stop};
+use crate::about;
+use crate::action::{
+    Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Said, Secrets, Stop,
+};
 use crate::actions::Input;
 use crate::effects::Outside;
 use crate::run::{read, require};
@@ -62,6 +66,16 @@ fn may_change(is_personal: bool) -> Need {
         works()
     } else {
         Need::Strong(Box::new(manages()))
+    }
+}
+
+/// What connecting or disconnecting an app of the company takes.
+fn about_the_company(risk: Risk) -> About {
+    About {
+        places: vec![Scope::Company],
+        takes_company: vec![Permission::ConnectionsEdit],
+        needs_strong: true,
+        ..about::takes(vec![], risk)
     }
 }
 
@@ -213,16 +227,26 @@ impl Command for StartConnection {
         scope: None,
     };
     const RISK: Risk = Risk::Access;
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
     const SHOWN_ONCE: bool = true;
 
+    /// Of the two kinds, the one that takes less. What more the other takes is in `about`.
     fn example() -> Self {
         Self {
-            apps: vec![LinkedApp::GoogleCalendar],
+            apps: vec![LinkedApp::OwnCalendar],
         }
     }
 
     fn needs(&self) -> Need {
         may_change(is_personal(&self.apps))
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(if is_personal(&self.apps) {
+            about::takes(vec![Permission::TasksEdit], self.risk())
+        } else {
+            about_the_company(self.risk())
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ConnectionStarted, Stop> {
@@ -518,6 +542,8 @@ impl Command for DisconnectApp {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             connection_id: Id::example(1),
@@ -526,6 +552,22 @@ impl Command for DisconnectApp {
 
     fn needs(&self) -> Need {
         Need::AnyOf(vec![may_change(false), may_change(true)])
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.linked().link(&self.connection_id)?;
+        let row = row.filter(|row| row.state != LinkState::Removed);
+        Ok(match row {
+            None => About::default(),
+            Some(LinkRow {
+                person: Some(person),
+                ..
+            }) => About {
+                owner: Some(person),
+                ..About::default()
+            },
+            Some(_) => about_the_company(self.risk()),
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

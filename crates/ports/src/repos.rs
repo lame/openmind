@@ -84,8 +84,11 @@ pub mod linked;
 pub mod marketing;
 pub mod media;
 pub mod memberships;
+pub mod moves;
 pub mod news;
 pub mod notes;
+pub mod old_answers;
+pub mod old_notices;
 pub mod online;
 pub mod openid;
 pub mod orders;
@@ -163,8 +166,11 @@ use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo, Own
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
+use moves::MoveRepo;
 use news::NewsRepo;
 use notes::NoteRepo;
+use old_answers::OldAnswerRepo;
+use old_notices::OldNoticeRepo;
 use online::LiveRepo;
 use openid::OpenIdRepo;
 use orders::OrderRepo;
@@ -227,6 +233,8 @@ pub trait Repos {
     fn homes(&self) -> &dyn HomeRepo;
     fn exports(&self) -> &dyn ExportRepo;
     fn practice(&self) -> &dyn PracticeRepo;
+    fn old_answers(&self) -> &dyn OldAnswerRepo;
+    fn old_notices(&self) -> &dyn OldNoticeRepo;
     fn imports(&self) -> &dyn ImportRepo;
     fn forms(&self) -> &dyn FormRepo;
     fn standing(&self) -> &dyn StandingRepo;
@@ -305,6 +313,7 @@ pub trait Repos {
     fn history(&self) -> &dyn HistoryRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
+    fn moves(&self) -> &dyn MoveRepo;
     fn try_out(&self) -> &dyn TryOutRepo;
     fn variables(&self) -> &dyn VariableRepo;
     fn webhooks(&self) -> &dyn WebhookRepo;
@@ -579,6 +588,8 @@ pub enum DomainEvent {
     ImportMoved {
         import: Id<Import>,
     },
+    /// Where a move of the company stands changed.
+    MoveChanged,
     /// Also when it is new.
     BookingMoved {
         booking: Id<Booking>,
@@ -943,7 +954,7 @@ impl DomainEvent {
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
-            | VariableChanged | TestKeyChanged | WebhooksChanged | VideosChanged)
+            | VariableChanged | TestKeyChanged | WebhooksChanged | VideosChanged | MoveChanged)
     }
 }
 

@@ -4,13 +4,17 @@ use std::rc::Rc;
 
 use async_trait::async_trait;
 use futures_util::lock::Mutex;
-use openmind_cloud::cloudflare::{Directory, Entry, Found, Inside, Packages};
+use jiff::SignedDuration;
+use openmind_cloud::cloudflare::{Cloudflare, Directory, Entry, Found, Inside, Packages};
+use openmind_cloud::move_in::{MoveTake, OldSides, TakeAnswer};
 use openmind_cloud::operation::Release;
 use openmind_cloud::package::{Package, TrustedKey};
 use openmind_cloud::run::{HostFault, Hosted};
 use openmind_platform::dispatch;
 use openmind_platform::http::BoundHttp;
-use openmind_ports::http::{Answer, Limits, NoAnswer, Request};
+use openmind_ports::http::{Answer, Limits, Method, NoAnswer, Request, Url};
+use serde::Deserialize;
+use std::collections::BTreeMap;
 use worker::{Bucket, Env, KvStore};
 
 #[derive(Debug)]
@@ -117,6 +121,65 @@ impl Directory for KvDirectory {
             cursor = Some(next);
         }
     }
+}
+
+const TAKE_DEADLINE: SignedDuration = SignedDuration::from_secs(30);
+const TAKE_ANSWER_LIMIT: usize = 64 * 1024;
+
+#[derive(Deserialize)]
+struct TakeRefused {
+    #[serde(default)]
+    params: BTreeMap<String, serde_json::Value>,
+}
+
+/// The old instance, over the network: https only, no redirects, a small answer.
+pub(crate) struct HostOldSides<'a, 'b> {
+    pub(crate) host: &'a Cloudflare<'b>,
+}
+
+#[async_trait(?Send)]
+impl OldSides for HostOldSides<'_, '_> {
+    async fn take(&self, from: &str, take: &MoveTake) -> TakeAnswer {
+        let Some(request) = take_request(from, take) else {
+            return TakeAnswer::NoAnswer;
+        };
+        let limits = Limits {
+            deadline: TAKE_DEADLINE,
+            max_bytes: TAKE_ANSWER_LIMIT,
+        };
+        match self.host.send_oneshot(&request, limits).await {
+            Ok(answer) => read_take(&answer),
+            Err(_) => TakeAnswer::NoAnswer,
+        }
+    }
+}
+
+fn take_request(from: &str, take: &MoveTake) -> Option<Request> {
+    if !from.starts_with("https://") {
+        return None;
+    }
+    let url = Url::parse(from)?.step("api").step("move").step("take");
+    Request::new(Method::Post, url).json(take).ok()
+}
+
+fn read_take(answer: &Answer) -> TakeAnswer {
+    match answer.status {
+        200..300 => {
+            serde_json::from_slice(&answer.body).map_or(TakeAnswer::NoAnswer, TakeAnswer::Taken)
+        }
+        408 => TakeAnswer::NoAnswer,
+        400..500 => TakeAnswer::Refused {
+            status: answer.status,
+            reason: reason_in(&answer.body),
+        },
+        _ => TakeAnswer::NoAnswer,
+    }
+}
+
+fn reason_in(body: &[u8]) -> Option<String> {
+    let problem = serde_json::from_slice::<TakeRefused>(body).ok()?;
+    let reason = problem.params.get("reason")?.as_str()?;
+    Some(reason.to_owned())
 }
 
 #[derive(Debug)]

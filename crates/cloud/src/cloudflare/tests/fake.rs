@@ -41,6 +41,8 @@ pub struct FakeInstance {
     pub is_database_ready: bool,
     pub backup_newest_good_at: Option<Timestamp>,
     pub is_running: bool,
+    pub moving: Option<Value>,
+    pub move_answer: Option<(u16, Value)>,
 }
 
 pub struct Script {

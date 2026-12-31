@@ -9,19 +9,21 @@ use openmind_contract::homes::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Scope};
 use openmind_core::appointment::HeldAt;
 use openmind_core::id::{ClientPlace, Id, Person, Studio};
 use openmind_core::keys::Purpose;
 use openmind_core::schedule::SessionState;
 use openmind_core::secret::Secret;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::homes::HomeRow;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::appointments::standing::not_free_at;
 use crate::booking::{Place, leads_it, sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
@@ -126,6 +128,8 @@ impl Command for AddMyPlace {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             person_id: None,
@@ -136,6 +140,10 @@ impl Command for AddMyPlace {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PlaceAdded, Stop> {
@@ -175,6 +183,22 @@ fn check_client(
     Err(ProblemCode::NotFound.into())
 }
 
+/// The same for the rules of who may do what.
+fn of_client(
+    client: Option<&Id<Person>>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<About, Stop> {
+    let mut about = About::at(Scope::Studio(studio.clone()));
+    if let (Some(client), Ok(caller)) = (client, ask.person())
+        && repos.homes().is_client_of(client, caller)?
+    {
+        about.leads.push(caller.clone());
+    }
+    Ok(about)
+}
+
 impl Command for RemoveMyPlace {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -187,6 +211,8 @@ impl Command for RemoveMyPlace {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             client_place_id: Id::example(1),
@@ -195,6 +221,11 @@ impl Command for RemoveMyPlace {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.homes().home(&self.client_place_id)?;
+        about::of_owner(row.map(|row| row.person), repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -246,12 +277,18 @@ impl Query for ListMyPlaces {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MyPlaces, Stop> {
@@ -318,6 +355,8 @@ impl Command for SetTravelTime {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -328,6 +367,12 @@ impl Command for SetTravelTime {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        let home = repos.homes().home(&self.client_place_id)?;
+        let client = home.map(|home| home.person);
+        of_client(client.as_ref(), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TravelTimeSet, Stop> {
@@ -360,6 +405,8 @@ impl Query for ListClientPlaces {
         scope: Some(ApiScope::ReadPeople),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -369,6 +416,10 @@ impl Query for ListClientPlaces {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        of_client(Some(&self.person_id), &self.studio_id, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ClientPlaces, Stop> {
@@ -397,6 +448,8 @@ impl Query for GetVisitAddress {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -406,6 +459,10 @@ impl Query for GetVisitAddress {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::in_session(&self.session_id, &self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<VisitAddress, Stop> {

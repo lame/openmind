@@ -9,6 +9,7 @@ pub mod live_variables;
 mod mail_news;
 pub mod mailchimp;
 pub mod mindbody;
+pub mod move_side;
 pub mod old_systems;
 pub mod outside_sign_in;
 pub mod programs;

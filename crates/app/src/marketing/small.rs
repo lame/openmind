@@ -5,7 +5,7 @@ use openmind_contract::media::MediaInfo;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::id::{Id, MediaItem};
 use openmind_core::media::{MediaKind, mark};
-use openmind_core::picture::Picture;
+use openmind_core::picture::{Picture, PictureKind};
 use openmind_ports::database::DbFault;
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::repos::media::FileRow;
@@ -53,7 +53,10 @@ async fn take_in(
     allow(ask, &UPLOAD, &makes())?;
     let media_id = media_id.parse().map_err(|_| ProblemCode::NotFound)?;
     let picture = Picture::read(bytes).ok();
-    let picture = picture.filter(|it| it.width.max(it.height) <= LONGEST_SIDE);
+    let picture = picture.filter(|it| {
+        matches!(it.kind, PictureKind::Jpeg | PictureKind::Png)
+            && it.width.max(it.height) <= LONGEST_SIDE
+    });
     let wrong = || Refusal::fields(&[("picture", FieldCode::WrongForm)]);
     let picture = picture.ok_or_else(wrong)?;
     let file = FileRow {

@@ -1,6 +1,7 @@
 //! Discount codes in marketing: which plan they belong to, and what they brought in.
 
 use std::collections::BTreeMap;
+use std::slice;
 
 use jiff::Timestamp;
 use openmind_contract::codes::{
@@ -8,9 +9,10 @@ use openmind_contract::codes::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Scope};
 use openmind_core::discount::check_discount;
 use openmind_core::id::{Discount, Id};
+use openmind_ports::decide::About;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::discounts::DiscountRow;
 use openmind_ports::repos::{DomainEvent, Repos};
@@ -18,7 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{check_plan, makes, own_studios};
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::discounts::shown;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
@@ -39,6 +41,24 @@ pub(super) fn own_code(
     let sellers = repos.codes().sellers(&own_studios(repos, ask)?)?;
     let is_own = sellers.contains(&row.merchant);
     Ok(is_own.then_some(row).ok_or(ProblemCode::NotFound)?)
+}
+
+/// Where the one who sells with this code sells. A code that is not there is nowhere.
+fn about_code(id: &Id<Discount>, repos: &dyn Repos) -> Result<About, Stop> {
+    let Some(row) = repos.discounts().get(id)? else {
+        return Ok(About::default());
+    };
+    let mut places = Vec::new();
+    for studio in repos.places().studios()? {
+        let sellers = repos.codes().sellers(slice::from_ref(&studio.id))?;
+        if sellers.contains(&row.merchant) {
+            places.push(Scope::Studio(studio.id));
+        }
+    }
+    Ok(About {
+        places,
+        ..About::default()
+    })
 }
 
 fn info(row: DiscountRow, used: u32, seller: &MerchantRow, now: Timestamp) -> MarketingCodeInfo {
@@ -141,6 +161,8 @@ impl Command for SetPlanOfCode {
     };
     const RISK: Risk = Risk::Draft;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             discount_id: Id::example(1),
@@ -150,6 +172,10 @@ impl Command for SetPlanOfCode {
 
     fn needs(&self) -> Need {
         makes()
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about_code(&self.discount_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

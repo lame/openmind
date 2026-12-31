@@ -2,7 +2,7 @@
 
 For someone who runs a studio, or helps one, and does not write code. You copy a few commands and answer a few questions.
 
-> **Not ready for a real studio yet.** There is no public release and no package `openmind-host` to download. The steps below are how it will work. Until then, use it only to try things out from the source, with `npm run host --` in place of `npx openmind-host`.
+> **Not ready for a real studio yet.** There is no public release, no package `openmind-host` to download, and no public repository, keys page or Deploy to Cloudflare button yet. The steps below are how it will work. Until then, use it only to try things out from the source, with `npm run host --` in place of `npx openmind-host`.
 
 Openmind then runs in your own Cloudflare account. You pay Cloudflare directly, the data is yours, and nobody else can open it. In return you install new releases and keep one secret safe.
 
@@ -20,6 +20,20 @@ Without a domain you get an address that ends in `workers.dev`. You can add a do
 
 ## Install it
 
+There are two ways. The browser way is first, and it works for most people. The terminal way uses a few commands and has extra checks.
+
+### In the browser
+
+1. Open the Openmind keys page, and save the **recovery sheet** it shows. Print it or put it in your password manager **now**.
+2. Press the **Deploy to Cloudflare** button on the small public Openmind repository.
+3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page.
+4. Wait for the first deploy to finish. Cloudflare makes the bucket and the Worker for you.
+5. Open the address Cloudflare gives you, add `/set-up` at the end, and enter the set-up code. Then answer the questions about your studio.
+6. Sign in, and add a second way to prove that it is you.
+7. Make the copy **private**. In the copy, open Settings, then General, and change its visibility.
+
+### In a terminal
+
 1. Open a terminal. On a Mac that is the app Terminal, on Windows it is PowerShell.
 2. Run this, with your own address:
 
@@ -33,6 +47,8 @@ Without a domain you get an address that ends in `workers.dev`. You can add a do
 5. The installer prints a **recovery sheet**. Print it or put it in your password manager **now**. It is shown once.
 6. It also prints a link and a **set-up code**. Open the link, type the code, and answer the questions about your studio.
 7. Sign in, and add a second way to prove that it is you.
+
+The terminal way also has checks (`doctor`), takes a backup before each upgrade, and puts the release before back by itself if an upgrade does not work. The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 
 ### The recovery sheet
 
@@ -67,6 +83,20 @@ It checks everything, and says what to do about each thing that is `wrong`. Run 
 
 ## Install a new release
 
+### If you used the button
+
+A workflow in your copy checks for a new release once a day and opens a pull request by itself. The pull request has the new files and the notes of the release.
+
+1. Make a backup under Settings, then Backups.
+2. Read the notes, then merge the pull request. Merging deploys the new release.
+3. If something goes wrong, go back on Cloudflare's Deployments page, or revert the merge.
+
+If no pull request comes, the workflow may not be allowed to open one. In your copy, open Settings, then Actions, then General, and turn on `Allow GitHub Actions to create and approve pull requests`. Until it is on, the workflow opens an issue with the same notes instead.
+
+On GitLab no proposals come. Clone your copy, run `npx openmind-host@latest propose --folder .`, and merge what it changes.
+
+### If you used the terminal
+
 ```
 npx openmind-host upgrade
 ```
@@ -80,6 +110,8 @@ npx openmind-host go-back
 ```
 
 Your data stays as it is. Now and then a release changes something that cannot be put back in this way. The installer tells you before it installs such a release.
+
+The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 
 ## Backups
 
@@ -120,6 +152,63 @@ Do this only when there is no other way. **Everything that was entered since the
 7. Memberships that were due, or that changed or ended since, are not charged until you open each one. End it if they have left. Otherwise press **Go on charging**, and look whether the pass of this month is there.
 
 The installer carries over what it still knows of today: who has left the team, how everyone signs in, who wants no more emails, what was sent, and which months were paid. Servers of your own that are told what happens are paused, because one of them may have been removed since. Turn them on again under **Settings, Websites**. **If it says that it could not read the data of today, or if you restored into a new instance, it knows none of this.** Then every membership waits, and the emails that send themselves are off. **Go on charging** charges the month that runs now, also if it was paid already, so look at Stripe first. Look at who works here too, and at who may sign in.
+
+## Move a studio here from another Openmind
+
+You can move a studio from another Openmind to this Cloudflare account, with everything it has. The old instance does the work, and the old studio works on as usual until the last step. It takes about an hour.
+
+You need:
+
+- The old Openmind instance that runs the studio now.
+- An owner of the old studio who can sign in with a second factor: an authenticator app or a recovery code.
+- A Cloudflare account set up as under **What you need**, and a domain there if the studio sends email from one.
+
+1. In the app of the old instance, sign in as an owner. Open **Settings**, then **Move to another host**, and make a ticket. It is shown once, and it is worth as much as the root secret. Do not send it by email or write it anywhere.
+2. Here, run the command, with your own address if you have one:
+
+   ```
+   npx openmind-host move-in --domain book.yourstudio.com
+   ```
+
+   Leave `--domain …` away if you have none.
+3. When the installer asks, paste the ticket. It is never shown again or kept.
+4. The installer prints a **recovery sheet**. It holds the same root secret as before the move, with the new address. Keep it somewhere safe.
+5. When it asks, give the address that emails will come from, or leave the line empty if the studio sends none. That domain has to be set up for sending in this Cloudflare account. The owner who made the ticket gets a test email with a code.
+6. Wait for the rehearsal. It copies the files and tries a backup without stopping the old studio. It shows what matched, and what a person has to do after the move.
+7. Type `move` to go ahead, `again` to rehearse once more, or anything else to stop for today. If you gave an email address, type the code from the test email.
+8. Wait. The old studio stops for at most an hour while the last copy is made and checked. Then the new instance starts at the new address.
+
+During the hour, nobody can sign in at the old address. The installer shows each step: the old studio is stopping, it stands still and is copied, everything has arrived and is waiting for the last word. If something fails before the last word, the old studio goes on as before, and the installer shows what went wrong.
+
+To call the move off before the last word:
+
+```
+npx openmind-host move-in --call-off
+```
+
+The old studio goes on as before. If it is already too late, the installer says so, and the move finishes by itself.
+
+To let go of a move from the new side:
+
+```
+npx openmind-host move-in --forget
+```
+
+This works only before the old studio was stopped. If the move is under way, call it off first. After that, a new ticket can be used.
+
+After the move:
+
+- Everyone signs in again at the new address, with their password and an authenticator app or a recovery code.
+- Passkeys belong to the old address. Everyone adds them again. The old app shows who has no authenticator app.
+- Sign-in with Google and other providers must allow the new address.
+- Your own websites, phone numbers and flag addresses still work through the old address until it is deleted. Agents ask for permission anew.
+- Keep the old instance for 90 days before you delete it. Until then, the old address passes visitors on to the new one.
+
+If the command stops half way, run it again. It goes on from where it stopped. If it asks for the ticket again, give the same one.
+
+If the new instance is lost for good after the move, the old one can be brought back with its last backup: `npx openmind-host restore --backup bak_… --yes --other-side-is-gone`, in the account of the old one. **Be sure first that the new one is really gone**, and delete what is left of it. If it only did not answer for a while, both would take bookings from then on. An old instance that was made with the button is not known to `restore`. Begin again with a new instance from its backup, as under **If Cloudflare is lost**.
+
+To move a studio the other way, to the managed Openmind service, the owner makes a ticket in the app the same way, under **Settings**, then **Move to another host**, and gives it to whoever runs the service.
 
 ## If Cloudflare is lost
 

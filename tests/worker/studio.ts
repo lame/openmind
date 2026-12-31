@@ -27,15 +27,16 @@ export function numberAt(answer: unknown, ...path: readonly (string | number)[])
   return value;
 }
 
-/** What an authenticator app shows now (RFC 6238). */
-function codeNow(secret: string): string {
+/** What an authenticator app shows now, or this many codes later (RFC 6238). */
+function codeNow(secret: string, later = 0): string {
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = Array.from(secret.replace(/\W/g, ''), (letter) =>
     letters.indexOf(letter).toString(2).padStart(5, '0'),
   );
   const bytes = bits.join('').match(/.{8}/g) ?? [];
   const step = Buffer.alloc(8);
-  step.writeBigUInt64BE(BigInt(Math.floor((performance.timeOrigin + performance.now()) / 30_000)));
+  const now = Math.floor((performance.timeOrigin + performance.now()) / 30_000);
+  step.writeBigUInt64BE(BigInt(now + later));
   const key = Buffer.from(bytes.map((byte) => Number.parseInt(byte, 2)));
   const mac = createHmac('sha1', key).update(step).digest();
   const number = mac.readUInt32BE((mac.at(-1) ?? 0) % 16) % 2 ** 31;
@@ -64,6 +65,8 @@ export interface Owner {
   /** Reads as the owner does in a browser. */
   readonly get: (path: string) => Promise<unknown>;
   readonly post: (path: string, input: object) => Promise<unknown>;
+  /** What the owner's authenticator app shows next. The one of now may be used up. */
+  readonly nextCode: () => string;
 }
 
 /** A new studio, with its owner signed in by all that serious steps ask for. */
@@ -98,8 +101,9 @@ export async function openStudio(server: Reachable): Promise<Owner> {
     currency: 'USD',
   });
   const app = await post('/api/v1/auth/authenticator/start', {});
-  await post('/api/v1/auth/authenticator/confirm', { code: codeNow(textAt(app, 'secret')) });
-  return { origin, cookie: () => cookie, get, post };
+  const secret = textAt(app, 'secret');
+  await post('/api/v1/auth/authenticator/confirm', { code: codeNow(secret) });
+  return { origin, cookie: () => cookie, get, post, nextCode: () => codeNow(secret, 1) };
 }
 
 /** The local runtime writes the text of each email, and what is attached, to files. All of them since `since`. */

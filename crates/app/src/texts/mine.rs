@@ -9,6 +9,7 @@ use openmind_core::business::Business;
 use openmind_core::consent::{Consent, ConsentState, Evidence};
 use openmind_core::contact::Phone;
 use openmind_core::id::{Id, Merchant, Person};
+use openmind_core::keys::RootKey;
 use openmind_core::texting::{read_answers_at, says_stop};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::directory::Reach;
@@ -260,6 +261,32 @@ struct Answered {
     says: Option<String>,
 }
 
+/// What an answer at the address for answers means.
+pub(crate) enum TextAnswer {
+    /// The address is not ours.
+    NotOurs,
+    /// Someone said something that is no "no".
+    Other,
+    /// They said stop, from this number.
+    Stop(Phone),
+}
+
+pub(crate) fn read_answer(root: &RootKey, name: &str, body: &str) -> TextAnswer {
+    if read_answers_at(root, name).is_none() {
+        return TextAnswer::NotOurs;
+    }
+    let answered: Option<Answered> = read(Input::Pairs(body)).ok();
+    let Some(answered) = answered else {
+        return TextAnswer::Other;
+    };
+    let is_no = answered.says.as_deref() == Some("STOP") || says_stop(&answered.body);
+    let phone: Option<Phone> = answered.from.parse().ok();
+    match phone.filter(|_| is_no) {
+        Some(phone) => TextAnswer::Stop(phone),
+        None => TextAnswer::Other,
+    }
+}
+
 /// Hears what someone answered to a text. Nothing of it is kept but a no. `false` for an address that
 /// is not ours.
 pub fn hear_answer(
@@ -267,21 +294,15 @@ pub fn hear_answer(
     ask: &Ask<'_>,
     (name, body): (&str, &str),
 ) -> Result<bool, DbFault> {
-    if read_answers_at(&ask.secrets.root, name).is_none() {
-        return Ok(false);
+    match read_answer(&ask.secrets.root, name, body) {
+        TextAnswer::NotOurs => Ok(false),
+        TextAnswer::Other => Ok(true),
+        TextAnswer::Stop(phone) => {
+            store.change(&mut |repos| {
+                stop(&phone, repos, (ask.actor, ask.now))?;
+                Ok(Ending::Keep)
+            })?;
+            Ok(true)
+        }
     }
-    let answered: Option<Answered> = read(Input::Pairs(body)).ok();
-    let Some(answered) = answered else {
-        return Ok(true);
-    };
-    let is_no = answered.says.as_deref() == Some("STOP") || says_stop(&answered.body);
-    let phone: Option<Phone> = answered.from.parse().ok();
-    let Some(phone) = phone.filter(|_| is_no) else {
-        return Ok(true);
-    };
-    store.change(&mut |repos| {
-        stop(&phone, repos, (ask.actor, ask.now))?;
-        Ok(Ending::Keep)
-    })?;
-    Ok(true)
 }

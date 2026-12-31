@@ -81,6 +81,33 @@ pub struct Head {
     pub sample: Vec<Vec<String>>,
 }
 
+/// A quick reading of some classes, for the notices that spoke of them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Soon {
+    /// When the quick reading began, then when it ended.
+    pub at: Timestamp,
+    /// When the quick reading began.
+    pub began_at: Timestamp,
+    pub round: u32,
+    /// The classes of which the bookings were answered.
+    pub classes: Vec<String>,
+    /// The classes that did not fit, each with its first `heard_at`.
+    #[serde(default)]
+    pub left: Vec<(String, Timestamp)>,
+    /// What it found comes over without a person.
+    pub goes_on: bool,
+    /// The day of the studio that the questions are counted on.
+    pub day: Date,
+    /// How many questions quick readings asked on that day.
+    pub asked: u32,
+    /// Whether a person's step took over from it, so it no longer runs.
+    #[serde(default)]
+    pub is_over: bool,
+    /// Whether it stopped before it ended, so its rows were not looked at.
+    #[serde(default)]
+    pub stopped: bool,
+}
+
 /// The last time that the old system was read directly.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fetched {
@@ -88,8 +115,14 @@ pub struct Fetched {
     pub round: u32,
     /// What it said everything of.
     pub covers: Vec<ImportPart>,
+    /// When the reading began. `None` for one kept before it was written down.
+    #[serde(default)]
+    pub began_at: Option<Timestamp>,
     /// What it found comes over without a person.
     pub goes_on: bool,
+    /// The last quick reading, which does not move the daily one.
+    #[serde(default)]
+    pub soon: Option<Soon>,
 }
 
 /// What a person signed before the switch.

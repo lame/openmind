@@ -123,6 +123,15 @@ impl ServiceClient {
         result
     }
 
+    /// The same, where the answer is bytes or headers of its own.
+    pub async fn read_answer(&self, step: Step, request: Request) -> Result<Answer, ServiceFault> {
+        let start = self.outside.clock.now();
+        let outcome = self.try_up_to(self.any(), step, &request).await;
+        let result = outcome.last;
+        self.tell(step, start, outcome.tries, result.as_ref().err());
+        result
+    }
+
     /// The same, where it only matters that there was a good answer.
     pub async fn knock(&self, step: Step, request: Request) -> Result<(), ServiceFault> {
         let start = self.outside.clock.now();

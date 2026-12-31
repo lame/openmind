@@ -30,11 +30,13 @@ use crate::books::merchant;
 use crate::card_accounts::takes_cards;
 use crate::form::Form;
 
+pub mod answers;
 mod bring;
 mod cards;
 mod check;
 pub mod direct;
 pub mod files;
+pub mod heard;
 pub mod job;
 mod names;
 mod people;
@@ -118,7 +120,17 @@ fn note(import: &Id<Import>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbF
 }
 
 /// The job does this next.
-fn begin(import: ImportRow, step: Step, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+fn begin(
+    mut import: ImportRow,
+    step: Step,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Done, Stop> {
+    if let Some(fetched) = import.fetched.as_mut()
+        && let Some(soon) = fetched.soon.as_mut()
+    {
+        soon.is_over = true;
+    }
     let import = ImportRow {
         step: Some(step),
         fault: None,
@@ -245,11 +257,13 @@ fn stop(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Sto
         // Not all of this round was looked at, so the change-over waits for the next one.
         reading::forget_round(&import, repos)?;
     }
+    let fetched = direct::stopped_fetched(&import);
     let import = ImportRow {
         step: None,
         fault: None,
         signed: None,
         counts: repos.imports().counts(&import.id)?,
+        fetched,
         ..import
     };
     repos.imports().change(&import)?;

@@ -201,6 +201,10 @@ pub enum ProblemCode {
     StudioReadOnly,
     /// This studio is closed for now.
     StudioClosed,
+    /// The studio is moving between hosts and stands still for a short while. Try again later.
+    Moving,
+    /// The studio has moved to another address, in `address`.
+    Moved,
 }
 
 impl ProblemCode {
@@ -282,7 +286,9 @@ impl ProblemCode {
             | Self::Unavailable
             | Self::ServiceUnavailable
             | Self::StudioReadOnly
-            | Self::StudioClosed => 503,
+            | Self::StudioClosed
+            | Self::Moving => 503,
+            Self::Moved => 410,
         }
     }
 }
