@@ -18,6 +18,7 @@ use openmind_ports::repos::{Repos, Store};
 use super::files::parts;
 use super::job::{PAST_AT_ONCE as SWEPT_AT_ONCE, Went, change, in_step};
 use super::round::Round;
+use super::sealed::Sealed;
 use crate::action::Ask;
 
 /// More than the longest rows of a step, and no more than two parts of a file in memory.
@@ -47,13 +48,16 @@ impl Piece {
 /// `None`: nobody can read it. It says so, and a person takes the file away.
 async fn piece(
     (file, at): (ImportFileRow, u64),
-    files: &dyn Files,
+    files: &Sealed<'_>,
 ) -> Result<Option<Piece>, DbFault> {
     let (Some(head), Some(layout)) = (file.head.clone(), file.layout.clone()) else {
         return Ok(None);
     };
     let until = at.saturating_add(PIECE);
     let read = parts(&file)?.read(files, at..until).await;
+    if files.broken.get() {
+        return Ok(None);
+    }
     let bytes = read.map_err(|_| DbFault::Unavailable)?;
     let rest = if until < u64::from(file.bytes) {
         Rest::Follows
@@ -97,7 +101,7 @@ pub(super) async fn read(
     let row = row.ok_or(DbFault::Corrupt {
         column: "step_json",
     })?;
-    let piece = piece((row, at), files).await?;
+    let piece = piece((row, at), &Sealed::new(files, ask)).await?;
     in_step((store, import), ask, |repos| match &piece {
         Some(piece) => keep(piece, import, repos, ask),
         None => stop(import, repos),

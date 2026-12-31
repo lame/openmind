@@ -186,11 +186,13 @@ and is compared with the rules ([#174](https://github.com/lame/openmind/pull/174
 line of business at a time and practice beside the old system ([#72](https://github.com/lame/openmind/pull/72)), reading Mindbody directly, notes, joining two
 records ([#80](https://github.com/lame/openmind/pull/80)). The old system's signed notices give the practice the time of each booking and cancel
 ([#128](https://github.com/lame/openmind/issues/128)), and a visit split off a membership stays a member's for fees and pay
-([#127](https://github.com/lame/openmind/issues/127)). Both were tried only with made-up data.
+([#127](https://github.com/lame/openmind/issues/127)). Both were tried only with made-up data. Each place with a
+client's data is written down and what was missing is mended ([#181](https://github.com/lame/openmind/issues/181)); at a real Cloudflare account it is not proven.
 
 **For v0.1:**
 
-- [#125](https://github.com/lame/openmind/issues/125) v0.1: rehearse with a real studio's data
+- [#125](https://github.com/lame/openmind/issues/125) v0.1: rehearse with a real studio's data. Every box of
+  [the checklist](real-data-checklist.md) is ticked before the first real file goes in
 - [#170](https://github.com/lame/openmind/issues/170) v0.1: compare what the old system and Openmind answer. The notices, the new reading
   soon after one and the address for a website's answers are built. Open: trying them with a real studio
 - [#126](https://github.com/lame/openmind/issues/126) v0.1: practise for a week beside the old system
@@ -372,6 +374,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0170 to 0174 | Marketing emails | 0170 |
 | 0180 to 0184 | Deleting a client's data | |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
-| **From 0190** | **The next work. Write your range here** | |
+| 0190 to 0194 | Securing what holds a client's data | None needed, free again |
+| **From 0195** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

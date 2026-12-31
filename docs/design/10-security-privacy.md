@@ -12,7 +12,8 @@
 | Cross-site requests | `__Host-` cookie for our own pages, `SameSite=Lax`, origin check on each change. Phones use a bearer token, never the cookie |
 | Injected script | Strict content security policy with no inline script, and with trusted types: the browser refuses any text that would become a part of the page or a script. The pages that show Stripe's form do without the second. Rich text is a small typed format, not HTML |
 | Harmful upload | Type found from the bytes, size limits, served from a separate host with `nosniff` and no cookies |
-| A leaked database copy | Credentials and push tokens are sealed; backups are encrypted |
+| A leaked database copy | Credentials and push tokens are sealed; backups are encrypted. Names, addresses and bookings are not sealed, see "Where client data lies" |
+| Someone reads the bucket | Backups and the files of an import are sealed with keys that are not in it |
 | A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and shown to every owner |
 | A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
 | Our Stripe platform key is stolen or misused | Only the payment relay has it. It has no public address except signed events, does a closed list of calls, picks the account itself, writes each call down, and alerts on unusual sums. The key can be replaced in minutes |
@@ -69,7 +70,7 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 
 | For | We use | State |
 |---|---|---|
-| Sealing with our own key: backups, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
+| Sealing with our own key: backups, the files of an import, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
 | Sealing a root key for a move: the ticket's *wrap* key | ChaCha20-Poly1305 (RFC 8439), 256-bit key, used once with a random nonce | in use for the move ([section 28](28-moving.md)). The installer can open it with Node alone, and its shorter nonce is no risk because the key seals one message ever. XChaCha would need another crate there. The additional data is `openmind-move-1` and the old instance's address |
 | Marks, signed links, keys made from the root | HMAC-SHA-256 and HKDF-SHA-256, 256-bit key | in use |
 | Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
@@ -109,11 +110,42 @@ A yoga or prenatal studio's notes can say a lot about a person's health. So:
 
 - Notes and answers can be marked sensitive. Then they are left out of search, exports by default, the event log and everything a front-desk role sees.
 - Answers to forms are stored sealed, all of them. The client reads them. A guardian reads those they gave themselves, and of others only the ones that are not sensitive, because the desk can make anyone a guardian. They are also open to staff with `people.sensitive` who also book for clients (owner, admin, manager), and the instructor of something the client has booked, until a day after it. The desk sees the answers that are not sensitive, and that the others were given. This holds for the whole company, as the list of clients does. Programs and agents can neither read answers nor sign. When staff add an email for someone who had one, choose another main one, or remove one, that is told to the address that was the main one before. Still open: a client who never had an address can be given one by the desk, which could so sign in as them, and there is nobody to tell.
-- Logs hold ids, codes and times. `Email`, `Phone` and `Secret` print as their type name, and a test sends marked values through every route and searches the logs for them.
+- Logs hold ids, codes and times. `Email`, `Phone` and `Secret` print as their type name, and a test sends marked values through nearly every action, and through an import, and searches the logs for them.
 - A private session and a client's home address never appear on a public route, in a message or in a calendar (section 18).
 - Children have no sign-in, no marketing and no public name.
 - A person can download and erase their data without asking anyone.
 - The managed service's list of processors, a data agreement and a breach plan are needed before the first outside customer. A lawyer must check them. Openmind makes no claim to be a HIPAA product.
+
+## Where client data lies
+
+Cloudflare encrypts all that it stores, with keys of its own (AES-256). That helps against a stolen disk, not against someone
+who may use the account. "Sealed" means more: with a key made from the root secret, which is in neither the database nor the
+bucket. **Whoever may edit Workers in the account can read the whole database, and can put in a program that reads the root
+secret too.** So the account itself is the innermost wall, and [the checklist](../real-data-checklist.md) begins with it.
+
+| Where | What | Sealed by us | Who can read it | How long, and how it goes |
+|---|---|---|---|---|
+| Database (a Durable Object) | Everything: people, bookings, money, notes, guests of webinars, messages that wait, and the answers to requests, kept so that a repeated one does nothing twice | Only answers to forms, home addresses, credentials, codes and gift card codes. Names, emails, phone numbers and notes are not, because we search and sort by them | Staff by role. Whoever may edit Workers in the account | Until deleted; guests of webinars 90 days. Cloudflare can bring back any moment of the last 30 days, so what was deleted is gone for good only after that |
+| Bucket, `<file>/<number>` | Files of an import: a studio's whole list of clients | **Yes,** each part for its place | Only the import. No route gives them out again | Deleted when a person takes the file away, when a newer one took its place, when the import is taken back, or 60 days after the change over, and then not before the first bills of the memberships that came over were let go. Without any of these they stay |
+| Database, tables of the import | The same rows, translated, and what the old system said | No | Owners and admins. Past visits also everyone who may see clients, and programs that such a person let read them | As the files |
+| Bucket, `backups/` | A copy of the whole database, each night | **Yes** | Who has the root secret and the bucket | 30 days, the first of a month a year. What was deleted in the app stays in them that long |
+| Bucket, `<file>/<number>` | Pictures and clips that staff upload | No, they are made to be shown | Staff, and everyone once published. The bucket has no public address, and `doctor` looks for one | Until deleted |
+| Bucket, `upkeep/door/` | The hash of the installer's key | It is a hash | Of no use to a reader. **Whoever can write into the bucket can make such a key at any time,** and has the installer's rights with it, which include a restore | A key works for an hour. The installer deletes it after each visit |
+| The empty database for trials of backups | A whole backup, opened | No | Who may edit Workers in the account | Wiped after each trial, and by an alarm after an hour if one breaks off. Whether Cloudflare can bring it back for 30 days, as it can the other one, is not proven |
+| Logs of the Worker | Ids, codes, times | They hold nothing personal. The types of our faults have no room for a value, and a test sends marked values through nearly every action, and through an import | Who may see the account's logs | As long as Cloudflare keeps them. Lines for each request, and traces, are off, because an address can hold what someone searched for |
+| Cloudflare's own statistics about the domain | Addresses of some requests, which can hold what someone searched for. With Access, who signed in there | No | Who may see the account's statistics | By Cloudflare's rules. Not looked at yet |
+| Cache at Cloudflare | Public lists and pictures only | No | Everyone, as they are public | Lists minutes, pictures up to an hour. All that needs a sign-in says `no-store`, or `private` for a picture |
+| The person's browser | The session's cookie, what is typed and not sent yet, pictures that were looked at, and the name of a video that is being sent | No | Who uses that device | The session ends 30 days after its last use, or when the person signs out. Pictures a day |
+| Full export | All, on the computer of whoever asked | No, it is for other programs | An owner or admin with a strong sign-in. Each owner sees that it happened. Nothing is kept on our side | That person deletes it |
+| Reports as files | What the report shows, made in the browser | No | Who may see the report. It is not written down that they saved it | That person deletes them |
+| A backup opened with `tools/open-backup` | All, where it is written to | No | Who has the root secret and runs it | That person deletes it |
+| Test deployments | A database and a bucket of their own, with nothing from the live one | As above | As above | They must never get real data |
+| A move to another host | The bucket as it is, so pictures unsealed, and a backup. The root key goes along | The files of an import and the backup: **yes** | The new side, once an owner made a ticket ([section 28](28-moving.md)) | The old side stays 90 days, then a person deletes it |
+| Assistants and the command line tool | What the person who let them in may see. The tool keeps its key in a file that only that person's account on the computer can read | No | Who has that key, and whoever runs the assistant | Until the person ends the access |
+| Services that the studio connects | What each needs: an address for an email, a name for a payment, a video for Stream, the guests of a room for Realtime | Over HTTPS | That service, and for an email whoever has the mailbox | By its rules. None is connected at first |
+
+**Not proven until it runs at Cloudflare:** what deleting a Worker does with its database, how long logs stay on the plan in
+use, and Cloudflare Access before an Openmind.
 
 ## When something breaks
 

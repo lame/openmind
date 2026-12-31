@@ -34,6 +34,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-30 | Plans and the state of the work live in the repository and its issues | So that anyone can go on with it |
 | 2026-12-30 | The finish line of v0.1. Most permission steps, shifts, playbooks, guest passes, help pages, "we have moved" and the trial on websites come after it | [plan.md](plan.md#the-finish-line-for-v01) |
 | 2026-12-30 | At the first studio, requests reach both its old system and Openmind | To compare the answers before anything is switched over. [#170](https://github.com/lame/openmind/issues/170) |
+| 2026-12-31 | A rehearsal with a real studio's data is fine once the data stores are secured | [real-data-checklist.md](real-data-checklist.md), [#181](https://github.com/lame/openmind/issues/181) |
 
 ## Chosen while building, open to change
 
@@ -70,6 +71,9 @@ to change **before** the first studio.
 ### Clients, imports and data
 
 - Two records are joined by people, never by themselves, and it can't be undone.
+- The rehearsal gets an installation of its own, in a Cloudflare account used only for Openmind, without email or payments. It is
+  deleted afterwards as a whole. So it need not wait for #116, #117 and #118; the week of practice does.
+- The files of an import are sealed with a key of the instance. Pictures and clips are not, because they are made to be shown.
 - An import links a client to one that we know only when the email is the same and the name matches.
 - Imported memberships come on hold, and a person lets the first bills go out. What clients owe does not come over.
 - The old system's notices are hints: only a reading changes anything here. Nobody guesses when a booking was made or whether a
