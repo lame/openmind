@@ -15,7 +15,7 @@
 | A leaked database copy | Credentials and push tokens are sealed; backups are encrypted. Names, addresses and bookings are not sealed, see "Where client data lies" |
 | Someone reads the bucket | Backups and the files of an import are sealed with keys that are not in it |
 | A bad employee | Roles by studio, sensitive notes apart, an audit page the owner sees, exports logged and shown to every owner |
-| A bad package | Lock files, few dependencies, `cargo deny` and `npm audit` in CI, install scripts off, signed releases |
+| A bad package | Lock files, few dependencies, `cargo audit` and `npm audit` in CI ([how](../ci-and-releases.md#known-vulnerabilities-in-packages)), install scripts off, signed releases |
 | Our Stripe platform key is stolen or misused | Only the payment relay has it. It has no public address except signed events, does a closed list of calls, picks the account itself, writes each call down, and alerts on unusual sums. The key can be replaced in minutes |
 | Someone else's page calls as the visitor | Only origins listed in `sites` can sign someone in, and the instance's own cookie counts for no other address (section 16) |
 | A bad script on the studio's website | It has a site session at most: a client's everyday actions on that site, for an hour at a time, or 12 where it can't be renewed. No form, address, export or staff route. A saved card only with a code that the visitor gets by email for that one order. It can see the visitor's classes, and it can show a false card form; only the site itself can prevent that (section 16) |

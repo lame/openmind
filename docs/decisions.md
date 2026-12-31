@@ -132,6 +132,8 @@ to change **before** the first studio.
 
 ### Tools
 
+- Packages are compared with the public lists of vulnerabilities in a check that `main` does not require, because a list can
+  change overnight. `cargo audit` and not `cargo deny`: it reads only the lock file, so it needs no Rust and takes seconds.
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.

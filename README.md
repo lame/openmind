@@ -57,6 +57,7 @@ npm run board                  # the progress towards v0.1, at http://127.0.0.1:
 npm run gen                    # after a change to an action: API description, web types, agent tools
 npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
+npm run check:packages         # is a package on a public list of vulnerabilities? needs `cargo install cargo-audit --version 0.23.0 --locked`
 npm run build:cli              # the command line tool, as one file: packages/cli/dist/openmind.js
 npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release
 npm run load:import -- 100000 2000000 # and while a large studio moves in?

@@ -26,7 +26,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 
 `tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that each kind of bad commit is refused, for the right reason.
 
-**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests.
+**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests. Known vulnerabilities in packages are checked there too, because the lists are on the network and change by themselves; a merge does not wait for that check.
 
 `--no-verify` is not used. CI is required to merge, and it checks everything again.
 

@@ -25,7 +25,8 @@
     "test:worker": "vitest run --project worker",
     "load": "node tests/load/run.ts",
     "load:import": "node tests/load/import.ts",
-    "test:hooks": "vitest run --project hooks"
+    "test:hooks": "vitest run --project hooks",
+    "check:packages": "node tools/gates/check-packages.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
@@ -59,6 +60,9 @@
     },
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
+    },
+    "miniflare": {
+      "ws": "8.23.4"
     }
   },
   "dependencies": {

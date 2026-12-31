@@ -62,7 +62,8 @@ one new agent that gets the branch and what the change is for, and not the autho
 
 ## The six checks
 
-`.github/workflows/ci.yml` runs on pull requests and on nothing else.
+`.github/workflows/ci.yml` runs on pull requests and on nothing else. Beside it there is one more check, for
+[known vulnerabilities in packages](#known-vulnerabilities-in-packages), that `main` does not require.
 
 | Check | What it runs |
 |---|---|
@@ -73,18 +74,45 @@ one new agent that gets the branch and what the change is for, and not the autho
 | `hook-tests` | `npm run test:hooks`: a bad commit is refused |
 | `worker-bundle` | Builds the Worker for release with `wrangler deploy --dry-run` and checks its size. It uploads nothing |
 
-`main` has no run of its own. It does not need one while only branches that are up to date may merge: what
+`main` has no run of these six of its own. It does not need one while only branches that are up to date may merge: what
 merges is then exactly what was tested. The price is time: GitHub shares no build cache between pull requests,
 so the first full run of each compiles everything.
 
 **The repository is public, so anyone can send code to these jobs.** They can read the repository and nothing
 else, they use no secret, and every action is pinned to a commit. Never add a secret, a write permission or
 `pull_request_target`. `tools/gates/ci-workflow.test.ts` fails if one appears, or if a check is renamed.
-Nothing updates the pinned actions by itself.
+Nothing updates the pinned actions, or the pinned `cargo-audit` with its sum, by itself.
 
 A pull request runs the workflow as it is in that pull request, so it can also change what the checks do. Green
 checks alone prove nothing about code from outside. Read changes to `.github`, `lefthook.yml`, `package.json`
 and `tools/gates` first.
+
+### Known vulnerabilities in packages
+
+`.github/workflows/packages.yml` compares both lock files with the public lists: `cargo audit` for Rust, `npm audit` for
+npm. A crate that was taken back or is unsound counts too. One that nobody looks after any more does not.
+
+- **When:** on a pull request that changes a package, once it is ready for review, and every Monday for `main`, because
+  a list can change while our packages do not. It installs and compiles nothing of ours, so it is meant to stay within
+  one minute. From the first studio with real data on, make it daily: that is the line with `cron`.
+- **It is not one of the six,** and `main` does not wait for it. So an entry that is new overnight holds up nobody. But
+  whoever joins a batch looks at it before the merge: if the batch brought the package in, it is solved first.
+- **It does not say what it found,** only how many, because everybody can read the log. `npm run check:packages` on your
+  own computer names them.
+- **What to do:** take the version that is mended. If there is none, or the package that needs it asks for the old one, use
+  `overrides` in `package.json` and run the tests. If it can't reach us, write an exception.
+- **An exception** is a row in [package-exceptions.md](package-exceptions.md), with a reason and a last day, at most 180
+  days ahead. After that day the check is red again, and somebody has to look again. A row that is no longer needed makes it red too.
+- **A hole that does reach us** is never described here, in an issue or in a pull request before it is mended. Tell Ryan
+  privately.
+- A row excuses the entry for that package wherever it is used. So whoever starts to use an excused package in another
+  place reads its reason again.
+- An override stays until somebody takes it out. Look at it when the package that needs it is updated.
+- GitHub writes about a red weekly run only to whoever last changed its `cron` line, and stops the weekly run when
+  nothing happened in the repository for 60 days.
+- The tools run in an empty folder with only the lock files, so no settings in the repository can silence them.
+
+It can't see what a package carries inside its own files. The meeting kit is such a package.
 
 ### Where they run
 
