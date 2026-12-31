@@ -13,10 +13,12 @@ use openmind_core::money::Cents;
 use openmind_core::pass::{PassSource, PassUse, UsesLeft, Window, end_after_cancelled_class};
 use openmind_core::product::{ProductTerms, Validity};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::passes::{HeldUse, NamedPass, UseReason, UseRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::bills::came_back;
 use crate::booking::Place;
 use crate::family::on_behalf_of;
@@ -196,12 +198,18 @@ impl Query for ListMyPasses {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {

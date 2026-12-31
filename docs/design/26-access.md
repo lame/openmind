@@ -13,7 +13,7 @@ It adds about 600 kB to the compressed Worker, and 0.2 to 0.3 ms to a decision i
 | File in `crates/policy/rules` | Holds |
 |---|---|
 | `base.cedar` | The rules that people write for groups of actions |
-| `bookings.cedar`, and one more for each area | The rules that people write for single actions, when the answer depends on what an action is about |
+| `clients.cedar`, `bookings.cedar`, and one more for each area | The rules that people write for single actions, when the answer depends on what an action is about |
 | `types.cedarschema` | What the rules can ask about |
 | `generated/actions.txt` | Each action, and the groups it is in: which permission opens it, which scope, which sign-in |
 | `generated/permissions.cedar`, `generated/holds.cedarschema` | One rule for each permission and each scope, and their types |
@@ -496,7 +496,7 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 |---|---|---|
 | 0 | Website sign-in with OpenID Connect, and accounts of staff | In its own pull request |
 | 1 | `policy` with the engine, behind `Decider`. Only tests use it, beside today's check | **Built** |
-| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | Begun: the bookings of clients, who comes, check-in |
+| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | Done for what clients do for themselves and for those they look after, and for what staff do with classes, private sessions and substitutes. Left: people, money, marketing, the team, settings |
 | 3 | Relationships, each defined once. Lists use the caller's reach | |
 | 4 | The engine decides. Today's check goes, and each further check that step 2 compared | |
 | 5 | Two factors for staff, invitations, who may help whom | |

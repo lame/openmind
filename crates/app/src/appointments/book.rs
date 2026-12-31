@@ -11,13 +11,15 @@ use openmind_core::booking::{AskedBy, BookingAsk, BookingState, IfFull, PayWish}
 use openmind_core::id::{Id, Person, Room, Session};
 use openmind_core::pass::Wish;
 use openmind_core::schedule::{Changed, SessionState, Slot};
+use openmind_ports::decide::About;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 use openmind_ports::repos::schedule::{Private, Resource, SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::option;
 use super::times::{Later, Search, check_shown, open_studio, pick, rooms_here, staff_here};
-use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, RuledBy, Stop};
 use crate::booking::client::{made, wish};
 use crate::booking::paying::check_not_too_many;
 use crate::booking::waitlist::fill;
@@ -178,6 +180,8 @@ impl Command for BookAppointment {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -193,6 +197,10 @@ impl Command for BookAppointment {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingMade, Stop> {

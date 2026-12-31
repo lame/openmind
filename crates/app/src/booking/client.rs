@@ -41,7 +41,7 @@ impl Command for BookSession {
     };
     const RISK: Risk = Risk::Change;
 
-    const RULED_BY: RuledBy = RuledBy::AboutHidden;
+    const RULED_BY: RuledBy = RuledBy::Family;
 
     fn example() -> Self {
         Self {

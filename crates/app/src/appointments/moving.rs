@@ -8,6 +8,7 @@ use openmind_core::appointment::{DayRange, FreeTime, HeldAt, Way};
 use openmind_core::booking::BookingState;
 use openmind_core::id::{Booking, ClientPlace, Id, Person};
 use openmind_core::schedule::{SessionState, Slot};
+use openmind_ports::decide::About;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::places::StudioRow;
@@ -16,7 +17,8 @@ use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::book::{at_any_time, example_time, staging};
 use super::times::{Search, check_shown, find, pick};
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::booking::cancel::found;
 use crate::booking::{Place, leads_it, with_use_back, works_the_desk};
 use crate::deposits::own_order_of;
@@ -150,6 +152,8 @@ impl Command for MoveAppointment {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             booking_id: Id::example(1),
@@ -160,6 +164,10 @@ impl Command for MoveAppointment {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_booking(&self.booking_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -212,6 +220,8 @@ impl Command for MoveAppointmentForClient {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -227,6 +237,15 @@ impl Command for MoveAppointmentForClient {
             works_the_desk(&self.studio_id),
             Need::Can(Permission::ScheduleView, at),
         ])
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let about = about::in_session_of(&self.booking_id, &self.studio_id, repos)?;
+        let calendar = self.instructor_id.as_ref().or(about.leads.first());
+        Ok(About {
+            calendar: calendar.cloned(),
+            ..about
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

@@ -99,11 +99,15 @@ impl Groups {
         if ruled_by != RuledBy::Needs {
             // Its own rules say who may. What they need to have shown stays.
             found.retain(|group| group.starts_with("step."));
-            found.push("by.about".to_owned());
         }
-        if ruled_by == RuledBy::AboutHidden {
-            found.push("hidden".to_owned());
-        }
+        let more: &[&str] = match ruled_by {
+            RuledBy::Needs => &[],
+            RuledBy::About => &["by.about"],
+            RuledBy::Hidden => &["by.about", "hidden"],
+            RuledBy::Own => &["by.about", "of.owner", "hidden"],
+            RuledBy::Family => &["by.about", "of.owner", "of.family", "hidden"],
+        };
+        found.extend(more.iter().map(|group| (*group).to_owned()));
         if facts.from == CalledFrom::OwnPages {
             found.push("pages.ours".to_owned());
         }

@@ -89,14 +89,18 @@ pub fn thing(about: &About, names: &Names) -> Result<Entity, Broken> {
         Value::new_set(all.map(Value::new_entity_uid))
     };
     let guardians = ("guardians".to_owned(), people(&about.guardians));
+    let payers = ("payers".to_owned(), people(&about.payers));
     let leads = ("leads".to_owned(), people(&about.leads));
-    let owner = about.owner.as_ref().map(|owner| {
-        let owner = names.person(owner.as_str());
-        ("owner".to_owned(), Value::new_entity_uid(owner))
-    });
-    let facts = [places, guardians, leads]
+    let one = |name: &str, person: Option<&Id<Person>>| {
+        let person = person.map(|person| names.person(person.as_str()));
+        person.map(|person| (name.to_owned(), Value::new_entity_uid(person)))
+    };
+    let owner = one("owner", about.owner.as_ref());
+    let calendar = one("calendar", about.calendar.as_ref());
+    let facts = [places, guardians, payers, leads]
         .into_iter()
         .chain(owner)
+        .chain(calendar)
         .collect();
     Entity::new(names.thing.clone(), facts, HashSet::new()).map_err(broken)
 }

@@ -17,6 +17,7 @@ use crate::names::Names;
 pub const RULES: &str = concat!(
     include_str!("../rules/base.cedar"),
     include_str!("../rules/bookings.cedar"),
+    include_str!("../rules/clients.cedar"),
     include_str!("../rules/generated/permissions.cedar")
 );
 pub const ACTIONS: &str = include_str!("../rules/generated/actions.txt");
@@ -195,18 +196,23 @@ impl Rules {
     }
 
     fn refused(&self, it: &Question<'_>, best: &Said) -> Verdict {
-        if self.is_hidden_from(it, best.is_yes) {
+        if best.has("person_only") && self.hidden.contains(it.action) {
+            // An agent never does it, whatever is there.
+            Verdict::PersonOnly
+        } else if self.is_hidden_from(it, best.is_yes) {
             Verdict::NotFound
         } else {
             Verdict::NotAllowed
         }
     }
 
+    /// Whoever has to do with it knows that it is there.
     /// An agent hears first that it lacks a scope: that says nothing about what is there.
     fn is_hidden_from(&self, it: &Question<'_>, may_the_agent: bool) -> bool {
         let is_told = match it.actor {
-            Actor::Person { .. } | Actor::OnSite { .. } => false,
-            Actor::Agent { .. } => !may_the_agent,
+            Actor::Person { id, .. } => it.about.names(id),
+            Actor::OnSite { person, .. } => it.about.names(person),
+            Actor::Agent { person, .. } => !may_the_agent || it.about.names(person),
             Actor::Visitor | Actor::Job(_) => true,
         };
         !is_told && self.hidden.contains(it.action)

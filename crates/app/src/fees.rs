@@ -18,6 +18,7 @@ use openmind_core::pass::UsesLeft;
 use openmind_core::product::{Digital, ProductTerms};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::fees::{AgreementRow, DueFeeRow};
@@ -26,7 +27,8 @@ use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::saved_cards::{Payer, SavedCardRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::bills::{is_open_bill, let_go, merchant_of, note_sale, payer, seller_of};
 use crate::booking::{Over, Place, end};
 use crate::card_accounts::takes_cards;
@@ -422,6 +424,8 @@ impl Query for GetFeeTerms {
         scope: Some(ApiScope::MySchedule),
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -432,6 +436,10 @@ impl Query for GetFeeTerms {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FeeTerms, Stop> {

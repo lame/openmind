@@ -31,6 +31,7 @@ use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentEvent, PaymentFailure, PaymentState, PaymentStep};
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::payments::{PaymentAccounts, PaymentSeen, ProviderReader, WaitsFor};
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::books::MerchantRow;
@@ -41,7 +42,8 @@ use openmind_ports::repos::payment_box::InBox;
 use openmind_ports::repos::sites::OrderFrom;
 use openmind_ports::repos::{Repos, Store};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Said, Stop};
 use crate::booking::Place;
 use crate::booking::paying::{check_fits, kept_place, place_of};
 use crate::card_accounts::{account_of, open, takes_cards};
@@ -67,6 +69,16 @@ fn mine(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OrderRow, St
             && matches!(order.through, SoldThrough::Web | SoldThrough::Billing)
     });
     Ok(order.ok_or(ProblemCode::NotFound)?)
+}
+
+/// The same order, for the rules of who may do what.
+pub fn of_buyer(id: &Id<Order>, through: &[SoldThrough], repos: &dyn Repos) -> Result<About, Stop> {
+    let order = repos.orders().get(id)?;
+    let order = order.filter(|order| through.contains(&order.through));
+    Ok(About {
+        owner: order.and_then(|order| order.buyer),
+        ..About::default()
+    })
 }
 
 pub fn shown(id: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
@@ -434,6 +446,8 @@ impl Command for StartCheckout {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -452,6 +466,11 @@ impl Command for StartCheckout {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        let people = self.lines.iter().map(|line| line.for_person_id.as_ref());
+        about::of_all(people, repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
@@ -565,6 +584,8 @@ impl Query for GetCardForm {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Own;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -573,6 +594,14 @@ impl Query for GetCardForm {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        of_buyer(
+            &self.order_id,
+            &[SoldThrough::Web, SoldThrough::Billing],
+            repos,
+        )
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CardForm, Stop> {
@@ -654,6 +683,8 @@ impl Command for CheckCheckout {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Own;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -662,6 +693,14 @@ impl Command for CheckCheckout {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        of_buyer(
+            &self.order_id,
+            &[SoldThrough::Web, SoldThrough::Billing],
+            repos,
+        )
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
@@ -686,6 +725,8 @@ impl Command for LeaveCheckout {
     };
     const RISK: Risk = Risk::Change;
 
+    const RULED_BY: RuledBy = RuledBy::Own;
+
     fn example() -> Self {
         Self {
             order_id: Id::example(1),
@@ -694,6 +735,14 @@ impl Command for LeaveCheckout {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        of_buyer(
+            &self.order_id,
+            &[SoldThrough::Web, SoldThrough::Billing],
+            repos,
+        )
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {

@@ -335,10 +335,10 @@ change_session: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 open_session: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 cancel_session: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 list_substitutions: at.bookings.edit at.schedule.view pages.ours scope.read_studio
-ask_for_substitute: at.bookings.edit at.schedule.view pages.ours scope.edit_schedule risk.serious
-answer_substitute: at.schedule.view pages.ours people.only risk.serious
+ask_for_substitute: by.about pages.ours scope.edit_schedule risk.serious
+answer_substitute: by.about pages.ours people.only risk.serious
 decide_substitute: at.schedule.edit pages.ours scope.edit_schedule risk.serious
-stop_substitute: at.bookings.edit at.schedule.view pages.ours scope.edit_schedule risk.serious
+stop_substitute: by.about pages.ours scope.edit_schedule risk.serious
 get_substitute_rules: at.schedule.view pages.ours scope.read_studio
 set_substitute_rules: at.offer.edit pages.ours scope.edit_offer
 list_teachers: any.schedule.view pages.ours scope.read_studio
@@ -356,15 +356,15 @@ list_series: at.schedule.view pages.ours scope.read_studio
 create_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 change_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 end_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
-get_booking_options: by.about hidden scope.my_schedule
-get_fee_terms: open.signed_in scope.my_schedule
-book_session: by.about hidden scope.book_for_me
-cancel_booking: by.about hidden scope.book_for_me
+get_booking_options: by.about of.owner of.family hidden scope.my_schedule
+get_fee_terms: by.about of.owner of.family hidden scope.my_schedule
+book_session: by.about of.owner of.family hidden scope.book_for_me
+cancel_booking: by.about of.owner of.family hidden scope.book_for_me
 get_my_family: open.signed_in scope.my_schedule
-get_my_reminders: open.signed_in scope.my_schedule
-set_my_reminders: open.signed_in people.only
-list_my_bookings: by.about hidden scope.my_schedule
-list_my_passes: open.signed_in scope.my_schedule
+get_my_reminders: by.about of.owner of.family hidden scope.my_schedule
+set_my_reminders: by.about of.owner of.family hidden people.only
+list_my_bookings: by.about of.owner of.family hidden scope.my_schedule
+list_my_passes: by.about of.owner of.family hidden scope.my_schedule
 get_roster: by.about pages.ours scope.read_people
 book_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 cancel_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
@@ -381,7 +381,7 @@ set_pass_end: any.passes.adjust pages.ours scope.edit_people risk.serious
 freeze_pass: any.passes.adjust pages.ours scope.edit_people risk.serious
 unfreeze_pass: any.passes.adjust pages.ours scope.edit_people risk.serious
 end_pass: any.passes.adjust pages.ours scope.edit_people risk.serious
-list_my_orders: open.signed_in people.only
+list_my_orders: by.about of.owner of.family hidden people.only
 list_my_credit: open.signed_in people.only
 my_referrals: open.signed_in people.only
 start_referring: open.signed_in people.only
@@ -392,24 +392,24 @@ list_client_credit: any.sales.create any.money.view any.money.refund pages.ours 
 list_owed: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
 list_my_bills: open.signed_in people.only
 list_client_memberships: any.people.view pages.ours scope.read_money
-list_my_memberships: open.signed_in people.only
+list_my_memberships: by.about of.owner of.family hidden people.only
 start_sale: at.sales.create pages.ours people.only
 pay_sale: any.sales.create pages.ours people.only risk.serious
-start_checkout: open.signed_in people.only risk.serious
-get_card_form: open.signed_in pages.ours people.only
+start_checkout: by.about of.owner of.family hidden people.only risk.serious
+get_card_form: by.about of.owner hidden pages.ours people.only
 show_payment_box: open.anyone pages.ours people.only
 start_saved_card: open.anyone pages.ours people.only risk.serious
 open_saved_cards: open.anyone pages.ours people.only
 pay_in_box: open.anyone pages.ours people.only risk.serious
 go_on_in_box: open.anyone pages.ours people.only
-check_checkout: open.signed_in people.only
-leave_checkout: open.signed_in people.only
+check_checkout: by.about of.owner hidden people.only
+leave_checkout: by.about of.owner hidden people.only
 list_my_cards: open.signed_in pages.ours people.only
 get_save_card_form: open.signed_in pages.ours people.only
 check_my_cards: open.signed_in pages.ours people.only risk.serious
-use_my_card: open.signed_in pages.ours people.only risk.serious
-remove_my_card: open.signed_in pages.ours people.only risk.serious
-pay_my_bill: open.signed_in people.only risk.serious
+use_my_card: by.about of.owner hidden pages.ours people.only risk.serious
+remove_my_card: by.about of.owner hidden pages.ours people.only risk.serious
+pay_my_bill: by.about of.owner hidden people.only risk.serious
 drop_sale: any.sales.create pages.ours people.only
 list_desk_readers: at.sales.create pages.ours people.only
 pay_at_reader: any.sales.create pages.ours people.only risk.serious
@@ -423,13 +423,13 @@ use_gift_card_for_client: at.sales.create pages.ours people.only risk.serious
 list_unused_money: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
 note_money_returned: any.money.refund step.strong pages.ours people.only risk.serious
 freeze_membership: any.passes.adjust pages.ours people.only risk.serious
-freeze_my_membership: open.signed_in pages.ours people.only risk.serious
+freeze_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
 unfreeze_membership: any.passes.adjust pages.ours people.only risk.serious
-unfreeze_my_membership: open.signed_in pages.ours people.only risk.serious
+unfreeze_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
 end_membership: any.passes.adjust pages.ours people.only risk.serious
-end_my_membership: open.signed_in pages.ours people.only risk.serious
+end_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
 keep_membership: any.passes.adjust pages.ours people.only risk.serious
-keep_my_membership: open.signed_in pages.ours people.only risk.serious
+keep_my_membership: by.about of.owner of.family hidden pages.ours people.only risk.serious
 resume_billing: any.passes.adjust pages.ours people.only risk.serious
 waive_period: any.passes.adjust pages.ours people.only risk.serious
 let_bill_go: any.passes.adjust pages.ours people.only risk.serious
@@ -437,11 +437,11 @@ get_booking_rules: open.anyone scope.read_public
 set_booking_rules: at.offer.edit pages.ours scope.edit_offer risk.serious
 go_live: at.company.edit step.strong pages.ours people.only risk.serious
 list_appointment_options: open.anyone scope.read_public
-list_free_times: open.anyone scope.read_public
-book_appointment: open.signed_in scope.book_for_me
-move_appointment: open.signed_in scope.book_for_me
+list_free_times: by.about of.owner of.family hidden scope.read_public
+book_appointment: by.about of.owner of.family hidden scope.book_for_me
+move_appointment: by.about of.owner of.family hidden scope.book_for_me
 book_appointment_for_client: at.bookings.edit own pages.ours scope.book_for_people risk.serious
-move_appointment_for_client: at.bookings.edit at.schedule.view pages.ours scope.book_for_people risk.serious
+move_appointment_for_client: by.about pages.ours scope.book_for_people risk.serious
 list_office_options: any.schedule.view pages.ours scope.read_studio
 create_appointment_option: at.offer.edit pages.ours scope.edit_offer risk.serious
 change_appointment_option: at.offer.edit pages.ours scope.edit_offer risk.serious
@@ -449,27 +449,27 @@ archive_appointment_option: at.offer.edit pages.ours scope.edit_offer risk.serio
 get_bookable_hours: at.schedule.view pages.ours scope.read_studio
 set_bookable_hours: at.schedule.edit own pages.ours scope.edit_schedule risk.serious
 set_time_rules: at.schedule.edit own pages.ours scope.edit_schedule risk.serious
-request_appointment: open.signed_in scope.book_for_me
-list_my_requests: open.signed_in scope.my_schedule
-accept_offer: open.signed_in scope.book_for_me
-withdraw_request: open.signed_in scope.book_for_me
+request_appointment: by.about of.owner of.family hidden scope.book_for_me
+list_my_requests: by.about of.owner of.family hidden scope.my_schedule
+accept_offer: by.about of.owner of.family hidden scope.book_for_me
+withdraw_request: by.about of.owner of.family hidden scope.book_for_me
 list_open_requests: at.bookings.edit at.schedule.view pages.ours scope.read_people
-answer_request: at.bookings.edit at.schedule.view pages.ours scope.book_for_people risk.serious
-list_my_standing_times: open.signed_in scope.my_schedule
+answer_request: by.about hidden pages.ours scope.book_for_people risk.serious
+list_my_standing_times: by.about of.owner of.family hidden scope.my_schedule
 list_standing_times: at.bookings.edit at.schedule.view pages.ours scope.read_people
 start_standing_time: at.bookings.edit own pages.ours scope.book_for_people risk.serious
-end_standing_time: at.bookings.edit at.schedule.view pages.ours scope.book_for_people risk.serious
-list_my_places: open.signed_in pages.ours people.only
-add_my_place: open.signed_in pages.ours people.only
-remove_my_place: open.signed_in pages.ours people.only
-list_client_places: at.bookings.edit at.schedule.view pages.ours scope.read_people
+end_standing_time: by.about hidden pages.ours scope.book_for_people risk.serious
+list_my_places: by.about of.owner of.family hidden pages.ours people.only
+add_my_place: by.about of.owner of.family hidden pages.ours people.only
+remove_my_place: by.about of.owner of.family hidden pages.ours people.only
+list_client_places: by.about hidden pages.ours scope.read_people
 add_client_place: at.bookings.edit pages.ours people.only
 remove_client_place: at.bookings.edit pages.ours people.only
-set_travel_time: at.bookings.edit at.schedule.view pages.ours scope.book_for_people
-get_visit_address: at.bookings.edit at.schedule.view pages.ours people.only
-list_my_forms: open.signed_in pages.ours people.only
-get_my_form: open.signed_in pages.ours people.only
-sign_form: open.signed_in pages.ours people.only
+set_travel_time: by.about hidden pages.ours scope.book_for_people
+get_visit_address: by.about pages.ours people.only
+list_my_forms: by.about of.owner of.family hidden pages.ours people.only
+get_my_form: by.about of.owner of.family hidden pages.ours people.only
+sign_form: by.about of.owner of.family hidden pages.ours people.only
 list_client_forms: at.bookings.edit at.schedule.view pages.ours people.only
 get_client_form: at.bookings.edit at.schedule.view pages.ours people.only
 note_paper_form: at.bookings.edit pages.ours people.only

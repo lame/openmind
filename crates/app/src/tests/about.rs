@@ -3,31 +3,31 @@
 //! studio. The rules must give the same answer, and the same reason for a no.
 
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
 
-use openmind_contract::bookings::{
-    BookSession, BookingMade, CancelBooking, CheckIn, GetBookingOptions, GetRoster, ListMyBookings,
-    MarkNoShow, UndoCheckIn,
-};
 use openmind_contract::people::SetGuardian;
-use openmind_core::access::OwnWork;
-use openmind_core::id::{Booking, Session};
+use openmind_core::access::{OwnWork, Scope};
 use openmind_core::role::Permission;
 use openmind_policy::{ACTIONS, RULES, Rules};
 use openmind_ports::decide::{About, Decider, Question, Verdict};
 use openmind_ports::repos::{Repos, Store};
 
-use super::booking::{Desk, EVE, FLO, GUS, booking};
+use super::booking::{Desk, EVE, FLO, GUS};
 use super::office::{ANA, BO, on_website};
-use super::rules::{custom, named, names_actions, places};
-use super::second_factor::read;
+use super::rules::{asks_what_it_is_about, custom, groups_of, named, places};
 use super::*;
-use crate::action::{Facts, Stop};
+use crate::action::{CalledFrom, Facts, Stop};
+
+mod classes;
+mod clients;
+mod teaching;
 
 /// What an action says it is about, for an input.
 type AboutOf = fn(&dyn Store, &Ask<'_>, &str) -> About;
 /// The whole action. Nothing of it is kept.
 type WholeOf = fn(&dyn Store, &Ask<'_>, &str) -> Outcome;
 
+#[derive(Clone)]
 struct Case {
     facts: Facts,
     input: String,
@@ -35,6 +35,8 @@ struct Case {
     whole: WholeOf,
     /// What it asks for is not there. Then the rules may say yes, and the action finds nothing.
     is_missing: bool,
+    /// Whoever works there may hear that it is not theirs, where the rules say that it is not there.
+    is_for_staff: bool,
 }
 
 type Reading<'a> = dyn Fn(&dyn Repos) -> Result<About, Stop> + 'a;
@@ -60,6 +62,7 @@ fn command<C: Command>(input: &C) -> Case {
         },
         whole: preview::<C>,
         is_missing: false,
+        is_for_staff: false,
     }
 }
 
@@ -79,7 +82,44 @@ fn query<Q: Query>(input: &Q) -> Case {
             answer::<Q>(store, ask, sent)
         },
         is_missing: false,
+        is_for_staff: false,
     }
+}
+
+fn staff_command<C: Command>(input: &C) -> Case {
+    Case {
+        is_for_staff: true,
+        ..command(input)
+    }
+}
+
+fn staff_query<Q: Query>(input: &Q) -> Case {
+    Case {
+        is_for_staff: true,
+        ..query(input)
+    }
+}
+
+/// Whether the rules answer as the whole action does. A yes must be the same yes. The reason for a no
+/// may differ where today's answer comes before anything is read, or after the door.
+fn is_as_good(case: &Case, actor: &Actor, new: Verdict, old: Verdict) -> bool {
+    let is_no = new != Verdict::Yes;
+    let is_own_later_answer = case.facts.from == CalledFrom::StudioSites;
+    new == old
+        || match old {
+            Verdict::Yes => false,
+            _ if case.is_missing => true,
+            Verdict::NotAllowed => {
+                case.is_for_staff && matches!(new, Verdict::NotFound | Verdict::PersonOnly)
+            }
+            Verdict::PersonOnly => case.is_for_staff && is_no,
+            Verdict::OnOurPages => is_own_later_answer,
+            Verdict::SignIn => is_no && matches!(actor, Actor::Job(_)),
+            Verdict::NotFound
+            | Verdict::PersonAgrees
+            | Verdict::FreshSignIn
+            | Verdict::StrongSignIn => false,
+        }
 }
 
 fn missing(case: Case) -> Case {
@@ -89,107 +129,57 @@ fn missing(case: Case) -> Case {
     }
 }
 
-/// A class in studio 1 that Bo teaches, with Eve, her child Gus, and Flo in it.
+/// Real things that people ask about, and what is asked.
 struct Scene {
     desk: Desk,
-    class: Id<Session>,
-    of_eve: Id<Booking>,
-    of_gus: Id<Booking>,
+    cases: Vec<Case>,
 }
 
 impl Scene {
-    fn set() -> Self {
-        let mut desk = Desk::open();
-        for person in [EVE, FLO, GUS] {
-            desk.give_pass(person, 5);
-        }
-        for (guardian, may_book) in [(EVE, true), (FLO, false)] {
-            let set = SetGuardian {
-                guardian_id: id(guardian),
-                dependent_id: id(GUS),
-                can_book: may_book,
-                can_pay: true,
-            };
-            assert!(desk.act(ANA, &set).is_ok());
-        }
-        let class = desk.class("2027-01-08", 9);
-        let of_eve: BookingMade = read(desk.book(EVE, &class));
-        let for_gus = BookSession {
-            person_id: Some(id(GUS)),
-            ..booking(&class)
-        };
-        let of_gus: BookingMade = read(desk.act(EVE, &for_gus));
-        // Late enough to check people in and to miss them.
-        desk.at("2027-01-08T23:10:00Z");
-        Self {
-            desk,
-            class,
-            of_eve: of_eve.booking_id,
-            of_gus: of_gus.booking_id,
-        }
-    }
-
-    fn cases(&self) -> Vec<Case> {
-        let mut cases = Vec::new();
-        for person_id in [None, Some(id(EVE)), Some(id(GUS))] {
-            cases.push(query(&ListMyBookings {
-                person_id: person_id.clone(),
-            }));
-            cases.push(query(&GetBookingOptions {
-                session_id: self.class.clone(),
-                person_id: person_id.clone(),
-                attendance: None,
-            }));
-            cases.push(command(&BookSession {
-                person_id,
-                ..booking(&self.class)
-            }));
-        }
-        for booking_id in [&self.of_eve, &self.of_gus] {
-            let booking_id = booking_id.clone();
-            cases.push(command(&CancelBooking { booking_id }));
-        }
-        let nothing = id(99);
-        cases.push(missing(command(&CancelBooking {
-            booking_id: nothing,
-        })));
-        for studio in [1, 11] {
-            let of_class = |case: Case| if studio == 1 { case } else { missing(case) };
-            let (studio_id, booking_id) = (id(studio), self.of_eve.clone());
-            cases.push(of_class(query(&GetRoster {
-                studio_id: id(studio),
-                session_id: self.class.clone(),
-            })));
-            cases.push(of_class(command(&CheckIn {
-                studio_id: id(studio),
-                booking_id: booking_id.clone(),
-            })));
-            cases.push(of_class(command(&UndoCheckIn {
-                studio_id: id(studio),
-                booking_id: booking_id.clone(),
-            })));
-            cases.push(of_class(command(&MarkNoShow {
-                studio_id,
-                booking_id,
-            })));
-        }
-        cases
+    fn all() -> [Self; 3] {
+        [classes::scene(), clients::scene(), teaching::scene()]
     }
 }
 
-/// Clients, the one who teaches, and others, each with every role in each place, and their agents.
-fn callers() -> Vec<Actor> {
+/// Eve may book for Gus. Flo looks after Gus too, and may not.
+fn look_after(desk: &Desk) {
+    for (guardian, may_book) in [(EVE, true), (FLO, false)] {
+        let set = SetGuardian {
+            guardian_id: id(guardian),
+            dependent_id: id(GUS),
+            can_book: may_book,
+            can_pay: true,
+        };
+        assert!(desk.act(ANA, &set).is_ok());
+    }
+}
+
+/// Permissions that the named roles hold only together with others.
+const SOME: [&[Permission]; 4] = [
+    &[Permission::ScheduleView],
+    &[Permission::ScheduleEdit],
+    &[Permission::ScheduleView, Permission::ScheduleEdit],
+    &[Permission::BookingsEdit],
+];
+
+/// Every role in each place, and none.
+fn every_role() -> Vec<Vec<RoleAt>> {
     let mut roles = vec![vec![]];
     for at in &places() {
         roles.extend(Role::ALL.map(|role| vec![named(role, at)]));
-        for permission in [Permission::ScheduleView, Permission::BookingsEdit] {
-            roles.push(vec![custom(&[permission], at)]);
+        for permissions in SOME {
+            roles.push(vec![custom(permissions, at)]);
         }
     }
+    roles
+}
+
+/// Clients, the one who teaches, and others, each with every role in each place, and their agents.
+fn callers(roles: &[Vec<RoleAt>]) -> Vec<Actor> {
     let mut callers = vec![Actor::Visitor, Actor::Job(OwnWork::TimedJobs)];
     for number in [BO, EVE, FLO, GUS] {
         callers.push(on_website(number).0);
-        for roles in &roles {
+        for roles in roles {
             callers.push(Actor::Person {
                 id: id(number),
                 roles: roles.clone(),
@@ -225,41 +215,80 @@ fn of_whole(outcome: Outcome) -> Verdict {
     found.map_or(Verdict::Yes, |(_, verdict)| *verdict)
 }
 
-fn differences(scene: &Scene, rules: &Rules) -> (Vec<String>, BTreeSet<&'static str>) {
+/// One question, what it is about, and what the whole action answered.
+struct Asked {
+    case: Case,
+    actor: Actor,
+    about: About,
+    from_elsewhere: bool,
+    today: Verdict,
+}
+
+/// Worked out once for all tests, because each whole action takes a while.
+static ASKED: LazyLock<Vec<Asked>> = LazyLock::new(|| {
+    let scenes = Scene::all().into_iter();
+    scenes.flat_map(|scene| ask_all(&scene)).collect()
+});
+
+fn ask_all(scene: &Scene) -> Vec<Asked> {
     let office = &scene.desk.classes.office;
     let store = &office.studio.store;
-    let (mut different, mut allowed) = (Vec::new(), BTreeSet::new());
-    for case in scene.cases() {
-        for actor in &callers() {
+    let (every, few) = (
+        every_role(),
+        [vec![], vec![named(Role::Owner, &Scope::Company)]],
+    );
+    let mut all = Vec::new();
+    for case in &scene.cases {
+        // No role gives anything of a client's own, so none and all of it are enough there.
+        let is_own = groups_of(case.facts.name).contains("of.owner");
+        for actor in callers(if is_own { &few } else { &every }) {
             let ask = Ask {
                 now: office.now,
-                ..office.studio.ask(actor)
+                ..office.studio.ask(&actor)
             };
-            let about = (case.about)(store, &ask, &case.input);
-            let new = rules.decide(&Question {
+            all.push(Asked {
+                about: (case.about)(store, &ask, &case.input),
+                today: of_whole((case.whole)(store, &ask, &case.input)),
+                from_elsewhere: ask.is_from_elsewhere(),
+                case: case.clone(),
                 actor,
-                action: case.facts.name,
-                about: &about,
-                from_elsewhere: false,
             });
-            let new = new.unwrap();
-            let old = of_whole((case.whole)(store, &ask, &case.input));
-            if new == Verdict::Yes {
-                allowed.insert(case.facts.name);
-            }
-            let is_same = new == old || case.is_missing && old != Verdict::Yes;
-            if !is_same {
-                let (name, input) = (case.facts.name, &case.input);
-                different.push(format!("{name} {input}: {new:?}, today {old:?}, {actor:?}"));
-            }
         }
     }
-    (different, allowed)
+    all
+}
+
+impl Asked {
+    fn answer(&self, rules: &Rules) -> Verdict {
+        let answer = rules.decide(&Question {
+            actor: &self.actor,
+            action: self.case.facts.name,
+            about: &self.about,
+            from_elsewhere: self.from_elsewhere,
+        });
+        answer.unwrap()
+    }
+
+    /// What is wrong with this answer, if anything is.
+    fn differs(&self, new: Verdict) -> Option<String> {
+        let (case, actor, today) = (&self.case, &self.actor, self.today);
+        let (name, input) = (case.facts.name, &case.input);
+        let is_good = is_as_good(case, actor, new, today);
+        (!is_good).then(|| format!("{name} {input}: {new:?}, today {today:?}, {actor:?}"))
+    }
 }
 
 #[test]
 fn the_rules_agree_with_the_whole_action() {
-    let (different, allowed) = differences(&Scene::set(), &Rules::read().unwrap());
+    let rules = Rules::read().unwrap();
+    let (mut different, mut allowed) = (Vec::new(), BTreeSet::new());
+    for asked in ASKED.iter() {
+        let new = asked.answer(&rules);
+        different.extend(asked.differs(new));
+        if new == Verdict::Yes {
+            allowed.insert(asked.case.facts.name);
+        }
+    }
     let first: Vec<_> = different.iter().take(20).collect();
     assert!(first.is_empty(), "{} differ: {first:#?}", different.len());
     let lines = ACTIONS.lines().filter(|line| line.contains("by.about"));
@@ -268,17 +297,24 @@ fn the_rules_agree_with_the_whole_action() {
 }
 
 #[test]
-fn each_rule_that_names_actions_is_missed_when_it_is_taken_away() {
-    let scene = Scene::set();
+fn each_rule_about_a_thing_is_missed_when_it_is_taken_away() {
     let parts: Vec<_> = RULES.split("\n\n").collect();
-    let named = parts.iter().filter(|part| names_actions(part));
+    let about = parts.iter().filter(|part| asks_what_it_is_about(part));
     let mut count = 0_u32;
-    for rule in named {
+    for rule in about {
         let others = parts.iter().filter(|part| *part != rule).copied();
         let others = others.collect::<Vec<_>>().join("\n\n");
-        let (different, _) = differences(&scene, &Rules::from_text(&others).unwrap());
-        assert!(!different.is_empty(), "nothing misses {rule}");
+        let others = Rules::from_text(&others).unwrap();
+        let speaks_of = |name| {
+            let mut groups = groups_of(name).split(' ').chain([name]);
+            groups.any(|one| rule.contains(&format!("Action::\"{one}\"")))
+        };
+        let mut answers = ASKED
+            .iter()
+            .filter(|asked| speaks_of(asked.case.facts.name));
+        let is_missed = answers.any(|asked| asked.differs(asked.answer(&others)).is_some());
+        assert!(is_missed, "nothing misses {rule}");
         count = count.saturating_add(1);
     }
-    assert_eq!(count, 4);
+    assert_eq!(count, 9);
 }

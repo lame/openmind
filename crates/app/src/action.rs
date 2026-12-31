@@ -302,8 +302,12 @@ pub enum RuledBy {
     Needs,
     /// From what it is about, by rules that name it.
     About,
-    /// The same. Whoever may not do it hears that the thing is not there.
-    AboutHidden,
+    /// The same. Whoever has nothing to do with it hears that it is not there.
+    Hidden,
+    /// It is for the owner alone. Anyone else hears that it is not there.
+    Own,
+    /// The same, and for whoever may book for the owner or pays for it.
+    Family,
 }
 
 /// Changes something. The type is what the caller sends.

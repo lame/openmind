@@ -14,6 +14,7 @@ use openmind_core::access::Need;
 use openmind_core::id::{Id, Merchant, PaymentMethod, Person, Studio};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::Effect;
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::payments::{
@@ -26,7 +27,7 @@ use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Said, Stop};
 use crate::card_accounts::{account_of, open, takes_cards};
 use crate::checkout::follow::{outcome, plan};
 use crate::effects::{Outside, message};
@@ -512,6 +513,8 @@ impl Command for UseMyCard {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::Own;
+
     fn example() -> Self {
         Self {
             card_id: Id::example(1),
@@ -520,6 +523,15 @@ impl Command for UseMyCard {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let card = repos.saved_cards().get(&self.card_id)?;
+        let card = card.filter(SavedCardRow::is_usable);
+        Ok(About {
+            owner: card.map(|card| card.payer.person),
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
@@ -544,6 +556,8 @@ impl Command for RemoveMyCard {
     };
     const RISK: Risk = Risk::Money;
 
+    const RULED_BY: RuledBy = RuledBy::Own;
+
     fn example() -> Self {
         Self {
             card_id: Id::example(1),
@@ -552,6 +566,15 @@ impl Command for RemoveMyCard {
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let card = repos.saved_cards().get(&self.card_id)?;
+        let card = card.filter(SavedCardRow::is_usable);
+        Ok(About {
+            owner: card.map(|card| card.payer.person),
+            ..About::default()
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

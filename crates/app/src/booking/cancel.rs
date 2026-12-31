@@ -115,7 +115,7 @@ impl Command for CancelBooking {
     };
     const RISK: Risk = Risk::Change;
 
-    const RULED_BY: RuledBy = RuledBy::AboutHidden;
+    const RULED_BY: RuledBy = RuledBy::Family;
 
     fn example() -> Self {
         Self {
@@ -127,8 +127,8 @@ impl Command for CancelBooking {
         Need::SignedIn
     }
 
-    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
-        about::of_booking(&self.booking_id, repos, ask)
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_booking(&self.booking_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {

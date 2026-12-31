@@ -1,5 +1,7 @@
 //! What actions are about, for the rules of who may do what: docs/design/26-access.md.
 
+use std::collections::BTreeSet;
+
 use openmind_core::access::Scope;
 use openmind_core::id::{Booking, Id, Person, Session, Studio};
 use openmind_ports::decide::About;
@@ -13,24 +15,47 @@ pub fn of_person(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<About, Stop> {
-    let Some(owner) = named.or(ask.person().ok()) else {
+    of_owner(named.or(ask.person().ok()).cloned(), repos)
+}
+
+/// Something of this person, and for whoever may book for them. What is not there is of nobody.
+pub fn of_owner(owner: Option<Id<Person>>, repos: &dyn Repos) -> Result<About, Stop> {
+    let Some(owner) = owner else {
         return Ok(About::default());
     };
-    let guardians = repos.directory().guardians(owner)?.into_iter();
+    let guardians = repos.directory().guardians(&owner)?.into_iter();
     let guardians = guardians.filter(|row| row.can_book);
     Ok(About {
-        owner: Some(owner.clone()),
+        owner: Some(owner),
         guardians: guardians.map(|row| row.guardian).collect(),
         ..About::default()
     })
 }
 
-/// A booking, for the one who has it.
-pub fn of_booking(booking: &Id<Booking>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
-    match repos.bookings().get(booking)? {
-        Some(row) => of_person(Some(&row.person), repos, ask),
-        None => Ok(About::default()),
+/// Something for several people at once, such as a purchase. Whoever does it may book for each.
+pub fn of_all<'a>(
+    named: impl Iterator<Item = Option<&'a Id<Person>>>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<About, Stop> {
+    let caller = ask.person().ok();
+    let named: BTreeSet<_> = named.flatten().filter(|one| Some(*one) != caller).collect();
+    let mut all = named.into_iter();
+    let Some(first) = all.next() else {
+        return of_person(None, repos, ask);
+    };
+    let mut about = of_owner(Some(first.clone()), repos)?;
+    for one in all {
+        let others = of_owner(Some(one.clone()), repos)?.guardians;
+        about.guardians.retain(|guardian| others.contains(guardian));
     }
+    Ok(about)
+}
+
+/// A booking, for the one who has it.
+pub fn of_booking(booking: &Id<Booking>, repos: &dyn Repos) -> Result<About, Stop> {
+    let row = repos.bookings().get(booking)?;
+    of_owner(row.map(|row| row.person), repos)
 }
 
 /// A class or private session in this studio. One in another studio is as if it were not there.

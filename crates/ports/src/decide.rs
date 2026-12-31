@@ -27,8 +27,27 @@ pub struct About {
     pub owner: Option<Id<Person>>,
     /// Who may book for the owner, such as a parent.
     pub guardians: Vec<Id<Person>>,
+    /// Who pays for it.
+    pub payers: Vec<Id<Person>>,
     /// Who teaches it.
     pub leads: Vec<Id<Person>>,
+    /// Whose time it takes from now on.
+    pub calendar: Option<Id<Person>>,
+}
+
+impl About {
+    pub fn at(place: Scope) -> Self {
+        Self {
+            places: vec![place],
+            ..Self::default()
+        }
+    }
+
+    /// Someone who has to do with it, so they know that it is there.
+    pub fn names(&self, person: &Id<Person>) -> bool {
+        let named = [&self.guardians, &self.payers, &self.leads];
+        self.owner.as_ref() == Some(person) || named.iter().any(|all| all.contains(person))
+    }
 }
 
 /// Nobody is asked for a better sign-in, or to wait for someone, and then refused: those answers

@@ -97,7 +97,7 @@ impl Query for GetBookingOptions {
         scope: Some(ApiScope::MySchedule),
     };
 
-    const RULED_BY: RuledBy = RuledBy::AboutHidden;
+    const RULED_BY: RuledBy = RuledBy::Family;
 
     fn example() -> Self {
         Self {

@@ -9,6 +9,7 @@ use openmind_contract::substitutes::{
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::substitute::SubstituteState;
+use openmind_ports::decide::About;
 use openmind_ports::effects::SubstituteNews;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::schedule::SessionRow;
@@ -18,7 +19,8 @@ use super::{
     ask_around, can_give, free, given_to, hand_over, is_to_come, let_go_of_taker, live, managers,
     moved, note, over, policy, reopen, runs_it, warn_in_time,
 };
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::booking::sees_who_comes;
 use crate::form::Form;
 use crate::plan::{check_free_for_class, edits};
@@ -54,6 +56,8 @@ impl Command for AskForSubstitute {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -64,6 +68,10 @@ impl Command for AskForSubstitute {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        about::in_session(&self.session_id, &self.studio_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SubstituteAsked, Stop> {
@@ -189,6 +197,8 @@ impl Command for AnswerSubstitute {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -200,6 +210,24 @@ impl Command for AnswerSubstitute {
 
     fn needs(&self) -> Need {
         works_there(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let there = About::at(Scope::Studio(self.studio_id.clone()));
+        let row = repos.substitutes().substitution(&self.substitution_id)?;
+        let session = row
+            .map(|row| repos.schedule().session(&row.session))
+            .transpose()?;
+        let session = session
+            .flatten()
+            .filter(|session| session.studio == self.studio_id);
+        Ok(match session {
+            Some(session) => About {
+                leads: can_give(&session, repos)?,
+                ..there
+            },
+            None => there,
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SubstituteAnswered, Stop> {
@@ -278,6 +306,8 @@ impl Command for StopSubstitute {
     };
     const RISK: Risk = Risk::ReachesPeople;
 
+    const RULED_BY: RuledBy = RuledBy::About;
+
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
@@ -287,6 +317,14 @@ impl Command for StopSubstitute {
 
     fn needs(&self) -> Need {
         sees_who_comes(&self.studio_id)
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.substitutes().substitution(&self.substitution_id)?;
+        Ok(About {
+            leads: row.and_then(|row| row.instructor).into_iter().collect(),
+            ..About::at(Scope::Studio(self.studio_id.clone()))
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {

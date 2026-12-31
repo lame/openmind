@@ -10,10 +10,12 @@ use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Order, Person, Studio};
 use openmind_core::order::Fulfilment;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine, SoldThrough};
 
-use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::family::on_behalf_of;
 use crate::gift_cards;
 use crate::run::require;
@@ -261,12 +263,18 @@ impl Query for ListMyOrders {
         scope: None,
     };
 
+    const RULED_BY: RuledBy = RuledBy::Family;
+
     fn example() -> Self {
         Self::default()
     }
 
     fn needs(&self) -> Need {
         Need::SignedIn
+    }
+
+    fn about(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<About, Stop> {
+        about::of_person(self.person_id.as_ref(), repos, ask)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {

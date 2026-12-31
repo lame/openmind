@@ -75,7 +75,7 @@ impl Visit for All {
     }
 }
 
-fn groups_of(action: &str) -> &'static str {
+pub fn groups_of(action: &str) -> &'static str {
     let mut lines = ACTIONS.lines().filter_map(|line| line.split_once(": "));
     lines.find(|(name, _)| *name == action).unwrap().1
 }
@@ -347,8 +347,17 @@ fn the_rules_agree_for_websites() {
     all_agree(&on_websites());
 }
 
-pub fn names_actions(rule: &str) -> bool {
-    rule.contains("action in [") || rule.contains("action == ")
+/// A rule for actions that all look at what they are about. `about` takes those away.
+pub fn asks_what_it_is_about(rule: &str) -> bool {
+    let Some((_, group)) = rule.split_once("action in Action::\"") else {
+        // It names its actions.
+        return rule.contains("@id(");
+    };
+    let group = group.split('"').next();
+    let lines = ACTIONS.lines().filter_map(|line| line.split_once(": "));
+    let mut lines = lines.map(|(_, groups)| groups.split(' ').collect::<Vec<_>>());
+    lines
+        .all(|groups| !groups.iter().any(|one| Some(*one) == group) || groups.contains(&"by.about"))
 }
 
 /// The actions of the group that a rule speaks of.
@@ -377,8 +386,8 @@ fn each_rule_is_missed_when_it_is_taken_away() {
         .collect();
     let studio = Studio::set_up();
     assert_eq!(rules.len(), RULES.matches("@id(").count());
-    // Those that name their actions one by one are taken away in `about`.
-    for rule in rules.iter().filter(|rule| !names_actions(rule)) {
+    // Those that ask what an action is about are taken away in `about`.
+    for rule in rules.iter().filter(|rule| !asks_what_it_is_about(rule)) {
         let others = rules.iter().filter(|other| *other != rule).copied();
         let others = others.collect::<Vec<_>>().join("\n\n");
         let others = Rules::from_text(&others).unwrap();

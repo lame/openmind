@@ -16,8 +16,12 @@ entity Thing = {
   owner?: Person,
   // Who may book for the owner.
   guardians: Set<Person>,
+  // Who pays for it.
+  payers: Set<Person>,
   // Who teaches it.
   leads: Set<Person>,
+  // Whose time it takes from now on.
+  calendar?: Person,
 };
 
 type Now = {
