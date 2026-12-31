@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use super::auto_sending::{Asking, near};
 use super::campaigns::{LONGEST_SUBJECT, LONGEST_TEXT, MOST_LANGUAGES};
-use super::{kept, makes, own_studios, scope, sending};
+use super::{email_pictures, kept, makes, own_studios, scope, sending};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::passes::right_of;
@@ -70,6 +70,7 @@ pub(super) fn setting(
         number: occasion.usual_number(),
         link: None,
         letters: usual::letters(occasion, &company.default_locale),
+        pictures: Vec::new(),
         offer: None,
         origin: None,
         approved_by: None,
@@ -107,6 +108,7 @@ fn info(row: AutoEmailRow, Counts { sent, answered }: &Counts) -> AutoEmailInfo 
         most: *numbers.end(),
         link: row.link,
         letters: row.letters,
+        pictures: row.pictures,
         offer: row.offer,
         taken,
         answered: answers,
@@ -324,6 +326,7 @@ fn written(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<Written, Stop>
         };
         kept.insert(language.clone(), letter);
     }
+    email_pictures::check(&mut form, &change.pictures, repos)?;
     form.finish()?;
     Ok(Written {
         link,
@@ -356,6 +359,7 @@ impl Command for ChangeAutoEmail {
             number: 2,
             link: None,
             letters: BTreeMap::from([("en".to_owned(), letter)]),
+            pictures: Vec::new(),
             offer: None,
             version: 0,
         }
@@ -375,6 +379,7 @@ impl Command for ChangeAutoEmail {
             number: self.number,
             link,
             letters,
+            pictures: self.pictures.clone(),
             offer: self.offer.clone(),
             origin: None,
             approved_by: None,
@@ -426,6 +431,7 @@ fn check_ready(
         return Err(ProblemCode::WrongMoment.into());
     }
     sending::ending_of(&row.studio, repos)?.ok_or(ProblemCode::NoPostalAddress)?;
+    email_pictures::check_ready(&row.pictures, repos)?;
     let lacks_offer = row.occasion == Occasion::BringFriend && !rewards_friends(merchant, repos)?;
     let lacks_link = row.occasion == Occasion::Review && row.link.is_none();
     let lacks_gift = row.occasion == Occasion::FreeClass && !still_gives(row, repos)?;

@@ -28,6 +28,7 @@ export const mats: Schemas['MediaInfo'] = {
   height: 30,
   address: '/api/v1/marketing/media/file?media_id=med_1',
   small_address: null,
+  fits_email: true,
   version: 1,
 };
 
@@ -37,6 +38,7 @@ export const film: Schemas['MediaInfo'] = {
   title: 'Stretching',
   media_type: 'video/mp4',
   seconds: 30,
+  fits_email: false,
 };
 
 export const draft: Schemas['PostInfo'] = {

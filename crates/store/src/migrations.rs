@@ -327,6 +327,10 @@ pub const ALL: &[Migration] = &[
         name: "webhook_targets",
         sql: include_str!("../migrations/0132_webhook_targets.sql"),
     },
+    Migration {
+        name: "email_pictures",
+        sql: include_str!("../migrations/0170_email_pictures.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length

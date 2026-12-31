@@ -27,6 +27,7 @@ export function readEmail(
       subject: text('subject'),
       text: text('text'),
     })),
+    pictures: [],
   };
 }
 

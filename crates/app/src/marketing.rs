@@ -17,6 +17,7 @@ pub mod channels;
 pub mod choosing;
 pub mod clips;
 pub mod codes;
+pub mod email_pictures;
 pub mod experiments;
 pub mod feeds;
 pub mod ideas;

@@ -186,6 +186,7 @@ fn campaign(row: &dyn Row) -> Result<CampaignRow, DbFault> {
         name: row.text("name")?,
         audience: json(row, "audience_json")?,
         letters: json(row, "letters_json")?,
+        pictures: json(row, "pictures_json")?,
         state: chosen(row, "state")?,
         send_at: maybe_time(row, "send_at")?,
         origin: row.maybe_text("origin")?,
@@ -205,13 +206,26 @@ fn listed(row: &dyn Row) -> Result<(CampaignRow, CampaignCounts), DbFault> {
     Ok((campaign(row)?, counts))
 }
 
+impl<S: Sql> SqlRepos<'_, S> {
+    fn set_campaign_pictures(&self, row: &CampaignRow) -> Result<(), DbFault> {
+        let gone = "DELETE FROM campaign_pictures WHERE campaign_id = ?";
+        self.0.run(gone, &[row.id.as_str().into()])?;
+        let sql = "INSERT INTO campaign_pictures (campaign_id, place, media_item_id)
+                   SELECT ?, CAST(key AS INTEGER) + 1, value FROM json_each(?)";
+        self.0
+            .run(sql, &[row.id.as_str().into(), as_json(&row.pictures)?])?;
+        Ok(())
+    }
+}
+
 impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
     fn get(&self, id: &Id<Campaign>) -> Result<Option<CampaignRow>, DbFault> {
-        let found = self.0.rows(
-            "SELECT * FROM campaigns WHERE campaign_id = ?",
-            &[id.as_str().into()],
-            campaign,
-        )?;
+        let sql = "SELECT c.*,
+             (SELECT json_group_array(media_item_id) FROM (
+               SELECT media_item_id FROM campaign_pictures
+               WHERE campaign_id = c.campaign_id ORDER BY place)) AS pictures_json
+           FROM campaigns AS c WHERE c.campaign_id = ?";
+        let found = self.0.rows(sql, &[id.as_str().into()], campaign)?;
         Ok(first(found))
     }
 
@@ -222,6 +236,9 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
     ) -> Result<Vec<(CampaignRow, CampaignCounts)>, DbFault> {
         self.0.rows(
             "SELECT c.*,
+               (SELECT json_group_array(media_item_id) FROM (
+                 SELECT media_item_id FROM campaign_pictures
+                 WHERE campaign_id = c.campaign_id ORDER BY place)) AS pictures_json,
                count(*) FILTER (WHERE p.state IN ('queued', 'sending')) AS waiting,
                count(*) FILTER (WHERE p.state = 'sent') AS sent,
                count(*) FILTER (WHERE p.state = 'skipped') AS skipped,
@@ -254,6 +271,7 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
                 i64::from(row.version).into(),
             ],
         )?;
+        self.set_campaign_pictures(row)?;
         Ok(())
     }
 
@@ -275,7 +293,11 @@ impl<S: Sql> CampaignRepo for SqlRepos<'_, S> {
                 i64::from(row.version).into(),
             ],
         )?;
-        Ok(saved(changed))
+        let saved = saved(changed);
+        if saved == Saved::Yes {
+            self.set_campaign_pictures(row)?;
+        }
+        Ok(saved)
     }
 
     fn count(&self, campaign: &CampaignRow, now: Moment) -> Result<AudienceCounts, DbFault> {

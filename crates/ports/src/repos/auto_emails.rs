@@ -7,7 +7,7 @@ use jiff::civil::Date;
 use openmind_contract::auto_emails::AutoLetter;
 use openmind_core::auto_email::{AutoOffer, ClientFacts, Had, Occasion};
 use openmind_core::campaign::DeliveryState;
-use openmind_core::id::{AutoEmail, Id, Merchant, Pass, Person, Studio};
+use openmind_core::id::{AutoEmail, Id, MediaItem, Merchant, Pass, Person, Studio};
 
 use super::Saved;
 use crate::database::DbFault;
@@ -21,6 +21,8 @@ pub struct AutoEmailRow {
     pub number: u16,
     pub link: Option<String>,
     pub letters: BTreeMap<String, AutoLetter>,
+    /// The first stands above the words, the others below.
+    pub pictures: Vec<Id<MediaItem>>,
     pub offer: Option<AutoOffer>,
     /// Where this instance was when it was turned on, such as `https://studio.example`.
     pub origin: Option<String>,

@@ -6,7 +6,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::campaigns::{Audience, AudienceCounts, CampaignCounts, CampaignLetter};
 use openmind_core::campaign::{CampaignState, DeliveryState};
-use openmind_core::id::{Campaign, Id, MarketingPlan, Person, Studio};
+use openmind_core::id::{Campaign, Id, MarketingPlan, MediaItem, Person, Studio};
 
 use super::Saved;
 use crate::database::DbFault;
@@ -19,6 +19,8 @@ pub struct CampaignRow {
     pub name: String,
     pub audience: Audience,
     pub letters: BTreeMap<String, CampaignLetter>,
+    /// The first stands above the words, the others below.
+    pub pictures: Vec<Id<MediaItem>>,
     pub state: CampaignState,
     pub send_at: Option<Timestamp>,
     /// Where this instance was when it was approved, such as `https://studio.example`.

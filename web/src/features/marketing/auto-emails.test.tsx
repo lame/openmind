@@ -37,6 +37,7 @@ const first: Auto = {
     },
   },
   offer: null,
+  pictures: [],
   sent: 0,
   taken: 0,
   answered: [],

@@ -3,7 +3,7 @@
 use openmind_app::action::{Ask, CalledFrom};
 use openmind_app::actions::{Kind, find};
 use openmind_app::flags::counting::COUNTS;
-use openmind_app::marketing::feeds;
+use openmind_app::marketing::{email_pictures, feeds};
 use openmind_app::sign_in::on_site;
 use worker::{Cache, Context, Env, Headers, Method, Request, Response, Result};
 
@@ -37,7 +37,9 @@ const CACHE: &str = "public";
 /// The posts and pictures of a feed are asked once and then given to every visitor nearby, before
 /// anything is counted against their network. Without the cache they are only asked more often.
 pub async fn kept(request: Request, env: Env, ctx: &Context) -> Result<Response> {
-    let is_kept = [feeds::ADDRESS, feeds::PICTURE_ADDRESS].contains(&&*request.path());
+    let path = request.path();
+    let is_kept = [feeds::ADDRESS, feeds::PICTURE_ADDRESS].contains(&&*path)
+        || path.starts_with(email_pictures::ADDRESS);
     let is_piece = request.headers().get("Range")?.is_some();
     if !is_kept || is_piece || request.method() != Method::Get {
         return crate::answer(request, env).await;

@@ -33,6 +33,7 @@ const draft: Schemas['CampaignInfo'] = {
   name: 'Spring',
   audience: { ...everyone, visited_within_days: 90 },
   letters: { en: { subject: 'Spring is here', text: 'Hi {name}' } },
+  pictures: [],
   state: 'draft',
   send_at: null,
   author_id: 'per_1',

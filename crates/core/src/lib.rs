@@ -38,6 +38,7 @@ pub mod keys;
 pub mod level;
 pub mod linked;
 pub mod locale;
+pub mod mail_page;
 pub mod measure;
 pub mod media;
 pub mod membership;

@@ -13,6 +13,7 @@ use openmind_core::campaign::{
 use openmind_core::consent::Agreed;
 use openmind_core::id::{AutoEmail, Id, Merchant, Studio};
 use openmind_core::locale::Locale;
+use openmind_core::mail_page::MailPage;
 use openmind_core::sign_in::after;
 use openmind_core::studio::StudioState;
 use openmind_core::zone::Zone;
@@ -33,6 +34,7 @@ use super::sending::{
 use crate::action::Ask;
 use crate::company::languages;
 use crate::effects::{Outside, wait};
+use crate::marketing::email_pictures;
 use crate::telling::dates;
 use crate::words::{self, WhyAnEmail};
 
@@ -429,10 +431,25 @@ fn message(
     let top = words::in_another_language(&others, &page);
     let more = more(letter, offer, &language, &page);
     let (text, link) = (filled(&letter.text), button(&now.setting, origin, &page));
+    let root = &outside.secrets.root;
+    let pictures = email_pictures::shown(&now.setting.pictures, repos, (origin, root))?;
+    let subject = filled(&letter.subject);
+    let after = format!("{}: {link}\n\n{more}{end}", letter.button);
+    let page = MailPage {
+        language: &language,
+        subject: &subject,
+        before: &top,
+        words: &text,
+        after: &after,
+        pictures: &pictures,
+    };
+    let html = page.html();
+    let text = page.text();
     Ok(Some(MarketingMessage {
         to: mailbox.email,
-        subject: filled(&letter.subject),
-        text: format!("{top}{text}\n\n{}: {link}\n\n{more}{end}", letter.button),
+        subject,
+        text,
+        html,
         stop_at: format!("{origin}{STOP_AT_ONCE}{token}"),
         once: IdempotencyKey(now.one.id.to_string()),
         agreed,

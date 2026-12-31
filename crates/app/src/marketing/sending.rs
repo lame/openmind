@@ -11,6 +11,7 @@ use openmind_core::campaign::{
 use openmind_core::consent::Agreed;
 use openmind_core::id::{Campaign, EffectRow, Id, Merchant, Person, Studio};
 use openmind_core::locale::Locale;
+use openmind_core::mail_page::MailPage;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, NewEffect};
@@ -21,6 +22,7 @@ use openmind_ports::service::{FaultKind, IdempotencyKey, ServiceFault, Written};
 
 use crate::checkout::follow::own_ask;
 use crate::effects::{Outside, wait};
+use crate::marketing::email_pictures;
 use crate::passes::worth::earliest_today;
 use crate::words::{self, WhyAnEmail};
 
@@ -262,10 +264,25 @@ impl Work<'_> {
             pause: None,
         };
         let end = words::end_of_marketing(&language, ending, &why);
+        let root = &outside.secrets.root;
+        let pictures = email_pictures::shown(&row.pictures, self.repos, (origin, root))?;
+        let subject = for_person(subject, &name.given);
+        let words = for_person(text, &name.given);
+        let page = MailPage {
+            language: &language,
+            subject: &subject,
+            before: "",
+            words: &words,
+            after: &end,
+            pictures: &pictures,
+        };
+        let html = page.html();
+        let text = page.text();
         Ok(Ok(MarketingMessage {
             to: mailbox.email,
-            subject: for_person(subject, &name.given),
-            text: format!("{}\n\n{end}", for_person(text, &name.given)),
+            subject,
+            text,
+            html,
             stop_at: format!("{origin}{STOP_AT_ONCE}{token}"),
             once: IdempotencyKey(format!("{}/{}", row.id, agreed.person())),
             agreed,

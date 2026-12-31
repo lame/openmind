@@ -23,7 +23,7 @@ use openmind_ports::service::Written;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{kept, makes, small};
+use super::{email_pictures, kept, makes, small};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
 use crate::actions::{Answer, Failed, Outcome};
 use crate::form::{Form, LONGEST_NAME};
@@ -62,6 +62,7 @@ pub(super) fn note(media: &Id<MediaItem>, repos: &dyn Repos, ask: &Ask<'_>) -> R
 }
 
 pub(super) fn info(row: MediaRow) -> MediaInfo {
+    let fits_email = email_pictures::fits_an_email(&row);
     MediaInfo {
         address: format!("{ADDRESS}?media_id={}", row.id),
         small_address: row
@@ -77,6 +78,7 @@ pub(super) fn info(row: MediaRow) -> MediaInfo {
         seconds: row.file.clip.map(|clip| clip.seconds),
         width: row.width,
         height: row.height,
+        fits_email,
         version: row.version,
     }
 }
@@ -346,7 +348,7 @@ impl Command for RemoveMedia {
         name: "remove_media",
         path: "/api/v1/marketing/media/remove",
         title: "Remove a picture or clip",
-        description: "Deletes a picture or clip for good. Not one that a post still needs.",
+        description: "Deletes a picture or clip for good. Not one that a post or an email still needs. Emails that went out no longer show it.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::Draft),
     };

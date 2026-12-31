@@ -64,6 +64,8 @@ pub enum Purpose {
     OldAddress,
     /// Shows that a link to the page behind an email is ours.
     AutoEmailPage,
+    /// Shows that the address of a picture in an email is ours.
+    EmailPicture,
     /// Shows that a link to stop marketing emails is ours.
     StopMarketing,
     /// What a page of the studio's website sends for a visitor who is signed in there.
@@ -114,6 +116,7 @@ impl Purpose {
             Self::FormAnswers => "form answers",
             Self::OldAddress => "old address",
             Self::AutoEmailPage => "auto email page",
+            Self::EmailPicture => "email picture",
             Self::StopMarketing => "stop marketing",
             Self::SiteToken => "site token",
             Self::SiteRenewal => "site renewal",

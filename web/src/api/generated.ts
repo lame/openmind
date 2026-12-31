@@ -4891,7 +4891,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove a picture or clip
-         * @description Deletes a picture or clip for good. Not one that a post still needs.
+         * @description Deletes a picture or clip for good. Not one that a post or an email still needs. Emails that went out no longer show it.
          */
         readonly post: operations["remove_media"];
         readonly delete?: never;
@@ -10723,6 +10723,8 @@ export interface components {
             readonly occasion: components["schemas"]["Occasion"];
             /** @description What its reader can take on the page behind it. */
             readonly offer?: components["schemas"]["AutoOffer"] | null;
+            /** @description The first stands above the words, the others below, in every language. */
+            readonly pictures: readonly string[];
             /**
              * Format: uint32
              * @description In the last 30 days.
@@ -11225,6 +11227,8 @@ export interface components {
             };
             readonly name: string;
             readonly people: components["schemas"]["CampaignCounts"];
+            /** @description The first stands above the words, the others below, in every language. */
+            readonly pictures: readonly string[];
             readonly plan_id?: string | null;
             readonly send_at?: string | null;
             readonly state: components["schemas"]["CampaignState"];
@@ -11431,6 +11435,12 @@ export interface components {
              * @default null
              */
             readonly offer: components["schemas"]["AutoOffer"] | null;
+            /**
+             * @description The first stands above the words, the others below, in every language. Send those it has as
+             *     well: leaving them out takes them away.
+             * @default []
+             */
+            readonly pictures: readonly string[];
             readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
@@ -11459,6 +11469,12 @@ export interface components {
                 readonly [key: string]: components["schemas"]["CampaignLetter"];
             };
             readonly name: string;
+            /**
+             * @description The first stands above the words, the others below, in every language. Send those it has as
+             *     well: leaving them out takes them away.
+             * @default []
+             */
+            readonly pictures: readonly string[];
             /** @default null */
             readonly plan_id: string | null;
             /** Format: uint32 */
@@ -12423,6 +12439,11 @@ export interface components {
             };
             /** @description Only staff see it. */
             readonly name: string;
+            /**
+             * @description The first stands above the words, the others below, in every language.
+             * @default []
+             */
+            readonly pictures: readonly string[];
             /** @default null */
             readonly plan_id: string | null;
             /** @description The studio it speaks for. */
@@ -14712,6 +14733,8 @@ export interface components {
             readonly alt_text: string;
             /** @description Who took it. May be empty. */
             readonly credit: string;
+            /** @description Whether an email can show it: a picture that is not too large, or has a small copy. */
+            readonly fits_email: boolean;
             /** Format: uint32 */
             readonly height: number;
             readonly media_id: string;
@@ -27848,6 +27871,7 @@ export interface operations {
                  *       "number": 2,
                  *       "occasion": "first_visit",
                  *       "offer": null,
+                 *       "pictures": [],
                  *       "studio_id": "stu_00000000010000000000000000",
                  *       "version": 0
                  *     }
@@ -28122,6 +28146,7 @@ export interface operations {
                  *         }
                  *       },
                  *       "name": "Spring schedule",
+                 *       "pictures": [],
                  *       "plan_id": null,
                  *       "version": 1
                  *     }
@@ -28185,6 +28210,7 @@ export interface operations {
                  *         }
                  *       },
                  *       "name": "Spring schedule",
+                 *       "pictures": [],
                  *       "plan_id": null,
                  *       "studio_id": "stu_00000000010000000000000000"
                  *     }

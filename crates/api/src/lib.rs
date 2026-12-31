@@ -15,12 +15,14 @@ use openmind_app::checkout::{box_page, news};
 use openmind_app::flags::counting::COUNTS;
 use openmind_app::flags::rules::GetFlagRules;
 use openmind_app::flags::triggers::PULLED_AT;
+use openmind_app::marketing::email_pictures;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_app::variables::FOR_TEST;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
 use openmind_core::keys::token_hash;
+use openmind_core::mail_page::read_picture_token;
 use openmind_core::network::{household, household_of};
 use openmind_core::site_key::read_site_key;
 use openmind_platform::ambient::WorkerClock;
@@ -62,7 +64,8 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     if length.is_some_and(|length| length > routes::longest_body(&path)) {
         return public::refused(&request, routes::problem(ProblemCode::TooLarge)?);
     }
-    if let Some(refusal) = stopped(&request, &env, &origin).await? {
+    let is_picture = is_email_picture(&request, &env)?;
+    if !is_picture && let Some(refusal) = stopped(&request, &env, &origin).await? {
         return public::refused(&request, refusal);
     }
     if path == "/api/v1/auth/outside/return" && request.method() == Method::Post {
@@ -112,6 +115,24 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
         .get_by_name(COMPANY)?
         .fetch_with_request(request)
         .await
+}
+
+/// Many readers of one email load its pictures from the few addresses of an email service, so the
+/// limit of one network must not count them. Only a picture whose address we made skips it.
+fn is_email_picture(request: &Request, env: &Env) -> Result<bool> {
+    if request.method() != Method::Get {
+        return Ok(false);
+    }
+    let url = request.url()?;
+    if url.query().is_some() || request.headers().get("Range")?.is_some() {
+        return Ok(false);
+    }
+    let path = request.path();
+    let token = path.strip_prefix(email_pictures::ADDRESS);
+    let root = settings::root(env);
+    let is_ours = token
+        .is_some_and(|token| root.is_some_and(|root| read_picture_token(&root, token).is_some()));
+    Ok(is_ours)
 }
 
 /// The rest is the web app, which the platform serves by itself.

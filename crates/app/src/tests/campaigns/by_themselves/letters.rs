@@ -393,6 +393,7 @@ fn answers_are_the_same_in_each_language_and_only_where_one_asks() {
             number: now.number,
             link: None,
             letters,
+            pictures: now.pictures,
             offer: None,
             version: now.version,
         };

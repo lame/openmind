@@ -12,7 +12,7 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::campaign::{CampaignState, CampaignStep};
-use openmind_core::id::{Campaign, Id, Merchant, Service, Studio, Tag};
+use openmind_core::id::{Campaign, Id, MediaItem, Merchant, Service, Studio, Tag};
 use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
 use openmind_ports::repos::campaigns::{CampaignRow, Moment};
@@ -20,7 +20,7 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::{check_plan, kept, makes, sending};
+use super::{check_plan, email_pictures, kept, makes, sending};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::{Form, LONGEST_NAME};
 use crate::passes::worth::earliest_today;
@@ -155,6 +155,7 @@ fn check_audience(
 
 fn written(
     (name, letters): (&str, &BTreeMap<String, CampaignLetter>),
+    pictures: &[Id<MediaItem>],
     audiences: (&Audience, &Audience),
     repos: &dyn Repos,
 ) -> Result<Written, Stop> {
@@ -171,6 +172,7 @@ fn written(
         kept.insert(language.clone(), CampaignLetter { subject, text });
     }
     check_audience(&mut form, audiences, repos)?;
+    email_pictures::check(&mut form, pictures, repos)?;
     form.finish()?;
     Ok(Written {
         name,
@@ -186,6 +188,7 @@ fn info((row, people): (CampaignRow, CampaignCounts)) -> CampaignInfo {
         name: row.name,
         audience: row.audience,
         letters: row.letters,
+        pictures: row.pictures,
         state: row.state,
         send_at: row.send_at,
         author_id: row.author,
@@ -295,6 +298,7 @@ impl Command for CreateCampaign {
                 ..Audience::default()
             },
             letters: example_letters(),
+            pictures: Vec::new(),
         }
     }
 
@@ -311,7 +315,12 @@ impl Command for CreateCampaign {
         check_may(Permission::MarketingEdit, place, ask)?;
         check_plan(self.plan_id.as_ref(), repos)?;
         let audiences = (&self.audience, &Audience::default());
-        let written = written((&self.name, &self.letters), audiences, repos)?;
+        let written = written(
+            (&self.name, &self.letters),
+            &self.pictures,
+            audiences,
+            repos,
+        )?;
         let row = CampaignRow {
             id: ask.new_id()?,
             studio: self.studio_id.clone(),
@@ -319,6 +328,7 @@ impl Command for CreateCampaign {
             name: written.name,
             audience: self.audience.clone(),
             letters: written.letters,
+            pictures: self.pictures.clone(),
             state: CampaignState::Draft,
             send_at: None,
             origin: None,
@@ -353,6 +363,7 @@ impl Command for ChangeCampaign {
             name: "Spring schedule".to_owned(),
             audience: Audience::default(),
             letters: example_letters(),
+            pictures: Vec::new(),
             version: 1,
         }
     }
@@ -369,13 +380,19 @@ impl Command for ChangeCampaign {
             check_plan(self.plan_id.as_ref(), repos)?;
         }
         let audiences = (&self.audience, &row.audience);
-        let written = written((&self.name, &self.letters), audiences, repos)?;
+        let written = written(
+            (&self.name, &self.letters),
+            &self.pictures,
+            audiences,
+            repos,
+        )?;
         step(&mut row, CampaignStep::Edit)?;
         let row = CampaignRow {
             plan: self.plan_id.clone(),
             name: written.name,
             audience: self.audience.clone(),
             letters: written.letters,
+            pictures: self.pictures.clone(),
             send_at: None,
             origin: None,
             approved_by: None,
@@ -443,6 +460,7 @@ impl Command for ScheduleCampaign {
         let merchant = rules.ok_or(ProblemCode::NotFound)?.merchant;
         check_live(&merchant, repos)?;
         sending::ending_of(&row.studio, repos)?.ok_or(ProblemCode::NoPostalAddress)?;
+        email_pictures::check_ready(&row.pictures, repos)?;
         let row = CampaignRow {
             send_at: Some(at),
             origin: Some(ask.origin.to_owned()),

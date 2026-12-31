@@ -2089,6 +2089,14 @@
             ],
             "description": "What its reader can take on the page behind it."
           },
+          "pictures": {
+            "description": "The first stands above the words, the others below, in every language.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "sent": {
             "description": "In the last 30 days.",
             "format": "uint32",
@@ -2121,6 +2129,7 @@
           "least",
           "most",
           "letters",
+          "pictures",
           "sent",
           "taken",
           "answered",
@@ -3642,6 +3651,14 @@
           "people": {
             "$ref": "#/components/schemas/CampaignCounts"
           },
+          "pictures": {
+            "description": "The first stands above the words, the others below, in every language.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "plan_id": {
             "pattern": "^mpl_[0-9a-z]{26}$",
             "type": [
@@ -3674,6 +3691,7 @@
           "name",
           "audience",
           "letters",
+          "pictures",
           "state",
           "author_id",
           "people",
@@ -4286,6 +4304,16 @@
             "default": null,
             "description": "A free class only for an email after a long time, and needed there. More days only for one\nabout a pass."
           },
+          "pictures": {
+            "default": [],
+            "description": "The first stands above the words, the others below, in every language. Send those it has as\nwell: leaving them out takes them away.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
@@ -4340,6 +4368,16 @@
             "maxLength": 80,
             "minLength": 1,
             "type": "string"
+          },
+          "pictures": {
+            "default": [],
+            "description": "The first stands above the words, the others below, in every language. Send those it has as\nwell: leaving them out takes them away.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
           },
           "plan_id": {
             "default": null,
@@ -7409,6 +7447,16 @@
             "maxLength": 80,
             "minLength": 1,
             "type": "string"
+          },
+          "pictures": {
+            "default": [],
+            "description": "The first stands above the words, the others below, in every language.",
+            "items": {
+              "pattern": "^med_[0-9a-z]{26}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
           },
           "plan_id": {
             "default": null,
@@ -15557,6 +15605,10 @@
             "description": "Who took it. May be empty.",
             "type": "string"
           },
+          "fits_email": {
+            "description": "Whether an email can show it: a picture that is not too large, or has a small copy.",
+            "type": "boolean"
+          },
           "height": {
             "format": "uint32",
             "minimum": 0,
@@ -15622,6 +15674,7 @@
           "width",
           "height",
           "address",
+          "fits_email",
           "version"
         ],
         "type": "object"
@@ -43653,6 +43706,7 @@
                 "number": 2,
                 "occasion": "first_visit",
                 "offer": null,
+                "pictures": [],
                 "studio_id": "stu_00000000010000000000000000",
                 "version": 0
               },
@@ -44018,6 +44072,7 @@
                   }
                 },
                 "name": "Spring schedule",
+                "pictures": [],
                 "plan_id": null,
                 "version": 1
               },
@@ -44096,6 +44151,7 @@
                   }
                 },
                 "name": "Spring schedule",
+                "pictures": [],
                 "plan_id": null,
                 "studio_id": "stu_00000000010000000000000000"
               },
@@ -45907,7 +45963,7 @@
     },
     "/api/v1/marketing/media/remove": {
       "post": {
-        "description": "Deletes a picture or clip for good. Not one that a post still needs.",
+        "description": "Deletes a picture or clip for good. Not one that a post or an email still needs. Emails that went out no longer show it.",
         "operationId": "remove_media",
         "parameters": [
           {

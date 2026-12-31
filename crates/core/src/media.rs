@@ -41,6 +41,19 @@ impl MediaKind {
     }
 }
 
+/// The most bytes an email should ask someone to load for one picture.
+const MOST_EMAIL_BYTES: u32 = 1_000_000;
+
+/// Whether an email can show this file as it is: a JPEG or PNG of at most a million bytes. Some
+/// email programs show no WebP, and nobody should load megabytes.
+pub fn fits_email(kind: MediaKind, bytes: u32) -> bool {
+    let is_supported = matches!(
+        kind,
+        MediaKind::Picture(PictureKind::Jpeg | PictureKind::Png)
+    );
+    is_supported && bytes <= MOST_EMAIL_BYTES
+}
+
 const LONGEST_TAG: usize = 40;
 const MOST_TAGS: usize = 20;
 
@@ -97,6 +110,19 @@ mod tests {
         let many: Vec<_> = (0..21).map(|number| number.to_string()).collect();
         assert_eq!(tags(&many), None);
         assert!(tags(&many[1..]).is_some());
+    }
+
+    #[test]
+    fn an_email_takes_a_small_jpeg_or_png() {
+        for kind in [
+            MediaKind::Picture(PictureKind::Jpeg),
+            MediaKind::Picture(PictureKind::Png),
+        ] {
+            assert!(fits_email(kind, 1_000_000));
+            assert!(!fits_email(kind, 1_000_001));
+        }
+        assert!(!fits_email(MediaKind::Picture(PictureKind::Webp), 100));
+        assert!(!fits_email(MediaKind::Clip(ClipKind::Mp4), 100));
     }
 
     #[test]

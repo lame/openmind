@@ -213,10 +213,21 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
     }
 
     fn is_in_use(&self, media: &Id<MediaItem>) -> Result<bool, DbFault> {
+        let sql = "SELECT 1 AS found FROM social_posts, json_each(social_posts.body_json, '$.media') AS one
+             WHERE one.value = ? AND state NOT IN ('published', 'cancelled')
+             UNION ALL
+             SELECT 1 FROM campaign_pictures AS p JOIN campaigns AS c USING (campaign_id)
+             WHERE p.media_item_id = ? AND c.state IN ('draft', 'scheduled', 'sending')
+             UNION ALL
+             SELECT 1 FROM auto_email_pictures WHERE media_item_id = ?
+             LIMIT 1";
         let found = self.0.rows(
-            "SELECT 1 AS found FROM social_posts, json_each(social_posts.body_json, '$.media') AS one
-             WHERE one.value = ? AND state NOT IN ('published', 'cancelled') LIMIT 1",
-            &[media.as_str().into()],
+            sql,
+            &[
+                media.as_str().into(),
+                media.as_str().into(),
+                media.as_str().into(),
+            ],
             |row| row.int("found"),
         )?;
         Ok(!found.is_empty())

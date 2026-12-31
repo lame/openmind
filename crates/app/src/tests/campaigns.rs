@@ -33,6 +33,7 @@ use crate::sign_in::Caller;
 
 mod by_themselves;
 mod groups;
+mod pictures;
 
 const EVE: u8 = 5;
 const FLO: u8 = 6;

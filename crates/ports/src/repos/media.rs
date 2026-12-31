@@ -126,7 +126,7 @@ pub trait MediaRepo {
     /// What people write about it. Writes only if the version is still that of the row, and adds
     /// one to it.
     fn change(&self, media: &MediaRow) -> Result<Saved, DbFault>;
-    /// Whether a post has it that is not out yet.
+    /// Whether a post that is not out yet, or an email that still needs it, has it.
     fn is_in_use(&self, media: &Id<MediaItem>) -> Result<bool, DbFault>;
     fn remove(&self, media: &Id<MediaItem>, at: Timestamp) -> Result<(), DbFault>;
 }

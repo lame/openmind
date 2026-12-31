@@ -1527,6 +1527,15 @@ CREATE TABLE campaign_people (
 CREATE INDEX campaign_people_open ON campaign_people (campaign_id, state DESC, person_id) WHERE state IN ('queued','sending');
 CREATE INDEX campaign_people_person ON campaign_people (person_id);
 
+-- The pictures of an email to a group. The first stands above the words, the others below.
+CREATE TABLE campaign_pictures (
+  campaign_id TEXT NOT NULL REFERENCES campaigns,
+  place INTEGER NOT NULL CHECK (place > 0),
+  media_item_id TEXT NOT NULL REFERENCES media_items,
+  PRIMARY KEY (campaign_id, place)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX campaign_pictures_media ON campaign_pictures (media_item_id);
+
 -- Emails that send themselves: what a studio says at each occasion. No row: as it comes, and off.
 CREATE TABLE auto_emails (
   studio_id TEXT NOT NULL REFERENCES studios,
@@ -1570,6 +1579,17 @@ CREATE TABLE auto_email_offers (
   FOREIGN KEY (studio_id, occasion) REFERENCES auto_emails,
   CHECK ((product_id IS NULL) <> (more_days IS NULL))
 ) STRICT, WITHOUT ROWID;
+
+-- The same for an email that sends itself.
+CREATE TABLE auto_email_pictures (
+  studio_id TEXT NOT NULL,
+  occasion TEXT NOT NULL,
+  place INTEGER NOT NULL CHECK (place > 0),
+  media_item_id TEXT NOT NULL REFERENCES media_items,
+  PRIMARY KEY (studio_id, occasion, place),
+  FOREIGN KEY (studio_id, occasion) REFERENCES auto_emails
+) STRICT, WITHOUT ROWID;
+CREATE INDEX auto_email_pictures_media ON auto_email_pictures (media_item_id);
 
 -- What one email offered when it went out. A later change of the settings takes nothing back.
 CREATE TABLE auto_email_promises (

@@ -69,6 +69,8 @@ struct Simple<'a> {
 #[serde(rename_all = "PascalCase")]
 struct Body<'a> {
     text: Text<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    html: Option<Text<'a>>,
 }
 
 /// Without a character set, they take only plain English letters.
@@ -209,6 +211,7 @@ impl AmazonSes {
                     subject: text(&message.subject),
                     body: Body {
                         text: text(&message.text),
+                        html: message.html.as_deref().map(text),
                     },
                     // So that an email program shows its own button to stop them (RFC 2369, 8058).
                     headers: [

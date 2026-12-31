@@ -357,6 +357,7 @@ function ChangeIt({ email, gifts, close, cancel }: Doing) {
           answers: linesOf(text('answers')),
         })),
         offer: readOffer(typed, email),
+        pictures: [],
       })}
       onDone={close}
       more={cancel}
