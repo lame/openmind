@@ -19,6 +19,7 @@
     "release:build": "cd crates/api && wrangler deploy --dry-run --outdir ../../target/release-worker",
     "release:pack": "node tools/release/pack.ts",
     "release:sign": "node tools/release/sign.ts",
+    "release:button": "node tools/release/button.ts",
     "test": "vitest run --project unit --project web",
     "test:worker": "vitest run --project worker",
     "load": "node tests/load/run.ts",

@@ -39,6 +39,11 @@ export interface World {
   ask(address: string, request: AskRequest): Promise<AskAnswer | null>;
   download(address: string): Promise<Uint8Array | null>;
   read(path: string): Uint8Array | null;
+  write(path: string, bytes: Uint8Array): void;
+  /** Reads every file of a folder, ignoring .git and node_modules. */
+  read_folder(path: string): Files;
+  /** Replaces the files of a folder, removing those that are gone and keeping .git and node_modules. */
+  write_folder(path: string, files: Files): void;
   /** Writes files into a new private folder, runs work there, and always removes the folder. */
   unpacked<T>(files: Files, work: (folder: string) => Promise<T>): Promise<T>;
   random(bytes: number): Uint8Array;

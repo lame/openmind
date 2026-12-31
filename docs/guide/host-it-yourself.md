@@ -2,7 +2,7 @@
 
 For someone who runs a studio, or helps one, and does not write code. You copy a few commands and answer a few questions.
 
-> **Not ready for a real studio yet.** There is no public release and no package `openmind-host` to download. The steps below are how it will work. Until then, use it only to try things out from the source, with `npm run host --` in place of `npx openmind-host`.
+> **Not ready for a real studio yet.** There is no public release, no package `openmind-host` to download, and no public repository, keys page or Deploy to Cloudflare button yet. The steps below are how it will work. Until then, use it only to try things out from the source, with `npm run host --` in place of `npx openmind-host`.
 
 Openmind then runs in your own Cloudflare account. You pay Cloudflare directly, the data is yours, and nobody else can open it. In return you install new releases and keep one secret safe.
 
@@ -20,6 +20,20 @@ Without a domain you get an address that ends in `workers.dev`. You can add a do
 
 ## Install it
 
+There are two ways. The browser way is first, and it works for most people. The terminal way uses a few commands and has extra checks.
+
+### In the browser
+
+1. Open the Openmind keys page, and save the **recovery sheet** it shows. Print it or put it in your password manager **now**.
+2. Press the **Deploy to Cloudflare** button on the small public Openmind repository.
+3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page.
+4. Wait for the first deploy to finish. Cloudflare makes the bucket and the Worker for you.
+5. Open the address Cloudflare gives you, add `/set-up` at the end, and enter the set-up code. Then answer the questions about your studio.
+6. Sign in, and add a second way to prove that it is you.
+7. Make the copy **private**. In the copy, open Settings, then General, and change its visibility.
+
+### In a terminal
+
 1. Open a terminal. On a Mac that is the app Terminal, on Windows it is PowerShell.
 2. Run this, with your own address:
 
@@ -33,6 +47,8 @@ Without a domain you get an address that ends in `workers.dev`. You can add a do
 5. The installer prints a **recovery sheet**. Print it or put it in your password manager **now**. It is shown once.
 6. It also prints a link and a **set-up code**. Open the link, type the code, and answer the questions about your studio.
 7. Sign in, and add a second way to prove that it is you.
+
+The terminal way also has checks (`doctor`), takes a backup before each upgrade, and puts the release before back by itself if an upgrade does not work. The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 
 ### The recovery sheet
 
@@ -57,6 +73,20 @@ It checks everything, and says what to do about each thing that is `wrong`. Run 
 
 ## Install a new release
 
+### If you used the button
+
+A workflow in your copy checks for a new release once a day and opens a pull request by itself. The pull request has the new files and the notes of the release.
+
+1. Make a backup under Settings, then Backups.
+2. Read the notes, then merge the pull request. Merging deploys the new release.
+3. If something goes wrong, go back on Cloudflare's Deployments page, or revert the merge.
+
+If no pull request comes, the workflow may not be allowed to open one. In your copy, open Settings, then Actions, then General, and turn on `Allow GitHub Actions to create and approve pull requests`. Until it is on, the workflow opens an issue with the same notes instead.
+
+On GitLab no proposals come. Clone your copy, run `npx openmind-host@latest propose --folder .`, and merge what it changes.
+
+### If you used the terminal
+
 ```
 npx openmind-host upgrade
 ```
@@ -70,6 +100,8 @@ npx openmind-host go-back
 ```
 
 Your data stays as it is. Now and then a release changes something that cannot be put back in this way. The installer tells you before it installs such a release.
+
+The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 
 ## Backups
 

@@ -4,13 +4,23 @@ import { backup, type BackupOptions } from './commands/backup.ts';
 import { create, type CreateOptions } from './commands/create.ts';
 import { doctor, type DoctorOptions } from './commands/doctor.ts';
 import { goBack, type GoBackOptions } from './commands/go-back.ts';
+import { propose, type ProposeOptions } from './commands/propose.ts';
 import { held, restore, type HeldOptions, type RestoreOptions } from './commands/restore.ts';
 import { upgrade, type UpgradeOptions } from './commands/upgrade.ts';
 import { realWorld } from './real.ts';
 import { Stopped } from './stopped.ts';
 import type { World } from './world.ts';
 
-const COMMANDS = ['create', 'doctor', 'upgrade', 'go-back', 'backup', 'restore', 'held'] as const;
+const COMMANDS = [
+  'create',
+  'doctor',
+  'upgrade',
+  'propose',
+  'go-back',
+  'backup',
+  'restore',
+  'held',
+] as const;
 type CommandName = (typeof COMMANDS)[number];
 
 const DEFAULT_NAME = 'openmind';
@@ -27,6 +37,8 @@ interface Raw {
   root_secret: string | undefined;
   backup: string | undefined;
   then: string | undefined;
+  folder: string | undefined;
+  report: string | undefined;
   without_backup: boolean;
   yes: boolean;
   help: boolean;
@@ -39,6 +51,7 @@ const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
   create: ['--domain', '--release', '--trust', '--root-secret'],
   doctor: ['--trust'],
   upgrade: ['--release', '--trust', '--without-backup'],
+  propose: ['--folder', '--report', '--release', '--trust'],
   'go-back': ['--without-backup'],
   backup: [],
   restore: ['--backup', '--yes', '--without-backup'],
@@ -49,6 +62,7 @@ type CommandParsed =
   | { readonly kind: 'create'; readonly options: CreateOptions }
   | { readonly kind: 'doctor'; readonly options: DoctorOptions }
   | { readonly kind: 'upgrade'; readonly options: UpgradeOptions }
+  | { readonly kind: 'propose'; readonly options: ProposeOptions }
   | { readonly kind: 'go-back'; readonly options: GoBackOptions }
   | { readonly kind: 'backup'; readonly options: BackupOptions }
   | { readonly kind: 'restore'; readonly options: RestoreOptions }
@@ -67,6 +81,8 @@ function emptyRaw(): Raw {
     root_secret: undefined,
     backup: undefined,
     then: undefined,
+    folder: undefined,
+    report: undefined,
     without_backup: false,
     yes: false,
     help: false,
@@ -99,6 +115,12 @@ const SETTERS: Readonly<Record<string, (raw: Raw, value: string) => void>> = {
   },
   '--then': (raw, value) => {
     raw.then = value;
+  },
+  '--folder': (raw, value) => {
+    raw.folder = value;
+  },
+  '--report': (raw, value) => {
+    raw.report = value;
   },
 };
 
@@ -166,6 +188,8 @@ function given(raw: Raw): readonly string[] {
     ['--root-secret', raw.root_secret !== undefined],
     ['--backup', raw.backup !== undefined],
     ['--then', raw.then !== undefined],
+    ['--folder', raw.folder !== undefined],
+    ['--report', raw.report !== undefined],
     ['--yes', raw.yes],
     ['--without-backup', raw.without_backup],
   ];
@@ -183,6 +207,9 @@ function flagProblem(raw: Raw, command: CommandName): string | null {
   if (raw.yes && raw.backup === undefined) {
     return 'Say which backup to restore with --backup <id>. Run npx openmind-host restore to see them.';
   }
+  if (command === 'propose' && raw.folder === undefined) {
+    return 'propose needs the folder of the copied repository after --folder. Run with --help to see the options.';
+  }
   return null;
 }
 
@@ -197,6 +224,23 @@ function valueProblem(raw: Raw, command: CommandName): string | null {
   return flagProblem(raw, command);
 }
 
+function proposeOptions(raw: Raw): ProposeOptions {
+  return {
+    folder: raw.folder ?? '.',
+    release: raw.release,
+    trust: raw.trust,
+    report: raw.report,
+  };
+}
+
+function heldOptions(
+  raw: Raw,
+  whose: { readonly name: string; readonly account: string | undefined },
+): HeldOptions {
+  const then = raw.then === 'send' || raw.then === 'drop' ? raw.then : undefined;
+  return { ...whose, then };
+}
+
 function commandParsed(raw: Raw, command: CommandName, name: string): CommandParsed {
   const { account, domain, release, trust, backup: id, yes, without_backup } = raw;
   const whose = { name, account };
@@ -209,16 +253,16 @@ function commandParsed(raw: Raw, command: CommandName, name: string): CommandPar
       return { kind: 'doctor', options: { ...whose, trust } };
     case 'upgrade':
       return { kind: 'upgrade', options: { ...whose, release, trust, without_backup } };
+    case 'propose':
+      return { kind: 'propose', options: proposeOptions(raw) };
     case 'go-back':
       return { kind: 'go-back', options: { ...whose, without_backup } };
     case 'backup':
       return { kind: 'backup', options: whose };
     case 'restore':
       return { kind: 'restore', options: { ...whose, backup: id, yes, without_backup } };
-    case 'held': {
-      const then = raw.then === 'send' || raw.then === 'drop' ? raw.then : undefined;
-      return { kind: 'held', options: { ...whose, then } };
-    }
+    case 'held':
+      return { kind: 'held', options: heldOptions(raw, whose) };
   }
 }
 
@@ -263,6 +307,12 @@ function sayHelp(world: World): void {
   world.say('    Installs it, or finishes and repairs what is there.');
   world.say('  openmind-host doctor [--trust <file>]');
   world.say('  openmind-host upgrade [--release <file>] [--trust <file>] [--without-backup]');
+  world.say(
+    '  openmind-host propose --folder <path> [--release <file>] [--trust <file>] [--report <file>]',
+  );
+  world.say(
+    '    Writes a newer release into a copied repository, and with --report its proposal text.',
+  );
   world.say('  openmind-host go-back [--without-backup]');
   world.say('  openmind-host backup');
   world.say('  openmind-host restore [--backup <id>] [--yes] [--without-backup]');
@@ -296,6 +346,8 @@ async function dispatch(world: World, parsed: CommandParsed): Promise<number> {
       return await doctor(world, parsed.options);
     case 'upgrade':
       return await upgrade(world, parsed.options);
+    case 'propose':
+      return await propose(world, parsed.options);
     case 'go-back':
       return await goBack(world, parsed.options);
     case 'backup':

@@ -1,12 +1,24 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { spawn } from 'node:child_process';
 import { isFields, isList, parseJson } from './json.ts';
+import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
 import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts';
 
@@ -253,6 +265,166 @@ function readBytes(path: string): Uint8Array | null {
   }
 }
 
+const IGNORED: ReadonlySet<string> = new Set(['.git', 'node_modules']);
+
+function isSafeRelative(path: string): boolean {
+  if (path === '' || path.startsWith('/') || path.includes('\\') || path.includes('\0')) {
+    return false;
+  }
+  return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+}
+
+function isIgnored(path: string): boolean {
+  return path.split('/').some((part) => IGNORED.has(part));
+}
+
+function checkedPath(root: string, path: string): string {
+  if (!isSafeRelative(path)) {
+    throw new Stopped(`The path ${path} is not a safe path inside the folder.`);
+  }
+  const target = resolve(root, path);
+  if (target !== root && !target.startsWith(`${root}${sep}`)) {
+    throw new Stopped(`The path ${path} leaves the folder.`);
+  }
+  return target;
+}
+
+function walkFolder(dir: string, rel: string, files: Map<string, Uint8Array>): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (IGNORED.has(entry.name)) {
+      continue;
+    }
+    const path = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    const full = join(dir, entry.name);
+    const stat = lstatSync(full);
+    if (stat.isSymbolicLink()) {
+      throw new Stopped(
+        `The folder holds a symbolic link at ${path}. This tool does not follow links. Use plain files and folders.`,
+      );
+    }
+    if (stat.isDirectory()) {
+      walkFolder(full, path, files);
+    } else if (stat.isFile()) {
+      files.set(path, new Uint8Array(readFileSync(full)));
+    } else {
+      throw new Stopped(`The folder holds something that is not a file or folder at ${path}.`);
+    }
+  }
+}
+
+function readFolder(folderArg: string): Files {
+  const folder = resolve(folderArg);
+  let stat;
+  try {
+    stat = lstatSync(folder);
+  } catch {
+    throw new Stopped(`The folder ${folderArg} does not exist. Check the path after --folder.`);
+  }
+  if (stat.isSymbolicLink()) {
+    throw new Stopped(`The folder ${folderArg} is a symbolic link. Give a plain folder.`);
+  }
+  if (!stat.isDirectory()) {
+    throw new Stopped(`The path ${folderArg} is not a folder.`);
+  }
+  const files = new Map<string, Uint8Array>();
+  walkFolder(folder, '', files);
+  return files;
+}
+
+function ensureParent(root: string, path: string): void {
+  let current = root;
+  let rel = '';
+  for (const part of path.split('/').slice(0, -1)) {
+    rel = rel === '' ? part : `${rel}/${part}`;
+    current = join(current, part);
+    if (!existsSync(current)) {
+      mkdirSync(current);
+      continue;
+    }
+    const stat = lstatSync(current);
+    if (stat.isSymbolicLink()) {
+      throw new Stopped(
+        `The folder holds a symbolic link at ${rel}. This tool does not follow links. Use plain files and folders.`,
+      );
+    }
+    if (!stat.isDirectory()) {
+      throw new Stopped(`The path ${rel} in the folder is not a folder.`);
+    }
+  }
+}
+
+function removeGone(dir: string, rel: string, keep: ReadonlySet<string>): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (IGNORED.has(entry.name)) {
+      continue;
+    }
+    const path = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    const full = join(dir, entry.name);
+    const stat = lstatSync(full);
+    if (stat.isSymbolicLink()) {
+      throw new Stopped(
+        `The folder holds a symbolic link at ${path}. This tool does not follow links. Use plain files and folders.`,
+      );
+    }
+    if (stat.isDirectory()) {
+      removeGone(full, path, keep);
+      if (readdirSync(full).length === 0) {
+        rmdirSync(full);
+      }
+    } else if (!keep.has(path)) {
+      unlinkSync(full);
+    }
+  }
+}
+
+function writeFolder(folderArg: string, files: Files): void {
+  const folder = resolve(folderArg);
+  if (existsSync(folder)) {
+    const stat = lstatSync(folder);
+    if (stat.isSymbolicLink()) {
+      throw new Stopped(`The folder ${folderArg} is a symbolic link. Give a plain folder.`);
+    }
+    if (!stat.isDirectory()) {
+      throw new Stopped(`The path ${folderArg} is not a folder.`);
+    }
+  } else {
+    mkdirSync(folder, { recursive: true });
+  }
+  const targets = new Map<string, Uint8Array>();
+  for (const [path, bytes] of files) {
+    if (!isIgnored(path)) {
+      checkedPath(folder, path);
+      targets.set(path, bytes);
+    }
+  }
+  removeGone(folder, '', new Set(targets.keys()));
+  for (const [path, bytes] of targets) {
+    const target = checkedPath(folder, path);
+    ensureParent(folder, path);
+    if (existsSync(target)) {
+      const stat = lstatSync(target);
+      if (stat.isSymbolicLink()) {
+        throw new Stopped(
+          `The folder holds a symbolic link at ${path}. This tool does not follow links. Use plain files and folders.`,
+        );
+      }
+      if (!stat.isFile()) {
+        throw new Stopped(`The path ${path} in the folder is not a file.`);
+      }
+    }
+    writeFileSync(target, bytes);
+  }
+}
+
+function writeBytes(path: string, bytes: Uint8Array): void {
+  try {
+    mkdirSync(dirname(resolve(path)), { recursive: true });
+    writeFileSync(path, bytes);
+  } catch {
+    throw new Stopped(`Could not write ${path}. Check that you may write there.`);
+  }
+}
+
 async function waitFor(ms: number): Promise<void> {
   await new Promise<void>((done) => {
     setTimeout(done, ms);
@@ -264,6 +436,9 @@ export const realWorld: World = {
   ask: askRequest,
   download: downloadFile,
   read: readBytes,
+  write: writeBytes,
+  read_folder: readFolder,
+  write_folder: writeFolder,
   unpacked,
   random: (bytes: number) => new Uint8Array(randomBytes(bytes)),
   // eslint-disable-next-line no-restricted-syntax -- The one place where the clock is read

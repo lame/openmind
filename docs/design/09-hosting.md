@@ -17,6 +17,10 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 
 **Way 1, in the browser:** a "Deploy to Cloudflare" button on a small public repository that holds the current release and its settings. Cloudflare copies it to the person's GitHub or GitLab account, creates the bucket and object, asks for the settings and deploys. This way needs a public repository. The product's source can be separate from it. Two of the settings are secrets: `ROOT_SECRET` and `SETUP_CODE`. The guide page makes both in the person's browser, with a button to copy them and a recovery sheet to save. An instance without a strong enough value for each answers only with "finish the set-up". Everything else, such as the address of its emails, is set later in the app ([22](22-variables.md)).
 
+**Built:** `deploy/src/repository.ts` writes the small repository from a signed release, including its workflow, README and settings. `deploy/src/repository/workflow.ts` holds the workflow that runs `openmind-host propose` once a day. `deploy/src/commands/propose.ts` writes a newer release into a copy and makes the pull request text. `deploy/page/keys.html` makes both secrets in the person's browser, with copy buttons and a recovery sheet to save or print. `tools/release/button.ts` turns a release into the repository and that page, ready to publish. A copied repository keeps the person's name, account, routes, bucket, own variables and observability settings when it takes a new release. The release key in the copy, or one of the installer's trusted keys, must have signed the release. A proposal with a security release says so in its title.
+
+**Still to publish:** the public repository that holds a release, the keys page beside it, a release package that the button can fetch, and a real signing key in `deploy/src/trusted-keys.ts`. Until then there is no public button or page. On GitLab no workflow runs, so the person runs `openmind-host propose --folder .` to take a new release.
+
 **Way 2, in a terminal:**
 
 ```

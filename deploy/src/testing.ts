@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isFields, isList, parseJson, type Fields, type Json } from './json.ts';
 import { httpBase, readHosted, type Hosted } from './settings.ts';
+import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
 import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts';
 
@@ -74,7 +75,8 @@ export type FakeEvent =
     }
   | { readonly kind: 'ask'; readonly address: string; readonly key: string | null }
   | { readonly kind: 'download'; readonly address: string }
-  | { readonly kind: 'read'; readonly path: string };
+  | { readonly kind: 'read'; readonly path: string }
+  | { readonly kind: 'write'; readonly path: string };
 
 export interface FakeAsk {
   readonly address: string;
@@ -145,6 +147,7 @@ interface FakeState {
   readonly downloads: Map<string, Uint8Array | null>;
   readonly silent: Set<string>;
   readonly folders: Map<string, Files>;
+  readonly trees: Map<string, Files>;
   next_folder: number;
   next_version: number;
   next_backup: number;
@@ -171,6 +174,8 @@ export interface FakeCloudflare extends World {
   addForeignWorker(name: string): void;
   addInstance(name: string, setup: InstanceSetup): string;
   setFile(path: string, content: string | Uint8Array): void;
+  setFolder(path: string, files: Files): void;
+  folder(path: string): Files;
   setHttp(address: string, response: AskAnswer | null): void;
   setDownload(address: string, bytes: Uint8Array | null): void;
   setBackup(name: string, setup: BackupSetup): void;
@@ -890,6 +895,52 @@ function fakeRead(state: FakeState, path: string): Uint8Array | null {
   }
 }
 
+function fakeWrite(state: FakeState, path: string, bytes: Uint8Array): void {
+  state.files.set(path, bytes);
+  state.events.push({ kind: 'write', path });
+}
+
+function isIgnoredFolderPath(path: string): boolean {
+  return path.split('/').some((part) => part === '.git' || part === 'node_modules');
+}
+
+function isSafeFolderPath(path: string): boolean {
+  if (path === '' || path.startsWith('/') || path.includes('\\') || path.includes('\0')) {
+    return false;
+  }
+  return path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+}
+
+function fakeReadFolder(state: FakeState, path: string): Files {
+  touch(state);
+  const files = state.trees.get(path);
+  if (files === undefined) {
+    throw new Stopped(`The folder ${path} does not exist. Check the path after --folder.`);
+  }
+  return new Map([...files].filter(([entry]) => !isIgnoredFolderPath(entry)));
+}
+
+function fakeWriteFolder(state: FakeState, path: string, files: Files): void {
+  touch(state);
+  const before = state.trees.get(path) ?? new Map<string, Uint8Array>();
+  const next = new Map<string, Uint8Array>();
+  for (const [entry, bytes] of before) {
+    if (isIgnoredFolderPath(entry)) {
+      next.set(entry, bytes);
+    }
+  }
+  for (const [entry, bytes] of files) {
+    if (isIgnoredFolderPath(entry)) {
+      continue;
+    }
+    if (!isSafeFolderPath(entry)) {
+      throw new Stopped(`The path ${entry} is not a safe path inside the folder.`);
+    }
+    next.set(entry, bytes);
+  }
+  state.trees.set(path, next);
+}
+
 async function fakeUnpacked<T>(
   state: FakeState,
   files: Files,
@@ -930,6 +981,13 @@ function worldMethods(state: FakeState): World {
     ask: async (address, request) => await fakeAsk(state, address, request),
     download: async (address) => await fakeDownload(state, address),
     read: (path) => fakeRead(state, path),
+    write: (path, bytes) => {
+      fakeWrite(state, path, bytes);
+    },
+    read_folder: (path) => fakeReadFolder(state, path),
+    write_folder: (path, files) => {
+      fakeWriteFolder(state, path, files);
+    },
     unpacked: async <T>(files: Files, work: (folder: string) => Promise<T>) => {
       return await fakeUnpacked(state, files, work);
     },
@@ -1099,6 +1157,10 @@ function helperMethods(
       const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
       state.files.set(path, bytes);
     },
+    setFolder: (path, files) => {
+      state.trees.set(path, new Map(files));
+    },
+    folder: (path) => state.trees.get(path) ?? new Map(),
     setHttp: (address, response) => {
       state.http.set(address, response);
     },
@@ -1178,6 +1240,7 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     downloads: new Map(),
     silent: new Set(),
     folders: new Map(),
+    trees: new Map(),
     next_folder: 1,
     next_version: 1,
     next_backup: 1,

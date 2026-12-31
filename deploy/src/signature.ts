@@ -56,12 +56,12 @@ function verifies(manifest: Uint8Array, signature: Uint8Array, publicKey: Uint8A
   }
 }
 
-/** The name of the trusted key that signed the manifest, or null when no key did. */
-export function signedBy(
+/** The trusted key that signed the manifest, or null when none did. */
+export function signedKey(
   manifest: Uint8Array,
   signature: string,
   keys: readonly TrustedKey[],
-): string | null {
+): TrustedKey | null {
   const sig = decodeBase64Url(signature, SIGNATURE_BYTES);
   if (sig === null) {
     return null;
@@ -72,8 +72,17 @@ export function signedBy(
       continue;
     }
     if (verifies(manifest, sig, publicKey)) {
-      return key.name;
+      return key;
     }
   }
   return null;
+}
+
+/** The name of the trusted key that signed the manifest, or null when no key did. */
+export function signedBy(
+  manifest: Uint8Array,
+  signature: string,
+  keys: readonly TrustedKey[],
+): string | null {
+  return signedKey(manifest, signature, keys)?.name ?? null;
 }

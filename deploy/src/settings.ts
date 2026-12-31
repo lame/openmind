@@ -103,13 +103,12 @@ function bucketsFor(worker: Fields, bucket: string): readonly Json[] {
   return raw.map((entry) => bucketEntry(entry, bucket));
 }
 
-/** The wrangler.json of one release in one installation. */
-export function configFor(
+function baseConfig(
   manifest: Manifest,
-  options: { readonly name: string; readonly hosted: Hosted; readonly release: string },
-): Fields {
+  options: { readonly name: string; readonly bucket: string },
+): Record<string, Json> {
   const worker = manifest.worker;
-  const config: Record<string, Json> = {
+  return {
     ...worker,
     name: options.name,
     main: 'worker/index.js',
@@ -117,17 +116,33 @@ export function configFor(
     find_additional_modules: true,
     rules: [{ type: 'CompiledWasm', globs: ['**/*.wasm'] }],
     assets: assetsFor(worker),
-    r2_buckets: bucketsFor(worker, options.hosted.bucket),
+    r2_buckets: bucketsFor(worker, options.bucket),
     keep_vars: true,
-    vars: { RELEASE: options.release, [HOSTED]: JSON.stringify(options.hosted) },
     preview_urls: false,
   };
+}
+
+/** The wrangler.json of one release in one installation. */
+export function configFor(
+  manifest: Manifest,
+  options: { readonly name: string; readonly hosted: Hosted; readonly release: string },
+): Fields {
+  const config = baseConfig(manifest, { name: options.name, bucket: options.hosted.bucket });
+  config['vars'] = { RELEASE: options.release, [HOSTED]: JSON.stringify(options.hosted) };
   if (options.hosted.domain === null) {
     config['workers_dev'] = true;
   } else {
     config['workers_dev'] = false;
     config['routes'] = [{ pattern: options.hosted.domain, custom_domain: true }];
   }
+  return config;
+}
+
+/** The wrangler configuration of a small public repository before anyone copies it. */
+export function repositoryConfig(manifest: Manifest, release: string): Fields {
+  const config = baseConfig(manifest, { name: 'openmind', bucket: 'openmind-files' });
+  config['workers_dev'] = true;
+  config['vars'] = { RELEASE: release };
   return config;
 }
 

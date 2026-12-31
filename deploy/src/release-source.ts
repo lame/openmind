@@ -13,6 +13,8 @@ const LATEST_RELEASE = `${RELEASES}/latest`;
 export interface ReleaseChoice {
   readonly release: string | undefined;
   readonly trust: readonly string[];
+  /** Keys a repository brought with it, so it can check its own releases. */
+  readonly keys?: readonly TrustedKey[];
 }
 
 interface Asset {
@@ -52,8 +54,12 @@ function keyOfFile(world: World, path: string): TrustedKey {
 }
 
 /** The trusted keys of this tool, plus any that a person named with --trust. */
-export function trustedKeys(world: World, paths: readonly string[]): readonly TrustedKey[] {
-  return [...TRUSTED_KEYS, ...paths.map((path) => keyOfFile(world, path))];
+export function trustedKeys(
+  world: World,
+  paths: readonly string[],
+  keys: readonly TrustedKey[] = [],
+): readonly TrustedKey[] {
+  return [...TRUSTED_KEYS, ...keys, ...paths.map((path) => keyOfFile(world, path))];
 }
 
 function assetOf(version: string, assets: readonly unknown[]): Asset | null {
@@ -107,13 +113,18 @@ async function downloadAsset(world: World, asset: Asset): Promise<Uint8Array> {
 }
 
 /** Opens a release that is a file on this computer. */
-export function releaseFile(world: World, path: string, trust: readonly string[]): Release {
-  const keys = trustedKeys(world, trust);
+export function releaseFile(
+  world: World,
+  path: string,
+  trust: readonly string[],
+  keys: readonly TrustedKey[] = [],
+): Release {
+  const allowed = trustedKeys(world, trust, keys);
   const bytes = world.read(path);
   if (bytes === null) {
     throw new Stopped(`The release file ${path} does not exist. Check the path after --release.`);
   }
-  return openRelease(bytes, keys);
+  return openRelease(bytes, allowed);
 }
 
 /** Opens exactly this release from GitHub, to install again what runs already. */
@@ -141,9 +152,9 @@ export async function loadVersion(
 /** Opens the release named by --release, or else the newest release from GitHub. */
 export async function loadRelease(world: World, choice: ReleaseChoice): Promise<Release> {
   if (choice.release !== undefined) {
-    return releaseFile(world, choice.release, choice.trust);
+    return releaseFile(world, choice.release, choice.trust, choice.keys ?? []);
   }
-  const keys = trustedKeys(world, choice.trust);
+  const keys = trustedKeys(world, choice.trust, choice.keys);
   const asset = await assetAt(world, LATEST_RELEASE);
   if (asset === null) {
     throw new Stopped(
