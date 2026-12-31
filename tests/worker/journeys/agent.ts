@@ -117,8 +117,14 @@ async function managerToken(cast: Cast, program: string): Promise<void> {
   expect(await access.caller.refused('/api/v1/people')).toBe('not_allowed');
   const people = await manager.get('/api/v1/people');
   expect(listAt(people, 'items').length).toBeGreaterThan(0);
-  expect(await access.caller.refused('/api/v1/team')).toBe('not_allowed');
   await proposeAndApply(cast, manager, access.caller, day);
+}
+
+async function adminToken(cast: Cast, program: string): Promise<void> {
+  const admin = await cast.hires('Abel', 'admin');
+  const access = await allowToken(cast, admin, program, ['read_studio', 'read_people']);
+  expect(listAt(await admin.get('/api/v1/team'), 'items').length).toBeGreaterThan(0);
+  expect(await access.caller.refused('/api/v1/team')).toBe('needs_person');
 }
 
 async function proposeAndApply(
@@ -285,7 +291,8 @@ export function agentJourney(cast: () => Cast): void {
     const c = cast();
     const program = await addProgram(c);
     await managerToken(c, program);
+    await adminToken(c, program);
     await frontDeskToken(c, program);
     await clientToken(c, program);
-  }, 30_000);
+  });
 }

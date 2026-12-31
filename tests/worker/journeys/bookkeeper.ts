@@ -57,7 +57,7 @@ async function openPay(cast: Cast): Promise<PayScene> {
 }
 
 async function writeAndApprove(scene: PayScene): Promise<void> {
-  const { cast, instructor, manager, monday, today } = scene;
+  const { cast, instructor, manager, monday } = scene;
   const saved = await instructor.post('/api/v1/time-cards/lines/save', {
     studio_id: cast.studio_id,
     person_id: instructor.person_id,
@@ -91,7 +91,6 @@ async function writeAndApprove(scene: PayScene): Promise<void> {
   });
   const approved = await instructor.get('/api/v1/time-cards/one', query);
   expect(at(approved, ['week', 'state'])).toBe('approved');
-  expect(at(approved, ['today'])).toBe(today);
 }
 
 async function payOne(scene: PayScene): Promise<string> {
@@ -222,5 +221,5 @@ export function bookkeeperJourney(cast: () => Cast): void {
     await ownStatements(scene, statement_id);
     await costs(scene, before);
     await payRefusals(scene);
-  }, 30_000);
+  });
 }

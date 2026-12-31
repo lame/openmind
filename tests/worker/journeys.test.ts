@@ -56,6 +56,7 @@ describe('Agent', () => {
 });
 
 it('sends every email that the journeys expect', async () => {
+  expect(cast.mails.expected()).toBeGreaterThan(0);
   await expect
     .poll(async () => cast.mails.missing(), { timeout: 90_000, interval: 500 })
     .toEqual([]);

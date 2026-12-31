@@ -28,7 +28,6 @@ interface OnlineSetup {
 interface OnlineScene extends OnlineSetup {
   readonly cast: Cast;
   readonly clio: Person;
-  readonly email: string;
 }
 
 interface PrivateScene {
@@ -88,14 +87,11 @@ async function visitorCannotBook(cast: Cast, session_id: string): Promise<void> 
 }
 
 async function signInClient(cast: Cast, email: string): Promise<Person> {
-  const person = await cast.client(email);
+  const person = await namedClient(cast, email, 'Clio', 'Client');
   expect(person.needs_name).toBe(true);
-  const fresh = await person.get('/api/v1/me');
-  expect(at(fresh, ['roles'])).toEqual([]);
-  expect(at(fresh, ['permissions'])).toEqual([]);
-  await person.post('/api/v1/me/update', { given_name: 'Clio', family_name: 'Client' });
-  const named = await person.get('/api/v1/me');
-  expect(at(named, ['given_name'])).toBe('Clio');
+  const me = await person.get('/api/v1/me');
+  expect(at(me, ['roles'])).toEqual([]);
+  expect(at(me, ['permissions'])).toEqual([]);
   return person;
 }
 
@@ -293,7 +289,7 @@ export function clientJourney(cast: () => Cast): void {
     await visitorCannotBook(c, setup.session_id);
     const email = 'clio.client@example.com';
     const clio = await signInClient(c, email);
-    const scene: OnlineScene = { ...setup, cast: c, clio, email };
+    const scene: OnlineScene = { ...setup, cast: c, clio };
     const bought = await buyPack(c, clio, true);
     expect(bought.line_id).toMatch(/^oln_/);
     const first = await bookWithPass(scene);

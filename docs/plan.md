@@ -44,7 +44,7 @@ was seen to work for real.
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
 | 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
 
-The tests in `tests/worker/journeys` play much of lines 4 and 5 through the real Worker, in a studio where cards and mail are made up.
+The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
 They find mistakes early, and they answer none of these lines.
 
 So two things are still to build (8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
@@ -124,6 +124,7 @@ the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https:
 **Open:**
 
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
+- [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)

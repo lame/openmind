@@ -46,6 +46,7 @@ export interface Cast {
   mails: {
     expect(address: string, ...words: string[]): void;
     never(address: string, ...words: string[]): void;
+    expected(): number;
     missing(): Promise<string[]>;
     forbidden(): Promise<string[]>;
   };
@@ -350,6 +351,7 @@ export async function makeCast(server: Reachable): Promise<Cast> {
     mails: {
       expect: (address, ...words) => state.wanted.push({ address, words }),
       never: (address, ...words) => state.unwanted.push({ address, words }),
+      expected: () => state.wanted.length,
       missing: () => mailGaps(state, state.wanted, true),
       forbidden: () => mailGaps(state, state.unwanted, false),
     },
@@ -373,6 +375,14 @@ export function localTime(ms: number = nowMs()): string {
   return TIME.format(new Date(ms));
 }
 
+/** Two hours ahead, or four where the clock goes back and shows that hour twice: such a time is refused. */
+export function soon(): number {
+  const hour = 3_600_000;
+  const ms = nowMs() + 2 * hour;
+  const isTwice = [ms - hour, ms + hour].some((other) => localTime(other) === localTime(ms));
+  return isTwice ? ms + 2 * hour : ms;
+}
+
 function dayMs(day: string): number {
   const [year, month, date] = [day.slice(0, 4), day.slice(5, 7), day.slice(8, 10)].map(Number);
   return Date.UTC(year ?? 0, (month ?? 0) - 1, date ?? 0);
@@ -387,6 +397,10 @@ export function lastMonday(today: string): string {
   const sinceMonday = (new Date(ms).getUTCDay() + 6) % 7;
   return new Date(ms - (sinceMonday + 7) * 86_400_000).toISOString().slice(0, 10);
 }
+
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
+
+export const weekdayOf = (day: string): string => WEEKDAY.format(dayMs(day)).toLowerCase();
 
 export const aFutureDay = (): string => dayPlus(localDay(), 3);
 

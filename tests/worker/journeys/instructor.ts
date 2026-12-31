@@ -18,10 +18,13 @@ interface Cover {
   readonly ivo: Person;
   readonly uma: Person;
   readonly manager: Person;
+  readonly day: string;
   readonly session_id: string;
   readonly other_id: string;
   readonly cora: string;
 }
+
+const CORA = 'cora.booked@example.com';
 
 async function profile(cast: Cast, person: Person, name: string, position: number): Promise<void> {
   await cast.owner.post('/api/v1/instructors/set', {
@@ -32,19 +35,15 @@ async function profile(cast: Cast, person: Person, name: string, position: numbe
   });
 }
 
-async function bookedClient(
-  cast: Cast,
-  session_id: string,
-): Promise<{ id: string; email: string }> {
-  const email = 'cora.booked@example.com';
-  const person_id = await makeClient(cast.owner, 'Cora', email);
+async function bookedClient(cast: Cast, session_id: string): Promise<string> {
+  const person_id = await makeClient(cast.owner, 'Cora', CORA);
   await cast.owner.post('/api/v1/passes/give', {
     person_id,
     product_id: cast.product_id,
   });
   const booked = await book(cast.owner, { studio_id: cast.studio_id, session_id, person_id });
   expect(at(booked, ['state'])).toBe('booked');
-  return { id: person_id, email };
+  return person_id;
 }
 
 async function openCover(cast: Cast): Promise<Cover> {
@@ -84,7 +83,7 @@ async function openCover(cast: Cast): Promise<Cover> {
     version: at(rules, ['version']),
     rules: { needs_approval: true, warn_hours: 24 },
   });
-  return { cast, ivo, uma, manager, session_id, other_id, cora: cora.id };
+  return { cast, ivo, uma, manager, day, session_id, other_id, cora };
 }
 
 function rosterPath(cast: Cast, session_id: string): string {
@@ -128,7 +127,8 @@ async function umaAnswers(cover: Cover): Promise<string> {
 async function ivoAsks(cover: Cover): Promise<string> {
   const { cast, ivo } = cover;
   cast.mails.expect(cover.uma.email, 'Can you give this class?');
-  cast.mails.expect('cora.booked@example.com', 'You are booked', 'With Uma');
+  // She booked less than a minute ago, so one email tells both, with who teaches by then.
+  cast.mails.expect(CORA, 'You are booked', 'With Uma');
   const asked = await ivo.post('/api/v1/substitutes/ask', {
     studio_id: cast.studio_id,
     session_id: cover.session_id,
@@ -150,17 +150,20 @@ async function managerAgrees(cover: Cover, substitution_id: string): Promise<voi
   expect(at(found, ['state'])).toBe('waiting');
   expect(at(found, ['taken_by', 'person_id'])).toBe(cover.uma.person_id);
   expect(at(found, ['can_decide'])).toBe(true);
-  await manager.post('/api/v1/substitutes/decide', {
+  const decision = {
     studio_id: cast.studio_id,
     substitution_id,
     version: at(found, ['version']),
     accept: true,
-  });
+  };
+  for (const one of [cover.ivo, cover.uma]) {
+    expect(await one.refused('/api/v1/substitutes/decide', decision)).toBe('not_allowed');
+  }
+  await manager.post('/api/v1/substitutes/decide', decision);
 }
 
 async function handover(cover: Cover): Promise<void> {
-  const { cast, ivo, uma } = cover;
-  const day = aFutureDay();
+  const { cast, ivo, uma, day } = cover;
   const schedule = await cast.owner.get('/api/v1/schedule', {
     studio_id: cast.studio_id,
     from: day,
@@ -182,5 +185,5 @@ export function instructorJourney(cast: () => Cast): void {
     const substitution_id = await umaAnswers(cover);
     await managerAgrees(cover, substitution_id);
     await handover(cover);
-  }, 30_000);
+  });
 }

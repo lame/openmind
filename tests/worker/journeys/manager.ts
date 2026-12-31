@@ -6,6 +6,7 @@ import {
   book,
   type Cast,
   classOn,
+  dayPlus,
   listAt,
   localDay,
   makeClient,
@@ -66,8 +67,9 @@ async function cancelClass(scene: ManagerScene): Promise<void> {
   }
 }
 
+// Until the next day, because midnight may pass between the two readings.
 function statementPathRange(day: string): string {
-  return withQuery('/api/v1/money/statement', { from: day, until: day });
+  return withQuery('/api/v1/money/statement', { from: day, until: dayPlus(day, 1) });
 }
 
 function standingAmount(statement: unknown, account: string): number {
@@ -142,5 +144,5 @@ export function managerJourney(cast: () => Cast): void {
     const bought = await buyPack(scene.cast, buyer);
     await refundPartly(scene, bought);
     await managerRefusals(scene);
-  }, 30_000);
+  });
 }

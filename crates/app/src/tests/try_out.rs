@@ -194,6 +194,8 @@ fn only_a_try_out_that_is_set_up_by_hand_begins_with_made_up_cards() {
         assert_eq!(settled, Ok(()));
         let desk = Desk::of(studio);
         assert!(desk.act(None, &SetUp::example()).is_ok());
+        let again = desk.act(None, &SetUp::example());
+        assert_eq!(again.unwrap_err().problem.code, ProblemCode::AlreadySetUp);
         let mut accounts = Vec::new();
         let looked = desk.studio.store.look(&mut |repos| {
             accounts = repos.connections().card_accounts()?;

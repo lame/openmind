@@ -10,10 +10,10 @@ import {
   localTime,
   makeClient,
   makeService,
-  nowMs,
   type Person,
   plan,
   publishWaiver,
+  soon,
   type Waiver,
   withQuery,
 } from './cast.ts';
@@ -127,6 +127,7 @@ async function waitlistThenCancel(scene: DeskScene, session_id: string): Promise
     studio_id: cast.studio_id,
     booking_id,
   });
+  cast.mails.expect('wren.waiting@example.com', 'You have a place now');
   expect(at(cancelled, ['state'])).toBe('cancelled');
   expect(at(cancelled, ['visit_returned'])).toBe(true);
   expect(at(cancelled, ['fee'])).toBeNull();
@@ -145,12 +146,12 @@ async function waitlistThenCancel(scene: DeskScene, session_id: string): Promise
 
 async function checkInToday(scene: DeskScene): Promise<void> {
   const { cast, desk, second, service_id } = scene;
-  const soon = nowMs() + 2 * 3_600_000;
+  const starts = soon();
   const session_id = await classOn(cast.owner, {
     studio_id: cast.studio_id,
     service_id,
-    day: localDay(soon),
-    time: localTime(soon),
+    day: localDay(starts),
+    time: localTime(starts),
     capacity: 5,
   });
   const booked = await book(desk, { studio_id: cast.studio_id, session_id, person_id: second });
@@ -181,6 +182,25 @@ async function countCash(scene: DeskScene, before: number): Promise<void> {
   expect(numberAt(counted, 'items', 0, 'expected')).toBe(expected);
   expect(numberAt(counted, 'items', 0, 'counted')).toBe(expected);
   expect(numberAt(counted, 'items', 0, 'banked')).toBe(10_000);
+}
+
+const NOTE = { audience: 'all_staff', pinned: false };
+
+async function healthNoteIsHidden(scene: DeskScene): Promise<void> {
+  const { cast, desk, walkin } = scene;
+  const about = { studio_id: cast.studio_id, person_id: walkin };
+  const write = async (text: string, sensitive: boolean): Promise<unknown> =>
+    cast.owner.post('/api/v1/people/notes/write', {
+      ...about,
+      content: { ...NOTE, text, sensitive },
+    });
+  await write('Likes a place near the door', false);
+  await write('Has a weak knee', true);
+  expect(listAt(await cast.owner.get('/api/v1/people/notes', about), 'items')).toHaveLength(2);
+  const seen = await desk.get('/api/v1/people/notes', about);
+  expect(listAt(seen, 'items')).toHaveLength(1);
+  expect(at(seen, ['items', 0, 'content', 'text'])).toBe('Likes a place near the door');
+  expect(at(seen, ['some_hidden'])).toBe(true);
 }
 
 async function refusals(scene: DeskScene, order: Sale): Promise<void> {
@@ -226,6 +246,7 @@ export function deskJourney(cast: () => Cast): void {
     await waitlistThenCancel(scene, session_id);
     await checkInToday(scene);
     await countCash(scene, before);
+    await healthNoteIsHidden(scene);
     await refusals(scene, order);
-  }, 30_000);
+  });
 }

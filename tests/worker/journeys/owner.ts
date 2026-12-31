@@ -1,6 +1,15 @@
 import { expect, it } from 'vitest';
 import { at, textAt } from '../studio.ts';
-import { aFutureDay, type Cast, classOn, listAt, makeClient, type Person, plan } from './cast.ts';
+import {
+  aFutureDay,
+  type Cast,
+  classOn,
+  listAt,
+  makeClient,
+  type Person,
+  plan,
+  withQuery,
+} from './cast.ts';
 
 function findStudio(places: unknown, studio_id: string): unknown {
   const found = listAt(places, 'items').find(
@@ -103,6 +112,27 @@ async function managerPlans(cast: Cast, second: string, manager: Person): Promis
   expect(code).toBe('not_allowed');
 }
 
+async function rolesStayAtTheirStudio(cast: Cast, second: string): Promise<void> {
+  const desk = await cast.hires('Dora', 'front_desk', cast.studio_id);
+  const cash = '/api/v1/money/cash';
+  expect(at(await desk.get(cash, { studio_id: cast.studio_id }), ['expected'])).toBeTypeOf(
+    'number',
+  );
+  expect(await desk.refused(withQuery(cash, { studio_id: second }))).toBe('not_allowed');
+  const sale = await desk.refused('/api/v1/desk/sale/start', {
+    studio_id: second,
+    buyer_id: await makeClient(desk, 'Sol'),
+    lines: [{ product_id: cast.product_id }],
+  });
+  expect(sale).toBe('not_allowed');
+  const bookkeeper = await cast.hires('Boris', 'bookkeeper', second);
+  const terms = '/api/v1/pay/terms';
+  // It throws when it is refused.
+  await bookkeeper.get(terms, { studio_id: second });
+  const other = withQuery(terms, { studio_id: cast.studio_id });
+  expect(await bookkeeper.refused(other)).toBe('not_allowed');
+}
+
 async function adminGives(cast: Cast, admin: Person, ownerGrant: string): Promise<void> {
   await admin.strong();
   const person_id = await makeClient(admin, 'Desk', 'desk.helper@example.com');
@@ -181,9 +211,10 @@ export function ownerJourney(cast: () => Cast): void {
     const second = await secondStudio(c);
     const { admin, manager } = await hirePair(c, second);
     await managerPlans(c, second, manager);
+    await rolesStayAtTheirStudio(c, second);
     const owner_grant = await ownerKeepsLast(c);
     await adminGives(c, admin, owner_grant);
     await roleGoesAway(c, second, manager);
     await weakOwner(c);
-  }, 30_000);
+  });
 }

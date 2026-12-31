@@ -1,6 +1,17 @@
 import { expect, it } from 'vitest';
 import { at, numberAt, textAt } from '../studio.ts';
-import { type Cast, dayPlus, listAt, localDay, type Person, withQuery } from './cast.ts';
+import {
+  aFutureDay,
+  type Cast,
+  classOn,
+  dayPlus,
+  listAt,
+  localDay,
+  makeService,
+  type Person,
+  weekdayOf,
+  withQuery,
+} from './cast.ts';
 
 interface Hub {
   readonly cast: Cast;
@@ -10,14 +21,20 @@ interface Hub {
   readonly channel_id: string;
 }
 
+interface Arrival {
+  readonly campaign: string;
+  readonly source: string;
+  readonly medium: string;
+}
+
 interface Campaign {
   readonly campaign_id: string;
   readonly version: number;
 }
 
 interface Clients {
-  readonly yes: string;
-  readonly no: string;
+  readonly yes: Person;
+  readonly no: Person;
 }
 
 async function openHub(cast: Cast): Promise<Hub> {
@@ -43,8 +60,8 @@ async function openHub(cast: Cast): Promise<Hub> {
     channel_id,
     version: numberAt(found, 'version'),
     posting_times: [
-      { weekday: 'tuesday', time: '09:30' },
-      { weekday: 'friday', time: '17:00' },
+      { weekday: weekdayOf(dayPlus(today, 2)), time: '09:30' },
+      { weekday: weekdayOf(dayPlus(today, 5)), time: '17:00' },
     ],
   });
   return { cast, marketer, manager, plan_id, channel_id };
@@ -90,7 +107,7 @@ async function postIsScheduled(hub: Hub, post_id: string): Promise<void> {
   expect(at(found, ['state'])).toBe('scheduled');
 }
 
-async function linkCounts(hub: Hub): Promise<void> {
+async function linkCounts(hub: Hub): Promise<Arrival> {
   const made = await hub.marketer.post('/api/v1/marketing/links/create', {
     plan_id: hub.plan_id,
     target: 'https://www.example.com/workshops',
@@ -121,6 +138,33 @@ async function linkCounts(hub: Hub): Promise<void> {
   });
   const source = listAt(result, 'by_source').find((item) => textAt(item, 'source') === 'instagram');
   expect(at(source, ['counts', 'visits'])).toBe(1);
+  const tag = (name: string): string => new URL(location).searchParams.get(name) ?? '';
+  return { campaign: tag('utm_campaign'), source: tag('utm_source'), medium: tag('utm_medium') };
+}
+
+async function workshopFills(hub: Hub, client: Person, arrival: Arrival): Promise<void> {
+  const { cast, marketer, plan_id } = hub;
+  const service_id = await makeService(cast.owner, { name: 'Winter workshop' });
+  const session_id = await classOn(cast.owner, {
+    studio_id: cast.studio_id,
+    service_id,
+    day: aFutureDay(),
+    time: '19:00',
+    capacity: 5,
+  });
+  await cast.owner.post('/api/v1/passes/give', {
+    person_id: client.person_id,
+    product_id: cast.product_id,
+  });
+  // The page that the link leads to says so once the client has signed in.
+  await client.post('/api/v1/me/arrivals/note', arrival);
+  const booked = await client.post('/api/v1/bookings/create', { session_id });
+  expect(at(booked, ['state'])).toBe('booked');
+  const result = await marketer.get('/api/v1/marketing/plans/result', { plan_id });
+  const counts = { visits: 1, sign_ups: 1, bookings: 1, sales: 0, new_clients: 0 };
+  expect(at(result, ['all'])).toEqual(counts);
+  const source = listAt(result, 'by_source').find((item) => textAt(item, 'source') === 'instagram');
+  expect(at(source, ['counts'])).toEqual(counts);
 }
 
 async function setPostalAddress(hub: Hub): Promise<void> {
@@ -145,7 +189,7 @@ async function openClients(hub: Hub): Promise<Clients> {
   await yes.post('/api/v1/me/consents/set', { marketing_email: true });
   expect(at(await yes.get('/api/v1/me/consents'), ['marketing_email'])).toBe('granted');
   expect(at(await no.get('/api/v1/me/consents'), ['marketing_email'])).toBe('unknown');
-  return { yes: yes.email, no: no.email };
+  return { yes, no };
 }
 
 async function draftCampaign(hub: Hub): Promise<Campaign> {
@@ -184,7 +228,7 @@ async function managerSendsCampaign(hub: Hub, campaign: Campaign): Promise<void>
   });
 }
 
-async function marketerRefusals(hub: Hub): Promise<void> {
+async function marketerRefusals(hub: Hub, client: Person): Promise<void> {
   const { cast, marketer } = hub;
   expect(await marketer.refused('/api/v1/people')).toBe('not_allowed');
   const day = localDay();
@@ -196,6 +240,11 @@ async function marketerRefusals(hub: Hub): Promise<void> {
     withQuery('/api/v1/desk/sales', { studio_id: cast.studio_id }),
   );
   expect(orders).toBe('not_allowed');
+  const about = { studio_id: cast.studio_id, person_id: client.person_id };
+  const notes = '/api/v1/people/notes';
+  expect(at(await cast.owner.get(notes, about), ['items'])).toEqual([]);
+  // For whoever has nothing to do with a client, the client is not there.
+  expect(await marketer.refused(withQuery(notes, about))).toBe('not_found');
 }
 
 export function marketerJourney(cast: () => Cast): void {
@@ -203,13 +252,18 @@ export function marketerJourney(cast: () => Cast): void {
     const hub = await openHub(cast());
     const post_id = await postFilled(hub);
     await postIsScheduled(hub, post_id);
-    await linkCounts(hub);
+    const arrival = await linkCounts(hub);
     await setPostalAddress(hub);
     const clients = await openClients(hub);
+    await workshopFills(hub, clients.yes, arrival);
     const campaign = await draftCampaign(hub);
     await managerSendsCampaign(hub, campaign);
-    hub.cast.mails.expect(clients.yes, 'Winter workshop is open', 'Our winter workshop is open');
-    hub.cast.mails.never(clients.no, 'Winter workshop is open');
-    await marketerRefusals(hub);
-  }, 30_000);
+    hub.cast.mails.expect(
+      clients.yes.email,
+      'Winter workshop is open',
+      'Our winter workshop is open',
+    );
+    hub.cast.mails.never(clients.no.email, 'Winter workshop is open');
+    await marketerRefusals(hub, clients.yes);
+  });
 }
