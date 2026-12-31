@@ -25,13 +25,13 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::form::{Form, LONGEST_NAME};
 use crate::passes::worth::earliest_today;
 
-const LONGEST_SUBJECT: usize = 150;
-const LONGEST_TEXT: usize = 10_000;
+pub(super) const LONGEST_SUBJECT: usize = 150;
+pub(super) const LONGEST_TEXT: usize = 10_000;
 const MOST_TAGS: usize = 50;
 const MOST_SERVICES: usize = 50;
 const MOST_DAYS: u16 = 3650;
 const MOST_VISITS: u16 = 10_000;
-const MOST_LANGUAGES: usize = 10;
+pub(super) const MOST_LANGUAGES: usize = 10;
 const MOST_LISTED: u16 = 200;
 /// A click takes a moment, and clocks differ.
 const JUST_NOW: SignedDuration = SignedDuration::from_mins(5);
@@ -401,7 +401,7 @@ fn send_at(asked: Option<Timestamp>, now: Timestamp) -> Result<Timestamp, Refusa
 }
 
 /// Before a studio has moved here, or while it pauses, its clients hear nothing from us.
-fn check_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<(), Stop> {
+pub(super) fn check_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<(), Stop> {
     let merchants = repos.books().merchants()?;
     let mut own = merchants.iter().filter(|row| row.id == *merchant);
     let is_live = own.any(|row| row.state == MerchantState::Live);
@@ -442,7 +442,7 @@ impl Command for ScheduleCampaign {
         let rules = repos.places().rules(&row.studio)?;
         let merchant = rules.ok_or(ProblemCode::NotFound)?.merchant;
         check_live(&merchant, repos)?;
-        sending::ending_of(&row, repos)?.ok_or(ProblemCode::NoPostalAddress)?;
+        sending::ending_of(&row.studio, repos)?.ok_or(ProblemCode::NoPostalAddress)?;
         let row = CampaignRow {
             send_at: Some(at),
             origin: Some(ask.origin.to_owned()),

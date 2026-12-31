@@ -174,9 +174,8 @@ fn proven(
             Proof::Authenticator,
         ),
         SecondProof::RecoveryCode { code } => {
-            let hash = recovery::recovery_hash(person, code, ask);
-            let used = repos.factors().use_recovery_code(person, &hash, ask.now)?;
-            (used > 0, Proof::RecoveryCode)
+            let is_right = recovery::shows(person, code, repos, ask)?;
+            (is_right, Proof::RecoveryCode)
         }
     };
     Ok(right.then_some(proof))

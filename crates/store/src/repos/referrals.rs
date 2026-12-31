@@ -118,7 +118,8 @@ impl<S: Sql> ReferralRepo for SqlRepos<'_, S> {
     }
 
     fn whose(&self, code: &DiscountCode) -> Result<Option<Id<Person>>, DbFault> {
-        let sql = "SELECT person_id FROM referral_codes WHERE code = ?";
+        let sql = "SELECT coalesce(p.merged_into, p.person_id) AS person_id
+                   FROM referral_codes JOIN people AS p USING (person_id) WHERE code = ?";
         let given = [code.as_str().into()];
         let found = self.0.rows(sql, &given, |row| parsed(row, "person_id"))?;
         Ok(first(found))

@@ -221,7 +221,30 @@ const client = createRoute({
   path: '/clients/$person',
   component: function ClientRoute() {
     const { person } = client.useParams();
-    return <Client key={person} personId={person} />;
+    const navigate = useNavigate();
+    return (
+      <Client
+        key={person}
+        personId={person}
+        onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
+      />
+    );
+  },
+});
+const Doubles = lazyRouteComponent(
+  () => import('../features/clients/doubles-page.tsx'),
+  'DoublesPage',
+);
+const doubles = createRoute({
+  getParentRoute: () => root,
+  path: '/clients/doubles',
+  component: function DoublesRoute() {
+    const navigate = useNavigate();
+    return (
+      <Doubles
+        onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
+      />
+    );
   },
 });
 
@@ -873,6 +896,26 @@ const stop = createRoute({
   },
 });
 
+const Pause = lazyRouteComponent(() => import('../features/stop/stop-page.tsx'), 'PausePage');
+/** And the one that ends only the emails that ask someone to come back. */
+const pause = createRoute({
+  getParentRoute: () => root,
+  path: '/pause/$token',
+  component: function PauseRoute() {
+    return <Pause token={pause.useParams().token} />;
+  },
+});
+
+const Letter = lazyRouteComponent(() => import('../features/letter/letter-page.tsx'), 'LetterPage');
+/** And the one in an email that sent itself: to answer, to take what it offers, or for the language. */
+const letter = createRoute({
+  getParentRoute: () => root,
+  path: '/hello/$token',
+  component: function LetterRoute() {
+    return <Letter token={letter.useParams().token} />;
+  },
+});
+
 const SetUp = lazyRouteComponent(() => import('../features/set-up/set-up-page.tsx'), 'SetUpPage');
 const setUp = createRoute({
   getParentRoute: () => root,
@@ -997,6 +1040,7 @@ const routeTree = root.addChildren([
   substitutes,
   clients,
   client,
+  doubles,
   sell,
   sales,
   books,
@@ -1018,6 +1062,8 @@ const routeTree = root.addChildren([
   staffPay,
   marketing.addChildren(marketingParts),
   stop,
+  pause,
+  letter,
   setUp,
   signIn,
   signInReturn,

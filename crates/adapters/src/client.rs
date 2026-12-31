@@ -83,12 +83,26 @@ pub struct ServiceClient {
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_secs(30);
 const FIRST_WAIT_MS: u64 = 250;
 
+/// When to try again.
+#[derive(Clone, Copy)]
+struct Again {
+    most: u8,
+    /// Also when an answer was lost.
+    when_lost: bool,
+}
+
 /// How the tries of one call went.
 struct Tried {
     last: Result<Answer, ServiceFault>,
     /// Whether an earlier or the last try may have reached the provider without our knowing.
     unsure: bool,
     tries: u8,
+}
+
+impl Again {
+    fn may(self, tries: u8, fault: &ServiceFault) -> bool {
+        tries < self.most && (self.when_lost || fault.kind == FaultKind::RateLimited)
+    }
 }
 
 impl ServiceClient {
@@ -103,8 +117,17 @@ impl ServiceClient {
         request: Request,
     ) -> Result<T, ServiceFault> {
         let start = self.outside.clock.now();
-        let outcome = self.try_up_to(self.profile.tries, step, &request).await;
+        let outcome = self.try_up_to(self.any(), step, &request).await;
         let result = outcome.last.and_then(|answer| self.parse(step, &answer));
+        self.tell(step, start, outcome.tries, result.as_ref().err());
+        result
+    }
+
+    /// The same, where it only matters that there was a good answer.
+    pub async fn knock(&self, step: Step, request: Request) -> Result<(), ServiceFault> {
+        let start = self.outside.clock.now();
+        let outcome = self.try_up_to(self.any(), step, &request).await;
+        let result = outcome.last.map(|_| ());
         self.tell(step, start, outcome.tries, result.as_ref().err());
         result
     }
@@ -117,8 +140,8 @@ impl ServiceClient {
         resend: Resend,
     ) -> Written<T> {
         let start = self.outside.clock.now();
-        let (request, tries) = self.for_resend(request, resend);
-        let outcome = self.try_up_to(tries, step, &request).await;
+        let (request, again) = self.for_resend(request, resend);
+        let outcome = self.try_up_to(again, step, &request).await;
         let result = outcome.last.and_then(|answer| self.parse(step, &answer));
         self.tell(step, start, outcome.tries, result.as_ref().err());
         match result {
@@ -131,21 +154,30 @@ impl ServiceClient {
         }
     }
 
-    fn for_resend(&self, request: Request, resend: Resend) -> (Request, u8) {
-        match resend {
-            Resend::WithKey(IdempotencyKey(key)) => {
-                let key = HeaderText::Plain(key);
-                (
-                    request.header(self.profile.key_header, key),
-                    self.profile.tries,
-                )
-            }
-            Resend::SameResult => (request, self.profile.tries),
-            Resend::Never => (request, 1),
+    fn any(&self) -> Again {
+        Again {
+            most: self.profile.tries,
+            when_lost: true,
         }
     }
 
-    async fn try_up_to(&self, most: u8, step: Step, request: &Request) -> Tried {
+    fn for_resend(&self, request: Request, resend: Resend) -> (Request, Again) {
+        let any = self.any();
+        match resend {
+            Resend::WithKey(IdempotencyKey(key)) => {
+                let key = HeaderText::Plain(key);
+                (request.header(self.profile.key_header, key), any)
+            }
+            Resend::SameResult => (request, any),
+            Resend::Never => (request, Again { most: 1, ..any }),
+            Resend::OnlyIfBusy => {
+                let when_lost = false;
+                (request, Again { when_lost, ..any })
+            }
+        }
+    }
+
+    async fn try_up_to(&self, again: Again, step: Step, request: &Request) -> Tried {
         let end = later(self.outside.clock.now(), self.profile.total_deadline);
         let mut unsure = false;
         let mut tries = 0_u8;
@@ -154,7 +186,7 @@ impl ServiceClient {
             let last = self.try_once(step, request, end).await;
             unsure |= matches!(&last, Err(fault) if fault.kind == FaultKind::Down);
             let wait = match &last {
-                Err(fault) if tries < most => self.wait_before_next(fault, tries, end),
+                Err(fault) if again.may(tries, fault) => self.wait_before_next(fault, tries, end),
                 Ok(_) | Err(_) => None,
             };
             let Some(wait) = wait else {

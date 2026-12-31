@@ -66,6 +66,7 @@ it("shows posts on the studio's own site, and asks us only now and then", async 
 it.each([
   ['v1.js', 'openmind-feed'],
   ['flags-v1.js', 'as openFlags'],
+  ['flags-server-v1.js', 'as openFlagRules'],
 ])('gives other sites %s, in one piece', async (name, has) => {
   const script = await server.fetch(`/embed/${name}`);
   expect(script.headers.get('Access-Control-Allow-Origin')).toBe('*');
@@ -74,7 +75,7 @@ it.each([
   expect(text).toContain(has);
   // Another file would come from the site's own address, or without leave to be read there.
   expect(text).not.toMatch(/\bimport\s*(?:\(|["'{*]|\w+\s+from)/);
-  expect(text.length).toBeLessThan(15_000);
+  expect(text.length).toBeLessThan(20_000);
 });
 
 it('lets a page of another address choose a version and count, and nothing else', async () => {

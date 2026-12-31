@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAct, useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
+import { ActButton } from '../../parts/act.tsx';
 import { Form } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
@@ -19,7 +20,7 @@ export function News() {
   return (
     <Section title={texts.mine}>
       <Shown reading={useRead('/api/v1/me/consents')}>
-        {({ marketing_email, comes_back_since }) => (
+        {({ marketing_email, comes_back_since, no_we_miss_you }) => (
           <>
             {comes_back_since != null && <Alert>{texts.comesBack}</Alert>}
             <Form
@@ -37,10 +38,24 @@ export function News() {
               />
               <Note>{texts.ownStay}</Note>
             </Form>
+            {no_we_miss_you === true && <Paused />}
           </>
         )}
       </Shown>
       <p role="status">{isSaved && messages.saved}</p>
     </Section>
+  );
+}
+
+/** Someone who once asked for it can also take it back. */
+function Paused() {
+  const texts = useMessages().autoEmailsPage;
+  return (
+    <>
+      <p>{texts.isPaused}</p>
+      <ActButton path="/api/v1/me/we-miss-you/set" input={{ is_wanted: true }}>
+        {texts.unpause}
+      </ActButton>
+    </>
   );
 }

@@ -47,7 +47,7 @@ export const websites = both(
     keys: 'Keys for its server',
     keysOf: (name: string) => `Keys for the server of ${name}`,
     keysWhy:
-      'Only for a website with a server of its own that asks for its visitors. A key opens nothing by itself, but it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
+      'Only for a website with a server of its own that asks for its visitors. A key opens only the rules of your feature flags, and it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
     keyName: 'Where it is used',
     keyNameHint: 'Such as "Our server".',
     makeKey: 'Make a key for a year',
@@ -159,7 +159,7 @@ export const websites = both(
     keys: 'Claves para su servidor',
     keysOf: (name) => `Claves para el servidor de ${name}`,
     keysWhy:
-      'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave no abre nada por sí sola, pero nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
+      'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave solo abre las reglas de tus interruptores, y nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
     keyName: 'Dónde se usa',
     keyNameHint: 'Como "Nuestro servidor".',
     makeKey: 'Crear una clave para un año',

@@ -329,9 +329,29 @@ export interface paths {
         };
         /**
          * What the flags give a visitor
-         * @description The variation and value of each flag for one visitor. Only flags that web pages may ask for. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.
+         * @description The variation and value of each flag for one visitor. Only flags that web pages may ask for, or all to a website's server that sends its key. One that is missing decides nothing, so the page shows what it has. Never use a flag of a page to guard something secret: anyone can read what it says.
          */
         readonly get: operations["evaluate_flags"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/flags/rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The rules of the flags, for a website's server
+         * @description Everything a website's own server needs to decide the flags itself, without a question for each visitor. It is answered only to a server that sends its key in `Openmind-Site-Key`. A flag that asks who signed in, who is named in a segment, or for a pattern or a time stands in `asks`: ask `evaluate_flags` for it. The rules never belong in a page. The kit for servers does all of this.
+         */
+        readonly get: operations["get_flag_rules"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -1353,6 +1373,15 @@ export interface components {
             readonly reward: number;
             readonly state: components["schemas"]["ReferralState"];
         };
+        /** @description What stays together in a draw. */
+        readonly By: {
+            /**
+             * @description Everyone with the same value gets the same. Without it each key is drawn by itself.
+             * @default null
+             */
+            readonly attribute?: string | null;
+            readonly kind: string;
+        };
         /**
          * @description Cancels a booking of the caller or of someone they look after. Also leaves a waitlist, and turns
          *     down an offered place.
@@ -1380,6 +1409,17 @@ export interface components {
             /** @description The place that the order is for, if there is one. */
             readonly place?: components["schemas"]["PaidPlace"] | null;
         };
+        readonly Chosen: {
+            readonly key: string;
+            /** @description The kind of thing the keys name, such as `visitor` or `person`. */
+            readonly kind: string;
+            /**
+             * @description From then on they are treated like everyone else.
+             * @default null
+             */
+            readonly until?: string | null;
+            readonly variation: string;
+        };
         readonly ChosenVersion: {
             readonly content: components["schemas"]["VersionContent"];
             readonly experiment_id: string;
@@ -1387,6 +1427,25 @@ export interface components {
             readonly is_counted: boolean;
             readonly name: string;
             readonly version_id: string;
+        };
+        /** @description One question about the visitor. */
+        readonly Clause: {
+            /**
+             * @description Such as `country`, or `/address/city` for something inside. `key`, `name` and `anonymous`
+             *     are always there. Not used by `in_segment`.
+             * @default
+             */
+            readonly attribute?: string;
+            readonly is: components["schemas"]["Test"];
+            /** @default visitor */
+            readonly kind?: string;
+            /**
+             * @description Turns the answer around. Someone without the attribute never fits, either way.
+             * @default false
+             */
+            readonly not?: boolean;
+            /** @description One of them is enough. Up to 500, or 5 patterns. */
+            readonly values: readonly unknown[];
         };
         /** @description Off the whole sale, before tax that is added. Of a membership only the first payment is cheaper. */
         readonly CodeOff: {
@@ -1559,6 +1618,24 @@ export interface components {
             readonly type: "grant";
             /** @description The text whose `code_challenge` the person was sent with (RFC 7636). */
             readonly verifier: string;
+        };
+        /** @description What the server of a website decides flags by. */
+        readonly FlagRules: {
+            /**
+             * @description The flags that only we can decide: ask `evaluate_flags` for these. One that is in neither
+             *     decides nothing.
+             */
+            readonly asks: readonly string[];
+            /** @description The key of the draws. With it one can tell what a visitor gets, so it stays on the server. */
+            readonly draw_key: string;
+            /** @description By the key of the flag. */
+            readonly flags: {
+                readonly [key: string]: components["schemas"]["RulesOfFlag"];
+            };
+            /** @description Those that these flags ask for. */
+            readonly segments: {
+                readonly [key: string]: components["schemas"]["Segment"];
+            };
         };
         readonly FlagValue: {
             /** @description The test that counts this visitor. Tell `note_flag_seen` when the value is on their screen. */
@@ -1789,6 +1866,10 @@ export interface components {
             readonly items: readonly components["schemas"]["MyReferral"][];
             /** @description The page of prices with the code filled in. */
             readonly link?: string | null;
+        };
+        readonly Needed: {
+            readonly flag: string;
+            readonly variation: string;
         };
         /** @enum {string} */
         readonly Network: "instagram" | "facebook" | "google_business" | "tiktok" | "youtube" | "threads" | "pinterest" | "linkedin";
@@ -2098,7 +2179,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -2334,6 +2415,18 @@ export interface components {
          *     for it: see [`RequestState::by`].
          */
         readonly RequestState: "new" | "offered" | "agreed" | "declined" | "withdrawn" | "expired";
+        readonly Rule: {
+            /** @description All of them must be true. */
+            readonly all: readonly components["schemas"]["Clause"][];
+            /** @description Made up by whoever adds it, and different from the others of this flag. */
+            readonly id: string;
+            /**
+             * @description For staff.
+             * @default
+             */
+            readonly name?: string;
+            readonly serve: components["schemas"]["Serve"];
+        };
         /** @description Every rule of a studio about bookings. */
         readonly RuleSet: {
             /**
@@ -2395,6 +2488,15 @@ export interface components {
             readonly waitlist_most: number;
             readonly without_pass: components["schemas"]["WithoutPass"];
         };
+        readonly RulesOfFlag: {
+            readonly setting: components["schemas"]["Setting"];
+            /** @description The tests that run. */
+            readonly tests: readonly components["schemas"]["TestAtRule"][];
+            /** @description The value of each variation. */
+            readonly values: {
+                readonly [key: string]: unknown;
+            };
+        };
         readonly SaleLine: {
             /**
              * @description Of a gift card, whose buyer chooses it. Anything else has its price.
@@ -2429,6 +2531,69 @@ export interface components {
             readonly items: readonly components["schemas"]["PublicSession"][];
             /** @description The studio's clock, which `day` and `time` are of. */
             readonly time_zone: string;
+        };
+        /** @description A group of visitors, to use in many flags. Its lists of keys are kept apart from it. */
+        readonly Segment: {
+            /**
+             * @description Whoever fits one of them is in it, unless a list says otherwise.
+             * @default []
+             */
+            readonly rules?: readonly components["schemas"]["SegmentRule"][];
+        };
+        readonly SegmentRule: {
+            readonly all: readonly components["schemas"]["Clause"][];
+            /**
+             * @default {
+             *       "attribute": null,
+             *       "kind": "visitor"
+             *     }
+             */
+            readonly by?: components["schemas"]["By"];
+            /**
+             * Format: uint16
+             * @description Only this part of those who fit, in hundredths of a percent.
+             * @default null
+             */
+            readonly share_bps?: number | null;
+        };
+        /** @description What those get whom a rule fits. */
+        readonly Serve: {
+            /** @constant */
+            readonly type: "one";
+            readonly variation: string;
+        } | {
+            /**
+             * @default {
+             *       "attribute": null,
+             *       "kind": "visitor"
+             *     }
+             */
+            readonly by?: components["schemas"]["By"];
+            /** @description Together exactly 10,000. */
+            readonly shares: readonly components["schemas"]["Share"][];
+            /** @constant */
+            readonly type: "split";
+        } | {
+            /**
+             * @default {
+             *       "attribute": null,
+             *       "kind": "visitor"
+             *     }
+             */
+            readonly by?: components["schemas"]["By"];
+            readonly from: string;
+            /**
+             * @description It stands still from then on, with the share it had.
+             * @default null
+             */
+            readonly held_at?: string | null;
+            /** @description Before it, everyone gets `from`. */
+            readonly starts_at: string;
+            /** @description One after the other. After the last one, everyone gets `to`. */
+            readonly steps: readonly components["schemas"]["Step"][];
+            readonly to: string;
+            /** @constant */
+            readonly type: "gradual";
         };
         readonly ServiceCopy: {
             /** @default  */
@@ -2476,6 +2641,43 @@ export interface components {
              * @default null
              */
             readonly person_id?: string | null;
+        };
+        /** @description How a flag decides in one environment. */
+        readonly Setting: {
+            /**
+             * @description Named visitors, before any rule.
+             * @default []
+             */
+            readonly chosen?: readonly components["schemas"]["Chosen"][];
+            /**
+             * Format: uint32
+             * @description Goes up to draw everyone anew.
+             * @default 0
+             */
+            readonly draw?: number;
+            readonly is_on: boolean;
+            /**
+             * @description Other flags that must be on and give this variation first.
+             * @default []
+             */
+            readonly needs?: readonly components["schemas"]["Needed"][];
+            /** @description What everyone gets while it is off, and when another flag that it needs says no. */
+            readonly off: string;
+            /** @description For everyone whom no rule fits. */
+            readonly otherwise: components["schemas"]["Serve"];
+            /**
+             * @description The first one that fits decides.
+             * @default []
+             */
+            readonly rules?: readonly components["schemas"]["Rule"][];
+        };
+        readonly Share: {
+            /**
+             * Format: uint16
+             * @description In hundredths of a percent.
+             */
+            readonly share_bps: number;
+            readonly variation: string;
         };
         readonly SignedInOnSite: {
             readonly ends_at: string;
@@ -2626,6 +2828,15 @@ export interface components {
             readonly language?: string | null;
         };
         readonly StartsOn: "purchase" | "first_use";
+        readonly Step: {
+            /** Format: uint32 */
+            readonly minutes: number;
+            /**
+             * Format: uint16
+             * @description The part that gets `to` during this step, in hundredths of a percent.
+             */
+            readonly share_bps: number;
+        };
         readonly StudioInfo: {
             readonly language: string;
             readonly locations: readonly components["schemas"]["LocationInfo"][];
@@ -2657,6 +2868,12 @@ export interface components {
         readonly TaxMode: "none" | "exclusive" | "inclusive";
         /** @description How money comes in. */
         readonly Tender: ("card" | "cash" | "check" | "gift_card" | "credit") | "bank" | "external";
+        readonly Test: ("one_of" | "starts_with" | "ends_with" | "contains" | "less" | "at_most" | "greater" | "at_least" | "after" | "version_below" | "version_above") | "matches" | "before" | "version_is" | "in_segment";
+        readonly TestAtRule: {
+            readonly flag_test_id: string;
+            /** @description The rule whose split or gradual change it compares. `null` for that of everyone else. */
+            readonly rule?: string | null;
+        };
         readonly TrackFlagEvent: {
             /**
              * Format: int64
@@ -3443,6 +3660,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["FlagValues"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_flag_rules: {
+        readonly parameters: {
+            readonly query?: {
+                readonly environment?: components["schemas"]["Environment"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FlagRules"];
                 };
             };
             /** @description A problem */

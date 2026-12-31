@@ -115,6 +115,8 @@ pub trait FlagRepo {
 
     /// Without counting whom they name, which takes long in a large one.
     fn segment_rules(&self) -> Result<ByKey<Segment>, DbFault>;
+    /// The segments that name someone, now or before.
+    fn segments_with_names(&self) -> Result<Vec<String>, DbFault>;
     /// By key.
     fn segments(&self) -> Result<Vec<SegmentRow>, DbFault>;
     fn add_segment(&self, segment: &SegmentRow) -> Result<(), DbFault>;

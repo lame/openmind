@@ -19,6 +19,7 @@ use crate::signed::is_key_in_base64;
 const LONGEST_VALUE: usize = 4_000;
 /// One part of a web address.
 const LONGEST_DEPLOYMENT: usize = 63;
+const SHORTEST_MADE_UP_KEY: usize = 32;
 const NEWS_KEY_START: &str = "whsec_";
 
 /// Closed, because a value that nothing reads would only look as if it did something. A new one is
@@ -40,8 +41,18 @@ pub enum Variable {
     /// The app registered with Mailchimp. A pasted key works without.
     MailchimpAppId,
     MailchimpAppSecret,
+    /// Given by Mindbody to whoever runs this instance, to read the studios that allow it.
+    MindbodyAppKey,
     /// Shows that news of emails that came back are from Resend.
     ResendNewsKey,
+    /// Together, these three open the account at Amazon that sends news and offers instead.
+    SesKeyId,
+    /// The other half of that key.
+    SesSecretKey,
+    /// Where that account sends from.
+    SesRegion,
+    /// Stands in the address that Amazon calls when emails came back.
+    SesNewsKey,
 }
 
 /// What a value has to look like.
@@ -55,10 +66,14 @@ pub enum ValueForm {
     EndsWith(&'static str),
     /// Never shown again. It begins with this, where that is known.
     Key(&'static str),
+    /// Never shown again either. Someone here makes it up, and it becomes a part of an address.
+    MadeUpKey,
+    /// One of Amazon's places, such as `us-east-1`.
+    Region,
 }
 
 impl Variable {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 13] = [
         Self::EmailFrom,
         Self::MarketingFrom,
         Self::ResendKey,
@@ -66,7 +81,12 @@ impl Variable {
         Self::GoogleAppSecret,
         Self::MailchimpAppId,
         Self::MailchimpAppSecret,
+        Self::MindbodyAppKey,
         Self::ResendNewsKey,
+        Self::SesKeyId,
+        Self::SesSecretKey,
+        Self::SesRegion,
+        Self::SesNewsKey,
     ];
 
     /// As it is called at Cloudflare too.
@@ -79,7 +99,12 @@ impl Variable {
             Self::GoogleAppSecret => "GOOGLE_APP_SECRET",
             Self::MailchimpAppId => "MAILCHIMP_APP_ID",
             Self::MailchimpAppSecret => "MAILCHIMP_APP_SECRET",
+            Self::MindbodyAppKey => "MINDBODY_APP_KEY",
             Self::ResendNewsKey => "RESEND_NEWS_KEY",
+            Self::SesKeyId => "SES_KEY_ID",
+            Self::SesSecretKey => "SES_SECRET_KEY",
+            Self::SesRegion => "SES_REGION",
+            Self::SesNewsKey => "SES_NEWS_KEY",
         }
     }
 
@@ -95,13 +120,19 @@ impl Variable {
             Self::ResendKey => ValueForm::Key("re_"),
             Self::GoogleAppId => ValueForm::EndsWith(".apps.googleusercontent.com"),
             Self::MailchimpAppId => ValueForm::EndsWith(""),
-            Self::GoogleAppSecret | Self::MailchimpAppSecret => ValueForm::Key(""),
+            Self::GoogleAppSecret
+            | Self::MailchimpAppSecret
+            | Self::MindbodyAppKey
+            | Self::SesSecretKey => ValueForm::Key(""),
             Self::ResendNewsKey => ValueForm::Key(NEWS_KEY_START),
+            Self::SesKeyId => ValueForm::Key("AKIA"),
+            Self::SesRegion => ValueForm::Region,
+            Self::SesNewsKey => ValueForm::MadeUpKey,
         }
     }
 
     pub fn is_secret(self) -> bool {
-        matches!(self.form(), ValueForm::Key(_))
+        matches!(self.form(), ValueForm::Key(_) | ValueForm::MadeUpKey)
     }
 
     /// The value without the spaces around it. `None` if it can't be right.
@@ -124,7 +155,8 @@ impl Variable {
 
 impl ValueForm {
     fn takes(self, text: &str) -> bool {
-        let is_address = |text: &str| text.parse::<Email>().is_ok();
+        // An email service takes a domain with other letters only in its plain form, `xn--…`.
+        let is_address = |text: &str| text.is_ascii() && text.parse::<Email>().is_ok();
         let is_word = |rest: &str| !rest.is_empty() && !rest.contains(char::is_whitespace);
         match self {
             Self::Address => is_address(text),
@@ -136,8 +168,60 @@ impl ValueForm {
             }
             Self::EndsWith(end) => text.strip_suffix(end).is_some_and(is_word),
             Self::Key(start) => text.strip_prefix(start).is_some_and(is_word),
+            Self::MadeUpKey => is_hard_to_guess(text),
+            Self::Region => is_region(text),
         }
     }
+}
+
+/// Long enough that nobody can try them all, and nothing that an address would change.
+fn is_hard_to_guess(text: &str) -> bool {
+    let is_plain = |letter: u8| letter.is_ascii_alphanumeric() || b"-_".contains(&letter);
+    text.len() >= SHORTEST_MADE_UP_KEY && text.bytes().all(is_plain)
+}
+
+/// Where Amazon SES can send from, but for its regions for governments and in China, which have
+/// other addresses. From `botocore` of 2026-12, Amazon's own library. A closed list, because a
+/// secret is used at the address that the region is a part of, and with a wrong one every email
+/// would be lost.
+const REGIONS: [&str; 33] = [
+    "af-south-1",
+    "ap-east-2",
+    "ap-northeast-1",
+    "ap-northeast-2",
+    "ap-northeast-3",
+    "ap-south-1",
+    "ap-south-2",
+    "ap-southeast-1",
+    "ap-southeast-2",
+    "ap-southeast-3",
+    "ap-southeast-4",
+    "ap-southeast-5",
+    "ap-southeast-6",
+    "ap-southeast-7",
+    "ca-central-1",
+    "ca-west-1",
+    "eu-central-1",
+    "eu-central-2",
+    "eu-north-1",
+    "eu-south-1",
+    "eu-south-2",
+    "eu-west-1",
+    "eu-west-2",
+    "eu-west-3",
+    "il-central-1",
+    "me-central-1",
+    "me-south-1",
+    "mx-central-1",
+    "sa-east-1",
+    "us-east-1",
+    "us-east-2",
+    "us-west-1",
+    "us-west-2",
+];
+
+pub fn is_region(text: &str) -> bool {
+    REGIONS.contains(&text)
 }
 
 /// The name of one test deployment, as it stands in its address: `pr-12`.
@@ -300,6 +384,8 @@ mod tests {
             (Variable::MarketingFrom, "news@example.com", true),
             (Variable::MarketingFrom, "Studio <news@example.com>", true),
             (Variable::MarketingFrom, "<news@example.com>", false),
+            (Variable::MarketingFrom, "Niña <news@example.com>", true),
+            (Variable::MarketingFrom, "Studio <news@niña.example>", false),
             (Variable::MarketingFrom, "Studio <news>", false),
             (Variable::MarketingFrom, "Studio\n<news@example.com>", false),
             (Variable::ResendKey, "re_made_up", true),
@@ -334,6 +420,35 @@ mod tests {
         }
         let kept = Variable::EmailFrom.read(" studio@example.com ").unwrap();
         assert_eq!(kept.reveal(), "studio@example.com");
+    }
+
+    #[test]
+    fn what_belongs_to_amazon_is_looked_at_closely() {
+        let made_up = "Ab-_5678901234567890123456789012";
+        for (variable, typed, fits) in [
+            (Variable::SesKeyId, "AKIAMADEUP", true),
+            (Variable::SesKeyId, "ASIAMADEUP", false),
+            (Variable::SesSecretKey, "made/up+", true),
+            (Variable::SesSecretKey, "made up", false),
+            (Variable::SesRegion, "us-east-1", true),
+            (Variable::SesRegion, "eu-west-9", false),
+            (Variable::SesRegion, "us-gov-west-1", false),
+            (Variable::SesRegion, "us-east", false),
+            (Variable::SesRegion, "east-1", false),
+            (Variable::SesRegion, "us--1", false),
+            (Variable::SesRegion, "us-east-1.example.com/", false),
+            (Variable::SesRegion, "us-east-1a", false),
+            (Variable::SesNewsKey, made_up, true),
+            (Variable::SesNewsKey, &made_up[1..], false),
+            (
+                Variable::SesNewsKey,
+                "Ab/45678901234567890123456789012",
+                false,
+            ),
+        ] {
+            assert_eq!(variable.read(typed).is_some(), fits, "{typed:?}");
+        }
+        assert!(Variable::SesNewsKey.is_secret() && !Variable::SesRegion.is_secret());
     }
 
     #[test]

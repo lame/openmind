@@ -11,6 +11,7 @@ import { problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
 import { referralsPage } from './texts/referrals.ts';
 import { schedule } from './texts/schedule.ts';
+import { letterPage } from './texts/letter.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
 import { websites } from './texts/websites.ts';
@@ -30,6 +31,7 @@ export const client = (language: AppLanguage) => ({
   coursesPage: courses[language],
   schedulePage: schedule[language],
   emailsPage: emailsPage[language],
+  letterPage: letterPage[language],
   codesPage: codesPage[language],
   referralsPage: referralsPage[language],
   shopPage: shop[language],

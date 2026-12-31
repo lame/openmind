@@ -37,6 +37,28 @@ pub fn shows(
     }
 }
 
+/// It is sealed for one record. If it came from another that went into this one, it still says so.
+fn secret_of(
+    app: &Authenticator,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Secret, DbFault> {
+    let root = &ask.secrets.root;
+    let all = repos.joining().all_of(person)?.into_iter();
+    let mut opened = all.filter_map(|one| {
+        root.open(
+            Purpose::AuthenticatorSecret,
+            one.as_str(),
+            &app.secret_sealed,
+        )
+        .ok()
+    });
+    opened.next().ok_or(DbFault::Corrupt {
+        column: "secret_sealed",
+    })
+}
+
 fn fits(
     app: &Authenticator,
     person: &Id<Person>,
@@ -44,16 +66,7 @@ fn fits(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<bool, Stop> {
-    let root = &ask.secrets.root;
-    let secret = root
-        .open(
-            Purpose::AuthenticatorSecret,
-            person.as_str(),
-            &app.secret_sealed,
-        )
-        .map_err(|_| DbFault::Corrupt {
-            column: "secret_sealed",
-        })?;
+    let secret = secret_of(app, person, repos, ask)?;
     let step = totp::check(&secret, code, app.last_step, ask.now);
     if let Some(step) = step {
         repos.factors().use_authenticator(person, step, ask.now)?;

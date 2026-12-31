@@ -13,14 +13,17 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `crates/core/src/measure/judge.rs` | `clippy::float_arithmetic` | What the numbers of all visitors say about a test on a flag: averages and chances |
 | `crates/core/src/measure/numbers.rs` | `clippy::float_arithmetic` | The functions of statistics for it |
 | `crates/platform/src/ambient.rs` | `clippy::expect_used` | Without random bytes, keys could be guessed, so nothing may go on |
+| `deploy/src/real.ts` | `no-restricted-globals` | The one place where a request leaves this computer |
+| `deploy/src/real.ts` | `no-restricted-syntax` | The one place where the clock is read |
 | `packages/cli/src/real.ts` | `no-restricted-globals` | The one place where the command line tool reaches the network |
 | `packages/cli/src/real.ts` | `no-restricted-syntax` | The one place where the time comes into the command line tool |
 | `packages/sdk/src/calls.ts` | `@typescript-eslint/consistent-type-assertions` | The same in the kit for websites |
 | `packages/sdk/src/webhook.ts` | `@typescript-eslint/consistent-type-assertions` | A signed message is known to be ours, and its form comes from the same list of types |
+| `tests/worker/src/outbound.rs` | `clippy::disallowed_methods` | Tests `Http::send` itself |
 | `web/src/api/client.ts` | `@typescript-eslint/consistent-type-assertions` | The one place where an answer of the server gets its type |
 | `web/src/box/main.tsx` | `no-restricted-syntax` | The payment box is a small page of its own, without `browser.ts`. The time comes in here |
+| `web/src/elements/flags-server-v1.ts` | `no-restricted-syntax` | A website's own server has no page whose clock could be used. The time comes in here |
 | `web/src/i18n/messages.ts` | `@typescript-eslint/only-throw-error` | This is how React is told to wait for texts that are not there yet |
 | `web/src/i18n/messages.ts` | `@typescript-eslint/consistent-type-assertions` | Each text is looked up when it is read, and the parts have all of them |
 | `web/src/platform/browser.ts` | `no-restricted-syntax` | The one place where the time of the device comes in |
 | `web/src/platform/browser.ts` | `no-restricted-syntax` | The one place where chance comes in |
-| `tests/worker/src/outbound.rs` | `clippy::disallowed_methods` | Tests `Http::send` itself |

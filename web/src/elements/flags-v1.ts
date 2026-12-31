@@ -1,4 +1,5 @@
 import { type Around, type Asking, type Flags, openFlags } from './flags.ts';
+import { makeId, running } from './running.ts';
 
 /**
  * What a website imports to use flags: `import { openFlags } from '…/embed/flags-v1.js'`. Sites keep
@@ -25,35 +26,17 @@ function put(name: string, text: string): void {
   }
 }
 
-/** As `crypto.randomUUID` makes it, which older browsers and pages without https do not have. */
-function makeId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const hex = Array.from(bytes, (byte, place) => {
-    const marked = { 6: (byte % 16) + 64, 8: (byte % 64) + 128 }[place] ?? byte;
-    return marked.toString(16).padStart(2, '0');
-  }).join('');
-  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
-}
-
 const hasPage = typeof document !== 'undefined';
 
 const around: Around = {
   origin: new URL(import.meta.url).origin,
-  send: globalThis.fetch.bind(globalThis),
   kept: {
     take: () => take(KEPT),
     put: (text) => {
       put(KEPT, text);
     },
   },
-  now: () => performance.timeOrigin + performance.now(),
-  makeId,
-  after: (milliseconds, call, repeats = false) => {
-    const timer = repeats ? setInterval(call, milliseconds) : setTimeout(call, milliseconds);
-    return () => {
-      clearInterval(timer);
-    };
-  },
+  ...running,
   onLeave: (call) => {
     if (!hasPage) {
       return () => undefined;

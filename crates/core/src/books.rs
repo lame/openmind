@@ -11,6 +11,7 @@ use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::expense::{ExpenseKind, PaidFrom};
 use crate::id::{Id, Merchant};
 use crate::money::{AmountError, Cents};
 use crate::pay::PaidHow;
@@ -225,6 +226,8 @@ pub enum SourceKind {
     PayStatement,
     /// The same one, when it was paid.
     PaidStatement,
+    /// Rent, supplies and whatever else a person wrote down.
+    Expense,
     ImportRun,
     /// The entry that is taken back.
     JournalEntry,
@@ -555,6 +558,16 @@ pub fn pay_paid(how: PaidHow, amount: Cents) -> Posting {
         credit(from, amount),
     ];
     BalancedEntry::new(EntryKind::InstructorPay, lines)
+}
+
+/// A bill was paid. What was kept for others, such as sales tax, is no cost: less is owed.
+pub fn spent(on: ExpenseKind, from: PaidFrom, amount: Cents) -> Posting {
+    let from = match from {
+        PaidFrom::Bank => Account::Bank,
+        PaidFrom::Drawer => Account::CashOnHand,
+    };
+    let lines = [debit(on.account(), amount), credit(from, amount)];
+    BalancedEntry::new(EntryKind::Expense, lines)
 }
 
 /// What the books start with, when a studio comes from another system.

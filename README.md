@@ -21,6 +21,7 @@ serve the iPhone and Android apps too.
 | `crates/made-up` | A made-up Stripe, for the tests and for a try-out studio |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
 | `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
+| `crates/cloud` | The rules of the managed service. Nothing runs them yet |
 | `web` | The app in React, for clients and for staff |
 | `packages/cli` | The command line tool `openmind`, for people and their assistants. [How to use it](packages/cli/README.md) |
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
@@ -28,6 +29,8 @@ serve the iPhone and Android apps too.
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/gen` | Makes the files in `generated` |
+| `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
+| `tools/release` | Builds and signs a release: `docs/ci-and-releases.md` |
 | `tools/open-backup` | Opens a downloaded backup with the root key alone |
 | `tools/gates` | The checks of our own that run before a commit |
 | `tools/hooks` | Tests that bad commits are refused |
@@ -66,7 +69,7 @@ echo "EMAIL_FROM=studio@example.com" >> crates/api/.dev.vars
 ```
 
 Emails are not sent there: Wrangler writes each to a file and prints its path. News and offers need
-`RESEND_KEY` and `MARKETING_FROM` too. They would really go out, so leave them away unless you mean it.
+`MARKETING_FROM` too, with `RESEND_KEY` or with `SES_KEY_ID`, `SES_SECRET_KEY` and `SES_REGION`. They would really go out, so leave them away unless you mean it.
 All but the first two can also be set in the app, under Settings, Variables and secrets. What is set
 there counts first: `docs/design/22-variables.md`.
 

@@ -26,30 +26,50 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'The secret that belongs to that ID.',
       MAILCHIMP_APP_ID: 'The ID of the app you registered with Mailchimp.',
       MAILCHIMP_APP_SECRET: 'The secret that belongs to that ID.',
+      MINDBODY_APP_KEY: 'The key that Mindbody gave you as a developer.',
       RESEND_NEWS_KEY: 'Shows that news about your emails really comes from Resend.',
+      SES_KEY_ID:
+        'The first half of the key to Amazon SES, which can send news and offers instead of Resend.',
+      SES_SECRET_KEY: 'The other half, which is secret.',
+      SES_REGION: 'Where at Amazon your emails are sent from.',
+      SES_NEWS_KEY: 'Shows that news about your emails really comes from Amazon.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
       MARKETING_FROM: 'Without it, no news or offers are sent.',
-      RESEND_KEY: 'Without it, no news or offers are sent.',
+      RESEND_KEY: 'Without it, news and offers are sent only if Amazon SES is set up.',
       GOOGLE_APP_ID: 'Without it, no app of Google can be connected.',
       GOOGLE_APP_SECRET: 'Without it, no app of Google can be connected.',
       MAILCHIMP_APP_ID: 'Without it, Mailchimp can only be connected with a pasted key.',
       MAILCHIMP_APP_SECRET: 'Without it, Mailchimp can only be connected with a pasted key.',
+      MINDBODY_APP_KEY: 'Without it, a studio can only be brought over from Mindbody with files.',
       RESEND_NEWS_KEY:
-        'Without it, nobody here hears that an address does not work or that someone marked an email as spam.',
+        'Without it, nobody here hears from Resend that an address does not work or that someone marked an email as spam.',
+      SES_KEY_ID: 'Without it, Amazon SES is not used.',
+      SES_SECRET_KEY: 'Without it, Amazon SES is not used.',
+      SES_REGION: 'Without it, Amazon SES is not used.',
+      SES_NEWS_KEY:
+        'Without it, nobody here hears from Amazon that an address does not work or that someone marked an email as spam.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
-      MARKETING_FROM: 'Such as Harbour Yoga <news@example.com>. Resend must know the domain.',
+      MARKETING_FROM:
+        'Such as Harbour Yoga <news@example.com>. Resend or Amazon must know the domain.',
       RESEND_KEY: 'It begins with re_. One that may only send is enough.',
       GOOGLE_APP_ID:
         'It ends with .apps.googleusercontent.com. Connected apps says how to register one.',
       GOOGLE_APP_SECRET: 'Google shows it when you make the client.',
       MAILCHIMP_APP_ID: 'A long number. Connected apps says how to register one.',
       MAILCHIMP_APP_SECRET: 'Mailchimp shows it when you register the app.',
+      MINDBODY_APP_KEY: 'Mindbody shows it on its page for developers, under API keys.',
       RESEND_NEWS_KEY:
         'It begins with whsec_. Resend shows it when you add a webhook there. Its address is that of this app with /hooks/resend at the end, and it is for the events bounced, complained and suppressed.',
+      SES_KEY_ID:
+        'It begins with AKIA. Make a user at Amazon that may only do ses:SendEmail, and an access key for it. Once this, the secret key and the region are set, news and offers go through Amazon and no longer through Resend.',
+      SES_SECRET_KEY: 'Amazon shows it once, together with the key ID.',
+      SES_REGION: 'Such as us-east-1. It is where your domain is verified in Amazon SES.',
+      SES_NEWS_KEY:
+        'Make up 32 letters and digits or more, and note them, because they are not shown again. Then make a standard topic in Amazon SNS, in the same region. In Amazon SES, open your domain, and choose this topic under Notifications for bounces and complaints. Last, subscribe this address to it by HTTPS: that of this app with /hooks/ses/ and these letters at the end.',
     },
     value: 'Value',
     set: 'Set',
@@ -136,33 +156,53 @@ export const variables = both(
       GOOGLE_APP_SECRET: 'El secreto que corresponde a ese ID.',
       MAILCHIMP_APP_ID: 'El ID de la app que registraste con Mailchimp.',
       MAILCHIMP_APP_SECRET: 'El secreto que corresponde a ese ID.',
+      MINDBODY_APP_KEY: 'La clave que Mindbody te dio como desarrollador.',
       RESEND_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Resend.',
+      SES_KEY_ID:
+        'La primera mitad de la clave de Amazon SES, que puede enviar las noticias y ofertas en vez de Resend.',
+      SES_SECRET_KEY: 'La otra mitad, que es secreta.',
+      SES_REGION: 'Desde qué lugar de Amazon salen tus correos.',
+      SES_NEWS_KEY: 'Demuestra que los avisos sobre tus correos vienen de verdad de Amazon.',
     },
     without: {
       EMAIL_FROM:
         'Sin ella no se envía ningún correo. Igual se puede entrar con una llave de acceso.',
       MARKETING_FROM: 'Sin ella no se envían noticias ni ofertas.',
-      RESEND_KEY: 'Sin ella no se envían noticias ni ofertas.',
+      RESEND_KEY: 'Sin ella solo se envían noticias y ofertas si Amazon SES está configurado.',
       GOOGLE_APP_ID: 'Sin él no se puede conectar ninguna app de Google.',
       GOOGLE_APP_SECRET: 'Sin él no se puede conectar ninguna app de Google.',
       MAILCHIMP_APP_ID: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
       MAILCHIMP_APP_SECRET: 'Sin él, Mailchimp solo se conecta con una clave pegada.',
+      MINDBODY_APP_KEY: 'Sin ella, un estudio solo se puede traer de Mindbody con archivos.',
       RESEND_NEWS_KEY:
-        'Sin ella nadie se entera aquí de que una dirección no funciona o de que alguien marcó un correo como spam.',
+        'Sin ella nadie se entera aquí, por Resend, de que una dirección no funciona o de que alguien marcó un correo como spam.',
+      SES_KEY_ID: 'Sin ella no se usa Amazon SES.',
+      SES_SECRET_KEY: 'Sin ella no se usa Amazon SES.',
+      SES_REGION: 'Sin ella no se usa Amazon SES.',
+      SES_NEWS_KEY:
+        'Sin ella nadie se entera aquí, por Amazon, de que una dirección no funciona o de que alguien marcó un correo como spam.',
     },
     hints: {
       EMAIL_FROM:
         'Por ejemplo, studio@example.com. Cloudflare debe tener permiso para enviar desde ella.',
       MARKETING_FROM:
-        'Por ejemplo, Harbour Yoga <news@example.com>. Resend debe conocer el dominio.',
+        'Por ejemplo, Harbour Yoga <news@example.com>. Resend o Amazon debe conocer el dominio.',
       RESEND_KEY: 'Empieza con re_. Basta con una que solo pueda enviar.',
       GOOGLE_APP_ID:
         'Termina en .apps.googleusercontent.com. En Apps conectadas dice cómo registrar una.',
       GOOGLE_APP_SECRET: 'Google lo muestra cuando creas el cliente.',
       MAILCHIMP_APP_ID: 'Un número largo. En Apps conectadas dice cómo registrar una.',
       MAILCHIMP_APP_SECRET: 'Mailchimp lo muestra cuando registras la app.',
+      MINDBODY_APP_KEY:
+        'Mindbody la muestra en su página para desarrolladores, en las claves de API.',
       RESEND_NEWS_KEY:
         'Empieza con whsec_. Resend la muestra cuando agregas allí un webhook. Su dirección es la de esta app con /hooks/resend al final, y es para los eventos bounced, complained y suppressed.',
+      SES_KEY_ID:
+        'Empieza con AKIA. Crea en Amazon un usuario que solo pueda hacer ses:SendEmail, y una clave de acceso para él. Cuando están puestas esta, la clave secreta y la región, las noticias y ofertas salen por Amazon y ya no por Resend.',
+      SES_SECRET_KEY: 'Amazon la muestra una sola vez, junto con el ID de la clave.',
+      SES_REGION: 'Por ejemplo, us-east-1. Es donde tu dominio está verificado en Amazon SES.',
+      SES_NEWS_KEY:
+        'Inventa 32 letras y números o más, y anótalos, porque no se muestran otra vez. Luego crea un tema estándar en Amazon SNS, en la misma región. En Amazon SES, abre tu dominio y elige ese tema en las notificaciones de rebotes y quejas. Por último, suscribe a él por HTTPS esta dirección: la de esta app con /hooks/ses/ y esas letras al final.',
     },
     value: 'Valor',
     set: 'Poner',

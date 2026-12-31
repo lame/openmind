@@ -72,3 +72,156 @@ pub struct TableThenAndNow {
     pub rows_then: u64,
     pub rows_now: u64,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DatabaseState {
+    Ready,
+    Refused,
+}
+
+/// How a database's backups stand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BackupFacts {
+    #[schemars(with = "Option<String>")]
+    pub newest_good_at: Option<Timestamp>,
+    pub newest_good_id: Option<Id<Backup>>,
+    /// The last backup or trial failed. The next one comes by itself.
+    pub is_failing: bool,
+    /// A backup is being copied now.
+    pub is_running: bool,
+    /// How many backups in a row failed. It grows when the one that was asked for fails too.
+    pub failed_tries: u32,
+}
+
+/// Which keys the instance has.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Keys {
+    pub has_root_key: bool,
+    pub has_set_up_code: bool,
+}
+
+/// What the installer sees of an instance, also when its last upgrade failed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub struct InstanceState {
+    /// The plain variable `RELEASE`, where it is set.
+    pub release: Option<String>,
+    pub database: DatabaseState,
+    /// Why the database was refused, in the words of the migration fault.
+    pub fault: Option<String>,
+    /// The steps the database has seen. `None` if it was refused.
+    pub steps_here: Option<u32>,
+    /// The steps this release knows.
+    pub steps_known: u32,
+    /// `None` if the database was refused, because then nobody can tell.
+    pub is_set_up: Option<bool>,
+    #[serde(flatten)]
+    pub keys: Keys,
+    pub has_bucket: bool,
+    /// An address to send from is set, live values included when they can be read.
+    pub sends_email: bool,
+    /// `None` if the database was refused.
+    pub backup: Option<BackupFacts>,
+    /// What waits for a person since a restore. `None` if nothing does.
+    pub held: Option<HeldBack>,
+}
+
+/// What a restore holds back, because it may have been done before.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct HeldBack {
+    pub messages: Vec<HeldKind>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct HeldKind {
+    /// Such as `SendReceipt`.
+    pub kind: String,
+    pub count: u64,
+}
+
+/// The backups that are in the bucket, whatever the database says.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct KeptBackups {
+    /// The newest first.
+    pub items: Vec<KeptBackup>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct KeptBackup {
+    pub backup_id: Id<Backup>,
+    #[schemars(with = "String")]
+    pub made_at: Timestamp,
+    pub can: KeptState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum KeptState {
+    Restore,
+    /// It was sealed with another root key, or is broken.
+    NotOpen,
+    /// A newer release made it.
+    NeedsNewerRelease,
+    /// It was never finished.
+    NotFinished,
+}
+
+/// What a restore would bring back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RestorePreview {
+    pub backup: KeptBackup,
+    /// Empty if the backup cannot be read.
+    pub tables: Vec<TableThen>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TableThen {
+    /// Such as `people`.
+    pub table: String,
+    pub rows_then: u64,
+    /// `None` if the database was refused.
+    pub rows_now: Option<u64>,
+}
+
+/// What came of asking for a restore.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum RestoreAnswer {
+    Restored {
+        /// Memberships whose bills a person has to look at first.
+        memberships_held: u64,
+        /// Whether what was paid, sent, refused or taken away since then is still known.
+        knows_today: bool,
+    },
+    /// Nothing was changed.
+    Refused { why: RestoreRefusal },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RestoreRefusal {
+    NotThere,
+    NotOpen,
+    NeedsNewerRelease,
+    NotFinished,
+    /// The trial in an empty database did not bring everything back.
+    Different,
+    /// Today's data has no backup from just before.
+    NoFreshBackup,
+}
+
+/// What a person decided about what was held back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HeldThen {
+    Send,
+    Drop,
+}
+
+/// The moment a backup asked for by the installer is due.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BackupAsked {
+    #[schemars(with = "String")]
+    pub asked_at: Timestamp,
+}

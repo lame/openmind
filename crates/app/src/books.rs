@@ -90,7 +90,7 @@ pub fn correct(
     write_on(repos, ask, what, wrong.on_day, right)
 }
 
-fn take_back(
+pub(crate) fn take_back(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     merchant: &KeepsBooks,
@@ -190,7 +190,7 @@ pub fn check_next(
 }
 
 /// The day to write something on: its own, or today when that month is closed.
-fn open_day(
+pub(crate) fn open_day(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     merchant: &KeepsBooks,
@@ -228,7 +228,7 @@ pub(crate) fn merchant_or_first(
 }
 
 /// Money is shown and closed for a whole merchant, so a role in one studio is not enough.
-fn for_the_company(permission: Permission) -> Need {
+pub(crate) fn for_the_company(permission: Permission) -> Need {
     Need::Can(permission, Scope::Company)
 }
 

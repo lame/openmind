@@ -9,6 +9,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { useOffer } from '../../parts/company.ts';
 import { SelectField, TextField } from '../../parts/form.tsx';
+import { NotesAt } from '../../parts/notes.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { PersonPicker } from '../../parts/person-picker.tsx';
 import { Shown } from '../../parts/shown.tsx';
@@ -104,12 +105,15 @@ function OnePerson(row: Row1) {
     <Item actions={<Deeds {...row} />}>
       <strong>{fullName(line)}</strong>
       <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      {line.notes.map((note, place) => (
+        <p key={place}>{note}</p>
+      ))}
     </Item>
   );
 }
 
 function Deeds(row: Row1) {
-  const texts = useMessages().deskPage;
+  const { deskPage: texts, notesPage: notes } = useMessages();
   const { studio, line, canCheckIn, worksDesk } = row;
   const input = { studio_id: studio.studio_id, booking_id: line.booking_id };
   const name = fullName(line);
@@ -125,6 +129,16 @@ function Deeds(row: Row1) {
         <ActButton path="/api/v1/desk/undo-check-in" input={input} said={`${texts.undo}: ${name}`}>
           {texts.undo}
         </ActButton>
+      )}
+      {!worksDesk && (
+        <OpenForm label={notes.title} said={notes.about(name)} title={notes.about(name)} isShow>
+          {(_, close) => (
+            <Stack>
+              <NotesAt studio={studio.studio_id} person={line.person_id} />
+              <Row>{close}</Row>
+            </Stack>
+          )}
+        </OpenForm>
       )}
       {worksDesk && (
         <OpenForm label={texts.more} said={`${texts.more}: ${name}`} title={name} isShow>

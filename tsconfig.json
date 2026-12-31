@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "deploy" },
     { "path": "tools" },
     { "path": "tests" },
     { "path": "packages/cli" },

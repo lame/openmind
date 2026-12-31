@@ -10,6 +10,10 @@ use openmind_contract::appointments::{
     MoveAppointmentForClient, SetBookableHours, SetTimeRules,
 };
 use openmind_contract::arrivals::{GetPlanResult, NoteArrival};
+use openmind_contract::auto_emails::{
+    AnswerLetter, ChangeAutoEmail, CountAutoEmail, ListAnswers, LookAtLetter, SetLetterLanguage,
+    TakeOffer, TurnAutoEmail,
+};
 use openmind_contract::board::{
     ChangeProject, ChangeTask, CommentOnTask, CreateProject, CreateTask, GetBoard, GetTask,
     ListClosedTasks, MoveTask, SetUpBoard,
@@ -38,7 +42,8 @@ use openmind_contract::checkout::{
 use openmind_contract::codes::SetPlanOfCode;
 use openmind_contract::company::ChangeCompany;
 use openmind_contract::consents::{
-    GetPersonConsents, SetMyConsents, SetPersonConsents, StopMarketing,
+    GetPersonConsents, PauseWeMissYou, SetMyConsents, SetPersonConsents, SetWeMissYou,
+    StopMarketing,
 };
 use openmind_contract::courses::{
     AddCourseSession, CancelCourseRun, ChangeCourseRun, CreateCourseRun, LeaveCourse,
@@ -46,6 +51,7 @@ use openmind_contract::courses::{
 };
 use openmind_contract::credit::{ChangeCredit, ListClientCredit, ListMyCredit};
 use openmind_contract::discounts::{ChangeDiscount, CreateDiscount};
+use openmind_contract::expenses::{AddExpense, RemoveExpense};
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
@@ -66,15 +72,18 @@ use openmind_contract::forms::{
     NotePaperForm, PublishForm, SetFormServices, SignForm,
 };
 use openmind_contract::gift_cards::{GetGiftCardCode, UseGiftCard, UseGiftCardForClient};
+use openmind_contract::history::GetClientHistory;
 use openmind_contract::homes::{
     AddClientPlace, AddMyPlace, GetVisitAddress, ListClientPlaces, ListMyPlaces, RemoveClientPlace,
     RemoveMyPlace, SetTravelTime,
 };
 use openmind_contract::imports::{
-    CutOver, DecideImportNames, ExplainDifference, GetImport, GetPractice, ListImportRows,
-    ListPastVisits, RunImport, SetImportFile, StartImport, StartImportFile,
+    ConnectOldSystem, CutOver, DecideImportNames, DisconnectOldSystem, ExplainDifference,
+    GetImport, GetPractice, ListImportRows, ListPastVisits, RunImport, SetImportFile, StartImport,
+    StartImportFile,
 };
 use openmind_contract::instructors::{ListStaff, SetInstructor};
+use openmind_contract::joining::{CompareRecords, JoinRecords, KeepApart, ListDoubles};
 use openmind_contract::levels::{
     ArchiveClientLevel, CreateClientLevel, EndClientLevel, GiveClientLevel, OrderClientLevels,
     RenameClientLevel,
@@ -93,6 +102,7 @@ use openmind_contract::memberships::{
     KeepMyMembership, ListClientMemberships, ListMyMemberships, ListOwed, ResumeBilling,
     UnfreezeMembership, UnfreezeMyMembership, WaivePeriod,
 };
+use openmind_contract::notes::{ChangeNote, ListNotes, RemoveNote, WriteNote};
 use openmind_contract::outside::{
     FinishOutsideSignIn, RemoveSignInProvider, SetSignInProvider, StartOutsideSignIn,
 };
@@ -186,19 +196,23 @@ use crate::checkout::in_box::ShowBox;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
 use crate::discounts::ListDiscounts;
+use crate::expenses::ListExpenses;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
 use crate::flags::comparing::{GetFlagTestResults, ListFlagTests};
 use crate::flags::metrics::ListMetrics;
 use crate::flags::plans::ListFlagPlans;
+use crate::flags::rules::GetFlagRules;
 use crate::flags::segments::ListFlagSegments;
 use crate::flags::triggers::ListFlagTriggers;
 use crate::flags::using::GetFlagUse;
 use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
 use crate::instructors::ListInstructors;
+use crate::journal::ListJournal;
 use crate::levels::ListClientLevels;
 use crate::linked::ListConnections;
+use crate::marketing::auto_emails::ListAutoEmails;
 use crate::marketing::calendar::{GetMarketingCalendar, ListPosts};
 use crate::marketing::campaigns::ListCampaigns;
 use crate::marketing::channels::{ListChannels, ListNetworks};
@@ -212,6 +226,7 @@ use crate::marketing::media::ListMedia;
 use crate::marketing::plans::ListMarketingPlans;
 use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::me::{GetMe, ListSessions};
+use crate::month::GetMonthReport;
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
@@ -559,6 +574,11 @@ fn money(visitor: &mut impl Visit) {
     visitor.query::<ListCardAccounts>();
     visitor.query::<ListConnections>();
     visitor.query::<GetMoneyStatement>();
+    visitor.query::<GetMonthReport>();
+    visitor.query::<ListJournal>();
+    visitor.query::<ListExpenses>();
+    visitor.command::<AddExpense>();
+    visitor.command::<RemoveExpense>();
     visitor.command::<CloseMonth>();
     visitor.query::<ListPayouts>();
     visitor.query::<GetCashDrawer>();
@@ -577,14 +597,25 @@ fn campaigns(visitor: &mut impl Visit) {
     visitor.query::<GetMyConsents>();
     visitor.command::<SetMyConsents>();
     visitor.command::<StopMarketing>();
+    visitor.command::<PauseWeMissYou>();
+    visitor.query::<LookAtLetter>();
+    visitor.command::<AnswerLetter>();
+    visitor.command::<TakeOffer>();
+    visitor.command::<SetLetterLanguage>();
+    visitor.query::<ListAnswers>();
+    visitor.command::<SetWeMissYou>();
     visitor.query::<GetPersonConsents>();
     visitor.command::<SetPersonConsents>();
+    visitor.query::<ListAutoEmails>();
+    visitor.query::<CountAutoEmail>();
     visitor.query::<ListCampaigns>();
     visitor.query::<CountAudience>();
     visitor.command::<CreateCampaign>();
     visitor.command::<ChangeCampaign>();
     visitor.command::<ScheduleCampaign>();
     visitor.command::<CancelCampaign>();
+    visitor.command::<ChangeAutoEmail>();
+    visitor.command::<TurnAutoEmail>();
 }
 
 fn time_cards(visitor: &mut impl Visit) {
@@ -712,6 +743,7 @@ fn flags(visitor: &mut impl Visit) {
     visitor.query::<GetSegmentKeys>();
     visitor.command::<RemoveFlagSegment>();
     visitor.query::<EvaluateFlags>();
+    visitor.query::<GetFlagRules>();
     visitor.query::<ListFlagPlans>();
     visitor.command::<PlanFlagChange>();
     visitor.command::<ApproveFlagPlan>();
@@ -746,6 +778,8 @@ fn imports(visitor: &mut impl Visit) {
     visitor.command::<ExplainDifference>();
     visitor.query::<ListPastVisits>();
     visitor.command::<StartImport>();
+    visitor.command::<ConnectOldSystem>();
+    visitor.command::<DisconnectOldSystem>();
     visitor.command::<StartImportFile>();
     visitor.command::<SetImportFile>();
     visitor.command::<DecideImportNames>();
@@ -770,6 +804,15 @@ fn people(visitor: &mut impl Visit) {
     visitor.command::<ChangeTag>();
     visitor.command::<ArchiveTag>();
     visitor.command::<TagPerson>();
+    visitor.query::<GetClientHistory>();
+    visitor.query::<ListNotes>();
+    visitor.query::<ListDoubles>();
+    visitor.query::<CompareRecords>();
+    visitor.command::<JoinRecords>();
+    visitor.command::<KeepApart>();
+    visitor.command::<WriteNote>();
+    visitor.command::<ChangeNote>();
+    visitor.command::<RemoveNote>();
     visitor.command::<UntagPerson>();
 }
 

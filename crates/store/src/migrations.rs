@@ -288,6 +288,34 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0111_practice.sql"),
     },
     Migration {
+        name: "card_asks",
+        sql: include_str!("../migrations/0083_card_asks.sql"),
+    },
+    Migration {
+        name: "notes",
+        sql: include_str!("../migrations/0084_notes.sql"),
+    },
+    Migration {
+        name: "joining",
+        sql: include_str!("../migrations/0085_joining.sql"),
+    },
+    Migration {
+        name: "direct",
+        sql: include_str!("../migrations/0086_direct.sql"),
+    },
+    Migration {
+        name: "expenses",
+        sql: include_str!("../migrations/0126_expenses.sql"),
+    },
+    Migration {
+        name: "auto_emails",
+        sql: include_str!("../migrations/0092_auto_emails.sql"),
+    },
+    Migration {
+        name: "auto_email_answers",
+        sql: include_str!("../migrations/0093_auto_email_answers.sql"),
+    },
+    Migration {
         name: "try_outs",
         sql: include_str!("../migrations/0130_try_outs.sql"),
     },
@@ -305,12 +333,25 @@ pub const ALL: &[Migration] = &[
     },
 ];
 
+/// The fewest steps a release must know to work with a database of this release. It is the length
+/// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
+/// it only when a step takes away or changes something an older release reads, which comes at least
+/// one release after the last code that read it.
+pub const READABLE_FROM: i64 = 79;
+
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (
   version INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
   sha256 TEXT NOT NULL,
   applied_at INTEGER NOT NULL
+) STRICT;
+";
+
+const READERS_TABLE: &str = "
+CREATE TABLE IF NOT EXISTS schema_readers (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  oldest_step INTEGER NOT NULL CHECK (oldest_step > 0)
 ) STRICT;
 ";
 
@@ -362,9 +403,22 @@ pub fn migrate(
     steps: &[Migration],
     now: Timestamp,
 ) -> Result<usize, MigrateFault> {
+    migrate_using(database, steps, now, READABLE_FROM)
+}
+
+fn migrate_using(
+    database: &impl Database,
+    steps: &[Migration],
+    now: Timestamp,
+    readable_from: i64,
+) -> Result<usize, MigrateFault> {
     database.transact(|tx| {
         tx.script(STEPS_TABLE)?;
+        tx.script(READERS_TABLE)?;
         let done = applied(tx)?;
+        if done.len() > steps.len() {
+            return newer_or_ok(tx, &done, steps);
+        }
         let mut ran = 0_usize;
         for (version, step) in (1_i64..).zip(steps) {
             let hash = hash(step.sql);
@@ -377,12 +431,47 @@ pub fn migrate(
                 }
             }
         }
-        if done.len() > steps.len() {
-            let version = i64::try_from(done.len()).unwrap_or(i64::MAX);
-            return Err(MigrateFault::NewerDatabase { version });
-        }
+        let known = i64::try_from(steps.len()).unwrap_or(i64::MAX);
+        write_oldest(tx, known.min(readable_from))?;
         Ok(ran)
     })
+}
+
+/// A database with more steps may still be read when what this release knows has not changed.
+fn newer_or_ok(tx: &impl Sql, done: &[String], steps: &[Migration]) -> Result<usize, MigrateFault> {
+    let version = i64::try_from(done.len()).unwrap_or(i64::MAX);
+    let unchanged = steps
+        .iter()
+        .enumerate()
+        .all(|(at, step)| done.get(at).is_some_and(|before| *before == hash(step.sql)));
+    let known = i64::try_from(steps.len()).unwrap_or(i64::MAX);
+    let readable = oldest_step(tx)?.is_some_and(|oldest| oldest <= known);
+    if unchanged && readable {
+        Ok(0)
+    } else {
+        Err(MigrateFault::NewerDatabase { version })
+    }
+}
+
+fn oldest_step(tx: &impl Sql) -> Result<Option<i64>, DbFault> {
+    let found = tx.rows(
+        "SELECT oldest_step FROM schema_readers WHERE only_one = 1",
+        &[],
+        |row| row.int("oldest_step"),
+    )?;
+    Ok(found.into_iter().next())
+}
+
+fn write_oldest(tx: &impl Sql, oldest: i64) -> Result<(), DbFault> {
+    if oldest_step(tx)? == Some(oldest) {
+        return Ok(());
+    }
+    tx.run(
+        "INSERT INTO schema_readers (only_one, oldest_step) VALUES (1, ?)
+         ON CONFLICT DO UPDATE SET oldest_step = excluded.oldest_step",
+        &[oldest.into()],
+    )?;
+    Ok(())
 }
 
 /// Where the hash of a step is in the list of those that ran.
@@ -454,6 +543,14 @@ mod tests {
     };
     const NOW: Timestamp = Timestamp::UNIX_EPOCH;
 
+    /// SQLite takes more than the database of a Durable Object does, which refuses a comment there.
+    #[test]
+    fn nothing_follows_the_last_statement() {
+        for Migration { name, sql } in ALL {
+            assert!(sql.trim_end().ends_with(';'), "{name}");
+        }
+    }
+
     /// The name and text of everything the schema holds.
     fn shape(database: &Sqlite) -> Vec<(String, String)> {
         database
@@ -471,13 +568,83 @@ mod tests {
         shape(database).into_iter().map(|(name, _)| name).collect()
     }
 
+    fn stored_oldest(database: &Sqlite) -> Option<i64> {
+        database.look(oldest_step).unwrap()
+    }
+
+    #[test]
+    fn the_oldest_readable_step_is_within_the_list() {
+        let readable = usize::try_from(READABLE_FROM).unwrap();
+        assert!((1..=ALL.len()).contains(&readable));
+    }
+
     #[test]
     fn runs_each_step_once() {
         let database = Sqlite::new().unwrap();
         assert_eq!(migrate(&database, &[ONE], NOW), Ok(1));
         assert_eq!(migrate(&database, &[ONE], NOW), Ok(0));
         assert_eq!(migrate(&database, &[ONE, TWO], NOW), Ok(1));
-        assert_eq!(names(&database), ["one", "schema_steps", "two"]);
+        assert_eq!(
+            names(&database),
+            ["one", "schema_readers", "schema_steps", "two"]
+        );
+    }
+
+    #[test]
+    fn the_oldest_readable_step_is_kept_beside_the_steps() {
+        let database = Sqlite::new().unwrap();
+        migrate_using(&database, &[ONE], NOW, 2).unwrap();
+        assert_eq!(stored_oldest(&database), Some(1));
+        migrate_using(&database, &[ONE], NOW, 2).unwrap();
+        assert_eq!(stored_oldest(&database), Some(1));
+        migrate_using(&database, &[ONE, TWO], NOW, 2).unwrap();
+        assert_eq!(stored_oldest(&database), Some(2));
+        migrate_using(&database, &[ONE, TWO], NOW, 5).unwrap();
+        assert_eq!(stored_oldest(&database), Some(2));
+    }
+
+    #[test]
+    fn a_database_from_before_the_readers_table_gets_its_row_at_once() {
+        let database = Sqlite::new().unwrap();
+        migrate_using(&database, &[ONE, TWO], NOW, 2).unwrap();
+        database
+            .transact(|tx| tx.run("DELETE FROM schema_readers", &[]))
+            .unwrap();
+        assert_eq!(stored_oldest(&database), None);
+        assert_eq!(migrate_using(&database, &[ONE, TWO], NOW, 2), Ok(0));
+        assert_eq!(stored_oldest(&database), Some(2));
+    }
+
+    #[test]
+    fn an_older_release_opens_a_newer_database_when_it_may() {
+        let database = Sqlite::new().unwrap();
+        migrate_using(&database, &[ONE, TWO], NOW, 1).unwrap();
+        assert_eq!(migrate_using(&database, &[ONE], NOW, 1), Ok(0));
+        assert_eq!(stored_oldest(&database), Some(1));
+
+        let later = Sqlite::new().unwrap();
+        migrate_using(&later, &[ONE, TWO], NOW, 2).unwrap();
+        assert_eq!(
+            migrate_using(&later, &[ONE], NOW, 2),
+            Err(MigrateFault::NewerDatabase { version: 2 })
+        );
+        later
+            .transact(|tx| tx.run("DELETE FROM schema_readers", &[]))
+            .unwrap();
+        assert_eq!(
+            migrate_using(&later, &[ONE], NOW, 2),
+            Err(MigrateFault::NewerDatabase { version: 2 })
+        );
+    }
+
+    #[test]
+    fn a_newer_database_with_a_changed_step_is_still_newer() {
+        let database = Sqlite::new().unwrap();
+        migrate_using(&database, &[ONE, TWO], NOW, 1).unwrap();
+        assert_eq!(
+            migrate_using(&database, &[TWO], NOW, 1),
+            Err(MigrateFault::NewerDatabase { version: 2 })
+        );
     }
 
     #[test]

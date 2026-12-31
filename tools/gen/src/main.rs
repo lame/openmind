@@ -1,6 +1,7 @@
 //! Prints the files made from the list of actions, as one JSON object of path and text.
 //! `tools/gates/generate.ts` writes or compares them.
 
+mod cases;
 mod document;
 mod permissions;
 mod problems;
@@ -30,6 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "generated/openapi.json": pretty(&document.finish())?,
         "generated/mcp-tools.json": lines(&tools.finish())?,
         "generated/problems.json": pretty(&problems::list()?)?,
+        "generated/flag-cases.json": cases::cases()?,
         "generated/permissions.md": permissions.finish(),
     });
     println!("{files}");

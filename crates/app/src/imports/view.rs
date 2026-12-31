@@ -3,8 +3,9 @@
 use std::collections::BTreeMap;
 
 use openmind_contract::imports::{
-    GetImport, ImportBusy, ImportField, ImportFileInfo, ImportInfo, ImportName, ImportRowInfo,
-    ImportRows, ImportTemplate, ImportView, ListImportRows, ListPastVisits, PastVisit, PastVisits,
+    GetImport, ImportBusy, ImportCards, ImportField, ImportFileInfo, ImportInfo, ImportName,
+    ImportRowInfo, ImportRows, ImportTemplate, ImportView, ListImportRows, ListPastVisits,
+    PastVisit, PastVisits,
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission};
@@ -19,17 +20,16 @@ use openmind_ports::repos::Repos;
 use openmind_ports::repos::imports::{ImportFileRow, ImportRow};
 
 use super::names::Ours;
-use super::{bills_wait, files, found, sees_it};
+use super::{MOST_ASKED, bills_wait, direct, files, found, sees_it};
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 use crate::books::merchant;
+use crate::card_accounts::takes_cards;
 
 const PAGE: u32 = 50;
 const MOST_PAST: u32 = 200;
 
 fn templates() -> Vec<ImportTemplate> {
-    let parts = ImportPart::ALL.into_iter();
-    let parts = parts.filter(|part| *part != ImportPart::SavedCards);
-    let parts = parts.map(|part| {
+    let parts = ImportPart::ALL.into_iter().map(|part| {
         let fields = fields_of(part).iter().copied();
         let fields = fields.map(|(field, wanted)| ImportField { field, wanted });
         ImportTemplate {
@@ -42,6 +42,7 @@ fn templates() -> Vec<ImportTemplate> {
 
 fn busy(step: &Step) -> ImportBusy {
     match step {
+        Step::Fetch(_) => ImportBusy::Fetching,
         Step::Read { .. } | Step::Sweep => ImportBusy::Reading,
         Step::Check => ImportBusy::Checking,
         Step::Prepare | Step::Apply | Step::Lay { .. } | Step::Pay { .. } | Step::Practise => {
@@ -54,9 +55,9 @@ fn busy(step: &Step) -> ImportBusy {
 
 /// The columns that would do, for each thing that a file with these headers could be about.
 fn fits(head: &Head) -> BTreeMap<ImportPart, Columns> {
-    let parts = ImportPart::ALL.into_iter();
-    let parts = parts.filter(|part| *part != ImportPart::SavedCards);
-    let fits = parts.map(|part| (part, suggest(part, &head.headers)));
+    let fits = ImportPart::ALL
+        .into_iter()
+        .map(|part| (part, suggest(part, &head.headers)));
     fits.collect()
 }
 
@@ -100,7 +101,7 @@ fn names(import: &ImportRow, ours: &Ours, repos: &dyn Repos) -> Result<Vec<Impor
     Ok(names.collect())
 }
 
-fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
+fn info(import: ImportRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportInfo, Stop> {
     let files = repos.imports().files(&import.id)?;
     let is_over = matches!(import.state, ImportState::Moved | ImportState::Undone);
     let (mut counts, mut compared) = (Vec::new(), Vec::new());
@@ -119,6 +120,12 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
     let live = seller.keeps_books(None).is_some();
     let follows = Business::ALL.into_iter();
     let follows = follows.filter(|line| !is_over && (!live || seller.lines.follows(*line)));
+    // Before the first bills they matter. After that, a bill without a card says so itself.
+    let without_card = if import.bills_from.is_none() && import.step.is_none() {
+        repos.imports().without_card(&import.id, MOST_ASKED)?
+    } else {
+        Vec::new()
+    };
     Ok(ImportInfo {
         names: names(&import, &ours, repos)?,
         choices: ours.choices(),
@@ -128,6 +135,18 @@ fn info(import: ImportRow, repos: &dyn Repos) -> Result<ImportInfo, Stop> {
         counts,
         compared,
         bills_wait: is_waiting && has_members,
+        cards: ImportCards {
+            missing: u32::try_from(without_card.len()).unwrap_or(u32::MAX),
+            asked_at: import.cards_asked_at,
+            taken: takes_cards(&import.merchant, repos)?,
+        },
+        direct: direct::way(import.source, ask),
+        account: direct::account(&import, repos)?,
+        fetched_at: import.fetched.as_ref().map(|fetched| fetched.at),
+        asked: match &import.step {
+            Some(Step::Fetch(fetch)) => Some(fetch.asked),
+            Some(_) | None => None,
+        },
         follows: follows.collect(),
         live,
         currency: seller.currency.to_string(),
@@ -158,7 +177,7 @@ impl Query for GetImport {
         sees_it()
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<ImportView, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportView, Stop> {
         let mut all = repos.imports().all()?.into_iter();
         let wanted = |import: &ImportRow| {
             let merchant = self.merchant_id.as_ref();
@@ -166,7 +185,7 @@ impl Query for GetImport {
         };
         let import = all.find(|import| wanted(import) && import.state != ImportState::Undone);
         Ok(ImportView {
-            import: import.map(|import| info(import, repos)).transpose()?,
+            import: import.map(|import| info(import, repos, ask)).transpose()?,
             templates: templates(),
         })
     }

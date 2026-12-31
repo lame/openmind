@@ -141,6 +141,12 @@ pub const NAMED: &[(&str, &str)] = &[
          FROM time_lines AS l LEFT JOIN tasks AS t USING (task_id) WHERE l.time_line_id = ?",
     ),
     ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
+    // Whom it is about, and never what it says.
+    (
+        "nte",
+        "SELECT rtrim(p.given_name || ' ' || p.family_name) AS name
+         FROM notes JOIN people AS p USING (person_id) WHERE note_id = ?",
+    ),
     (
         "fts",
         "SELECT f.name || ': ' || (t.plan_json ->> 'name') AS name

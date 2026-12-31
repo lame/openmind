@@ -893,6 +893,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "openmind-cloud"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "futures-util",
+ "jiff",
+ "openmind-core",
+ "openmind-ports",
+]
+
+[[package]]
 name = "openmind-complexity"
 version = "0.1.0"
 dependencies = [
@@ -939,6 +951,7 @@ dependencies = [
 name = "openmind-gen"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "openmind-app",
  "openmind-contract",
  "openmind-core",

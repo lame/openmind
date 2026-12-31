@@ -146,6 +146,19 @@ CREATE TABLE guardianships (
   CHECK (guardian_id <> dependent_id)
 ) STRICT, WITHOUT ROWID;
 
+-- Pairs that look like one person and are not. The smaller id stands first.
+CREATE TABLE people_apart (
+  one_id TEXT NOT NULL REFERENCES people,
+  two_id TEXT NOT NULL REFERENCES people,
+  said_by TEXT NOT NULL REFERENCES people,
+  said_at INTEGER NOT NULL,
+  PRIMARY KEY (one_id, two_id),
+  CHECK (one_id < two_id)
+) STRICT, WITHOUT ROWID;
+
+-- Finds the records that went into another.
+CREATE INDEX people_merged ON people (merged_into) WHERE merged_into IS NOT NULL;
+
 -- A role the company made itself, with the permissions it chose, such as "Weekend desk".
 CREATE TABLE custom_roles (
   custom_role_id TEXT PRIMARY KEY,
@@ -328,7 +341,7 @@ CREATE TABLE notes (
   note_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
   studio_id TEXT REFERENCES studios,
-  session_id TEXT REFERENCES sessions,      -- a note about that visit
+  session_id TEXT REFERENCES sessions,
   audience TEXT NOT NULL CHECK (audience IN ('all_staff','managers','instructors')),
   sensitive INTEGER NOT NULL CHECK (sensitive IN (0,1)),
   body TEXT NOT NULL,
@@ -336,7 +349,8 @@ CREATE TABLE notes (
   created_at INTEGER NOT NULL,
   kind TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note','goal')),
   file_id TEXT REFERENCES files,
-  pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1))
+  pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1)),
+  version INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX notes_person ON notes (person_id, created_at);
 
@@ -1324,16 +1338,24 @@ CREATE TABLE appointment_bills (
   pay_days INTEGER NOT NULL CHECK (pay_days BETWEEN 1 AND 90)
 ) STRICT, WITHOUT ROWID;
 
+-- What a person wrote down that the books cannot know by themselves, such as rent. Its journal entry
+-- says when it counts.
 CREATE TABLE expenses (
   expense_id TEXT PRIMARY KEY,
   merchant_id TEXT NOT NULL REFERENCES merchants,
   studio_id TEXT REFERENCES studios,
-  on_day TEXT NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('rent','utilities','supplies','marketing','software','insurance','wages','tax','other')),
-  payee TEXT NOT NULL,
+  on_day TEXT NOT NULL,                     -- when it was paid; the books have a later day if the month was closed
+  kind TEXT NOT NULL CHECK (kind IN ('rent','utilities','supplies','marketing','software','insurance','wages','tax','other','sales_tax','tips')),
+  payee TEXT NOT NULL CHECK (payee <> ''),
   amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-  receipt_file_id TEXT REFERENCES files,
-  voided_at INTEGER
+  paid_from TEXT NOT NULL CHECK (paid_from IN ('bank','drawer')),
+  note TEXT,
+  added_by TEXT NOT NULL REFERENCES people,
+  added_at INTEGER NOT NULL,
+  removed_by TEXT REFERENCES people,
+  removed_at INTEGER,
+  CHECK (paid_from = 'bank' OR studio_id IS NOT NULL),
+  CHECK ((removed_at IS NULL) = (removed_by IS NULL))
 ) STRICT;
 
 ---------------------------------------------------------------- pay
@@ -1505,6 +1527,67 @@ CREATE TABLE campaign_people (
 CREATE INDEX campaign_people_open ON campaign_people (campaign_id, state DESC, person_id) WHERE state IN ('queued','sending');
 CREATE INDEX campaign_people_person ON campaign_people (person_id);
 
+-- Emails that send themselves: what a studio says at each occasion. No row: as it comes, and off.
+CREATE TABLE auto_emails (
+  studio_id TEXT NOT NULL REFERENCES studios,
+  occasion TEXT NOT NULL,                   -- Occasion, closed set in code
+  is_on INTEGER NOT NULL CHECK (is_on IN (0,1)),
+  number INTEGER NOT NULL CHECK (number > 0), -- days or visits, by occasion
+  link TEXT,
+  letters_json TEXT NOT NULL,               -- AutoLetter by language
+  origin TEXT,                              -- where this instance is, for the links in it
+  approved_by TEXT REFERENCES people,
+  version INTEGER NOT NULL,
+  PRIMARY KEY (studio_id, occasion),
+  CHECK (is_on = 0 OR (origin IS NOT NULL AND approved_by IS NOT NULL))
+) STRICT, WITHOUT ROWID;
+
+-- One row for each of them that went out to someone, or is about to. One that was no longer true
+-- when its time came is deleted.
+CREATE TABLE auto_email_people (
+  auto_email_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  person_id TEXT NOT NULL REFERENCES people,
+  occasion TEXT NOT NULL,
+  entitlement_id TEXT REFERENCES entitlements, -- the pass it is about
+  once_key TEXT NOT NULL UNIQUE,            -- the same for the same email, so nobody gets it twice
+  state TEXT NOT NULL CHECK (state IN ('queued','sending','sent','failed')),
+  on_day TEXT NOT NULL,                     -- when it was planned, at the studio
+  first_sent_at INTEGER,                    -- when it was first handed over
+  created_at INTEGER NOT NULL,
+  settled_at INTEGER
+) STRICT;
+CREATE INDEX auto_email_people_person ON auto_email_people (person_id);
+CREATE INDEX auto_email_people_sent ON auto_email_people (settled_at) WHERE state = 'sent';
+
+-- What the page behind an email that sends itself gives its reader, as a studio wants it.
+CREATE TABLE auto_email_offers (
+  studio_id TEXT NOT NULL,
+  occasion TEXT NOT NULL,
+  product_id TEXT REFERENCES products,      -- a visit or a pack for nothing
+  more_days INTEGER CHECK (more_days > 0),  -- by so many days the pass lasts longer
+  PRIMARY KEY (studio_id, occasion),
+  FOREIGN KEY (studio_id, occasion) REFERENCES auto_emails,
+  CHECK ((product_id IS NULL) <> (more_days IS NULL))
+) STRICT, WITHOUT ROWID;
+
+-- What one email offered when it went out. A later change of the settings takes nothing back.
+CREATE TABLE auto_email_promises (
+  auto_email_id TEXT PRIMARY KEY REFERENCES auto_email_people,
+  product_id TEXT REFERENCES products,
+  more_days INTEGER CHECK (more_days > 0),
+  taken_at INTEGER,
+  CHECK ((product_id IS NULL) <> (more_days IS NULL))
+) STRICT, WITHOUT ROWID;
+
+-- What someone answered to one email, in the words of the company's own language at that time.
+CREATE TABLE auto_email_answers (
+  auto_email_id TEXT PRIMARY KEY REFERENCES auto_email_people,
+  answer TEXT NOT NULL,
+  note TEXT,
+  at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;
+
 -- One row per message to one person. dedupe_key means the same message is never sent twice.
 CREATE TABLE messages (
   message_id TEXT PRIMARY KEY,
@@ -1630,6 +1713,9 @@ CREATE TABLE connections (
 ) STRICT;
 
 CREATE UNIQUE INDEX one_stripe ON connections (merchant_id) WHERE service = 'stripe' AND state <> 'removed';
+-- A merchant has one account at the system that its studios leave.
+CREATE UNIQUE INDEX one_old_system ON connections (merchant_id)
+  WHERE service IN ('mindbody','arketa') AND state <> 'removed';
 -- The whole company has one of each app that is connected on the page for it.
 CREATE UNIQUE INDEX one_link ON connections (service)
   WHERE service IN ('google_calendar','google_drive','mailchimp','quickbooks','zoom') AND person_id IS NULL AND state <> 'removed';
@@ -2675,7 +2761,9 @@ CREATE TABLE imports (
   started_at INTEGER NOT NULL,
   moved_at INTEGER,
   bills_from INTEGER,                       -- when a person let the first bills go out
-  counts_json TEXT                          -- list of Count, as of when it last came to rest
+  counts_json TEXT,                         -- list of Count, as of when it last came to rest
+  cards_asked_at INTEGER,                   -- when the members without a card were last asked for one
+  fetched_json TEXT                         -- Fetched: when the old system was last read directly, and what it said everything of
 ) STRICT;
 CREATE UNIQUE INDEX one_import ON imports (merchant_id) WHERE state <> 'undone';
 
@@ -2919,4 +3007,9 @@ CREATE TABLE schema_steps (
   name TEXT NOT NULL,
   sha256 TEXT NOT NULL,
   applied_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE schema_readers (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  oldest_step INTEGER NOT NULL CHECK (oldest_step > 0)
 ) STRICT;

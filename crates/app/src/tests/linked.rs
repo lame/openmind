@@ -29,7 +29,7 @@ use openmind_testkit::messages::Mailbox;
 use openmind_testkit::stripe::Mishap;
 use openmind_testkit::texts::Phones;
 
-use super::cards::{Nobody, apps_through, no_cards};
+use super::cards::{Nobody, apps_through, no_cards, no_old_systems};
 use super::office::{ANA, BO};
 use super::schedule::{Classes, cancel, change};
 use super::second_factor::read;
@@ -222,6 +222,7 @@ impl Rig {
             programs: &Nobody,
             accounts: &no_cards(),
             apps: &self.apps,
+            old_systems: &no_old_systems(),
         };
         let said = before(services, &studio.store, &ask, (C::FACTS.path, &input));
         let said = said.now_or_never().unwrap()?;

@@ -12,6 +12,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Words } from '../../ui/media.tsx';
 import { Alert, Button, Note, Row, Section } from '../../ui/page.tsx';
+import { AutoEmails } from './auto-emails.tsx';
 import { type Email, EmailFields, missingIn, readEmail } from './email-fields.tsx';
 import { useMoment } from './facts.ts';
 import { GroupSaid, oddCounts } from './group-fields.tsx';
@@ -21,6 +22,15 @@ import { type RowForm, Rows } from './rows.tsx';
 type Studio = Schemas['StudioInfo'];
 
 export function EmailsTab() {
+  return (
+    <>
+      <ToGroups />
+      <AutoEmails />
+    </>
+  );
+}
+
+function ToGroups() {
   const texts = useMessages().emailsPage;
   const places = useRead('/api/v1/places');
   return (

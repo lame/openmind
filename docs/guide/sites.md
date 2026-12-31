@@ -21,7 +21,7 @@ The visitor chooses, signs in, pays and is booked on the studio's website. You d
 
 ## Rules
 
-- **No secret in the website.** Not in the page, not in its source. Nothing here needs one. A website with a server of its own can get a key that makes our limits count each visitor. It opens nothing, and it stays on the server.
+- **No secret in the website.** Not in the page, not in its source. Nothing here needs one. A website with a server of its own can get a key that makes our limits count each visitor. It also gives that server the rules of the studio's feature flags. It stays on the server.
 - **No field for a card.** Cards are typed only into our box.
 - **Never say "paid" or "booked" because the box said something.** Ask the server: `flow.look()`.
 - **Prices come from the API,** and the total from the order. Never work one out. Amounts are whole cents.

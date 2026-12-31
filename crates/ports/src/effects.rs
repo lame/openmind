@@ -4,9 +4,9 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{
-    AppointmentRequest, Booking, Campaign, Challenge, Connection, EffectRow, Experiment, FlagTest,
-    Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost, StoredFile,
-    Substitution, WebhookTarget,
+    AppointmentRequest, AutoEmail, Booking, Campaign, Challenge, Connection, EffectRow, Experiment,
+    FlagTest, Id, Merchant, Order, Payment, PaymentMethod, Person, Refund, Site, SocialPost,
+    StoredFile, Substitution, WebhookTarget,
 };
 use openmind_core::linked::AppProvider;
 use openmind_core::texting::TextKind;
@@ -63,6 +63,8 @@ pub enum Effect {
         at: Timestamp,
         batch: u32,
     },
+    /// Sends one of the emails that send themselves, if it is still true.
+    SendAutoEmail(Id<AutoEmail>),
     /// Tells a person all the news about bookings that waits for them.
     TellOfBookings(Id<Person>),
     /// Reminds of a visit, if it still begins then.
@@ -101,6 +103,13 @@ pub enum Effect {
         order: Id<Order>,
         /// 0 for the bill itself.
         nth: u8,
+    },
+    /// Asks a member who came from another system for a card, unless we have one by now.
+    RemindOfCard {
+        person: Id<Person>,
+        merchant: Id<Merchant>,
+        /// The page where a card is saved.
+        page: String,
     },
     /// Sends someone the numbers of their last week or month, up to this day.
     SendNumbers {
@@ -237,6 +246,7 @@ impl Effect {
             Self::RemindToPost { .. } => "RemindToPost",
             Self::TellOfFlag { .. } => "TellOfFlag",
             Self::SendCampaign { .. } => "SendCampaign",
+            Self::SendAutoEmail(_) => "SendAutoEmail",
             Self::TellOfBookings(_) => "TellOfBookings",
             Self::RemindOfVisit { .. } => "RemindOfVisit",
             Self::TellOfRequest { .. } => "TellOfRequest",
@@ -244,6 +254,7 @@ impl Effect {
             Self::SendText { .. } => "SendText",
             Self::SendReceipt { .. } => "SendReceipt",
             Self::TellOfBill { .. } => "TellOfBill",
+            Self::RemindOfCard { .. } => "RemindOfCard",
             Self::SendNumbers { .. } => "SendNumbers",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",

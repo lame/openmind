@@ -17,7 +17,7 @@ use openmind_ports::programs::Programs;
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
 use serde_json::{Value, json};
 
-use super::cards::{no_apps, no_cards};
+use super::cards::{no_apps, no_cards, no_old_systems};
 use super::office::{ANA, BO, Office, wrong};
 use super::second_factor::read;
 use super::*;
@@ -599,6 +599,7 @@ fn meet(office: &Office, actor: &Actor, site: &Site) -> Result<Option<Said>, Fai
         programs: site,
         accounts: &no_cards(),
         apps: &no_apps(),
+        old_systems: &no_old_systems(),
         texting: &Phones::default(),
     };
     let path = GetAccessAsked::FACTS.path;

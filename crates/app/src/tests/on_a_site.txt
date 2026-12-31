@@ -17,6 +17,7 @@
 /api/v1/public/experiments/seen
 /api/v1/public/experiments/goal
 /api/v1/flags/evaluate
+/api/v1/flags/rules
 /api/v1/flags/seen
 /api/v1/flags/track
 /api/v1/flags/shown

@@ -5,6 +5,7 @@
 #
 # `main` has no run of its own: a pull request must be up to date with it, so what merges is what
 # was tested. The job names are the checks that `main` requires (.github/main-ruleset.json).
+# Every job runs at Ubicloud. The repository variable CI_RUNNER, if there is one, names another machine.
 # tools/gates/ci-workflow.test.ts pins all of this.
 name: CI
 on:
@@ -23,8 +24,8 @@ jobs:
   lint:
     name: lint
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -48,8 +49,8 @@ jobs:
   js-tests:
     name: js-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -64,8 +65,8 @@ jobs:
   rust-tests:
     name: rust-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -81,8 +82,8 @@ jobs:
   worker-tests:
     name: worker-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -108,8 +109,8 @@ jobs:
   hook-tests:
     name: hook-tests
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -135,8 +136,8 @@ jobs:
   worker-bundle:
     name: worker-bundle
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

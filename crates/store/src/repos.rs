@@ -5,6 +5,7 @@ use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::agents::AgentRepo;
 use openmind_ports::repos::appointments::AppointmentRepo;
 use openmind_ports::repos::arrivals::ArrivalRepo;
+use openmind_ports::repos::auto_emails::AutoEmailRepo;
 use openmind_ports::repos::backups::BackupRepo;
 use openmind_ports::repos::balance::BalanceRepo;
 use openmind_ports::repos::board::BoardRepo;
@@ -22,6 +23,7 @@ use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::credit::CreditRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::discounts::DiscountRepo;
+use openmind_ports::repos::expenses::ExpenseRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
@@ -32,9 +34,11 @@ use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
 use openmind_ports::repos::forms::FormRepo;
 use openmind_ports::repos::gift_cards::GiftCardRepo;
+use openmind_ports::repos::history::HistoryRepo;
 use openmind_ports::repos::homes::HomeRepo;
 use openmind_ports::repos::imports::ImportRepo;
 use openmind_ports::repos::jobs::JobRepo;
+use openmind_ports::repos::joining::JoiningRepo;
 use openmind_ports::repos::levels::LevelRepo;
 use openmind_ports::repos::linked::{
     AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo,
@@ -43,6 +47,7 @@ use openmind_ports::repos::marketing::{MarketingRepo, PostRepo};
 use openmind_ports::repos::media::{MediaRepo, UploadRepo};
 use openmind_ports::repos::memberships::MembershipRepo;
 use openmind_ports::repos::news::NewsRepo;
+use openmind_ports::repos::notes::NoteRepo;
 use openmind_ports::repos::orders::OrderRepo;
 use openmind_ports::repos::outside::OutsideRepo;
 use openmind_ports::repos::passes::PassRepo;
@@ -78,6 +83,7 @@ mod agents;
 mod appointments;
 mod arrivals;
 mod audience;
+mod auto_emails;
 mod backups;
 mod balance;
 mod board;
@@ -98,6 +104,7 @@ mod directory;
 mod discounts;
 mod effects;
 mod events;
+mod expenses;
 mod experiments;
 mod exports;
 mod factors;
@@ -109,9 +116,12 @@ mod flags;
 mod folder;
 mod forms;
 mod gift_cards;
+mod history;
 mod homes;
 mod imports;
 mod jobs;
+mod joining;
+pub(crate) use jobs::STANDS_STILL;
 mod levels;
 mod linked;
 mod links;
@@ -119,9 +129,11 @@ mod marketing;
 mod media;
 mod memberships;
 mod news;
+mod notes;
 mod orders;
 mod outside;
 mod passes;
+mod passes_left;
 mod pay;
 mod payment_box;
 mod people;
@@ -231,6 +243,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn time_cards(&self) -> &dyn TimeCardRepo {
         self
     }
+    fn expenses(&self) -> &dyn ExpenseRepo {
+        self
+    }
+
     fn pay(&self) -> &dyn PayRepo {
         self
     }
@@ -334,6 +350,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn levels(&self) -> &dyn LevelRepo {
         self
     }
+    fn auto_emails(&self) -> &dyn AutoEmailRepo {
+        self
+    }
     fn campaigns(&self) -> &dyn CampaignRepo {
         self
     }
@@ -428,6 +447,15 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn tags(&self) -> &dyn TagRepo {
+        self
+    }
+    fn notes(&self) -> &dyn NoteRepo {
+        self
+    }
+    fn joining(&self) -> &dyn JoiningRepo {
+        self
+    }
+    fn history(&self) -> &dyn HistoryRepo {
         self
     }
     fn uploads(&self) -> &dyn UploadRepo {

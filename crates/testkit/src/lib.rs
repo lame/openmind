@@ -12,6 +12,7 @@ pub mod google;
 pub mod http;
 pub mod mailchimp;
 pub mod messages;
+pub mod mindbody;
 pub mod texts;
 pub mod websites;
 

@@ -2,6 +2,7 @@
 
 use std::num::NonZeroI16;
 
+use jiff::civil::Date;
 use openmind_contract::me::Done;
 use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, PassGiven, SetPassEnd, UnfreezePass,
@@ -9,7 +10,7 @@ use openmind_contract::passes::{
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::business::Business;
-use openmind_core::id::{Id, Merchant, Pass};
+use openmind_core::id::{Id, Merchant, Pass, Person};
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
 use openmind_core::pass::{
@@ -17,6 +18,7 @@ use openmind_core::pass::{
 };
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::passes::{NamedPass, NewPass, UseReason, UseRow};
+use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::{DomainEvent, PassChange, Repos};
 
 use super::right_of;
@@ -126,24 +128,35 @@ impl Command for GivePass {
         let given = right_of(&product.terms);
         form.check("product_id", given.is_some());
         form.finish()?;
-        let (uses, valid) = given.ok_or(ProblemCode::NotFound)?;
-        let (from, until) = first_days(valid, earliest_today(repos, ask.now)?);
-        let pass = NewPass {
-            id: ask.new_id()?,
-            person: person.id,
-            product: product.id,
-            merchant: product.merchant,
-            source: PassSource::Courtesy,
-            source_id: None,
-            uses: Some(uses),
-            value: Cents::ZERO,
-            from,
-            until,
-        };
-        repos.passes().add(&pass, ask.now)?;
-        changed(&pass.id, PassChange::Given, repos, ask)?;
-        Ok(PassGiven { pass_id: pass.id })
+        let pass_id = give(person.id, product, repos, ask)?;
+        Ok(PassGiven { pass_id })
     }
+}
+
+/// A visit or a pack for nothing. Whoever calls it has asked whether it may be given.
+pub(crate) fn give(
+    person: Id<Person>,
+    product: ProductRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Id<Pass>, Stop> {
+    let (uses, valid) = right_of(&product.terms).ok_or(ProblemCode::NotFound)?;
+    let (from, until) = first_days(valid, earliest_today(repos, ask.now)?);
+    let pass = NewPass {
+        id: ask.new_id()?,
+        person,
+        product: product.id,
+        merchant: product.merchant,
+        source: PassSource::Courtesy,
+        source_id: None,
+        uses: Some(uses),
+        value: Cents::ZERO,
+        from,
+        until,
+    };
+    repos.passes().add(&pass, ask.now)?;
+    changed(&pass.id, PassChange::Given, repos, ask)?;
+    Ok(pass.id)
 }
 
 impl Command for ChangeVisits {
@@ -215,28 +228,37 @@ impl Command for SetPassEnd {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let pass = own(&self.pass_id, repos, ask)?;
-        if pass.facts.state == PassState::Paused {
-            // Unfreezing moves the last day too, so it would move twice.
-            return Err(ProblemCode::PassFrozen.into());
-        }
-        let today = earliest_today(repos, ask.now)?;
-        let from = match pass.facts.window {
-            Window::Fixed { from, .. } => from,
-            // Its first visit may still be to come, and an earlier one can be booked.
-            Window::FromFirstUse { used, .. } => used.map_or(today, |used| used.first.min(today)),
-        };
-        let mut form = Form::default();
-        form.check("until", today.max(from) <= self.until);
-        form.finish()?;
-        let id = pass.facts.id;
-        repos.passes().set_days(&id, from, self.until)?;
-        bring_up_to_date(&id, repos, ask)?;
-        let until = self.until;
-        let pass = id;
-        let event = DomainEvent::PassExtended { pass, until };
-        repos.events().add(&event, ask.actor, ask.now)?;
-        Ok(Done {})
+        set_end(pass, self.until, repos, ask)
     }
+}
+
+/// Whoever calls it has asked whether the pass may be changed.
+pub(crate) fn set_end(
+    pass: NamedPass,
+    until: Date,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Done, Stop> {
+    if pass.facts.state == PassState::Paused {
+        // Unfreezing moves the last day too, so it would move twice.
+        return Err(ProblemCode::PassFrozen.into());
+    }
+    let today = earliest_today(repos, ask.now)?;
+    let from = match pass.facts.window {
+        Window::Fixed { from, .. } => from,
+        // Its first visit may still be to come, and an earlier one can be booked.
+        Window::FromFirstUse { used, .. } => used.map_or(today, |used| used.first.min(today)),
+    };
+    let mut form = Form::default();
+    form.check("until", today.max(from) <= until);
+    form.finish()?;
+    let id = pass.facts.id;
+    repos.passes().set_days(&id, from, until)?;
+    bring_up_to_date(&id, repos, ask)?;
+    let pass = id;
+    let event = DomainEvent::PassExtended { pass, until };
+    repos.events().add(&event, ask.actor, ask.now)?;
+    Ok(Done {})
 }
 
 impl Command for FreezePass {

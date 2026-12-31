@@ -26,6 +26,7 @@ use crate::card_accounts;
 use crate::checkout::{balance, follow, give_back};
 use crate::flags;
 use crate::linked;
+use crate::marketing::auto_sending;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
@@ -169,6 +170,9 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
         };
         return sending_marketing::send(outside, batch, claimed).await;
     }
+    if let Effect::SendAutoEmail(id) = &claimed.effect {
+        return auto_sending::send(outside, id, claimed).await;
+    }
     if let Effect::SendText {
         person,
         merchant,
@@ -200,7 +204,7 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     }
     let mut message = None;
     outside.store.change(&mut |repos| {
-        message = write(repos, outside, claimed)?;
+        message = write(repos, outside, &for_whom(claimed, repos)?)?;
         Ok(Ending::Keep)
     })?;
     let Some(message) = message else {
@@ -208,6 +212,19 @@ async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResu
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
+}
+
+/// The same for the record that theirs went into, if it was joined with another meanwhile.
+fn for_whom(claimed: &ClaimedEffect, repos: &dyn Repos) -> Result<ClaimedEffect, DbFault> {
+    let mut claimed = claimed.clone();
+    if let Effect::SendNotice { person, .. }
+    | Effect::TellOfBookings(person)
+    | Effect::TellOfRequest { person, .. }
+    | Effect::RemindOfCard { person, .. } = &mut claimed.effect
+    {
+        *person = repos.joining().now_of(person)?;
+    }
+    Ok(claimed)
 }
 
 /// For the texts that go beside an email.
@@ -232,17 +249,7 @@ fn write(
         Effect::SendSiteCode(challenge) => site_code(repos, outside, challenge),
         Effect::SendCardCode(challenge) => card_code(repos, outside, challenge),
         Effect::SendNotice { person, notice } => notice_to(repos, person, *notice),
-        Effect::SendLastNotice {
-            person,
-            address,
-            language,
-            notice,
-        } => last_notice(
-            repos,
-            outside,
-            (person, address),
-            (language.as_deref(), *notice),
-        ),
+        Effect::SendLastNotice { .. } => last_notice(repos, outside, &claimed.effect),
         Effect::TellOfBookings(person) => sending::news(repos, person, &beside),
         Effect::RemindOfVisit {
             booking,
@@ -266,10 +273,16 @@ fn write(
         Effect::SendNumbers { person, until } => {
             telling::numbers::letter(repos, person, *until, now)
         }
+        Effect::RemindOfCard {
+            person,
+            merchant,
+            page,
+        } => saved_cards::letter(repos, (person, merchant), page),
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
         Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
@@ -321,6 +334,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::SendCardCode(_)
         | Effect::SendNotice { .. }
         | Effect::SendLastNotice { .. }
+        | Effect::RemindOfCard { .. }
         | Effect::DeleteFile { .. }
         | Effect::GiveUpClip(_)
         | Effect::ForgetVisitors(_)
@@ -335,6 +349,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::GiveBackAccess { .. }
         | Effect::TellServer(_)
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
         | Effect::RemindToPost { .. } => false,
     }
@@ -387,11 +402,13 @@ async fn act_outside(
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::RemindOfCard { .. }
         | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
         | Effect::RemindToPost { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
+        | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
@@ -492,9 +509,17 @@ fn notice_to(
 fn last_notice(
     repos: &dyn Repos,
     outside: Outside<'_>,
-    (person, sealed): (&Id<Person>, &str),
-    (language, notice): (Option<&str>, Notice),
+    effect: &Effect,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Effect::SendLastNotice {
+        person,
+        address: sealed,
+        language,
+        notice,
+    } = effect
+    else {
+        return Ok(None);
+    };
     let Some(company) = repos.company().get()? else {
         return Ok(None);
     };
@@ -506,9 +531,9 @@ fn last_notice(
         .root
         .open(Purpose::OldAddress, person.as_str(), sealed);
     let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());
-    let language = language.and_then(|language| language.parse().ok());
+    let language = language.as_ref().and_then(|language| language.parse().ok());
     let language = language.unwrap_or(company.default_locale);
-    let letter = words::notice(&language, &company.name, notice);
+    let letter = words::notice(&language, &company.name, *notice);
     Ok(Some(message(to.ok_or(fault)?, letter)))
 }
 
@@ -526,7 +551,7 @@ fn time_to_post(
     Ok(letter.map(|(mailbox, letter)| message(mailbox.email, letter)))
 }
 
-fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
+pub(crate) fn message(to: Email, letter: words::Letter) -> OutgoingMessage {
     OutgoingMessage {
         to,
         subject: letter.subject,

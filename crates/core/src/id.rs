@@ -64,6 +64,7 @@ kinds! {
     Refund = "rfd",
     Payout = "pyt",
     CashCount = "csh",
+    Expense = "xpn",
     PayAgreement = "agr",
     PayStatement = "stm",
     PayExtra = "xtr",
@@ -86,6 +87,7 @@ kinds! {
     Idea = "ide",
     SocialPost = "pst",
     Campaign = "cmp",
+    AutoEmail = "aem",
     MediaItem = "med",
     SocialFeed = "fed",
     StoredFile = "fil",
@@ -113,6 +115,7 @@ kinds! {
     SiteSession = "sis",
     Import = "imp",
     Export = "xpt",
+    Note = "nte",
     SiteKey = "sik",
     WebhookTarget = "whk",
 }
@@ -161,6 +164,16 @@ impl<K: Kind> Id<K> {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// When it was made, in milliseconds, as [`id_text`] wrote it.
+    pub fn made_at_ms(&self) -> u64 {
+        let body = self.0.bytes().skip(K::PREFIX.len().saturating_add(1));
+        let bits = body.fold(0_u128, |bits, letter| {
+            let five = ALPHABET.iter().position(|known| *known == letter);
+            (bits << 5) | u128::try_from(five.unwrap_or_default()).unwrap_or_default()
+        });
+        u64::try_from((bits >> 80) & 0xffff_ffff_ffff).unwrap_or_default()
     }
 }
 
@@ -263,6 +276,7 @@ mod tests {
             let text = id_text(Person::PREFIX, at, random);
             let id: Id<Person> = text.parse().unwrap();
             prop_assert_eq!(id.as_str(), text);
+            prop_assert_eq!(id.made_at_ms(), at);
         });
     }
 

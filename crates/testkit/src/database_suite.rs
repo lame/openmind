@@ -3,7 +3,9 @@
 
 use std::fmt::Debug;
 
-use openmind_ports::database::{Database, DbFault, MAX_INT, MAX_VALUES, Row, Sql, SqlValue};
+use openmind_ports::database::{
+    Database, DbFault, Dropped, MAX_INT, MAX_VALUES, Row, Sql, SqlValue,
+};
 
 /// Why a case failed, in words.
 pub type Outcome = Result<(), String>;
@@ -23,6 +25,8 @@ pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
         ),
         ("a look leaves nothing behind", look_leaves_nothing),
         ("what is written aside goes, and the rest stays", aside),
+        ("one inside another undoes only its own part", nested),
+        ("everything can be taken away and made again", made_anew),
         ("names the rule that refused", names_the_rule),
         ("counts changed rows, not index entries", counts_rows),
         (
@@ -231,6 +235,60 @@ fn aside<D: Database>(db: &D) -> Outcome {
     expect("the answers come back", &settle(result)?, &(2, true))?;
     let left = vec!["a".to_owned(), "d".to_owned()];
     expect("names", &names(db)?, &left)
+}
+
+fn nested<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let result = db.transact(|tx| {
+        add(tx, "a", None)?;
+        db.transact(|tx| add(tx, "b", None))?;
+        db.look(|tx| add(tx, "c", None))?;
+        let refused: Result<(), Ours> = db.transact(|tx| {
+            add(tx, "d", None)?;
+            Err(Ours::Refused(1))
+        });
+        add(tx, "e", None)?;
+        Ok::<_, DbFault>(refused)
+    });
+    expect("the inner error", &settle(result)?, &Err(Ours::Refused(1)))?;
+    let left = ["a", "b", "e"].map(str::to_owned).to_vec();
+    expect("names", &names(db)?, &left)?;
+    let undone: Result<(), Ours> = db.transact(|_| {
+        db.transact(|tx| add(tx, "f", None))?;
+        Err(Ours::Refused(2))
+    });
+    expect("the outer error", &undone, &Err(Ours::Refused(2)))?;
+    expect("names after it", &names(db)?, &left)
+}
+
+/// With rows that point to each other, a trigger that keeps rows, and a view.
+fn made_anew<D: Database>(db: &D) -> Outcome {
+    set_up(db)?;
+    let more = "CREATE VIEW first_ones AS SELECT name FROM parents;
+        CREATE TRIGGER kept BEFORE DELETE ON children BEGIN SELECT raise(ABORT, 'kept'); END;
+        CREATE TABLE hens (hen TEXT PRIMARY KEY, egg TEXT REFERENCES eggs) STRICT;
+        CREATE TABLE eggs (egg TEXT PRIMARY KEY, hen TEXT REFERENCES hens) STRICT;
+        INSERT INTO parents VALUES ('a', 1); INSERT INTO children VALUES ('a');";
+    settle(db.transact(|tx| {
+        tx.script("PRAGMA defer_foreign_keys = ON")?;
+        tx.script(more)?;
+        tx.script("INSERT INTO hens VALUES ('h', 'e'); INSERT INTO eggs VALUES ('e', 'h')")
+    }))?;
+    let emptied = db.transact(|tx| {
+        tx.script("PRAGMA defer_foreign_keys = ON")?;
+        for view in tx.views()? {
+            tx.drop_one(Dropped::View(&view))?;
+        }
+        for table in tx.tables()? {
+            tx.drop_one(Dropped::Table(&table))?;
+        }
+        let left = (tx.views()?.len(), tx.tables()?.len());
+        tx.script(TABLES)?;
+        add(tx, "b", None)?;
+        Ok::<_, DbFault>(left)
+    });
+    expect("left", &settle(emptied)?, &(0, 0))?;
+    expect("names", &names(db)?, &vec!["b".to_owned()])
 }
 
 fn refusal<T>(result: Result<T, DbFault>) -> String {

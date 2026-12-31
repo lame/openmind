@@ -38,13 +38,17 @@
   // elsewhere. Make it once: npx wrangler r2 bucket create openmind-files
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "openmind-files" }],
   // ROOT_SECRET: 32 random bytes in base64url. SETUP_CODE: 16 letters or more, for the first set-up.
+  // RELEASE says what runs. The installer sets it, and opens its own door with a file in the bucket.
   // The rest is set in the app, under Settings, Variables. Where nothing is set there, these count too.
   // EMAIL_FROM: the address emails come from. Without it nothing is sent, and passkeys still work.
   // Those terms allow no news or offers. For these, RESEND_KEY is a key of Resend that may only send,
   // and MARKETING_FROM the address they come from, such as "Studio <news@studio.example>".
+  // Amazon SES instead of Resend: SES_KEY_ID, SES_SECRET_KEY and SES_REGION.
   // GOOGLE_APP_ID and GOOGLE_APP_SECRET: the app that is registered with Google, so that the studio can
   // connect its calendar. Without them the page for it says how to register one.
   // MAILCHIMP_APP_ID and MAILCHIMP_APP_SECRET: the same for Mailchimp. A pasted key works without.
+  // MINDBODY_APP_KEY: from Mindbody's page for developers, to read a studio that moves here. Files work
+  // without.
   "send_email": [{ "name": "EMAIL" }],
   "ratelimits": [
     { "name": "SIGN_IN_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },

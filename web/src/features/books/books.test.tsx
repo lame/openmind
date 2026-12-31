@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { january, januaryReport } from '../../testing/harbour-books.ts';
 import { bay } from '../../testing/harbour-week.ts';
 import { ana, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 
@@ -10,29 +11,6 @@ afterEach(cleanup);
 const keeper: Schemas['Me'] = {
   ...ana,
   permissions: [{ permission: 'money.view' }, { permission: 'money.edit' }],
-};
-const line = (
-  account: string,
-  group: Schemas['StatementLine']['group'],
-  amount: number,
-  other_merchant_id: string | null = null,
-): Schemas['StatementLine'] => ({ account, group, amount, other_merchant_id });
-const january: Schemas['MoneyStatement'] = {
-  merchant_id: 'mer_1',
-  merchant_name: 'Harbour',
-  currency: 'USD',
-  income: 50_000,
-  costs: 1_500,
-  result: 48_500,
-  earned: [line('revenue_classes', 'income', 50_000), line('processing_fees', 'cost', 1_500)],
-  standing: [
-    line('provider_clearing', 'has', 20_000),
-    line('due_between_studios', 'has', 700, 'mer_2'),
-    line('deferred_revenue', 'owes', 9_000),
-  ],
-  closed_through: '2026-11-30',
-  check: { at: '2027-01-05T09:00:00Z', off: [] },
-  merchants: [{ merchant_id: 'mer_1', name: 'Harbour' }],
 };
 const odd = (
   reference: string,
@@ -68,11 +46,18 @@ const atStripe: Schemas['Payouts'] = {
   to_look_at: [],
 };
 const STATEMENT = '/api/v1/money/statement';
+const MONTH = '/api/v1/money/month';
 const PAYOUTS = '/api/v1/money/payouts';
 const CLOSE = '/api/v1/money/close-month';
 const CASH = '/api/v1/money/cash';
 const COUNT = '/api/v1/money/cash/count';
-const office = { '/api/v1/me': keeper, [STATEMENT]: january, [PAYOUTS]: atStripe };
+const office = {
+  '/api/v1/me': keeper,
+  [STATEMENT]: january,
+  [PAYOUTS]: atStripe,
+  [MONTH]: januaryReport,
+  '/api/v1/money/expenses': { merchant_id: 'mer_1', currency: 'USD', items: [], has_more: false },
+};
 const rows = async () => (await screen.findAllByRole('row')).map((row) => row.textContent);
 const items = async () => (await screen.findAllByRole('listitem')).map((one) => one.textContent);
 
@@ -101,7 +86,7 @@ it('shows what a month brought, and what the studio has and owes', async () => {
   open('/books', office);
   await screen.findByRole('heading', { name: 'January 2027' });
   expect(await rows()).toEqual([
-    'WhatHow much',
+    'WhatSo far',
     'Classes and sessions$500.00',
     'Income$500.00',
     'Fees of Stripe$15.00',
@@ -164,11 +149,16 @@ it('names what a person has to look at', async () => {
 });
 
 it('closes a month that is over', async () => {
-  const closed = { ...january, closed_through: '2026-12-31' };
+  const over = {
+    ...januaryReport,
+    from: '2026-12-01',
+    until: '2026-12-31',
+    state: 'over' as const,
+  };
   const sent = open('/books', {
     ...office,
-    [STATEMENT]: [january, january, closed],
-    [CLOSE]: closed,
+    [`${MONTH}?merchant_id=mer_1&month=2026-12-01`]: [over, { ...over, state: 'closed' }],
+    [CLOSE]: {},
   });
   await press('The month before');
   await screen.findByRole('heading', { name: 'December 2026' });
@@ -182,7 +172,8 @@ it('closes a month that is over', async () => {
 
 it('lets only those who may write in the books close them', async () => {
   const me = { ...keeper, permissions: [{ permission: 'money.view' }] };
-  open('/books?month=2026-12', { ...office, '/api/v1/me': me });
+  const over = { ...januaryReport, state: 'over' as const };
+  open('/books?month=2026-12', { ...office, '/api/v1/me': me, [MONTH]: over });
   await screen.findByText('Fees of Stripe');
   expect(screen.queryByRole('button', { name: 'Close this month' })).toBeNull();
 });
@@ -198,6 +189,7 @@ it('goes to the books of another merchant, and to the next month', async () => {
       ...bays,
       earned: january.earned,
     },
+    [`${MONTH}?merchant_id=mer_2&month=2027-01-01`]: { ...januaryReport, lines: [] },
     [PAYOUTS]: { ...atStripe, read_until: null, items: [] },
   });
   expect(await screen.findByText('Between studios: Bay')).toBeTruthy();

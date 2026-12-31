@@ -4,9 +4,12 @@ use std::rc::Rc;
 
 use crate::made_up_cards::MadeUpCards;
 use async_trait::async_trait;
+use openmind_adapters::amazon::news::Topic;
+use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
 use openmind_adapters::client::Outside;
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::live_variables::LiveVariables;
+use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
@@ -34,7 +37,7 @@ use openmind_ports::service::{
 use openmind_store::repos::SqlStore;
 use worker::Env;
 
-fn said(env: &Env, name: &str) -> Option<String> {
+pub fn said(env: &Env, name: &str) -> Option<String> {
     // A variable and a secret are read in the same way.
     let text = env.var(name).ok().map(|text| text.to_string());
     text.filter(|text| !text.is_empty())
@@ -55,12 +58,17 @@ pub fn set_up_code(env: &Env) -> Option<Secret> {
     said(env, "SETUP_CODE").map(Secret::new)
 }
 
-/// What counts where nothing is set in the app.
+/// What counts where nothing is set in the app. It has to look the same as there.
 pub fn given(env: &Env) -> Values {
-    let given = Variable::ALL.into_iter();
-    given
-        .filter_map(|variable| Some((variable, Secret::new(said(env, variable.as_str())?))))
-        .collect()
+    let read = |variable: Variable| {
+        let value = variable.read(&said(env, variable.as_str())?);
+        if value.is_none() {
+            let name = variable.as_str();
+            worker::console_error!("{name} at Cloudflare can't be right, so it does not count");
+        }
+        Some((variable, value?))
+    };
+    Variable::ALL.into_iter().filter_map(read).collect()
 }
 
 /// What makes this a deployment for tests.
@@ -142,6 +150,10 @@ pub fn websites(env: &Env) -> CalledWebsites {
     CalledWebsites::new(outside(env))
 }
 
+pub fn old_systems(env: &Env) -> AllOldSystems {
+    AllOldSystems::new(&outside(env))
+}
+
 pub fn apps(env: &Env) -> AllApps {
     AllApps::new(&outside(env))
 }
@@ -164,9 +176,15 @@ pub fn files(env: &Env) -> BucketFiles {
 #[derive(Debug)]
 pub struct Mail {
     usual: CloudflareEmail,
-    marketing: Option<Resend>,
+    marketing: Option<Marketing>,
     /// In a try-out studio everything is kept here, and nothing is sent.
     kept: Option<KeptMail>,
+}
+
+#[derive(Debug)]
+enum Marketing {
+    Amazon(AmazonSes),
+    Resend(Resend),
 }
 
 pub type KeptMail = Rc<SqlStore<DurableDatabase>>;
@@ -206,29 +224,54 @@ impl MessageSender for Mail {
         self.kept.is_some() || self.marketing.is_some()
     }
 
+    fn knows_marketing_again(&self) -> bool {
+        matches!(self.marketing, Some(Marketing::Resend(_)))
+    }
+
     async fn send_marketing(&self, message: &MarketingMessage) -> Written<()> {
         match (&self.kept, &self.marketing) {
             (Some(store), _) => keep(store, &message.to, &message.subject, &message.text),
-            (None, Some(resend)) => resend.send(message).await,
+            (None, Some(Marketing::Amazon(amazon))) => amazon.send(message).await,
+            (None, Some(Marketing::Resend(resend))) => resend.send(message).await,
             (None, None) => Written::Not(no_account()),
         }
     }
 }
 
+/// Lets a topic of Amazon tell us what became of emails.
+pub async fn say_yes(env: &Env, topic: &Topic) -> Result<(), ServiceFault> {
+    amazon::news::confirm(outside(env), topic).await
+}
+
+/// Whoever has set up both has gone to Amazon, because that takes more steps.
+fn marketing(env: &Env, values: &Values) -> Option<Marketing> {
+    let secret = |variable| values.get(variable).cloned();
+    let text = |variable| secret(variable).map(|value| value.reveal().to_owned());
+    let from = text(Variable::MarketingFrom)?;
+    let keys = secret(Variable::SesKeyId).zip(secret(Variable::SesSecretKey));
+    if let Some(((key_id, key), region)) = keys.zip(text(Variable::SesRegion)) {
+        let account = AmazonAccount {
+            key_id,
+            key,
+            region,
+            from,
+        };
+        return Some(Marketing::Amazon(AmazonSes::new(outside(env), account)));
+    }
+    let key = secret(Variable::ResendKey)?;
+    let account = ResendAccount { key, from };
+    Some(Marketing::Resend(Resend::new(outside(env), account)))
+}
+
 pub fn messages(env: &Env, values: &Values, kept: Option<&KeptMail>) -> Mail {
-    let text = |variable| {
-        let value = values.get(variable);
-        value.map(|value| value.reveal().to_owned())
-    };
-    let key = values.get(Variable::ResendKey).cloned();
-    let account = key.zip(text(Variable::MarketingFrom));
+    let from = values.get(Variable::EmailFrom);
+    let from = from.map(|from| from.reveal().to_owned());
     Mail {
         kept: kept.map(Rc::clone),
         usual: CloudflareEmail {
-            sender: env.send_email("EMAIL").ok().zip(text(Variable::EmailFrom)),
+            sender: env.send_email("EMAIL").ok().zip(from),
         },
-        marketing: account
-            .map(|(key, from)| Resend::new(outside(env), ResendAccount { key, from })),
+        marketing: marketing(env, values),
     }
 }
 

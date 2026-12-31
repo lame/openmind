@@ -57,7 +57,7 @@ fn month(day: Date, months: &[&'static str; 12]) -> &'static str {
 }
 
 /// "Friday, January 8", "viernes 8 de enero".
-pub(super) fn day(day: Date, locale: &Locale) -> String {
+pub(crate) fn day(day: Date, locale: &Locale) -> String {
     let language = language(locale);
     let (weekday, number) = (weekday(day.weekday(), language), day.day());
     match language {

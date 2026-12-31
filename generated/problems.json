@@ -193,6 +193,12 @@
       "status": 409
     },
     {
+      "code": "cannot_join",
+      "means": "Something stands in the way of joining two records. Comparing them says what.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "room_taken",
       "means": "Something else is in the room then. `day` says when.",
       "next": "give_up",

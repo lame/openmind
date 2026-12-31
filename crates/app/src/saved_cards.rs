@@ -11,10 +11,11 @@ use openmind_contract::saved_cards::{
 };
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
-use openmind_core::id::{Id, PaymentMethod, Studio};
+use openmind_core::id::{Id, Merchant, PaymentMethod, Person, Studio};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Effect;
+use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::payments::{
     MethodKind, MethodSeen, PaymentAccounts, Payments, ProviderCustomer,
 };
@@ -26,10 +27,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
-use crate::card_accounts::{account_of, open};
+use crate::card_accounts::{account_of, open, takes_cards};
 use crate::checkout::follow::{outcome, plan};
-use crate::effects::Outside;
+use crate::effects::{Outside, message};
 use crate::memberships::charge::with_new_card;
+use crate::words::card_wanted;
 
 /// When we look by ourselves which card was saved, if the page never told us.
 const LOOKS_AFTER: SignedDuration = SignedDuration::from_mins(15);
@@ -345,6 +347,27 @@ pub async fn read_cards(
         Ok(Ending::Keep)
     })?;
     Ok(Some(Written::Done(())))
+}
+
+/// The email of [`Effect::RemindOfCard`]. `None`: there is a card by now, or no address.
+pub(crate) fn letter(
+    repos: &dyn Repos,
+    (person, merchant): (&Id<Person>, &Id<Merchant>),
+    page: &str,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let payer = Payer {
+        person: person.clone(),
+        merchant: merchant.clone(),
+    };
+    if !usable(&payer, repos)?.is_empty() || !takes_cards(&payer.merchant, repos)? {
+        return Ok(None);
+    }
+    let mailbox = repos.people().mailbox(&payer.person)?;
+    let company = repos.company().get()?;
+    Ok(mailbox.zip(company).map(|(mailbox, company)| {
+        let language = mailbox.language.unwrap_or(company.default_locale);
+        message(mailbox.email, card_wanted(&language, &company.name, page))
+    }))
 }
 
 /// Carries out [`Effect::RemoveCard`]. One that Stripe does not know is gone.

@@ -70,6 +70,8 @@ pub trait CampaignRepo {
         person: &Id<Person>,
         now: Timestamp,
     ) -> Result<(), DbFault>;
+    /// It did not get through, for sure, so it is as if it had never been handed over.
+    fn take_back(&self, campaign: &Id<Campaign>, person: &Id<Person>) -> Result<(), DbFault>;
     fn settle(
         &self,
         campaign: &Id<Campaign>,

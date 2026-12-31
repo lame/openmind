@@ -347,7 +347,9 @@ fn prepare(
     if was_begun(effect, repos)? {
         return Ok(Next::Nothing);
     }
-    let Some(sides) = sides(wanted, repos)? else {
+    // Their record may have gone into another one since this was planned.
+    let person = &repos.joining().now_of(wanted.person)?;
+    let Some(sides) = sides(Wanted { person, ..wanted }, repos)? else {
         return Ok(Next::Nothing);
     };
     let Some(draft) = draft(wanted.about, &sides, repos, now)? else {

@@ -41,6 +41,7 @@ impl BucketArchive {
 
 const PUT: Step = Step("archive.put");
 const GET: Step = Step("archive.get");
+const LIST: Step = Step("archive.list");
 const REMOVE: Step = Step("archive.remove");
 
 #[async_trait(?Send)]
@@ -56,6 +57,25 @@ impl Archive for BucketArchive {
         match found.as_ref().and_then(worker::Object::body) {
             Some(body) => body.bytes().await.map(Some).map_err(down(GET)),
             None => Ok(None),
+        }
+    }
+
+    async fn names(&self, start: &str) -> Result<Vec<String>, ServiceFault> {
+        let bucket = self.bucket(LIST)?;
+        let mut names = Vec::new();
+        let mut cursor = None;
+        loop {
+            let page = bucket.list().prefix(start);
+            let page = match cursor {
+                Some(cursor) => page.cursor(cursor),
+                None => page,
+            };
+            let found = page.execute().await.map_err(down(LIST))?;
+            names.extend(found.objects().iter().map(worker::Object::key));
+            cursor = found.cursor().filter(|_| found.truncated());
+            if cursor.is_none() {
+                return Ok(names);
+            }
         }
     }
 
