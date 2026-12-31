@@ -367,13 +367,17 @@ pub const ALL: &[Migration] = &[
         name: "box_bills",
         sql: include_str!("../migrations/0175_box_bills.sql"),
     },
+    Migration {
+        name: "box_networks",
+        sql: include_str!("../migrations/0176_box_networks.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
 /// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
 /// it only when a step takes away or changes something an older release reads, which comes at least
 /// one release after the last code that read it.
-pub const READABLE_FROM: i64 = 88;
+pub const READABLE_FROM: i64 = 89;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (

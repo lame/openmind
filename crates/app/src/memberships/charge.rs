@@ -150,10 +150,12 @@ pub fn number_after(last: Option<&CardPaymentRow>) -> u32 {
 }
 
 /// The period that an order is the bill of.
-fn period_of(order: &OrderRow, repos: &dyn Repos) -> Result<Option<PeriodRow>, Stop> {
+fn period_of(order: &OrderRow, repos: &dyn Repos) -> Result<Option<PeriodRow>, DbFault> {
     let lines = repos.orders().lines(&order.id)?;
-    let line = lines.first().ok_or(ProblemCode::NotFound)?;
-    Ok(repos.memberships().period_of(&line.line.id)?)
+    match lines.first() {
+        Some(line) => repos.memberships().period_of(&line.line.id),
+        None => Ok(None),
+    }
 }
 
 /// The membership that an order is a bill of.
@@ -161,14 +163,10 @@ pub fn membership_of(
     order: &OrderRow,
     repos: &dyn Repos,
 ) -> Result<Option<MembershipRow>, DbFault> {
-    let lines = repos.orders().lines(&order.id)?;
-    let Some(line) = lines.first() else {
-        return Ok(None);
-    };
-    let Some(period) = repos.memberships().period_of(&line.line.id)? else {
-        return Ok(None);
-    };
-    repos.memberships().get(&period.membership)
+    match period_of(order, repos)? {
+        Some(period) => repos.memberships().get(&period.membership),
+        None => Ok(None),
+    }
 }
 
 /// A no of the bank, and what the person hears of it. Anything else never came to the bank.
@@ -280,7 +278,7 @@ pub fn ask_staff(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(
 }
 
 /// Whether [`ask_staff`] was called for this bill, and nobody said yet that billing goes on.
-pub fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, Stop> {
+pub fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, DbFault> {
     let Some(period) = period_of(order, repos)? else {
         return Ok(false);
     };

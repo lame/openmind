@@ -180,7 +180,8 @@ function PickCard({
 }) {
   const texts = useMessages().payPage;
   const language = useLanguage();
-  const robot = useRobotCheck(shown, look, robots);
+  const isShown = cards.length > 0;
+  const robot = useRobotCheck({ shown, isShown }, look, robots);
   const acting = useAct('/api/v1/checkout/box/pay');
   const pay = async (card_id: string) => {
     if (robot.isNeeded && robot.answer === null) {

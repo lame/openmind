@@ -15,6 +15,8 @@ use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
 const VERIFY: Step = Step("turnstile.verify");
 const ADDRESS: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+/// As `web/src/platform/robot-check.ts` calls it.
+const PAYING: &str = "pay";
 /// Codes that speak about the answer, and not about our settings.
 const BAD_ANSWER: [&str; 3] = [
     "invalid-input-response",
@@ -36,12 +38,31 @@ struct Verified {
     success: bool,
     #[serde(rename = "error-codes", default)]
     codes: Vec<String>,
+    /// What our page said the widget is for.
+    #[serde(default)]
+    action: Option<String>,
+    #[serde(default)]
+    metadata: Metadata,
+}
+
+#[derive(Default, Deserialize)]
+struct Metadata {
+    /// Cloudflare's public test keys, whose answers name no action.
+    #[serde(default)]
+    result_with_testing_key: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Verdict {
     Robot,
     Fault,
+}
+
+impl Verified {
+    /// The same widget may stand on another page too, and an answer from there pays nothing.
+    fn is_for_paying(&self) -> bool {
+        self.metadata.result_with_testing_key || self.action.as_deref() == Some(PAYING)
+    }
 }
 
 /// What the codes of a no say.
@@ -121,10 +142,10 @@ fn code(answer: &Answer) -> Option<SafeCode> {
 }
 
 fn judged(answer: &Answer, verified: Verified) -> Result<bool, ServiceFault> {
-    let Verified { success, codes } = verified;
-    if success {
-        return Ok(true);
+    if verified.success {
+        return Ok(verified.is_for_paying());
     }
+    let codes = verified.codes;
     match verdict(&codes) {
         Verdict::Robot => Ok(false),
         Verdict::Fault => Err(fault(answer, reason(&codes))),
@@ -217,8 +238,15 @@ mod tests {
     #[test]
     fn it_believes_a_yes_and_the_three_codes_about_the_answer() {
         for (body, wanted) in [
-            (r#"{"success":true}"#, true),
-            (r#"{"success":true,"error-codes":[]}"#, true),
+            (r#"{"success":true,"action":"pay"}"#, true),
+            (r#"{"success":true,"error-codes":[],"action":"pay"}"#, true),
+            (
+                r#"{"success":true,"metadata":{"result_with_testing_key":true}}"#,
+                true,
+            ),
+            (r#"{"success":true,"action":"contact"}"#, false),
+            (r#"{"success":true,"action":""}"#, false),
+            (r#"{"success":true}"#, false),
             (
                 r#"{"success":false,"error-codes":["invalid-input-response"]}"#,
                 false,
@@ -328,7 +356,7 @@ mod tests {
 
     #[test]
     fn the_request_carries_the_secret_and_the_answer_only() {
-        let world = world([answer(200, r#"{"success":true}"#)]);
+        let world = world([answer(200, r#"{"success":true,"action":"pay"}"#)]);
         assert_eq!(ask(&world, "an-answer"), Ok(true));
         let sent = world.http.sent();
         assert_eq!(sent.len(), 1);

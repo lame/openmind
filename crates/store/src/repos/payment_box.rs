@@ -123,7 +123,11 @@ impl<S: Sql> PaymentBoxRepo for SqlRepos<'_, S> {
 
     fn declines_of(&self, person: &Id<Person>, since: Timestamp) -> Result<u32, DbFault> {
         let found = self.0.rows(
-            "SELECT count(*) AS n FROM card_declines WHERE person_id = ? AND at > ?",
+            "SELECT (SELECT count(*) FROM card_declines WHERE person_id = ?1 AND at > ?2)
+               + (SELECT count(*) FROM orders JOIN payments USING (order_id)
+                    JOIN box_payments USING (payment_id)
+                  WHERE orders.buyer_id = ?1 AND payments.created_at > ?2 AND payments.state IN
+                    ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain')) AS n",
             &[person.as_str().into(), at(since)],
             |row| number(row, "n"),
         )?;
@@ -132,7 +136,10 @@ impl<S: Sql> PaymentBoxRepo for SqlRepos<'_, S> {
 
     fn declines_from(&self, network: &str, since: Timestamp) -> Result<u32, DbFault> {
         let found = self.0.rows(
-            "SELECT count(*) AS n FROM card_declines WHERE network_hash = ? AND at > ?",
+            "SELECT (SELECT count(*) FROM card_declines WHERE network_hash = ?1 AND at > ?2)
+               + (SELECT count(*) FROM box_payments JOIN payments USING (payment_id)
+                  WHERE network_hash = ?1 AND payments.created_at > ?2 AND payments.state IN
+                    ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain')) AS n",
             &[network.into(), at(since)],
             |row| number(row, "n"),
         )?;

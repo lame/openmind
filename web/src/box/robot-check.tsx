@@ -10,7 +10,8 @@ type Shown = Schemas['BoxShown'];
 export interface RobotState {
   readonly isNeeded: boolean;
   readonly answer: string | null;
-  readonly first: boolean;
+  /** How often it was pressed too early. */
+  readonly early: number;
   readonly failed: boolean;
   readonly place: RefObject<HTMLDivElement | null>;
   readonly again: () => void;
@@ -20,11 +21,11 @@ export interface RobotState {
 interface Inside {
   readonly key: string | null;
   readonly answer: string | null;
-  readonly first: boolean;
+  readonly early: number;
   readonly failed: boolean;
 }
 
-const NONE: Inside = { key: null, answer: null, first: false, failed: false };
+const NONE: Inside = { key: null, answer: null, early: 0, failed: false };
 
 function baseOf(before: Inside, key: string | null): Inside {
   return before.key === key ? before : NONE;
@@ -33,7 +34,7 @@ function baseOf(before: Inside, key: string | null): Inside {
 function answered(before: Inside, key: string, answer: string | null): Inside {
   const base = baseOf(before, key);
   // One that failed tries again by itself, and may have worked after all.
-  return answer === null ? { ...base, key, answer } : { key, answer, first: false, failed: false };
+  return answer === null ? { ...base, key, answer } : { key, answer, early: 0, failed: false };
 }
 
 function broke(before: Inside, key: string): Inside {
@@ -41,7 +42,8 @@ function broke(before: Inside, key: string): Inside {
 }
 
 function waited(before: Inside, key: string): Inside {
-  return { ...baseOf(before, key), key, first: true };
+  const base = baseOf(before, key);
+  return { ...base, key, early: base.early + 1 };
 }
 
 interface Changes {
@@ -115,19 +117,16 @@ const prefersDark = (): boolean =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-color-scheme: dark)').matches;
 
+/** While `isShown` is false, there is no place for it, and nothing is loaded. */
 export function useRobotCheck(
-  shown: Shown,
+  { shown, isShown }: { shown: Shown; isShown: boolean },
   look: Drawn | undefined,
   robots: OpenRobotCheck,
 ): RobotState {
-  const siteKey = shown.robot_check ?? null;
+  const siteKey = isShown ? (shown.robot_check ?? null) : null;
   const language = useLanguage();
-  const key = siteKey === null ? null : `${siteKey}\n${language}`;
   const isDark = look === undefined ? prefersDark() : look.css['color-scheme'] === 'dark';
-  const latest = useRef({ isDark });
-  useEffect(() => {
-    latest.current = { isDark };
-  });
+  const key = siteKey === null ? null : `${siteKey}\n${language}\n${String(isDark)}`;
   const [state, setState] = useState<Inside>(NONE);
   const current = baseOf(state, key);
   const place = useRef<HTMLDivElement>(null);
@@ -154,12 +153,12 @@ export function useRobotCheck(
       isTryOut: shown.is_try_out,
       siteKey,
       language,
-      isDark: latest.current.isDark,
+      isDark,
       spot,
       changes,
     };
     return attach(opening);
-  }, [robots, siteKey, language, key, shown.is_try_out]);
+  }, [robots, siteKey, language, isDark, key, shown.is_try_out]);
   const again = () => {
     if (key !== null) {
       setState((before) => answered(before, key, null));
@@ -174,7 +173,7 @@ export function useRobotCheck(
   return {
     isNeeded: siteKey !== null,
     answer: current.answer,
-    first: current.first,
+    early: current.early,
     failed: current.failed,
     place,
     again,
@@ -184,7 +183,7 @@ export function useRobotCheck(
 
 export function RobotCheck({ robot }: { robot: RobotState }) {
   const texts = useMessages().payPage;
-  const { isNeeded, failed, first, place } = robot;
+  const { isNeeded, failed, early, place } = robot;
   if (!isNeeded) {
     return null;
   }
@@ -193,7 +192,8 @@ export function RobotCheck({ robot }: { robot: RobotState }) {
       <p>{texts.boxRobot}</p>
       <div ref={place} />
       {failed && <Alert>{texts.boxNoRobot}</Alert>}
-      {first && <Alert>{texts.boxRobotFirst}</Alert>}
+      {/* A new one each time, or a second press would not be read out. */}
+      {early > 0 && <Alert key={early}>{texts.boxRobotFirst}</Alert>}
     </>
   );
 }

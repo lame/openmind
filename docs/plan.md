@@ -358,7 +358,7 @@ Each piece of work takes a range, so that two never use the same number.
 | Range | For | Used |
 |---|---|---|
 | 0001 to 0133 | What is merged | Leave the gaps |
-| 0134, 0175 to 0179 | Payment box and try-out studio | 0175 |
+| 0134, 0175 to 0179 | Payment box and try-out studio | 0175, 0176 |
 | 0135 to 0139 | Hosting | |
 | 0140 to 0149 | Video and live | 0140, 0141 |
 | 0150 to 0154 | Websites that sign in with Openmind | 0150, 0151 |

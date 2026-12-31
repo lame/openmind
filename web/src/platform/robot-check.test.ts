@@ -77,6 +77,15 @@ it('renders one widget, and says what its callbacks say', async () => {
   expect(remove).toHaveBeenCalledWith('widget_1');
 });
 
+it('says when the browser is too old for the check', async () => {
+  const { seen } = fake();
+  const { turnstile } = await import('./robot-check.ts');
+  const { ask, onFailed } = asked();
+  await turnstile(ask);
+  seen[0]?.options['unsupported-callback']();
+  expect(onFailed).toHaveBeenCalledOnce();
+});
+
 it('loads the script once for all, and takes a failed one away', async () => {
   const appended: HTMLScriptElement[] = [];
   vi.spyOn(document.head, 'append').mockImplementation((...nodes: (Node | string)[]) => {

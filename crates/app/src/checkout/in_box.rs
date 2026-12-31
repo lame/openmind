@@ -56,12 +56,11 @@ pub fn ticket_for(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Option<BoxTicket>, DbFault> {
-    let last = repos.card_payments().last_of(&order.id)?;
     let Some(Opening { ends_at, .. }) = opening(order, repos)? else {
         return Ok(None);
     };
     let is_in_box = repos.payment_box().credit_in_box(&order.id)?.is_some();
-    if !is_in_box || is_over(order, last.as_ref(), repos, ask)? {
+    if !is_in_box || is_over(order, repos, ask)? {
         return Ok(None);
     }
     let ticket = ticket(&ask.secrets.root, &order.id, ends_at);
@@ -259,7 +258,7 @@ fn stands(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BoxNow, 
         Some(_) | None => None,
     };
     let is_opened = is_opened(order, repos, ask)?;
-    let is_over = is_over(order, last.as_ref(), repos, ask)?;
+    let is_over = is_over(order, repos, ask)?;
     Ok(now(order, payment, (seen, is_opened), is_over))
 }
 

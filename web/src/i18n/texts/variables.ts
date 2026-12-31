@@ -190,7 +190,7 @@ export const variables = both(
       REALTIME_TOKEN:
         'Una clave que puede usar allí Realtime, que da las salas de los seminarios y reuniones.',
       TURNSTILE_SITE_KEY:
-        'Le dice al navegador cómo es la comprobación de robots de Cloudflare Turnstile.',
+        'Identifica ante el navegador la comprobación de robots de Cloudflare Turnstile.',
       TURNSTILE_SECRET_KEY:
         'Con ella, nuestro servidor le pregunta a Turnstile si respondió una persona.',
     },

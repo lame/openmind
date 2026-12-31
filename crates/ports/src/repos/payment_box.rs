@@ -65,7 +65,10 @@ pub trait PaymentBoxRepo {
         network: &str,
         at: Timestamp,
     ) -> Result<(), DbFault>;
+    /// The cards of this person that were declined since then, and those that are asked now: any of
+    /// them may be declined too, and several can be tried at the same moment.
     fn declines_of(&self, person: &Id<Person>, since: Timestamp) -> Result<u32, DbFault>;
+    /// The same for a network.
     fn declines_from(&self, network: &str, since: Timestamp) -> Result<u32, DbFault>;
     /// With a keyed hash of the address that it goes to.
     fn add_card_code(

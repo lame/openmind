@@ -2533,6 +2533,7 @@ CREATE TABLE box_payments (
   network_hash TEXT,                        -- of the box's call. NULL after a day
   CHECK ((confirmation_token IS NULL) <> (payment_method_id IS NULL))
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX box_payments_network ON box_payments (network_hash) WHERE network_hash IS NOT NULL;
 
 -- Declined cards in the box, to be counted for a person and a network. Deleted after a day.
 CREATE TABLE card_declines (

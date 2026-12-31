@@ -28,6 +28,7 @@ interface TurnstileOptions {
   readonly 'expired-callback': () => void;
   readonly 'timeout-callback': () => void;
   readonly 'error-callback': () => boolean;
+  readonly 'unsupported-callback': () => void;
 }
 
 interface TurnstileApi {
@@ -90,6 +91,7 @@ export const turnstile = async (asked: RobotAsk): Promise<RobotWidget | null> =>
       language: asked.language,
       theme: asked.isDark ? 'dark' : 'light',
       size: 'flexible',
+      // Our server takes no answer that was given for anything else.
       action: 'pay',
       callback: (answer) => {
         asked.onAnswer(answer);
@@ -104,6 +106,10 @@ export const turnstile = async (asked: RobotAsk): Promise<RobotWidget | null> =>
         asked.onAnswer(null);
         asked.onFailed();
         return true;
+      },
+      'unsupported-callback': () => {
+        asked.onAnswer(null);
+        asked.onFailed();
       },
     });
     return {

@@ -709,6 +709,13 @@ fn the_made_up_bank_saves_a_card() {
     assert_eq!(scene.fake.cards(), 1);
     scene.fake.bank_checks("seti_cus_999", true);
     assert_eq!(scene.fake.cards(), 1);
+    // Anyone may ask for this, so it has an end.
+    for _ in 0..19 {
+        scene.fake.bank_checks("seti_cus_000", true);
+    }
+    let full = scene.fake.types_in(save.reveal(), GOOD_CARD);
+    scene.fake.bank_checks("seti_cus_000", true);
+    assert_eq!((full, scene.fake.cards()), (TypedIn::Closed, 20));
 }
 
 /// The studio's database takes no text without end.

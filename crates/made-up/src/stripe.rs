@@ -53,6 +53,8 @@ pub const CAREFUL_BANK: &str = "pm_careful";
 pub const LATE_CARD: &str = "pm_late";
 /// How many seconds the late card is on its way.
 pub const LANDS_AFTER: i64 = 15;
+/// That one client can save on our own pages.
+const MOST_CARDS: usize = 20;
 
 /// What became of a card that the person typed into the form of a page.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -700,7 +702,7 @@ impl FakeStripe {
             return TypedIn::Closed;
         }
         match card {
-            GOOD_CARD | LATE_CARD => {
+            GOOD_CARD | LATE_CARD if self.has_room(customer) => {
                 self.saves_card(customer);
                 TypedIn::Taken
             }
@@ -708,6 +710,15 @@ impl FakeStripe {
             CAREFUL_BANK => TypedIn::BankAsks,
             _ => TypedIn::Closed,
         }
+    }
+
+    /// Anyone can ask a try-out for this, and all of it has to fit into one place.
+    fn has_room(&self, customer: &str) -> bool {
+        let cards = self.cards.borrow();
+        let own = cards
+            .iter()
+            .filter(|card| card.customer.as_deref() == Some(customer));
+        own.count() < MOST_CARDS
     }
 
     fn types_in_payment(&self, id: &str, card: &str) -> TypedIn {
@@ -1151,7 +1162,7 @@ impl FakeStripe {
                 .borrow()
                 .iter()
                 .any(|one| one.as_str() == customer);
-            if is_good && is_known {
+            if is_good && is_known && self.has_room(customer) {
                 self.saves_card(customer);
             }
             return;

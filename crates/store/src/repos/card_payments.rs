@@ -133,6 +133,18 @@ impl<S: Sql> CardPaymentRepo for SqlRepos<'_, S> {
         )?))
     }
 
+    fn last_in_box(&self, order: &Id<Order>) -> Result<Option<CardPaymentRow>, DbFault> {
+        let sql = payments!(
+            "order_id = ? AND payment_id IN (SELECT payment_id FROM box_payments)
+             ORDER BY attempt DESC LIMIT 1"
+        );
+        Ok(first(self.0.rows(
+            sql,
+            &[order.as_str().into()],
+            payment,
+        )?))
+    }
+
     fn by_provider(
         &self,
         merchant: &Id<Merchant>,

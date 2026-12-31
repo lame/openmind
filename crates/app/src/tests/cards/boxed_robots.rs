@@ -234,3 +234,28 @@ fn a_try_out_has_a_made_up_check() {
     assert_eq!(frame.answers(Some("a guess")), needed);
     assert_eq!(frame.answers(Some(MADE_UP_ANSWER)), None);
 }
+
+/// The next one is not declined yet, but it may be.
+#[test]
+fn cards_that_are_asked_at_the_same_moment_count_too() {
+    let mut frame = after_one_and(BO_ID, 3, keys());
+    frame.orders_again();
+    assert_eq!(frame.shows().robot_check, None);
+    assert_eq!(frame.answers(None), None);
+    frame.orders_again();
+    let needed = Some(ProblemCode::NeedsRobotCheck);
+    assert_eq!(frame.answers(None), needed);
+    // Once the first one is paid, there are four again.
+    frame.shop.till.works();
+    assert_eq!(frame.answers(None), None);
+}
+
+#[test]
+fn cards_asked_from_one_network_at_the_same_moment_count_too() {
+    let mut frame = after_one_and(ANA_ID, 8, keys());
+    frame.orders_again();
+    assert_eq!(frame.answers(None), None);
+    frame.orders_again();
+    let needed = Some(ProblemCode::NeedsRobotCheck);
+    assert_eq!(frame.answers(None), needed);
+}

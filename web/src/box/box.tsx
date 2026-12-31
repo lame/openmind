@@ -401,7 +401,7 @@ function Typing({
   const language = useLanguage();
   const { page, outside } = card;
   const { around, form } = useForm(shown, card);
-  const robot = useRobotCheck(shown, card.look, card.robots);
+  const robot = useRobotCheck({ shown, isShown: form != null }, card.look, card.robots);
   const acting = useAct('/api/v1/checkout/box/pay');
   const [state, setState] = useState<{ busy: boolean; wrong?: string }>({
     busy: false,

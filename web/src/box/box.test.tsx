@@ -590,6 +590,56 @@ it('does not send a card before the check has an answer', async () => {
   expect(card.read).not.toHaveBeenCalled();
 });
 
+it('opens the check anew when the look turns dark', async () => {
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, stripe().stripe, robot.robots);
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  const look = {
+    text: '#ffffff',
+    background: '#111111',
+    accent: '#eeeeee',
+    fontSize: 16,
+    corner: 0,
+    font: 'sans',
+    labels: 'above',
+  };
+  says({ v: 1, type: 'look', look });
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(2);
+  });
+  expect(robot.close).toHaveBeenCalledOnce();
+  expect(robot.asked[1]?.isDark).toBe(true);
+});
+
+it('sends no answer that is over by now, and says so at each press', async () => {
+  const robot = robotCheck();
+  const sent = open({ [SHOW]: [robotShown] }, stripe().stripe, robot.robots);
+  says(hello);
+  await waitFor(() => {
+    expect(robot.asked).toHaveLength(1);
+  });
+  act(() => {
+    robot.asked[0]?.onAnswer('answer_1');
+    robot.asked[0]?.onAnswer(null);
+  });
+  await press('Pay $96.30');
+  const first = await screen.findByText('Please finish the check above first.');
+  await press('Pay $96.30');
+  expect(await screen.findByText('Please finish the check above first.')).not.toBe(first);
+  expect(sent.map(({ path }) => path)).not.toContain(PAY);
+});
+
+it('opens no check beside a form that can not be shown', async () => {
+  const robot = robotCheck();
+  open({ [SHOW]: [robotShown] }, () => Promise.resolve(null), robot.robots);
+  says(hello);
+  await screen.findByText('The form can not be shown here.');
+  expect(robot.asked).toEqual([]);
+});
+
 it('sends the answer with a new card, and asks for another after a try', async () => {
   const card = stripe();
   const robot = robotCheck();

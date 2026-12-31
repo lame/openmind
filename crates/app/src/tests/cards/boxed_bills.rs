@@ -3,6 +3,7 @@
 
 use openmind_contract::checkout::Checkout;
 use openmind_contract::payment_box::BoxNow;
+use openmind_contract::sales::{DeskPayment, DeskTender, PaySale};
 use openmind_contract::saved_cards::PayMyBill;
 use openmind_core::id::Order;
 use openmind_core::order::OrderState;
@@ -36,6 +37,21 @@ fn opens(shop: &Shop, order_id: &Id<Order>) -> Outcome {
 /// Bo opens the box for that bill on the studio's website.
 fn on_the_website() -> Frame {
     let shop = owing();
+    let order = shop.owes().order_id;
+    let begun: Checkout = read(opens(&shop, &order));
+    Frame {
+        at_box: at_box(&begun),
+        order,
+        shop,
+    }
+}
+
+/// The same, ten minutes before the daily work charges the saved card once more.
+fn shortly_before_ten() -> Frame {
+    let shop = owing();
+    let clock = &shop.till.clock;
+    let before_ten: Timestamp = "2027-02-06T14:50:00Z".parse().unwrap();
+    clock.pass(before_ten.duration_since(clock.now()));
     let order = shop.owes().order_id;
     let begun: Checkout = read(opens(&shop, &order));
     Frame {
@@ -279,17 +295,7 @@ fn a_box_that_was_left_does_not_stop_the_next_try_of_the_saved_card() {
 
 #[test]
 fn the_saved_card_and_the_box_never_pay_both() {
-    let shop = owing();
-    let clock = &shop.till.clock;
-    let before_ten: Timestamp = "2027-02-06T14:50:00Z".parse().unwrap();
-    clock.pass(before_ten.duration_since(clock.now()));
-    let order = shop.owes().order_id;
-    let begun: Checkout = read(opens(&shop, &order));
-    let frame = Frame {
-        at_box: at_box(&begun),
-        order,
-        shop,
-    };
+    let frame = shortly_before_ten();
     assert_eq!(frame.tries_new("ctoken_empty"), REFUSED);
     // The daily work begins to charge the card that is kept.
     let clock = &frame.shop.till.clock;
@@ -356,6 +362,8 @@ fn a_bill_that_a_person_has_to_look_at_is_not_paid_in_the_box() {
         "UPDATE memberships SET billing_hold = 'staff';
          UPDATE billing_periods SET next_try_at = NULL, state = 'due' WHERE number = 2;",
     );
+    assert_eq!(frame.now(), BoxNow::Over);
+    assert_eq!(frame.checks().payment_box, None);
     assert_eq!(frame.cannot_pay(), Some(ProblemCode::WrongMoment));
     frame.leaves();
     let again = opens(&frame.shop, &frame.order);
@@ -428,4 +436,58 @@ fn a_program_without_a_page_is_sent_to_our_own() {
     };
     let refused = execute::<PayMyBill>(&studio.store, &studio.ask(&actor), sent);
     assert_eq!(code(refused), Some(ProblemCode::OnOurPagesOnly));
+}
+
+#[test]
+fn what_the_saved_card_meets_opens_no_box_again() {
+    let frame = shortly_before_ten();
+    for _ in 0..4 {
+        assert_eq!(frame.tries_new("ctoken_empty"), REFUSED);
+    }
+    assert_eq!(frame.tries_new("ctoken_empty"), NO_MORE);
+    let studio = &frame.shop.till.office.studio;
+    let tries = || studio.count("SELECT count(*) AS n FROM payments");
+    let before = tries();
+    frame.shop.till.stripe.turns(EMPTY_CARD);
+    frame.shop.till.clock.pass(minutes(10));
+    frame.shop.jobs();
+    frame.shop.waits(minutes(15));
+    assert_eq!(tries(), before + 1, "the saved card was asked");
+    assert_eq!(frame.now(), BoxNow::Over);
+    assert_eq!(frame.checks().payment_box, None);
+    assert_eq!(frame.cannot_pay(), Some(ProblemCode::WrongMoment));
+}
+
+#[test]
+fn a_bank_that_waits_in_a_box_that_is_over_does_not_block_the_bill() {
+    let mut frame = on_the_website();
+    frame.shop.waits(minutes(28));
+    let asked = frame.tries_new("ctoken_careful");
+    assert!(matches!(asked, BoxNow::BankCheck { .. }), "{asked:?}");
+    frame.shop.waits(minutes(5));
+    assert_eq!(frame.checks().payment_box, None);
+    let first = opens(&frame.shop, &frame.order);
+    assert_eq!(code(first), Some(ProblemCode::WrongMoment));
+    frame.shop.till.works();
+    assert_eq!(frame.shop.till.stripe.open(), 0);
+    frame.opens_again();
+    assert_eq!(frame.tries_new("ctoken_keep"), BoxNow::Paid);
+    frame.is_paid_once();
+}
+
+#[test]
+fn cash_at_the_desk_closes_the_box() {
+    let frame = on_the_website();
+    assert_eq!(frame.tries_new("ctoken_empty"), REFUSED);
+    let cash = PaySale {
+        order_id: frame.order.clone(),
+        payments: vec![DeskPayment {
+            with: DeskTender::Cash,
+            amount: frame.shows().by_card,
+        }],
+    };
+    assert!(frame.shop.till.act(ANA, &cash).is_ok());
+    assert_eq!(frame.now(), BoxNow::Paid);
+    assert_eq!(frame.checks().payment_box, None);
+    assert_eq!(frame.cannot_pay(), Some(ProblemCode::WrongMoment));
 }

@@ -61,7 +61,7 @@ If your domain uses Cloudflare's **Google tag gateway**, leave it off for the ad
 
 When many cards are declined, the payment box asks visitors to show that they are a person. This is optional. Without it, nobody is asked.
 
-1. At Cloudflare, open **Turnstile**, and make a widget in mode **Managed**. As its hostname, give the address of Openmind itself, not the address of the studio's website: the box is our page.
+1. At Cloudflare, open **Turnstile**, and make a widget in mode **Managed**. As its hostname, give the address of Openmind itself, not the address of the studio's website: the box is our page. Use this widget for nothing else.
 2. In Openmind, open **Settings**, then **Variables and secrets**, and set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
 
 ## See whether all is well

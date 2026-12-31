@@ -65,12 +65,7 @@ pub fn opening(order: &OrderRow, repos: &dyn Repos) -> Result<Option<Opening>, D
 
 /// Whether no card can be tried in the box any more. An order of a website is given up with its last
 /// payment. A bill is still owed then, so it is worked out here.
-pub fn is_over(
-    order: &OrderRow,
-    last: Option<&CardPaymentRow>,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<bool, DbFault> {
+pub fn is_over(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
     let opening = opening(order, repos)?.filter(|opening| opening.ends_at > ask.now);
     let Some(opening) = opening.filter(|_| order.state == OrderState::AwaitingPayment) else {
         return Ok(true);
@@ -78,12 +73,14 @@ pub fn is_over(
     if order.through != SoldThrough::Billing {
         return Ok(false);
     }
+    // The saved card can be charged after the last try here, and that opens nothing again.
+    let last = repos.card_payments().last_in_box(&order.id)?;
     let ended = last.filter(|row| opening.has(row) && !row.state.is_open());
-    Ok(repos.payment_box().was_left(&order.id)?
-        || match ended {
-            Some(row) => !takes_another(row, order, repos, ask)?,
-            None => false,
-        })
+    let has_ended = match ended {
+        Some(row) => !takes_another(&row, order, repos, ask)?,
+        None => false,
+    };
+    Ok(has_ended || repos.payment_box().was_left(&order.id)? || waits_for_staff(order, repos)?)
 }
 
 /// A bill can be opened again and again, and only the ticket of the last time is good.
@@ -106,8 +103,7 @@ pub fn check_open(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<
     if order.through != SoldThrough::Billing {
         return Ok(());
     }
-    let last = repos.card_payments().last_of(&order.id)?;
-    if is_over(order, last.as_ref(), repos, ask)? || waits_for_staff(order, repos)? {
+    if is_over(order, repos, ask)? {
         return Err(ProblemCode::WrongMoment.into());
     }
     Ok(())
@@ -134,13 +130,22 @@ pub fn open(
 ) -> Result<(), Stop> {
     let before = repos.payment_box().bill_box(&order.id)?;
     let is_here = before.as_ref().is_some_and(|before| before.place == place);
-    if is_here && !is_over(order, last.as_ref(), repos, ask)? {
+    if is_here && !is_over(order, repos, ask)? {
         return Ok(());
     }
     let tries_before = last.as_ref().map_or(0, |last| last.attempt);
     if let Some(open) = last.filter(|last| last.state.is_open()) {
         // A card is asked in a box that was left, or on another page. Two boxes could take the
         // money twice. The form on our own page has asked nobody yet, or it can't be called off.
+        let is_late = before
+            .as_ref()
+            .is_some_and(|before| before.ends_at <= ask.now);
+        if open.here.is_some() && is_late && !is_at_work(&open) {
+            // The bank still waits for the person, in a box that no page is given any more. Once
+            // that is called off, the next press opens a new one.
+            call_off(open, repos, ask)?;
+            return Err(Stop::RefusedAndNoted(ProblemCode::WrongMoment.into()));
+        }
         if open.here.is_some() || !call_off(open, repos, ask)? {
             return Err(ProblemCode::WrongMoment.into());
         }
