@@ -227,8 +227,11 @@ The small repository behind a deploy button, and the page that makes its secrets
 **Later:**
 
 - [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
+- [#193](https://github.com/lame/openmind/issues/193) Keep the records in a PostgreSQL hosted elsewhere: designed, not built. Only its first
+  piece is proposed for soon, before point 7 of the order: a check that both kinds understand new SQL, and a budget of statements. It gets
+  harder with each feature. It waits for Ryan's word
 
-**Design:** [9](design/09-hosting.md)
+**Design:** [9](design/09-hosting.md), [29](design/29-data-store.md)
 
 ### 6. Studios' own websites
 

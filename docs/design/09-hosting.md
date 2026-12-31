@@ -90,6 +90,10 @@ What we accept: gradual rollout by share of traffic is not offered inside a name
 
 **Who keeps each company's `ROOT_SECRET`.** Cloudflare never gives a secret back, so if a company's Worker were lost, its backups could not be opened. It was decided on 2026-12-31 that the control plane keeps a sealed copy that only an offline key opens. It makes the root key, seals it, saves the copy, and only then gives the key to the Worker. An instance says the name of the key it has, and a company counts as made only when there is a copy of that very key. Each look at its health checks this again. The private half of the offline key is on no server ([how to make, store and test it](../offline-key.md)), so nobody who gets into the control plane's database can open a backup with what is there. A copy is deleted together with the company. Not built yet: a new root key for a company, and new copies when the offline key is lost.
 
+## A database elsewhere
+
+A company can one day keep its records in a PostgreSQL that it rents or runs, instead of in the Durable Object. What that changes for installing, upgrades, backups and restores is in [section 29](29-data-store.md). Not built.
+
 ## Moving between them
 
 A studio can move between self-hosted and managed with all it has, both ways with the same code ([section 28](28-moving.md)). The old instance stops, the new one copies the rest, and the old address forwards until it is deleted. The root key goes along, sealed for the move, so nothing that was signed or sealed before is lost.
