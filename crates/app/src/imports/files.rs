@@ -38,7 +38,7 @@ const LONGEST_FILE_NAME: usize = 200;
 const MOST_FILES: usize = 100;
 const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
 
-const PART_FACTS: Facts = Facts {
+pub(crate) const PART_FACTS: Facts = Facts {
     name: "send_import_part",
     path: PART_ADDRESS,
     title: "Send a part of a file",

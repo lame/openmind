@@ -55,6 +55,7 @@ crates/
   contract/   Request, answer and event types shared with the front end. Pure data.
   ports/      Traits for everything outside: storage, HTTP, payments, mail, push, video ...
   app/        Commands, queries, jobs and the effect runner. Uses core and ports only.
+  policy/     The rules of who may do what, and the engine that reads them (section 26).
   store/      SQL repositories and migrations, written against ports::Database.
   adapters/   One module per outside service, all built on one ServiceClient.
   platform/   The ports Cloudflare itself fulfils: database, clock, HTTP, files, live updates.
@@ -73,9 +74,10 @@ Allowed dependencies, checked by a script in the commit hooks that reads `cargo 
 
 ```
 core ← contract ← ports ← store, adapters, import, app ← api, cloud
+ports ← policy, which nothing but the tests of app uses yet. Only policy names cedar-policy
 core ← sites ← api
 ports ← platform ← api, cloud
-testkit may be used only as a dev-dependency; the tests of app also run on store
+testkit may be used only as a dev-dependency; the tests of app also run on store and policy
 ```
 
 `app` never names `store` or an adapter. `store` never names an adapter. Only `platform`, `api` and `cloud` name the `worker` crate, so every rule, query and connection is tested as ordinary Rust.

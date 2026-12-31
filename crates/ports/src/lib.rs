@@ -4,6 +4,7 @@
 pub mod ambient;
 pub mod backups;
 pub mod database;
+pub mod decide;
 pub mod effects;
 pub mod files;
 pub mod http;

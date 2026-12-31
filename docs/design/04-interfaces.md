@@ -194,7 +194,7 @@ pub trait EventRepo { fn add(&self, event: &DomainEvent, by: &Actor, at: Timesta
 
 ## 4.3 Commands and queries
 
-Who may do what is a pure rule in `core::access`:
+Who may do what is a pure rule in `core::access`. Rules in `crates/policy` will take its place step by step ([section 26](26-access.md)):
 
 ```rust
 pub enum Actor {

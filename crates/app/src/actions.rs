@@ -186,6 +186,7 @@ use openmind_contract::upkeep::{MakeBackup, TryBackup};
 use openmind_contract::variables::{
     ForgetDeployment, MakeTestKey, ReadTestVariables, RemoveTestKey, RemoveVariable, SaveVariable,
 };
+use openmind_core::access::Need;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
@@ -214,6 +215,7 @@ use crate::flags::triggers::ListFlagTriggers;
 use crate::flags::using::GetFlagUse;
 use crate::flags::visitors::ListFlagTestVisitors;
 use crate::forms::ListForms;
+use crate::imports::files;
 use crate::instructors::ListInstructors;
 use crate::journal::ListJournal;
 use crate::levels::ListClientLevels;
@@ -228,9 +230,10 @@ use crate::marketing::experiments::ListExperiments;
 use crate::marketing::feeds::{ListFeedPosts, ListFeeds, ShowFeed};
 use crate::marketing::ideas::ListIdeas;
 use crate::marketing::links::ListShortLinks;
-use crate::marketing::media::ListMedia;
+use crate::marketing::media::{self, ListMedia};
 use crate::marketing::plans::ListMarketingPlans;
 use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
+use crate::marketing::{clips, small};
 use crate::me::{GetMe, ListSessions};
 use crate::month::GetMonthReport;
 use crate::payouts::ListPayouts;
@@ -969,4 +972,16 @@ pub fn all() -> Vec<Action> {
     let mut table = Table(Vec::new());
     visit(&mut table);
     table.0
+}
+
+/// What takes in or gives out a file, so it is no command and no query, with what it asks for.
+pub fn with_files() -> [(Facts, Need); 6] {
+    [
+        (files::PART_FACTS, crate::imports::runs_it()),
+        (media::UPLOAD, crate::marketing::makes()),
+        (media::SHOW, crate::marketing::makes()),
+        (small::UPLOAD, crate::marketing::makes()),
+        (clips::PART_FACTS, crate::marketing::makes()),
+        (clips::FINISH_FACTS, crate::marketing::makes()),
+    ]
 }

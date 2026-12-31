@@ -79,6 +79,7 @@ mod reports;
 mod requests;
 mod restore;
 mod roles;
+mod rules;
 mod sales;
 mod schedule;
 mod second_factor;

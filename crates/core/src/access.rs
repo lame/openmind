@@ -52,6 +52,25 @@ pub enum ApiScope {
 }
 
 impl ApiScope {
+    pub const ALL: [Self; 16] = [
+        Self::ReadPublic,
+        Self::ReadStudio,
+        Self::ReadPeople,
+        Self::ReadSensitive,
+        Self::ReadMoney,
+        Self::Draft,
+        Self::EditSite,
+        Self::EditOffer,
+        Self::EditSchedule,
+        Self::EditPeople,
+        Self::BookForPeople,
+        Self::Publish,
+        Self::SendMessages,
+        Self::MoveMoney,
+        Self::MySchedule,
+        Self::BookForMe,
+    ];
+
     /// Of use only to someone who works here.
     pub fn is_for_staff(self) -> bool {
         !matches!(self, Self::ReadPublic | Self::MySchedule | Self::BookForMe)
@@ -241,6 +260,31 @@ mod tests {
             roles,
             strength,
         }
+    }
+
+    /// A new scope does not compile here until it has a place, and then it must be in the list.
+    #[test]
+    fn the_list_of_scopes_is_whole() {
+        let place = |scope: ApiScope| match scope {
+            ApiScope::ReadPublic => 0,
+            ApiScope::ReadStudio => 1,
+            ApiScope::ReadPeople => 2,
+            ApiScope::ReadSensitive => 3,
+            ApiScope::ReadMoney => 4,
+            ApiScope::Draft => 5,
+            ApiScope::EditSite => 6,
+            ApiScope::EditOffer => 7,
+            ApiScope::EditSchedule => 8,
+            ApiScope::EditPeople => 9,
+            ApiScope::BookForPeople => 10,
+            ApiScope::Publish => 11,
+            ApiScope::SendMessages => 12,
+            ApiScope::MoveMoney => 13,
+            ApiScope::MySchedule => 14,
+            ApiScope::BookForMe => 15,
+        };
+        let places: Vec<_> = ApiScope::ALL.into_iter().map(place).collect();
+        assert_eq!(places, (0..16).collect::<Vec<_>>());
     }
 
     fn edit(scope: Scope) -> Need {

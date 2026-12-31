@@ -36,7 +36,7 @@ pub mod small;
 
 /// What most of the hub needs. Where it is about one channel, the studio of that channel is
 /// checked once it is known.
-fn makes() -> Need {
+pub(crate) fn makes() -> Need {
     Need::CanSomewhere(Permission::MarketingEdit)
 }
 

@@ -159,12 +159,12 @@ fn step_ready(command: &dyn Ready, repos: &dyn Repos, ask: &Ask<'_>) -> Result<S
     Ok(Stepped {
         answer: permitted(command, repos, ask)?.body,
         understood: command.understood()?,
-        needs_person: reaches_people(&command.about()) || command.needs().asks_for_a_sign_in(),
+        needs_person: reaches_people(command.about().risk) || command.needs().asks_for_a_sign_in(),
     })
 }
 
-fn reaches_people(about: &About) -> bool {
-    about.risk >= Risk::ReachesPeople
+fn reaches_people(risk: Risk) -> bool {
+    risk >= Risk::ReachesPeople
 }
 
 fn change(store: &dyn Store, ending: Ending, work: &ChangeWork<'_>) -> Result<Answer, Stop> {
@@ -182,12 +182,18 @@ fn change(store: &dyn Store, ending: Ending, work: &ChangeWork<'_>) -> Result<An
 
 fn permitted(command: &dyn Ready, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop> {
     let about = command.about();
-    allow(ask, &about.facts, &command.needs())?;
-    if matches!(ask.actor, Actor::Agent { .. }) && reaches_people(&about) {
+    admit(ask, &about.facts, about.risk, &command.needs())?;
+    command.run(repos, ask)
+}
+
+/// Whether the caller may make this change, as far as it shows before anything is read.
+pub(crate) fn admit(ask: &Ask<'_>, facts: &Facts, risk: Risk, need: &Need) -> Result<(), Stop> {
+    allow(ask, facts, need)?;
+    if matches!(ask.actor, Actor::Agent { .. }) && reaches_people(risk) {
         // It can propose it, for a person to look at.
         return Err(ProblemCode::NeedsPerson.into());
     }
-    command.run(repos, ask)
+    Ok(())
 }
 
 /// A page with another address than ours may only ask for what is marked for it.

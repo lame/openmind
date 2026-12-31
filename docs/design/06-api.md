@@ -118,7 +118,7 @@ All need `Authorization: Bearer <key>`, a key of 32 random bytes in base64url th
 | Tasks and projects | all | all | studio | studio | studio | studio | studio |
 | Finish tasks that need a review | all | all | studio | | | | |
 
-The table lives in `core::access` as data. A change to it is a reviewed diff.
+The table lives in `core::access` as data. A change to it is a reviewed diff. What comes next, such as allowances, a studio owner's role and relationships, is in [section 26](26-access.md).
 
 **Three kinds of people** (Ryan, 2026-12-25):
 
