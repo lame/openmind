@@ -63,7 +63,7 @@ disallowed_types = "deny"
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
 
-# Small, because a Worker is loaded where the visitor is, and a free plan takes 3 MB at most.
+# Small, because a Worker is loaded where the visitor is. Its limit: tools/gates/check-size.ts.
 [profile.release]
 lto = true
 codegen-units = 1
