@@ -51,6 +51,10 @@ Ryan asked for these ways on 2026-12-26: email and password, outside providers, 
 
 **The first set-up** works once, with the installer's code, and signs the owner in. Five wrong codes close it until a new code is set.
 
+**What staff can do about someone's sign-in.** Whoever may change clients sees how a client signs in, and never a password or a code. They can sign a client out everywhere, and keep one out with a reason that only the team sees: every later sign-in is refused, here and on the studio's websites, and programs stop. The person learns of it only after they proved who they are, so a stranger cannot find it out. Someone who lost their phone and their recovery codes asks the studio, which takes the second factors away after a sign-in of its own with all factors. The person is told by email. For someone who works here only who gives roles can do any of this, and for an owner only another owner. Keeping someone out holds for the record and not for the human: with another address they can begin anew, as anyone can.
+
+**Own addresses.** A person adds an address with a code sent there, and removes one as long as another that signs them in stays. The main address, as it was before, hears of each change. An address that signs in someone else is refused, and the studio can join the two records.
+
 ## Keys
 
 Each instance has one 256-bit root secret, made at install and held as a Worker secret. Separate keys come from it by HKDF with a purpose: sealing, signed links, address hashes, backups. Sealed values carry a key number, so a new root can be brought in step by step: seal new values with the new key, reseal the old in a job, then drop the old. A purpose or key number that does not match fails to open. The installer prints a recovery sheet, because without the root secret a backup cannot be read. An owner who lost their email or passkey gets back in with the recovery sheet: for a self-hosted instance by setting a new `SETUP_CODE` in Cloudflare, which opens only the page that names a new owner email, and tells the other owners. For managed companies we keep an escrow copy, sealed to an offline key.
@@ -86,6 +90,7 @@ A backup needs no pair of keys, because the instance that seals it also opens it
 | HTTPS, the exchange of keys | X25519 with ML-KEM-768, where both sides can | Cloudflare does this for every visitor with a browser that can. To Stripe, Google and others it does so if they can. It must not be required for calls out: a service that cannot would stop working |
 | HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed wherever the exchange above was used |
 | Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
+| Signing in on a website with its own server (OpenID Connect) | HMAC-SHA-256 (`HS256`), with the website's key of 256 bits | Good, and the only method we offer. Most libraries know it. A program that insists on RSA or elliptic curves cannot be used |
 | Answers to texts, from Twilio | A mark in the address, HMAC-SHA-256 | Twilio signs with SHA-1 only, so we do not rely on that. The address can end texts and do nothing else |
 | Push messages and the app stores | whatever Apple and Google ask for | when it is built |
 

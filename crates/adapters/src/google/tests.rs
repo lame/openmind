@@ -1,8 +1,11 @@
 use std::rc::Rc;
 
 use futures_executor::block_on;
+use openmind_core::day_blocks::Span;
 use openmind_core::outside::code_challenge;
-use openmind_ports::linked::{Calendar, CalendarEvent, Folder, OurCalendar, OurFolder, Put};
+use openmind_ports::linked::{
+    Calendar, CalendarEvent, EventThere, Folder, OurCalendar, OurFolder, OwnTimes, Put,
+};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::google::{APP_ID, APP_SECRET, FakeGoogle};
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
@@ -278,4 +281,76 @@ fn a_no_is_told_apart_by_its_reason() {
         };
         assert_eq!((fault.kind, reason), (kind, reason));
     }
+}
+
+/// A calendar whose Google gives these answers, one after another.
+fn answers(replies: impl IntoIterator<Item = Reply>) -> (Rc<ScriptedHttp>, GoogleCalendar) {
+    let clock = clock();
+    let http = Rc::new(ScriptedHttp::new(Rc::clone(&clock), replies));
+    let calendar = GoogleCalendar::new(outside(&clock, Rc::<ScriptedHttp>::clone(&http)));
+    (http, calendar)
+}
+
+fn span(from: &str, until: &str) -> Span {
+    Span {
+        starts_at: from.parse().unwrap(),
+        ends_at: until.parse().unwrap(),
+    }
+}
+
+fn this_week() -> Span {
+    span("2027-01-05T15:00:00Z", "2027-01-11T05:00:00Z")
+}
+
+fn listed(replies: impl IntoIterator<Item = Reply>) -> Result<Option<Vec<String>>, FaultKind> {
+    let key = secret("a");
+    let calendar = OurCalendar {
+        id: "tasks",
+        access: &key,
+    };
+    let (_, google) = answers(replies);
+    let found = block_on(google.events(calendar, this_week()));
+    let ids = |all: Vec<EventThere>| all.into_iter().map(|one| one.id).collect();
+    found.map(|all| all.map(ids)).map_err(|fault| fault.kind)
+}
+
+#[test]
+fn a_calendar_says_when_it_is_busy_in_any_time_zone() {
+    let said = r#"{"kind":"calendar#freeBusy","calendars":{"primary":{"busy":[
+        {"start":"2027-01-06T09:00:00-05:00","end":"2027-01-06T10:00:00-05:00"}]}}}"#;
+    let (http, google) = answers([answer(200, said)]);
+    let busy = block_on(google.busy(&secret("a"), this_week())).unwrap();
+    assert_eq!(busy, [span("2027-01-06T14:00:00Z", "2027-01-06T15:00:00Z")]);
+    assert_eq!(http.sent().len(), 1);
+}
+
+/// Else a time would be put on top of what the person has.
+#[test]
+fn a_calendar_that_could_not_be_read_does_not_seem_free() {
+    for said in [
+        r#"{"calendars":{}}"#,
+        r#"{"calendars":{"primary":{"errors":[{"domain":"global","reason":"notFound"}],"busy":[]}}}"#,
+    ] {
+        let (_, google) = answers([answer(200, said)]);
+        let busy = block_on(google.busy(&secret("a"), this_week()));
+        assert!(busy.is_err(), "{said}");
+    }
+}
+
+#[test]
+fn all_pages_of_events_are_read() {
+    let event = |id: &str| {
+        format!(
+            r#"{{"id":"{id}","start":{{"dateTime":"2027-01-06T14:00:00Z"}},"end":{{"dateTime":"2027-01-06T15:00:00Z"}}}}"#
+        )
+    };
+    let first = format!(r#"{{"items":[{}],"nextPageToken":"p&2"}}"#, event("one"));
+    let whole_day = r#"{"id":"day","start":{"date":"2027-01-06"},"end":{"date":"2027-01-07"}}"#;
+    let last = format!(r#"{{"items":[{whole_day},{}]}}"#, event("two"));
+    let both = listed([answer(200, &first), answer(200, &last)]);
+    assert_eq!(both, Ok(Some(vec!["one".to_owned(), "two".to_owned()])));
+
+    let without_end = [(); 5].map(|()| answer(200, &first));
+    assert!(listed(without_end).is_err(), "a part is not the whole");
+    assert_eq!(listed([answer(404, "{}")]), Ok(None));
 }

@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use async_trait::async_trait;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::id::{Connection, Id, Person, Room, Session, Studio};
-use openmind_core::keys::hex;
 use openmind_core::locale::Locale;
 use openmind_core::merchant::MerchantState;
 use openmind_core::schedule::SessionState;
@@ -24,9 +23,8 @@ use openmind_ports::repos::services::ServiceRow;
 use openmind_ports::repos::{Ending, Repos};
 use openmind_ports::service::{ServiceFault, Written};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
-use super::{ConnectedApp, Reached, Standing, Turn};
+use super::{ConnectedApp, Reached, Standing, Turn, digest};
 use crate::lines;
 use crate::telling::visit::{copy_in, instructor_name, room_and_address};
 use crate::words::{Language, language};
@@ -116,11 +114,6 @@ impl Names<'_> {
         self.places.insert(key, place.clone());
         Ok(place)
     }
-}
-
-fn digest(text: &[u8]) -> String {
-    let digest: [u8; 32] = Sha256::digest(text).into();
-    hex(&digest)
 }
 
 /// The same for the same class each time, so sending it twice makes one event.

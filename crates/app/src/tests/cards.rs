@@ -24,8 +24,10 @@ use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::google::FakeGoogle;
 use openmind_testkit::http::{Reports, SameByte};
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::stripe::{FakeStripe, Mishap};
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 
 mod at_reader;
 mod balance;
@@ -159,6 +161,8 @@ impl Till {
             old_systems: &no_old_systems(),
             apps: &no_apps(),
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
         };
         let store = &self.office.studio.store;
         let said = before(services, store, ask, (path, input));
@@ -204,6 +208,8 @@ impl Till {
             accounts: &self.accounts,
             apps: &no_apps(),
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
             entropy: &self.office.studio.bytes,
             websites: &SomeWebsites::default(),
         };

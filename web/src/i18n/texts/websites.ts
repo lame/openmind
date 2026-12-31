@@ -47,7 +47,7 @@ export const websites = both(
     keys: 'Keys for its server',
     keysOf: (name: string) => `Keys for the server of ${name}`,
     keysWhy:
-      'Only for a website with a server of its own that asks for its visitors. A key opens only the rules of your feature flags, and it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
+      'Only for a website with a server of its own that asks for its visitors. A key opens the rules of your feature flags and lets that server sign visitors in, and it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
     keyName: 'Where it is used',
     keyNameHint: 'Such as "Our server".',
     makeKey: 'Make a key for a year',
@@ -55,6 +55,11 @@ export const websites = both(
     copyKey: 'Copy the key',
     keyHow:
       'The server sends it in Openmind-Site-Key, with the address of the website in Origin and the network address of the visitor in Openmind-Visitor.',
+    openId: 'If its server speaks OpenID Connect',
+    openIdHow:
+      'Many programs and builders can sign visitors in with this studio, as they do with Google. They ask for the following. The key above is the client secret, and the page they send people back to has to stand among the pages to send people back to.',
+    issuer: 'Issuer',
+    clientId: 'Client ID',
     keysFull: 'End a key to make another one.',
     keyEndsSoon:
       'Make a new key and give it to the server. With one that is over, visitors can no longer sign in, book or buy there.',
@@ -159,7 +164,7 @@ export const websites = both(
     keys: 'Claves para su servidor',
     keysOf: (name) => `Claves para el servidor de ${name}`,
     keysWhy:
-      'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave solo abre las reglas de tus interruptores, y nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
+      'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave abre las reglas de tus interruptores y permite que ese servidor deje entrar a los visitantes, y nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
     keyName: 'Dónde se usa',
     keyNameHint: 'Como "Nuestro servidor".',
     makeKey: 'Crear una clave para un año',
@@ -167,6 +172,11 @@ export const websites = both(
     copyKey: 'Copiar la clave',
     keyHow:
       'El servidor la envía en Openmind-Site-Key, con la dirección del sitio web en Origin y la dirección de red del visitante en Openmind-Visitor.',
+    openId: 'Si su servidor habla OpenID Connect',
+    openIdHow:
+      'Muchos programas y creadores de sitios pueden dejar entrar a los visitantes con este estudio, como lo hacen con Google. Piden lo siguiente. La clave de arriba es el secreto del cliente (client secret), y la página a la que mandan de regreso tiene que estar entre las páginas de regreso.',
+    issuer: 'Emisor (issuer)',
+    clientId: 'Id del cliente (client ID)',
     keysFull: 'Termina una clave para crear otra.',
     keyEndsSoon:
       'Crea una clave nueva y dásela al servidor. Con una vencida, los visitantes ya no pueden entrar, reservar ni comprar ahí.',

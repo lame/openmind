@@ -4,6 +4,7 @@ use openmind_contract::company::{ChangeCompany, CompanyChanged, CompanyInfo, Mer
 use openmind_contract::instance::{API, Brand, Instance};
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::cloud::CloudAccess;
 use openmind_core::locale::Locale;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Company, DomainEvent, Repos, Saved};
@@ -14,6 +15,10 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop}
 use crate::form::{Form, LONGEST_NAME, is_color};
 use crate::sign_in::offered;
 use crate::try_out::FEATURE;
+
+/// The words in `features` for what an account at Cloudflare is needed for.
+const VIDEOS: &str = "videos";
+const WEBINARS: &str = "webinars";
 
 /// What the company speaks: its own language first, then those of its other studios.
 pub fn languages(repos: &dyn Repos) -> Result<Vec<Locale>, DbFault> {
@@ -51,11 +56,17 @@ impl Query for GetInstance {
         Need::Public
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<Instance, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Instance, Stop> {
         let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
         let languages = languages(repos)?;
-        let is_try_out = repos.try_out().is_one()?;
-        let features = is_try_out.then(|| FEATURE.to_owned()).into_iter().collect();
+        let variables = &ask.secrets.variables;
+        let features = [
+            (FEATURE, repos.try_out().is_one()?),
+            (VIDEOS, CloudAccess::for_videos(variables).is_some()),
+            (WEBINARS, CloudAccess::for_rooms(variables).is_some()),
+        ];
+        let features = features.into_iter().filter(|(_, has_it)| *has_it);
+        let features = features.map(|(word, _)| word.to_owned()).collect();
         Ok(Instance {
             languages: languages
                 .iter()

@@ -14,25 +14,6 @@ const CALLER: u8 = 7;
 const HERE: u8 = 1;
 const ELSEWHERE: u8 = 11;
 
-const SCOPES: [ApiScope; 16] = [
-    ApiScope::ReadPublic,
-    ApiScope::ReadStudio,
-    ApiScope::ReadPeople,
-    ApiScope::ReadSensitive,
-    ApiScope::ReadMoney,
-    ApiScope::Draft,
-    ApiScope::EditSite,
-    ApiScope::EditOffer,
-    ApiScope::EditSchedule,
-    ApiScope::EditPeople,
-    ApiScope::BookForPeople,
-    ApiScope::Publish,
-    ApiScope::SendMessages,
-    ApiScope::MoveMoney,
-    ApiScope::MySchedule,
-    ApiScope::BookForMe,
-];
-
 fn one(role: Role, at: Scope) -> Vec<RoleAt> {
     let role = HeldRole::Named(role);
     vec![RoleAt { role, at }]
@@ -124,7 +105,7 @@ impl Door {
             self.action.facts.name
         );
         let mut found = Vec::new();
-        for scope in SCOPES {
+        for scope in ApiScope::ALL {
             match self.refusal(&agent(owns_all(), vec![scope])) {
                 None => found.push(format!("with {scope:?}")),
                 Some(ProblemCode::NeedsPerson) if self.action.facts.scope == Some(scope) => {
@@ -136,7 +117,7 @@ impl Door {
         if !found.is_empty() {
             return found.join(", ");
         }
-        let with_all = self.refusal(&agent(owns_all(), SCOPES.to_vec()));
+        let with_all = self.refusal(&agent(owns_all(), ApiScope::ALL.to_vec()));
         let words = if with_all.is_none() {
             "with more than one scope"
         } else {
@@ -149,7 +130,7 @@ impl Door {
     fn agent_goes_no_further_than_its_person(&mut self) {
         for roles in [vec![], one(Role::Bookkeeper, Scope::Company)] {
             let as_person = self.refusal(&person(roles.clone(), Strength::Strong));
-            let as_agent = self.refusal(&agent(roles, SCOPES.to_vec()));
+            let as_agent = self.refusal(&agent(roles, ApiScope::ALL.to_vec()));
             let name = self.action.facts.name;
             assert!(as_person.is_none() || as_agent.is_some(), "{name}");
         }

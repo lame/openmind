@@ -7,6 +7,7 @@
 use async_trait::async_trait;
 use jiff::Timestamp;
 use openmind_core::id::{Connection, Id};
+use openmind_core::keys::hex;
 use openmind_core::linked::LinkedApp;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Clock;
@@ -15,10 +16,12 @@ use openmind_ports::linked::OutsideApps;
 use openmind_ports::repos::linked::LinkRow;
 use openmind_ports::repos::{Repos, Store};
 use openmind_ports::service::ServiceFault;
+use sha2::{Digest, Sha256};
 
 mod google_calendar;
 mod google_drive;
 mod mailchimp;
+mod own_calendar;
 
 /// What a look at our own database says of an app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,6 +90,12 @@ pub trait ConnectedApp: Sync {
     fn forget(&self, link: &Id<Connection>, repos: &dyn Repos) -> Result<(), DbFault>;
 }
 
+/// The same for the same text each time.
+fn digest(text: &[u8]) -> String {
+    let digest: [u8; 32] = Sha256::digest(text).into();
+    hex(&digest)
+}
+
 /// `None` for a version that this program does not know, such as after going back to an older one.
 /// Such a connection is left as it is.
 pub fn of(app: LinkedApp, version: u16) -> Option<&'static dyn ConnectedApp> {
@@ -97,6 +106,10 @@ pub fn of(app: LinkedApp, version: u16) -> Option<&'static dyn ConnectedApp> {
         },
         LinkedApp::GoogleDrive => match version {
             1 => Some(&google_drive::First),
+            _ => None,
+        },
+        LinkedApp::OwnCalendar => match version {
+            1 => Some(&own_calendar::First),
             _ => None,
         },
         LinkedApp::Mailchimp => match version {

@@ -1,6 +1,7 @@
 //! The apps of others that the studio connects to its own account there.
 
 use jiff::Timestamp;
+use openmind_core::day_blocks::WorkHours;
 use openmind_core::id::{Challenge, Connection, Id};
 use openmind_core::linked::{AppProvider, LinkState, LinkTrouble, LinkedApp};
 use schemars::JsonSchema;
@@ -71,6 +72,27 @@ pub struct FinishConnection {
     pub browser_secret: Token,
     /// What the provider gave the person to bring back.
     pub code: Token,
+}
+
+/// The caller's own calendar, for their tasks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetMyCalendar {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MyCalendar {
+    /// Whether an app is registered with the provider for this instance. Nobody can connect before.
+    pub registered: bool,
+    /// Missing if it is not connected.
+    pub connection: Option<ConnectionInfo>,
+    pub hours: WorkHours,
+}
+
+/// Says when the caller works on tasks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetMyWorkHours {
+    pub hours: WorkHours,
 }
 
 /// Connects an app with a key that the person made in their account there.

@@ -249,6 +249,10 @@ impl<S: Sql> SiteSessionRepo for SqlRepos<'_, S> {
              WHERE person_id = ? AND kind = 'grant' AND used_at IS NULL",
             &[at(now), person.as_str().into()],
         )?;
+        self.0.run(
+            "UPDATE openid_codes SET used_at = ? WHERE person_id = ? AND used_at IS NULL",
+            &[at(now), person.as_str().into()],
+        )?;
         Ok(())
     }
 

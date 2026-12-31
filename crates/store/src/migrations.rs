@@ -327,13 +327,45 @@ pub const ALL: &[Migration] = &[
         name: "webhook_targets",
         sql: include_str!("../migrations/0132_webhook_targets.sql"),
     },
+    Migration {
+        name: "videos",
+        sql: include_str!("../migrations/0140_videos.sql"),
+    },
+    Migration {
+        name: "live",
+        sql: include_str!("../migrations/0141_live.sql"),
+    },
+    Migration {
+        name: "openid",
+        sql: include_str!("../migrations/0150_openid.sql"),
+    },
+    Migration {
+        name: "accounts",
+        sql: include_str!("../migrations/0151_accounts.sql"),
+    },
+    Migration {
+        name: "postponed_tasks",
+        sql: include_str!("../migrations/0155_postponed_tasks.sql"),
+    },
+    Migration {
+        name: "time_to_the_minute",
+        sql: include_str!("../migrations/0156_time_to_the_minute.sql"),
+    },
+    Migration {
+        name: "board_emails",
+        sql: include_str!("../migrations/0157_board_emails.sql"),
+    },
+    Migration {
+        name: "own_calendars",
+        sql: include_str!("../migrations/0158_own_calendars.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
 /// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
 /// it only when a step takes away or changes something an older release reads, which comes at least
 /// one release after the last code that read it.
-pub const READABLE_FROM: i64 = 78;
+pub const READABLE_FROM: i64 = 86;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (
@@ -733,6 +765,36 @@ mod tests {
             });
             assert!(!of_ours || built.contains(name), "{name} is missing");
         }
+    }
+
+    #[test]
+    fn a_line_that_replaced_another_is_still_there_with_time_to_the_minute() {
+        let database = Sqlite::new().unwrap();
+        let at = ALL.iter().position(|step| step.name == "postponed_tasks");
+        migrate(&database, &ALL[..at.unwrap()], NOW).unwrap();
+        let rows = "INSERT INTO merchants VALUES ('m', 'M', 'USD', 'UTC', 'none', 'live', 1, 0);
+             INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+             VALUES ('p', 'Bo', 'Eng', 'active', 0, 0);
+             INSERT INTO studios VALUES ('s', 'both', 'm', 'harbour', 'Harbour', 'UTC', 'en', '{}', 'open', 0, 1);
+             INSERT INTO time_lines (time_line_id, studio_id, person_id, day, minutes, note,
+               written_by, written_at, removed_by, removed_at, replaces)
+             VALUES ('b', 's', 'p', '2027-01-04', 30, 'Letter', 'p', 1, 'p', 2, NULL),
+               ('a', 's', 'p', '2027-01-04', 45, 'Letter', 'p', 2, NULL, NULL, 'b');
+             INSERT INTO tasks (task_id, studio_id, title, notes, state, place, priority, review,
+               due_on, created_at, version)
+             VALUES ('t', 's', 'Mats', '', 'backlog', 1, 'low', 'not_needed', '2027-01-04', 0, 4);";
+        database.transact(|tx| tx.script(rows)).unwrap();
+        migrate(&database, ALL, NOW).unwrap();
+        let read = |sql| {
+            database
+                .look(|tx| tx.rows(sql, &[], |row| row.text("said")))
+                .unwrap()
+        };
+        let kept =
+            "SELECT time_line_id || coalesce(replaces, '') AS said FROM time_lines ORDER BY rowid";
+        assert_eq!(read(kept), ["b", "ab"]);
+        let waits = "SELECT version || coalesce(due_on, ' no day ') || notes AS said FROM tasks";
+        assert_eq!(read(waits), ["5 no day 2027-01-04"]);
     }
 
     /// Tables that are made anew keep their rows, and what points to them.

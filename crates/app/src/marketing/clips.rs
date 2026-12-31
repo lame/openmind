@@ -50,7 +50,7 @@ const TIME_TO_SEND: SignedDuration = SignedDuration::from_hours(24);
 const LONGEST_PART: SignedDuration = SignedDuration::from_mins(10);
 const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
 
-const PART_FACTS: Facts = Facts {
+pub(crate) const PART_FACTS: Facts = Facts {
     name: "send_clip_part",
     path: PART_ADDRESS,
     title: "Send a part of a clip",
@@ -58,7 +58,7 @@ const PART_FACTS: Facts = Facts {
     from: CalledFrom::OwnPages,
     scope: Some(ApiScope::Draft),
 };
-const FINISH_FACTS: Facts = Facts {
+pub(crate) const FINISH_FACTS: Facts = Facts {
     name: "finish_clip",
     path: FINISH_ADDRESS,
     title: "Finish a clip",

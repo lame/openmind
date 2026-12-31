@@ -5,7 +5,8 @@ use openmind_contract::me::{
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, Need, Permission, RoleAt, Strength};
-use openmind_core::id::{AuthSession, Id};
+use openmind_core::id::{AuthSession, Id, Person};
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
@@ -146,21 +147,29 @@ impl Query for ListSessions {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Sessions, Stop> {
-        let person = ask.person()?;
-        let rows = repos.sign_in().sessions_of(person, ask.now)?;
-        let items = rows.into_iter().map(|row| SessionInfo {
-            current: ask.session == Some(&row.id),
-            session_id: row.id,
-            client: row.client,
-            proof: row.proof,
-            created_at: row.created_at,
-            last_seen_at: row.last_seen_at,
-        });
-        Ok(Sessions {
-            items: items.collect(),
-            sites: on_site::sessions_of(person, repos, ask)?,
-        })
+        Ok(sessions(ask.person()?, repos, ask)?)
     }
+}
+
+/// Where someone is signed in now, here and on the studio's websites.
+pub(crate) fn sessions(
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Sessions, DbFault> {
+    let rows = repos.sign_in().sessions_of(person, ask.now)?;
+    let items = rows.into_iter().map(|row| SessionInfo {
+        current: ask.session == Some(&row.id),
+        session_id: row.id,
+        client: row.client,
+        proof: row.proof,
+        created_at: row.created_at,
+        last_seen_at: row.last_seen_at,
+    });
+    Ok(Sessions {
+        items: items.collect(),
+        sites: on_site::sessions_of(person, repos, ask)?,
+    })
 }
 
 impl Command for EndSession {

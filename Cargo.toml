@@ -19,6 +19,7 @@ openmind-app = { path = "crates/app" }
 openmind-contract = { path = "crates/contract" }
 openmind-core = { path = "crates/core" }
 openmind-platform = { path = "crates/platform" }
+openmind-policy = { path = "crates/policy" }
 openmind-ports = { path = "crates/ports" }
 openmind-store = { path = "crates/store" }
 openmind-testkit = { path = "crates/testkit" }
@@ -94,4 +95,9 @@ opt-level = 3
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]
+opt-level = 3
+# The rules of who may do what are asked hundreds of thousands of times in one test.
+[profile.dev.package.cedar-policy]
+opt-level = 3
+[profile.dev.package.cedar-policy-core]
 opt-level = 3

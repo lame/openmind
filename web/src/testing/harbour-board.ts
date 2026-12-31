@@ -28,6 +28,8 @@ export const photos: Task = {
   planned_minutes: null,
   spent_minutes: 0,
   comments: 0,
+  review_since: null,
+  carried_from: null,
   closed_at: null,
   version: 3,
 };
@@ -82,7 +84,10 @@ export const working = (
   shown: Partial<Schemas['Board']> = {},
   permissions: readonly Schemas['Permission'][] = ['tasks.edit'],
 ) => ({
-  '/api/v1/me': { ...ana, permissions: permissions.map((permission) => ({ permission })) },
+  '/api/v1/me': {
+    ...ana,
+    permissions: permissions.map((permission) => ({ permission })),
+  },
   '/api/v1/places': { items: [bay] },
   '/api/v1/board': { ...board, ...shown },
 });

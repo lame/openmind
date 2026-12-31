@@ -86,6 +86,14 @@ impl Classes {
         self.office.studio.count(sql)
     }
 
+    /// Flo, number 5, who only takes classes.
+    fn has_client(&self) {
+        self.office.studio.script(
+            "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+             VALUES ('per_00000000050000000000000000', 'Flo', 'Ito', 'active', 0, 0)",
+        );
+    }
+
     /// An assistant that Ana connected.
     fn assistant(&self) -> Assistant<'_> {
         self.office.studio.script(
@@ -484,15 +492,12 @@ fn a_set_says_that_it_needs_a_person_also_when_only_trying_it_shows_that() {
     let classes = Classes::open();
     let mut assistant = classes.assistant();
     assistant.scopes.push(ApiScope::EditPeople);
-    classes.office.studio.script(
-        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
-         VALUES ('per_00000000050000000000000000', 'Flo', 'Ito', 'active', 0, 0)",
-    );
+    classes.has_client();
     // Bo works here, so how to reach Bo is not for an agent to change.
     for (person, needs_person) in [(BO, true), (5, false)] {
         let add = json!({
             "person_id": id::<openmind_core::id::Person>(person),
-            "address": { "type": "email", "email": "new@example.com" },
+            "address": { "type": "phone", "phone": "+13055550199" },
         });
         let run = json!({
             "name": "propose_changes",
@@ -502,6 +507,26 @@ fn a_set_says_that_it_needs_a_person_also_when_only_trying_it_shows_that() {
         let (done, _) = assistant.call("run_action", &run);
         assert_eq!(done["answer"]["needs_person"], needs_person, "{done}");
     }
+}
+
+/// It can become a way into the account, so a person looks at it first.
+#[test]
+fn an_agent_only_proposes_an_email_for_someone() {
+    let classes = Classes::open();
+    classes.has_client();
+    let mut assistant = classes.assistant();
+    assistant.scopes.push(ApiScope::EditPeople);
+    let add = json!({
+        "person_id": id::<openmind_core::id::Person>(5),
+        "address": { "type": "email", "email": "new@example.com" },
+    });
+    let run = json!({ "name": "add_contact", "input": add, "idempotency_key": KEY });
+    let (done, _) = assistant.call("run_action", &run);
+    assert_eq!(done["type"], "proposed", "{done}");
+    let set = &done["change_set"];
+    assert_eq!(set["needs_person"], true, "{done}");
+    let there = "SELECT count(*) AS n FROM contact_points WHERE value = 'new@example.com'";
+    assert_eq!(classes.count(there), 0);
 }
 
 /// What was sent may leave out what a change clears, or say something that is ignored.

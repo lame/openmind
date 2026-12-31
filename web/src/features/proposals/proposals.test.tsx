@@ -388,9 +388,19 @@ it('says what a task is about', async () => {
       plan: { title: 'Photos', priority: 'high', review: 'needed', due_on: '2027-01-20' },
     }),
     change('move_task', { task_id: task, state: 'in_review', task_lane_id: null, version: 1 }),
+    change('postpone_task', {
+      task_id: task,
+      to: 'next_week',
+      reason: 'Two photo days',
+      version: 1,
+    }),
   ];
   const named = { ...info, changes, names: { ...info.names, [task]: 'Photos' } };
   open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': named });
+  expect(await region('3. Put off a task')).toMatchObject({
+    'Where it goes': 'Next week',
+    Why: 'Two photo days',
+  });
   expect(await region('1. Add a task')).toMatchObject({
     Title: 'Photos',
     'Where it is': 'To do',

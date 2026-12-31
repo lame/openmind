@@ -80,22 +80,39 @@ interface ButtonFacts {
   onPress?: () => void;
   /** For what is not the main thing to do here. */
   quiet?: boolean;
+  /** Looks like a link, such as for the name of something that opens. */
+  plain?: boolean;
   busy?: boolean;
+  /** It can't do anything now. It stays where it is, so that nobody loses their place. */
+  off?: boolean;
+  /** Whether it is pressed in, for one that turns something on and off. */
+  on?: boolean;
   /** Read aloud in place of what it shows, where that is not clear alone. Begins the same. */
   said?: string | undefined;
   children: ReactNode;
 }
 
 /** A busy one stays in reach of the keyboard, and does nothing. */
-export function Button({ onPress, quiet = false, busy = false, said, children }: ButtonFacts) {
+export function Button({
+  onPress,
+  quiet = false,
+  busy = false,
+  plain = false,
+  off = false,
+  on,
+  said,
+  children,
+}: ButtonFacts) {
   return (
     <button
       type={onPress === undefined ? 'submit' : 'button'}
-      className={style[quiet ? 'quiet' : 'button']}
+      className={style[plain ? 'plain' : quiet ? 'quiet' : 'button']}
       aria-busy={busy}
+      aria-disabled={off || undefined}
+      aria-pressed={on}
       aria-label={said}
       onClick={(event) => {
-        if (busy) {
+        if (busy || off) {
           event.preventDefault();
         } else {
           onPress?.();
@@ -166,8 +183,9 @@ export function Prose({ children }: { children: string }) {
   return <p className={style['prose']}>{children}</p>;
 }
 
-export function Note({ children }: { children: ReactNode }) {
-  return <p className={style['note']}>{children}</p>;
+/** `urgent` is for what should stand out. */
+export function Note({ urgent = false, children }: { urgent?: boolean; children: ReactNode }) {
+  return <p className={style[urgent ? 'urgent' : 'note']}>{children}</p>;
 }
 
 export function Alert({ children }: { children: ReactNode }) {

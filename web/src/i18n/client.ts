@@ -12,10 +12,13 @@ import { programs } from './texts/programs.ts';
 import { referralsPage } from './texts/referrals.ts';
 import { schedule } from './texts/schedule.ts';
 import { letterPage } from './texts/letter.ts';
+import { openId } from './texts/openid.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
 import { websites } from './texts/websites.ts';
 import { texts } from './texts/texts.ts';
+import { videos } from './texts/videos.ts';
+import { webinars } from './texts/webinars.ts';
 import type { AppLanguage } from './language.ts';
 
 /** What everyone reads. It is loaded with every page, so what only the staff see belongs in the other one. */
@@ -27,6 +30,7 @@ export const client = (language: AppLanguage) => ({
   accountPage: account[language],
   programsPage: programs[language],
   websitesPage: websites[language],
+  openIdPage: openId[language],
   bookingPage: booking[language],
   coursesPage: courses[language],
   schedulePage: schedule[language],
@@ -41,4 +45,6 @@ export const client = (language: AppLanguage) => ({
   payPage: pay[language],
   ownedPage: owned[language],
   textsPage: texts[language],
+  videosPage: videos[language],
+  webinarsPage: webinars[language],
 });

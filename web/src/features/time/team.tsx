@@ -2,14 +2,14 @@ import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
-import { hoursTyped, minutesOf } from '../../domain/hours.ts';
+import { hoursTyped, lengthText, minutesOf } from '../../domain/hours.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
-import { isOver, useHours, useLimits } from './facts.ts';
+import { isOver, useLimits } from './facts.ts';
 import type { Around } from './place.ts';
 import { WeekSteps } from './week-steps.tsx';
 
@@ -79,11 +79,10 @@ function Member({
   leads: boolean;
 }) {
   const texts = useMessages().timePage;
-  const hours = useHours();
   const limits = useLimits()(one.limits);
   const { person_id, person, written_minutes: written, class_minutes: given, week } = one;
   const facts = [
-    given === 0 ? hours(written) : texts.andClasses(hours(written), hours(given)),
+    given === 0 ? lengthText(written) : texts.andClasses(lengthText(written), lengthText(given)),
     limits,
     isOver(one.limits, written + given) ? texts.tooLong : '',
     written === 0 && week.state === 'open' ? '' : texts.states[week.state],

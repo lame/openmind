@@ -17,7 +17,9 @@ use openmind_ports::effects::Lanes;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::service::{FaultKind, Written};
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::{Phones, text_fault};
+use openmind_testkit::videos::VideoShelf;
 
 use super::booking::{Desk, EVE, FLO, GUS};
 use super::cards::{Nobody, no_apps, no_cards, no_old_systems};
@@ -95,6 +97,8 @@ impl Studio {
             accounts: &no_cards(),
             apps: &no_apps(),
             texting: &self.phones,
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
             old_systems: &no_old_systems(),
         };
         let said = before(
