@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadTexts } from '../i18n/messages.ts';
 import { tryOut } from '../i18n/texts/try-out.ts';
 import type { BoxForm } from '../platform/box-form.ts';
 import { press, type } from '../testing/screen.tsx';
-import { madeUpStripe } from './try-out.tsx';
+import { madeUpRobots, madeUpStripe } from './try-out.tsx';
 
 afterEach(() => {
   cleanup();
@@ -84,4 +84,40 @@ it('takes the question of the bank away when nobody waits for it', async () => {
   });
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(sent).not.toHaveBeenCalled();
+});
+
+it('checks the made-up box to say that a person is there', async () => {
+  await loadTexts('en');
+  const place = document.createElement('div');
+  document.body.append(place);
+  const onAnswer = vi.fn<(answer: string | null) => void>();
+  const onFailed = vi.fn();
+  const widget = await madeUpRobots({
+    siteKey: 'made-up',
+    place,
+    language: 'en',
+    isDark: false,
+    onAnswer,
+    onFailed,
+  });
+  const box = await screen.findByLabelText('I am a person (made up)');
+  fireEvent.click(box);
+  expect(onAnswer).toHaveBeenLastCalledWith('made-up-person');
+  fireEvent.click(box);
+  expect(onAnswer).toHaveBeenLastCalledWith(null);
+  fireEvent.click(box);
+  act(() => {
+    widget?.again();
+  });
+  expect(onAnswer).toHaveBeenLastCalledWith(null);
+  expect(onFailed).not.toHaveBeenCalled();
+  const cleared = await screen.findByLabelText('I am a person (made up)');
+  expect(cleared).not.toBe(box);
+  expect(cleared).toHaveProperty('checked', false);
+  act(() => {
+    widget?.close();
+  });
+  await waitFor(() => {
+    expect(screen.queryByLabelText('I am a person (made up)')).toBeNull();
+  });
 });

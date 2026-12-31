@@ -110,7 +110,7 @@ While both systems run, the studio's own website still asks the old one. Its ser
 
 **A verdict** says what becomes of a row: it is made, linked, changed, the same, gone, left out, over, or a problem.
 
-`import_rows` holds the translated record. The files stay in the private bucket and are deleted 60 days after cut-over, and what the rows say with them, but not before a person let the first bills go out. A round without a file about something leaves the rows about it as they were.
+`import_rows` holds the translated record. The files stay in the private bucket, each part sealed with a key of the instance, and are deleted 60 days after cut-over, and what the rows say with them, but not before a person let the first bills go out. A round without a file about something leaves the rows about it as they were.
 
 ## Two kinds of data
 

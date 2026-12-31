@@ -1,17 +1,12 @@
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { MANIFEST, openRelease, packRelease } from '../../deploy/src/release.ts';
 import { publicKeyOf, sign } from '../../deploy/src/signature.ts';
 import type { Files } from '../../deploy/src/tar.ts';
-import { isInsideRepository } from './parts.ts';
+import { TRUSTED_KEYS } from '../../deploy/src/trusted-keys.ts';
+import { refuseUnknownKey } from './parts.ts';
+import { readSeed } from './seed.ts';
 
 interface Parts {
   readonly manifestBytes: Uint8Array;
@@ -47,33 +42,17 @@ function readFolder(folder: string): Parts {
   return { manifestBytes, files };
 }
 
-function readSeed(seedFile: string, root: string): Uint8Array {
-  if (!existsSync(seedFile)) {
-    throw new BrokenRelease(`${seedFile} does not exist.`);
-  }
-  const full = realpathSync(seedFile);
-  if (isInsideRepository(realpathSync(root), full)) {
-    throw new BrokenRelease('The signing seed must stay outside the repository.');
-  }
-  if (process.platform !== 'win32' && (statSync(full).mode & 0o077) !== 0) {
-    throw new BrokenRelease('Other people can read the seed file. Run chmod 600 on it first.');
-  }
-  const text = readFileSync(full, 'utf8').trim();
-  if (!/^[A-Za-z0-9_-]{43}$/u.test(text)) {
-    throw new BrokenRelease('The seed file must hold 32 bytes in base64url.');
-  }
-  return Buffer.from(text, 'base64url');
-}
-
-function signFolder(folderArg: string, seedFile: string): void {
+function signFolder(folderArg: string, seedFrom: string): void {
   const root = resolve(import.meta.dirname, '../..');
-  const seed = readSeed(seedFile, root);
   const folder = resolve(folderArg);
   const { manifestBytes, files } = readFolder(folder);
+  const seed = readSeed(seedFrom, root);
   const signature = sign(manifestBytes, seed);
   const archive = packRelease({ manifest: manifestBytes, files }, signature);
   // Opened as an installer does, which checks every file, before there is a package to give away.
-  const keys = [{ name: 'the signing key', public_key: publicKeyOf(seed) }];
+  const publicKey = publicKeyOf(seed);
+  refuseUnknownKey(TRUSTED_KEYS, publicKey);
+  const keys = [{ name: 'the signing key', public_key: publicKey }];
   const { manifest } = openRelease(archive, keys);
   const archivePath = join(dirname(folder), `openmind-${manifest.version}.tar.gz`);
   writeFileSync(archivePath, archive);
@@ -82,11 +61,13 @@ function signFolder(folderArg: string, seedFile: string): void {
 }
 
 try {
-  const [folder, seedFile, ...extra] = process.argv.slice(2);
-  if (folder === undefined || seedFile === undefined || extra.length > 0) {
-    throw new BrokenRelease('Usage: node tools/release/sign.ts <folder> <seed-file>');
+  const [folder, seedFrom, ...extra] = process.argv.slice(2);
+  if (folder === undefined || seedFrom === undefined || extra.length > 0) {
+    throw new BrokenRelease(
+      'Usage: node tools/release/sign.ts <folder> <op://vault/item/seed | seed-file>',
+    );
   }
-  signFolder(folder, seedFile);
+  signFolder(folder, seedFrom);
 } catch (error) {
   console.error(error instanceof BrokenRelease ? error.message : error);
   process.exitCode = 1;

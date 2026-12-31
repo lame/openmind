@@ -180,6 +180,7 @@ The report of the rehearsal lists what applies, by name, before the last step:
 - **Settings made at Cloudflare** and not in the app, such as the address that emails come from and its domain.
 - **Passkeys belong to an address** and do not work at another. People sign in with their password and an authenticator app or a recovery code, and add a passkey again. The list names who has no authenticator app. An owner can only make a ticket if they have one, or recovery codes left, so an owner always gets in. Nothing is weakened for anyone.
 - **Sign-in with Google and others**, and apps connected by a sign-in: the new address has to be allowed there. The connections themselves go on, because their secrets came along.
+- **The check for robots:** the Turnstile widget at Cloudflare has to allow the new address. Otherwise no card can be tried once a check is asked for.
 - **Websites that sign people in with this studio** (OpenID) keep the old address as the name of who vouches. It has to be changed there to the new one.
 - **Websites** that call the old address, **phone numbers** whose answers go there, **addresses that turn flags on**, where Amazon or Resend send news of returned emails, and agents, which ask for permission anew. All but the agents work through the old address until it is deleted.
 - **The old address at Stripe** can be removed there after a week.

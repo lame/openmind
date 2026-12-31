@@ -5,7 +5,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use async_trait::async_trait;
-use openmind_made_up::stripe::{FakeStripe, Fields};
+use openmind_contract::try_out::MadeUpCard;
+use openmind_made_up::stripe::{
+    CAREFUL_BANK, EMPTY_CARD, FakeStripe, Fields, GOOD_CARD, LATE_CARD, TypedIn,
+};
 use openmind_platform::ambient::WorkerClock;
 use openmind_platform::database::DurableDatabase;
 use openmind_ports::database::DbFault;
@@ -68,6 +71,19 @@ impl MadeUpCards {
         let payment = secret.strip_suffix("_secret").unwrap_or(secret);
         self.stripe.bank_checks(payment, is_good);
         self.keep()
+    }
+
+    /// Someone typed one of the made-up cards into the form of our own pages.
+    pub fn types_in(&self, secret: &str, card: MadeUpCard) -> Result<TypedIn, DbFault> {
+        let card = match card {
+            MadeUpCard::Good => GOOD_CARD,
+            MadeUpCard::Empty => EMPTY_CARD,
+            MadeUpCard::Careful => CAREFUL_BANK,
+            MadeUpCard::Late => LATE_CARD,
+        };
+        let typed = self.stripe.types_in(secret, card);
+        self.keep()?;
+        Ok(typed)
     }
 }
 

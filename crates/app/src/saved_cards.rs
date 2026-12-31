@@ -423,6 +423,7 @@ impl Query for GetSaveCardForm {
         Ok(SaveCardForm {
             public_key: account.public.as_str().to_owned(),
             client_secret: Token(secret.clone()),
+            is_try_out: repos.try_out().is_one()?,
         })
     }
 }

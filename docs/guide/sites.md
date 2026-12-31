@@ -51,7 +51,7 @@ Only for a website with a server, such as one with a members' area of its own or
 
 **Never call these, link to them.** A website can't even read our answer, so it would look like no connection: saved cards, forms to sign, a password and a second factor. They are at `https://book.example.com/account`.
 
-**These may be refused.** The API answers `on_our_pages_only` with the address in `params.url`. In a flow that is the step `elsewhere`. Link there: a visit at the client's home, paying a bill, a cancel that costs something, and a gift card paid with credit. Someone with a second factor signs in on our page too, and the flow leads them there and back.
+**These may be refused.** The API answers `on_our_pages_only` with the address in `params.url`. In a flow that is the step `elsewhere`. Link there: a visit at the client's home, a cancel that costs something, and a gift card paid with credit. Someone with a second factor signs in on our page too, and the flow leads them there and back.
 
 ## Private sessions
 
@@ -69,7 +69,8 @@ They are booked with single calls. Each option of `read('/api/v1/appointments/op
 | To | Call |
 |---|---|
 | Show a visitor their bookings, passes and orders | `read('/api/v1/me/bookings')`, `read('/api/v1/me/passes')`, `read('/api/v1/me/orders')` |
-| Show what they owe, such as a private session they had or a fee for a late cancel | `read('/api/v1/me/bills')`. They pay it at `https://book.example.com/account` |
+| Show what they owe, such as a private session they had or a fee for a late cancel | `read('/api/v1/me/bills')`. Bills of a membership are in `owed` of `read('/api/v1/me/memberships')` |
+| Let them pay such a bill | `act('/api/v1/me/memberships/pay', { order_id })`, and show the payment box for its `box`. For a membership, say that the card is kept and that the membership is charged to it from now on. The box closes after half an hour or five cards, and the bill is still owed. Then call this again for a new box. It answers `wrong_moment` while a card is being charged for the bill: show that, and let them try again in a moment |
 | Cancel a booking | `act('/api/v1/bookings/cancel', …)` |
 
 **A server can be told what happens,** so it need not ask: bookings, classes, orders, refunds and the offer. The owner adds its address at `/settings/websites` and gets a secret for it. Check each message with `readWebhook({ body, signature, secret, now })` of the SDK, answer with a 200 at once, and work after that. A message has ids and no names, and can come twice with the same `id`. Never needed to finish a purchase.

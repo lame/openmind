@@ -505,7 +505,7 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 33] = [
+const CARRIES: [&Carry; 34] = [
     &BACKUPS,
     &REFUSALS,
     &WISHES,
@@ -539,7 +539,21 @@ const CARRIES: [&Carry; 33] = [
     &MESSAGES,
     &MEMBERSHIPS,
     &PERIODS,
+    &BILLS,
 ];
+
+/// A bill that was paid or let go since is let go in the copy, so that nobody pays it again. One
+/// with a payment under way in the copy waits for the answer of Stripe, which says that it is paid.
+const BILLS: Carry = Carry {
+    read: "SELECT order_id FROM orders
+         WHERE channel = 'billing' AND state NOT IN ('open', 'awaiting_payment')
+           AND coalesce(paid_at, ?1) >= ?1",
+    columns: &[Text("order_id")],
+    write: &["UPDATE orders SET state = 'void', version = version + 1
+         WHERE order_id = ?1 AND state = 'awaiting_payment' AND NOT EXISTS (
+           SELECT 1 FROM payments AS p WHERE p.order_id = orders.order_id AND p.state IN
+             ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain'))"],
+};
 
 type Rows = Vec<Vec<SqlValue>>;
 

@@ -30,6 +30,8 @@ pub enum Service {
     Twilio,
     RealtimeKit,
     CloudflareStream,
+    /// Tells a person from a program.
+    Turnstile,
     Mindbody,
     Arketa,
     // Parts of the platform. These have no row in `connections`.

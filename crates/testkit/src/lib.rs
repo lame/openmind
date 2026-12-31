@@ -18,4 +18,4 @@ pub mod texts;
 pub mod videos;
 pub mod websites;
 
-pub use openmind_made_up::stripe;
+pub use openmind_made_up::{robots, stripe};

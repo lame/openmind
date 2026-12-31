@@ -20,10 +20,11 @@ use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
-use openmind_ports::repos::orders::OrderRow;
+use openmind_ports::repos::orders::{OrderRow, SoldThrough};
 use openmind_ports::repos::payment_box::{BoxCard, CardCodeRow};
 use openmind_ports::repos::saved_cards::{Payer, SavedCardRow};
 
+use super::bill_box::opening;
 use super::in_box::{at_box, before, check_takes_cards, order_to_pay, place_of_box};
 use super::settle::chosen_in_box;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
@@ -151,7 +152,9 @@ impl Command for StartSavedCard {
         }
         let sent = repos.payment_box().card_codes_for(&order.id)?;
         if sent >= MOST_FOR_ORDER {
-            return Err(too_many(HOLDS));
+            // The codes of a bill are counted for as long as they are kept.
+            let is_bill = order.through == SoldThrough::Billing;
+            return Err(too_many(if is_bill { DAY } else { HOLDS }));
         }
         let today = before(ask.now, DAY);
         if repos.payment_box().card_codes_to(&buyer, today)? >= MOST_IN_A_DAY {
@@ -160,9 +163,9 @@ impl Command for StartSavedCard {
         if sent == 0 {
             keep_place(&order, repos, ask)?;
         }
-        // Past the end of the order, no code is of use.
+        // Past the end of the box, no code is of use.
         let lasts = after(ask.now, CODE_LASTS);
-        let ends = order.expires_at.map_or(lasts, |end| end.min(lasts));
+        let ends = opening(&order, repos)?.map_or(lasts, |open| open.ends_at.min(lasts));
         let row = CardCodeRow {
             id: ask.new_id()?,
             place,

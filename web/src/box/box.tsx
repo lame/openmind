@@ -9,10 +9,12 @@ import { Form, TextField } from '../parts/form.tsx';
 import { OrderLines } from '../parts/order-lines.tsx';
 import { TryOut } from '../parts/try-out.tsx';
 import type { BoxForm, BoxStripe } from '../platform/box-form.ts';
+import type { OpenRobotCheck } from '../platform/robot-check.ts';
 import { Alert, Button, Note, Row } from '../ui/page.tsx';
 import type { Drawn } from './look.ts';
 import type { FromBox } from './messages.ts';
 import type { PageAround } from './page-around.ts';
+import { RobotCheck, useRobotCheck } from './robot-check.tsx';
 import {
   NEW_CARD,
   Repeats,
@@ -31,6 +33,7 @@ export interface Around {
   readonly page: PageAround;
   readonly look: Drawn | undefined;
   readonly stripe: OpenStripe;
+  readonly robots: OpenRobotCheck;
   readonly time: () => Date;
   /** Takes what an emailed code gave, and sends it with each later call. */
   readonly keepSecret: (secret: string) => void;
@@ -183,6 +186,8 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
     onWay: setWay,
     onOpened: around.keepSecret,
     again,
+    look: around.look,
+    robots: around.robots,
   };
   const isUnderWay = now.type === 'working' || now.type === 'bank_check';
   useAgainWhile(isUnderWay || isBusy, again, `${now.type} ${String(sent)}`);
@@ -203,6 +208,7 @@ function Known({ shown, again, ...around }: Around & { shown: Shown; again: () =
           look={around.look}
           page={page}
           outside={outside}
+          robots={around.robots}
           onSend={onSend}
           onBusy={onBusy}
         />
@@ -281,13 +287,17 @@ function About({ shown }: { shown: Shown }) {
 }
 
 /** Where the payment stands, in words. */
-function Where({ shown: { now } }: { shown: Shown }) {
+function Where({ shown: { now, is_bill: isBill } }: { shown: Shown }) {
   const texts = useMessages().payPage;
   switch (now.type) {
     case 'ready':
       return null;
     case 'declined':
-      return <Alert>{now.try_again ? texts.boxDeclined : texts.boxNoMore}</Alert>;
+      return (
+        <Alert>
+          {now.try_again ? texts.boxDeclined : isBill ? texts.boxStillOwed : texts.boxNoMore}
+        </Alert>
+      );
     case 'working':
       return <p role="status">{texts.working}</p>;
     case 'bank_check':
@@ -322,7 +332,7 @@ function Outside({ page, address }: { page: PageAround; address: string }) {
   );
 }
 
-type Card = Pick<Around, 'look' | 'page' | 'outside'> & {
+type Card = Pick<Around, 'look' | 'page' | 'outside' | 'robots'> & {
   stripe: BoxStripe | null | undefined;
 };
 
@@ -391,12 +401,17 @@ function Typing({
   const language = useLanguage();
   const { page, outside } = card;
   const { around, form } = useForm(shown, card);
+  const robot = useRobotCheck({ shown, isShown: form != null }, card.look, card.robots);
   const acting = useAct('/api/v1/checkout/box/pay');
   const [state, setState] = useState<{ busy: boolean; wrong?: string }>({
     busy: false,
   });
   const { by_card, order, keeps_card } = shown;
   const pay = async (typed: FormTyped, form: BoxForm) => {
+    if (robot.isNeeded && robot.answer === null) {
+      robot.askFirst();
+      return;
+    }
     setState({ busy: true });
     onBusy('asking');
     const read = await form.read().catch(() => ({ wrong: '' }));
@@ -405,7 +420,9 @@ function Typing({
       onSend();
       const outcome = await acting.act({
         with: { type: 'new_card', confirmation_token: read.token, email },
+        robot_answer: robot.answer,
       });
+      robot.again();
       if (outcome.type !== 'ok') {
         // The time may be over, or the order was left.
         onRefused();
@@ -431,6 +448,7 @@ function Typing({
         acting={{ busy: state.busy || acting.busy, failure }}
         submit={texts.pay(moneyText(by_card, order.currency, language))}
         asksEmail={keeps_card}
+        robot={<RobotCheck robot={robot} />}
         onSend={(typed) => {
           if (form != null) {
             void pay(typed, form);
@@ -451,6 +469,7 @@ function PayForm({
   acting,
   submit,
   asksEmail,
+  robot,
   onSend,
   children,
 }: {
@@ -458,6 +477,7 @@ function PayForm({
   acting: Parameters<typeof Form>[0]['acting'];
   submit: string;
   asksEmail: boolean;
+  robot: React.ReactNode;
   onSend: (typed: FormTyped) => void;
   children: React.ReactNode;
 }) {
@@ -475,6 +495,7 @@ function PayForm({
             hint={texts.boxEmailHint}
           />
         )}
+        {robot}
       </Form>
     </div>
   );

@@ -121,12 +121,17 @@ export const pay = both(
       'The one of the account above. The card is kept there, so we make sure that it is yours.',
     boxBank: 'Your bank wants to know that it is you.',
     boxBankAgain: 'Open the page of the bank',
+    boxRobot: 'Some cards were declined. Please show that you are a person.',
+    boxRobotFirst: 'Please finish the check above first.',
+    boxNoRobot: 'The check can not be shown here. Try again later, or pay at the studio.',
     boxNoForm: 'The form can not be shown here.',
     boxOutside: 'Pay on a page of its own',
     boxOver: 'The time to pay is over. Nothing was charged. Go back and begin again.',
     boxDeclined: 'This card was not charged. You can try again, or use another one.',
     boxNoMore:
       'This card was not charged, and this order is over. Go back if you want to begin again.',
+    boxStillOwed:
+      'This card was not charged, and the bill is still open. Go back if you want to try again.',
     boxGone:
       'This can not be shown any more. Look in your account before you pay again: if you paid, it is there.',
     boxSavedCard: 'Use a card you saved',
@@ -204,12 +209,18 @@ export const pay = both(
     boxEmailHint: 'El de la cuenta de arriba. La tarjeta se guarda ahí, y así sabemos que es tuya.',
     boxBank: 'Tu banco quiere confirmar que eres tú.',
     boxBankAgain: 'Abrir la página del banco',
+    boxRobot: 'Algunas tarjetas fueron rechazadas. Demuestra que eres una persona.',
+    boxRobotFirst: 'Primero termina la comprobación de arriba.',
+    boxNoRobot:
+      'La comprobación no se puede mostrar aquí. Inténtalo más tarde o paga en el estudio.',
     boxNoForm: 'El formulario no se puede mostrar aquí.',
     boxOutside: 'Pagar en una página aparte',
     boxOver: 'Se acabó el tiempo para pagar. No se cobró nada. Vuelve atrás y empieza de nuevo.',
     boxDeclined: 'No se cobró nada a esta tarjeta. Puedes intentarlo de nuevo o usar otra.',
     boxNoMore:
       'No se cobró nada a esta tarjeta, y este pedido terminó. Vuelve atrás si quieres empezar de nuevo.',
+    boxStillOwed:
+      'No se cobró nada a esta tarjeta, y la cuenta sigue abierta. Vuelve atrás si quieres intentarlo de nuevo.',
     boxGone:
       'Esto ya no se puede mostrar. Mira en tu cuenta antes de pagar otra vez: si pagaste, está ahí.',
     boxSavedCard: 'Usar una tarjeta guardada',

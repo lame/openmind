@@ -2534,6 +2534,16 @@ CREATE TABLE box_orders (
   left_at INTEGER                           -- the person gave it up. No other card is tried
 ) STRICT, WITHOUT ROWID;
 
+-- A bill that is paid in the payment box of a website. It stays owed whatever happens there, so
+-- the box has an end of its own. The newest opening is in place of the one before.
+CREATE TABLE box_bills (
+  order_id TEXT PRIMARY KEY REFERENCES box_orders,
+  site_id TEXT NOT NULL REFERENCES sites,
+  origin TEXT NOT NULL,                     -- the page it was opened on
+  ends_at INTEGER NOT NULL,                 -- also names the one ticket that is good
+  tries_before INTEGER NOT NULL CHECK (tries_before >= 0) -- payments of the bill before this opening
+) STRICT, WITHOUT ROWID;
+
 -- What a payment in the box is made with, so that a lost request can be sent again just the same.
 CREATE TABLE box_payments (
   payment_id TEXT PRIMARY KEY REFERENCES payments,
@@ -2543,6 +2553,7 @@ CREATE TABLE box_payments (
   network_hash TEXT,                        -- of the box's call. NULL after a day
   CHECK ((confirmation_token IS NULL) <> (payment_method_id IS NULL))
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX box_payments_network ON box_payments (network_hash) WHERE network_hash IS NOT NULL;
 
 -- Declined cards in the box, to be counted for a person and a network. Deleted after a day.
 CREATE TABLE card_declines (

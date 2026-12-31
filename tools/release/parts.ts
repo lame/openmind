@@ -3,6 +3,7 @@ import { resolve, sep } from 'node:path';
 import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { isFields, isList, type Fields, type Json } from '../../deploy/src/json.ts';
 import type { Setting } from '../../deploy/src/manifest.ts';
+import type { TrustedKey } from '../../deploy/src/signature.ts';
 
 const REMOVED = new Set([
   '$schema',
@@ -106,4 +107,13 @@ export function isInsideRepository(folder: string, path: string): boolean {
 /** The lowercase SHA-256 of some bytes. */
 export function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** An installer refuses a release that a key it doesn't know has signed. Until it names one, any does. */
+export function refuseUnknownKey(trusted: readonly TrustedKey[], publicKey: string): void {
+  if (trusted.length > 0 && !trusted.some((key) => key.public_key === publicKey)) {
+    throw new BrokenRelease(
+      `No installer trusts this key, whose public half is ${publicKey}. Use the one that deploy/src/trusted-keys.ts names.`,
+    );
+  }
 }

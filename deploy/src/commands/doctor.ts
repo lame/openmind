@@ -1,4 +1,5 @@
 import {
+  bucketReach,
   bucketState,
   currentWorker,
   listSecrets,
@@ -140,11 +141,26 @@ async function secretsCheck(world: World, ref: WorkerRef, now: WorkerNow | null)
   }
 }
 
+async function reachCheck(world: World, ref: WorkerRef, bucket: string): Promise<Check> {
+  const reach = await bucketReach(world, ref, bucket);
+  if (reach === 'private') {
+    return good(`The bucket ${bucket} is there, and it has no public address.`);
+  }
+  if (reach === 'public') {
+    return wrong(
+      `The bucket ${bucket} has a public address, so anyone who has the name of a file can read it. Open the bucket in the Cloudflare dashboard, then Settings, and take away its public address and its domains.`,
+    );
+  }
+  return look(
+    `The bucket ${bucket} is there. Whether it has a public address could not be checked. Look in the Cloudflare dashboard: open the bucket, then Settings.`,
+  );
+}
+
 async function bucketCheck(world: World, ref: WorkerRef, bucket: string): Promise<Check> {
   try {
     const state = await bucketState(world, ref, bucket);
     if (state === 'ok') {
-      return good(`The bucket ${bucket} is there.`);
+      return await reachCheck(world, ref, bucket);
     }
     if (state === 'off') {
       return wrong(R2_OFF_MESSAGE);

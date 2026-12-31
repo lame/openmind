@@ -49,12 +49,31 @@ pub const GOOD_CARD: &str = "pm_good";
 pub const EMPTY_CARD: &str = "pm_empty";
 pub const STOLEN_CARD: &str = "pm_stolen";
 pub const CAREFUL_BANK: &str = "pm_careful";
+/// Paid, but only after a while.
+pub const LATE_CARD: &str = "pm_late";
+/// How many seconds the late card is on its way.
+pub const LANDS_AFTER: i64 = 15;
+/// That one client can save on our own pages.
+const MOST_CARDS: usize = 20;
+
+/// What became of a card that the person typed into the form of a page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TypedIn {
+    Taken,
+    /// The money is on its way. With what we call the payment.
+    OnItsWay(Option<String>),
+    Declined,
+    BankAsks,
+    /// There is no such form, or it takes nothing any more.
+    Closed,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Status {
     NeedsCard,
     NeedsBank,
     NeedsConfirmation,
+    OnItsWay,
     Paid,
     Cancelled,
 }
@@ -65,6 +84,7 @@ impl Status {
             Self::NeedsCard => "requires_payment_method",
             Self::NeedsBank => "requires_action",
             Self::NeedsConfirmation => "requires_confirmation",
+            Self::OnItsWay => "processing",
             Self::Paid => "succeeded",
             Self::Cancelled => "canceled",
         }
@@ -84,6 +104,9 @@ struct Sale {
     keeps_for: Option<String>,
     ours: Option<String>,
     decline: Option<Value>,
+    /// When the money of a late card is there, in seconds.
+    #[serde(default)]
+    arrives_at: Option<i64>,
     /// Only the secret key can confirm it.
     is_manual: bool,
     /// Only a card held to a reader pays it.
@@ -143,7 +166,10 @@ impl Sale {
     }
 
     fn charge(&mut self, card: &str) -> Outcome {
-        if matches!(self.status, Status::Paid | Status::Cancelled) {
+        if matches!(
+            self.status,
+            Status::OnItsWay | Status::Paid | Status::Cancelled
+        ) {
             return Err(refusal(400, "payment_intent_unexpected_state"));
         }
         let decline = match card {
@@ -664,6 +690,119 @@ impl FakeStripe {
         is_paid
     }
 
+    /// What became of a card that the person typed into the form of a page.
+    pub fn types_in(&self, secret: &str, card: &str) -> TypedIn {
+        let Some(form) = secret.strip_suffix("_secret") else {
+            return TypedIn::Closed;
+        };
+        if let Some(customer) = form.strip_prefix("seti_") {
+            return self.types_in_save(customer, card);
+        }
+        self.types_in_payment(form, card)
+    }
+
+    fn types_in_save(&self, customer: &str, card: &str) -> TypedIn {
+        let is_known = self
+            .customers
+            .borrow()
+            .iter()
+            .any(|one| one.as_str() == customer);
+        if !is_known {
+            return TypedIn::Closed;
+        }
+        match card {
+            GOOD_CARD | LATE_CARD if self.has_room(customer) => {
+                self.saves_card(customer);
+                TypedIn::Taken
+            }
+            EMPTY_CARD => TypedIn::Declined,
+            CAREFUL_BANK => TypedIn::BankAsks,
+            _ => TypedIn::Closed,
+        }
+    }
+
+    /// Anyone can ask a try-out for this, and all of it has to fit into one place.
+    fn has_room(&self, customer: &str) -> bool {
+        let cards = self.cards.borrow();
+        let own = cards
+            .iter()
+            .filter(|card| card.customer.as_deref() == Some(customer));
+        own.count() < MOST_CARDS
+    }
+
+    fn types_in_payment(&self, id: &str, card: &str) -> TypedIn {
+        if !self.takes_a_card(id) {
+            return TypedIn::Closed;
+        }
+        match card {
+            GOOD_CARD => {
+                self.fills_in(id, GOOD_CARD);
+                TypedIn::Taken
+            }
+            EMPTY_CARD => {
+                self.fills_in(id, EMPTY_CARD);
+                TypedIn::Declined
+            }
+            CAREFUL_BANK => {
+                self.turns_to(id, Status::NeedsBank, |sale| {
+                    sale.card = Some(CAREFUL_BANK.to_owned());
+                });
+                TypedIn::BankAsks
+            }
+            LATE_CARD => {
+                let lands = self.clock.now().as_second().saturating_add(LANDS_AFTER);
+                let mut ours = None;
+                self.turns_to(id, Status::OnItsWay, |sale| {
+                    ours.clone_from(&sale.ours);
+                    sale.arrives_at = Some(lands);
+                    sale.decline = None;
+                });
+                TypedIn::OnItsWay(ours)
+            }
+            _ => TypedIn::Closed,
+        }
+    }
+
+    /// Whether a page can type a card for it. Then it waits for one, also while the bank asks about
+    /// the one before.
+    fn takes_a_card(&self, id: &str) -> bool {
+        let mut sales = self.sales.borrow_mut();
+        let Some(sale) = sales.iter_mut().find(|sale| sale.id == id) else {
+            return false;
+        };
+        let is_open = matches!(sale.status, Status::NeedsCard | Status::NeedsBank);
+        if sale.is_manual || sale.is_at_counter || !is_open {
+            return false;
+        }
+        sale.status = Status::NeedsCard;
+        true
+    }
+
+    fn turns_to(&self, id: &str, status: Status, and: impl FnOnce(&mut Sale)) {
+        let mut sales = self.sales.borrow_mut();
+        if let Some(sale) = sales.iter_mut().find(|sale| sale.id == id) {
+            sale.status = status;
+            and(sale);
+        }
+    }
+
+    /// Makes the money of every late card that arrived by now paid.
+    fn lands(&self) {
+        let now = self.clock.now().as_second();
+        let due: Vec<String> = self
+            .sales
+            .borrow()
+            .iter()
+            .filter(|sale| sale.status == Status::OnItsWay)
+            .filter(|sale| sale.arrives_at.is_some_and(|at| at <= now))
+            .map(|sale| sale.id.clone())
+            .collect();
+        for id in due {
+            self.turns_to(&id, Status::NeedsCard, |sale| sale.arrives_at = None);
+            self.fills_in(&id, GOOD_CARD);
+        }
+    }
+
     /// The merchant sets up a card reader at Stripe. Its number.
     pub fn sets_up_reader(&self, name: &str) -> String {
         let mut readers = self.readers.borrow_mut();
@@ -941,6 +1080,7 @@ impl FakeStripe {
             keeps_for: None,
             ours: None,
             decline: None,
+            arrives_at: None,
             is_manual: false,
             is_at_counter: false,
         }
@@ -1025,6 +1165,31 @@ impl FakeStripe {
 
     /// The person does what the bank asks for, or fails to. Then we have to confirm once more.
     pub fn bank_checks(&self, payment: &str, is_good: bool) {
+        if let Some(customer) = payment.strip_prefix("seti_") {
+            let is_known = self
+                .customers
+                .borrow()
+                .iter()
+                .any(|one| one.as_str() == customer);
+            if is_good && is_known && self.has_room(customer) {
+                self.saves_card(customer);
+            }
+            return;
+        }
+        let (is_manual, is_waiting) = {
+            let sales = self.sales.borrow();
+            let sale = sales.iter().find(|sale| sale.id == payment);
+            (
+                sale.is_some_and(|sale| sale.is_manual),
+                sale.is_some_and(|sale| sale.status == Status::NeedsBank),
+            )
+        };
+        if !is_manual && is_good {
+            if is_waiting {
+                self.fills_in(payment, GOOD_CARD);
+            }
+            return;
+        }
         self.with_sale(payment, |sale| {
             let after = if is_good {
                 Status::NeedsConfirmation
@@ -1048,7 +1213,7 @@ impl FakeStripe {
                 sale.status = Status::Cancelled;
                 Ok(sale.shown())
             }
-            Status::Paid | Status::Cancelled => {
+            Status::OnItsWay | Status::Paid | Status::Cancelled => {
                 Err(refusal(400, "payment_intent_unexpected_state"))
             }
         })
@@ -1158,7 +1323,9 @@ impl FakeStripe {
     fn open_card_form(&self, form: &Fields) -> Outcome {
         let customer: String = form.need("customer")?;
         let known = self.customers.borrow().contains(&customer);
-        let opened = json!({ "id": "seti_1", "client_secret": "seti_1_secret" });
+        let id = format!("seti_{customer}");
+        let secret = format!("seti_{customer}_secret");
+        let opened = json!({ "id": id, "client_secret": secret });
         known.then_some(opened).ok_or_else(missing)
     }
 
@@ -1303,6 +1470,7 @@ impl FakeStripe {
 impl FakeStripe {
     /// Nothing here waits for anything, so nothing has to be awaited either.
     pub fn hears(&self, request: &Request) -> Reply {
+        self.lands();
         let mishap = self.mishaps.borrow_mut().pop_front();
         match mishap.unwrap_or(Mishap::None) {
             Mishap::LoseRequest => Err(NoAnswer::ConnectionLost),

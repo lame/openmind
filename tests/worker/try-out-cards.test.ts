@@ -10,6 +10,8 @@ const BOX = '/api/v1/checkout/box';
 let studio_id = '';
 let product_id = '';
 let token = '';
+let ownOrigin = '';
+let ownCookie = '';
 
 let presses = 0;
 async function post(path: string, input: object, headers: Record<string, string> = {}) {
@@ -25,6 +27,31 @@ async function post(path: string, input: object, headers: Record<string, string>
 }
 const onPage = (path: string, input: object) =>
   post(path, input, { Origin: PAGE, ...(token !== '' && { Authorization: `Bearer ${token}` }) });
+
+async function ownPost(path: string, input: object): Promise<unknown> {
+  presses += 1;
+  const response = await tryOut.fetch(path, {
+    method: 'POST',
+    headers: {
+      cookie: ownCookie,
+      Origin: ownOrigin,
+      'Idempotency-Key': `a-press-in-the-try-out-${String(presses)}`,
+    },
+    body: JSON.stringify(input),
+  });
+  const answer: unknown = await response.json();
+  expect(response.status, JSON.stringify(answer)).toBe(200);
+  return answer;
+}
+
+async function ownGet(path: string): Promise<unknown> {
+  const response = await tryOut.fetch(path, {
+    headers: { cookie: ownCookie, Origin: ownOrigin },
+  });
+  const answer: unknown = await response.json();
+  expect(response.status, JSON.stringify(answer)).toBe(200);
+  return answer;
+}
 
 const codes = new Set<string>();
 /** The newest code that was not used yet. */
@@ -58,12 +85,30 @@ beforeAll(async () => {
   await owner.post('/api/v1/products/create', product);
   const facts: unknown = await (await real.fetch('/api/v1/public/snapshot')).json();
   product_id = textAt(facts, 'facts', 'products', 'items', 0, 'product_id');
-  await tryOut.listen();
+  ownOrigin = (await tryOut.listen()).url.origin;
   await post('/api/try-out/fill', facts instanceof Object ? facts : {});
   const session = '/api/v1/sites/session';
-  const challenge_id = textAt(await onPage(`${session}/start`, { email: CLIENT }), 'challenge_id');
+  const started = await onPage(`${session}/start`, { email: CLIENT });
+  const challenge_id = textAt(started, 'challenge_id');
   const typed = { type: 'code', challenge_id, code: await codeFromMail() };
   token = textAt(await onPage(`${session}/finish`, typed), 'token');
+  const ownChallenge = textAt(
+    await post('/api/v1/auth/email/start', { email: CLIENT, language: 'en' }),
+    'challenge_id',
+  );
+  presses += 1;
+  const ownFinished = await tryOut.fetch('/api/v1/auth/email/finish', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': `a-press-in-the-try-out-${String(presses)}` },
+    body: JSON.stringify({
+      challenge_id: ownChallenge,
+      code: await codeFromMail(),
+      client: 'web',
+    }),
+  });
+  const ownAnswer: unknown = await ownFinished.json();
+  expect(ownFinished.status, JSON.stringify(ownAnswer)).toBe(200);
+  ownCookie = ownFinished.headers.get('Set-Cookie')?.split(';')[0] ?? '';
 }, 120_000);
 afterAll(() => Promise.all([real.close(), tryOut.close()]));
 
@@ -98,6 +143,20 @@ const card = (kind: string) => ({
   confirmation_token: `ctoken_${kind}`,
   email: null,
 });
+
+/** An order on our own page, with its card form already open. */
+async function ownOrder() {
+  const line = { product_id, quantity: 1 };
+  const started = await ownPost('/api/v1/checkout/start', { studio_id, lines: [line] });
+  const order_id = textAt(started, 'order', 'order_id');
+  const cardForm = () => ownGet(`/api/v1/checkout/card-form?order_id=${order_id}`);
+  await expect
+    .poll(async () => at(await cardForm(), ['client_secret']), { timeout: 60_000, interval: 100 })
+    .not.toBeNull();
+  const form = await cardForm();
+  expect(at(form, ['is_try_out'])).toBe(true);
+  return { order_id, secret: textAt(form, 'client_secret'), cardForm };
+}
 
 it('is paid with the good card, after another one was declined', async () => {
   const { shows, pay, state } = await order();
@@ -141,4 +200,108 @@ it('has a client who kept two cards, and pays with one after a code by email', a
 it('is not found in a real one', async () => {
   const body = JSON.stringify({ secret: 'pi_1_secret', good: true });
   expect((await real.fetch('/api/try-out/bank', { method: 'POST', body })).status).toBe(404);
+  const typed = JSON.stringify({ secret: 'pi_1_secret', card: 'good' });
+  expect((await real.fetch('/api/try-out/card', { method: 'POST', body: typed })).status).toBe(404);
+});
+
+it('pays with the good card on our own page', async () => {
+  const { order_id, secret } = await ownOrder();
+  expect(await post('/api/try-out/card', { secret, card: 'good' })).toEqual({ now: 'taken' });
+  const checked = await ownPost('/api/v1/checkout/check', { order_id });
+  expect(textAt(checked, 'order', 'state')).toBe('paid');
+});
+
+it('takes another card after one was declined on our own page', async () => {
+  const { order_id, secret } = await ownOrder();
+  expect(await post('/api/try-out/card', { secret, card: 'empty' })).toEqual({ now: 'declined' });
+  expect(await post('/api/try-out/card', { secret, card: 'good' })).toEqual({ now: 'taken' });
+  const checked = await ownPost('/api/v1/checkout/check', { order_id });
+  expect(textAt(checked, 'order', 'state')).toBe('paid');
+});
+
+it('asks the bank on our own page, which can say no and then yes', async () => {
+  const { order_id, secret } = await ownOrder();
+  expect(await post('/api/try-out/card', { secret, card: 'careful' })).toEqual({
+    now: 'bank_asks',
+  });
+  await post('/api/try-out/bank', { secret, good: false });
+  expect(await post('/api/try-out/card', { secret, card: 'careful' })).toEqual({
+    now: 'bank_asks',
+  });
+  await post('/api/try-out/bank', { secret, good: true });
+  const checked = await ownPost('/api/v1/checkout/check', { order_id });
+  expect(textAt(checked, 'order', 'state')).toBe('paid');
+});
+
+it('is paid later with the late card on our own page, without another check', async () => {
+  const { order_id, secret, cardForm } = await ownOrder();
+  expect(await post('/api/try-out/card', { secret, card: 'late' })).toEqual({ now: 'taken' });
+  const checked = await ownPost('/api/v1/checkout/check', { order_id });
+  expect(textAt(checked, 'payment', 'state')).toBe('processing');
+  await expect
+    .poll(async () => at(await cardForm(), ['state']), { timeout: 60_000, interval: 500 })
+    .toBe('succeeded');
+}, 90_000);
+
+it('saves a card on our own page', async () => {
+  const listed = async () => {
+    const answer = await ownPost('/api/v1/payment-methods/check', { studio_id });
+    const items = at(answer, ['items']);
+    if (!Array.isArray(items)) {
+      throw new Error(JSON.stringify(answer));
+    }
+    return items.length;
+  };
+  const before = await listed();
+  const form = await ownGet(`/api/v1/payment-methods/form?studio_id=${studio_id}`);
+  expect(at(form, ['is_try_out'])).toBe(true);
+  const secret = textAt(form, 'client_secret');
+  expect(await post('/api/try-out/card', { secret, card: 'good' })).toEqual({ now: 'taken' });
+  expect(await listed()).toBe(before + 1);
+});
+
+// This has to stay last: after these declines the client is asked for the check in every order.
+it('asks for the made-up robot check after five declined cards, and takes only its answer', async () => {
+  let robot_check: unknown = null;
+  for (let tries = 0; tries < 5 && robot_check === null; tries += 1) {
+    const current = await order();
+    robot_check = at(await current.shows(), ['robot_check']);
+    for (let decline = 0; decline < 5 && robot_check === null; decline += 1) {
+      await current.pay(card('empty'));
+      robot_check = at(await current.shows(), ['robot_check']);
+    }
+  }
+  expect(robot_check).toBe('made-up');
+
+  const line = { product_id, quantity: 1 };
+  const started = await onPage('/api/v1/checkout/start', { studio_id, lines: [line] });
+  const address = textAt(started, 'box', 'url');
+  const Authorization = `Ticket ${new URL(address, 'http://localhost').hash.slice(1)}`;
+  const shows = async (): Promise<unknown> =>
+    (await tryOut.fetch(`${BOX}/show`, { headers: { Authorization } })).json();
+  expect(at(await shows(), ['robot_check'])).toBe('made-up');
+  const payBox = async (input: object) => {
+    presses += 1;
+    return tryOut.fetch(`${BOX}/pay`, {
+      method: 'POST',
+      headers: {
+        Authorization,
+        'Idempotency-Key': `a-press-in-the-try-out-${String(presses)}`,
+      },
+      body: JSON.stringify(input),
+    });
+  };
+  for (const input of [{ with: card('good') }, { with: card('good'), robot_answer: 'a guess' }]) {
+    const response = await payBox(input);
+    const body: unknown = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(409);
+    expect(body).toMatchObject({ code: 'needs_robot_check' });
+  }
+  const paid = await payBox({ with: card('good'), robot_answer: 'made-up-person' });
+  const body: unknown = await paid.json();
+  expect(paid.status, JSON.stringify(body)).toBe(200);
+  await expect
+    .poll(async () => at(await shows(), ['now', 'type']), { timeout: 60_000, interval: 100 })
+    .not.toBe('working');
+  expect(at(await shows(), ['now'])).toEqual({ type: 'paid' });
 });

@@ -17,6 +17,7 @@ use openmind_adapters::realtime::RealtimeHosts;
 use openmind_adapters::resend::{Resend, ResendAccount, no_account};
 use openmind_adapters::stream::StreamHosts;
 use openmind_adapters::stripe::StripeAccounts;
+use openmind_adapters::turnstile::Turnstile;
 use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
 use openmind_app::try_out::keep_mail;
@@ -24,6 +25,7 @@ use openmind_core::contact::Email;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
 use openmind_core::variable::{Deployment, Values, Variable};
+use openmind_made_up::robots::MadeUpRobots;
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
@@ -34,6 +36,7 @@ use openmind_ports::ambient::Clock as _;
 use openmind_ports::http::{Answer, Http, Limits, NoAnswer, Request};
 use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
 use openmind_ports::repos::try_out::TryOutMail;
+use openmind_ports::robots::RobotChecks;
 use openmind_ports::service::{
     CallReport, FaultKind, Service, ServiceFault, ServiceWatch, Step, Written,
 };
@@ -171,6 +174,15 @@ pub fn videos(env: &Env) -> StreamHosts {
 
 pub fn rooms(env: &Env) -> RealtimeHosts {
     RealtimeHosts::new(outside(env))
+}
+
+/// A try-out never asks the internet, so its check is made up too.
+pub fn robots(env: &Env) -> Rc<dyn RobotChecks> {
+    if is_try_out(env) {
+        Rc::new(MadeUpRobots)
+    } else {
+        Rc::new(Turnstile::new(outside(env)))
+    }
 }
 
 pub fn programs(env: &Env) -> DescribedPrograms {

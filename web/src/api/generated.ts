@@ -6211,7 +6211,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay a bill
-         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
+         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
          */
         readonly post: operations["pay_my_bill"];
         readonly delete?: never;
@@ -12251,10 +12251,12 @@ export interface components {
             readonly buyer: components["schemas"]["BoxBuyer"];
             /** @description What is paid here. Credit pays the rest of the order, once this is paid. */
             readonly by_card: number;
-            /** @description Until then the price holds. */
+            /** @description Until then the price holds. For a bill, until then it can be paid here. */
             readonly ends_at?: string | null;
             /** @description The buyer keeps a card here, and can pay with it after a code by email. */
             readonly has_saved_card: boolean;
+            /** @description It was owed before, and is still owed when it is not paid here. */
+            readonly is_bill: boolean;
             /** @description Nothing here is real, also not the cards. */
             readonly is_try_out: boolean;
             /**
@@ -12270,6 +12272,11 @@ export interface components {
             readonly public_key?: string | null;
             /** @description A membership is paid again and again. */
             readonly repeats?: components["schemas"]["Repeats2"] | null;
+            /**
+             * @description Many cards were declined, so a check for robots has to be passed before each try. This names
+             *     it to Cloudflare Turnstile.
+             */
+            readonly robot_check?: string | null;
             /** @description Where it is sold. */
             readonly studio: string;
         };
@@ -12464,6 +12471,8 @@ export interface components {
             readonly failure?: components["schemas"]["PaymentFailure"] | null;
             /** @description A bill of a membership. It is still owed when this payment comes to nothing. */
             readonly is_bill: boolean;
+            /** @description Nothing here is real, also not the cards. */
+            readonly is_try_out: boolean;
             /**
              * @description The card is kept, and memberships are charged to it from now on. The page must say so before
              *     it is filled in.
@@ -17472,6 +17481,11 @@ export interface components {
         };
         /** @description Takes the money from a card. */
         readonly PayInBox: {
+            /**
+             * @description What the check for robots gave, where the box shows one. Each is good once.
+             * @default null
+             */
+            readonly robot_answer: string | null;
             readonly with: components["schemas"]["PayWith"];
         };
         readonly PayLeftBehind: {
@@ -18152,7 +18166,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -19310,6 +19324,8 @@ export interface components {
         readonly SaveCardForm: {
             /** @description Opens the form. */
             readonly client_secret: string;
+            /** @description Nothing here is real, also not the cards. */
+            readonly is_try_out: boolean;
             /** @description Names the studio's account to Stripe. */
             readonly public_key: string;
         };
@@ -21165,7 +21181,7 @@ export interface components {
          * @description Closed, because a value that nothing reads would only look as if it did something. A new one is
          *     a line here, one in [`Variable::ALL`] and [`Variable::form`], and its words in the web app.
          */
-        readonly Variable: ("GOOGLE_APP_SECRET" | "MAILCHIMP_APP_SECRET") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID" | "MAILCHIMP_APP_ID" | "MINDBODY_APP_KEY" | "RESEND_NEWS_KEY" | "SES_KEY_ID" | "SES_SECRET_KEY" | "SES_REGION" | "SES_NEWS_KEY" | "CLOUDFLARE_ACCOUNT_ID" | "STREAM_TOKEN" | "REALTIME_TOKEN";
+        readonly Variable: ("GOOGLE_APP_SECRET" | "MAILCHIMP_APP_SECRET") | "EMAIL_FROM" | "MARKETING_FROM" | "RESEND_KEY" | "GOOGLE_APP_ID" | "MAILCHIMP_APP_ID" | "MINDBODY_APP_KEY" | "RESEND_NEWS_KEY" | "SES_KEY_ID" | "SES_SECRET_KEY" | "SES_REGION" | "SES_NEWS_KEY" | "CLOUDFLARE_ACCOUNT_ID" | "STREAM_TOKEN" | "REALTIME_TOKEN" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY";
         readonly VariableInfo: {
             /** @description What this deployment was given at Cloudflare. It counts where no value is set. */
             readonly given?: components["schemas"]["GivenVariable"] | null;
@@ -25105,6 +25121,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "robot_answer": null,
                  *       "with": {
                  *         "confirmation_token": "ctoken_1Example",
                  *         "email": null,

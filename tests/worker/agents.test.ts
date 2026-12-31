@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { serve } from './server.ts';
-import { type Owner, openStudio, textAt } from './studio.ts';
+import { mcp, type Owner, openStudio, textAt } from './studio.ts';
 
 const server = serve('crates/api/wrangler.jsonc');
 let owner: Owner;
@@ -69,35 +69,11 @@ const ask = (path: string, form: Record<string, string>) =>
     body: new URLSearchParams(form).toString(),
   });
 
-const mcp = (token: string, name: string, input: object) =>
-  server.fetch('/mcp', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'MCP-Protocol-Version': '2026-07-28',
-      'Mcp-Method': 'tools/call',
-      'Mcp-Name': name,
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: {
-        name,
-        arguments: input,
-        _meta: {
-          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-          'io.modelcontextprotocol/clientCapabilities': {},
-        },
-      },
-    }),
-  });
-
 it("lets an assistant plan a studio's week, which happens once a person agrees", async () => {
   const { client_id, tokens } = await connect();
   const token = textAt(tokens, 'access_token');
   const call = async (name: string, input: object): Promise<unknown> => {
-    const answer: unknown = await (await mcp(token, name, input)).json();
+    const answer: unknown = await (await mcp(server, token, { name, input })).json();
     return JSON.parse(textAt(answer, 'result', 'content', 0, 'text'));
   };
 
@@ -163,7 +139,7 @@ it("lets an assistant plan a studio's week, which happens once a person agrees",
   expect((await next()).status).toBe(200);
   await owner.post('/api/v1/agents/grants/stop-all', { everyone: true });
   expect(await (await next()).json()).toEqual({ error: 'invalid_grant' });
-  const stopped = await mcp(token, 'list_places', {});
+  const stopped = await mcp(server, token, { name: 'list_places', input: {} });
   expect(stopped.status).toBe(401);
   expect(stopped.headers.get('WWW-Authenticate')).toContain('error="invalid_token"');
 });

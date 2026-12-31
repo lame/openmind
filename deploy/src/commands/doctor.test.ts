@@ -75,6 +75,19 @@ describe('doctor', () => {
     expect(text).toContain('older than 36 hours');
   });
 
+  it.each([
+    ['nobody', 0, 'ok: The bucket openmind-files is there, and it has no public address.'],
+    ['closed domain', 0, 'ok: The bucket openmind-files is there, and it has no'],
+    ['shared', 1, 'wrong: The bucket openmind-files has a public address'],
+    ['domain', 1, 'wrong: The bucket openmind-files has a public address'],
+    ['broken', 0, 'look: The bucket openmind-files is there. Whether it has a public address'],
+  ] as const)('says who reaches the bucket: %s', async (reach, code, words) => {
+    const fake = healthy(BASE);
+    fake.setReach(reach);
+    expect(await run(DOCTOR, fake)).toBe(code);
+    expect(fake.lines.join('\n')).toContain(words);
+  });
+
   it('marks a failing backup wrong', async () => {
     const fake = healthy(BASE);
     fake.setBackup('openmind', { is_failing: true });

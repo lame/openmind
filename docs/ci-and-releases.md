@@ -131,17 +131,48 @@ because CI may hold no key:
 ```bash
 npm ci && npm run release:build            # compiles the Worker and the web app; uploads nothing
 npm run release:pack -- 1.2.0 notes.txt    # add --security, or --upgrades-from 1.0.0
-npm run release:sign -- target/releases/openmind-1.2.0 /path/to/the/key
+npm run release:sign -- target/releases/openmind-1.2.0 op://<vault id>/<item id>/seed
 ```
 
 Before the very first release, set `READABLE_FROM` in `crates/store/src/migrations.rs` to the number of steps there
 are then.
 
-The result is `target/releases/openmind-1.2.0.tar.gz`. The key is a file outside the repository that only its
-owner can read; `node tools/release/make-key.ts <file>` makes one and prints its public half. **There is no real
-key yet:** Ryan decides where it is kept. Its public half then goes into `deploy/src/trusted-keys.ts`. Whoever has
-the key can make a package that every installer accepts, so it belongs on no shared computer and in no backup that
-others can read.
+The result is `target/releases/openmind-1.2.0.tar.gz`. Whoever has the key can make a package that every installer
+accepts.
+
+#### The key
+
+The private half is kept in 1Password. The tools hand it to 1Password's command line tool, `op`, and get it back from
+there, through pipes only. So it is never in a file, in the arguments of a command, in the history of the shell or in
+anything printed. While a tool runs, it is in the memory of that program.
+
+**There is no real key yet.** Its owner makes it once, by hand, on a Mac. No agent and no CI job does this or reads the key:
+
+1. Install [`op`](https://www.1password.dev/cli/get-started/). In the 1Password app, under Settings, Developer, turn on
+   "Integrate with 1Password CLI". [Linux](https://www.1password.dev/cli/app-integration/) needs a little more, and Windows does not work.
+2. In 1Password, choose or make a vault that nobody else can open.
+3. Open a new terminal window that no other program or agent uses. In an up-to-date `main`, after `npm ci`:
+
+   ```bash
+   node tools/release/make-key.ts "op://<vault>/<title>" > ~/openmind-public-half.txt
+   ```
+
+   With more than one 1Password account, first run `export OP_ACCOUNT=<sign-in address>`, here and before signing.
+   1Password asks for permission and names the account: check that it is the right one. The tool makes the item,
+   reads it back to be sure, writes the public half to the file and shows the reference to sign with,
+   `op://<vault id>/<item id>/seed`. The reference is not secret, but it stays out of this repository.
+4. Lock 1Password. That ends the permission. Otherwise everything started from that terminal window may read what
+   your account can, until 10 minutes pass without use, or 12 hours in all.
+5. The public half goes into `deploy/src/trusted-keys.ts`, with a pull request, and for the managed
+   service into [`RELEASE_KEY`](managed-service.md). The repository for the button, below, takes the same file with `--trust`.
+6. Keep 1Password's Emergency Kit in a safe place outside 1Password. Whoever loses the account loses the key, and
+   installers then refuse new releases until people name a new key by hand.
+
+To sign, use such a terminal window again, and lock 1Password afterwards. Approve a request from 1Password only when
+you have just started one of these commands yourself: the request names the program that asks, not the item.
+
+If `make-key` ends with an error after the item was made, delete that item and start again. Both tools also take the
+path of a file outside the repository in place of the reference. That is for trials with throwaway keys.
 
 ### The repository for the button
 

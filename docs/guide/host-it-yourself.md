@@ -73,6 +73,13 @@ Both need more of your Cloudflare account, and are paid by use there. Leave this
 
 If your domain uses Cloudflare's **Google tag gateway**, leave it off for the address of Openmind. It would put Google's program into the pages, also into the live room.
 
+## The check for robots
+
+When many cards are declined, the payment box asks visitors to show that they are a person. This is optional. Without it, nobody is asked.
+
+1. At Cloudflare, open **Turnstile**, and make a widget in mode **Managed**. As its hostname, give the address of Openmind itself, not the address of the studio's website: the box is our page. Use this widget for nothing else.
+2. In Openmind, open **Settings**, then **Variables and secrets**, and set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+
 ## See whether all is well
 
 ```
@@ -151,7 +158,7 @@ Do this only when there is no other way. **Everything that was entered since the
    Then choose. With `held --then drop` no email or text of then is sent, and campaigns that were planned are called off, so plan them again. With `held --then send` they go out now. Payments and refunds that were on their way are looked up at Stripe either way. If you are not sure, take `drop`, because most of it was already sent before.
 7. Memberships that were due, or that changed or ended since, are not charged until you open each one. End it if they have left. Otherwise press **Go on charging**, and look whether the pass of this month is there.
 
-The installer carries over what it still knows of today: who has left the team, how everyone signs in, who wants no more emails, what was sent, and which months were paid. Servers of your own that are told what happens are paused, because one of them may have been removed since. Turn them on again under **Settings, Websites**. **If it says that it could not read the data of today, or if you restored into a new instance, it knows none of this.** Then every membership waits, and the emails that send themselves are off. **Go on charging** charges the month that runs now, also if it was paid already, so look at Stripe first. Look at who works here too, and at who may sign in.
+The installer carries over what it still knows of today: who has left the team, how everyone signs in, who wants no more emails, what was sent, and which months and bills were paid. A bill that was paid since shows as let go, because the payment itself is only at Stripe. Servers of your own that are told what happens are paused, because one of them may have been removed since. Turn them on again under **Settings, Websites**. **If it says that it could not read the data of today, or if you restored into a new instance, it knows none of this.** Then every membership waits, and the emails that send themselves are off. **Go on charging** charges the month that runs now, also if it was paid already, so look at Stripe first. Open bills for private sessions and fees may have been paid as well, and clients can pay them again, so let go of those that Stripe has. Look at who works here too, and at who may sign in.
 
 ## Move a studio here from another Openmind
 

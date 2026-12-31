@@ -22,6 +22,7 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   last_owner: "The company would have no owner left.",
   wrong_moment: "What was asked for does not fit the state it is in now, such as a post that is already out.",
   does_not_fit: "What is bought does not pay for the place that is kept, or that place is not the caller's.",
+  needs_robot_check: "Many cards were declined, so the box has to show that a person is there first.",
   post_not_ready: "The network would refuse the post. Its `problems` say why.",
   daily_limit: "The network takes no more posts in 24 hours.",
   in_use: "Someone still has it, or something is still planned with it.",

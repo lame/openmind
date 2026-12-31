@@ -9,6 +9,7 @@ use openmind_core::secret::Secret;
 use openmind_core::variable::{Values, Variable};
 use openmind_ports::repos::imports::{ImportRow, Outside};
 use openmind_testkit::mindbody::{APP_KEY, PASSWORD, SITE, Studio, USER};
+use openmind_testkit::robots::MadeUpRobots;
 use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
@@ -123,6 +124,7 @@ impl Moving {
             texting: &Phones::default(),
             videos: &VideoShelf::default(),
             rooms: &LiveHouse::default(),
+            robots: &MadeUpRobots,
         };
         let store = &self.office.studio.store;
         let said = before(

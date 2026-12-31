@@ -24,6 +24,8 @@ const MEDIA_FILE: &str = "/api/v1/marketing/media/file";
 const MOVES: &str = "/api/v1/moves";
 const MOVE_TICKET: &str = "/api/v1/moves/ticket";
 const MOVE_END: &str = "/api/v1/moves/end";
+/// What was begun before, or is owed, can still be paid. Nothing new is sold.
+const BOX: &str = "/api/v1/checkout/box/";
 pub(crate) const STOP_AT_ONCE: &str = "/u/";
 
 pub(crate) const COUNTS: [&str; 3] = [
@@ -120,7 +122,7 @@ fn is_always_read_only(path: &str) -> bool {
 }
 
 fn is_client_action(path: &str) -> bool {
-    CLIENT_PATHS.contains(&path) || path.starts_with(STOP_AT_ONCE)
+    CLIENT_PATHS.contains(&path) || path.starts_with(BOX) || path.starts_with(STOP_AT_ONCE)
 }
 
 fn closed(method: &str, path: &str) -> bool {
@@ -174,6 +176,7 @@ mod tests {
     use openmind_app::sign_in::openid::server;
     use openmind_contract::appointments::{BookAppointment, MoveAppointment};
     use openmind_contract::bookings::{BookSession, CancelBooking};
+    use openmind_contract::checkout::StartCheckout;
     use openmind_contract::company::ChangeCompany;
     use openmind_contract::consents::{PauseWeMissYou, StopMarketing};
     use openmind_contract::courses::LeaveCourse;
@@ -183,9 +186,11 @@ mod tests {
         ClaimLiveGift, EnterLive, LeaveWebinar, ReportLiveTrouble, SayHostIsHere, SignUpForWebinar,
     };
     use openmind_contract::openid::AllowOpenId;
+    use openmind_contract::payment_box::PayInBox;
     use openmind_contract::requests::{
         AcceptOffer, AnswerRequest, RequestAppointment, WithdrawRequest,
     };
+    use openmind_contract::saved_cards::PayMyBill;
     use openmind_contract::sign_in::StartEmailSignIn;
     use openmind_contract::site_sessions::StartSiteSignIn;
     use openmind_contract::snapshot::GetSnapshot;
@@ -272,6 +277,10 @@ mod tests {
             (Door::ReadOnly, "POST", COUNTS[1], true),
             (Door::ReadOnly, "POST", COUNTS[2], true),
             (Door::ReadOnly, "POST", "/u/token", true),
+            (Door::ReadOnly, "POST", command::<PayMyBill>(), true),
+            (Door::ReadOnly, "POST", command::<PayInBox>(), true),
+            (Door::ReadOnly, "POST", command::<StartCheckout>(), false),
+            (Door::Closed, "POST", command::<PayInBox>(), false),
             (Door::ReadOnly, "POST", "/oidc/token", true),
             (Door::ReadOnly, "POST", "/oidc/revoke", true),
             (Door::ReadOnly, "POST", "/api/v1/live/plan", false),

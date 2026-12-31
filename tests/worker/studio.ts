@@ -28,7 +28,7 @@ export function numberAt(answer: unknown, ...path: readonly (string | number)[])
 }
 
 /** What an authenticator app shows now, or this many codes later (RFC 6238). */
-function codeNow(secret: string, later = 0): string {
+export function codeNow(secret: string, later = 0): string {
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = Array.from(secret.replace(/\W/g, ''), (letter) =>
     letters.indexOf(letter).toString(2).padStart(5, '0'),
@@ -54,7 +54,12 @@ export interface Reachable {
   listen(): Promise<{ url: URL }>;
   fetch(
     path: string,
-    asked?: { method?: string; headers?: Record<string, string>; body?: string },
+    asked?: {
+      method?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      redirect?: 'manual' | 'follow';
+    },
   ): Promise<Answer>;
 }
 
@@ -65,9 +70,15 @@ export interface Owner {
   /** Reads as the owner does in a browser. */
   readonly get: (path: string) => Promise<unknown>;
   readonly post: (path: string, input: object) => Promise<unknown>;
+  readonly secret: string;
+  readonly recovery_codes: readonly string[];
   /** What the owner's authenticator app shows next. The one of now may be used up. */
   readonly nextCode: () => string;
 }
+
+/** The texts of a list, and nothing where there is none. */
+export const texts = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
 
 /** A new studio, with its owner signed in by all that serious steps ask for. */
 export async function openStudio(server: Reachable): Promise<Owner> {
@@ -102,8 +113,12 @@ export async function openStudio(server: Reachable): Promise<Owner> {
   });
   const app = await post('/api/v1/auth/authenticator/start', {});
   const secret = textAt(app, 'secret');
-  await post('/api/v1/auth/authenticator/confirm', { code: codeNow(secret) });
-  return { origin, cookie: () => cookie, get, post, nextCode: () => codeNow(secret, 1) };
+  const confirmed = await post('/api/v1/auth/authenticator/confirm', {
+    code: codeNow(secret),
+  });
+  const recovery_codes = texts(at(confirmed, ['codes']));
+  const nextCode = (): string => codeNow(secret, 1);
+  return { origin, cookie: () => cookie, get, post, nextCode, secret, recovery_codes };
 }
 
 /** The local runtime writes the text of each email, and what is attached, to files. All of them since `since`. */
@@ -154,4 +169,38 @@ export async function classFor(
     plan: { ...plan, room_id: null, instructor_id: null },
   });
   return { studio_id, session_id: textAt(made, 'session_id') };
+}
+
+/** Calls a tool of the MCP server with a program's token. */
+export function mcp(
+  server: Reachable,
+  token: string,
+  asked: { name: string; input: object; ip?: string },
+) {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    'MCP-Protocol-Version': '2026-07-28',
+    'Mcp-Method': 'tools/call',
+    'Mcp-Name': asked.name,
+  };
+  if (asked.ip !== undefined) {
+    headers['CF-Connecting-IP'] = asked.ip;
+  }
+  return server.fetch('/mcp', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: asked.name,
+        arguments: asked.input,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    }),
+  });
 }

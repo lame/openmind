@@ -50,6 +50,8 @@ pub enum Purpose {
     SecondStep,
     /// Whole backups.
     Backup,
+    /// The files that a studio brings from its old system.
+    ImportFile,
     /// Which version of a test a visitor sees.
     ExperimentDraw,
     /// Which variation of a flag someone gets.
@@ -127,6 +129,7 @@ impl Purpose {
             Self::AgentRefresh => "agent refresh",
             Self::SecondStep => "second step",
             Self::Backup => "backup",
+            Self::ImportFile => "import file",
             Self::ExperimentDraw => "experiment draw",
             Self::FlagDraw => "flag draw",
             Self::FlagUnit => "flag unit",

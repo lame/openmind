@@ -86,8 +86,13 @@ pub fn follow_from_now(
     follow(row, 0, ask.now, repos, ask)
 }
 
-/// Asks once more now. The regular looks go on as they were.
-pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+/// Asks once more at this time. The regular looks go on as they were.
+pub fn look_at(
+    row: &CardPaymentRow,
+    at: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     let effect = Effect::FollowPayment {
         payment: row.id.clone(),
         asked: None,
@@ -95,7 +100,12 @@ pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Resu
     let press: Id<openmind_core::id::EffectRow> = ask.new_id()?;
     let once = format!("look:{press}");
     let lane = format!("payment-news:{}", row.id);
-    plan(effect, (once, lane), ask.now, (repos, ask))
+    plan(effect, (once, lane), at, (repos, ask))
+}
+
+/// Asks once more now. The regular looks go on as they were.
+pub fn look_once(row: &CardPaymentRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    look_at(row, ask.now, repos, ask)
 }
 
 /// It was paid, but there is nothing to give for it any more. So the order is over, and the money
@@ -207,7 +217,7 @@ struct Facts {
     order: OrderRow,
     from: From,
     account: Rc<dyn Payments>,
-    /// The person gave the order up.
+    /// The person gave the order up in the payment box, where this payment was begun.
     was_left: bool,
 }
 
@@ -222,7 +232,8 @@ fn facts(outside: Outside<'_>, id: &Id<Payment>) -> Result<Option<Facts>, DbFaul
         let Some(order) = repos.orders().get(&row.order)? else {
             return Ok(());
         };
-        was_left = repos.payment_box().was_left(&order.id)?;
+        // A bill that was left there can still be paid in another way.
+        was_left = row.here.is_some() && repos.payment_box().was_left(&order.id)?;
         let from = from(&row, &order, repos)?;
         let account = account_of(&row.merchant, repos)?;
         found = account.map(|account| (row, order, from, account));

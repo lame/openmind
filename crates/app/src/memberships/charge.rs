@@ -26,6 +26,7 @@ use openmind_ports::repos::saved_cards::Payer;
 use super::job::hold;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::card_accounts::account_of;
+use crate::checkout::bill_box::{self, place_that_asks};
 use crate::checkout::{With, begin, shown};
 use crate::sales::seller;
 use crate::saved_cards::{in_use, plan_to_read};
@@ -145,15 +146,28 @@ pub fn charge(
     Ok(repos.memberships().change_period(&period)?)
 }
 
-fn number_after(last: Option<&CardPaymentRow>) -> u32 {
+pub fn number_after(last: Option<&CardPaymentRow>) -> u32 {
     last.map_or(1, |last| last.attempt.saturating_add(1))
 }
 
 /// The period that an order is the bill of.
-fn period_of(order: &OrderRow, repos: &dyn Repos) -> Result<Option<PeriodRow>, Stop> {
+fn period_of(order: &OrderRow, repos: &dyn Repos) -> Result<Option<PeriodRow>, DbFault> {
     let lines = repos.orders().lines(&order.id)?;
-    let line = lines.first().ok_or(ProblemCode::NotFound)?;
-    Ok(repos.memberships().period_of(&line.line.id)?)
+    match lines.first() {
+        Some(line) => repos.memberships().period_of(&line.line.id),
+        None => Ok(None),
+    }
+}
+
+/// The membership that an order is a bill of.
+pub fn membership_of(
+    order: &OrderRow,
+    repos: &dyn Repos,
+) -> Result<Option<MembershipRow>, DbFault> {
+    match period_of(order, repos)? {
+        Some(period) => repos.memberships().get(&period.membership),
+        None => Ok(None),
+    }
 }
 
 /// A no of the bank, and what the person hears of it. Anything else never came to the bank.
@@ -265,7 +279,7 @@ pub fn ask_staff(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(
 }
 
 /// Whether [`ask_staff`] was called for this bill, and nobody said yet that billing goes on.
-fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, Stop> {
+pub fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, DbFault> {
     let Some(period) = period_of(order, repos)? else {
         return Ok(false);
     };
@@ -274,6 +288,20 @@ fn waits_for_staff(order: &OrderRow, repos: &dyn Repos) -> Result<bool, Stop> {
     let row = repos.memberships().get(&period.membership)?;
     let is_held = row.is_some_and(|row| row.hold.is_some());
     Ok(is_held && !is_open && period.next_try_at.is_none())
+}
+
+/// Whether this bill is still owed. A restore can leave one open whose period was paid after the copy
+/// was made.
+pub fn is_owed(order: &OrderRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    if order.state != OrderState::AwaitingPayment {
+        return Ok(false);
+    }
+    let period = period_of(order, repos)?;
+    let state = period.map(|period| period.state);
+    Ok(!matches!(
+        state,
+        Some(PeriodState::Paid | PeriodState::Waived)
+    ))
 }
 
 fn is_live(merchant: &Id<Merchant>, repos: &dyn Repos) -> Result<bool, DbFault> {
@@ -339,7 +367,7 @@ impl Command for PayMyBill {
         name: "pay_my_bill",
         path: "/api/v1/me/memberships/pay",
         title: "Pay a bill",
-        description: "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
+        description: "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
         from: CalledFrom::StudioSites,
         scope: None,
     };
@@ -363,7 +391,8 @@ impl Command for PayMyBill {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Checkout, Stop> {
         ask.check_may_pay_here()?;
-        if ask.is_from_elsewhere() {
+        let place = place_that_asks(ask);
+        if ask.is_from_elsewhere() && place.is_none() {
             return Err(ask.on_our_pages("/account"));
         }
         let caller = ask.person()?;
@@ -372,7 +401,7 @@ impl Command for PayMyBill {
             order.buyer.as_ref() == Some(caller) && order.through == SoldThrough::Billing
         });
         let order = order.ok_or(ProblemCode::NotFound)?;
-        if order.state != OrderState::AwaitingPayment {
+        if !is_owed(&order, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
         let (seller, _) = seller(&order.merchant, repos)?;
@@ -384,23 +413,16 @@ impl Command for PayMyBill {
             return Err(ProblemCode::WrongMoment.into());
         }
         let last = repos.card_payments().last_of(&order.id)?;
-        match &last {
-            // The saved card, or one at the desk, may still take the money.
-            Some(last)
-                if last.state.is_open() && (last.card.is_some() || last.reader.is_some()) =>
-            {
-                return Err(ProblemCode::WrongMoment.into());
-            }
-            Some(last) if last.state.is_open() => {}
-            Some(_) | None => {
-                begin(
-                    (&order, Cents::ZERO),
-                    number_after(last.as_ref()),
-                    With::Form,
-                    repos,
-                    ask,
-                )?;
-            }
+        // The saved card, or one at the desk, may still take the money.
+        let is_charged = |last: &CardPaymentRow| {
+            last.state.is_open() && (last.card.is_some() || last.reader.is_some())
+        };
+        if last.as_ref().is_some_and(is_charged) {
+            return Err(ProblemCode::WrongMoment.into());
+        }
+        match place {
+            Some(place) => bill_box::open(&order, (last, place), repos, ask)?,
+            None => bill_box::pay_on_our_page(&order, last, repos, ask)?,
         }
         shown(&order.id, repos, ask)
     }

@@ -34,7 +34,8 @@ export const moving = both(
       'These people sign in only with a passkey, which works only at this address. They should set a password and an authenticator app first, or keep recovery codes.',
     cloudflareWhy:
       "These are set at Cloudflare and not in the app, so they don't come along. Set them again at the new place.",
-    beforeSignIn: 'Sign-in with Google and others needs the new address allowed there.',
+    beforeSignIn:
+      'Sign-in with Google and others needs the new address allowed there. So does the Turnstile widget at Cloudflare, if you use one.',
     beforeWebsites:
       'Websites that sign people in with this studio, or call it, are pointed to the new address.',
     beforeNumbers:
@@ -74,7 +75,8 @@ export const moving = both(
       'Estas personas entran solo con una llave de acceso, que funciona solo en esta dirección. Antes deberían poner una contraseña y una app de autenticación, o guardar códigos de recuperación.',
     cloudflareWhy:
       'Esto está puesto en Cloudflare y no en la app, así que no se viene contigo. Vuelve a ponerlo en el lugar nuevo.',
-    beforeSignIn: 'Entrar con Google y otros necesita que la dirección nueva esté permitida allí.',
+    beforeSignIn:
+      'Entrar con Google y otros necesita que la dirección nueva esté permitida allí. El widget de Turnstile en Cloudflare también, si usas uno.',
     beforeWebsites:
       'Los sitios web que hacen entrar a la gente con este estudio, o que lo llaman, se apuntan a la dirección nueva.',
     beforeNumbers:

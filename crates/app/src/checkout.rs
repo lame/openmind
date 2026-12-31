@@ -2,12 +2,14 @@
 //! then. The person fills in the card in a form of Stripe, so we never see it.
 
 pub mod balance;
+pub mod bill_box;
 pub mod box_cards;
 pub mod box_page;
 pub mod follow;
 pub mod give_back;
 pub mod in_box;
 pub mod news;
+pub mod robots;
 pub mod settle;
 pub mod unused;
 
@@ -329,7 +331,7 @@ fn buys_the_same(wanted: &[SaleLine], before: &OrderRow, lines: &[SoldLine]) -> 
 }
 
 /// Whether money may still come from it, so that nobody should begin to pay in another way.
-fn is_at_work(payment: &CardPaymentRow) -> bool {
+pub fn is_at_work(payment: &CardPaymentRow) -> bool {
     // In the payment box, the card is asked for the money right after the start.
     let was_sent = payment.here.is_some() && payment.state == PaymentState::Starting;
     payment.state.is_open() && (was_sent || !gives_up(payment.state))
@@ -639,6 +641,7 @@ impl Query for GetCardForm {
             keeps_card: now.keeps_card,
             place: place_of(&order.id, repos)?,
             order: info(order, repos, ask.now)?,
+            is_try_out: repos.try_out().is_one()?,
         })
     }
 }
@@ -664,6 +667,7 @@ fn fill_in(
     // Once we have given it up, nobody should fill it in any more.
     let is_open = payment.card.is_none()
         && payment.reader.is_none()
+        && payment.here.is_none()
         && payment.state != PaymentState::Cancelling
         && payment.state.is_open();
     let lines = repos.orders().lines(&order.id)?;
