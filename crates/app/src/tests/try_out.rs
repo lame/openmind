@@ -2,6 +2,7 @@
 
 use openmind_contract::card_accounts::{ConnectCardAccount, DisconnectCardAccount};
 use openmind_contract::instructors::SetInstructor;
+use openmind_contract::sign_in::SetUp;
 use openmind_contract::site_facts::SiteFacts;
 use openmind_contract::snapshot::{GetSnapshot, Snapshot};
 use openmind_core::access::Actor;
@@ -13,6 +14,7 @@ use openmind_ports::repos::{Ending, Repos, Store};
 use super::office::{ANA, BO, Office};
 use super::private::Private;
 use super::second_factor::read;
+use super::sign_in::Desk;
 use super::*;
 use crate::action::{Said, Stop};
 use crate::try_out::fill::{NotFilled, fill};
@@ -182,6 +184,25 @@ fn no_other_account_takes_cards_in_a_try_out() {
     assert_eq!(tries(&|repos| connects.run(repos, &ask).err()), no);
     let disconnects = DisconnectCardAccount::example();
     assert_eq!(tries(&|repos| disconnects.run(repos, &ask).err()), no);
+}
+
+#[test]
+fn only_a_try_out_that_is_set_up_by_hand_begins_with_made_up_cards() {
+    for (is_try_out, expected) in [(true, vec!["pk_test_try_out_studio"]), (false, vec![])] {
+        let studio = Studio::empty();
+        let settled = settle(&studio.store, is_try_out, Timestamp::UNIX_EPOCH);
+        assert_eq!(settled, Ok(()));
+        let desk = Desk::of(studio);
+        assert!(desk.act(None, &SetUp::example()).is_ok());
+        let mut accounts = Vec::new();
+        let looked = desk.studio.store.look(&mut |repos| {
+            accounts = repos.connections().card_accounts()?;
+            Ok(())
+        });
+        assert_eq!(looked, Ok(()));
+        let keys: Vec<_> = accounts.iter().map(|one| one.public.as_str()).collect();
+        assert_eq!(keys, expected);
+    }
 }
 
 #[test]

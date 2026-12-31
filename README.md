@@ -29,7 +29,7 @@ serve the iPhone and Android apps too.
 | `packages/cli` | The command line tool `openmind`, for people and their assistants. [How to use it](packages/cli/README.md) |
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
-| `tests/worker` | Tests inside Cloudflare's runtime, on your own machine |
+| `tests/worker` | Tests inside Cloudflare's runtime, on your own machine. `journeys` follows each role through its work |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |

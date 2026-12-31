@@ -44,6 +44,9 @@ was seen to work for real.
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
 | 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
 
+The tests in `tests/worker/journeys` play much of lines 4 and 5 through the real Worker, in a studio where cards and mail are made up.
+They find mistakes early, and they answer none of these lines.
+
 So two things are still to build (8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
 shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
@@ -115,7 +118,8 @@ Points 1 and 3 were decided. The rest is a proposal, like the finish line.
 **Done:** Checks on each commit, the database and its migrations, one client for all outside calls, one list of
 actions from which the API, the web types and the agent tools are made ([#2](https://github.com/lame/openmind/pull/2) to [#7](https://github.com/lame/openmind/pull/7), [#21](https://github.com/lame/openmind/pull/21)). Backups and live updates
 ([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
-the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)).
+the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
+([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`.
 
 **Open:**
 
