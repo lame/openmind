@@ -7,7 +7,10 @@ import { useLanguage, useMessages } from '../i18n/context.ts';
 import { ActButton, ActForm } from '../parts/act.tsx';
 import { cardText } from '../parts/cards.ts';
 import { ChoicesField, Form, TextField } from '../parts/form.tsx';
+import type { OpenRobotCheck } from '../platform/robot-check.ts';
 import { Button, Note, Row } from '../ui/page.tsx';
+import type { Drawn } from './look.ts';
+import { RobotCheck, useRobotCheck } from './robot-check.tsx';
 
 type Shown = Schemas['BoxShown'];
 type Cards = readonly Schemas['CardInBox'][];
@@ -39,6 +42,8 @@ export interface SavedCardFacts {
   readonly onOpened: (secret: string) => void;
   /** What stands on the server may be another thing now. */
   readonly again: () => void;
+  readonly look: Drawn | undefined;
+  readonly robots: OpenRobotCheck;
 }
 
 /** What a membership takes later on. */
@@ -137,6 +142,8 @@ export function SavedCard({
           onPaying={onPaying}
           onPaid={onPaid}
           isBusy={isBusy}
+          look={facts.look}
+          robots={facts.robots}
         />
       ) : (
         <TypeCode {...facts} />
@@ -164,17 +171,28 @@ function PickCard({
   onPaying,
   onPaid,
   isBusy,
-}: Pick<SavedCardFacts, 'shown' | 'onWay' | 'isBusy'> & {
+  look,
+  robots,
+}: Pick<SavedCardFacts, 'shown' | 'onWay' | 'isBusy' | 'look' | 'robots'> & {
   cards: Cards;
   onPaying: () => void;
   onPaid: (isTaken: boolean) => void;
 }) {
   const texts = useMessages().payPage;
   const language = useLanguage();
+  const robot = useRobotCheck(shown, look, robots);
   const acting = useAct('/api/v1/checkout/box/pay');
   const pay = async (card_id: string) => {
+    if (robot.isNeeded && robot.answer === null) {
+      robot.askFirst();
+      return;
+    }
     onPaying();
-    const outcome = await acting.act({ with: { type: 'saved_card', card_id } });
+    const outcome = await acting.act({
+      with: { type: 'saved_card', card_id },
+      robot_answer: robot.answer,
+    });
+    robot.again();
     onPaid(outcome.type === 'ok');
   };
   const [first] = cards;
@@ -196,6 +214,7 @@ function PickCard({
             chosen={[first.card_id]}
             choices={cards.map((card) => [card.card_id, cardText(card)])}
           />
+          <RobotCheck robot={robot} />
         </Form>
       </Focused>
       {!isBusy && <AskCode onWay={onWay} count={1} />}

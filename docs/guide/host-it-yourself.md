@@ -57,6 +57,13 @@ Both need more of your Cloudflare account, and are paid by use there. Leave this
 
 If your domain uses Cloudflare's **Google tag gateway**, leave it off for the address of Openmind. It would put Google's program into the pages, also into the live room.
 
+## The check for robots
+
+When many cards are declined, the payment box asks visitors to show that they are a person. This is optional. Without it, nobody is asked.
+
+1. At Cloudflare, open **Turnstile**, and make a widget in mode **Managed**. As its hostname, give the address of Openmind itself, not the address of the studio's website: the box is our page.
+2. In Openmind, open **Settings**, then **Variables and secrets**, and set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
+
 ## See whether all is well
 
 ```

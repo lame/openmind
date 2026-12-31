@@ -36,6 +36,7 @@ impl ProblemCode {
             Self::NeedsSignIn | Self::CodeOver => Next::SignIn,
             Self::ChangedMeanwhile
             | Self::WrongMoment
+            | Self::NeedsRobotCheck
             | Self::SessionFull
             | Self::TimeTaken
             | Self::NotFound

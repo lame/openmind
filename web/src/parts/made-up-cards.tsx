@@ -67,7 +67,7 @@ function Bank({ onAnswer }: { onAnswer: (isGood: boolean) => void }) {
 }
 
 /** Shows something in a place, and answers what takes both away. */
-function show(place: HTMLElement, language: string, children: ReactNode): () => void {
+export function showIn(place: HTMLElement, language: string, children: ReactNode): () => void {
   const root = createRoot(place);
   root.render(
     <StrictMode>
@@ -92,7 +92,7 @@ export interface TypedCard {
 /** Puts the number field into a place, and says which of the four cards was typed. */
 export function putCardNumber(place: HTMLElement, language: string): TypedCard {
   let typed = '';
-  const close = show(
+  const close = showIn(
     place,
     language,
     <CardNumber
@@ -115,7 +115,7 @@ export const askPerson = (document: Document, gone: AbortSignal): Promise<boolea
       close();
       resolve(isGood);
     };
-    const close = show(place, document.documentElement.lang, <Bank onAnswer={answer} />);
+    const close = showIn(place, document.documentElement.lang, <Bank onAnswer={answer} />);
     if (gone.aborted) {
       answer(null);
       return;

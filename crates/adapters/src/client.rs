@@ -116,9 +116,22 @@ impl ServiceClient {
         step: Step,
         request: Request,
     ) -> Result<T, ServiceFault> {
+        self.read_with(step, request, |_, value| Ok(value)).await
+    }
+
+    /// The same, where what the answer says may still be a fault. It is told to the watch as one.
+    pub async fn read_with<T: DeserializeOwned, U>(
+        &self,
+        step: Step,
+        request: Request,
+        read: impl Fn(&Answer, T) -> Result<U, ServiceFault>,
+    ) -> Result<U, ServiceFault> {
         let start = self.outside.clock.now();
         let outcome = self.try_up_to(self.any(), step, &request).await;
-        let result = outcome.last.and_then(|answer| self.parse(step, &answer));
+        let result = outcome.last.and_then(|answer| {
+            let value = self.parse(step, &answer)?;
+            read(&answer, value)
+        });
         self.tell(step, start, outcome.tries, result.as_ref().err());
         result
     }

@@ -25,6 +25,7 @@
 | Text written by a stranger steers an agent | Client text is marked as untrusted in tool answers, and serious steps still need a person (section 15) |
 | Someone listens to live updates | A browser uses its cookie and the origin check. A phone asks for a one-use ticket, good for 30 seconds, and connects with it |
 | A public sign-up flood | Rate limits, and Turnstile only when limits are hit |
+| Stolen cards tried in the payment box | After five declined cards of a person in a day, or ten on a network in an hour, the box asks for a Turnstile check before each try, and `pay` refuses without its yes (`needs_robot_check`). Without the two keys nobody is asked |
 
 ## Signing in
 

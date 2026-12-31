@@ -3668,6 +3668,13 @@
             ],
             "description": "A membership is paid again and again."
           },
+          "robot_check": {
+            "description": "Many cards were declined, so a check for robots has to be passed before each try. This names\nit to Cloudflare Turnstile.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "studio": {
             "description": "Where it is sold.",
             "type": "string"
@@ -21304,6 +21311,16 @@
         "additionalProperties": false,
         "description": "Takes the money from a card.",
         "properties": {
+          "robot_answer": {
+            "default": null,
+            "description": "What the check for robots gave, where the box shows one. Each is good once.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "with": {
             "$ref": "#/components/schemas/PayWith"
           }
@@ -23989,6 +24006,11 @@
           {
             "const": "does_not_fit",
             "description": "What is bought does not pay for the place that is kept, or that place is not the caller's.",
+            "type": "string"
+          },
+          {
+            "const": "needs_robot_check",
+            "description": "Many cards were declined, so the box has to show that a person is there first.",
             "type": "string"
           },
           {
@@ -33519,6 +33541,16 @@
             "const": "REALTIME_TOKEN",
             "description": "Lets us open live rooms there, with Cloudflare `RealtimeKit`.",
             "type": "string"
+          },
+          {
+            "const": "TURNSTILE_SITE_KEY",
+            "description": "Names the check for robots of Cloudflare Turnstile to the browser.",
+            "type": "string"
+          },
+          {
+            "const": "TURNSTILE_SECRET_KEY",
+            "description": "With it, our server asks Turnstile whether a person answered.",
+            "type": "string"
           }
         ]
       },
@@ -39832,6 +39864,7 @@
           "content": {
             "application/json": {
               "example": {
+                "robot_answer": null,
                 "with": {
                   "confirmation_token": "ctoken_1Example",
                   "email": null,

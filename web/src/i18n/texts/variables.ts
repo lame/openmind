@@ -38,6 +38,8 @@ export const variables = both(
       STREAM_TOKEN: 'A key that may use Stream there, which keeps the videos.',
       REALTIME_TOKEN:
         'A key that may use Realtime there, which gives webinars and meetings their rooms.',
+      TURNSTILE_SITE_KEY: 'Names the check for robots of Cloudflare Turnstile to the browser.',
+      TURNSTILE_SECRET_KEY: 'With it, our server asks Turnstile whether a person answered.',
     },
     without: {
       EMAIL_FROM: 'Without it, no email is sent. People can still sign in with a passkey.',
@@ -58,6 +60,10 @@ export const variables = both(
       CLOUDFLARE_ACCOUNT_ID: 'Without it, there are no videos and no live rooms.',
       STREAM_TOKEN: 'Without it, no video can be added or watched.',
       REALTIME_TOKEN: 'Without it, a webinar can only lead to a room at another address.',
+      TURNSTILE_SITE_KEY:
+        'Without it, the payment box asks nobody whether they are a person. Too many declined cards still stop someone.',
+      TURNSTILE_SECRET_KEY:
+        'Without it, the payment box asks nobody whether they are a person. Too many declined cards still stop someone.',
     },
     hints: {
       EMAIL_FROM: 'Such as studio@example.com. Cloudflare must be allowed to send from it.',
@@ -84,6 +90,8 @@ export const variables = both(
         'Make it at Cloudflare under API tokens, with the right to edit Stream and nothing else.',
       REALTIME_TOKEN:
         'Make it at Cloudflare under API tokens, with the right to edit Realtime and nothing else.',
+      TURNSTILE_SITE_KEY: 'Cloudflare shows it with the widget, under Turnstile.',
+      TURNSTILE_SECRET_KEY: 'Cloudflare shows it with the widget, under Turnstile.',
     },
     value: 'Value',
     set: 'Set',
@@ -181,6 +189,10 @@ export const variables = both(
       STREAM_TOKEN: 'Una clave que puede usar allí Stream, que guarda los videos.',
       REALTIME_TOKEN:
         'Una clave que puede usar allí Realtime, que da las salas de los seminarios y reuniones.',
+      TURNSTILE_SITE_KEY:
+        'Le dice al navegador cómo es la comprobación de robots de Cloudflare Turnstile.',
+      TURNSTILE_SECRET_KEY:
+        'Con ella, nuestro servidor le pregunta a Turnstile si respondió una persona.',
     },
     without: {
       EMAIL_FROM:
@@ -202,6 +214,10 @@ export const variables = both(
       CLOUDFLARE_ACCOUNT_ID: 'Sin ella no hay videos ni salas en vivo.',
       STREAM_TOKEN: 'Sin ella no se puede agregar ni ver ningún video.',
       REALTIME_TOKEN: 'Sin ella un seminario solo puede llevar a una sala en otra dirección.',
+      TURNSTILE_SITE_KEY:
+        'Sin ella, la caja de pago no le pregunta a nadie si es una persona. Demasiadas tarjetas rechazadas todavía frenan a alguien.',
+      TURNSTILE_SECRET_KEY:
+        'Sin ella, la caja de pago no le pregunta a nadie si es una persona. Demasiadas tarjetas rechazadas todavía frenan a alguien.',
     },
     hints: {
       EMAIL_FROM:
@@ -230,6 +246,8 @@ export const variables = both(
         'Créala en Cloudflare, en los tokens de API, con el permiso de editar Stream y nada más.',
       REALTIME_TOKEN:
         'Créala en Cloudflare, en los tokens de API, con el permiso de editar Realtime y nada más.',
+      TURNSTILE_SITE_KEY: 'Cloudflare lo muestra con el widget, en Turnstile.',
+      TURNSTILE_SECRET_KEY: 'Cloudflare lo muestra con el widget, en Turnstile.',
     },
     value: 'Valor',
     set: 'Poner',

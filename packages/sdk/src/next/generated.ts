@@ -24,6 +24,7 @@ export const NEXT: Readonly<Record<string, Next>> = {
   address_taken: 'ask_again',
   wrong_moment: 'ask_again',
   does_not_fit: 'correct',
+  needs_robot_check: 'ask_again',
   time_taken: 'ask_again',
   ask_first: 'other_way',
   not_open: 'ask_again',

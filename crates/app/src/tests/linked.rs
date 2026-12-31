@@ -26,6 +26,7 @@ use openmind_testkit::google::FakeGoogle;
 use openmind_testkit::http::Reply;
 use openmind_testkit::mailchimp::FakeMailchimp;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::robots::MadeUpRobots;
 use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::stripe::Mishap;
 use openmind_testkit::texts::Phones;
@@ -229,6 +230,7 @@ impl Rig {
             texting: &Phones::default(),
             videos: &VideoShelf::default(),
             rooms: &LiveHouse::default(),
+            robots: &MadeUpRobots,
             sign_in: &Nobody,
             programs: &Nobody,
             accounts: &no_cards(),

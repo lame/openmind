@@ -22,7 +22,7 @@ use super::*;
 use openmind_core::product::Lasts;
 
 /// Bo keeps a card since they joined, and buys something on the website.
-fn open(product: &CreateProduct) -> Frame {
+pub fn open(product: &CreateProduct) -> Frame {
     with(product, None)
 }
 
@@ -72,6 +72,7 @@ impl Frame {
         let card_id = card.clone();
         self.sends(&PayInBox {
             with: PayWith::SavedCard { card_id },
+            robot_answer: None,
         })
     }
 

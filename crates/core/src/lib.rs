@@ -64,6 +64,7 @@ pub mod product;
 pub mod referral;
 pub mod release;
 pub mod report;
+pub mod robots;
 pub mod role;
 pub mod schedule;
 pub mod search;

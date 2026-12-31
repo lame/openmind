@@ -18,6 +18,7 @@ export const tryOut = both(
     asks: 'Is it you who is paying?',
     yes: 'Yes, it is me',
     no: 'No',
+    person: 'I am a person (made up)',
   },
   {
     number: 'Número de tarjeta',
@@ -35,5 +36,6 @@ export const tryOut = both(
     asks: '¿Eres tú quien está pagando?',
     yes: 'Sí, soy yo',
     no: 'No',
+    person: 'Soy una persona (inventada)',
   },
 );

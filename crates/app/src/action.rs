@@ -27,6 +27,8 @@ use openmind_ports::videos::{HostedVideo, UploadPlace};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::checkout::robots::Seen;
+
 /// What the installer gave this instance.
 #[derive(Clone, Debug)]
 pub struct Secrets {
@@ -54,6 +56,8 @@ pub enum Said {
     OldSystem(Secret),
     /// How a payment stands.
     Payment(Box<PaymentSeen>),
+    /// Whether a person is at the payment box.
+    Robot(Seen),
     /// Opens a form to save a card in.
     SaveForm(Secret),
     /// The cards that Stripe keeps of the caller.

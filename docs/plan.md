@@ -98,8 +98,8 @@ Points 1 and 3 were decided. The rest is a proposal, like the finish line.
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
-3. Beside it, because it was already planned to follow at once: made-up cards on our own pages ([#134](https://github.com/lame/openmind/issues/134)), then
-   open bills in the payment box ([#135](https://github.com/lame/openmind/issues/135)), then the bot check ([#136](https://github.com/lame/openmind/issues/136)).
+3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
+   **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
    This waits for accounts.
 5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) and the first signed release ([#130](https://github.com/lame/openmind/issues/130)), then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
@@ -218,13 +218,11 @@ records ([#80](https://github.com/lame/openmind/pull/80)).
 
 **Done:** Sign-in on websites ([#53](https://github.com/lame/openmind/pull/53)), the payment box ([#58](https://github.com/lame/openmind/pull/58)), saved cards, the SDK and the guide for agents ([#69](https://github.com/lame/openmind/pull/69)), news
 to a site's server, the snapshot and the try-out studio ([#84](https://github.com/lame/openmind/pull/84)), made-up cards in the box and `openmind check-site`
-([#91](https://github.com/lame/openmind/pull/91)).
+([#91](https://github.com/lame/openmind/pull/91)), made-up cards on our own pages, open bills in the box, and a check for robots
+after many declined cards ([#177](https://github.com/lame/openmind/pull/177)).
 
 **Open:**
 
-- [#134](https://github.com/lame/openmind/issues/134) Try-out studio: made-up cards on our own payment pages
-- [#135](https://github.com/lame/openmind/issues/135) Pay an open bill on the studio's own website
-- [#136](https://github.com/lame/openmind/issues/136) Bot check (Turnstile) in the payment box
 - [#137](https://github.com/lame/openmind/issues/137) Hold the trial: agents new to Openmind build a site
 - [#138](https://github.com/lame/openmind/issues/138) Rest of the interface for websites
 
@@ -360,7 +358,7 @@ Each piece of work takes a range, so that two never use the same number.
 | Range | For | Used |
 |---|---|---|
 | 0001 to 0133 | What is merged | Leave the gaps |
-| 0134, 0175 to 0179 | Payment box and try-out studio | |
+| 0134, 0175 to 0179 | Payment box and try-out studio | 0175 |
 | 0135 to 0139 | Hosting | |
 | 0140 to 0149 | Video and live | 0140, 0141 |
 | 0150 to 0154 | Websites that sign in with Openmind | 0150, 0151 |

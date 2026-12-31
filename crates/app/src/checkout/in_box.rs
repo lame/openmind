@@ -12,9 +12,7 @@ use openmind_core::access::Need;
 use openmind_core::books::SoldAs;
 use openmind_core::box_ticket::{read_ticket, ticket};
 use openmind_core::id::{Id, Order, Person};
-use openmind_core::keys::Purpose;
 use openmind_core::membership::Rhythm;
-use openmind_core::network::household_of;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
 use openmind_core::payment::{PaymentFailure, PaymentState};
 use openmind_core::product::ProductTerms;
@@ -33,6 +31,7 @@ use super::bill_box::{self, Opening, check_open, check_ticket, is_over, is_told,
 use super::box_cards::{cards_for, choose, is_opened};
 use super::box_page::PAGE;
 use super::follow::look_once;
+use super::robots;
 use super::settle::chosen_in_box;
 use super::{With, begin, settle};
 use crate::action::{Ask, AtBox, CalledFrom, Command, Facts, Query, Risk, Said, Stop};
@@ -45,8 +44,8 @@ use crate::sales::{moves, seller};
 
 /// Cards that can be tried for one order.
 const MOST_TRIES: u32 = 5;
-const DAY: SignedDuration = SignedDuration::from_hours(24);
-const HOUR: SignedDuration = SignedDuration::from_hours(1);
+pub const DAY: SignedDuration = SignedDuration::from_hours(24);
+pub const HOUR: SignedDuration = SignedDuration::from_hours(1);
 const MOST_IN_A_DAY: u32 = 10;
 /// Many people can share one network.
 const MOST_IN_AN_HOUR: u32 = 20;
@@ -366,6 +365,7 @@ impl Query for ShowBox {
             public_key: account.map(|account| account.public.as_str().to_owned()),
             ends_at: opening(&order, repos)?.map(|opening| opening.ends_at),
             is_bill: order.through == SoldThrough::Billing,
+            robot_check: robots::needed(&order, repos, ask)?.map(|keys| keys.site),
             now: stands(&order, repos, ask)?,
             // The box says it shorter, and the website's own words are not for it.
             order: openmind_contract::sales::OrderInfo {
@@ -411,6 +411,7 @@ impl Command for PayInBox {
                 confirmation_token: "ctoken_1Example".to_owned(),
                 email: None,
             },
+            robot_answer: None,
         }
     }
 
@@ -443,9 +444,9 @@ impl Command for PayInBox {
             }
             PayWith::SavedCard { card_id } => (choose(card_id, &order, repos, ask)?, false),
         };
-        let root = &ask.secrets.root;
-        let network = root.mark_text(Purpose::NetworkHash, &household_of(&at_box(ask)?.network));
+        let network = robots::network_of(ask)?;
         check_declines(buyer, &network, repos, ask)?;
+        robots::check(&order, repos, ask)?;
         let here = InBox {
             with,
             keeps_card,

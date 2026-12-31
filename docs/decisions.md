@@ -99,6 +99,7 @@ to change **before** the first studio.
 - Our own box around Stripe's form, and not Stripe's form in the site. Waivers are signed on our own page.
 - Payments from a website are confirmed only by our server.
 - A bill in the payment box closes after half an hour or five cards and stays owed. It can be opened again, and only the newest box is good.
+- The payment box asks for a sign that a person is there only after five declined cards of one person in a day, or ten on one network in an hour: half of what stops them. If Cloudflare can't be asked then, no card is tried. The two keys are optional. We do not send Cloudflare the visitor's address, though its browser part sees it.
 - A program that signs people in with Openmind must accept `HS256`.
 - A website's server that says no for a day gets no more news until someone looks. Messages to it carry ids only.
 - A try-out studio refuses every real Stripe key, test keys too.

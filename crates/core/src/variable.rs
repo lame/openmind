@@ -59,6 +59,10 @@ pub enum Variable {
     StreamToken,
     /// Lets us open live rooms there, with Cloudflare `RealtimeKit`.
     RealtimeToken,
+    /// Names the check for robots of Cloudflare Turnstile to the browser.
+    TurnstileSiteKey,
+    /// With it, our server asks Turnstile whether a person answered.
+    TurnstileSecretKey,
 }
 
 /// What a value has to look like.
@@ -81,7 +85,7 @@ pub enum ValueForm {
 }
 
 impl Variable {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::EmailFrom,
         Self::MarketingFrom,
         Self::ResendKey,
@@ -98,6 +102,8 @@ impl Variable {
         Self::CloudflareAccountId,
         Self::StreamToken,
         Self::RealtimeToken,
+        Self::TurnstileSiteKey,
+        Self::TurnstileSecretKey,
     ];
 
     /// As it is called at Cloudflare too.
@@ -119,6 +125,8 @@ impl Variable {
             Self::CloudflareAccountId => "CLOUDFLARE_ACCOUNT_ID",
             Self::StreamToken => "STREAM_TOKEN",
             Self::RealtimeToken => "REALTIME_TOKEN",
+            Self::TurnstileSiteKey => "TURNSTILE_SITE_KEY",
+            Self::TurnstileSecretKey => "TURNSTILE_SECRET_KEY",
         }
     }
 
@@ -133,13 +141,14 @@ impl Variable {
             Self::MarketingFrom => ValueForm::NamedAddress,
             Self::ResendKey => ValueForm::Key("re_"),
             Self::GoogleAppId => ValueForm::EndsWith(".apps.googleusercontent.com"),
-            Self::MailchimpAppId => ValueForm::EndsWith(""),
+            Self::MailchimpAppId | Self::TurnstileSiteKey => ValueForm::EndsWith(""),
             Self::GoogleAppSecret
             | Self::MailchimpAppSecret
             | Self::MindbodyAppKey
             | Self::SesSecretKey
             | Self::StreamToken
-            | Self::RealtimeToken => ValueForm::Key(""),
+            | Self::RealtimeToken
+            | Self::TurnstileSecretKey => ValueForm::Key(""),
             Self::ResendNewsKey => ValueForm::Key(NEWS_KEY_START),
             Self::SesKeyId => ValueForm::Key("AKIA"),
             Self::SesRegion => ValueForm::Region,

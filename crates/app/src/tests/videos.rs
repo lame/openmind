@@ -19,6 +19,7 @@ use openmind_ports::videos::{HostedState, HostedVideo};
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::robots::MadeUpRobots;
 use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
@@ -122,6 +123,7 @@ impl Studio {
             texting: &Phones::default(),
             videos: &self.shelf,
             rooms: &LiveHouse::default(),
+            robots: &MadeUpRobots,
             old_systems: &no_old_systems(),
         };
         let ask = Ask {

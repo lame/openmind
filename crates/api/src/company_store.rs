@@ -49,6 +49,7 @@ use openmind_ports::files::Files;
 use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
+use openmind_ports::robots::RobotChecks;
 use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use worker::js_sys::{self, Function, Reflect};
@@ -103,6 +104,7 @@ pub struct CompanyStore {
     texting: TwilioAccounts,
     videos: StreamHosts,
     rooms: RealtimeHosts,
+    robots: Rc<dyn RobotChecks>,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -155,6 +157,7 @@ impl DurableObject for CompanyStore {
             texting: settings::text_accounts(&env),
             videos: settings::videos(&env),
             rooms: settings::rooms(&env),
+            robots: settings::robots(&env),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
             env,
@@ -507,6 +510,7 @@ impl CompanyStore {
                 texting: &self.texting,
                 videos: &self.videos,
                 rooms: &self.rooms,
+                robots: self.robots.as_ref(),
             };
             routes::act(store, services, &ask, request).await
         };

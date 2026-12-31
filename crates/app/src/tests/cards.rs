@@ -34,6 +34,7 @@ mod balance;
 mod balance_odd;
 pub mod boxed;
 mod boxed_bills;
+mod boxed_robots;
 mod boxed_saved;
 pub mod buying;
 mod codes;
@@ -114,6 +115,7 @@ pub struct Till {
     pub clock: Rc<SetClock>,
     pub stripe: Rc<FakeStripe>,
     pub mail: Mailbox,
+    pub robots: boxed_robots::Widget,
     accounts: StripeAccounts,
 }
 
@@ -131,6 +133,7 @@ impl Till {
             clock,
             stripe,
             mail: Mailbox::default(),
+            robots: boxed_robots::Widget::default(),
         }
     }
 
@@ -164,6 +167,7 @@ impl Till {
             texting: &Phones::default(),
             videos: &VideoShelf::default(),
             rooms: &LiveHouse::default(),
+            robots: &self.robots,
         };
         let store = &self.office.studio.store;
         let said = before(services, store, ask, (path, input));

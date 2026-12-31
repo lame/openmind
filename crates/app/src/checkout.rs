@@ -9,6 +9,7 @@ pub mod follow;
 pub mod give_back;
 pub mod in_box;
 pub mod news;
+pub mod robots;
 pub mod settle;
 pub mod unused;
 

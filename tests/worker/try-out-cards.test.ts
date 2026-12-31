@@ -259,3 +259,49 @@ it('saves a card on our own page', async () => {
   expect(await post('/api/try-out/card', { secret, card: 'good' })).toEqual({ now: 'taken' });
   expect(await listed()).toBe(before + 1);
 });
+
+// This has to stay last: after these declines the client is asked for the check in every order.
+it('asks for the made-up robot check after five declined cards, and takes only its answer', async () => {
+  let robot_check: unknown = null;
+  for (let tries = 0; tries < 5 && robot_check === null; tries += 1) {
+    const current = await order();
+    robot_check = at(await current.shows(), ['robot_check']);
+    for (let decline = 0; decline < 5 && robot_check === null; decline += 1) {
+      await current.pay(card('empty'));
+      robot_check = at(await current.shows(), ['robot_check']);
+    }
+  }
+  expect(robot_check).toBe('made-up');
+
+  const line = { product_id, quantity: 1 };
+  const started = await onPage('/api/v1/checkout/start', { studio_id, lines: [line] });
+  const address = textAt(started, 'box', 'url');
+  const Authorization = `Ticket ${new URL(address, 'http://localhost').hash.slice(1)}`;
+  const shows = async (): Promise<unknown> =>
+    (await tryOut.fetch(`${BOX}/show`, { headers: { Authorization } })).json();
+  expect(at(await shows(), ['robot_check'])).toBe('made-up');
+  const payBox = async (input: object) => {
+    presses += 1;
+    return tryOut.fetch(`${BOX}/pay`, {
+      method: 'POST',
+      headers: {
+        Authorization,
+        'Idempotency-Key': `a-press-in-the-try-out-${String(presses)}`,
+      },
+      body: JSON.stringify(input),
+    });
+  };
+  for (const input of [{ with: card('good') }, { with: card('good'), robot_answer: 'a guess' }]) {
+    const response = await payBox(input);
+    const body: unknown = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(409);
+    expect(body).toMatchObject({ code: 'needs_robot_check' });
+  }
+  const paid = await payBox({ with: card('good'), robot_answer: 'made-up-person' });
+  const body: unknown = await paid.json();
+  expect(paid.status, JSON.stringify(body)).toBe(200);
+  await expect
+    .poll(async () => at(await shows(), ['now', 'type']), { timeout: 60_000, interval: 100 })
+    .not.toBe('working');
+  expect(at(await shows(), ['now'])).toEqual({ type: 'paid' });
+});

@@ -136,6 +136,7 @@ impl Frame {
                 confirmation_token: token.to_owned(),
                 email: email.map(str::to_owned),
             },
+            robot_answer: None,
         })
     }
 

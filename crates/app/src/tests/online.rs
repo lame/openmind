@@ -24,6 +24,7 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::robots::MadeUpRobots;
 use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
@@ -152,6 +153,7 @@ impl Studio {
             texting: &Phones::default(),
             videos: &VideoShelf::default(),
             rooms: &self.house,
+            robots: &MadeUpRobots,
             old_systems: &no_old_systems(),
         };
         let ask = Ask {
