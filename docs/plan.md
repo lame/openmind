@@ -133,7 +133,7 @@ that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/is
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
-- [#187](https://github.com/lame/openmind/issues/187) Cryptography that withstands quantum computers: go through what was built since
+- [#191](https://github.com/lame/openmind/issues/191) Make room in the Worker's size
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
 
@@ -384,7 +384,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0170 to 0174 | Marketing emails | 0170 |
 | 0180 to 0184 | Deleting a client's data | |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
-| 0190 to 0194 | Securing what holds a client's data | None needed, free again |
+| 0190 to 0194 | Old browsers and cryptography | 0190 |
 | 0195 to 0199 | Second factor for all staff | |
 | 0200 to 0214 | Fixes from the review of the whole, three ranges of five | |
 | **From 0215** | **The next work. Write your range here** | |
