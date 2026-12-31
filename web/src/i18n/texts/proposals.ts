@@ -270,6 +270,7 @@ export const proposals = both(
     fields: {
       campaign_id: 'Email',
       letters: 'Words',
+      pictures: 'Pictures',
       subject: 'Subject',
       of: 'Clients',
       tag_ids: 'Only with one of these tags',
@@ -734,6 +735,7 @@ export const proposals = both(
     fields: {
       campaign_id: 'Correo',
       letters: 'Palabras',
+      pictures: 'Imágenes',
       subject: 'Asunto',
       of: 'Clientes',
       tag_ids: 'Solo con una de estas etiquetas',

@@ -11,9 +11,16 @@ import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { canFor, type Me, useMe } from '../../parts/me.ts';
 import { OpenStudio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { Words } from '../../ui/media.tsx';
+import { Thumb, Words } from '../../ui/media.tsx';
 import { Alert, Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import {
+  EmailPictures,
+  PictureLacks,
+  usePictureLacks,
+  useShownPictures,
+} from './email-pictures.tsx';
 import { type RowForm, Rows } from './rows.tsx';
+import { TestEmail } from './test-email.tsx';
 
 type Auto = Schemas['AutoEmailInfo'];
 type Gift = Schemas['AutoGift'];
@@ -86,7 +93,7 @@ function Facts({ email: { occasion, is_on, number, sent, taken } }: { email: Aut
   );
 }
 
-type Step = 'look' | 'turnOn' | 'turnOff' | 'change';
+type Step = 'look' | 'test' | 'turnOn' | 'turnOff' | 'change';
 
 function stepsOf(
   me: Me | null | undefined,
@@ -95,10 +102,17 @@ function stepsOf(
 ): readonly Step[] {
   const mayGive = offer == null || canFor(me, 'passes.adjust', studio_id);
   const mayTurnOn = canSend && mayGive && canFor(me, 'marketing.approve', studio_id);
-  if (is_on) {
-    return ['look', 'turnOff', 'change'];
+  const steps: Step[] = ['look'];
+  if (canSend) {
+    steps.push('test');
   }
-  return mayTurnOn ? ['look', 'turnOn', 'change'] : ['look', 'change'];
+  if (is_on) {
+    steps.push('turnOff');
+  } else if (mayTurnOn) {
+    steps.push('turnOn');
+  }
+  steps.push('change');
+  return steps;
 }
 
 function useForms(
@@ -106,7 +120,11 @@ function useForms(
 ): (email: Auto, canSend: boolean) => readonly RowForm<Auto>[] {
   const messages = useMessages();
   const me = useMe();
-  const labels = { ...messages.autoEmailsPage, change: messages.marketingPage.change };
+  const labels = {
+    ...messages.autoEmailsPage,
+    test: messages.emailsPage.test,
+    change: messages.marketingPage.change,
+  };
   return (email, canSend) =>
     stepsOf(me, email, canSend).map((step) => {
       const Form = FORMS[step];
@@ -128,10 +146,30 @@ interface Doing {
 
 const FORMS: Readonly<Record<Step, (doing: Doing) => ReactNode>> = {
   look: LookAtIt,
+  test: TestIt,
   turnOn: TurnOn,
   turnOff: TurnOff,
   change: ChangeIt,
 };
+
+function TestIt({ email, close, cancel }: Doing) {
+  const lack = useLack(email);
+  return (
+    <TestEmail
+      path="/api/v1/marketing/auto-emails/test"
+      input={(language) => ({
+        studio_id: email.studio_id,
+        occasion: email.occasion,
+        language,
+      })}
+      languages={Object.keys(email.letters)}
+      pictures={email.pictures}
+      otherLacks={lack === undefined ? [] : [lack]}
+      close={close}
+      cancel={cancel}
+    />
+  );
+}
 
 function LookAtIt({ email, gifts, close }: Doing) {
   const messages = useMessages();
@@ -152,6 +190,7 @@ function LookAtIt({ email, gifts, close }: Doing) {
 function AsItIs({ email, gifts }: Pick<Doing, 'email' | 'gifts'>) {
   const texts = useMessages().autoEmailsPage;
   const { occasion, letters, link, needs_a_yes } = email;
+  const [first, ...rest] = useShownPictures(email.pictures);
   return (
     <>
       {Object.entries(letters).map(([language, { subject, text, button, answers }]) => (
@@ -159,7 +198,11 @@ function AsItIs({ email, gifts }: Pick<Doing, 'email' | 'gifts'>) {
           <p>
             <strong>{subject}</strong>
           </p>
+          {first !== undefined && <Thumb medium={first} />}
           <Words>{text}</Words>
+          {rest.map((medium) => (
+            <Thumb key={medium.media_id} medium={medium} />
+          ))}
           <Words>{link == null ? button : `${button}: ${link}`}</Words>
           {answers.length > 0 && <Words>{answers.map((one) => `◦ ${one}`).join('\n')}</Words>}
         </div>
@@ -227,10 +270,12 @@ function useLack({ occasion, link, offer }: Auto): string | undefined {
 function TurnOn({ email, gifts, close, cancel }: Doing) {
   const texts = useMessages().autoEmailsPage;
   const lack = useLack(email);
-  if (lack !== undefined) {
+  const pictureLacks = usePictureLacks(email.pictures);
+  if (lack !== undefined || pictureLacks.length > 0) {
     return (
       <>
-        <Alert>{lack}</Alert>
+        {lack !== undefined && <Alert>{lack}</Alert>}
+        <PictureLacks lacks={pictureLacks} />
         <Row>{cancel}</Row>
       </>
     );
@@ -357,7 +402,7 @@ function ChangeIt({ email, gifts, close, cancel }: Doing) {
           answers: linesOf(text('answers')),
         })),
         offer: readOffer(typed, email),
-        pictures: [],
+        pictures: typed.all('pictures'),
       })}
       onDone={close}
       more={cancel}
@@ -404,7 +449,7 @@ function Fields({
   gifts,
   languages,
 }: Pick<Doing, 'email' | 'gifts'> & { languages: readonly string[] }) {
-  const { occasion, number, least, most, link, letters } = email;
+  const { occasion, number, least, most, link, letters, pictures } = email;
   const { autoEmailsPage: texts, emailsPage } = useMessages();
   const textHint = isOfPass(email) ? texts.passHint : emailsPage.textHint;
   return (
@@ -451,6 +496,7 @@ function Fields({
           </>
         )}
       </InLanguages>
+      <EmailPictures pictures={pictures} />
       <Note>{texts.ends}</Note>
     </>
   );

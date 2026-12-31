@@ -5,6 +5,7 @@ import { InLanguages, readCopies, untitled } from '../../parts/copy-fields.tsx';
 import { LongTextField, TextField } from '../../parts/form.tsx';
 import { Note } from '../../ui/page.tsx';
 import { CodeToTell } from './code-to-tell.tsx';
+import { EmailPictures } from './email-pictures.tsx';
 import { GroupFields, readGroup } from './group-fields.tsx';
 import { PlanField } from './plan-field.tsx';
 
@@ -27,7 +28,7 @@ export function readEmail(
       subject: text('subject'),
       text: text('text'),
     })),
-    pictures: [],
+    pictures: typed.all('pictures'),
   };
 }
 
@@ -63,6 +64,7 @@ export function EmailFields({
         value={email?.name}
       />
       <Letters letters={email?.letters ?? {}} languages={languages} />
+      <EmailPictures pictures={email?.pictures ?? []} />
       <Note>{texts.ends}</Note>
       <CodeToTell />
       <GroupFields studio={studio} audience={email?.audience} />

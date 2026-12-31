@@ -293,6 +293,7 @@ pub enum Effect {
     TellOfFlag { test: Id<FlagTest>, person: Id<Person> }, // what a test did to a release by itself
     SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
     SendAutoEmail(Id<AutoEmail>),             // one of the emails that send themselves
+    SendTestEmail { person: Id<Person>, email: TestedEmail, language: String, origin: String }, // to whoever asked for it
     SendReceipt { order: Id<Order>, refund: Option<Id<Refund>> },
     TellOfBill { order: Id<Order>, nth: u8 },      // with the bill, then 1 and 8 days after its last day
     TellOfBookings(Id<Person>), RemindOfVisit { booking: Id<Booking>, starts_at: Timestamp, at: Timestamp },

@@ -2,7 +2,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
-import { hub } from '../../testing/harbour-posts.ts';
+import { hub, mats } from '../../testing/harbour-posts.ts';
 import { bay } from '../../testing/harbour-week.ts';
 import { ana, type Answers, open, press, pressLast, type } from '../../testing/screen.tsx';
 
@@ -71,6 +71,14 @@ const free: Auto = {
   },
 };
 const ends: Auto = { ...free, occasion: 'pass_ends_soon', number: 21, least: 1, most: 90 };
+const shelf: Schemas['MediaInfo'] = {
+  ...mats,
+  media_id: 'med_2',
+  title: 'Shelf',
+  alt_text: 'A shelf',
+  people: 'agreed',
+};
+const blank: Schemas['MediaInfo'] = { ...mats, media_id: 'med_4', title: 'Blank', alt_text: '' };
 
 const show = (items: readonly Auto[], more: Answers = {}, can_send = true) =>
   open('/marketing/emails', {
@@ -138,6 +146,7 @@ it('needs a link before anyone is asked for a review', async () => {
       link: 'https://reviews.example/harbour',
       letters: { en: review.letters['en'] },
       offer: null,
+      pictures: [],
     });
   });
 });
@@ -203,6 +212,110 @@ it('offers more days on a pass, or none', async () => {
   await waitFor(() => {
     expect(sent.at(-1)?.input).toMatchObject({ offer: null });
   });
+});
+
+it('keeps the pictures of an email that sends itself, and adds one after them', async () => {
+  const sent = show([{ ...first, pictures: ['med_1'] }], {
+    [`${list}/change`]: {},
+    '/api/v1/marketing/media': { items: [mats, shelf] },
+  });
+  await press('Change: After a first visit');
+  await press('Shelf');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toMatchObject({ pictures: ['med_1', 'med_2'] });
+  });
+});
+
+it('shows the first picture above the words and the second below', async () => {
+  const one: Auto = {
+    ...first,
+    letters: {
+      en: {
+        subject: 'Thank you',
+        text: 'Hi {name}',
+        button: 'See the classes',
+        answers: ['Calm', 'Friends'],
+      },
+    },
+    pictures: ['med_1', 'med_2'],
+  };
+  show([one], { '/api/v1/marketing/media': { items: [mats, shelf] } });
+  await press('Look at it: After a first visit');
+  const dialog = within(await screen.findByRole('dialog'));
+  const text = dialog.getByText('Hi {name}');
+  const firstPicture = await dialog.findByRole('img', { name: 'Twelve mats' });
+  const secondPicture = await dialog.findByRole('img', { name: 'A shelf' });
+  expect(firstPicture.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  expect(text.compareDocumentPosition(secondPicture) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
+    0,
+  );
+});
+
+it('does not turn on while a picture has no description', async () => {
+  const sent = show([{ ...first, pictures: ['med_4'] }], {
+    '/api/v1/marketing/media': { items: [blank] },
+  });
+  await press('Turn it on: After a first visit');
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(
+    await dialog.findByText('“Blank” has no description yet. Write one under Pictures and videos.'),
+  ).toBeTruthy();
+  expect(dialog.queryByRole('button', { name: 'Turn it on' })).toBeNull();
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  expect(sent).toEqual([]);
+});
+
+it('sends a test of an email that sends itself in the language picked', async () => {
+  const sent = show([first], {
+    [`${list}/test`]: { address: 'ana@example.com', comes_back: true },
+  });
+  await press('Send me a test: After a first visit');
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(
+    await dialog.findByText(
+      'You get it at your own email address, and nobody else does. It is sent as it was last saved.',
+    ),
+  ).toBeTruthy();
+  await type('Language', 'es');
+  await press('Send me a test');
+  await waitFor(() => {
+    expect(sent.at(-1)?.input).toEqual({
+      studio_id,
+      occasion: 'first_visit',
+      language: 'es',
+    });
+  });
+  expect(
+    await screen.findByText('On its way to ana@example.com. It can take a minute.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Emails to this address came back before, so it may not arrive.',
+  );
+  expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Send another' })).toBeTruthy();
+  await press('Send another');
+  expect(await screen.findByText(/You get it at your own email address/)).toBeTruthy();
+});
+
+it('offers a test of each email that sends itself, on or off, only when it can send', async () => {
+  show([first, { ...first, occasion: 'review', is_on: true }]);
+  expect(
+    await screen.findByRole('button', { name: 'Send me a test: After a first visit' }),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Send me a test: Write a review' })).toBeTruthy();
+  cleanup();
+  show([first], {}, false);
+  expect(await screen.findByRole('button', { name: 'Change: After a first visit' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send me a test: After a first visit' })).toBeNull();
+});
+
+it('offers no test to someone who may not change an email that sends itself', async () => {
+  show([first], { '/api/v1/me': { ...ana, permissions: [] } });
+  expect(
+    (await screen.findAllByText('There is no open studio where you can do this.')).length,
+  ).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: 'Send me a test: After a first visit' })).toBeNull();
 });
 
 it('asks what the studio wants to know, one answer on each line', async () => {
