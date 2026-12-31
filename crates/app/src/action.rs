@@ -10,6 +10,7 @@ use openmind_contract::site_sessions::SiteCookie;
 use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::agent::Program;
 use openmind_core::card_account::AccountKeys;
+use openmind_core::connection::Connection;
 use openmind_core::id::{AuthSession, Id, Kind, Person, Site};
 use openmind_core::keys::RootKey;
 use openmind_core::outside::Identity;
@@ -119,6 +120,8 @@ pub struct Ask<'a> {
     pub actor: &'a Actor,
     /// `None` for our own pages, and for whoever is no page.
     pub page: Option<&'a Page>,
+    /// How the browser of whoever asks reached us.
+    pub connection: Connection,
     /// What our payment box brings. It is on our own page, in a frame of a website.
     pub at_box: Option<&'a AtBox>,
     /// The sign-in the request came with. An agent has none.
@@ -346,6 +349,9 @@ pub trait Command: Serialize + DeserializeOwned {
     const RISK: Risk;
     /// The answer holds a secret, so no copy is kept to answer the same request a second time.
     const SHOWN_ONCE: bool = false;
+    /// Whether it is kept that this person sent it, so that the same request does nothing twice. Only
+    /// for what may be done twice without harm, and where nothing about anyone is to be kept.
+    const IS_REMEMBERED: bool = true;
     const RULED_BY: RuledBy = RuledBy::Needs;
 
     /// Shown in the API description, and run by a test.

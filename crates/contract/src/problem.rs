@@ -211,6 +211,9 @@ pub enum ProblemCode {
     Moving,
     /// The studio has moved to another address, in `address`.
     Moved,
+    /// This browser made a connection that a quantum computer could open later, so it has to be
+    /// updated. The studio's own pages say how.
+    OldConnection,
 }
 
 impl ProblemCode {
@@ -230,7 +233,8 @@ impl ProblemCode {
             | Self::OriginNotListed
             | Self::SiteKeyOver
             | Self::TurnedOffHere
-            | Self::NotInTryOut => 403,
+            | Self::NotInTryOut
+            | Self::OldConnection => 403,
             Self::NotFound => 404,
             Self::TooLarge => 413,
             Self::KeyUsedBefore

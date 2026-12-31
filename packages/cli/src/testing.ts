@@ -32,6 +32,7 @@ export class Computer {
   readonly sent: { readonly name: string; readonly input: Fields; readonly asked: Asked }[] = [];
   env: Record<string, string | undefined> = {};
   isWatched = false;
+  knowsHybrid = true;
   piped = '';
   /** What happens while someone waits. */
   onWait: () => void = () => undefined;
@@ -93,6 +94,7 @@ export class Computer {
           .map((path) => path.slice(folder.length + 1)),
       folders: { settings: 'settings', cache: 'cache' },
       join: (...parts) => parts.join('/'),
+      knowsHybrid: () => this.knowsHybrid,
       ask: this.#ask,
       now: () => this.time,
       wait: (milliseconds) => {

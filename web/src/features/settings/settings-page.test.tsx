@@ -238,3 +238,22 @@ it('starts to take bookings, once it has said what that means', async () => {
     expect(sent).toMatchObject([{ input: { merchant_id: 'mer_1' } }]);
   });
 });
+
+it('shows the share of old browsers, and refuses clients only after a second press', async () => {
+  const day = { on: '2027-01-05', of: 'client', post_quantum: 60, older: 20, unknown: 3 };
+  const sent = open('/settings/company', {
+    ...office,
+    '/api/v1/browsers': [
+      { clients: 'warn', items: [day, { ...day, on: '2027-01-04', older: 0 }] },
+      { clients: 'refuse', items: [] },
+    ],
+    '/api/v1/browsers/set': {},
+  });
+  const row = (await screen.findByRole('rowheader', { name: 'Clients' })).closest('tr');
+  expect(row?.textContent).toBe('Clients12020614.3%');
+  await press('Refuse clients too');
+  expect(sent).toEqual([]);
+  await pressLast('Refuse clients too');
+  expect(await screen.findByRole('button', { name: 'Only warn clients' })).toBeTruthy();
+  expect(sent.map(({ input }) => input)).toEqual([{ clients: 'refuse' }]);
+});

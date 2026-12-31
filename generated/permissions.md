@@ -5,6 +5,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | Action | Risk | A person needs | An agent needs | Called from |
 | --- | --- | --- | --- | --- |
 | `get_instance` | Reads | `Public` | ReadPublic | StudioSites |
+| `note_browser` | Draft | `Public` | only a person | StudioSites |
+| `get_browser_use` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
+| `set_older_clients` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `set_up` | Access | `Public` | only a person | OwnPages |
 | `start_email_sign_in` | ReachesPeople | `Public` | only a person | OwnPages |
 | `finish_email_sign_in` | Change | `Public` | only a person | OwnPages |

@@ -1,6 +1,9 @@
 # Made by `npm run gen`. Do not edit.
 # Each action, and the groups it is in. The rules speak of groups. It is worked out from its example.
 get_instance: open.anyone scope.read_public
+note_browser: open.anyone people.only
+get_browser_use: at.company.edit pages.ours scope.read_studio
+set_older_clients: at.company.edit step.strong pages.ours people.only risk.serious
 set_up: open.anyone pages.ours people.only risk.serious
 start_email_sign_in: open.anyone pages.ours people.only risk.serious
 finish_email_sign_in: open.anyone pages.ours people.only

@@ -116,6 +116,23 @@ fn a_passkey_alone_makes_a_strong_sign_in_even_for_staff() {
     assert_eq!(started.passkey.site, "studio.example");
     assert_eq!(started.passkey.credential_ids, Vec::<String>::new());
     let shown = device.show(&started.passkey);
+    let finish = FinishPasskeySignIn {
+        challenge_id: started.challenge_id.clone(),
+        passkey: shown.clone(),
+        client: Client::Web,
+    };
+    let sent = Sent {
+        input: Input::Json(&serde_json::to_string(&finish).unwrap()),
+        idempotency_key: Some("press-with-an-old-browser"),
+    };
+    let refused = desk.with(None, |ask| {
+        let ask = Ask {
+            connection: Connection::Older,
+            ..*ask
+        };
+        execute::<FinishPasskeySignIn>(&desk.studio.store, &ask, sent)
+    });
+    assert_eq!(code(refused), Some(ProblemCode::OldConnection));
     let session = cookie(desk.finish_passkey(&started, shown.clone()));
     let me = desk.me(&session).unwrap();
     assert_eq!((me.given_name.as_str(), me.strong), ("Ana", true));

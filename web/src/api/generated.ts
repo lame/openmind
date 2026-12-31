@@ -1480,6 +1480,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/browsers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How many browsers are too old
+         * @description How many browsers of staff, clients and visitors had a connection that a quantum computer could open later, on each day, and what happens to clients who have one.
+         */
+        readonly get: operations["get_browser_use"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/browsers/note": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Count this browser
+         * @description Counts one browser by its kind of connection, and by whether staff, a client or nobody signed in there. Nothing about the person or the browser is kept. Send it once a day from each browser: the same request again counts again.
+         */
+        readonly post: operations["note_browser"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/browsers/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Refuse or warn clients with an old browser
+         * @description Decides whether a client whose browser has a connection that a quantum computer could open later is only warned, or refused until it is updated. Refused clients cannot book online. Staff are always refused.
+         */
+        readonly post: operations["set_older_clients"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/card-accounts": {
         readonly parameters: {
             readonly query?: never;
@@ -12310,6 +12370,32 @@ export interface components {
             /** Format: uint32 */
             readonly visits: number;
         };
+        /** @description The browsers of one kind of people on one day. */
+        readonly BrowserDay: {
+            readonly of: components["schemas"]["BrowserOf"];
+            /** Format: uint32 */
+            readonly older: number;
+            /** @description By the clock of the company, such as `2027-01-05`. */
+            readonly on: string;
+            /**
+             * Format: uint32
+             * @description What they sent stays closed to a quantum computer too.
+             */
+            readonly post_quantum: number;
+            /**
+             * Format: uint32
+             * @description Cloudflare did not say what connection these had.
+             */
+            readonly unknown: number;
+        };
+        /** @description Whose browser it is. */
+        readonly BrowserOf: ("staff" | "client") | "visitor";
+        readonly BrowserUse: {
+            /** @description What happens to clients whose browser has an older connection. Staff are always refused. */
+            readonly clients: components["schemas"]["OlderClients"];
+            /** @description The newest day first. A day without any browser is missing. */
+            readonly items: readonly components["schemas"]["BrowserDay"][];
+        };
         readonly BuildState: "waiting" | "started" | "failed";
         /**
          * @description What changes over together. Emails to groups of clients, and things from the shelf, belong to
@@ -13350,6 +13436,8 @@ export interface components {
             /** @description Those that work now. It can be fewer than were asked for, if the person took rights out. */
             readonly apps: readonly components["schemas"]["LinkedApp"][];
         };
+        /** @description How a browser reached us. */
+        readonly Connection: "post_quantum" | "older" | "unknown";
         readonly ConnectionInfo: {
             /** @description What the account is known by there, such as an address. */
             readonly account: string;
@@ -15583,6 +15671,11 @@ export interface components {
             readonly api: components["schemas"]["ApiVersions"];
             readonly brand: components["schemas"]["Brand"];
             /**
+             * @description How this browser reached the instance. With an `older` connection a client should be told to
+             *     update it, and whoever works here cannot sign in.
+             */
+            readonly connection: components["schemas"]["Connection"];
+            /**
              * @description What this instance offers beyond the basics. An app hides what is not here, and ignores
              *     a word it does not know.
              */
@@ -16647,6 +16740,8 @@ export interface components {
             /** @description `utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it. */
             readonly source: string;
         };
+        /** @description Counts this browser, once a day. We see ourselves what connection it has and who signed in. */
+        readonly NoteBrowser: Record<string, never>;
         readonly NoteContent: {
             readonly audience: components["schemas"]["Audience2"];
             /** @description It shows when the client is checked in. */
@@ -16881,6 +16976,11 @@ export interface components {
             readonly notices: components["schemas"]["OldNotices"];
             readonly site: string;
         };
+        /**
+         * @description What becomes of a client whose browser has an older connection. Staff are always refused.
+         * @enum {string}
+         */
+        readonly OlderClients: "warn" | "refuse";
         /** @description What the old system tells by itself about bookings and cancels. */
         readonly OldNotices: {
             /** @description Where it sends them. */
@@ -18171,7 +18271,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_second_factor" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "last_second_factor" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_second_factor" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "last_second_factor" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -19804,6 +19904,9 @@ export interface components {
         /** @description Says when the caller works on tasks. */
         readonly SetMyWorkHours: {
             readonly hours: components["schemas"]["WorkHours"];
+        };
+        readonly SetOlderClients: {
+            readonly clients: components["schemas"]["OlderClients"];
         };
         /** @description Another last day. A pass that has not started yet then starts today. */
         readonly SetPassEnd: {
@@ -24591,6 +24694,115 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingOptions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_browser_use: {
+        readonly parameters: {
+            readonly query: {
+                readonly days: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BrowserUse"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_browser: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["NoteBrowser"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_older_clients: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "clients": "refuse"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetOlderClients"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

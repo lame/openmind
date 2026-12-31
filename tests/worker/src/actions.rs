@@ -3,6 +3,7 @@
 use openmind_app::action::{Ask, Command, Query, Secrets};
 use openmind_app::actions::{self, Input, Sent, Visit};
 use openmind_core::access::{Actor, HeldRole, Role, RoleAt, Scope, Strength};
+use openmind_core::connection::Connection;
 use openmind_core::id::Id;
 use openmind_core::keys::RootKey;
 use openmind_core::variable::Values;
@@ -80,6 +81,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
     actions::visit(&mut examples);
     let ask = Ask {
         page: None,
+        connection: Connection::Unknown,
         at_box: None,
         actor,
         session: None,

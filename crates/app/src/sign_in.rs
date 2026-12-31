@@ -4,6 +4,7 @@ use jiff::{SignedDuration, Timestamp};
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::{SignInAnswer, SignedIn, Token};
 use openmind_core::access::{Actor, OwnWork};
+use openmind_core::connection::Connection;
 use openmind_core::contact::Email;
 use openmind_core::id::{AuthSession, Challenge, ContactPoint, Id, Person};
 use openmind_core::keys::{Purpose, token, token_hash};
@@ -22,6 +23,7 @@ use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, AtBox, Page, SessionChange, Stop};
 use crate::agents;
+use crate::older_browsers::check_works_here;
 
 pub mod addresses;
 pub mod authenticator;
@@ -76,6 +78,12 @@ pub(crate) fn may_sign_in(person: &Id<Person>, repos: &dyn Repos) -> Result<bool
     Ok(repos.people().is_active(person)? && repos.accounts().block(person)?.is_none())
 }
 
+/// Whoever works here has to come with a browser whose connection withstands quantum computers.
+fn check_browser(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    let works_here = !repos.people().roles(person)?.is_empty();
+    check_works_here(works_here, ask)
+}
+
 fn start_session(
     repos: &dyn Repos,
     ask: &Ask<'_>,
@@ -87,6 +95,7 @@ fn start_session(
     if !may_sign_in(&person, repos)? {
         return Err(Stop::RefusedAndNoted(ProblemCode::SignInBlocked.into()));
     }
+    check_browser(&person, repos, ask)?;
     let secret = token(ask.random());
     let session: Id<AuthSession> = ask.new_id()?;
     repos.sign_in().add_session(
@@ -164,6 +173,7 @@ fn first_step_done(
     person: Id<Person>,
     (client, proof): (Client, Proof),
 ) -> Result<SignInAnswer, Stop> {
+    check_browser(&person, repos, ask)?;
     if second_step::ways(repos, &person)?.is_empty() {
         start_session(repos, ask, person, (client, proof), STRONG_LASTS).map(SignInAnswer::SignedIn)
     } else {
@@ -280,6 +290,7 @@ pub struct Caller {
     pub session: Option<Id<AuthSession>>,
     pub page: Option<Page>,
     pub at_box: Option<AtBox>,
+    pub connection: Connection,
 }
 
 impl Caller {
@@ -288,6 +299,7 @@ impl Caller {
         session: None,
         page: None,
         at_box: None,
+        connection: Connection::Unknown,
     };
     /// Another service, at an address that turns a flag on or off.
     pub const TRIGGER: Self = Self {
@@ -295,6 +307,7 @@ impl Caller {
         session: None,
         page: None,
         at_box: None,
+        connection: Connection::Unknown,
     };
     /// An email service, with news of the emails it took.
     pub const MAIL: Self = Self {
@@ -302,6 +315,7 @@ impl Caller {
         session: None,
         page: None,
         at_box: None,
+        connection: Connection::Unknown,
     };
     /// Our own timed work.
     pub const JOB: Self = Self {
@@ -309,6 +323,7 @@ impl Caller {
         session: None,
         page: None,
         at_box: None,
+        connection: Connection::Unknown,
     };
 }
 
@@ -369,5 +384,6 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
         session: Some(session.id),
         at_box: None,
         page: None,
+        connection: Connection::Unknown,
     })
 }

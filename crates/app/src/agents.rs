@@ -12,6 +12,7 @@ use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::agent::{
     AUTH_CODE_LASTS, LONGEST_DAYS, Program, SHOWN_CODE_LASTS, built_in, returns_to,
 };
+use openmind_core::connection::Connection;
 use openmind_core::id::{ApiClient, ApiGrant, Id, Person};
 use openmind_core::keys::{token, token_hash};
 use openmind_core::secret::Secret;
@@ -87,6 +88,7 @@ pub(crate) fn caller(
         session: None,
         at_box: None,
         page: None,
+        connection: Connection::Unknown,
     })
 }
 

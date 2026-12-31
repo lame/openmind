@@ -147,6 +147,10 @@ impl Studio {
 
     /// As the web does it: what the service has to say is asked first.
     fn act_as<C: Command>(&self, actor: &Actor, command: &C) -> Outcome {
+        self.act_over(Connection::Unknown, actor, command)
+    }
+
+    fn act_over<C: Command>(&self, connection: Connection, actor: &Actor, command: &C) -> Outcome {
         let office = &self.desk.classes.office;
         let services = Services {
             sign_in: &Nobody,
@@ -161,6 +165,7 @@ impl Studio {
         };
         let ask = Ask {
             now: office.now,
+            connection,
             ..office.studio.ask(actor)
         };
         let text = serde_json::to_string(command).unwrap();
@@ -907,6 +912,23 @@ fn one_link_lets_in_only_so_many_in_an_hour() {
         studio.enter_as(&invite, Some("Hal")).state,
         LiveEntryState::Open
     );
+}
+
+#[test]
+fn an_old_browser_lets_a_guest_in_by_their_link_and_nobody_who_runs_it() {
+    let mut studio = Studio::open();
+    let event = studio.has(LiveKind::Meeting, meeting(LiveWhen::Now {}));
+    let links = studio.info(&event).links.unwrap();
+    let enter = |link: &Token| {
+        let enter = EnterLive {
+            link: as_link(&after_the_sign(link)),
+            name: Some("Gus".to_owned()),
+        };
+        studio.act_over(Connection::Older, &Actor::Visitor, &enter)
+    };
+    assert_eq!(code(enter(&links.host)), Some(ProblemCode::OldConnection));
+    let guest: LiveEntry = read(enter(&links.invite.unwrap()));
+    assert_eq!(guest.state, LiveEntryState::Open);
 }
 
 #[test]

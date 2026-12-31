@@ -604,6 +604,7 @@ agents: with ReadStudio
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
 agents: never
+  set_older_clients
   change_company
   connect_card_account
   disconnect_card_account *
@@ -707,6 +708,7 @@ agents: with ReadPeople
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
+  get_browser_use
   get_company
   list_sites
   list_webhooks
@@ -725,6 +727,7 @@ agents: never
 people: anyone
 sign-in: usual
 agents: never
+  note_browser
   set_up
   start_email_sign_in
   finish_email_sign_in

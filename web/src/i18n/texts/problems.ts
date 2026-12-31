@@ -105,6 +105,7 @@ export const problems = both<Texts>(
     studio_closed: 'This studio is closed for now.',
     moving: 'This studio is moving right now. Please try again in a few minutes.',
     moved: 'This studio has moved to {address}.',
+    old_connection: 'This browser is too old for a safe connection. Update it, then try again.',
   },
   {
     unreadable_request: roto,
@@ -203,6 +204,8 @@ export const problems = both<Texts>(
     studio_closed: 'Este estudio está cerrado por ahora.',
     moving: 'Este estudio se está mudando en este momento. Inténtalo de nuevo en unos minutos.',
     moved: 'Este estudio se mudó a {address}.',
+    old_connection:
+      'Este navegador es demasiado viejo para una conexión segura. Actualízalo e inténtalo de nuevo.',
   },
 );
 

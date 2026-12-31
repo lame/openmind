@@ -682,10 +682,14 @@ async function checkSetUpCode(instanceId: string): Promise<void> {
 }
 
 async function checkForwarded(host: string): Promise<void> {
-  const seen = await frontCall(host, 'POST', '/api/v1/tags/create', {
+  // A studio's own Worker refuses old connections, so it has to hear how the visitor's was made.
+  const asked = {
+    method: 'POST',
     body: 'hello from the front',
     headers: { 'X-Made-Up': 'from-the-front' },
-  });
+    cf: { tlsClientKeyExchangeGroup: 'X25519' },
+  };
+  const seen = await observe(worker(FRONT).fetch(`http://${host}/api/v1/tags/create`, asked));
   expect(seen.status).toBe(200);
   expect(seen.body).toMatchObject({
     script: 'harbour-yoga',
@@ -693,6 +697,7 @@ async function checkForwarded(host: string): Promise<void> {
     path: '/api/v1/tags/create',
     body: 'hello from the front',
     header: 'from-the-front',
+    exchange: 'X25519',
   });
 }
 

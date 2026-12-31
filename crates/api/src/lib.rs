@@ -2,6 +2,7 @@
 
 mod caller;
 mod company_store;
+mod connection;
 mod files;
 mod forward;
 mod made_up_cards;
@@ -26,6 +27,7 @@ use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_app::online::guests::ListWebinars;
 use openmind_app::sign_in::openid::server;
 use openmind_app::variables::FOR_TEST;
+use openmind_contract::older_browsers::NoteBrowser;
 use openmind_contract::online::SignUpForWebinar;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::consent::read_stop_token;
@@ -346,6 +348,7 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
             // Each guess of its key reads the bucket.
             upkeep::FOLDER,
             PASSKEY_START,
+            NoteBrowser::FACTS.path,
             box_page::PAGE,
             ListWebinars::FACTS.path,
             // Each address to watch one can cost a call to Cloudflare.

@@ -17,7 +17,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-25 | Businesses with only private sessions are served as well as those with classes | [18](design/18-private-sessions.md) |
 | 2026-12-25 | Build without outside accounts for a time | [plan.md](plan.md) |
 | 2026-12-25 | Strict types, at most 10 branches in a function, and commit hooks that enforce it | [11](design/11-quality-gates.md) |
-| 2026-12-26 | All cryptography withstands quantum computers | [10](design/10-security-privacy.md) |
+| 2026-12-26 | All cryptography withstands quantum computers. Asked for again on 2026-12-31: the installer and the command line tool refuse a Node whose connections cannot (before 22.20 or 24.5) | [10](design/10-security-privacy.md) |
 | 2026-12-26 | No widgets for websites. The studio's own agent builds the page on our API, and choosing and paying stay on the studio's site | Widgets of other systems were too rigid. [19](design/19-site-interface.md) |
 | 2026-12-26 | A saved card may be used on a studio's site, after a fresh code by email each time | [19](design/19-site-interface.md) |
 | 2026-12-26 | The A/B tests can do what LaunchDarkly can | [21](design/21-flags.md), with what is left out and why |
@@ -36,6 +36,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-30 | At the first studio, requests reach both its old system and Openmind | To compare the answers before anything is switched over. [#170](https://github.com/lame/openmind/issues/170) |
 | 2026-12-31 | A rehearsal with a real studio's data is fine once the data stores are secured | [real-data-checklist.md](real-data-checklist.md), [#181](https://github.com/lame/openmind/issues/181) |
 | 2026-12-31 | The key that signs releases is kept in 1Password, and only its owner makes it | [ci-and-releases.md](ci-and-releases.md#the-key) |
+| 2026-12-31 | Staff with a browser whose connection a quantum computer could open later are refused. Clients are warned and can go on. The share of such browsers is counted, so that clients can be refused later: a setting, not a change of the code | [10](design/10-security-privacy.md#old-browsers) |
 
 ## Chosen while building, open to change
 

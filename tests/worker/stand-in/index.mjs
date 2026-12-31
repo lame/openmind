@@ -37,6 +37,7 @@ class Instance extends RpcTarget {
       query: url.search,
       body,
       header: request.headers.get('X-Made-Up'),
+      exchange: request.cf?.tlsClientKeyExchangeGroup,
     });
   }
 

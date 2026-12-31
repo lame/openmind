@@ -78,7 +78,11 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 | Passwords | Argon2id | in use |
 | Passkeys | ML-DSA-87, 65 or 44 (FIPS 204, RFC 9964), when the device can | in use |
 | Sealing to a key whose other half is elsewhere: the copies of the managed companies' root keys, and the tokens that the broker hands to an instance | ML-KEM-1024 (FIPS 203) with AES-256-GCM | in use for the copies; the broker when it is built |
-| Our signatures that others check: releases, support requests, events passed on by the relay, and what an instance asks of the push relay | ML-DSA-87 | when it is built |
+| Our signatures that others check: releases | ML-DSA-87 | in use. The installer and the managed service refuse a release without it. No key of ours is trusted yet |
+| Our other signatures that others check: support requests, events passed on by the relay, and what an instance asks of the push relay | ML-DSA-87 | when it is built |
+| What we send to websites (events), and what the draws of flags are made from | HMAC-SHA-256, 256-bit key or longer | in use |
+| Short codes that people type | Gift cards and recovery codes have 80 random bits, a set-up code more. A sign-in code has eight digits, few tries and ten minutes. An old system's gift card code can be shorter. Of all of them only a mark with our own key is kept, beside the sealed code of a gift card, so nobody can find them out from that by trying. The rows of an import hold what the old system said until they are forgotten ([below](#where-client-data-lies)) | in use |
+| Connections that the installer and the command line tool make | X25519 with ML-KEM-768, with every address that can, as Cloudflare's can. Both refuse a Node that does not know it, because the root key and tokens go through them. They do not refuse an address that cannot | in use |
 
 A backup needs no pair of keys, because the instance that seals it also opens it, each night, to prove that it can be restored. ML-KEM there would add a step and no strength.
 
@@ -89,21 +93,43 @@ A backup needs no pair of keys, because the instance that seals it also opens it
 | Passkeys of phones and computers that do not know ML-DSA | ES256, or RS256 on some Windows PCs | At the end of 2026 1Password says it makes ML-DSA passkeys, and we found no announcement for the ones built into Apple, Google and Windows devices. Refusing the older kinds would leave most people without a passkey. A passkey keeps its kind for life. For a better one on the same device, the person removes it and adds it again |
 | Signing in with Apple | ES256 | Apple takes our note to it only so. It lasts an hour |
 | Signing in with Google and Apple | their own signatures | We do not rely on them: the answer comes straight from the service over HTTPS |
+| The name of a member at Mailchimp | MD5 of the address | Mailchimp names them so. It protects nothing, and the address goes there anyway |
 | Authenticator apps | HMAC-SHA-1 | The one kind that all apps know. A quantum computer gives no useful help against it; the six digits are the limit |
-| HTTPS, the exchange of keys | X25519 with ML-KEM-768, where both sides can | Cloudflare does this for every visitor with a browser that can. To Stripe, Google and others it does so if they can. It must not be required for calls out: a service that cannot would stop working |
+| HTTPS from a visitor, the exchange of keys | X25519 with ML-KEM-768, where the browser can. Staff whose browser cannot are refused, clients are warned | Cloudflare offers it to everyone, and `openmind-host doctor` checks that the address does. How that is done, and what still comes in, is [below](#old-browsers) |
+| HTTPS from a service that calls us, such as Stripe with news of a payment | What that service can | Refusing it would stop the payments. The news is signed, and holds no card number |
+| HTTPS from us to Stripe, Google, Mailchimp and others, the exchange of keys | X25519 with ML-KEM-768, where they can | Cloudflare offers it by itself on most plans, and for a domain on the Enterprise plan once its *automatic key exchange* has chosen it. It must not be required: a service that cannot would stop working. Stripe says that it finishes this for its API by the end of 2026. [Its plan](https://stripe.com/pqc). [Someone's test on 2026-12-08](https://www.apitracker.io/post-quantum/stripe) still got the older exchange |
+| The managed service hands a company its root key through Cloudflare's API, and a move takes it from one instance to the other | HTTPS, as in the row above. In a move the key is also sealed with the ticket's *wrap* key, which that request does not carry | Both ends are Cloudflare, which offers the new exchange. A Worker cannot insist on it |
+| Between Cloudflare's own machines, such as from the Worker to its database and its bucket | Cloudflare's own | Cloudflare writes that it is still changing these to ML-KEM. What we seal is sealed before it goes there |
+| Picture and sound of an online meeting | What the browser and Cloudflare Realtime agree on (DTLS) | We found no word from Cloudflare that this withstands a quantum computer, so count on it that it does not. Nothing of a meeting is recorded by us |
+| Passes to watch a video | Cloudflare Stream signs them | They end by themselves. Forging one needs such a computer while it lasts |
+| Email and texts on their way | Whatever the mail services and phone companies use | We cannot require more. So nothing in an email or a text counts as secret for good. A sign-in code in one ends after ten minutes |
 | HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed wherever the exchange above was used |
 | Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
+| Requests to Amazon for email | HMAC-SHA-256 with Amazon's key | Theirs, and good. Its notices to us carry a key of ours in the address, and we do not rely on Amazon's own signature |
 | Signing in on a website with its own server (OpenID Connect) | HMAC-SHA-256 (`HS256`), with the website's key of 256 bits | Good, and the only method we offer. Most libraries know it. A program that insists on RSA or elliptic curves cannot be used |
 | Answers to texts, from Twilio | A mark in the address, HMAC-SHA-256 | Twilio signs with SHA-1 only, so we do not rely on that. The address can end texts and do nothing else |
 | Push messages and the app stores | whatever Apple and Google ask for | when it is built |
 
+<a id="old-browsers"></a>
+**Old browsers: staff are refused, clients are warned.** Ryan decided this on 2026-12-31. Whoever works at a studio sees what is about everyone, so they may not come in over a connection that a quantum computer could open later. A client is told to update and can go on, because some older phones never get an update. Too old are iPhones and iPads before iOS 26, and most browsers from before the end of 2024.
+
+- **How.** Cloudflare tells the Worker which exchange a connection used. For staff every call answers `old_connection`, also with a sign-in from before, and so does a sign-in, after a right code or password, and the link by which someone hosts a webinar or a meeting without signing in. An app of a phone counts as a browser. The names of the exchanges are read in `crates/core/src/connection.rs`, the rule is in `crates/app/src/older_browsers.rs`, and what is let through in `crates/api/src/connection.rs`.
+- **What the person sees.** Staff get one page, in English or Spanish, that says how to update and lets them sign out. A client sees a warning above every page. A studio's own website learns it from `connection` in `/api/instance` and says it in its own way ([section 19](19-site-interface.md)).
+- **How many there are.** Our web app says once a day, and once more after a sign-in, that this browser was here. We keep one number for each day, kind of connection, and staff, clients or nobody signed in. Nothing says whose browser it was, and no receipt is kept of the request. Under "Business" in the settings the owner sees the share of the last 30 days. The numbers go after a year. A studio's own website is counted only if it sends the same. Strangers can add to the row "not signed in", so the row of the clients is the one to go by.
+- **Refusing clients too** is a button there. Then nobody comes in with an old browser, signed in or not, and nobody can book online with one. A backup from before does not bring the old rule back.
+- **What comes in all the same.** The web app's files, which are the same for everyone, and pictures and posts that anyone may see. Programs that are no browser: the services that call us, and a program that acts for someone with a token of its own, unless it sends an `Origin` or a cookie as a browser does. The exchange of tokens at `/oauth` and `/oidc`, which shows nothing of the studio. Pictures in emails, a link of a campaign, which only leads on to a page, signing out, counting, and saying no to more emails. The empty page of the payment box, whose own questions are then refused. A request that the server of a website sends with its key, or that an instance passes on after a move: there that server, or the old instance, has the connection to the visitor.
+- **What it cannot do.** The Worker runs after the connection was made. So what an old browser sent first is already on its way when we refuse it: a cookie, or the password of someone who works here and did not heed the warning above the page to sign in. Where Cloudflare does not say which exchange was used, the request comes in. Someone who works here and signs in on a studio's website is a client there.
+- **If TLS 1.3 is turned off for the domain,** no browser can make the better connection, and staff are locked out, the owner too. `doctor` says so, and how to turn it on.
+
 An instance so has two pairs of keys: one to sign (ML-DSA) and one to be sealed for (ML-KEM). No one pair does both.
 
-The ML-DSA code is the `ml-dsa` crate, whose authors say that nobody independent has audited it yet. Only ML-DSA passkeys depend on it.
+The ML-DSA code is the `ml-dsa` crate, whose authors say that nobody independent has audited it yet. ML-DSA passkeys depend on it, and the check of a release in the managed service. The installer uses `@noble/post-quantum`, which nobody independent has audited either.
 
 The ML-KEM code is the `ml-kem` crate, from the same authors, and nobody independent has audited it either. A test opens a copy that OpenSSL sealed, so both follow the standard in the same way.
 
-`check-cryptography` refuses the usual names of the older kinds of key, and packages for them, anywhere else. It stops a slip; a reviewer still looks. A new exception goes into its list and into this table.
+`check-cryptography` refuses the usual names of the older kinds of key, of SHA-1, MD5 and 128-bit keys, and of settings that could take the new exchange away from a connection, and packages for the older kinds, anywhere else. It stops a slip; a reviewer still looks. A new exception goes into its list and into this table.
+
+Everything here was gone through again on 2026-12-31 ([#187](https://github.com/lame/openmind/issues/187)). What someone else decides is worth another look twice a year: passkeys of Apple, Google and Windows, Apple's sign-in, Stripe, and certificates.
 
 ## Personal and health data
 
